@@ -1,0 +1,60 @@
+name: VS2022 and ClangCL
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - untested
+  pull_request:
+    branches:
+      - main
+      - master
+      - untested
+
+jobs:
+  debug-build:
+    name: Debug Build
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - name: Configure CMake for Debug
+        run: cmake -S . -B Build -G "Visual Studio 17 2022" -T ClangCL -A Win32
+
+      - name: Build Debug
+        run: cmake --build Build --config Debug
+
+  release-build:
+    name: Release Build
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - name: Configure CMake for Release
+        run: cmake -S . -B Build -G "Visual Studio 17 2022" -T ClangCL -A Win32
+
+      - name: Build Release
+        run: cmake --build Build --config Release
+
+      - name: Prepare Artifacts Directory on Windows
+        run: |
+          New-Item -ItemType Directory -Force -Path Artifacts
+          Copy-Item -Recurse Exe -Destination Artifacts\Exe
+        shell: pwsh
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts
+          path: Artifacts
+          retention-days: 30
+          compression-level: 9

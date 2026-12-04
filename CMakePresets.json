@@ -1,0 +1,93 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 23,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "common",
+            "hidden": true,
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            }
+        },
+        {
+            "name": "windows-common",
+            "hidden": true,
+            "inherits": "common",
+            "generator": "Visual Studio 18 2026",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "windows-x86",
+            "hidden": true,
+            "inherits": "windows-common",
+            "architecture": "Win32"
+        },
+        {
+            "name": "windows-x64",
+            "hidden": true,
+            "inherits": "windows-common",
+            "architecture": "x64"
+        },
+        {
+            "name": "windows-msvc",
+            "hidden": true
+        },
+        {
+            "name": "windows-msvc-x86-debug",
+            "displayName": "Windows / MSVC / x86 (32-bit) / Debug",
+            "inherits": [
+                "windows-x86",
+                "windows-msvc"
+            ],
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "LIBERTY_EXE_DIRECTORY": "Exe-${presetName}"
+            }
+        },
+        {
+            "name": "windows-msvc-x86-relwithdebinfo",
+            "displayName": "Windows / MSVC / x86 (32-bit) / RelWithDebInfo",
+            "inherits": [
+                "windows-x86",
+                "windows-msvc"
+            ],
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "LIBERTY_EXE_DIRECTORY": "Exe-${presetName}"
+            }
+        },
+        {
+            "name": "windows-msvc-x64-debug",
+            "displayName": "Windows / MSVC / x64 (64-bit) / Debug",
+            "inherits": [
+                "windows-x64",
+                "windows-msvc"
+            ],
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "LIBERTY_EXE_DIRECTORY": "Exe-${presetName}"
+            }
+        },
+        {
+            "name": "windows-msvc-x64-relwithdebinfo",
+            "displayName": "Windows / MSVC / x64 (64-bit) / RelWithDebInfo",
+            "inherits": [
+                "windows-x64",
+                "windows-msvc"
+            ],
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "LIBERTY_EXE_DIRECTORY": "Exe-${presetName}"
+            }
+        }
+    ]
+}
