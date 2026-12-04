@@ -1,0 +1,40 @@
+// Resource script of imeui.dll.
+//
+#pragma code_page(65001)
+
+#include "resource.h"
+#include "winres.h"
+
+/////////////////////////////////////////////////////////////////////////////
+// Neutral resources
+
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// String Table
+//
+// The values of the shipped DLL (where the table is a Japanese resource).
+// Nothing in the DLL reads string 17.
+//
+
+STRINGTABLE
+BEGIN
+    IDS_SYMBOL_COLOR                "0"
+    IDS_SYMBOL_COLOR_OFF            "0x00404040"
+    IDS_SYMBOL_COLOR_TEXT           "0xff000000"
+    IDS_SYMBOL_HEIGHT               "24"
+    IDS_SYMBOL_PLACEMENT            "0"
+    IDS_SYMBOL_TRANSLUCENCE         "0xa0"
+    IDS_CAND_COLOR_BASE             "0xffffffff"
+    IDS_CAND_COLOR_BORDER           "0xff000000"
+    IDS_CAND_COLOR_TEXT             "0xff000000"
+    IDS_COMP_COLOR_INPUT            "0x00ffff00"
+    IDS_COMP_COLOR_TARGET_CONV      "0x000000ff"
+    IDS_COMP_COLOR_CONVERTED        "0x0000ff00"
+    IDS_COMP_COLOR_TARGET_NOT_CONV  "0x00ff0000"
+    IDS_COMP_COLOR_INPUT_ERR        "0x00ff0000"
+    IDS_COMP_TRANSLUCENCE           "0x80"
+    IDS_COMP_COLOR_TEXT             "0xff000000"
+    IDS_UNUSED_17                   "2"
+END
