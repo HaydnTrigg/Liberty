@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LibertyShaderDirectory>$(BaseIntermediateOutputPath)Shaders\</LibertyShaderDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
+    <ProjectReference Include="..\Liberty.Files\Liberty.Files.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <LibertyShader Include="Shaders\FixedFunction.hlsl" Entry="VertexMain" Profile="vs_4_0" />
+    <LibertyShader Include="Shaders\FixedFunction.hlsl" Entry="PixelMain" Profile="ps_4_0" />
+    <LibertyShader Include="Shaders\Screen.hlsl" Entry="ScreenVertexMain" Profile="vs_4_0" />
+    <LibertyShader Include="Shaders\Screen.hlsl" Entry="PresentPixelMain" Profile="ps_4_0" />
+    <LibertyShader Include="Shaders\Screen.hlsl" Entry="ClearPixelMain" Profile="ps_4_0" />
+    <EmbeddedResource Include="@(LibertyShader->'$(LibertyShaderDirectory)%(Filename).%(Entry).cso')" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="LibertyFindFxc" Condition="'$(LibertyFxc)' == ''">
+    <ItemGroup>
+      <LibertyFxcCandidate Include="$(MSBuildProgramFiles32)\Windows Kits\10\bin\10.*\x64\fxc.exe" />
+    </ItemGroup>
+    <PropertyGroup>
+      <LibertyFxc>%(LibertyFxcCandidate.FullPath)</LibertyFxc>
+    </PropertyGroup>
+    <Error Condition="'$(LibertyFxc)' == ''" Text="The Windows SDK's fxc.exe was not found (Windows Kits\10\bin\&lt;version&gt;\x64); give it with -p:LibertyFxc=&lt;path&gt;." />
+  </Target>
+  <Target Name="LibertyShaders" BeforeTargets="BeforeBuild" DependsOnTargets="LibertyFindFxc"
+          Inputs="@(LibertyShader)" Outputs="$(LibertyShaderDirectory)%(LibertyShader.Filename).%(LibertyShader.Entry).cso">
+    <MakeDir Directories="$(LibertyShaderDirectory)" />
+    <Exec Command="&quot;$(LibertyFxc)&quot; /nologo /WX /O3 /T %(LibertyShader.Profile) /E %(LibertyShader.Entry) /Fo &quot;$(LibertyShaderDirectory)%(LibertyShader.Filename).%(LibertyShader.Entry).cso&quot; &quot;%(LibertyShader.FullPath)&quot;" />
+  </Target>
+</Project>

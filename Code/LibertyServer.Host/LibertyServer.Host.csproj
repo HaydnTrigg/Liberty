@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>LibertyServer</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
+    <ProjectReference Include="..\Liberty.Server\Liberty.Server.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="dacomsrv.ini;mpnewcharacter.fl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+global using Liberty.Engine.Mathematics;
+global using Liberty.Game.Runtime;
+global using static Liberty.Platform.FloatConversion;
+global using Liberty.Game.Common;
+global using static Liberty.Game.Common.Globals;
+global using Liberty.Game.Content;
+global using static Liberty.Game.Content.Globals;
+global using Liberty.Game.Network;
+global using static Liberty.Game.Network.Globals;
+global using Liberty.Game.Server;
+global using static Liberty.Game.Server.Globals;
+global using static Liberty.Server.Globals;

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS0169;CS0414;CS0649</NoWarn>
+    <Nullable>annotations</Nullable>
+    <LangVersion>14</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+    <LibertyStaticsNamespace>Liberty.Client</LibertyStaticsNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <LibertyModuleStatics Include="RPCLocal=RPCLocal;RemoteServer=RemoteServer" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Liberty.Game\Liberty.Game.csproj" />
+    <ProjectReference Include="..\Liberty.Rendering\Liberty.Rendering.csproj" />
+    <ProjectReference Include="..\Liberty.Graphics\Liberty.Graphics.csproj" />
+    <ProjectReference Include="..\Liberty.Audio\Liberty.Audio.csproj" />
+    <ProjectReference Include="..\Liberty.Video\Liberty.Video.csproj" />
+    <ProjectReference Include="..\Liberty.Engine\Liberty.Engine.csproj" />
+    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
+    <ProjectReference Include="..\Liberty.Files\Liberty.Files.csproj" />
+    <ProjectReference Include="..\Liberty.Network\Liberty.Network.csproj" />
+    <ProjectReference Include="..\Liberty.Physics\Liberty.Physics.csproj" />
+  </ItemGroup>
+</Project>

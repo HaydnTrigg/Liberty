@@ -1,0 +1,46 @@
+using Liberty.Engine.Components;
+using Liberty.Graphics.Textures;
+using Liberty.Platform;
+
+namespace Liberty.Rendering.Materials.Appearance;
+
+public sealed class ShadowTexture
+{
+    public const string Name = "efxshadow";
+
+    private TextureLibrary? library;
+    private bool initialized;
+
+    public uint Texture { get; private set; }
+
+    public uint TextureId { get; private set; }
+
+    public void Initialize(TextureLibrary? textures)
+    {
+        if (initialized)
+        {
+            return;
+        }
+        initialized = true;
+        library = textures;
+        if (library == null || library.GetTextureIdByCrc(DacomCrc.Compute(Name), true, out uint id) < 0)
+        {
+            Log.Warning("couldnt find texture '" + Name + "' (from efx.txm?)");
+            return;
+        }
+        TextureId = id;
+        if (library.GetFrame(id, 0, out TextureFrame frame) >= 0)
+        {
+            Texture = frame.Texture;
+        }
+    }
+
+    public void Release()
+    {
+        if (TextureId != 0)
+        {
+            library!.ReleaseTexture(TextureId);
+            TextureId = 0;
+        }
+    }
+}

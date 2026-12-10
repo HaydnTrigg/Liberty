@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Text\*.txt" Link="Text\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
