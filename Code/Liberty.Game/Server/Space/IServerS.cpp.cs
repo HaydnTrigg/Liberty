@@ -56,7 +56,7 @@ public partial class IServerImpl
         Matrix3 orientation = default;
         if (arrivalObject != null)
         {
-            ((Solar)arrivalObject).get_arrival_point(@object, ref position, ref orientation);
+            ((Solar)arrivalObject).get_arrival_point(ref position, ref orientation);
         }
         else
         {
@@ -149,7 +149,6 @@ public partial class IServerImpl
 
         PlayerLaunchMessage launchMessage = default;
         launchMessage.client = client;
-        launchMessage.@base = player.unknown410;
         SendControllerMessage((int)CONTROLLER_MSG_PLAYER_LAUNCH, launchMessage);
 
         NewShipInfo create = new();
@@ -169,21 +168,21 @@ public partial class IServerImpl
         create.info.pos = create.info.pos - mount;
 
         FLPACKET_LAUNCH launch = new();
-        launch.unknown00 = ship;
-        launch.unknown04 = dockObject;
-        launch.unknown08 = (uint)dockIndex;
-        launch.unknown0C = create.info.orientation;
-        launch.unknown1C = create.info.pos;
+        launch.ship = ship;
+        launch.dockObject = dockObject;
+        launch.dockIndex = (uint)dockIndex;
+        launch.orientation = create.info.orientation;
+        launch.position = create.info.pos;
         pClient!.Send_FLPACKET_SERVER_LAUNCH(client, launch);
 
         if (!SinglePlayer())
         {
-            pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_6(client, ship, create.info.groupID);
+            pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(client, ship, create.info.groupID);
 
             uint affiliation = unchecked((uint)(-1));
             int reputation = player.reputation;
             Reputation.Vibe.GetAffiliation(reputation, ref affiliation, false);
-            pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_2(client, ship, affiliation);
+            pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(client, ship, affiliation);
         }
 
         create.info.velocity = new Vector(0.0f, 0.0f, 0.0f);
@@ -200,7 +199,6 @@ public partial class IServerImpl
         uint rank = 0;
         Reputation.Vibe.GetRank(create.info.vibe, ref rank);
         create.info.rank = rank;
-        create.info.throttle = LAUNCH_THROTTLE;
 
         Ship? newShip = system.create_ship(create);
         archetype.Release();
@@ -273,7 +271,7 @@ public partial class IServerImpl
         }
 
         StarSystem? system = FindObjectSystem(info.objID);
-        if (system != null && (!Players.is_valid(client) || Players[client].check_position(info.pos, info.timestamp)))
+        if (system != null && (!Players.is_valid(client) || Players[client].check_position(info.pos)))
         {
             system.update_object(info, client);
         }
@@ -292,33 +290,33 @@ public partial class IServerImpl
             return;
         }
 
-        StarSystem? system = FindObjectSystem(info.unknown08);
+        StarSystem? system = FindObjectSystem(info.target);
         if (system != null)
         {
             system.munition_collision(info);
         }
     }
 
-    public override void SPObjCollision(in SSPObjCollisionInfo info, uint arg1)
+    public override void SPObjCollision(in SSPObjCollisionInfo info)
     {
         GameObject? @object = null;
         StarSystem? system = null;
-        if (FindObject(info.unknown08, ref @object, ref system) && system != null)
+        if (FindObject(info.target, ref @object, ref system) && system != null)
         {
             system.object_collision(info, @object);
         }
     }
 
-    public override void SPBadLandsObjCollision(in SSPBadLandsObjCollisionInfo info, uint arg1)
+    public override void SPBadLandsObjCollision(in SSPBadLandsObjCollisionInfo info)
     {
-        StarSystem? system = FindObjectSystem(info.unknown04);
+        StarSystem? system = FindObjectSystem(info.@object);
         if (system != null)
         {
             system.badlands_collision(info);
         }
     }
 
-    public override void MineAsteroid(uint system_id, in Vector pos, uint crate_id, uint loot_id, uint count, uint arg5)
+    public override void MineAsteroid(uint system_id, in Vector pos, uint crate_id, uint loot_id, uint count)
     {
         StarSystem? system = FindStarSystem(system_id);
         if (system != null)
@@ -327,55 +325,55 @@ public partial class IServerImpl
         }
     }
 
-    public override void Hail(uint arg1, uint arg2, uint arg3)
+    public override void Hail(uint ship, uint target, uint system)
     {
         GameObject? @object = null;
-        StarSystem? system = null;
-        if (FindObject(arg1, ref @object, ref system))
+        StarSystem? shipSystem = null;
+        if (FindObject(ship, ref @object, ref shipSystem))
         {
             HailMessage message = new();
-            message.ship = arg1;
-            message.target = arg2;
-            message.system = arg3;
+            message.ship = ship;
+            message.target = target;
+            message.system = system;
             SendControllerMessage((int)CONTROLLER_MSG_HAIL, message);
         }
     }
 
-    public override void CommComplete(uint target, uint source, uint voiceLineHash, CommResult result)
+    public override void CommComplete(uint sender, uint receiver, uint line, CommResult result)
     {
         CommCompleteMessage message = new();
-        StarSystem? system = FindObjectSystem(source);
+        StarSystem? system = FindObjectSystem(receiver);
         if (system == null)
         {
-            system = FindObjectSystem(target);
+            system = FindObjectSystem(sender);
         }
         if (system != null)
         {
             message.system = system.get_id();
         }
 
-        message.arg2 = source;
-        message.arg1 = target;
-        message.arg3 = voiceLineHash;
+        message.receiver = receiver;
+        message.sender = sender;
+        message.line = line;
         message.result = (int)result;
         SendControllerMessage((int)CONTROLLER_MSG_COMM_COMPLETE, message);
     }
 
-    public override void RequestEvent(int type, uint ship, uint target, uint param, uint unknown, uint arg5)
+    public override void RequestEvent(int type, uint ship, uint target, uint param, uint noTimeout)
     {
         GameObject? @object = FindGameObject(ship);
         if (@object != null)
         {
-            @object.request_event((uint)type, target, param, unknown, null);
+            @object.request_event((uint)type, target, param, noTimeout, null);
         }
     }
 
-    public override void RequestCancel(int type, uint ship, uint target, uint unknown, uint arg4)
+    public override void RequestCancel(int type, uint ship, uint target, uint param)
     {
         GameObject? @object = FindGameObject(ship);
         if (@object != null)
         {
-            @object.request_cancel((uint)type, target, unknown);
+            @object.request_cancel((uint)type, target, param);
         }
     }
 
@@ -393,7 +391,7 @@ public partial class IServerImpl
         GameObject? ship = LiveShip(info.ship);
         if (ship != null)
         {
-            ship.toggle_cruise(info.activate, info.unknown05, (int)client);
+            ship.toggle_cruise(info.activate, info.disrupted, (int)client);
         }
     }
 
@@ -416,7 +414,7 @@ public partial class IServerImpl
         StarSystem? system = FindObjectSystem(info.ship);
         if (system != null)
         {
-            system.go_tradelane(info.ship, info.ring1, info.ring2, info.instant, 0.0f);
+            system.go_tradelane(info.ship, info.ring1, info.ring2, info.instant);
         }
     }
 
@@ -451,7 +449,7 @@ public partial class IServerImpl
                 objects.push_back(target);
             }
         }
-        ship.tractor_objects(info.unknown04, objects, (int)client);
+        ship.tractor_objects(info.tractor, objects, (int)client);
     }
 
     public override void SetTarget(uint client, XSetTarget info)
@@ -494,8 +492,8 @@ public partial class IServerImpl
 
     public override void SPRequestUseItem(in SSPUseItem info, uint client)
     {
-        GameObject? ship = LiveShip(info.unknown00);
-        if (ship != null && ship.use_item(info.unknown04, info.unknown06, (int)client) == 0)
+        GameObject? ship = LiveShip(info.ship);
+        if (ship != null && ship.use_item(info.id, info.count, (int)client) == 0)
         {
             Players[client].terminate_trade();
         }
@@ -555,7 +553,7 @@ public partial class IServerImpl
 
     public override void SetManeuver(uint client, in XSetManeuver info)
     {
-        GameObject? @object = FindGameObject(info.unknown04);
+        GameObject? @object = FindGameObject(info.ship);
         CEqObj? eqobj = @object != null ? CObjectCast<CEqObj>(@object) : null;
         if (eqobj == null)
         {
@@ -568,9 +566,9 @@ public partial class IServerImpl
             BehaviorEvent message = new();
             message.type = BEHAVIOR_MSG_MANEUVER;
             ObjectGoneEvent maneuverEvent = new();
-            maneuverEvent.gate = info.unknown00;
-            maneuverEvent.gateType = info.unknown04;
-            maneuverEvent.ship = info.unknown08;
+            maneuverEvent.gate = info.target;
+            maneuverEvent.gateType = info.ship;
+            maneuverEvent.ship = info.maneuver;
             message.data = maneuverEvent;
             behavior.receive(message);
         }
@@ -578,8 +576,8 @@ public partial class IServerImpl
         if (SinglePlayer())
         {
             ManeuverMessage maneuver = new();
-            maneuver.ship = info.unknown04;
-            maneuver.maneuver = info.unknown08;
+            maneuver.ship = info.ship;
+            maneuver.maneuver = info.maneuver;
             maneuver.client = client;
             SendControllerMessage((int)CONTROLLER_MSG_MANEUVER, maneuver);
         }
@@ -634,9 +632,9 @@ public partial class IServerImpl
 
     public override void PopUpDialog(uint client, uint button)
     {
-        ControllerArgPair message = default;
-        message.arg1 = client;
-        message.arg2 = button;
+        PopUpDialogMessage message = default;
+        message.client = client;
+        message.button = button;
         SendControllerMessage((int)CONTROLLER_MSG_POPUP_DIALOG, message);
     }
 
@@ -707,20 +705,12 @@ public partial class IServerImpl
         }
     }
 
-    public override void SPScanCargo(uint scanner, uint target, uint arg2)
+    public override void SPScanCargo(uint scanner, uint target)
     {
-        ControllerArgPair message = default;
-        message.arg1 = scanner;
-        message.arg2 = target;
+        ScanCargoMessage message = default;
+        message.scanner = scanner;
+        message.target = target;
         SendControllerMessage((int)CONTROLLER_MSG_SCAN_CARGO, message);
-    }
-
-    public override void DumpPacketStats(string? file_name)
-    {
-        if (pClient != null)
-        {
-            pClient.DumpPacketStats(file_name);
-        }
     }
 
     public override void InitiateTrade(uint client, uint target)
@@ -744,10 +734,8 @@ public partial class IServerImpl
 
         CPlayerTradeOffer offer = new();
         CPlayerTradeOffer other = new();
-        offer.SetSourcePlayerID(client);
         offer.SetTargetPlayerID(target);
         offer.targetOffer = other;
-        other.SetSourcePlayerID(target);
         other.SetTargetPlayerID(client);
         other.targetOffer = offer;
         Players[client].tradeOffer = offer;
@@ -959,7 +947,6 @@ public partial class IServerImpl
 
 internal static partial class IServerS_cpp
 {
-    internal const float LAUNCH_THROTTLE = 0.2f;
     internal const int TRADE_STOPPED = 0;
     internal const int TRADE_DONE = 1;
     internal const int TRADE_REFUSED = 2;

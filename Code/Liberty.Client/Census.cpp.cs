@@ -63,10 +63,6 @@ public static partial class Globals
             census.real("v1", shape.v1);
             census.integer("width", shape.width);
             census.integer("height", shape.height);
-            census.real("scale_x", shape.scale_x);
-            census.real("scale_y", shape.scale_y);
-            census.real("offset_x", shape.offset_x);
-            census.real("offset_y", shape.offset_y);
         }
     }
 

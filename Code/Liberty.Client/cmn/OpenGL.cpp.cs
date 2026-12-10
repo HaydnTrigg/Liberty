@@ -19,15 +19,13 @@ public partial struct GLTextureClamp
 
 public static partial class Globals
 {
-    public static void glInit(int width, int height)
+    public static void glInit()
     {
         gl.reset();
     }
 
     public static void glFrameReset()
     {
-        projectionSets = 0;
-        projectionSkips = 0;
         cacheProjection = GetConfigOption((int)CONFIG_LIKE_PETAL) == 0;
     }
 
@@ -54,7 +52,7 @@ public static partial class Globals
         ClientDALib.Pipeline.Clear((global::Liberty.Graphics.ClearFlags)flags, null);
     }
 
-    public static void glViewport(int x, int y, int width, int height, string? file, int line)
+    public static void glViewport(int x, int y, int width, int height)
     {
         viewportX = x;
         viewportY = y;
@@ -341,9 +339,9 @@ public static partial class Globals
         ApplyDepth();
     }
 
-    public static void glDepthMask(uint flag)
+    public static void glDepthMask(uint write)
     {
-        gl.depth_mask = flag;
+        gl.depth_mask = write;
         ApplyDepth();
     }
 
@@ -421,7 +419,7 @@ public static partial class Globals
         glOrtho(0.0f, (float)screenWidth, (float)screenHeight, 0.0f, -1.0f, 1.0f);
     }
 
-    public static void glViewportCamera(global::Liberty.Engine.Cameras.IRenderCamera? camera, string? file, int line)
+    public static void glViewportCamera(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         int x, y, width, height;
         if (camera != null)
@@ -440,7 +438,7 @@ public static partial class Globals
             height = screenHeight;
         }
 
-        glViewport(x, screenHeight - y - height, width, height, file, line);
+        glViewport(x, screenHeight - y - height, width, height);
     }
 
     public static void glWorldTransform(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Transform world)
@@ -513,10 +511,6 @@ public static partial class Globals
     {
         glPerspectiveCamera(camera);
         glWorldTransform(null, camera.InverseTransform);
-    }
-
-    public static void glMatrixMode(uint mode)
-    {
     }
 
     public static void glPushProjection()
@@ -638,8 +632,6 @@ internal static partial class OpenGL_cpp
     internal static GLState gl = new();
     internal static global::Liberty.Engine.Mathematics.Matrix4 savedProjection;
     internal static bool cacheProjection = true;
-    internal static int projectionSkips = 0;
-    internal static int projectionSets = 0;
     internal static int viewportX = 0;
     internal static int viewportY = 0;
     internal static int viewportWidth = 0;
@@ -705,11 +697,9 @@ internal static partial class OpenGL_cpp
 
         if (!changed)
         {
-            projectionSkips++;
             return false;
         }
 
-        projectionSets++;
         gl.projection = (int)type;
         return true;
     }

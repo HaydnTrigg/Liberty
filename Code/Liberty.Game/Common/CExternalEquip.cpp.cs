@@ -72,16 +72,16 @@ public partial class CExternalEquip
         Disconnect();
     }
 
-    public override bool GetConnectionPosition(ref Vector position, ref Matrix3 orientation)
+    public override void GetConnectionPosition(ref Vector position, ref Matrix3 orientation)
     {
         if (!IsConnected())
         {
-            return false;
+            return;
         }
         global::Liberty.Engine.Scene.HardpointInfo info = default;
         if (!GetHardPointInfo(ref info))
         {
-            return false;
+            return;
         }
         Transform parent = DALib.Engine.GetTransform(parent_connector);
         if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref position))
@@ -92,7 +92,6 @@ public partial class CExternalEquip
         {
             orientation = parent.Orientation * info.Orientation;
         }
-        return true;
     }
 
     public virtual int GetParentConnector(bool find)
@@ -156,11 +155,6 @@ public partial class CEAttachedFX
         base.Destruct();
     }
 
-    public Archetype.AttachedFXEquip? FXArch()
-    {
-        return (Archetype.AttachedFXEquip?)archetype;
-    }
-
     public override void NotifyArchGroupDestroyed(ushort group)
     {
         if (is_under_group(this, owner, parent_connector, group))
@@ -168,15 +162,6 @@ public partial class CEAttachedFX
             Disconnect();
             Notify(INotify.Event.EQUIP_DISCONNECTING, (long)id);
         }
-    }
-
-    public new static CEAttachedFX? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == ATTACHED_FX_TYPE)
-        {
-            return (CEAttachedFX)equip;
-        }
-        return null;
     }
 }
 
@@ -208,15 +193,6 @@ public partial class CELightEquip
             Disconnect();
             Notify(INotify.Event.EQUIP_DISCONNECTING, (long)id);
         }
-    }
-
-    public new static CELightEquip? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == LIGHT_TYPE)
-        {
-            return (CELightEquip)equip;
-        }
-        return null;
     }
 }
 

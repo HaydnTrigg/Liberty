@@ -21,7 +21,6 @@ public static partial class CliAsteroid
             alive = false;
             validPos = false;
             alpha = 0.0f;
-            archId = 0;
         }
 
         public override bool find_cobject(uint id)
@@ -49,7 +48,6 @@ public static partial class CliAsteroid
         public bool alive;
         public bool validPos;
         public float alpha;
-        public uint archId;
         public EffectInstance effect = new();
 
         protected override void Destruct()
@@ -134,7 +132,7 @@ public partial class DynamicAsteroidManager
     }
 
     public Universe.IZone? zone;
-    public CmnAsteroid.CAsteroidField? field;
+    public CmnAsteroid.CAsteroidField? cmnField;
     public Archetype.Root? arch;
     public CliAsteroid.DynamicAsteroid?[]? asteroids;
     public int count;
@@ -151,7 +149,6 @@ public partial class DynamicAsteroidManager
     public uint primitiveType;
     public ManagerBuffers? buffers;
     public int vertexCount;
-    public int indexCount;
     public Vector diffuse;
     public Vector ambient;
     public Vector colorShift;
@@ -239,7 +236,7 @@ public partial class AsteroidField
 
     public void load(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         string path = "";
         GetFileSysPath(ref path, file, DALib.Data);
         cubeSize = 250;
@@ -367,7 +364,7 @@ public partial class AsteroidField
                         if (ini.is_value("zone"))
                         {
                             string? name = ini.get_value_string();
-                            Universe.IZone? bandZone = Universe.get_zone(StarSys_GetSystem(), name);
+                            Universe.IZone? bandZone = Universe.get_zone(name);
                             if (bandZone == null)
                             {
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR),
@@ -404,7 +401,7 @@ public partial class AsteroidField
                         if (ini.is_value("zone"))
                         {
                             string? name = ini.get_value_string();
-                            Universe.IZone? managerZone = Universe.get_zone(StarSys_GetSystem(), name);
+                            Universe.IZone? managerZone = Universe.get_zone(name);
                             if (managerZone == null)
                             {
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR),
@@ -505,15 +502,12 @@ public partial class AsteroidField
         int totalIndices = 0;
         if (cmnField != null)
         {
-            if (material != null)
-            {
-            }
             foreach (CmnAsteroid.CubeAsteroid asteroid in cmnField.cubeArch.asteroids)
             {
                 using ComPtr<global::Liberty.Rendering.Meshes.IMesh> mesh = new();
                 using ComPtr<global::Liberty.Rendering.Meshes.IRenderableMesh> renderable = new();
                 int index = asteroid.arch.engineIndex;
-                if (QueryArchetype(index, "IMesh", mesh) < global::Liberty.Files.FileSystems.GenResult.Ok)
+                if (QueryArchetype(index, mesh) < global::Liberty.Files.FileSystems.GenResult.Ok)
                 {
                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: IMesh query failed, on asteroid arch (%s)",
                         "Lancer/space/CliAsteroid.cpp", 826, asteroid.arch.archID.get_string());
@@ -542,7 +536,7 @@ public partial class AsteroidField
                 }
                 ClientDALib.Renderer.SetArchetypeLod(index, lod);
 
-                if (QueryArchetype(index, "IRenderableMesh", renderable) < global::Liberty.Files.FileSystems.GenResult.Ok)
+                if (QueryArchetype(index, renderable) < global::Liberty.Files.FileSystems.GenResult.Ok)
                 {
                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR),
                         "%s(%d) : *** ERROR: IRenderableMesh query failed, on asteroid arch (%s)", "Lancer/space/CliAsteroid.cpp", 856,
@@ -630,15 +624,7 @@ public partial class AsteroidField
                 if (emplaced.second)
                 {
                     CmnAsteroid.CAsteroidCube? cmnCube = cmnField.find_cube(marker.cube);
-                    if (cmnCube != null)
-                    {
-                        cube.cmnCube = cmnCube;
-                        cube.id = cmnCube.get_id();
-                        cube.orient = cmnCube.orient;
-                        cube.pos = cmnCube.pos;
-                        cube.cubeSize = cubeSize;
-                    }
-                    else
+                    if (cmnCube == null)
                     {
                         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/CliAsteroid.cpp", 952,
                             "no cmn cube found");
@@ -662,7 +648,7 @@ public partial class AsteroidField
 
             foreach (DynamicAsteroidManager? manager in managers)
             {
-                manager.update(camera, dt, exclusions);
+                manager.update(camera, exclusions);
             }
         }
 
@@ -757,7 +743,6 @@ public partial class AsteroidField
         }
 
         EngineCamera engineCamera = (EngineCamera)camera;
-        Vector position = camera.Position;
         float znear = camera.ZNear;
         float zfar = camera.ZFar;
         engineCamera.set_clip(znear, cameraMaxZFar);
@@ -775,7 +760,7 @@ public partial class AsteroidField
             ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, 5);
             if (cube < pieces.first + pieces.count)
             {
-                pieces.draw_piece(position, cube);
+                pieces.draw_piece(cube);
             }
             else
             {
@@ -783,7 +768,7 @@ public partial class AsteroidField
                 {
                     if (cube >= group.first && cube < group.first + group.count)
                     {
-                        group.draw_piece(position, cube);
+                        group.draw_piece(cube);
                         break;
                     }
                 }
@@ -873,8 +858,6 @@ public partial class AsteroidField
             Widen(CubeCoordinate(cube.Z), ref minZ, ref maxZ);
         }
 
-        int drawn = 0;
-        int visited = 0;
         uint alphaRef = 0;
         ClientDALib.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaRef);
         bool blending = maxAlpha < 1.0f;
@@ -923,7 +906,6 @@ public partial class AsteroidField
                     Vector center = cmnField.closest_cube_pos(new Vector((float)x, (float)y,
                         (float)z));
                     Vector offset = center - behind;
-                    visited++;
                     if (cullCubes)
                     {
                         depth = global::System.Math.Abs(Vector.Dot(offset, -k));
@@ -1056,7 +1038,6 @@ public partial class AsteroidField
                         ClientDALib.Pipeline.DrawIndexedVertexBuffer(primitiveType, vb.VertexBuffer, vb.Offset, (uint)desc.VertexCount,
                             indices, indexCount);
                     }
-                    drawn++;
                 }
             }
         }
@@ -1117,14 +1098,10 @@ public partial class AsteroidField
                     ClientDALib.Pipeline.DrawIndexedVertexBuffer(primitiveType, vb.VertexBuffer, vb.Offset, (uint)desc.VertexCount,
                         indices, indexCount);
                 }
-                drawn++;
             }
         }
         ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaRef);
         ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, zwrite);
-        cubesDrawn += drawn;
-        cubesVisited += visited;
-        trianglesDrawn += (int)(indexCount / 3 * (uint)drawn);
     }
 
     public int get_cube_count()
@@ -1198,8 +1175,6 @@ public static partial class CliAsteroid
     {
         public AsteroidCube()
         {
-            id = 0;
-            cubeSize = 250;
         }
 
         protected virtual void Destruct()
@@ -1254,14 +1229,10 @@ public static partial class CliAsteroid
         public override bool find_cobject(uint id)
         {
             ((CBase)this).cobject(CObject.Find(id, CObject.Class.CASTEROID_OBJECT));
-            if (CBase_state.cobj != null)
-            {
-                ((CBase)this).advise(true);
-            }
             return CBase_state.cobj != null;
         }
 
-        public override void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+        public override void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other)
         {
             if (mine && CShip.cast(other) != null)
             {
@@ -1269,26 +1240,25 @@ public static partial class CliAsteroid
             }
             else
             {
-                base.hit_by_object(info, sub_obj, other, other_sub_obj);
+                base.hit_by_object(info, sub_obj, other);
             }
         }
 
-        public override void hit_object(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+        public override void hit_object(GameObject? other, ushort other_sub_obj)
         {
             if (mine)
             {
                 if (other.get_id() != 0 && (SinglePlayer() || other.owner_player() == clientID))
                 {
                     SSPBadLandsObjCollisionInfo hit = default;
-                    hit.unknown00 = get_id();
-                    hit.unknown04 = other.get_id();
-                    hit.unknown08 = other_sub_obj;
-                    Globals.g_pServer.SPBadLandsObjCollision(hit, clientID);
+                    hit.mine = get_id();
+                    hit.@object = other.get_id();
+                    Globals.g_pServer.SPBadLandsObjCollision(hit);
                 }
             }
             else
             {
-                base.hit_object(info, sub_obj, other, other_sub_obj);
+                base.hit_object(other, other_sub_obj);
             }
         }
 
@@ -1330,7 +1300,6 @@ public static partial class CliAsteroid
         {
             create_cobject(CObject.Class.CDYNAMICASTEROID_OBJECT, arch);
             CBase_state.cobj.open(arch);
-            archId = arch.get_id();
         }
 
         public void place(in Vector position, float velocity, float angularVelocity)
@@ -1361,9 +1330,9 @@ public static partial class CliAsteroid
             set_strength(0.0f);
         }
 
-        public override void collide(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+        public override void collide(CollisionInfo info, GameObject? other, ushort other_sub_obj)
         {
-            other.hit_by_object(info, other_sub_obj, this, SUBOBJ_ID_NONE);
+            other.hit_by_object(info, other_sub_obj, this);
             if (!alive)
             {
                 return;
@@ -1378,7 +1347,7 @@ public static partial class CliAsteroid
             {
                 return;
             }
-            Universe.IZone? lootZone = manager.field.get_lootable_zone(manager.cameraPosition);
+            Universe.IZone? lootZone = manager.cmnField.get_lootable_zone(manager.cameraPosition);
             if (lootZone == null)
             {
                 return;
@@ -1391,7 +1360,7 @@ public static partial class CliAsteroid
                 float scale = manager.inverse;
                 int count = FloatToInt(CRuntime.rand() * scale * range * (1.0f / 32768) + min + 0.5f);
                 Globals.g_pServer.MineAsteroid(StarSys_GetSystem(), get_position(), loot.dynamicLootContainer.id,
-                    loot.dynamicLootCommodity.id, (uint)count, clientID);
+                    loot.dynamicLootCommodity.id, (uint)count);
             }
         }
 
@@ -1435,7 +1404,7 @@ public partial class DynamicAsteroidManager
 {
     public DynamicAsteroidManager(CmnAsteroid.CAsteroidField? cmnField)
     {
-        field = cmnField;
+        this.cmnField = cmnField;
         diffuse = new Vector(1.0f, 1.0f, 1.0f);
         ambient = new Vector(1.0f, 1.0f, 1.0f);
         colorShift = new Vector(1.0f, 1.0f, 1.0f);
@@ -1452,7 +1421,7 @@ public partial class DynamicAsteroidManager
         material = null;
         buffers = null;
         density = 1.0f;
-        if (field == null)
+        if (this.cmnField == null)
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/CliAsteroid.cpp", 1795,
                 "NULL common field passed to dynamic asteroid manager");
@@ -1497,7 +1466,7 @@ public partial class DynamicAsteroidManager
                     arch.load();
                     if (arch.cliObj != null)
                     {
-                        arch.cliObj.load(false);
+                        arch.cliObj.load();
                     }
                 }
             }
@@ -1538,13 +1507,12 @@ public partial class DynamicAsteroidManager
         buffers?.Delete();
         buffers = null;
         vertexCount = 0;
-        indexCount = 0;
         if (arch != null)
         {
             using ComPtr<global::Liberty.Rendering.Meshes.IMesh> mesh = new();
             using ComPtr<global::Liberty.Rendering.Meshes.IRenderableMesh> renderable = new();
             int index = arch.engineIndex;
-            if (QueryArchetype(index, "IMesh", mesh) < global::Liberty.Files.FileSystems.GenResult.Ok)
+            if (QueryArchetype(index, mesh) < global::Liberty.Files.FileSystems.GenResult.Ok)
             {
                 return;
             }
@@ -1557,7 +1525,7 @@ public partial class DynamicAsteroidManager
             mesh.ptr.UnlockFaceGroup();
             ClientDALib.Renderer.SetArchetypeLod(index, 0);
 
-            if (QueryArchetype(index, "IRenderableMesh", renderable) < global::Liberty.Files.FileSystems.GenResult.Ok)
+            if (QueryArchetype(index, renderable) < global::Liberty.Files.FileSystems.GenResult.Ok)
             {
                 return;
             }
@@ -1570,7 +1538,6 @@ public partial class DynamicAsteroidManager
             buffers.indexCount = (uint)renderable.ptr.IndexCount;
             buffers.indices = new ushort[buffers.indexCount];
             renderable.ptr.CopyIndices(global::System.MemoryExtensions.AsSpan(buffers.indices, 0, (int)buffers.indexCount), (int)buffers.indexCount);
-            indexCount += (int)buffers.indexCount;
         }
 
         if (buffers == null)
@@ -1594,7 +1561,7 @@ public partial class DynamicAsteroidManager
         }
     }
 
-    public void update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt, Exclusion.AsteroidExclusionZoneMgr? exclusions)
+    public void update(global::Liberty.Engine.Cameras.IRenderCamera? camera, Exclusion.AsteroidExclusionZoneMgr? exclusions)
     {
         if (GetConfigOption((int)CONFIG_DYN_ASTEROIDS) == 0)
         {
@@ -1793,8 +1760,6 @@ public partial class DynamicAsteroidManager
         CliAsteroid.DynamicAsteroid asteroid = new CliAsteroid.DynamicAsteroid(this);
         asteroid.make_cobject(arch);
         CDynamicAsteroid.CreateParms parms = new();
-        parms.velocity = new Vector(0.0f, 0.0f, 0.0f);
-        parms.angularVelocity = new Vector(0.0f, 0.0f, 0.0f);
         parms.system = StarSys_GetSystem();
         CDynamicAsteroid.cast(asteroid).init(parms);
         asteroid.set_collisions(false);
@@ -1808,20 +1773,20 @@ public partial class DynamicAsteroidManager
 
 public static partial class Globals
 {
-    public static global::Liberty.Files.FileSystems.GenResult QueryArchetype<T>(int index, string? iid, global::Liberty.Game.Runtime.ComPtr<T> @out) where T : class
+    public static global::Liberty.Files.FileSystems.GenResult QueryArchetype<T>(int index, global::Liberty.Game.Runtime.ComPtr<T> @out) where T : class
     {
         @out.ptr = ClientDALib.Renderer.QueryArchetype(index, typeof(T)) as T;
         return @out.ptr != null ? global::Liberty.Files.FileSystems.GenResult.Ok : global::Liberty.Files.FileSystems.GenResult.Generic;
     }
 
-    public static bool CliAsteroid_CreateField(string? file, string? zoneName)
+    public static void CliAsteroid_CreateField(string? file, string? zoneName)
     {
-        Universe.IZone? zone = Universe.get_non_const_zone(StarSys_GetSystem(), zoneName);
+        Universe.IZone? zone = Universe.get_non_const_zone(zoneName);
         if (zone == null)
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: AsteroidField (%s) linked to missing Zone (%s)",
                 "Lancer/space/CliAsteroid.cpp", 402, file, zoneName);
-            return false;
+            return;
         }
         ZoneShape shape = zone.get_shape();
         if (shape != ZS_SPHERE && shape != ZS_ELLIPSOID)
@@ -1830,31 +1795,29 @@ public static partial class Globals
                 "%s(%d) : *** WARNING: Asteroid field (%s) hooked up to zone (%s) which is not a valid shape", "Lancer/space/CliAsteroid.cpp", 409,
                 file, zoneName);
         }
-        AsteroidField field = new AsteroidField();
-        fields.push_back(field);
-        field.set_zone(zone);
-        field.set_detail(detail);
-        field.load(file);
-        return true;
+        AsteroidField asteroidField = new AsteroidField();
+        fields.push_back(asteroidField);
+        asteroidField.set_zone(zone);
+        asteroidField.set_detail(detail);
+        asteroidField.load(file);
     }
 
-    public static bool CliAsteroid_DestroyFields()
+    public static void CliAsteroid_DestroyFields()
     {
-        foreach (AsteroidField? field in fields)
+        foreach (AsteroidField? asteroidField in fields)
         {
-            field.Delete();
+            asteroidField.Delete();
         }
         fields.clear();
-        return true;
     }
 
     public static void CliAsteroid_Update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
     {
         if (GetConfigOption((int)CONFIG_ASTEROIDS) != 0)
         {
-            foreach (AsteroidField? field in fields)
+            foreach (AsteroidField? asteroidField in fields)
             {
-                field.update(camera, dt);
+                asteroidField.update(camera, dt);
             }
         }
     }
@@ -1863,12 +1826,9 @@ public static partial class Globals
     {
         if (GetConfigOption((int)CONFIG_ASTEROIDS) != 0)
         {
-            trianglesDrawn = 0;
-            cubesVisited = 0;
-            cubesDrawn = 0;
-            foreach (AsteroidField? field in fields)
+            foreach (AsteroidField? asteroidField in fields)
             {
-                field.draw(camera);
+                asteroidField.draw(camera);
             }
         }
     }
@@ -1896,9 +1856,6 @@ internal static partial class CliAsteroid_cpp
     internal static bool fadeCubes = true;
     internal static bool freezeCubes = false;
     internal static bool noDrawCubes = false;
-    internal static int cubesDrawn;
-    internal static int cubesVisited;
-    internal static int trianglesDrawn;
 
     internal static void SetVertexDesc(global::Liberty.Graphics.VertexBufferDescription? desc, FieldVertex[]? vertices, ushort count)
     {
@@ -1971,13 +1928,11 @@ internal static partial class CliAsteroid_cpp
     {
         detail = value;
         Space_SetCameraCut();
-        foreach (AsteroidField? field in fields)
+        foreach (AsteroidField? asteroidField in fields)
         {
-            field.set_detail(value);
+            asteroidField.set_detail(value);
         }
     }
-
-    internal static PerfOptions.Registrar asteroidsOption;
 
     internal static int CubeCoordinate(float v)
     {

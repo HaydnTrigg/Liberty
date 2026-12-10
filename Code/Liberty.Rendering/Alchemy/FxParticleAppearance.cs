@@ -22,7 +22,7 @@ internal sealed class FxParticleAppearanceProperties : FxAppearanceProperties
 
     public uint Flags;
 
-    public override bool SetBool(uint key, bool value)
+    public override void SetBool(uint key, bool value)
     {
         uint bit = key switch
         {
@@ -32,10 +32,9 @@ internal sealed class FxParticleAppearanceProperties : FxAppearanceProperties
         };
         if (bit == 0)
         {
-            return false;
+            return;
         }
         Flags = value ? Flags | bit : Flags & ~bit;
-        return true;
     }
 
     public override bool SetString(uint key, string? value)
@@ -169,7 +168,7 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
         return count != 0;
     }
 
-    public override void UpdateTransform(float seconds, in Transform parentTransform)
+    public override void UpdateTransform(in Transform parentTransform)
     {
         string? deathName = ParticleProperties.DeathName;
         if (!string.IsNullOrEmpty(deathName))
@@ -196,7 +195,7 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
                 }
             }
         }
-        base.UpdateTransform(seconds, parentTransform);
+        base.UpdateTransform(parentTransform);
     }
 
     private void PlaceParticle(EffectParticle particle, float seconds)

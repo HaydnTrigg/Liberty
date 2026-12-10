@@ -4,7 +4,6 @@ namespace Liberty.Physics;
 
 public static partial class qhull_poly
 {
-	public const int qh_ALGORITHMfault = 0;
 
 	public const int qh_DATAfault = 1;
 

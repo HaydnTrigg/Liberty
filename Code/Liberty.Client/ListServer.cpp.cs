@@ -4,7 +4,7 @@ using static Liberty.Client.ListServer_cpp;
 
 public partial class IClientImpl
 {
-    public override void nullsub(uint client)
+    public override void ConnectResponse(uint client)
     {
         serverConnected = true;
         loginMgr.OnConnected(client);
@@ -12,7 +12,7 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_SERVER_LOGINRESPONSE(uint client, FLPACKET_LOGINRESPONSE info)
     {
-        loginMgr.OnLoginResponse(client, info);
+        loginMgr.OnLoginResponse(info);
     }
 
     public override void Send_FLPACKET_SERVER_CHARACTERINFO(uint client, FLPACKET_CHARACTERINFO info)
@@ -81,7 +81,7 @@ public static partial class Globals
             {
                 loginMgr.Logout();
                 Globals.g_pServer.Shutdown();
-                ServerConnect.Disconnect(Globals.g_pServer);
+                ServerConnect.Disconnect();
                 Globals.g_pServer = null;
                 Globals.g_pChatServer = null;
             }
@@ -91,11 +91,11 @@ public static partial class Globals
         CleanUpDatabases();
     }
 
-    public static void ListServer_LoadSettings(CommandLine commandLine, string? file)
+    public static void ListServer_LoadSettings(string? file)
     {
         global::System.Guid guid = default;
         bool hasGuid = false;
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         ini.open(file, false);
         while (ini.read_header())
         {
@@ -123,10 +123,6 @@ public static partial class Globals
                     if (ini.is_value("name"))
                     {
                         loginMgr.accountName = ini.get_value_wstring()!;
-                    }
-                    else if (ini.is_value("pwd"))
-                    {
-                        loginMgr.password = ini.get_value_wstring()!;
                     }
                     else if (ini.is_value("char"))
                     {
@@ -157,15 +153,15 @@ public static partial class Globals
                 case ANSWER_RECEIVED:
                     return true;
                 case ANSWER_SESSION_FULL:
-                    NN_GeneralDialogs_ShowError(0x73E, true, null);
+                    NN_GeneralDialogs_ShowError(0x73E, true);
                     break;
                 case ANSWER_INVALID_PASSWORD:
-                    NN_GeneralDialogs_ShowError(0x73F, true, null);
+                    NN_GeneralDialogs_ShowError(0x73F, true);
                     break;
                 default:
                     if (!serverConnectionLost)
                     {
-                        NN_GeneralDialogs_ShowError(0x73D, true, null);
+                        NN_GeneralDialogs_ShowError(0x73D, true);
                     }
                     break;
             }
@@ -208,18 +204,18 @@ public static partial class Globals
             switch (loginMgr.loginResponse)
             {
                 case LoginMgr_h.LOGIN_BANNED:
-                    NN_GeneralDialogs_ShowError(0x742, true, null);
+                    NN_GeneralDialogs_ShowError(0x742, true);
                     break;
                 case LoginMgr_h.LOGIN_IN_USE:
-                    NN_GeneralDialogs_ShowError(0x753, true, null);
+                    NN_GeneralDialogs_ShowError(0x753, true);
                     break;
                 case LoginMgr_h.LOGIN_LOCKED:
-                    NN_GeneralDialogs_ShowError(0x743, true, null);
+                    NN_GeneralDialogs_ShowError(0x743, true);
                     break;
                 default:
                     if (!serverConnectionLost)
                     {
-                        NN_GeneralDialogs_ShowError(0x739, true, null);
+                        NN_GeneralDialogs_ShowError(0x739, true);
                     }
                     break;
             }

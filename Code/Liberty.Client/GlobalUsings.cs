@@ -38,7 +38,6 @@ global using static Liberty.Game.Server.ConnectionType;
 global using static Liberty.Game.Server.ControllerMessage;
 global using static Liberty.Game.Server.DOCK_HOST_RESPONSE;
 global using static Liberty.Game.Server.DestroyType;
-global using static Liberty.Game.Server.EFLConnection;
 global using static Liberty.Game.Server.EQUIPMENT_RTYPE;
 global using static Liberty.Game.Server.InvincibilityReason;
 global using static Liberty.Game.Server.ListKind;

@@ -16,11 +16,11 @@ public abstract class WireMaterialBase : MaterialBase
 
     protected Vector4 color = Vector4.One;
 
-    protected uint color32 = 0xFFFFFFFF;
+    protected uint packedColor = 0xFFFFFFFF;
 
     private int faceGroup;
 
-    public override uint Flags => MaterialFlags.ApplyPerPrimitive | MaterialFlags.Unknown80;
+    public override uint Flags => MaterialFlags.ApplyPerPrimitive;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -30,7 +30,7 @@ public abstract class WireMaterialBase : MaterialBase
 
     protected void SetColor(in MaterialOptionValue value)
     {
-        color32 = ColorByte(value.Floats.W) << 24 | ColorByte(value.Floats.X) << 16 | ColorByte(value.Floats.Y) << 8 | ColorByte(value.Floats.Z);
+        packedColor = ColorByte(value.Floats.W) << 24 | ColorByte(value.Floats.X) << 16 | ColorByte(value.Floats.Y) << 8 | ColorByte(value.Floats.Z);
         faceGroup = 0;
     }
 

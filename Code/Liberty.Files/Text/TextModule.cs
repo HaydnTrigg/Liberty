@@ -82,12 +82,6 @@ internal sealed class TextModule
         return false;
     }
 
-    public string? GetString(ushort id) =>
-        strings.TryGetValue(id, out (int Start, int Length) entry) ? new string(texts, entry.Start, entry.Length) : null;
-
-    public string? GetInfocard(ushort id) =>
-        infocards.TryGetValue(id, out (int Start, int Length) entry) ? new string(texts, entry.Start + 1, entry.Length - 1) : null;
-
     private static void Unescape(ReadOnlySpan<char> text, StringBuilder output, string path, int lineNumber)
     {
         for (int index = 0; index < text.Length; index++)

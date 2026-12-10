@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.TalkLines_cpp;
 
 public partial class GcsTradeRumor
 {
@@ -181,8 +180,4 @@ public partial class GcsThisIs
         add_line(GetCallSignLine(CALLSIGN_DESIGNATION, npc, null));
         add_line(GetCallSignLine(CALLSIGN_WING, npc, "-"));
     }
-}
-
-internal static partial class TalkLines_cpp
-{
 }

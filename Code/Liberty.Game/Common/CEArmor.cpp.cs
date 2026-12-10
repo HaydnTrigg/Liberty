@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CEArmor_cpp;
 
 public partial class CEArmor
 {
@@ -19,29 +18,5 @@ public partial class CEArmor
     {
         return (Archetype.Armor?)archetype;
     }
-
-    public new static CEArmor? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == ARMOR_TYPE)
-        {
-            return (CEArmor)equip;
-        }
-        return null;
-    }
 }
 
-public partial class CEPower
-{
-    public new static CEPower? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == POWER_TYPE)
-        {
-            return (CEPower)equip;
-        }
-        return null;
-    }
-}
-
-internal static partial class CEArmor_cpp
-{
-}

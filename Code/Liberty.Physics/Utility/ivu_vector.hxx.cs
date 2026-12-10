@@ -62,11 +62,6 @@ public class IVP_U_Vector<T> : IVP_U_Vector_Base<T>
 		n_elems = 0;
 	}
 
-	public void Delete()
-	{
-		this.clear();
-	}
-
 	public int len()
 	{
 		return n_elems;
@@ -84,15 +79,6 @@ public class IVP_U_Vector<T> : IVP_U_Vector_Base<T>
 
 	public int add(T elem)
 	{
-		ensure_capacity();
-		elems[n_elems] = elem;
-		return n_elems++;
-	}
-
-	public int install(T elem)
-	{
-		int old_index = index_of(elem);
-		if (old_index != -1) return old_index;
 		ensure_capacity();
 		elems[n_elems] = elem;
 		return n_elems++;
@@ -117,28 +103,6 @@ public class IVP_U_Vector<T> : IVP_U_Vector_Base<T>
 		n_elems--;
 	}
 
-	public void reverse()
-	{
-		for (int i = 0; i < (this.n_elems / 2); i++)
-		{
-			this.swap_elems(i, this.n_elems - 1 - i);
-		}
-		return;
-	}
-
-	public void remove_at_and_allow_resort(int index)
-	{
-		n_elems--;
-		elems[index] = elems[n_elems];
-	}
-
-	public void remove_allow_resort(T elem)
-	{
-		int index = this.index_of(elem);
-		n_elems--;
-		elems[index] = elems[n_elems];
-	}
-
 	public void remove(T elem)
 	{
 		int index = this.index_of(elem);
@@ -156,32 +120,11 @@ public class IVP_U_Vector<T> : IVP_U_Vector_Base<T>
 	}
 }
 
-public struct IVP_U_Vector_Enumerator<T>
-{
-	private int index;
-
-	public IVP_U_Vector_Enumerator(IVP_U_Vector<T> vec)
-	{
-		index = 0;
-	}
-
-	public T get_next_element(IVP_U_Vector<T> vec)
-	{
-		if (index >= vec.n_elems) return default;
-		return vec.element_at(index--);
-	}
-}
-
 public unsafe class IVP_U_Vector_Ptr<T> : IVP_U_Vector<nint> where T : unmanaged
 {
-	protected IVP_U_Vector_Ptr(int size, bool preallocated) : base(size, preallocated) { }
 	public IVP_U_Vector_Ptr(int size = 0) : base(size) { }
 
-	public int index_of(T* elem) => index_of((nint)elem);
 	public int add(T* elem) => add((nint)elem);
-	public int install(T* elem) => install((nint)elem);
-	public void remove_allow_resort(T* elem) => remove_allow_resort((nint)elem);
-	public void remove(T* elem) => remove((nint)elem);
 	public new T* element_at(int index) => (T*)base.element_at(index);
 }
 

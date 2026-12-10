@@ -22,17 +22,12 @@ public unsafe partial class IVP_U_Memory
 	private byte* speicherbeginn;
 	private byte* speicherende;
 
-	private short transaction_in_use;
-	private ushort size_of_external_mem;
-
 	public void start_memory_transaction()
 	{
-		transaction_in_use++;
 	}
 
 	public void end_memory_transaction()
 	{
-		transaction_in_use--;
 		free_mem_transaction();
 	}
 
@@ -60,11 +55,6 @@ public unsafe partial class IVP_U_Memory
 			speicherbeginn = p;
 			return (void*)op;
 		}
-	}
-
-	public void* get_mem_transaction(uint groesse)
-	{
-		return get_mem(groesse);
 	}
 
 	public void Delete() => Destruct();

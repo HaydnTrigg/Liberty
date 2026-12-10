@@ -14,8 +14,6 @@ public class ThornEvent
 
     public uint EventFlags;
 
-    public uint UserInfo;
-
     public int EventId = InvalidIndex;
 
     public int Duration;
@@ -34,7 +32,6 @@ public class ThornEvent
         EventTime = other.EventTime;
         Flags = other.Flags;
         EventFlags = other.EventFlags;
-        UserInfo = other.UserInfo;
         EventId = other.EventId;
         Duration = other.Duration;
         EntityIndex1 = other.EntityIndex1;
@@ -42,11 +39,6 @@ public class ThornEvent
         ParamCurve = other.ParamCurve;
         PCurvePeriod = other.PCurvePeriod;
     }
-}
-
-public sealed class ThornUserEvent : ThornEvent
-{
-    public uint Unknown2C;
 }
 
 public sealed class ThornSetCameraEvent : ThornEvent
@@ -70,15 +62,11 @@ public sealed class ThornMotionEvent : ThornEvent
 
     public string? ScriptName;
 
-    public bool Overlay;
-
     public float Heading;
 
     public string? LockedBone;
 
     public float TranslationScale;
-
-    public Transform? StartTransform;
 }
 
 public sealed class ThornIKEvent : ThornEvent
@@ -154,7 +142,6 @@ public sealed class ThornPSysEvent : ThornEvent
 
 public sealed class ThornSubtitleEvent : ThornEvent
 {
-    public uint StringId;
 }
 
 public sealed class ThornFloorHeightAnimEvent : ThornEvent

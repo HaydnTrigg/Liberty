@@ -17,7 +17,7 @@ public partial class SystemInfo
         return lanes;
     }
 
-    public int build_trade_lanes(StdMap<uint, TradeLaneRingInfo> rings)
+    public void build_trade_lanes(StdMap<uint, TradeLaneRingInfo> rings)
     {
         lanes.clear();
 
@@ -76,11 +76,9 @@ public partial class SystemInfo
 
             lanes.push_back(lane);
         }
-
-        return lanes.size();
     }
 
-    public int load_trade_lanes()
+    public void load_trade_lanes()
     {
         lanes.clear();
 
@@ -197,7 +195,7 @@ public partial class SystemInfo
 
                 TradeLaneTarget target = new();
                 target.ring = (int)i;
-                find_attack_zones(ring.ring, ring.position, affiliation, target);
+                find_attack_zones(ring.position, affiliation, target);
 
                 float weight = 0.0f;
                 foreach (ref StdPair<SystemZone?, float> zone in target.zones)
@@ -220,11 +218,9 @@ public partial class SystemInfo
 
             lane.attack_chance = chance;
         }
-
-        return lanes.size();
     }
 
-    public void find_attack_zones(uint ring, in Vector position, uint affiliation, TradeLaneTarget target)
+    public void find_attack_zones(in Vector position, uint affiliation, TradeLaneTarget target)
     {
         StdVector<SystemZone?> zones_at = new();
         StdVector<SystemZone?> fields = new();
@@ -242,10 +238,7 @@ public partial class SystemInfo
                     continue;
                 }
 
-                float hostile = 0;
-                float hostile_to = 0;
-                GetHostileShares(zone.get_population()!, affiliation, ref hostile, ref hostile_to);
-                if (hostile_to > 0.0f)
+                if (GetHostileToShare(zone.get_population()!, affiliation) > 0.0f)
                 {
                     float weight = zone.get_attack_weight();
                     if (weight > 0.0f)
@@ -602,6 +595,6 @@ internal static partial class TradeLanes_cpp
 
     internal static TradeLaneRing MakeLaneRing(TradeLaneRingInfo info)
     {
-        return new TradeLaneRing(info.ring, info.position, info.transform, info.reputation);
+        return new TradeLaneRing(info.ring, info.position, info.transform);
     }
 }

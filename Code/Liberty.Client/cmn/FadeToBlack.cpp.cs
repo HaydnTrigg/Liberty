@@ -19,13 +19,12 @@ public static partial class Globals
         return fadeTarget;
     }
 
-    public static bool FadeToBlack_Fade(float target, float rate)
+    public static void FadeToBlack_Fade(float target, float rate)
     {
         fadeTarget = target;
         fading = true;
         fadeRate = rate;
         fadeFirstFrame = true;
-        return true;
     }
 
     public static void FadeToBlack_SetAlpha(float alpha)
@@ -35,7 +34,7 @@ public static partial class Globals
         Reset();
     }
 
-    public static bool FadeToBlack_FadeIn(bool from_black)
+    public static void FadeToBlack_FadeIn(bool from_black)
     {
         if (from_black)
         {
@@ -47,17 +46,15 @@ public static partial class Globals
         }
 
         Start(0.0f);
-        return true;
     }
 
-    public static bool FadeToBlack_FadeOut()
+    public static void FadeToBlack_FadeOut()
     {
         FadeToBlack_SetAlpha(0.0f);
         Start(1.0f);
-        return true;
     }
 
-    public static bool FadeToBlack_FadeInFrom(in Vector color, float time, bool from_full)
+    public static void FadeToBlack_FadeInFrom(in Vector color, float time, bool from_full)
     {
         if (from_full)
         {
@@ -71,10 +68,9 @@ public static partial class Globals
         }
 
         Start(0.0f);
-        return true;
     }
 
-    public static bool FadeToBlack_FadeOutTo(in Vector color, float time)
+    public static void FadeToBlack_FadeOutTo(in Vector color, float time)
     {
         FadeToBlack_SetAlpha(0.0f);
         fadeColor = color;
@@ -84,7 +80,6 @@ public static partial class Globals
         }
 
         Start(1.0f);
-        return true;
     }
 
     public static void FadeToBlack_Update(float dt)
@@ -137,7 +132,7 @@ public static partial class Globals
         }
 
         glOrthoScreen();
-        glViewportCamera(null, "Lancer/cmn/FadeToBlack.cpp", 198);
+        glViewportCamera(null);
         if (alpha >= FADE_COVERED)
         {
             glDisable(GL_BLEND);

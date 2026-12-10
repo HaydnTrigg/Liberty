@@ -10,7 +10,6 @@ public partial class CArchGroup
         group = desc;
         rootIndex = -1;
         hitPoints = 0.0f;
-        unknown10 = 1;
         state = STATE_ALIVE;
         fate = DamageEntry.SubObjFate.SOF_ALIVE;
         destroyedObj = null;
@@ -67,11 +66,6 @@ public partial class CArchGroup
     {
         desc.id = group!.id;
         desc.health = GetRelativeHealth();
-    }
-
-    public DamageEntry.SubObjFate GetFate()
-    {
-        return fate;
     }
 
     public int GetRootIndex()
@@ -143,12 +137,12 @@ public partial class CArchGroup
         return true;
     }
 
-    public bool GetRadius(ref float radius)
+    public void GetRadius(ref float radius)
     {
         radius = 0.0f;
         if (state == STATE_DESTROYED || rootIndex == -1)
         {
-            return false;
+            return;
         }
         if (!sphereCached)
         {
@@ -156,7 +150,6 @@ public partial class CArchGroup
             GetBoundingSphere(ref sphereRadius, ref sphereCenter);
         }
         radius = sphereRadius;
-        return true;
     }
 
     protected internal void Destroy()
@@ -220,11 +213,6 @@ public partial class CArchGroup
         return group!.type;
     }
 
-    public bool Separable()
-    {
-        return group!.separable;
-    }
-
     public bool DestroysParent()
     {
         return group!.destroyParent;
@@ -243,26 +231,6 @@ public partial class CArchGroup
     public ref readonly ID_String DebrisTypeName()
     {
         return ref group!.debrisType;
-    }
-
-    public float ExplosionParentImpulse()
-    {
-        return group!.parentImpulse;
-    }
-
-    public float ExplosionGroupImpulse()
-    {
-        return group!.childImpulse;
-    }
-
-    public Archetype.DamageObjInfoList ParentDamageObjs()
-    {
-        return group!.parentDmgObjs;
-    }
-
-    public Archetype.DamageObjInfoList GroupDamageObjs()
-    {
-        return group!.groupDmgObjs;
     }
 
     public Archetype.FuseIgnitionList FuseIgnitions()
@@ -369,7 +337,7 @@ public partial class CArchGroup
             archetype.load();
             if (archetype.cliObj != null)
             {
-                archetype.cliObj.load(false);
+                archetype.cliObj.load();
             }
 
             CObject? damageObj = CObject.Alloc(CObject.Class.COBJECT_MASK);

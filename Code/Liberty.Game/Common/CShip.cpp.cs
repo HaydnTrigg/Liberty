@@ -21,8 +21,6 @@ public partial class JumpIn : IAction, PhySys.Controller
         distance = jump_duration * 2000.0f;
         duration = jump_duration;
         time = 0.0f;
-        speed = JUMP_IN_SPEED;
-        unknown60 = 10.0f;
         cship.enable_collisions_r(false);
         cship.set_throttle(0.0f);
         cship.beam_object(position, orientation, false);
@@ -50,7 +48,7 @@ public partial class JumpIn : IAction, PhySys.Controller
         return "JumpIn";
     }
 
-    public override bool update(float arg0)
+    public override bool update(float dt)
     {
         if (!done)
         {
@@ -64,8 +62,6 @@ public partial class JumpIn : IAction, PhySys.Controller
     public float duration;
     public float distance;
     public Transform destination = Transform.Identity;
-    public float speed;
-    public float unknown60;
     public bool done;
 
     public PhySys.Controller_State Controller_state { get; } = new();
@@ -213,7 +209,7 @@ public partial class Launch
         }
     }
 
-    public virtual void directive_event(uint arg0, uint arg1)
+    public virtual void directive_event()
     {
         if (ship.get() != null)
         {
@@ -223,7 +219,7 @@ public partial class Launch
         }
     }
 
-    public override bool update(float arg0)
+    public override bool update(float dt)
     {
         if (ship.get() == null)
         {
@@ -307,10 +303,8 @@ public partial class CShip
     public CShip() : base(CObject.Class.CSHIP_OBJECT)
     {
         groupID = 0;
-        formationSpeed = 0;
         launchClear = false;
         atmosphereSolar = null;
-        groupName = 0;
         subTarget = SUBOBJ_ID_NONE;
         throttle = 0.0f;
         thrustPower = 0.0f;
@@ -411,7 +405,7 @@ public partial class CShip
         {
             actions.update(delta);
         }
-        update_zones(delta, flags);
+        update_zones();
         base.update(delta, flags);
         if ((flags & CObject.NO_DYNAMICS) == 0)
         {
@@ -710,8 +704,6 @@ public partial class CShip
             {
                 TradelaneEvent lane_event = new TradelaneEvent();
                 lane_event.instant = false;
-                lane_event.position = 0.0f;
-                lane_event.unknown08 = 0;
                 lane_event.ship = id;
                 lane_event.target = 0;
                 lane_event.nextRing = 0;
@@ -726,10 +718,10 @@ public partial class CShip
         }
     }
 
-    public int go_tradelane(IObjInspect? entrance, IObjInspect? exit, IObjRW? self, bool instant, float position)
+    public int go_tradelane(IObjInspect? entrance, IObjInspect? exit, IObjRW? self, bool instant)
     {
         usingTradelane = true;
-        actions.add(new LaneAction(entrance, exit, self, instant, position));
+        actions.add(new LaneAction(entrance, exit, self, instant));
         return 0;
     }
 
@@ -741,58 +733,6 @@ public partial class CShip
     public bool is_jumping()
     {
         return actions.find("JumpIn") != null;
-    }
-
-    public IObjRW? next_target(bool previous)
-    {
-        CEScanner? scanner = scanner_of(equipManager);
-        if (scanner == null)
-        {
-            return null;
-        }
-        ScanList list = scanner.scanList;
-        int count = list.count;
-        if (count < 1)
-        {
-            return null;
-        }
-
-        int current = -1;
-        if (target.get() != null)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                if (target.get() == list.list[i].get())
-                {
-                    current = i;
-                    break;
-                }
-            }
-        }
-
-        int index = current;
-        int step = previous ? -1 : 1;
-        for (int tries = 0; tries < count; tries++)
-        {
-            index += step;
-            if (index < 0)
-            {
-                index = count - 1;
-            }
-            else if (index >= count)
-            {
-                index = 0;
-            }
-            if (index != current && list.list[index].get() != null)
-            {
-                uint type = CSimple.cast(cobject_of(list.list[index].get())).type;
-                if (type != OBJ_NONE && type != UNTARGETABLE_TYPE)
-                {
-                    return list.list[index].get();
-                }
-            }
-        }
-        return null;
     }
 
     public bool is_enemy(IObjInspect? @object)
@@ -1003,21 +943,17 @@ public partial class CShip
 
     public uint get_group_name()
     {
-        if (groupName == 0)
+        uint affiliation = default;
+        if (Reputation.Vibe.GetAffiliation(get_vibe(), ref affiliation, false) == 0)
         {
-            uint affiliation = default;
-            if (Reputation.Vibe.GetAffiliation(get_vibe(), ref affiliation, false) == 0)
-            {
-                return Reputation.get_name(affiliation);
-            }
+            return Reputation.get_name(affiliation);
         }
-        return groupName;
+        return 0;
     }
 
     public virtual void init(CShip.CreateParms parms)
     {
         base.init(parms);
-        groupName = parms.groupName;
         usingTradelane = parms.usingTradelane;
 
         Universe.IBase? ibase = Universe.get_base(@base);
@@ -1128,13 +1064,12 @@ public partial class CShip
         return result;
     }
 
-    public float close_bay()
+    public void close_bay()
     {
         if (--bayOpenCount != 0)
         {
-            return DALib.Anim.GetCurrentTime(bayAnimation.handle);
+            return;
         }
-        float result = 0.0f;
         if (bayState == BAY_OPENING || bayState == BAY_OPEN)
         {
             if (bayAnimation.handle != -1)
@@ -1142,7 +1077,6 @@ public partial class CShip
                 bayState = BAY_CLOSING;
                 DALib.Anim.ScriptStart(bayAnimation.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards);
                 AnimDB.Add(bayAnimation.handle);
-                result = DALib.Anim.GetCurrentTime(bayAnimation.handle);
                 if (notifier != null)
                 {
                     bool open = false;
@@ -1160,7 +1094,6 @@ public partial class CShip
                 bayState = BAY_CLOSED;
             }
         }
-        return result;
     }
 
     public void jump_in(IObjRW? self, in Vector position, in Matrix3 orientation, float delay)
@@ -1296,15 +1229,15 @@ public partial class CShip
         return shiparch().angularDrag * angularDragFactor;
     }
 
-    public float get_time_to_accelerate(float throttle_value, float v0, float v1, IObject.ThrustEquipType type)
+    public float get_time_to_accelerate(float throttle_value, float start_speed, float end_speed, IObject.ThrustEquipType type)
     {
-        if (v0 < 0.0f)
+        if (start_speed < 0.0f)
         {
-            v0 = 0.0f;
+            start_speed = 0.0f;
         }
-        if (v1 < 0.0f)
+        if (end_speed < 0.0f)
         {
-            v1 = 0.0f;
+            end_speed = 0.0f;
         }
         if (throttle_value > 1.0f)
         {
@@ -1314,7 +1247,7 @@ public partial class CShip
         {
             throttle_value = -1.0f;
         }
-        if (v0 == 0.0f && throttle_value == 0.0f)
+        if (start_speed == 0.0f && throttle_value == 0.0f)
         {
             return 0.0f;
         }
@@ -1324,20 +1257,20 @@ public partial class CShip
             float thrust = 0.0f;
             float drag = 0.0f;
             collect_force_components(throttle_value, type, ref thrust, ref drag);
-            return get_time_to_accelerate(thrust / mass, mass, drag, v0, v1);
+            return get_time_to_accelerate(thrust / mass, mass, drag, start_speed, end_speed);
         }
         return 0.0f;
     }
 
-    public float get_distance_travelled(float throttle_value, float v0, float time, IObject.ThrustEquipType type)
+    public float get_distance_travelled(float throttle_value, float start_speed, float time, IObject.ThrustEquipType type)
     {
         if (time < 0.0f)
         {
             return 0.0f;
         }
-        if (v0 < 0.0f)
+        if (start_speed < 0.0f)
         {
-            v0 = 0.0f;
+            start_speed = 0.0f;
         }
         if (throttle_value > 1.0f)
         {
@@ -1353,7 +1286,7 @@ public partial class CShip
             float thrust = 0.0f;
             float drag = 0.0f;
             collect_force_components(throttle_value, type, ref thrust, ref drag);
-            return get_distance_travelled(thrust / mass, mass, drag, v0, time);
+            return get_distance_travelled(thrust / mass, mass, drag, start_speed, time);
         }
         return 0.0f;
     }
@@ -1412,7 +1345,7 @@ public partial class CShip
         return 0.0f;
     }
 
-    public float get_time_to_accelerate_angularly(float throttle_x, float throttle_y, float v0, float v1)
+    public float get_time_to_accelerate_angularly(float throttle_x, float throttle_y, float start_speed, float end_speed)
     {
         Vector inertia = get_moment_of_inertia();
         float torque_x = default;
@@ -1424,19 +1357,10 @@ public partial class CShip
         collect_angular_force_components(1, throttle_y, ref torque_y, ref drag_y);
         float accel_y = torque_y / inertia.Y;
         float moment = global::System.MathF.Sqrt(inertia.X * inertia.X + inertia.Y * inertia.Y);
-        return get_time_to_accelerate(global::System.MathF.Sqrt(accel_x * accel_x + accel_y * accel_y), moment, drag_y, v0, v1);
+        return get_time_to_accelerate(global::System.MathF.Sqrt(accel_x * accel_x + accel_y * accel_y), moment, drag_y, start_speed, end_speed);
     }
 
-    public float get_time_to_accelerate_angularly(float throttle_z, float v0, float v1)
-    {
-        Vector inertia = get_moment_of_inertia();
-        float torque = default;
-        float drag = default;
-        collect_angular_force_components(2, throttle_z, ref torque, ref drag);
-        return get_time_to_accelerate(torque / inertia.Z, inertia.Z, drag, v0, v1);
-    }
-
-    public float get_angular_distance_travelled(float throttle_x, float throttle_y, float v0, float time)
+    public float get_angular_distance_travelled(float throttle_x, float throttle_y, float start_speed, float time)
     {
         Vector inertia = get_moment_of_inertia();
         float torque_x = default;
@@ -1449,16 +1373,16 @@ public partial class CShip
         float accel_y = torque_y / inertia.Y;
         float accel = global::System.MathF.Sqrt(accel_x * accel_x + accel_y * accel_y);
         float moment = global::System.MathF.Sqrt(inertia.X * inertia.X + inertia.Y * inertia.Y);
-        return get_distance_travelled(accel, moment, drag_y, v0, time);
+        return get_distance_travelled(accel, moment, drag_y, start_speed, time);
     }
 
-    public float get_angular_distance_travelled(float throttle_z, float v0, float time)
+    public float get_angular_distance_travelled(float throttle_z, float start_speed, float time)
     {
         Vector inertia = get_moment_of_inertia();
         float torque = default;
         float drag = default;
         collect_angular_force_components(2, throttle_z, ref torque, ref drag);
-        return get_distance_travelled(torque / inertia.Z, inertia.Z, drag, v0, time);
+        return get_distance_travelled(torque / inertia.Z, inertia.Z, drag, start_speed, time);
     }
 
     public float get_projected_axis_throttle_XY(float speed)
@@ -1476,20 +1400,6 @@ public partial class CShip
         if (global::System.Math.Abs(accel) > 0.01f)
         {
             return drag_y * speed / (inertia.Y * accel);
-        }
-        return 0.0f;
-    }
-
-    public float get_projected_axis_throttle_Z(float speed)
-    {
-        Vector inertia = get_moment_of_inertia();
-        float torque = default;
-        float drag = default;
-        collect_angular_force_components(2, 1.0f, ref torque, ref drag);
-        float accel = torque / inertia.Z;
-        if (global::System.Math.Abs(accel) > 0.01f)
-        {
-            return drag * speed / (inertia.Z * accel);
         }
         return 0.0f;
     }
@@ -1515,36 +1425,36 @@ public partial class CShip
         return torque / drag;
     }
 
-    private float get_time_to_accelerate(float accel, float mass, float drag, float v0, float v1)
+    private float get_time_to_accelerate(float accel, float mass, float drag, float start_speed, float end_speed)
     {
-        if (v0 * v1 < 0.0f || v0 < 0.0f || v1 < 0.0f)
+        if (start_speed * end_speed < 0.0f || start_speed < 0.0f || end_speed < 0.0f)
         {
             return 0.0f;
         }
         accel *= mass;
         if (drag == 0.0f)
         {
-            return mass / accel * (v1 - v0);
+            return mass / accel * (end_speed - start_speed);
         }
         accel /= drag;
         if (accel > 0.0f)
         {
             float limit = accel * 0.99f;
-            if (v1 > limit)
+            if (end_speed > limit)
             {
-                v1 = limit;
+                end_speed = limit;
             }
         }
-        else if (v1 < 0.01)
+        else if (end_speed < 0.01)
         {
-            v1 = 0.01f;
+            end_speed = 0.01f;
         }
-        v0 -= accel;
-        if (v0 == 0.0f)
+        start_speed -= accel;
+        if (start_speed == 0.0f)
         {
             return 0.0f;
         }
-        float ratio = (v1 - accel) / v0;
+        float ratio = (end_speed - accel) / start_speed;
         if (ratio > 0.0f)
         {
             return -(global::System.MathF.Log(ratio) * mass / drag);
@@ -1552,22 +1462,22 @@ public partial class CShip
         return 0.0f;
     }
 
-    private float get_distance_travelled(float accel, float mass, float drag, float v0, float time)
+    private float get_distance_travelled(float accel, float mass, float drag, float start_speed, float time)
     {
         if (time < 0.0f || drag < 0.01f)
         {
             return 0.0f;
         }
-        if (v0 < 0.0f)
+        if (start_speed < 0.0f)
         {
-            v0 = 0.0f;
+            start_speed = 0.0f;
         }
         if (time > MAX_MOTION_TIME)
         {
             time = MAX_MOTION_TIME;
         }
         float terminal = mass * accel / drag;
-        return (float)((1.0 - global::System.MathF.Exp(-1.0f / mass * drag * time)) * ((v0 - terminal) * mass) / drag + terminal * time);
+        return (float)((1.0 - global::System.MathF.Exp(-1.0f / mass * drag * time)) * ((start_speed - terminal) * mass) / drag + terminal * time);
     }
 
     private float get_initial_speed_to_coast_distance(float distance, float mass, float drag)
@@ -1652,24 +1562,11 @@ public partial class CShip
         }
     }
 
-    private void recalculate_formation_speed()
-    {
-        float speed = NO_FORMATION_SPEED;
-        foreach (var follower in formationFollowers)
-        {
-            if (follower.get() != null)
-            {
-                speed = global::System.Math.Min(speed, follower.get().get_speed(1.0f, IObject.ThrustEquipType.ThrustEquipType_Normal));
-            }
-        }
-        formationSpeed = speed;
-    }
-
-    public FORMATION_RTYPE add_formation_follower(IObjRW? follower)
+    public void add_formation_follower(IObjRW? follower)
     {
         if (formationLeader.get() == null || formationLeader.get().get_id() != id)
         {
-            return (FORMATION_RTYPE)(-2);
+            return;
         }
         bool present = false;
         Watcher<IObjRW>? slot = follower != null ? follower_slot(formationFollowers, follower, ref present) : null;
@@ -1681,18 +1578,11 @@ public partial class CShip
         {
             slot.CopyFrom(follower);
         }
-        recalculate_formation_speed();
-        return (FORMATION_RTYPE)0;
     }
 
-    public FORMATION_RTYPE remove_formation_follower(IObjRW? follower)
+    public void remove_formation_follower(IObjRW? follower)
     {
-        FORMATION_RTYPE result = remove_follower(formationFollowers, follower);
-        if ((int)result == 0)
-        {
-            recalculate_formation_speed();
-        }
-        return result;
+        remove_follower(formationFollowers, follower);
     }
 
     public int get_formation_follower_count()
@@ -1725,14 +1615,12 @@ public partial class CShip
         return (int)count;
     }
 
-    public bool leaving_system_update(ref uint object_id)
+    public void leaving_system_update(ref uint object_id)
     {
-        bool found = false;
         foreach (var follower in formationFollowers)
         {
             if (follower.get() != null && follower.get().get_id() == object_id)
             {
-                found = true;
                 follower.CopyFrom((IObjRW?)null);
             }
         }
@@ -1741,7 +1629,6 @@ public partial class CShip
             if (follower.get() != null && follower.get().get_id() == object_id)
             {
                 follower.CopyFrom((IObjRW?)null);
-                found = true;
             }
         }
         foreach (var enemy in targetedBy)
@@ -1749,39 +1636,15 @@ public partial class CShip
             if (enemy.get() != null && enemy.get().id == object_id)
             {
                 enemy.CopyFrom((CShip?)null);
-                found = true;
             }
         }
-        return found;
     }
 
-    public bool check_formation_follower_status(float range)
-    {
-        ref readonly Transform transform_ref = ref get_transform();
-        foreach (var follower in formationFollowers)
-        {
-            if (follower.get() == null)
-            {
-                continue;
-            }
-            Vector offset = default;
-            offset = default;
-            follower.get().get_formation_offset(ref offset);
-            Vector place = transform_ref * offset;
-            float distance_sq = (follower.get().get_position() - place).MagnitudeSquared();
-            if (fast_inv_sqrt(distance_sq) * distance_sq > range)
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    public FORMATION_RTYPE add_follow_follower(IObjRW? follower)
+    public void add_follow_follower(IObjRW? follower)
     {
         if (follower.get_id() == id)
         {
-            return (FORMATION_RTYPE)(-1);
+            return;
         }
         bool present = false;
         Watcher<IObjRW>? slot = follower_slot(followers, follower, ref present);
@@ -1793,12 +1656,11 @@ public partial class CShip
         {
             slot.CopyFrom(follower);
         }
-        return (FORMATION_RTYPE)0;
     }
 
-    public FORMATION_RTYPE remove_follow_follower(IObjRW? follower)
+    public void remove_follow_follower(IObjRW? follower)
     {
-        return remove_follower(followers, follower);
+        remove_follower(followers, follower);
     }
 
     public void set_follow_leader(IObjRW? leader)
@@ -1848,19 +1710,12 @@ public partial class CShip
         }
         return false;
     }
-
-    public int get_status(ref string arg0, int arg1)
-    {
-        return 0;
-    }
 }
 
 internal static partial class CShip_cpp
 {
     internal const float MAX_MOTION_TIME = 1000.0f;
-    internal const float JUMP_IN_SPEED = 1500.0f;
     internal const uint LAUNCH_DIRECTIVE_TYPES = 2097408;
-    internal const uint UNTARGETABLE_TYPE = 536870912;
     internal const uint TARGETING_SHIP_TYPES = 196608;
     internal const uint ATMOSPHERE_OBJECT_TYPES = 65023;
     internal const float ATMOSPHERE_SEARCH_RADIUS = 14000.0f;
@@ -1868,7 +1723,6 @@ internal static partial class CShip_cpp
     internal const uint LAUNCH_EXCLUSION_DIRECTIVE = 6;
     internal const int LAUNCH_BEHAVIOR = 8;
     internal const int TRADELANE_EVENT = 4;
-    internal const float NO_FORMATION_SPEED = 1.0e8f;
 
     internal static CShip? ship_of(IObjRW? @object)
     {
@@ -1922,7 +1776,7 @@ internal static partial class CShip_cpp
         return null;
     }
 
-    internal static FORMATION_RTYPE remove_follower(StdVector<Watcher<IObjRW>> watchers, IObjRW? follower)
+    internal static void remove_follower(StdVector<Watcher<IObjRW>> watchers, IObjRW? follower)
     {
         if (follower != null)
         {
@@ -1931,10 +1785,9 @@ internal static partial class CShip_cpp
                 if (watcher.get() != null && watcher.get().get_id() == follower.get_id())
                 {
                     watcher.CopyFrom((IObjRW?)null);
-                    return (FORMATION_RTYPE)0;
+                    return;
                 }
             }
         }
-        return (FORMATION_RTYPE)(-3);
     }
 }

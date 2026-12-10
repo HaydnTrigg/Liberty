@@ -14,8 +14,6 @@ internal static unsafe class Dds
     private const uint PixelAlpha = 0x2;
     private const uint PixelLuminance = 0x20000;
     private const uint Caps2CubeMap = 0x200;
-    private const uint ResourceTexture = 3;
-    private const uint ResourceCubeTexture = 5;
     private const uint ImageFileDds = 4;
 
     private readonly record struct Header(uint Flags, uint Width, uint Height, uint Depth, uint MipMapCount, SurfaceFormat Format, bool Cube)
@@ -38,10 +36,8 @@ internal static unsafe class Dds
         {
             Width = header.Width,
             Height = header.Height,
-            Depth = Math.Max(1, header.Depth),
             MipLevels = header.FileLevels,
             Format = (uint)header.Format,
-            ResourceType = header.Cube ? ResourceCubeTexture : ResourceTexture,
             ImageFileFormat = ImageFileDds,
         };
         return GraphicsResult.Ok;

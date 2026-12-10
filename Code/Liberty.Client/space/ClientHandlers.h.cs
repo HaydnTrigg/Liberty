@@ -13,8 +13,6 @@ public abstract partial class EquippedObj : Simple, INotify
         public ushort subObj = SUBOBJ_ID_NONE;
     }
 
-    private byte bitfield0;
-    public bool unknownB0 { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
     public StdList<ClientEquip?> equipment = new();
     public StdList<ClientFuse> fuses = new();
     public StdMap<ushort, EquippedObj.GunTarget> targets = new(() => new EquippedObj.GunTarget());
@@ -28,11 +26,7 @@ public partial class ShipLaneState
         private byte bitfield0;
         public bool laneSide { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
         public bool ringSide { get => ((bitfield0 >> 1) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
-        public bool unknown2 { get => ((bitfield0 >> 2) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 2)) | ((value ? 1 : 0) << 2)); }
-        public bool unknown3 { get => ((bitfield0 >> 3) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 3)) | ((value ? 1 : 0) << 3)); }
-        public bool unknown4 { get => ((bitfield0 >> 4) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 4)) | ((value ? 1 : 0) << 4)); }
         public bool travelStarted { get => ((bitfield0 >> 5) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 5)) | ((value ? 1 : 0) << 5)); }
-        public bool tunnelKept { get => ((bitfield0 >> 6) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 6)) | ((value ? 1 : 0) << 6)); }
         public bool traveling { get => ((bitfield0 >> 7) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 7)) | ((value ? 1 : 0) << 7)); }
         private byte bitfield1;
         public bool splashed { get => ((bitfield1 >> 0) & 0x1) != 0; set => bitfield1 = (byte)((bitfield1 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }

@@ -33,11 +33,11 @@ internal static unsafe class PipelineAccess
     public static void Write<T>(nint memory, ReadOnlySpan<T> items) where T : unmanaged =>
         items.CopyTo(new Span<T>((void*)memory, items.Length));
 
-    public static GraphicsResult SetModelView(RenderPipeline pipeline, in Transform transform) => pipeline.SetModelView(transform);
+    public static void SetModelView(RenderPipeline pipeline, in Transform transform) => pipeline.SetModelView(transform);
 
-    public static GraphicsResult SetWorld(RenderPipeline pipeline, in Transform transform) => pipeline.SetWorld(transform);
+    public static void SetWorld(RenderPipeline pipeline, in Transform transform) => pipeline.SetWorld(transform);
 
-    public static GraphicsResult SetView(RenderPipeline pipeline, in Transform transform) => pipeline.SetView(transform);
+    public static void SetView(RenderPipeline pipeline, in Transform transform) => pipeline.SetView(transform);
 
     public static GraphicsResult LockIndices(RenderPipeline pipeline, uint buffer, uint count, ref uint start, out nint memory)
     {
@@ -77,11 +77,11 @@ internal static unsafe class PipelineAccess
     public static GraphicsResult DrawIndexed(RenderPipeline pipeline, uint type, uint buffer, uint baseVertex, uint vertexCount, ReadOnlySpan<ushort> indices) =>
         pipeline.DrawIndexedVertexBuffer(type, buffer, baseVertex, vertexCount, indices, (uint)indices.Length);
 
-    public static GraphicsResult SetTextureTransform(RenderPipeline pipeline, uint stage, ReadOnlySpan<float> matrix)
+    public static void SetTextureTransform(RenderPipeline pipeline, uint stage, ReadOnlySpan<float> matrix)
     {
         fixed (float* values = matrix)
         {
-            return pipeline.SetTextureTransform(stage, values);
+            pipeline.SetTextureTransform(stage, values);
         }
     }
 }

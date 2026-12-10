@@ -45,10 +45,10 @@ public partial struct Costume
         return global::System.HashCode.Combine(head, body, leftHand, rightHand, accessories);
     }
 
-    public int add_accessory(uint id)
+    public void add_accessory(uint id)
     {
         accessory[accessories] = id;
-        return accessories++;
+        accessories++;
     }
 
     [global::System.Runtime.InteropServices.FieldOffset(0)] public uint head;

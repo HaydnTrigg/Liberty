@@ -53,15 +53,14 @@ public partial class CFLIDMaker
         m_pTheMaker = null;
     }
 
-    public int Initialize()
+    public void Initialize()
     {
         if (m_pCRC != null)
         {
-            return 1;
+            return;
         }
 
         m_pCRC = new Crc();
-        return m_pCRC != null ? 1 : 0;
     }
 
     public uint CreateStaticID(string? name)

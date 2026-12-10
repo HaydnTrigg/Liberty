@@ -190,7 +190,6 @@ public unsafe partial class IVP_Friction_Solver
 	public int do_resulting_pushes(IVP_Friction_System fs)
 	{
 		int m_index = 0;
-		int active_count = 0;
 		for (IVP_Contact_Point my_dist = fs.get_first_friction_dist();
 			my_dist != null;
 			m_index++, my_dist = fs.get_next_friction_dist(my_dist))
@@ -241,7 +240,6 @@ public unsafe partial class IVP_Friction_Solver
 				IVP_Impact_Solver_Long_Term info = my_dist.get_lt();
 				async_apply_impulse(info, impulse_now);
 			}
-			active_count++;
 
 		cont_for_next:
 			if (impulse_now < 0.0f)
@@ -294,9 +292,6 @@ public unsafe partial class IVP_Friction_Solver
 			int line_num = distance.tmp_contact_info.index_in_fs;
 			if (line_num < 0) continue;
 
-			if (line_num < current_contact_point_index)
-			{
-			}
 			int which_obj = 1;
 			IVP_DOUBLE factor;
 
@@ -517,10 +512,7 @@ public partial class IVP_Friction_System
 		{
 			my_core = moveable_cores_of_friction_system.element_at(i);
 			my_core.fast_piling_allowed_flag = IVP_TRUE;
-			if (this.core_is_terminal_in_fs(my_core) != IVP_FALSE)
-			{
-			}
-			else
+			if (this.core_is_terminal_in_fs(my_core) == IVP_FALSE)
 			{
 				my_core.speed.set_to_zero();
 				my_core.rot_speed.set_to_zero();
@@ -533,7 +525,6 @@ public partial class IVP_Friction_System
 		IVP_U_Memory my_mem = l_environment.short_term_mem;
 		my_mem.start_memory_transaction();
 
-		friction_global_counter++;
 
 		this.bubble_sort_dists_importance();
 		this.reorder_mindists_for_complex();

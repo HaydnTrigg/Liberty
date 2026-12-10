@@ -86,12 +86,12 @@ public partial class SpacePop
                 density = zone.population.get_density();
             }
         }
-        foreach (SystemZone? field in fields)
+        foreach (SystemZone? field_zone in fields)
         {
-            uint field_density = (uint)FloatToLong(field.population.get_density() * FIELD_SHARE);
-            if (field_density > density)
+            uint field_share_density = (uint)FloatToLong(field_zone.population.get_density() * FIELD_SHARE);
+            if (field_share_density > density)
             {
-                density = field_density;
+                density = field_share_density;
             }
         }
 
@@ -136,19 +136,19 @@ public partial class SpacePop
                 density = zone.population.get_density();
             }
         }
-        foreach (SystemZone? field in fields)
+        foreach (SystemZone? field_zone in fields)
         {
-            uint field_density = (uint)FloatToLong(field.population.get_density() * FIELD_SHARE);
-            if (field_density > density)
+            uint field_share_density = (uint)FloatToLong(field_zone.population.get_density() * FIELD_SHARE);
+            if (field_share_density > density)
             {
-                density = field_density;
+                density = field_share_density;
             }
         }
 
         int most = (int)density;
         if (!Pub.SinglePlayer())
         {
-            most = (int)density - CountShipsInView(system, place, g_density_range_mp, 0.0f, default);
+            most = (int)density - CountShipsInView(system, place, DENSITY_RANGE_MP, 0.0f, default);
         }
 
         StdVector<float> zone_shares = new();
@@ -342,18 +342,18 @@ public static partial class Globals
 
             if (clamp)
             {
-                int other = 0;
+                int other_rep = 0;
                 float attitude = 0.0f;
-                Pub.SpaceObj.GetRep(ids[(int)i], ref other);
-                Pub.Reputation.GetAttitude(rep, other, ref attitude);
+                Pub.SpaceObj.GetRep(ids[(int)i], ref other_rep);
+                Pub.Reputation.GetAttitude(rep, other_rep, ref attitude);
                 if (attitude < HOSTILE_CLAMP)
                 {
-                    Pub.Reputation.SetAttitude(rep, other, HOSTILE_CLAMP);
+                    Pub.Reputation.SetAttitude(rep, other_rep, HOSTILE_CLAMP);
                 }
-                Pub.Reputation.GetAttitude(other, rep, ref attitude);
+                Pub.Reputation.GetAttitude(other_rep, rep, ref attitude);
                 if (attitude < HOSTILE_CLAMP)
                 {
-                    Pub.Reputation.SetAttitude(other, rep, HOSTILE_CLAMP);
+                    Pub.Reputation.SetAttitude(other_rep, rep, HOSTILE_CLAMP);
                 }
             }
         }
@@ -620,13 +620,13 @@ internal static partial class SpacePop_cpp
                 density = zone_density;
             }
         }
-        foreach (SystemZone? field in fields)
+        foreach (SystemZone? field_zone in fields)
         {
-            total += field.population.repop_time;
-            uint field_density = (uint)FloatToLong(field.population.get_density() * FIELD_SHARE);
-            if (field_density > density)
+            total += field_zone.population.repop_time;
+            uint field_share_density = (uint)FloatToLong(field_zone.population.get_density() * FIELD_SHARE);
+            if (field_share_density > density)
             {
-                density = field_density;
+                density = field_share_density;
             }
         }
 
@@ -642,9 +642,9 @@ internal static partial class SpacePop_cpp
             shares.push_back(share);
             sum += share;
         }
-        foreach (SystemZone? field in fields)
+        foreach (SystemZone? field_zone in fields)
         {
-            float share = (float)density / field.population.repop_time * average;
+            float share = (float)density / field_zone.population.repop_time * average;
             shares.push_back(share);
             sum += share;
         }

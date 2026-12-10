@@ -116,7 +116,7 @@ public sealed class VMeshLibrary(RenderPipeline pipeline)
             Log.Warning($"mesh in old format: {name}");
             return null;
         }
-        VMeshEntry mesh = new(this, name, crc, data);
+        VMeshEntry mesh = new(this, crc, data);
         meshes[crc] = mesh;
         return mesh;
     }
@@ -127,16 +127,13 @@ public sealed class VMeshEntry
     private readonly VMeshLibrary library;
     private int references = 1;
 
-    internal VMeshEntry(VMeshLibrary library, string name, uint nameCrc, VMeshData data)
+    internal VMeshEntry(VMeshLibrary library, uint nameCrc, VMeshData data)
     {
         this.library = library;
-        Name = name;
         NameCrc = nameCrc;
         Data = data;
         Materials = new IMaterial?[data.Groups.Length];
     }
-
-    public string Name { get; }
 
     public uint NameCrc { get; }
 
@@ -217,24 +214,23 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
         return true;
     }
 
-    public int Remove(VMeshEntry mesh)
+    public void Remove(VMeshEntry mesh)
     {
         if (mesh.Group != this)
         {
-            return -1;
+            return;
         }
         vertexCount -= (uint)mesh.Data.VertexCount;
         indexCount -= (uint)mesh.Data.Indices.Length;
         if (!meshes.Remove(mesh))
         {
-            return -1;
+            return;
         }
         mesh.Group = null;
         if (meshes.Count == 0)
         {
             FreeBuffers();
         }
-        return meshes.Count;
     }
 
     public void FreeBuffers()
@@ -280,7 +276,7 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
             {
                 int count = mesh.Data.VertexCount;
                 mesh.Describe(0, count).Copy(locked[((int)offset * stride)..], vertexFormat, 0, count);
-                mesh.VertexBuffer = new MaterialVertexBuffer(vertexBuffer, vertexFormat, offset);
+                mesh.VertexBuffer = new MaterialVertexBuffer(vertexBuffer, offset);
                 offset += (uint)count;
             }
             pipeline.UnlockVertexBuffer(vertexBuffer);

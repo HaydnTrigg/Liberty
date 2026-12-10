@@ -120,7 +120,6 @@ public partial class RingClouds
     public int count;
     public int showCount;
     public int shownCount;
-    public Shape?[] lightningShapes = new Shape?[4];
     public Shape?[] puffShapes = new Shape?[8];
     public float[] weights = new float[8];
     public int shapeCount;
@@ -129,7 +128,6 @@ public partial class RingClouds
     public Vector lightningColor;
     public float lightningGap;
     public float lightningDuration;
-    public float lightningSize;
     public float puffRadius;
     public float radiusScale;
     public float puffDrift;
@@ -139,25 +137,16 @@ public partial class RingClouds
     public float maxDistance;
     public Universe.IZoneImmersion? owner;
     public float lightRange;
-    public Vector lightColor;
-    public byte[] unknownD8 = new byte[4];
     public float lightningIntensity;
     public float fogFade;
     public float[] nearFade = new float[2];
     public bool loaded;
-    public int unknownF0;
     public Vector center;
     public float spread;
     public float fadeFull;
     public float fadeCount;
     public float fadeSpawn;
-    public int noCloudBlend;
-    public int zwriteClouds;
-    public int disableClouds;
-    public int disableWisps;
-    public int disableLightningBolts;
     public int disableLightningFlash;
-    public int disableBatcher;
 }
 
 public partial class LightningBolt
@@ -182,17 +171,11 @@ public partial class NebulaLightning
     public void Delete() => Destruct();
 
     public float timer;
-    public byte[] unknown004 = new byte[16];
     public float intensity;
-    public float unknown018;
     public Vector color;
     public float gap;
-    public float size;
-    public float duration;
-    public byte[] unknown034 = new byte[4];
     public Shape?[] shapes = new Shape?[4];
     public LightningBolt[] bolts = Arrays.New<LightningBolt>(8);
     public int[] states = new int[8];
-    public Universe.IZone? zone;
     public bool active;
 }

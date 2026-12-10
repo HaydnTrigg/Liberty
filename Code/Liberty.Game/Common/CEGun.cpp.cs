@@ -331,21 +331,6 @@ public partial class CEGun
         return false;
     }
 
-    protected bool GetTargetObjectPos(ref Vector position)
-    {
-        CSimple? simple = target.get();
-        if (simple == null)
-        {
-            return false;
-        }
-        CEqObj? @object = CEqObj.cast(simple);
-        if (targetSubObj == SUBOBJ_ID_NONE || @object == null || !@object.get_sub_obj_center_of_mass(targetSubObj, ref position))
-        {
-            position = simple.get_center_of_mass();
-        }
-        return true;
-    }
-
     public bool CanPointAt(in Vector point, float tolerance)
     {
         if (IsDestroyed())
@@ -518,7 +503,7 @@ public partial class CEGun
             {
                 limited = false;
             }
-            if (!DALib.Engine.GetJointState(joint, global::Liberty.Engine.Scene.JointStateType.Basic, new global::System.Span<float>(ref current)))
+            if (!DALib.Engine.GetJointState(joint, new global::System.Span<float>(ref current)))
             {
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: ID(0x%X) Failed to get_joint_state() for gun.  Get Scott. ARCH(%s) FILE(%s)",
                     "Common/CEGun.cpp", 603, gun!.GetOwner()!.id, gun.EquipArch()!.archID.get_string(), gun.EquipArch()!.archName.get_string());
@@ -561,8 +546,8 @@ public partial class CEGun
             {
                 angle += TWO_PI;
             }
-            DALib.Engine.SetJointState(joint, global::Liberty.Engine.Scene.JointStateType.Basic, new global::System.ReadOnlySpan<float>(in angle));
-            DALib.Engine.GetJointState(joint, global::Liberty.Engine.Scene.JointStateType.Basic, new global::System.Span<float>(ref angle));
+            DALib.Engine.SetJointState(joint, new global::System.ReadOnlySpan<float>(in angle));
+            DALib.Engine.GetJointState(joint, new global::System.Span<float>(ref angle));
             settled = global::System.MathF.Abs(current - angle) < 0.0001;
             current = angle;
         }

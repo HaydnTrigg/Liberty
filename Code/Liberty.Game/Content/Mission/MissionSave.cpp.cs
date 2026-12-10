@@ -59,7 +59,6 @@ public partial class Mission
             WriteOrientation(file, encounter.transform);
             CFile.fprintf(file!, "num_ships = %d\n", encounter.num_ships);
             CFile.fprintf(file!, "ol_priority = %d\n", encounter.ol_priority);
-            CFile.fprintf(file!, "hit_pts = %d\n", encounter.hit_pts);
 
             foreach (StdPair<VectorSet<uint>, float> type in encounter.ship_types)
             {
@@ -237,10 +236,6 @@ public partial class Mission
                     {
                         encounter.transform.Orientation = ReadOrientation(ini);
                     }
-                    else if (ini.is_value("hit_pts"))
-                    {
-                        encounter.hit_pts = ini.get_value_int(0);
-                    }
                     else if (ini.is_value("num_ships"))
                     {
                         encounter.num_ships = ini.get_value_int(0);
@@ -332,9 +327,9 @@ public partial class Mission
                 {
                     if (ini.is_value("invulnerable"))
                     {
-                        bool flag = ini.get_value_bool(2);
+                        bool allow_player_damage = ini.get_value_bool(2);
                         float value = (float)ini.value_num(1);
-                        invulnerables.push_back(new MissionInvulnerable(Text.Fit(ini.get_indexed_value(0), 47), value, flag));
+                        invulnerables.push_back(new MissionInvulnerable(Text.Fit(ini.get_indexed_value(0), 47), value, allow_player_damage));
                     }
                 }
             }
@@ -514,7 +509,6 @@ public partial class Mission
                         {
                             record.Value.ol_priority = (int)npc.get_priority();
                         }
-                        record.Value.hit_pts = GetHitPoints(npc);
 
                         if (npc.behavior.ptr != null)
                         {

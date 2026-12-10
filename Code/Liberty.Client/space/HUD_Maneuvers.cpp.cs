@@ -31,7 +31,6 @@ public partial class HUD_Maneuvers
             Maneuver maneuver = new Maneuver();
             maneuver.nickname = ini.get_value_string(0)!;
             maneuver.toolTip = FloatToInt(ini.get_value_float(1));
-            maneuver.toolTip2 = FloatToInt(ini.get_value_float(2));
             maneuver.iconName = ini.get_value_string(3)!;
             uint key = 0;
             maneuver.key = NameValue.find(MANEUVER_KEYS, maneuver.nickname, ref key, 4) ? (int)key : 0;
@@ -41,14 +40,12 @@ public partial class HUD_Maneuvers
             maneuver.litIcon = ButtonControl_FindIcon(maneuver.litIconName);
             maneuvers.push_back(maneuver);
         }
-        HUDItem_state.name = "Maneuvers";
         setup(null, 0);
         name = "HUD_Maneuvers";
         type = "HUD_Maneuvers";
         requestState = 0;
         formationTarget.CopyFrom((IObjRW?)null);
         trailDistance = TRAIL_DISTANCE_START;
-        unknown3B0 = 0;
         frameCount = 0;
         throttleRate = 0.0f;
         tabModel = 1;
@@ -66,7 +63,7 @@ public partial class HUD_Maneuvers
     public override bool setup(Win3D? parent, MsgArg param)
     {
         frame = create_static("ManeuverFrame", "Interface\\HUD\\HUD_maneuverbox9.cmp", new Vector(0.0f, 0.176f, -0.5f), null,
-            new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+            new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
         frameCount = 9;
         frameSize.set(frame!.@object);
 
@@ -78,7 +75,7 @@ public partial class HUD_Maneuvers
             string name = CFormat.Sprintf("ManeuverButton%d", i);
             Maneuver maneuver = maneuvers[i];
             ButtonControl? button = create_button_control(name, maneuver.iconName, null, "ui_select_item", null,
-                BUTTON_POSITIONS[i], null, new Vector(0.014f, 0.014f, 0.0f), false, true, false, false, maneuver.toolTip, 0,
+                BUTTON_POSITIONS[i], null, new Vector(0.014f, 0.014f, 0.0f), false, false, maneuver.toolTip, 0,
                 maneuver.key);
             buttons[i] = button;
             button!.homePosition = BUTTON_POSITIONS[i];
@@ -86,13 +83,13 @@ public partial class HUD_Maneuvers
         }
 
         tab = create_static("ManeuverTab", TAB_MODEL, new Vector(0.0f, 0.292f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false,
-            false, false, true, false, false, true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+            false, false, true, false, false, 0);
         tab!.handle_message(WIN_HIDE, 1, 0);
         tabSize.set(tab.@object);
 
         cruiseButton = create_button_control("ManeuverCruiseButton", "interface\\HUD\\hud_mnvrwarp.3db", null,
-            "ui_select_item", null, new Vector(0.0f, 0.297f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true, false,
-            false, 3065, 0, USER_CRUISE);
+            "ui_select_item", null, new Vector(0.0f, 0.297f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false,
+            3065, 0, USER_CRUISE);
         cruiseButton!.handle_message(WIN_HIDE, 1, 0);
 
         foreach (int @event in MANEUVER_EVENTS)
@@ -202,7 +199,7 @@ public partial class HUD_Maneuvers
                         cancelled = true;
                     }
                     if (cancelled)
-                        Messaging_Say(CreateID("cancelled"), false);
+                        Messaging_Say(CreateID("cancelled"));
                 }
                 return true;
             }
@@ -316,14 +313,12 @@ public partial class HUD_Maneuvers
 
         int[] order = new int[] { 0, 2, 1, 3 };
         int shown = 0;
-        Maneuver? running = null;
         foreach (int i in order)
         {
             ButtonControl? button = buttons[i];
             if (button == null)
                 continue;
             Maneuver maneuver = maneuvers[i];
-            maneuver.running = false;
             bool offered = (maneuver.behavior != BEHAVIOR_NONE && maneuver.behavior != BEHAVIOR_DRASTIC_EVADE) ||
                 current == maneuver.behavior;
             bool allowed = (int)behavior.external_player_evaluate(maneuver.behavior) != MANEUVER_REFUSED ||
@@ -332,7 +327,6 @@ public partial class HUD_Maneuvers
             button.handle_message(WIN_HIDE, 0, 0);
             if (offered && allowed)
             {
-                running = maneuver;
                 button.handle_message(WIN_SET_COLOR, MsgArg.Of(colorGrey), 0);
                 bool lit = maneuver.behavior == current;
                 button.handle_message(WIN_SET_SELECTED, lit, 0);
@@ -355,8 +349,6 @@ public partial class HUD_Maneuvers
                 button.handle_message(WIN_SET_COLOR, MsgArg.Of(colorGrey), 1);
             }
         }
-        if (running != null)
-            running.running = true;
 
         set_frame_model(shown);
         float x = (shown & 1) != 0 ? 0.0f : 0.02f;
@@ -416,13 +408,13 @@ public partial class HUD_Maneuvers
         cruiseButton.handle_message(WIN_SET_SELECTED, HUD_IsCruiseEngaged(), 0);
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         if (message == WIN_CLICKED && Space_GetPlayer() != null)
         {
             for (int i = 0; i < 4; i++)
             {
-                if (MsgArg.Of(buttons[i]) == arg1)
+                if (MsgArg.Of(buttons[i]) == wParam)
                 {
                     choose_maneuver(maneuvers[i]);
                     break;
@@ -466,7 +458,6 @@ public partial class HUD_Maneuvers
                 Pub.AI.DirectiveTrailOp op = new Pub.AI.DirectiveTrailOp();
                 op.target = target.get_id();
                 op.distance = trailDistance;
-                op.unknown14 = unknown3B0;
                 result = behavior.set_current_directive(info, op);
                 break;
             }
@@ -571,8 +562,8 @@ public partial class HUD_Maneuvers
                         behavior.set_current_directive(info, null);
                     }
                     uint leaderID = formationTarget.get()!.get_id();
-                    const uint param = 0;
-                    HUDItem_state.target.get()!.request_event(REQUEST_FORMATION, leaderID, param, 0, this);
+                    const uint eventParam = 0;
+                    HUDItem_state.target.get()!.request_event(REQUEST_FORMATION, leaderID, eventParam, 0, this);
                 }
                 return true;
             }
@@ -598,9 +589,9 @@ public partial class HUD_Maneuvers
         if (shipTarget != null)
         {
             XSetManeuver set = new XSetManeuver();
-            set.unknown00 = HUDItem_state.target.get()!.get_id();
-            set.unknown04 = shipTarget.get_id();
-            set.unknown08 = (uint)maneuver;
+            set.target = HUDItem_state.target.get()!.get_id();
+            set.ship = shipTarget.get_id();
+            set.maneuver = (uint)maneuver;
             Globals.g_pServer!.SetManeuver(clientID, set);
         }
         return result;
@@ -635,7 +626,7 @@ public partial class HUD_Maneuvers
         if (maneuver.behavior == BEHAVIOR_NONE)
         {
             start_maneuver(BEHAVIOR_NONE, false);
-            Messaging_Say(CreateID("cancelled"), false);
+            Messaging_Say(CreateID("cancelled"));
             return;
         }
 
@@ -655,11 +646,10 @@ public partial class HUD_Maneuvers
             if (maneuver.behavior == BEHAVIOR_TRAIL)
             {
                 trailDistance = TRAIL_DISTANCE_START;
-                unknown3B0 = 0;
             }
         }
         else if (maneuver.behavior == BEHAVIOR_DOCK && is_lane_disrupted())
-            Messaging_Say(CreateID("nnvoice_trade_lane_disrupted"), false);
+            Messaging_Say(CreateID("nnvoice_trade_lane_disrupted"));
     }
 
     public void set_frame_model(int count)
@@ -719,14 +709,13 @@ public partial class HUD_Maneuvers
         return tabSize.hit(AreaTransform(tab), mouse);
     }
 
-    public void end_mouse_steering(uint unknown)
+    public void end_mouse_steering()
     {
     }
 }
 
 internal static partial class HUD_Maneuvers_cpp
 {
-    internal static HUDFACTORY<HUD_Maneuvers> factory;
     internal const float TRAIL_DISTANCE_MIN = 20.0f;
     internal const float TRAIL_DISTANCE_MAX = 2000.0f;
     internal const float TRAIL_DISTANCE_STEP = 20.0f;

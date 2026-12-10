@@ -57,7 +57,7 @@ public partial class Act_SendComm
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         bool anyone = CRuntime.StrICmp(receiver, "anyone") == 0;
         uint sender_id = mission.find_object_id(sender);
@@ -65,18 +65,18 @@ public partial class Act_SendComm
 
         if (IsNullID(sender_id) || (IsNullID(receiver_id) && !anyone))
         {
-            return false;
+            return;
         }
 
         if (FindPlayer(mission.owner_client) == null)
         {
-            return true;
+            return;
         }
 
         SystemInfo? system = mission.owner_player.get_system();
         if (system == null)
         {
-            return true;
+            return;
         }
 
         float time = COMM_DELAY;
@@ -97,7 +97,6 @@ public partial class Act_SendComm
         {
             system.send_comm(sender_id, receiver_id, line, 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), time);
         }
-        return true;
     }
 }
 
@@ -129,7 +128,7 @@ public partial class Act_EtherComm
         mission.player_costumes.insert(costume);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint ship = mission.find_ship_id(sender);
         float time = COMM_DELAY;
@@ -144,7 +143,6 @@ public partial class Act_EtherComm
         }
 
         Pub.SpaceObj.SendComm(0, ship, voice, in costume, name, ref line, 1, 0, time, true);
-        return true;
     }
 }
 
@@ -174,7 +172,7 @@ public partial class Act_StartDialog
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (waiting)
         {
@@ -183,15 +181,14 @@ public partial class Act_StartDialog
             timer.action = this;
             mission.timers.push_back(timer);
             waiting = false;
-            return true;
+            return;
         }
 
-        bool started = StartDialog(dialog.id, mission.owner_client);
+        StartDialog(dialog.id, mission.owner_client);
         if (repeat != -1)
         {
             waiting = true;
         }
-        return started;
     }
 }
 
@@ -207,10 +204,9 @@ public partial class Act_PlayNN
         message = Pub.GetNicknameId(ini.get_value_string(0));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         Pub.Player.SendNNMessage(mission.owner_client, message);
-        return true;
     }
 }
 
@@ -246,18 +242,15 @@ public partial class Act_PopUpDialog
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         FmtStr title_text = new();
         title_text.begin_mad_lib(title);
-        title_text.end_mad_lib();
 
         FmtStr message_text = new();
         message_text.begin_mad_lib(message);
-        message_text.end_mad_lib();
 
         Pub.Player.PopUpDialog(mission.owner_client, title_text, message_text, buttons);
-        return true;
     }
 }
 
@@ -308,7 +301,7 @@ public partial class Act_PlayMusic
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (cancel)
         {
@@ -318,7 +311,6 @@ public partial class Act_PlayMusic
         {
             Pub.Audio.SetMusic(mission.owner_client, music);
         }
-        return true;
     }
 }
 
@@ -334,10 +326,9 @@ public partial class Act_PlaySoundEffect
         sound = Pub.GetNicknameId(ini.get_value_string(0));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         Pub.Audio.PlaySoundEffect(mission.owner_client, sound);
-        return true;
     }
 }
 

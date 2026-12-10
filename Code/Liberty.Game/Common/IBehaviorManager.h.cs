@@ -131,7 +131,6 @@ public partial class IBehaviorManager
     public float evaluate_time;
     public float update_time;
     public bool update_now;
-    public float time;
     public float target_time;
     public float target_period;
     public uint in_sights;
@@ -142,14 +141,11 @@ public partial class IBehaviorManager
     public Pub.AI.DirectiveCallback?[] directiveCallbacks = new Pub.AI.DirectiveCallback?[5];
     public Pub.AI.ContentCallback? contentCallback;
     public int creationType;
-    public int behavior_result;
     public int result_behavior;
     public int default_behavior;
     public Vector direction;
-    public bool unknown130;
     public Vector shipUp;
     public Vector cameraUp;
-    public int unknown14C;
     public bool userTurningInput;
     public IBehaviorManager.IBehaviorCameraMode cameraMode;
     public StdList<IBehaviorManager.FollowerEvent> events = new(() => new IBehaviorManager.FollowerEvent());

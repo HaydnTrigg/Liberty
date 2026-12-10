@@ -30,7 +30,7 @@ public class DPServer : IDisposable
                 proxy.Server = this;
                 proxy.Connection = networkEvent.Connection;
                 connections[networkEvent.Connection] = proxy;
-                proxy.OnConnect((int)ConnectResult.Ok);
+                proxy.OnConnect();
                 continue;
             }
 
@@ -58,7 +58,7 @@ public class DPServer : IDisposable
 
     public void SetPassword(string? password) => session.Password = password ?? "";
 
-    public bool SetEnumResponse(ReadOnlySpan<byte> data) => session.SetEnumResponse(data.ToArray());
+    public void SetEnumResponse(ReadOnlySpan<byte> data) => session.SetEnumResponse(data.ToArray());
 
     public bool BeginHosting(uint port)
     {

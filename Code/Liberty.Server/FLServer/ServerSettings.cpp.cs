@@ -26,7 +26,7 @@ public partial class ServerSettings
         m_logKinds.push_back(Fdump.ERR_GENERAL);
     }
 
-    public bool SetIniPaths(string? module_path)
+    public void SetIniPaths(string? module_path)
     {
         if (module_path!.Length != 0)
         {
@@ -49,18 +49,16 @@ public partial class ServerSettings
         }
 
         m_startup.iniPath = m_iniPath;
-        return true;
     }
 
-    public bool SetRemoteClientDll(string? dll_name)
+    public void SetRemoteClientDll(string? dll_name)
     {
         if (dll_name!.Length == 0 || dll_name.Length > 260)
         {
-            return false;
+            return;
         }
 
         m_startup.clientDll = dll_name;
-        return true;
     }
 
     public void SetBandwidthLog(string? file_name)
@@ -68,10 +66,9 @@ public partial class ServerSettings
         m_bandwidthLog = Text.Fit(file_name, 260 - 1);
     }
 
-    public bool AddLogKind(int kind)
+    public void AddLogKind(int kind)
     {
         m_logKinds.push_back(kind);
-        return true;
     }
 
     public bool SetLogLevel(int level)
@@ -85,33 +82,29 @@ public partial class ServerSettings
         return true;
     }
 
-    public bool SetMaxPlayers(int count)
+    public void SetMaxPlayers(int count)
     {
         if (count == 0)
         {
-            return false;
+            return;
         }
 
         m_startup.maxPlayers = count;
-        return true;
     }
 
-    public bool SetPort(int port)
+    public void SetPort(int port)
     {
         m_startup.port = port;
-        return true;
     }
 
-    public bool SetAllowNewPlayers(bool allow)
+    public void SetAllowNewPlayers(bool allow)
     {
         m_startup.allowNewPlayers = allow;
-        return allow;
     }
 
-    public bool SetAllowPvp(bool allow)
+    public void SetAllowPvp(bool allow)
     {
         m_startup.allowPvp = allow;
-        return allow;
     }
 }
 

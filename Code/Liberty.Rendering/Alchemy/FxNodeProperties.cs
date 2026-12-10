@@ -128,8 +128,6 @@ internal static class FxPropertyKeys
 
     public const uint OrientedAppWidth = 0xFA03992F;
 
-    public const uint MeshAppMeshId = 0x0B7EE41C;
-
     public const uint MeshAppMeshName = 0x18DADCA8;
 
     public const uint MeshAppUseParticleTransform = 0x001FC112;
@@ -167,29 +165,28 @@ internal class FxNodeProperties
 
     public string? Name { get; private set; }
 
-    public uint NameCrc { get; private set; }
+    public void SetName(string? name) => Name = name;
 
-    public void SetName(string? name)
+    public virtual void SetBool(uint key, bool value)
     {
-        Name = name;
-        NameCrc = FxMath.Crc(name);
     }
 
-    public virtual bool SetBool(uint key, bool value) => false;
+    public virtual void SetInt(uint key, int value)
+    {
+    }
 
-    public virtual bool SetInt(uint key, int value) => false;
-
-    public virtual bool SetFloat(uint key, float value)
+    public virtual void SetFloat(uint key, float value)
     {
         if (key != FxPropertyKeys.NodeLifeSpan)
         {
-            return false;
+            return;
         }
         LifeSpan = value;
-        return true;
     }
 
-    public virtual bool SetBlend(uint key, FxBlendPair value) => false;
+    public virtual void SetBlend(uint key, FxBlendPair value)
+    {
+    }
 
     public virtual bool SetString(uint key, string? value)
     {
@@ -232,14 +229,13 @@ internal class FxEmitterProperties : FxNodeProperties
 
     public int InitialParticles;
 
-    public override bool SetInt(uint key, int value)
+    public override void SetInt(uint key, int value)
     {
         if (key != FxPropertyKeys.EmitterInitialParticles)
         {
-            return false;
+            return;
         }
         InitialParticles = value;
-        return true;
     }
 
     public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key == FxPropertyKeys.EmitterLodCurve ? LodCurve : null;
@@ -312,25 +308,23 @@ internal abstract class FxTexturedProperties(FxRampColorRamp color, FxBlendPair 
 
     protected abstract uint FlagOf(uint key);
 
-    public override bool SetBool(uint key, bool value)
+    public override void SetBool(uint key, bool value)
     {
         uint bit = FlagOf(key);
         if (bit == 0)
         {
-            return false;
+            return;
         }
         Flags = value ? Flags | bit : Flags & ~bit;
-        return true;
     }
 
-    public override bool SetBlend(uint key, FxBlendPair value)
+    public override void SetBlend(uint key, FxBlendPair value)
     {
         if (key != FxPropertyKeys.BasicAppBlendInfo)
         {
-            return false;
+            return;
         }
         Blend = value;
-        return true;
     }
 
     public override bool SetString(uint key, string? value)

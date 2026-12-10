@@ -60,7 +60,6 @@ public partial class ClientFuse
 
     public void SetOwner(EquippedObj? @object)
     {
-        owner = @object;
         foreach (ref StdPair<float, FuseAction?> entry in actions)
         {
             ((ClientFuseAction)entry.second!).owner = @object;
@@ -94,7 +93,7 @@ public partial class ClientFuseDB
 
     protected void LoadFile(string? file)
     {
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file, false))
         {
             return;

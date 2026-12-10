@@ -5,7 +5,7 @@ using static Liberty.Game.Content.SystemShips_cpp;
 public partial class SystemInfo
 {
 
-    public int collect_dock_targets(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, in Vector position, float radius, uint type, StdVector<uint> targets)
+    public void collect_dock_targets(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, in Vector position, float radius, uint type, StdVector<uint> targets)
     {
         global::System.Span<uint> found = stackalloc uint[32];
         uint count = 0;
@@ -44,8 +44,6 @@ public partial class SystemInfo
 
             targets.push_back(found[(int)i]);
         }
-
-        return targets.size();
     }
 
     public uint pick_dock_target(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, in Vector position, float radius, uint type)
@@ -108,28 +106,28 @@ public partial class SystemInfo
         return targets[CRuntime.rand() * count / 0x8000];
     }
 
-    public int send_comm(uint sender, uint receiver, uint line, uint voice, uint name, in Costume costume, float delay)
+    public void send_comm(uint sender, uint receiver, uint line, uint voice, uint name, in Costume costume, float delay)
     {
-        return SendNpcComm(this, sender, receiver, ref line, 1, voice, name, in costume, 0, delay, true);
+        SendNpcComm(sender, receiver, ref line, 1, voice, name, in costume, 0, delay, true);
     }
 
-    public void cancel_comm(uint sender, uint arg1, uint comm)
+    public void cancel_comm(uint comm)
     {
         foreach (NpcShip? ship in ships)
         {
-            ship!.cancel_comm(sender, comm, true);
+            ship!.cancel_comm(comm);
         }
 
         foreach (NpcPersonality @object in objects)
         {
-            @object.cancel_comm(sender, comm, true);
+            @object.cancel_comm(comm);
         }
 
         foreach (MPlayer? player in players)
         {
             if (player!.ship != null)
             {
-                player.ship.cancel_comm(sender, comm, true);
+                player.ship.cancel_comm(comm);
             }
         }
     }
@@ -167,7 +165,7 @@ public partial class SystemInfo
         }
     }
 
-    public void player_changed(MPlayer? arg0)
+    public void player_changed()
     {
         if (Pub.SinglePlayer())
         {
@@ -343,7 +341,7 @@ public partial class SystemInfo
         return 0;
     }
 
-    public int create_ships(StdList<NpcShipInfo> infos, uint queue, StdList<NpcShip?>? created)
+    public void create_ships(StdList<NpcShipInfo> infos, uint queue, StdList<NpcShip?>? created)
     {
         foreach (NpcShipInfo info in infos)
         {
@@ -351,7 +349,7 @@ public partial class SystemInfo
             int code = create_ship(info, queue, ref ship);
             if (code != 0 && info.controller == g_space_pop_controller)
             {
-                return code;
+                return;
             }
 
             if (created != null && ship != null)
@@ -359,7 +357,6 @@ public partial class SystemInfo
                 created.push_back(ship);
             }
         }
-        return 0;
     }
 
     public void jump_in(NpcShip? ship, uint gate)
@@ -446,7 +443,7 @@ public partial class SystemInfo
         }
 
         uint id = Pub.GetNicknameId(nickname);
-        return IsSolar(id, this) ? id : 0;
+        return IsSolar(id) ? id : 0;
     }
 
     public void set_ships_voices(bool clear)
@@ -626,7 +623,7 @@ public partial class SystemInfo
         }
     }
 
-    public void despawn_far_solars(float arg0)
+    public void despawn_far_solars()
     {
         if (far_solars.empty())
         {

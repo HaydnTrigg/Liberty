@@ -5,7 +5,6 @@ using Liberty.Engine.Scene;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering.Interop;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Materials.Shading;
 
@@ -46,7 +45,7 @@ public sealed class AtmosphereMaterial : MaterialBase
 
     public override string TypeName => "AtmosphereMaterial";
 
-    public override uint Flags => MaterialFlags.Unknown80 | MaterialFlags.ApplyPerPrimitive | MaterialFlags.Translucent;
+    public override uint Flags => MaterialFlags.ApplyPerPrimitive | MaterialFlags.Translucent;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -131,7 +130,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         }
 
         float radius = 1.0f;
-        if (context.Extra is IEngineServices engine)
+        if (context.ComponentContext is IEngineServices engine)
         {
             engine.GetBoundingSphere(context.Instance, 0, out radius, out _);
         }

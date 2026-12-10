@@ -2,16 +2,13 @@ using Liberty.Engine.Cameras;
 using System;
 using Liberty.Engine.Mathematics;
 using Liberty.Files.Utf;
-using Liberty.Rendering.Alchemy;
 using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
 
 public interface IRenderComponent
 {
-    object? CreateArchetype(UtfArchive archive, UtfEntry directory);
-
-    object? DuplicateArchetype(object archetype);
+    object? CreateArchetype(UtfEntry directory);
 
     void DestroyArchetype(object archetype);
 
@@ -25,11 +22,11 @@ public interface IRenderComponent
 
     object? QueryInstance(nint instance, object archetype, Type type);
 
-    bool GetBoundingBox(object archetype, float lod, Span<float> box);
+    bool GetBoundingBox(object archetype, Span<float> box);
 
-    bool GetCentroid(object archetype, float lod, out Vector centroid);
+    bool GetCentroid(object archetype, out Vector centroid);
 
-    bool RenderInstance(IRenderCamera camera, object archetype, nint instance, uint flags, Transform? modifier, IMaterial? material);
+    void RenderInstance(IRenderCamera camera, nint instance, uint flags, Transform? modifier, IMaterial? material);
 
     bool SetInstanceArchetype(nint instance, object archetype);
 }

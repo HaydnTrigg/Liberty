@@ -3,8 +3,8 @@ namespace Liberty.Client;
 
 public interface ISoundSource : IRefCounted
 {
-    new int AddRef();
-    new int Release();
+    new void AddRef();
+    new void Release();
 
     void Start();
 

@@ -6,10 +6,6 @@ public static partial class Globals
 {
     public static nint __ImageBase => global::System.Diagnostics.Process.GetCurrentProcess().MainModule!.BaseAddress;
 
-    public static void Liberty()
-    {
-    }
-
     public static int Lancer_Main()
     {
         LoginMgr_Create();
@@ -42,6 +38,6 @@ internal static partial class WinMain_cpp
 
     internal static int RunWinMain()
     {
-        return WinMain(__ImageBase, 0, SkipProgramName(global::System.Environment.CommandLine), 10 );
+        return WinMain(__ImageBase, SkipProgramName(global::System.Environment.CommandLine) );
     }
 }

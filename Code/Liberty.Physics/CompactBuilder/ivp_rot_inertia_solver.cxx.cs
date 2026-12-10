@@ -170,12 +170,11 @@ internal static unsafe class ivp_rot_inertia_solver_cxx
 			transform.vv = fmc.get_mass_center();
 			mass_center_out.set(in transform.get_position());
 
-			IVP_DOUBLE volume = default;
 			IVP_U_Point rot_inertia_2d = default;
 			IVP_U_Point check_center = default;
-			IVP_Rot_Inertia_Solver.find_center_given_xyz(all_ledges, 0, 1, 2, in transform, ref check_center.k[0], ref volume, ref rot_inertia_2d.k[0]);
-			IVP_Rot_Inertia_Solver.find_center_given_xyz(all_ledges, 1, 2, 0, in transform, ref check_center.k[1], ref volume, ref rot_inertia_2d.k[1]);
-			IVP_Rot_Inertia_Solver.find_center_given_xyz(all_ledges, 2, 0, 1, in transform, ref check_center.k[2], ref volume, ref rot_inertia_2d.k[2]);
+			IVP_Rot_Inertia_Solver.find_center_given_xyz(all_ledges, 0, 1, 2, in transform, ref check_center.k[0], ref rot_inertia_2d.k[0]);
+			IVP_Rot_Inertia_Solver.find_center_given_xyz(all_ledges, 1, 2, 0, in transform, ref check_center.k[1], ref rot_inertia_2d.k[1]);
+			IVP_Rot_Inertia_Solver.find_center_given_xyz(all_ledges, 2, 0, 1, in transform, ref check_center.k[2], ref rot_inertia_2d.k[2]);
 
 			{
 				IVP_DOUBLE a = rot_inertia_2d.k[0];
@@ -216,7 +215,7 @@ public static unsafe partial class IVP_Rot_Inertia_Solver
 {
 	public static void find_center_given_xyz(IVP_U_BigVector_Ptr<IVP_Compact_Ledge> v_ledges,
 		int x, int y, int z, in IVP_U_Matrix transform,
-		ref IVP_DOUBLE center, ref IVP_DOUBLE mass, ref IVP_DOUBLE inertia)
+		ref IVP_DOUBLE center, ref IVP_DOUBLE inertia)
 	{
 		IVP_Compact_Ledge_Mass_Center_Solver solver = new IVP_Compact_Ledge_Mass_Center_Solver(in transform);
 		for (int l = v_ledges.len() - 1; l >= 0; l--)
@@ -233,14 +232,12 @@ public static unsafe partial class IVP_Rot_Inertia_Solver
 		}
 		if (solver.msum < P_DOUBLE_EPS)
 		{
-			mass = 0.0f;
 			center = 0.0f;
 			inertia = 1.0f;
 		}
 		else
 		{
 			center = solver.mzsum / solver.msum;
-			mass = solver.msum;
 			inertia = solver.mzzsum / solver.msum;
 		}
 	}

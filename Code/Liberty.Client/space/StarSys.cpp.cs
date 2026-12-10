@@ -644,8 +644,6 @@ internal static partial class StarSys_cpp
         }
     }
 
-    internal static PerfOptions.Registrar starSphereOption;
-
     internal static void PreloadArchetype(string? name, Archetype.AClassType type)
     {
         Archetype.Root? arch = null;
@@ -698,7 +696,7 @@ internal static partial class StarSys_cpp
 
     internal static void PreloadSolars(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
             return;
@@ -735,7 +733,7 @@ internal static partial class StarSys_cpp
             string? name = ini.get_value_string();
             if (ini.is_value("snd"))
             {
-                Sound_AddRef(new ID_String(name), 1);
+                Sound_AddRef(new ID_String(name));
                 sounds.push_back(new ID_String(name));
                 continue;
             }
@@ -780,7 +778,7 @@ internal static partial class StarSys_cpp
                 arch.load();
                 if (arch.cliObj != null)
                 {
-                    arch.cliObj.load(true);
+                    arch.cliObj.load();
                 }
                 preloadedArchetypes.push_back(arch);
             }
@@ -799,7 +797,7 @@ internal static partial class StarSys_cpp
 
         bool asteroidsLoaded = false;
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown system (%s)\n", "Lancer/space/StarSys.cpp", 360, file);
@@ -908,31 +906,31 @@ internal static partial class StarSys_cpp
                     asteroidsLoaded = true;
                 }
 
-                string field = "";
+                string fieldName = "";
                 string zone = "";
                 while (ini.read_value())
                 {
                     if (ini.is_value("file"))
                     {
-                        field = Text.Fit(ini.get_value_string() ?? "", 255);
+                        fieldName = Text.Fit(ini.get_value_string() ?? "", 255);
                     }
                     else if (ini.is_value("zone"))
                     {
                         zone = Text.Fit(ini.get_value_string() ?? "", 63);
                     }
                 }
-                CliAsteroid_CreateField(field, zone);
+                CliAsteroid_CreateField(fieldName, zone);
             }
             else if (ini.is_header("Nebula"))
             {
                 INebula? nebula = null;
-                string field = "";
+                string fieldName = "";
                 string zone = "";
                 while (ini.read_value())
                 {
                     if (ini.is_value("file"))
                     {
-                        field = Text.Fit(ini.get_value_string() ?? "", 255);
+                        fieldName = Text.Fit(ini.get_value_string() ?? "", 255);
                         if (nebula == null)
                         {
                             nebula = Nebula_Create();
@@ -945,7 +943,7 @@ internal static partial class StarSys_cpp
                 }
                 if (nebula != null)
                 {
-                    nebula.load(field, zone);
+                    nebula.load(fieldName, zone);
                     if (nebula.get_zone() != null)
                     {
                         nebulae.push_back(nebula);

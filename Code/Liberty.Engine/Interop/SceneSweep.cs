@@ -41,7 +41,7 @@ public sealed class SceneSweep
 
     public int ScriptCount => scriptNames.Count;
 
-    public string Load(string path, string name)
+    public void Load(string path, string name)
     {
         text.Clear();
         ordinals.Clear();
@@ -52,7 +52,7 @@ public sealed class SceneSweep
         if (files == null)
         {
             Line("no file");
-            return text.ToString();
+            return;
         }
 
         archetype = engine.CreateArchetype(PartName.Of(name), files);
@@ -72,7 +72,6 @@ public sealed class SceneSweep
             bool hasHeight = animation.GetScriptStartHeight(scriptSet, script, out float height);
             Line($"script {script} duration {F(animation.GetDuration(scriptSet, script))} height {(hasHeight ? F(height) : "-")} channels {channels}");
         }
-        return text.ToString();
     }
 
     private List<ChannelArchetype> ChannelsOf(string script)
@@ -206,7 +205,7 @@ public sealed class SceneSweep
         }
     }
 
-    public string Instances()
+    public void Instances()
     {
         text.Clear();
 
@@ -222,10 +221,7 @@ public sealed class SceneSweep
 
         engine.ReleaseArchetype(archetype);
         archetype = SceneEngine.InvalidIndex;
-        animation.ReleaseScriptSetArchetype(scriptSet);
         scriptSet = null;
-
-        return text.ToString();
     }
 
     private void Exercise(int root)
@@ -290,7 +286,7 @@ public sealed class SceneSweep
         {
             state[k] = 0.25f * (k + 1) + 0.125f * index;
         }
-        Line($"setstate {Ordinal(instance)} {(engine.SetJointState(instance, JointStateType.Basic, state) ? 1 : 0)}");
+        Line($"setstate {Ordinal(instance)} {(engine.SetJointState(instance, state) ? 1 : 0)}");
     }
 
     private void Spheres(List<int> tree)
@@ -321,7 +317,7 @@ public sealed class SceneSweep
             info.CopyTo(joint);
             Span<float> state = stackalloc float[7];
             state.Clear();
-            engine.GetJointState(instance, JointStateType.Basic, state);
+            engine.GetJointState(instance, state);
             Line($"joint {(int)info.Type} {F(joint)} state {F(state[..info.StateVectorSize])}");
         }
     }
@@ -613,7 +609,7 @@ public sealed class SceneSweep
 
     private sealed class EventRecorder(SceneSweep sweep) : IAnimationEventHandler
     {
-        public void OnEvent(ChannelObject channel, nint userData, ReadOnlySpan<AnimationEvent> events)
+        public void OnEvent(nint userData, ReadOnlySpan<AnimationEvent> events)
         {
             StringBuilder line = new($"E event {userData:X} {events.Length}");
             foreach (AnimationEvent animationEvent in events)

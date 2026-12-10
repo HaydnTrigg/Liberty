@@ -68,7 +68,7 @@ public partial class AmbientScriptProperties
         id = 0;
         room = description.room;
         type = description.type;
-        loop = description.loop;
+        loop = false;
         name = description.name != null ? description.name : "";
     }
 }
@@ -77,7 +77,7 @@ public static partial class Globals
 {
     internal const string ParseGUID_NULL_GUID = "{00000000-0000-0000-0000-000000000000}";
 
-    public static global::System.Guid? ParseGUID(string? text, ref global::System.Guid guid)
+    public static void ParseGUID(string? text, ref global::System.Guid guid)
     {
         int p = 0;
         while (CRuntime.CharAt(text!, p) != '\0' && CRuntime.CharAt(text!, p) != '{')
@@ -87,7 +87,7 @@ public static partial class Globals
         if (CRuntime.StrCmp(text, ParseGUID_NULL_GUID, ParseGUID_NULL_GUID.Length) == 0)
         {
             guid = default;
-            return null;
+            return;
         }
         skip_separator(text!, ref p);
 
@@ -104,7 +104,6 @@ public static partial class Globals
         }
 
         guid = new global::System.Guid(data1, (ushort)data2, (ushort)data3, data4[0], data4[1], data4[2], data4[3], data4[4], data4[5], data4[6], data4[7]);
-        return guid == global::System.Guid.Empty ? null : guid;
     }
 
     public static double ParseNumber(string? text)

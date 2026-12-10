@@ -15,7 +15,7 @@ public static partial class Globals
         config.multiple_characters = 1;
     }
 
-    public static bool ReadServerConfig(ref ServerConfig config)
+    public static void ReadServerConfig(ref ServerConfig config)
     {
         string path = "";
         Players.MakeLocalUserPath(ref path, CONFIG_FILE);
@@ -23,7 +23,7 @@ public static partial class Globals
         CFile? file = CFile.fopen(path, "rb");
         if (file == null)
         {
-            return false;
+            return;
         }
 
         CFile.fread(Bytes(ref config.version), sizeof(int), 1, file);
@@ -49,7 +49,6 @@ public static partial class Globals
         config.name[CONFIG_NAME_CHARS] = '\0';
         config.description[CONFIG_DESCRIPTION_CHARS] = '\0';
         config.password[CONFIG_PASSWORD_CHARS] = '\0';
-        return true;
     }
 
     public static void WriteServerConfig(in ServerConfig config)

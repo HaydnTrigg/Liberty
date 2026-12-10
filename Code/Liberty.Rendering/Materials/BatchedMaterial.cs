@@ -17,17 +17,22 @@ public sealed class BatchedMaterial : IMaterial
 
     public uint Bin { get; set; } = NoBin;
 
-    public bool SetSuperType(string typeName)
+    public void SetSuperType(string typeName)
     {
         Inner = MaterialTypes.Create(typeName);
         if (Inner == null)
         {
             Log.Notice($"Batched material references invalid super type ({typeName})\n");
         }
-        return true;
     }
 
-    public bool SuperApply(MaterialContext? context) => Inner != null && Inner.Apply(context);
+    public void SuperApply(MaterialContext? context)
+    {
+        if (Inner != null)
+        {
+            Inner.Apply(context);
+        }
+    }
 
     public bool SuperUnapply(MaterialContext? context) => Inner != null && Inner.Unapply(context);
 

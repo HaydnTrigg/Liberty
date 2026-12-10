@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CECargo_cpp;
 
 public partial class CECargo
 {
@@ -103,11 +102,6 @@ public partial class CECargo
         return 0.0f;
     }
 
-    public new virtual uint GetType()
-    {
-        return CARGO_TYPE;
-    }
-
     public override bool GetEquipDesc(EquipDesc desc)
     {
         if (count == 0)
@@ -174,6 +168,3 @@ public partial class CECargo
     }
 }
 
-internal static partial class CECargo_cpp
-{
-}

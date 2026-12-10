@@ -34,7 +34,7 @@ public unsafe partial class IVP_Compact_Ledge_Generator
 				{
 					if (point_hash.find_point(e.start_point) == null)
 					{
-						e.start_point.tmp.compact_index = point_cnt;
+						e.start_point.compact_index = point_cnt;
 						point_cnt++;
 						point_hash.add_point(e.start_point);
 
@@ -43,7 +43,6 @@ public unsafe partial class IVP_Compact_Ledge_Generator
 				}
 			}
 		}
-		edge_cnt = 0;
 		edge_hash = new IVP_Hash(hash_size * 4, sizeof(int), -1);
 		{
 			int i;
@@ -72,11 +71,10 @@ public unsafe partial class IVP_Compact_Ledge_Generator
 					for (j = 0; j < 3; edge = edge.next, j++)
 					{
 						IVP_Compact_Edge* c_edge = c_tri->get_edge(j);
-						c_edge->set_start_point_index(edge.start_point.tmp.compact_index);
+						c_edge->set_start_point_index(edge.start_point.compact_index);
 
 						int edge_key = edge.serial;
 						edge_hash.add(MemoryMarshal.AsBytes(new ReadOnlySpan<int>(in edge_key)), (nint)(i * 4 + j + 1));
-						edge_cnt++;
 					}
 				}
 				triangle_vec.add(c_tri);
@@ -115,7 +113,6 @@ public unsafe partial class IVP_Compact_Ledge_Generator
 	{
 
 		IVP_Compact_Ledge* c_ledge = (IVP_Compact_Ledge*)mem;
-		this.compact_ledge = c_ledge;
 		c_ledge->c_ledge_init();
 		c_ledge->n_triangles = (short)n_triangles;
 		mem += sizeof(IVP_Compact_Ledge);
@@ -137,7 +134,6 @@ public unsafe partial class IVP_Compact_Ledge_Generator
 			mem += sizeof(IVP_Compact_Poly_Point);
 		}
 
-		c_ledge->set_is_compact(IVP_TRUE);
 		c_ledge->set_size((int)(mem - (byte*)c_ledge));
 	}
 

@@ -4,8 +4,6 @@ using static Liberty.Game.Common.BehaviorFactory_cpp;
 
 public abstract partial class IBF_Virtual
 {
-    public abstract int get_id();
-
     public abstract Behavior? create();
 
     public abstract string? get_name();
@@ -40,11 +38,6 @@ public partial class IBehaviorFactory<T> : IBF_Virtual where T : Behavior
         factories.count++;
     }
 
-    public override int get_id()
-    {
-        return id;
-    }
-
     public override Behavior? create()
     {
         return make(id);
@@ -62,11 +55,11 @@ public partial class IBehaviorFactory<T> : IBF_Virtual where T : Behavior
 
 public partial class NullBehavior : Behavior
 {
-    public NullBehavior(int type) : base(type)
+    public NullBehavior() : base()
     {
     }
 
-    public override bool init(IObjRW? arg0, IBehaviorManager? arg1, PilotState? arg2)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
         return true;
     }
@@ -79,7 +72,7 @@ public partial class NullBehavior : Behavior
     {
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         return 1;
     }
@@ -92,19 +85,6 @@ public partial class NullBehavior : Behavior
 
 public static partial class BehaviorTypes
 {
-    public static string? get_behavior_name(int id)
-    {
-        if (id == -1)
-        {
-            return "BEHAVIOR_ID_NONE";
-        }
-        if (factories.factory[id] is IBF_Virtual factory)
-        {
-            return factory.get_name();
-        }
-        return null;
-    }
-
     public static int get_behavior_id(string? name)
     {
         return factories.find(name);
@@ -126,25 +106,4 @@ public static partial class Globals
 internal static partial class BehaviorFactory_cpp
 {
     internal static BehaviorFactoryTable factories = new();
-    internal static IBehaviorFactory<NullBehavior> null_factory;
-    internal static IBehaviorFactory<BuzzBehavior> buzz_factory;
-    internal static IBehaviorFactory<GotoBehavior> goto_factory;
-    internal static IBehaviorFactory<TrailBehavior> trail_factory;
-    internal static IBehaviorFactory<FleeBehavior> flee_factory;
-    internal static IBehaviorFactory<EvadeBehavior> evade_factory;
-    internal static IBehaviorFactory<IdleBehavior> idle_factory;
-    internal static IBehaviorFactory<DockBehavior> dock_factory;
-    internal static IBehaviorFactory<LaunchBehavior> launch_factory;
-    internal static IBehaviorFactory<InstantTradeLaneBehavior> instant_trade_lane_factory;
-    internal static IBehaviorFactory<FormationBehavior> formation_factory;
-    internal static IBehaviorFactory<LargeShipBehavior> large_ship_factory;
-    internal static IBehaviorFactory<CruiseBehavior> cruise_factory;
-    internal static IBehaviorFactory<StrafeBehavior> strafe_factory;
-    internal static IBehaviorFactory<GuideBehavior> guide_factory;
-    internal static IBehaviorFactory<FaceBehavior> face_factory;
-    internal static IBehaviorFactory<LootBehavior> loot_factory;
-    internal static IBehaviorFactory<FollowBehavior> follow_factory;
-    internal static IBehaviorFactory<DrasticEvadeBehavior> drastic_evade_factory;
-    internal static IBehaviorFactory<FreeFlightBehavior> free_flight_factory;
-    internal static IBehaviorFactory<DelayBehavior> delay_factory;
 }

@@ -2,7 +2,6 @@ using Liberty.Engine.Cameras;
 using System;
 using Liberty.Engine.Mathematics;
 using Liberty.Graphics;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Materials.Appearance;
 

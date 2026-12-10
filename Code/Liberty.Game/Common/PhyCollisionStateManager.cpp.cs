@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.PhyCollisionStateManager_cpp;
 
 public static partial class PhySys
 {
@@ -38,41 +37,13 @@ public static partial class PhySys
             return cobject.physical != null && state.Desired(cobject.physical);
         }
 
-        public bool get_actual_collision_state()
-        {
-            return cobject.physical != null && state.Actual(cobject.physical);
-        }
-
-        public void update(float delta)
+        public void update()
         {
             if (cobject.physical != null)
             {
-                state.Update(cobject.physical, delta);
+                state.Update(cobject.physical);
             }
-        }
-
-        public int get_intruding_cobjs(bool recurse, CheapSet<CObject?, object> intruders)
-        {
-            if (cobject.physical != null)
-            {
-                StdVector<object?> users = new(16);
-                int count = state.Intruders(cobject.physical, users.data());
-                if (count > users.size())
-                {
-                    users.resize(count);
-                    count = state.Intruders(cobject.physical, users.data());
-                }
-                for (int i = 0; i < count; i++)
-                {
-                    CObject? other = (CObject?)users[i];
-                    intruders.insert(recurse ? GetRoot(other) : other);
-                }
-            }
-            return intruders.size();
         }
     }
 }
 
-internal static partial class PhyCollisionStateManager_cpp
-{
-}

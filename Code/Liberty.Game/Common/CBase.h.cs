@@ -7,10 +7,6 @@ public partial interface CBase
 
     ref CObject? cobj => ref CBase_state.cobj;
 
-    void advise(bool on)
-    {
-    }
-
     void cobject(CObject? @object)
     {
         cobj = @object;
@@ -19,10 +15,6 @@ public partial interface CBase
     CObject? cobject()
     {
         return cobj;
-    }
-
-    void notify_of_destruction(object? @object)
-    {
     }
 }
 

@@ -15,21 +15,11 @@ public class SplinePath : IMotionPath
         Spline = new CatmullRomSpline(points);
     }
 
-    public bool SetClosed(bool closed)
-    {
-        if (Spline == null)
-        {
-            return false;
-        }
-        Spline.SetClosed(closed);
-        return true;
-    }
-
-    public virtual bool FromString(string? text)
+    public virtual void FromString(string? text)
     {
         if (text == null)
         {
-            return false;
+            return;
         }
 
         byte[] bytes = Encoding.Latin1.GetBytes(text);
@@ -50,9 +40,7 @@ public class SplinePath : IMotionPath
         {
             SetControlPoints(points);
             Spline!.SetClosed(closed);
-            return true;
         }
-        return false;
     }
 
     public bool GetPosition(float t, ref Vector position)
@@ -166,17 +154,16 @@ public sealed class OrientationSplinePath : SplinePath
         Spline!.EnableOrientations();
     }
 
-    public bool SetControlPointOrientations(IReadOnlyList<Quaternion> orientations)
+    public void SetControlPointOrientations(IReadOnlyList<Quaternion> orientations)
     {
         if (Spline == null || Spline.PointCount != orientations.Count)
         {
-            return false;
+            return;
         }
         for (int i = 0; i < orientations.Count; i++)
         {
             Spline.SetPointOrientation((uint)i, orientations[i]);
         }
-        return true;
     }
 
     public override bool GetOrientation(float t, ref Quaternion orientation)
@@ -189,11 +176,11 @@ public sealed class OrientationSplinePath : SplinePath
         return true;
     }
 
-    public override bool FromString(string? text)
+    public override void FromString(string? text)
     {
         if (text == null)
         {
-            return false;
+            return;
         }
 
         byte[] bytes = Encoding.Latin1.GetBytes(text);
@@ -239,9 +226,7 @@ public sealed class OrientationSplinePath : SplinePath
             SetControlPoints(points);
             SetControlPointOrientations(orientations);
             Spline!.SetClosed(closed);
-            return true;
         }
-        return false;
     }
 }
 

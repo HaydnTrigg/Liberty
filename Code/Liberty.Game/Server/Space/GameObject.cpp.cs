@@ -18,12 +18,11 @@ public partial class GameObject
 
     protected override void Destruct()
     {
-        ((CBase)this).advise(false);
         CBase_state.cobj.Release();
         base.Destruct();
     }
 
-    public virtual bool object_destroyed(DestroyType type, uint arg1)
+    public virtual bool object_destroyed(DestroyType type, uint killer)
     {
         csimple().set_hit_pts(0.0f);
         starSystem.object_destroyed(this, type);
@@ -57,7 +56,7 @@ public partial class GameObject
         if (!SinglePlayer() && csimple().GetOwnerPlayer() != 0)
         {
             PhySys.RCBegin(csimple(), CBase_state.cobj.get_position(), CBase_state.cobj.get_velocity(),
-                new Quaternion(CBase_state.cobj.get_orientation()), CBase_state.cobj.get_angular_velocity());
+                new Quaternion(CBase_state.cobj.get_orientation()));
         }
 
         if (!SinglePlayer() || csimple().GetOwnerPlayer() == 0)
@@ -121,7 +120,7 @@ public partial class GameObject
         }
     }
 
-    public virtual bool update(float arg0)
+    public virtual bool update(float delta)
     {
         return !is_dead();
     }
@@ -137,11 +136,10 @@ public partial class GameObject
         float damage = Collision.CalcCollisionDamage(velocity.Magnitude(), collision.other.get_mass(), get_mass());
 
         SSPObjCollisionInfo info = default;
-        info.unknown00 = get_id();
-        info.unknown04 = collision.subObj;
-        info.unknown08 = collision.other.get_id();
-        info.unknown0C = collision.otherSubObj;
-        info.unknown10 = damage;
+        info.attacker = get_id();
+        info.target = collision.other.get_id();
+        info.targetSubObj = collision.otherSubObj;
+        info.damage = damage;
         starSystem.object_collision(info, collision.other);
     }
 
@@ -241,7 +239,7 @@ public partial class GameObject
         if (in_damage_callback())
         {
             SERVER_ERROR("Server/Space/GameObject.cpp", 296, "ID(0x%X) Arch(%s): Tried to apply damage of type %s within another damage callback.", get_id(),
-                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString(damage.get_cause()));
+                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString());
         }
 
         set_damage_callback(true);
@@ -361,44 +359,36 @@ public partial class GameObject
         return Std.find(flaggedFor.begin(), flaggedFor.end(), client) != flaggedFor.end();
     }
 
-    public override int set_throttle(float arg0)
+    public override void set_throttle(float throttle)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_axis_throttle(in Vector arg0)
+    public override void set_axis_throttle(in Vector throttle)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_nudge_vec(in Vector arg0)
+    public override void set_nudge_vec(in Vector nudge)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_strafe_dir(StrafeDir arg0)
+    public override void set_strafe_dir(StrafeDir direction)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override FORMATION_RTYPE set_formation_leader(IObjRW? arg0)
+    public override void set_formation_leader(IObjRW? leader)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE set_formation_offset(in Vector arg0)
+    public override void set_formation_offset(in Vector offset)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE add_formation_follower(IObjRW? arg0)
+    public override void add_formation_follower(IObjRW? follower)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE remove_formation_follower(IObjRW? arg0)
+    public override void remove_formation_follower(IObjRW? follower)
     {
-        return NO_FORMATION;
     }
 
     public override int get_formation_follower_count()
@@ -406,109 +396,91 @@ public partial class GameObject
         return 0;
     }
 
-    public override FORMATION_RTYPE set_follow_leader(IObjRW? arg0)
+    public override void set_follow_leader(IObjRW? leader)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE set_follow_offset(in Vector arg0)
+    public override void set_follow_offset(in Vector offset)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE add_follow_follower(IObjRW? arg0)
+    public override void add_follow_follower(IObjRW? follower)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE remove_follow_follower(IObjRW? arg0)
+    public override void remove_follow_follower(IObjRW? follower)
     {
-        return NO_FORMATION;
     }
 
-    public override int fire_weapons(global::System.ReadOnlySpan<ushort> arg0, uint arg1, in Vector arg2, int arg3)
+    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
+    {
+    }
+
+    public override void jettison_cargo(ushort id, uint count, uint client)
+    {
+    }
+
+    public override void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
+    {
+    }
+
+    public override int tractor_single(ushort tractor, IObjRW? @object, int client)
     {
         return NOT_SUPPORTED;
     }
 
-    public override int jettison_cargo(ushort arg0, uint arg1, uint arg2)
+    public override void set_gun_target(ushort gun, IObjRW? target, ushort sub_obj, int client)
+    {
+    }
+
+    public override void set_target(IObjRW? target, ushort sub_obj, int client)
+    {
+    }
+
+    public override void toggle_item(ushort id, bool on, int client)
+    {
+    }
+
+    public override void toggle_cruise(bool on, bool disrupted, int client)
+    {
+    }
+
+    public override void toggle_thrusters(bool on, int client)
+    {
+    }
+
+    public override int use_item(ushort id, uint count, int client)
     {
         return NOT_SUPPORTED;
     }
 
-    public override int tractor_objects(ushort arg0, StdVector<IObjRW?> arg1, int arg2)
+    public override void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback)
+    {
+    }
+
+    public override void request_cancel(uint type, uint target, uint param)
+    {
+    }
+
+    public override int go_tradelane(IObjInspect? entrance, IObjInspect? exit, bool instant)
     {
         return NOT_SUPPORTED;
     }
 
-    public override int tractor_single(ushort arg0, IObjRW? arg1, int arg2)
+    public override void stop_tradelane()
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_gun_target(ushort arg0, IObjRW? arg1, ushort arg2, int arg3)
+    public override void request_dock_cancel(uint target)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_target(IObjRW? arg0, ushort arg1, int arg2)
+    public override void instant_dock(uint target)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int toggle_item(ushort arg0, bool arg1, int arg2)
+    public override void send_message(uint message)
     {
-        return NOT_SUPPORTED;
-    }
-
-    public override int toggle_cruise(bool arg0, bool arg1, int arg2)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int toggle_thrusters(bool arg0, int arg1)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int use_item(ushort arg0, uint arg1, int arg2)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int request_event(uint arg0, uint arg1, uint arg2, uint arg3, IObjAffect.RequestCB? arg4)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int request_cancel(uint arg0, uint arg1, uint arg2)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int go_tradelane(IObjInspect? arg0, IObjInspect? arg1, bool arg2, float arg3)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int stop_tradelane()
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int request_dock_cancel(uint arg0, uint arg1)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int instant_dock(uint arg0)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int send_message(uint arg0)
-    {
-        return NOT_SUPPORTED;
     }
 }
 
@@ -548,5 +520,4 @@ public static partial class Globals
 internal static partial class GameObject_cpp
 {
     internal const int NOT_SUPPORTED = -3;
-    internal const FORMATION_RTYPE NO_FORMATION = (FORMATION_RTYPE)(-8);
 }

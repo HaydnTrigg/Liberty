@@ -4,13 +4,13 @@ using static Liberty.Game.Common.WeaponModDB_cpp;
 
 public static partial class Globals
 {
-    public static int WeaponModDB_load(string? file_name)
+    public static void WeaponModDB_load(string? file_name)
     {
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file_name, false))
         {
             COMMON_ERROR("Common/WeaponModDB.cpp", 31, "Failed to open WeaponMod file %s.", file_name);
-            return 0;
+            return;
         }
 
         while (ini.read_header())
@@ -33,7 +33,6 @@ public static partial class Globals
                 }
             }
         }
-        return 0;
     }
 
     public static void WeaponModDB_destroy()

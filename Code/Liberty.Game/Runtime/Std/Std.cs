@@ -13,13 +13,8 @@ public static partial class Std
 
     public static void sort<T>(Span<T> items) => sort(items, Less<T>());
 
-    public static void stable_sort<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last) =>
-        stable_sort(Range(first, last), Less<T>());
-
     public static void stable_sort<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last, Func<T, T, bool> less) =>
         stable_sort(Range(first, last), less);
-
-    public static void stable_sort<T>(Span<T> items) => stable_sort(items, Less<T>());
 
     public static void stable_sort<T>(Span<T> items, Func<T, T, bool> less) => MergeSort(items.ToArray(), less).CopyTo(items);
 
@@ -34,9 +29,6 @@ public static partial class Std
     public static StdVector<T>.Iterator upper_bound<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last, T value) =>
         first + upper_bound(Range(first, last), value, Less<T>());
 
-    public static StdVector<T>.Iterator upper_bound<T, TValue>(StdVector<T>.Iterator first, StdVector<T>.Iterator last,
-        TValue value, Func<TValue, T, bool> less) => first + upper_bound(Range(first, last), value, less);
-
     public static bool binary_search<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last, T value) =>
         binary_search(Range(first, last), value, Less<T>());
 
@@ -46,29 +38,22 @@ public static partial class Std
     public static StdVector<T>.Iterator remove_if<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last,
         Func<T, bool> predicate) => first + remove_if(Range(first, last), predicate);
 
-    public static StdVector<T>.Iterator unique<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last) =>
-        first + unique(Range(first, last), Equal<T>());
-
-    public static void reverse<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last) => Range(first, last).Reverse();
-
-    public static void fill<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last, T value) => Range(first, last).Fill(value);
-
     public static int lower_bound<T, TValue>(ReadOnlySpan<T> items, TValue value, Func<T, TValue, bool> less)
     {
         int first = 0;
         int count = items.Length;
         while (0 < count)
         {
-            int count2 = count >> 1;
-            int mid = first + count2;
+            int half = count >> 1;
+            int mid = first + half;
             if (less(items[mid], value))
             {
                 first = mid + 1;
-                count -= count2 + 1;
+                count -= half + 1;
             }
             else
             {
-                count = count2;
+                count = half;
             }
         }
         return first;
@@ -80,16 +65,16 @@ public static partial class Std
         int count = items.Length;
         while (0 < count)
         {
-            int count2 = count >> 1;
-            int mid = first + count2;
+            int half = count >> 1;
+            int mid = first + half;
             if (less(value, items[mid]))
             {
-                count = count2;
+                count = half;
             }
             else
             {
                 first = mid + 1;
-                count -= count2 + 1;
+                count -= half + 1;
             }
         }
         return first;
@@ -143,23 +128,6 @@ public static partial class Std
         return first;
     }
 
-    public static int unique<T>(Span<T> items, Func<T, T, bool> equal)
-    {
-        if (items.Length == 0)
-        {
-            return 0;
-        }
-        int kept = 0;
-        for (int index = 1; index < items.Length; index++)
-        {
-            if (!equal(items[kept], items[index]))
-            {
-                items[++kept] = items[index];
-            }
-        }
-        return kept + 1;
-    }
-
     public static TIt find<TIt, T>(TIt first, TIt last, T value) where TIt : struct, IStdIterator<TIt, T>
     {
         for (; first != last; ++first)
@@ -191,89 +159,24 @@ public static partial class Std
     public static StdList<T>.Iterator find_if<T>(StdList<T>.Iterator first, StdList<T>.Iterator last, Func<T, bool> predicate) =>
         FindIf<StdList<T>.Iterator, T>(first, last, predicate);
 
-    public static StdTree<TKey, T>.Iterator find_if<TKey, T>(StdTree<TKey, T>.Iterator first, StdTree<TKey, T>.Iterator last,
-        Func<T, bool> predicate) => FindIf<StdTree<TKey, T>.Iterator, T>(first, last, predicate);
-
-    public static int count_if<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last, Func<T, bool> predicate) =>
-        CountIf<StdVector<T>.Iterator, T>(first, last, predicate);
-
-    public static int count_if<T>(StdList<T>.Iterator first, StdList<T>.Iterator last, Func<T, bool> predicate) =>
-        CountIf<StdList<T>.Iterator, T>(first, last, predicate);
-
-    public static int count_if<TKey, T>(StdTree<TKey, T>.Iterator first, StdTree<TKey, T>.Iterator last, Func<T, bool> predicate) =>
-        CountIf<StdTree<TKey, T>.Iterator, T>(first, last, predicate);
-
-    public static bool any_of<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last, Func<T, bool> predicate) =>
-        find_if(first, last, predicate) != last;
-
-    public static bool any_of<T>(StdList<T>.Iterator first, StdList<T>.Iterator last, Func<T, bool> predicate) =>
-        find_if(first, last, predicate) != last;
-
-    public static bool any_of<TKey, T>(StdTree<TKey, T>.Iterator first, StdTree<TKey, T>.Iterator last, Func<T, bool> predicate) =>
-        find_if(first, last, predicate) != last;
-
-    public static bool none_of<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last, Func<T, bool> predicate) =>
-        !any_of(first, last, predicate);
-
-    public static bool none_of<T>(StdList<T>.Iterator first, StdList<T>.Iterator last, Func<T, bool> predicate) =>
-        !any_of(first, last, predicate);
-
-    public static bool none_of<TKey, T>(StdTree<TKey, T>.Iterator first, StdTree<TKey, T>.Iterator last, Func<T, bool> predicate) =>
-        !any_of(first, last, predicate);
-
-    public static bool all_of<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last, Func<T, bool> predicate) =>
-        !any_of(first, last, item => !predicate(item));
-
-    public static bool all_of<T>(StdList<T>.Iterator first, StdList<T>.Iterator last, Func<T, bool> predicate) =>
-        !any_of(first, last, item => !predicate(item));
-
-    public static bool all_of<TKey, T>(StdTree<TKey, T>.Iterator first, StdTree<TKey, T>.Iterator last, Func<T, bool> predicate) =>
-        !any_of(first, last, item => !predicate(item));
-
     public static StdVector<T>.Iterator min_element<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last,
         Func<T, T, bool>? less = null) => MinElement<StdVector<T>.Iterator, T>(first, last, less ?? Less<T>());
-
-    public static StdList<T>.Iterator min_element<T>(StdList<T>.Iterator first, StdList<T>.Iterator last,
-        Func<T, T, bool>? less = null) => MinElement<StdList<T>.Iterator, T>(first, last, less ?? Less<T>());
 
     public static StdVector<T>.Iterator max_element<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last,
         Func<T, T, bool>? less = null) => MaxElement<StdVector<T>.Iterator, T>(first, last, less ?? Less<T>());
 
-    public static StdList<T>.Iterator max_element<T>(StdList<T>.Iterator first, StdList<T>.Iterator last,
-        Func<T, T, bool>? less = null) => MaxElement<StdList<T>.Iterator, T>(first, last, less ?? Less<T>());
-
-    public static int distance<T>(StdVector<T>.Iterator first, StdVector<T>.Iterator last) => last - first;
-
-    public static int distance<T>(StdList<T>.Iterator first, StdList<T>.Iterator last) => Distance<StdList<T>.Iterator, T>(first, last);
-
     public static int distance<TKey, T>(StdTree<TKey, T>.Iterator first, StdTree<TKey, T>.Iterator last) =>
         Distance<StdTree<TKey, T>.Iterator, T>(first, last);
 
-    public static StdVector<T>.Iterator next<T>(StdVector<T>.Iterator it, int count = 1) => it + count;
-
     public static StdList<T>.Iterator next<T>(StdList<T>.Iterator it, int count = 1) => Advance<StdList<T>.Iterator, T>(it, count);
 
-    public static StdTree<TKey, T>.Iterator next<TKey, T>(StdTree<TKey, T>.Iterator it, int count = 1) =>
-        Advance<StdTree<TKey, T>.Iterator, T>(it, count);
-
-    public static StdVector<T>.Iterator prev<T>(StdVector<T>.Iterator it, int count = 1) => it - count;
-
     public static StdList<T>.Iterator prev<T>(StdList<T>.Iterator it, int count = 1) => Advance<StdList<T>.Iterator, T>(it, -count);
-
-    public static StdTree<TKey, T>.Iterator prev<TKey, T>(StdTree<TKey, T>.Iterator it, int count = 1) =>
-        Advance<StdTree<TKey, T>.Iterator, T>(it, -count);
 
     public static void advance<T>(ref StdVector<T>.Iterator it, int count) => it += count;
 
     public static void advance<T>(ref StdList<T>.Iterator it, int count) => it = Advance<StdList<T>.Iterator, T>(it, count);
 
-    public static void advance<TKey, T>(ref StdTree<TKey, T>.Iterator it, int count) => it = Advance<StdTree<TKey, T>.Iterator, T>(it, count);
-
-    public static void swap<T>(ref T left, ref T right) => (left, right) = (right, left);
-
     public static Func<T, T, bool> Less<T>() => StdLess.Predicate(StdLess<T>.Default);
-
-    public static Func<T, T, bool> Equal<T>() => StdEqual<T>.Default.Equals;
 
     internal static T[] MergeSort<T>(T[] items, Func<T, T, bool> less)
     {
@@ -326,19 +229,6 @@ public static partial class Std
             }
         }
         return first;
-    }
-
-    private static int CountIf<TIt, T>(TIt first, TIt last, Func<T, bool> predicate) where TIt : struct, IStdIterator<TIt, T>
-    {
-        int result = 0;
-        for (; first != last; ++first)
-        {
-            if (predicate(first.Value))
-            {
-                result++;
-            }
-        }
-        return result;
     }
 
     private static TIt MinElement<TIt, T>(TIt first, TIt last, Func<T, T, bool> less) where TIt : struct, IStdIterator<TIt, T>

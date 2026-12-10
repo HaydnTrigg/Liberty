@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CCounterMeasure_cpp;
 
 public partial class CCounterMeasure
 {
@@ -32,6 +31,3 @@ public partial class CCounterMeasure
     }
 }
 
-internal static partial class CCounterMeasure_cpp
-{
-}

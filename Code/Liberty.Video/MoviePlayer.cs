@@ -37,8 +37,6 @@ public sealed class MoviePlayer : IDisposable
 
     public int FramesShown { get; private set; }
 
-    public int FramesDropped { get; private set; }
-
     public double Clock { get; private set; }
 
     public long AudioPlayed => sound?.Played ?? 0;
@@ -112,10 +110,6 @@ public sealed class MoviePlayer : IDisposable
             if (current != null)
             {
                 reader.Recycle(current);
-                if (current != shown)
-                {
-                    FramesDropped++;
-                }
             }
             current = next;
             next = reader.Peek();
@@ -144,8 +138,6 @@ public sealed class MoviePlayer : IDisposable
         }
         return true;
     }
-
-    public void Skip() => skipped = true;
 
     public void Dispose()
     {

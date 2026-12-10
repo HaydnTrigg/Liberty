@@ -207,6 +207,5 @@ public static partial class ScriptSequence_h
     public const int SCRIPT_ACCEPTED = 2;
     public const int SCRIPT_DECLINED = 3;
     public const int SCRIPT_INFO = 4;
-    public const int SCRIPT_END = 5;
     public const int SCRIPT_GROUP = 6;
 }

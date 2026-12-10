@@ -13,30 +13,17 @@ internal sealed class FxMeshAppearanceProperties : FxAppearanceProperties
 {
     public readonly FxAnimatedTransform ParticleTransform = new();
 
-    public int MeshId;
-
     public string? MeshName = "";
 
     public bool UseParticleTransform;
 
-    public override bool SetBool(uint key, bool value)
+    public override void SetBool(uint key, bool value)
     {
         if (key != FxPropertyKeys.MeshAppUseParticleTransform)
         {
-            return false;
+            return;
         }
         UseParticleTransform = value;
-        return true;
-    }
-
-    public override bool SetInt(uint key, int value)
-    {
-        if (key != FxPropertyKeys.MeshAppMeshId)
-        {
-            return false;
-        }
-        MeshId = value;
-        return true;
     }
 
     public override bool SetString(uint key, string? value)
@@ -87,7 +74,7 @@ internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
             return;
         }
         FxMeshAppearanceProperties properties = MeshProperties;
-        IFxMesh? mesh = factory.Create(properties.MeshId, properties.MeshName, world.RotateTranslate(motion.Position));
+        IFxMesh? mesh = factory.Create(properties.MeshName, world.RotateTranslate(motion.Position));
         if (mesh == null)
         {
             return;
@@ -110,9 +97,9 @@ internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
 
     public override bool GetBoundingSphere(out FxSphere sphere) => BoundParticles(out sphere, _ => 0.0f, lastFirst: false);
 
-    public override void UpdateTransform(float seconds, in Transform parentTransform)
+    public override void UpdateTransform(in Transform parentTransform)
     {
-        base.UpdateTransform(seconds, parentTransform);
+        base.UpdateTransform(parentTransform);
         bool useParticleTransform = MeshProperties.UseParticleTransform;
         for (MeshParticle? particle = particles.Head; particle != null; particle = particle.Next)
         {

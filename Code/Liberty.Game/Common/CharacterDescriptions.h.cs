@@ -83,14 +83,6 @@ public partial class CharacterBehaviorDescription
     public FmtStr text2 = new();
     public uint rtc;
     public uint client;
-
-    protected virtual void Destruct()
-    {
-        text2.Delete();
-        text1.Delete();
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class MissionVendorOfferDescription
@@ -122,15 +114,6 @@ public partial class MissionVendorOfferDescription
     public FmtStr text2 = new();
     public uint reward;
     public uint client;
-
-    protected virtual void Destruct()
-    {
-        text2.Delete();
-        text1.Delete();
-        text0.Delete();
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class NewsBroadcastDescription
@@ -151,7 +134,6 @@ public partial class NewsBroadcastDescription
         text.clear();
         logo = null;
         audio = null;
-        client = 0;
     }
 
     public uint @base;
@@ -163,7 +145,6 @@ public partial class NewsBroadcastDescription
     public FmtStr text = new();
     public string? logo;
     public string? audio;
-    public uint client;
 
     protected virtual void Destruct()
     {
@@ -185,7 +166,6 @@ public partial class AmbientScriptDescription
 
     public uint room;
     public uint type;
-    public bool loop;
     public string? name;
     public uint client;
 }

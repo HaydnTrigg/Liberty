@@ -4,7 +4,7 @@ using static Liberty.Server.DllMain_cpp;
 
 public static partial class Globals
 {
-    public static bool DllMain(object? hinstDLL, uint fdwReason, object? lpvReserved)
+    public static void DllMain(uint fdwReason)
     {
         switch (fdwReason)
         {
@@ -18,7 +18,6 @@ public static partial class Globals
                 break;
         }
 
-        return true;
     }
 }
 

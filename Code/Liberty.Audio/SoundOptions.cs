@@ -5,31 +5,24 @@ namespace Liberty.Audio;
 [Flags]
 public enum DeviceOptions : uint
 {
-    None = 0,
     Use2DHardware = 1,
     Use3DHardware = 2,
     UseEax = 4,
-    UseA3D = 8,
     RightHanded = 16,
     CreateAll2DInSoftware = 32,
     Software3DUserDefined = 64,
     Software3DBasic = 128,
     Software3DLight = 256,
     Software3DFull = 512,
-    Software3DNone = 1024,
-    NoHardware = 2048,
 }
 
 [Flags]
 public enum ArchetypeOptions : uint
 {
-    None = 0,
     MuteAtMaxDistance = 1,
     FrequencyControl = 2,
-    StickyFocus = 4,
     ThreeD = 8,
     Pan = 0x10,
-    Software = 0x20,
     LoopRegion = 0x40,
 }
 
@@ -49,8 +42,6 @@ public sealed record SoundManagerOptions
     public SoftwareAlgorithm Algorithm { get; init; }
 
     public uint MaxChannels { get; init; }
-
-    public bool ForceFrequencyControlToSoftware { get; init; }
 
     public bool NeverSetStartPosition { get; init; }
 

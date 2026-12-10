@@ -43,7 +43,7 @@ public partial class MissionObjectives
     public StdVector<MissionObjective> objectives = new();
     public FmtStr title = new();
     public FmtStr text = new();
-    public byte unknown40;
+    public byte missionType;
 
     protected virtual void Destruct()
     {

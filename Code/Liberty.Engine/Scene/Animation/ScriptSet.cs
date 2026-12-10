@@ -184,11 +184,11 @@ public sealed class ScriptSet
         return GenResult.Ok;
     }
 
-    internal GenResult LoadSubset(FileSystem files, IReadOnlyList<string?> names)
+    internal void LoadSubset(FileSystem files, IReadOnlyList<string?> names)
     {
         if (!files.SetCurrentDirectory("Animation"))
         {
-            return GenResult.Generic;
+            return;
         }
 
         if (files.SetCurrentDirectory("Script"))
@@ -226,10 +226,9 @@ public sealed class ScriptSet
         }
 
         files.SetCurrentDirectory("..");
-        return GenResult.Ok;
     }
 
-    internal GenResult UnloadSubset(IReadOnlyList<string?> names)
+    internal void UnloadSubset(IReadOnlyList<string?> names)
     {
         foreach (string? name in names)
         {
@@ -238,19 +237,14 @@ public sealed class ScriptSet
                 Log.Warning($"Failed to remove animation \"{name}\".\n");
             }
         }
-        return GenResult.Ok;
     }
 
-    internal static GenResult EnumerateScripts(Action<string> callback, FileSystem files)
+    internal static void EnumerateScripts(Action<string> callback, FileSystem files)
     {
-        GenResult result = GenResult.Generic;
-
         if (files.SetCurrentDirectory("Animation"))
         {
             if (files.SetCurrentDirectory("Script"))
             {
-                result = GenResult.Ok;
-
                 nint search = files.FindFirst("*", out FindData found);
                 if (search != FileSystem.InvalidHandle)
                 {
@@ -271,7 +265,6 @@ public sealed class ScriptSet
 
             files.SetCurrentDirectory("..");
         }
-        return result;
     }
 
     private ScriptArchetype GetOrAdd(uint crc)

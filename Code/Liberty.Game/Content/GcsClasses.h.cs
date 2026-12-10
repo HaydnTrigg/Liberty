@@ -192,7 +192,6 @@ public partial class GcsLaunchEvent : GcsCommEvent
         return 3;
     }
 
-    public int number;
     public int dock_type;
 }
 
@@ -203,18 +202,14 @@ public partial class GcsScanEvent : GcsEvent
         this.kind = kind;
         this.receiver = receiver;
         loot = 0;
-        good = 0;
-        response = 1;
     }
 
-    public GcsScanEvent(SystemInfo? system, int kind, uint scanner, uint target, uint other, uint good, int response) : base(system)
+    public GcsScanEvent(SystemInfo? system, int kind, uint scanner, uint target, uint other) : base(system)
     {
         this.kind = kind;
         receiver = scanner;
         this.target = target;
         loot = other;
-        this.good = good;
-        this.response = response;
     }
 
     public override int get_type()
@@ -226,13 +221,10 @@ public partial class GcsScanEvent : GcsEvent
     public uint receiver;
     public uint target;
     public uint loot;
-    public uint good;
-    public int response;
 }
 
 public partial class GcsManager : Singleton<GcsManager>
 {
-    public bool enabled;
     public StdList<GcsSequence?> sequences = new();
     public StdVector<GcsCommRecord> records = new();
     public static GcsManager instance;
@@ -240,24 +232,11 @@ public partial class GcsManager : Singleton<GcsManager>
 
 public abstract partial class GcsHandler
 {
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
     public abstract void handle(int message, object? data);
-
-    public abstract int get_type();
 }
 
 public partial class GcsPhantomHandler : GcsHandler
 {
-    public override int get_type()
-    {
-        return 0;
-    }
-
     public bool is_pending(uint ship, long phantom)
     {
         for (StdList<StdPair<long, uint>>.Iterator it = pending.begin(); it != pending.end(); ++it)

@@ -7,21 +7,6 @@ using static Liberty.Client.RPCLocal.PacketQueue_cpp;
 
 public partial class CPacketQueue
 {
-    protected virtual void Destruct()
-    {
-        foreach (CDAPacket? packet in toClient)
-        {
-            packet!.Release();
-        }
-
-        foreach (CDAPacket? packet in toServer)
-        {
-            packet!.Release();
-        }
-    }
-
-    public void Delete() => Destruct();
-
     public void PushToClient(CDAPacket? packet)
     {
         toClient.push_back(packet);

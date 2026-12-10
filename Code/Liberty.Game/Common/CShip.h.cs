@@ -16,15 +16,10 @@ public partial class CShip : CEqObj, PhySys.Controller
     {
         public CreateParms()
         {
-            unknownE8 = 0;
-            groupName = 0;
             rank = 0;
             usingTradelane = false;
         }
 
-        public ushort[] name = new ushort[24];
-        public uint unknownE8;
-        public uint groupName;
         public uint rank;
         public bool usingTradelane;
     }
@@ -32,11 +27,6 @@ public partial class CShip : CEqObj, PhySys.Controller
     public bool is_player()
     {
         return player;
-    }
-
-    public BayState get_bay_state()
-    {
-        return bayState;
     }
 
     public float get_throttle()
@@ -47,16 +37,6 @@ public partial class CShip : CEqObj, PhySys.Controller
     public ref readonly Vector get_axis_throttle()
     {
         return ref steering.GetAxisThrottle();
-    }
-
-    public void set_axis_throttle(in Vector v)
-    {
-        steering.SetAxisThrottle(v);
-    }
-
-    public void set_angular_drag_factor(float factor)
-    {
-        angularDragFactor = factor;
     }
 
     public float get_max_bank_angle()
@@ -118,7 +98,6 @@ public partial class CShip : CEqObj, PhySys.Controller
     public uint groupID;
     public Watcher<IObjRW> formationLeader = new();
     public Vector formationOffset;
-    public float formationSpeed;
     public StdVector<Watcher<IObjRW>> formationFollowers = new(() => new Watcher<IObjRW>());
     public Watcher<IObjRW> followLeader = new();
     public Vector followOffset;
@@ -126,7 +105,6 @@ public partial class CShip : CEqObj, PhySys.Controller
     public StdVector<Watcher<CShip>> targetedBy = new(() => new Watcher<CShip>());
     public bool launchClear;
     public CSolar? atmosphereSolar;
-    public uint groupName;
     public Watcher<IObjRW> target = new();
     public ushort subTarget;
     public ContinualAnimHandle bayAnimation = new();

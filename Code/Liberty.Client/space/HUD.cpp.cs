@@ -7,7 +7,6 @@ public partial class HUD_Button : WinButton, HUDItem
     public HUD_Button(INI_Reader ini)
     {
         @event = 0;
-        HUDItem_state.name = "Button";
         transform.Translation = new Vector(0.0f, 0.0f, -5.0f);
         while (ini.read_value())
         {
@@ -48,8 +47,6 @@ public partial class HUD_Button : WinButton, HUDItem
             @event = USER_NAV_MAP;
         else if (action == "toggle_manuevers")
             @event = USER_MANEUVER_WINDOW;
-        else
-            DebugPrint("Warning: unknown HUD_Button action %s\n", value);
     }
 
     public override void draw()
@@ -90,7 +87,6 @@ public partial class HUD_Steer : HUDItem
     {
         radius = 40.0f;
         range = 200.0f;
-        HUDItem_state.name = "Steer";
         arrow.load("interface\\hud\\HUD_steeringarrow.3db", null, true);
         while (ini.read_value())
         {
@@ -117,7 +113,7 @@ public partial class HUD_Steer : HUDItem
         return length;
     }
 
-    public virtual void render(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
+    public virtual void render(float dt)
     {
         bool show = true;
         CShip? ship = CShip.cast(Space_GetPlayer());
@@ -177,12 +173,7 @@ public partial class HUD_Steer : HUDItem
 
 public partial interface HUDItem
 {
-    bool unknown04()
-    {
-        return false;
-    }
-
-    void set_pane(global::Liberty.Engine.Cameras.ViewPane? pane)
+    void set_pane()
     {
     }
 
@@ -200,27 +191,18 @@ public partial interface HUDItem
         HUDItem_state.target.CopyFrom(@object);
     }
 
-    void render(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
+    void render(float dt)
     {
     }
 
-    bool key_command(ShipKeyCommand? command)
+    bool key_command()
     {
         return false;
     }
 
-    bool key_event(global::System.ReadOnlySpan<int> @event)
+    bool key_event()
     {
         return false;
-    }
-
-    bool unknown24(uint unknown)
-    {
-        return false;
-    }
-
-    void unknown28()
-    {
     }
 
     void request_tool_tip()
@@ -241,11 +223,6 @@ public partial class HUDItem_Factory
     {
         return null;
     }
-
-    public virtual int unknown04(uint unknown)
-    {
-        return 0;
-    }
 }
 
 public static partial class Globals
@@ -259,26 +236,6 @@ public static partial class Globals
         lastFactory = factory;
     }
 
-    public static void HUD_RemoveFactory(HUDItem_Factory? factory)
-    {
-        HUDItem_Factory? previous = null;
-        for (HUDItem_Factory? f = firstFactory; f != null; f = f.next)
-        {
-            if (f == factory)
-            {
-                if (previous != null)
-                    previous.next = f.next;
-                else
-                    firstFactory = f.next;
-                if (f == lastFactory)
-                    lastFactory = previous;
-                factory!.next = null;
-                return;
-            }
-            previous = f;
-        }
-    }
-
     public static void HUD_SetFile(string? name)
     {
         file = name ?? "";
@@ -286,7 +243,7 @@ public static partial class Globals
 
     public static void HUD_Load()
     {
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (ini.open(file, false))
         {
             while (ini.read_header())
@@ -371,28 +328,27 @@ public static partial class Globals
             item.set_target(@object);
     }
 
-    public static void HUD_SetPane(global::Liberty.Engine.Cameras.ViewPane? pane)
+    public static void HUD_SetPane()
     {
         for (HUDItem? item = firstItem; item != null; item = item.next)
-            item.set_pane(pane);
+            item.set_pane();
     }
 
-    public static void HUD_Render(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
+    public static void HUD_Render(float dt)
     {
         ClientDALib.MaterialBatcher!.SetBinPriority(1, -1);
         for (HUDItem? item = firstItem; item != null; item = item.next)
-            item.render(camera, dt);
+            item.render(dt);
         ClientDALib.MaterialBatcher.SetBinPriority(1, 1);
     }
 
-    public static bool HUD_KeyCommand(ShipKeyCommand? command)
+    public static void HUD_KeyCommand()
     {
         for (HUDItem? item = firstItem; item != null; item = item.next)
         {
-            if (item.key_command(command))
-                return true;
+            if (item.key_command())
+                return;
         }
-        return false;
     }
 
     public static void HUD_TargetObject(uint id, ushort subObj)
@@ -404,11 +360,11 @@ public static partial class Globals
         Space_KeyCommand(command);
     }
 
-    public static bool HUD_KeyEvent(global::System.ReadOnlySpan<int> @event)
+    public static bool HUD_KeyEvent()
     {
         for (HUDItem? item = firstItem; item != null; item = item.next)
         {
-            if (item.key_event(@event))
+            if (item.key_event())
                 return true;
         }
         return false;
@@ -527,12 +483,12 @@ public static partial class Globals
             {
                 IBehaviorManager? manager = player.get_behavior_interface();
                 if (manager != null && manager.behaviorID == BEHAVIOR_DRASTIC_EVADE && hudManeuvers != null)
-                    hudManeuvers.end_mouse_steering(0);
+                    hudManeuvers.end_mouse_steering();
             }
         }
     }
 
-    public static void HUD_WindowMessage(uint message, uint wParam, uint lParam)
+    public static void HUD_WindowMessage(uint message)
     {
         if (message == WM_LBUTTONDOWN)
             clicked = true;
@@ -556,16 +512,6 @@ public static partial class Globals
             interfaceState &= ~bits;
         if (Globals.g_pServer != null)
             Globals.g_pServer.SetInterfaceState(clientID, interfaceState);
-    }
-
-    public static void HUD_SetTargetWindowSetting(uint value)
-    {
-        targetWindowSetting = value;
-    }
-
-    public static void HUD_SetStatusWindowSetting(uint value)
-    {
-        statusWindowSetting = value;
     }
 
     public static void HUD_SetDirection(float x, float y, float z)
@@ -682,7 +628,6 @@ public static partial class Globals
         for (HUDItem? item = firstItem; item != null; item = item.next)
         {
             using CensusScope scope = new CensusScope(census, "hud.item[%d]", index++);
-            census.text("name", item.HUDItem_state.name);
             census.integer("tool_tip_id", item.toolTipIds);
             if (item is HUD_Button button)
             {
@@ -725,8 +670,6 @@ internal static partial class HUD_cpp
     internal static float steerStartY = 0.0f;
     internal static bool buttonsShown = false;
     internal static float throttle = 0.0f;
-    internal static uint targetWindowSetting = 0;
-    internal static uint statusWindowSetting = 0;
 
     internal static void SetTurnSensitivity(float value)
     {
@@ -738,8 +681,6 @@ internal static partial class HUD_cpp
                 behavior.set_turn_sensitivity(value);
         }
     }
-
-    internal static PerfOptions.Registrar turnSensitivityOption;
 
     internal static IBehaviorManager? PlayerBehaviorManager()
     {
@@ -760,7 +701,4 @@ internal static partial class HUD_cpp
             return CEEngine.cast(ship.equipManager.FindFirst(CEquip.ENGINE_TYPE));
         return null;
     }
-
-    internal static HUDFACTORY<HUD_Steer> steerFactory;
-    internal static HUDFACTORY<HUD_Button> buttonFactory;
 }

@@ -25,11 +25,10 @@ public partial class PilotState
         tougher = false;
     }
 
-    public bool init(IObjRW? obj, IBehaviorManager? m)
+    public void init(IObjRW? obj, IBehaviorManager? m)
     {
         ship.set(obj);
         manager = m;
-        id = ship.get().get_id();
         surroundings.init(this);
         if (ship.get() != null)
         {
@@ -42,7 +41,6 @@ public partial class PilotState
         tractor.init(this);
         repair.init(this);
         countermeasures.init(this);
-        return true;
     }
 
     public void update(float dt)
@@ -57,7 +55,6 @@ public partial class PilotState
         countermeasures.update(dt);
         thrust.update();
         surroundings.update(dt);
-        tractor.update(dt);
         repair.update(dt);
         formation.update(dt);
 
@@ -73,7 +70,6 @@ public partial class PilotState
     {
         db = d;
         surroundings.set_db(d);
-        targets.set_db(d);
     }
 
     public void update_personality()
@@ -92,7 +88,7 @@ public partial class PilotState
 
 public partial struct DamageTrigger
 {
-    public bool update(float dt, float damage)
+    public void update(float dt, float damage)
     {
         if (damage > 0.0f && damage > threshold)
         {
@@ -103,12 +99,11 @@ public partial struct DamageTrigger
             elapsed += dt;
             if (elapsed <= duration)
             {
-                return true;
+                return;
             }
             elapsed = 0.0f;
             active = false;
         }
-        return false;
     }
 }
 
@@ -145,28 +140,26 @@ public partial class Surroundings
         missile_time = float.MaxValue;
     }
 
-    public bool init(PilotState? s)
+    public void init(PilotState? s)
     {
         if (s == null || s.ship.get() == null)
         {
-            return false;
+            return;
         }
         state = s;
         if (state.ship.get().find_equipment(new global::System.Span<ushort>(ref scanner), 1, 0x80000) != 0)
         {
-            return false;
+            return;
         }
 
         float hit_pts = 0.0f;
         float max_hit_pts = 0.0f;
         state.ship.get().get_status(ref hit_pts, ref max_hit_pts);
         float max_shield = 0.0f;
-        bool up = false;
-        state.ship.get().get_shield_status(ref hit_pts, ref max_shield, ref up);
+        state.ship.get().get_shield_status(ref hit_pts, ref max_shield);
         ships_valid = false;
         scanlist_held = false;
         max_hit_points = max_shield + max_hit_pts;
-        return true;
     }
 
     public void set_db(IObjDB? d)
@@ -178,7 +171,7 @@ public partial class Surroundings
         }
     }
 
-    public void update_missiles(float arg0)
+    public void update_missiles()
     {
         missile.set(null);
         bool found = false;
@@ -228,7 +221,7 @@ public partial class Surroundings
 
     public void update(float dt)
     {
-        update_missiles(dt);
+        update_missiles();
         evade_break.update(dt, damage);
         evade_dodge_more.update(dt, damage);
         brake_reverse.update(dt, damage);
@@ -250,7 +243,7 @@ public partial class Surroundings
         }
     }
 
-    public bool set_personality()
+    public void set_personality()
     {
         if (state != null)
         {
@@ -274,7 +267,6 @@ public partial class Surroundings
             break_apart_formation.set(p.formation.break_apart_formation_damage_trigger_percent * max_hit_points,
                 p.formation.break_apart_formation_damage_trigger_time);
         }
-        return true;
     }
 
     public IObjRW? get_dock_parent(IObjRW? obj)
@@ -575,10 +567,6 @@ public partial class Surroundings
         }
     }
 
-    public void object_added(uint arg0)
-    {
-    }
-
     public bool evade_break_active()
     {
         return evade_break.active;
@@ -642,11 +630,11 @@ public partial class Surroundings
 
 public partial class ThrustManager
 {
-    public bool init(PilotState? pilot)
+    public void init(PilotState? pilot)
     {
         if (pilot.ship.get() == null)
         {
-            return false;
+            return;
         }
         state = pilot;
         auto_level = true;
@@ -656,7 +644,6 @@ public partial class ThrustManager
         max_throttle = 5.0f;
         axis_throttle = new Vector(0.0f, 0.0f, 0.0f);
         cruise_allowed = true;
-        return true;
     }
 
     public void update()
@@ -893,9 +880,7 @@ public partial class Maneuvers
         target_type = 0;
         cruise_time = 0.0f;
         gun_count = 0;
-        unknown834 = -1;
         fire_multiple = 0;
-        unknown108C = MathConstants.Pi / 32.0f;
         gun_fire_interval_time = 0.5f;
         auto_turret_interval_time = 0.5f;
         gun_fire_interval_variance_percent = 0.2f;
@@ -905,36 +890,31 @@ public partial class Maneuvers
         auto_turret_burst_interval_time = 4.0f;
         auto_turret_burst_interval_variance_percent = 0.3f;
         auto_turret_no_burst_interval_time = 2.0f;
-        unknown107C = 0.0f;
-        missile_launch_allow_out_of_range = 0.0f;
         unguided_cone_angle = MathConstants.Pi / 32.0f;
         aim_time = 0.0f;
         missile_launch_interval_time = 3.0f;
         missile_launch_interval_variance_percent = 0.5f;
         missile_launch_cone_angle = MathConstants.Pi;
-        mine_launch_interval = 5.0f;
         mine_launch_cone_angle = MathConstants.Pi / 8.0f;
         gun_fire_accuracy_cone_angle = 0.05f;
         gun_range = 1100.0f;
         missile_launch_range = 800.0f;
     }
 
-    public bool init(PilotState? s)
+    public void init(PilotState? s)
     {
         if (s.ship.get() == null)
         {
-            return false;
+            return;
         }
         state = s;
         gun_count = 0;
-        unknown834 = -1;
         find_weapons();
         for (int i = 0; i < gun_count; i++)
         {
             randomize(guns[i]);
         }
         turret_timer.start(TURRET_PERIOD);
-        return true;
     }
 
     public void randomize(WeaponInfo weapon)
@@ -1042,11 +1022,11 @@ public partial class Maneuvers
         return count;
     }
 
-    public bool find_weapons()
+    public void find_weapons()
     {
         if (state.ship.get() == null)
         {
-            return false;
+            return;
         }
 
         ushort[] gun_ids = new ushort[64];
@@ -1062,21 +1042,19 @@ public partial class Maneuvers
         {
             mine_count = (int)init_weapons(mine_ids, 64, mines, true);
         }
-        return true;
     }
 
-    public bool enable_avoidance(bool on)
+    public void enable_avoidance(bool on)
     {
         if (state.ship.get() == null)
         {
-            return false;
+            return;
         }
         ushort shield = SUBOBJ_ID_NONE;
         if (state.ship.get().find_equipment(new global::System.Span<ushort>(ref shield), 1, 0x100) == 0)
         {
             state.ship.get().toggle_item(shield, on, -1);
         }
-        return true;
     }
 
     public bool set_target(IObjRW? new_target)
@@ -1187,11 +1165,11 @@ public partial class Maneuvers
         }
     }
 
-    public bool fire_turrets()
+    public void fire_turrets()
     {
         if (!enabled || state.targets.mode != 0)
         {
-            return false;
+            return;
         }
 
         float cone = state.info.is_player() ? 0.0f : gun_fire_accuracy_cone_angle;
@@ -1216,7 +1194,7 @@ public partial class Maneuvers
                 state.ship.get().is_pointing_at(ref pointing, gun.id, POINTING_TOLERANCE);
                 if (pointing)
                 {
-                    Vector aim = get_aim(gun_target, SUBOBJ_ID_NONE, true, cone, gun.id);
+                    Vector aim = get_aim(gun_target, true, cone, gun.id);
                     state.ship.get().fire_weapons(new global::System.ReadOnlySpan<ushort>(in gun.id), 1, aim, -1);
                     if (gun.kind != 0)
                     {
@@ -1225,7 +1203,6 @@ public partial class Maneuvers
                 }
             }
         }
-        return true;
     }
 
     public void update(float dt)
@@ -1361,7 +1338,7 @@ public partial class Maneuvers
         return result;
     }
 
-    public Vector get_aim(IObjRW? aim_target, ushort arg1, bool lead, float cone, ushort id)
+    public Vector get_aim(IObjRW? aim_target, bool lead, float cone, ushort id)
     {
         Transform xform = aim_target.get_transform();
         if (lead)
@@ -1406,15 +1383,15 @@ public partial class Maneuvers
         return xform.Translation;
     }
 
-    public int fire_guns(float arg0)
+    public void fire_guns()
     {
         if ((state.targets.weapons & 1) == 0)
         {
-            return 8;
+            return;
         }
         if (state.ship.get() == null || target.get() == null)
         {
-            return 0;
+            return;
         }
 
         bool forced = false;
@@ -1430,7 +1407,7 @@ public partial class Maneuvers
         if (aim_time <= 0.0f)
         {
             Transform xform = target.get().get_transform();
-            Vector aim = get_aim(target.get(), SUBOBJ_ID_NONE, false, cone, SUBOBJ_ID_NONE);
+            Vector aim = get_aim(target.get(), false, cone, SUBOBJ_ID_NONE);
             aim_offset = xform.InverseRotateTranslate(aim);
             aim_time = state.personality.gun.gun_target_point_switch_time;
         }
@@ -1473,18 +1450,17 @@ public partial class Maneuvers
             Vector point = xform.RotateTranslate(aim_offset);
             state.ship.get().fire_weapons(ids, (uint)count, point, -1);
         }
-        return result;
     }
 
-    public int fire_missiles(float arg0)
+    public void fire_missiles()
     {
         if (target.get() == null || state.ship.get() == null)
         {
-            return 0;
+            return;
         }
         if ((target_type & 0x30000000) != 0)
         {
-            return 2;
+            return;
         }
 
         int result = 0;
@@ -1561,21 +1537,19 @@ public partial class Maneuvers
                 }
             }
         }
-        return result;
     }
 
-    public int drop_mines_behind(float arg0)
+    public void drop_mines_behind()
     {
         if (target.get() == null || state.ship.get() == null)
         {
-            return 0;
+            return;
         }
         if ((target_type & 0x30000000) != 0)
         {
-            return 2;
+            return;
         }
 
-        int result = 0;
         bool drop = state.surroundings.drop_mines.active;
         if (state.info.get_velocity().Magnitude() > 20.0f &&
             (drop || state.surroundings.is_enemy_behind(mine_launch_cone_angle, state.personality.mine.mine_launch_range)))
@@ -1589,7 +1563,6 @@ public partial class Maneuvers
                     state.ship.get().get_equipment_status(status, mine.id);
                     if ((status.flags & 0xA) == 0xA)
                     {
-                        result = 1;
                         state.ship.get().fire_weapons(new global::System.ReadOnlySpan<ushort>(in mine.id), 1,
                             in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), -1);
                         if (mine.kind != 0)
@@ -1600,7 +1573,6 @@ public partial class Maneuvers
                 }
             }
         }
-        return result;
     }
 
     public void drop_mines()
@@ -1612,10 +1584,9 @@ public partial class Maneuvers
         }
     }
 
-    public bool get_gun_range(ref float average, ref float longest)
+    public bool get_gun_range(ref float longest)
     {
         float max = 0.0f;
-        float total = 0.0f;
         int count = 0;
         for (int i = 0; i < gun_count; i++)
         {
@@ -1627,36 +1598,33 @@ public partial class Maneuvers
             if (state.ship.get().get_equipment_val(range, guns[i].id, (EquipmentValType)5, 0.0f) == 0)
             {
                 count++;
-                total += range.f;
                 max = max < range.f ? range.f : max;
             }
         }
         if (count > 0)
         {
-            average = total / count;
             longest = max;
             return true;
         }
         return false;
     }
 
-    public bool update_weapons(IObjRW? new_target, float dt, ushort arg2)
+    public void update_weapons(IObjRW? new_target)
     {
         if (!enabled || !set_target(new_target))
         {
-            return false;
+            return;
         }
-        fire_guns_result = fire_guns(dt);
-        fire_missiles(dt);
-        drop_mines_behind(dt);
-        return true;
+        fire_guns();
+        fire_missiles();
+        drop_mines_behind();
     }
 
-    public bool set_personality()
+    public void set_personality()
     {
         if (state == null)
         {
-            return false;
+            return;
         }
 
         Pub.AI.Personality p = get_personality_source(state).personality;
@@ -1672,13 +1640,12 @@ public partial class Maneuvers
         gun_fire_accuracy_cone_angle = p.gun.gun_fire_accuracy_cone_angle;
         float variance = p.gun.gun_range_threshold_variance_percent;
         float range = (random_range(-variance, variance) + 1.0f) * p.gun.gun_range_threshold;
-        float average = 0.0f, longest = 0.0f;
-        if (get_gun_range(ref average, ref longest))
+        float longest = 0.0f;
+        if (get_gun_range(ref longest))
         {
             gun_range = longest * range;
         }
         missile_launch_range = p.missile.missile_launch_range;
-        missile_launch_allow_out_of_range = p.missile.missile_launch_allow_out_of_range ? 1.0f : 0.0f;
         switch (p.gun.fire_style)
         {
             case 0:
@@ -1692,7 +1659,6 @@ public partial class Maneuvers
         missile_launch_interval_time = p.missile.missile_launch_interval_time;
         missile_launch_interval_variance_percent = p.missile.missile_launch_interval_variance_percent;
         missile_launch_cone_angle = p.missile.missile_launch_cone_angle;
-        mine_launch_interval = p.mine.mine_launch_interval;
         mine_launch_cone_angle = p.mine.mine_launch_cone_angle;
         for (int i = 0; i < gun_count; i++)
         {
@@ -1702,7 +1668,6 @@ public partial class Maneuvers
         {
             randomize(mines[i]);
         }
-        return true;
     }
 
     public bool has_weapons()
@@ -1758,11 +1723,11 @@ public partial struct FireSlot
 
 public partial class Countermeasures
 {
-    public bool init(PilotState? s)
+    public void init(PilotState? s)
     {
         if (s == null || s.ship.get() == null)
         {
-            return false;
+            return;
         }
 
         state = s;
@@ -1780,7 +1745,6 @@ public partial class Countermeasures
             }
             activate(true);
         }
-        return true;
     }
 
     public void update(float dt)
@@ -1829,19 +1793,15 @@ public partial class Formation
     {
         free_turn_angle = 0.1f;
         slow_turn_angle = 0.2f;
-        unknownA4 = 200.0f;
         exiting = false;
         exit_time = 0.0f;
         attack_time = 0.0f;
         in_lane = false;
         leader_gone = false;
-        leader_gate = 0;
         lane_instant = false;
         leader.set(null);
         follow_leader.set(null);
         leader_docking = false;
-        leader_dock = 0;
-        lane_position = 0.0f;
         lane_ring = 0;
         lane_next_ring = 0;
         leader_holds_fire = false;
@@ -1851,14 +1811,13 @@ public partial class Formation
         left_formation = false;
     }
 
-    public bool init(PilotState? s)
+    public void init(PilotState? s)
     {
         if (s.ship.get() == null)
         {
-            return false;
+            return;
         }
         state = s;
-        return true;
     }
 
     public void update_personality()
@@ -1965,7 +1924,6 @@ public partial class Formation
         float turn_speed = float.MaxValue;
         limit.speed = speed;
         limit.throttle = 1.0f;
-        limit.turn_throttle = 1.0f;
         limit.followers_in_place = true;
 
         uint count = (uint)CShip.cast(state.ship.get().cobject()).get_formation_followers(followers, 32);
@@ -2039,14 +1997,12 @@ public partial class Formation
             }
             d = turn_speed < d ? turn_speed : d;
             limit.distance = d;
-            limit.turn_throttle = TurnHelper.get_projected_turn_throttle(state.ship.get(), d);
         }
         else
         {
             limit.speed = TurnHelper.get_speed(state.ship.get(), 1.0f, thrust);
             limit.throttle = 1.0f;
             limit.distance = TurnHelper.get_turn_speed(state.ship.get(), 1.0f, 1.0f);
-            limit.turn_throttle = 1.0f;
         }
 
         if (!cruise)
@@ -2073,28 +2029,12 @@ public partial class Formation
         return false;
     }
 
-    public void set_leader_dock(int value, bool flag)
-    {
-        leader_dock = value;
-        leader_docking = flag;
-    }
-
-    public bool get_leader_dock(ref int value)
-    {
-        if (leader_docking)
-        {
-            value = leader_dock;
-        }
-        return leader_docking;
-    }
-
-    public void set_formation_info(bool new_in_lane, int new_ring, int new_next_ring, bool new_instant, float new_position)
+    public void set_formation_info(bool new_in_lane, int new_ring, int new_next_ring, bool new_instant)
     {
         in_lane = new_in_lane;
         lane_ring = new_ring;
         lane_next_ring = new_next_ring;
         lane_instant = new_instant;
-        lane_position = new_position;
     }
 
     public void get_formation_info(FormationInfo info)
@@ -2103,22 +2043,6 @@ public partial class Formation
         info.next_ring = (uint)lane_next_ring;
         info.in_lane = in_lane;
         info.instant = lane_instant;
-        info.position = lane_position;
-    }
-
-    public void set_leader_gate(int value)
-    {
-        leader_gate = value;
-        leader_gone = value != 0;
-    }
-
-    public bool get_leader_gate(ref int value)
-    {
-        if (leader_gone)
-        {
-            value = leader_gate;
-        }
-        return leader_gone;
     }
 
     public void set_leader_dying()
@@ -2148,7 +2072,7 @@ public partial class Formation
         {
             if ((l != null && l.is_dying()) || (!left_formation && !leader_dying && leader.get() != null && !leader_gone))
             {
-                state.ship.get().request_dock_cancel(5, 0);
+                state.ship.get().request_dock_cancel(5);
             }
             set_leader(null);
         }
@@ -2179,7 +2103,7 @@ public partial class Formation
         leader.set(l);
     }
 
-    public int set_follow_leader(IObjRW? l)
+    public void set_follow_leader(IObjRW? l)
     {
         if (l != null && l.get_id() == state.info.get_id())
         {
@@ -2204,7 +2128,7 @@ public partial class Formation
             }
             follow_leader.set(l);
         }
-        return (int)state.ship.get().set_follow_leader(follow_leader.get());
+        state.ship.get().set_follow_leader(follow_leader.get());
     }
 
     public IObjRW? get_leader()
@@ -2281,25 +2205,24 @@ public partial class Formation
         }
     }
 
-    public int leave()
+    public void leave()
     {
         left_formation = true;
         uint id = state.info.get_id();
-        return state.ship.get().request_cancel(1, id, 0xFFFFFFFFu);
+        state.ship.get().request_cancel(1, id, 0xFFFFFFFFu);
     }
 }
 
 public partial class TractorManager
 {
-    public bool init(PilotState? s)
+    public void init(PilotState? s)
     {
         if (s.ship.get() == null)
         {
-            return false;
+            return;
         }
         state = s;
         state.ship.get().find_equipment(new global::System.Span<ushort>(ref tractor), 1, 0x100000);
-        return true;
     }
 
     public bool tractor_in(IObjRW? l)
@@ -2316,14 +2239,14 @@ public partial class TractorManager
         return state.ship.get().tractor_single(tractor, loot.get(), -1) == 0;
     }
 
-    public bool stop()
+    public void stop()
     {
         if (loot.get() == null || tractor == SUBOBJ_ID_NONE)
         {
-            return false;
+            return;
         }
         loot.set(null);
-        return state.ship.get().toggle_item(tractor, false, -1) == 0;
+        state.ship.get().toggle_item(tractor, false, -1);
     }
 }
 
@@ -2385,18 +2308,17 @@ public partial class RepairManager
         return true;
     }
 
-    public bool init(PilotState? s)
+    public void init(PilotState? s)
     {
         if (s.ship.get() == null)
         {
-            return false;
+            return;
         }
         state = s;
         time = 0.0f;
         hull.count = 0;
         shield.count = 0;
         state.ship.get().enumerate_cargo(this);
-        return true;
     }
 
     public void update(float dt)
@@ -2413,7 +2335,7 @@ public partial class RepairManager
         shield.update(dt, state.ship.get());
     }
 
-    public bool set_personality()
+    public void set_personality()
     {
         if (state != null)
         {
@@ -2425,7 +2347,6 @@ public partial class RepairManager
             shield.post_delay = p.repair.use_shield_repair_post_delay;
             shield.at_damage_percent = p.repair.use_shield_repair_at_damage_percent;
         }
-        return true;
     }
 }
 

@@ -11,15 +11,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 
 		if (pc.rot_inertias_are_equal != IVP_FALSE || pc.environment.get_env_state() == IVP_ES_AT)
 		{
-			if (pc.car_wheel != null && (pc.max_surface_deviation == 0.0f))
-			{
-				throw ivp_fatal_error();
-			}
-			else
-			{
-				q_core_f_core.set_fast_multiple_with_clip(in pc.rot_speed, delta_sim_time);
-			}
-
+			q_core_f_core.set_fast_multiple_with_clip(in pc.rot_speed, delta_sim_time);
 			return;
 		}
 
@@ -65,10 +57,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 
 	public void calc_next_PSI_matrix(IVP_Event_Sim event_sim, IVP_U_Vector<IVP_Hull_Manager_Base> active_hull_managers_out)
 	{
-		if (!(core.car_wheel != null && (core.max_surface_deviation == 0.0f)))
-		{
-			core.clip_velocity(ref core.speed, ref core.rot_speed);
-		}
+		core.clip_velocity(ref core.speed, ref core.rot_speed);
 
 		core.current_speed = core.speed.real_length();
 		IVP_FLOAT simulation_delta_time = event_sim.delta_time;
@@ -110,7 +99,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 			q_core_f_core.z * q_core_f_core.z;
 		if (qlen > P_DOUBLE_EPS)
 		{
-			IVP_DOUBLE ilen = IVP_Fast_Math.isqrt(qlen, 3);
+			IVP_DOUBLE ilen = IVP_Fast_Math.isqrt(qlen);
 			IVP_FLOAT abs_angle;
 			abs_angle = IVP_Inline_Math.upper_limit_asin(qlen * ilen);
 			core.abs_omega = 2.0f * abs_angle * core.i_delta_time;
@@ -235,7 +224,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 		}
 	}
 
-	public static void commit_all_hull_managers(IVP_Environment env, IVP_U_Vector<IVP_Hull_Manager_Base> active_hull_managers)
+	public static void commit_all_hull_managers(IVP_U_Vector<IVP_Hull_Manager_Base> active_hull_managers)
 	{
 		int i;
 		for (i = active_hull_managers.len() - 1; i > 1; i--)

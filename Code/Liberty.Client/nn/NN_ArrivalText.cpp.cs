@@ -18,7 +18,7 @@ public partial class NN_ArrivalText
 
     public override bool setup(Win3D? parent, MsgArg param)
     {
-        text = create_text("ArrivalText", "PageHeader", new Vector(-0.45f, 0.24f, 0.0f), null, 0.95f, 0.06f, 1.4f, 0, 0, 0,
+        text = create_text("ArrivalText", "PageHeader", new Vector(-0.45f, 0.24f, 0.0f), null, 0.95f, 0.06f, 0, 0, 0,
             true);
         text!.handle_message(WIN_SET_COLOR, MsgArg.Of(colorLightGreen), 1);
         text.hide();
@@ -242,7 +242,6 @@ public static partial class Globals
 
 internal static partial class NN_ArrivalText_cpp
 {
-    internal static WINFACTORY<NN_ArrivalText> factory;
     internal const uint IDS_ARRIVAL_PLACE = 1372;
     internal const uint IDS_ARRIVAL_SYSTEM = 1373;
     internal const uint IDS_ARRIVAL_SYSTEM_REGION = 1374;

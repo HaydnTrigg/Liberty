@@ -26,7 +26,6 @@ public partial class NN_Pause : WinControl, Event.Handler
 
 public static partial class NN_Pause_h
 {
-    public const int PAUSE_CLOSE = 0;
     public const int PAUSE_RESUME = 1;
     public const int PAUSE_SAVE = 2;
     public const int PAUSE_LOAD = 3;

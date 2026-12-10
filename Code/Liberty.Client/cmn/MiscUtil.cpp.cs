@@ -267,7 +267,7 @@ public static partial class Globals
         }
     }
 
-    public static int LoadModelInstance(string? file, global::Liberty.Files.FileSystems.FileSystem? parent, ModelAnimations? animations, int reserved, StdVector<Archetype_Client.MaterialLibRef>? libs, StdVector<MaterialLibEntry?>? loaded, ref int archetype)
+    public static int LoadModelInstance(string? file, ModelAnimations? animations, StdVector<Archetype_Client.MaterialLibRef>? libs, StdVector<MaterialLibEntry?>? loaded, ref int archetype)
     {
         int instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
         int arch = DALib.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
@@ -346,7 +346,7 @@ public static partial class Globals
         return instance;
     }
 
-    public static string? LoadResourceStringCopy(ref string? copy, uint id)
+    public static void LoadResourceStringCopy(ref string? copy, uint id)
     {
         string buffer = "";
         if (LoadResourceString(id, ref buffer, 1024) == 0)
@@ -354,7 +354,7 @@ public static partial class Globals
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to find string resource %d\n", "Lancer/cmn/MiscUtil.cpp", 177, id);
         }
 
-        return malloc_wstrcpy(ref copy, buffer);
+        malloc_wstrcpy(ref copy, buffer);
     }
 
     public static int LoadTextureLibrary(string? file)
@@ -367,9 +367,9 @@ public static partial class Globals
         return (int)library;
     }
 
-    public static global::Liberty.Graphics.GraphicsResult ReleaseTextureLibrary(int library)
+    public static void ReleaseTextureLibrary(int library)
     {
-        return ClientDALib.TextureLib!.FreeLibrary((uint)library);
+        ClientDALib.TextureLib!.FreeLibrary((uint)library);
     }
 
     public static int LoadMaterialLibrary(string? file)

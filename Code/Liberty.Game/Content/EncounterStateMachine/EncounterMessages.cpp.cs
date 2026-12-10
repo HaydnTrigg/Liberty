@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.EncounterMessages_cpp;
 
 public partial class EncounterTimerMessage
 {
@@ -79,8 +78,4 @@ public partial class EncounterRuleMessage
     {
         return Clone();
     }
-}
-
-internal static partial class EncounterMessages_cpp
-{
 }

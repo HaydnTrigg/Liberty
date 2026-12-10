@@ -166,7 +166,6 @@ internal sealed class FLDustAppearance : FxPooledAppearance<DustParticle>
 
     public override void Draw()
     {
-        renderer.statistics.DustFills++;
         if (particles.Head == null)
         {
             return;
@@ -185,7 +184,6 @@ internal sealed class FLDustAppearance : FxPooledAppearance<DustParticle>
             FillGeometry(batch, fade);
             if (batch.End() != 0)
             {
-                renderer.statistics.Batches++;
                 SetBatchState(DustProperties.Blend, Texture.Frame, Transform.Identity);
                 batch.Draw();
             }

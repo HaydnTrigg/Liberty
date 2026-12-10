@@ -45,7 +45,6 @@ public partial class EncounterFormation : IClone<EncounterFormation>
     public int feeling_type;
     public int reroll;
     public int feeling;
-    public int unknown0C;
     public int target;
     public weighted_vector<uint> factions = new();
     public uint faction;
@@ -83,7 +82,6 @@ public partial class EncounterFormation : IClone<EncounterFormation>
         feeling_type = other.feeling_type;
         reroll = other.reroll;
         feeling = other.feeling;
-        unknown0C = other.unknown0C;
         target = other.target;
         factions.CopyFrom(other.factions);
         faction = other.faction;
@@ -109,7 +107,6 @@ public partial struct EncounterFormationRef
 
 public partial class Encounter : IClone<Encounter>
 {
-    public ID_String nickname = new();
     public uint system;
     public uint zone;
     public float period;
@@ -145,7 +142,6 @@ public partial class Encounter : IClone<Encounter>
         {
             return;
         }
-        nickname = other.nickname;
         system = other.system;
         zone = other.zone;
         period = other.period;
@@ -165,6 +161,6 @@ public partial class Encounter : IClone<Encounter>
 
 public static partial class Globals
 {
-    public static float g_density_range = 3750.0f;
-    public static float g_density_range2 = 3750.0f;
+    public const float DENSITY_RANGE = 3750.0f;
+    public const float DENSITY_VIEW_RANGE = 3750.0f;
 }

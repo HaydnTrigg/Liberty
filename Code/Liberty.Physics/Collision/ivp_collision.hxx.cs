@@ -16,7 +16,7 @@ public interface IVP_Collision_Delegator_Root : IVP_Collision_Delegator
 
 	IVP_Collision delegate_collisions_for_object(IVP_Real_Object base_object, IVP_Real_Object colliding_element);
 
-	void environment_is_going_to_be_deleted_event(IVP_Environment env);
+	void environment_is_going_to_be_deleted_event();
 }
 
 public abstract unsafe partial class IVP_Collision : IVP_Time_Event, IVP_U_FVector_Elem
@@ -41,7 +41,7 @@ public abstract unsafe partial class IVP_Collision : IVP_Time_Event, IVP_U_FVect
 	public abstract void get_objects(Span<IVP_Real_Object> objects_out);
 	public abstract void get_ledges(IVP_Compact_Ledge** ledges_out);
 
-	public virtual void delegator_is_going_to_be_deleted_event(IVP_Collision_Delegator del)
+	public virtual void delegator_is_going_to_be_deleted_event()
 	{
 		Delete();
 	}

@@ -44,7 +44,6 @@ public partial class PathfindRay
 
         public bool avoiding;
         public Vector hit_position;
-        public Vector hit_normal;
         public uint obstacle;
         public Vector direction;
         public Vector point;
@@ -234,22 +233,6 @@ public partial class PathfindManager
         }
     }
 
-    public partial class ObstacleCache
-    {
-        public ObstacleCache()
-        {
-            for (int i = 0; i < 8; i++)
-            {
-                ids[i] = 0;
-            }
-            next = 0;
-        }
-
-        public int next;
-        public uint[] ids = new uint[8];
-        public PathfindManager.Capsule[] capsules = Arrays.New<PathfindManager.Capsule>(8);
-    }
-
     public partial class Avoidance
     {
         public Avoidance()
@@ -260,18 +243,15 @@ public partial class PathfindManager
         public void reset()
         {
             state = 3;
-            @object = 0;
             direction = new Vector(0.0f, 0.0f, 0.0f);
             sharp_turn = false;
             in_atmosphere = false;
         }
 
         public int state;
-        public uint @object;
         public Vector direction;
         public bool sharp_turn;
         public bool in_atmosphere;
-        public PathfindManager.Capsule capsule = new();
     }
 
     public partial struct Timer
@@ -311,7 +291,6 @@ public partial class PathfindManager
             @object.set(null);
             nudge = new Vector(0.0f, 0.0f, 0.0f);
             point = new Vector(0.0f, 0.0f, 0.0f);
-            blocked = false;
             throttle = 1.0f;
             kind = 0;
         }
@@ -320,7 +299,6 @@ public partial class PathfindManager
         public Watcher<IObjRW> @object = new();
         public Vector nudge;
         public Vector point;
-        public bool blocked;
         public float throttle;
         public int kind;
 
@@ -332,32 +310,18 @@ public partial class PathfindManager
         public void Delete() => Destruct();
     }
 
-    public bool get_user_zone(PathfindManager.UserZone zone)
-    {
-        if (has_user_zone)
-        {
-            zone.CopyFrom(user_zone);
-            return true;
-        }
-        return false;
-    }
-
-    public bool get_obstacle(ref uint id)
+    public bool get_obstacle()
     {
         if (obstacle == 0)
         {
             return false;
         }
-        id = obstacle;
         return avoiding;
     }
 
-    public int flags;
-    public uint properties;
     public bool has_user_zone;
     public PathfindManager.UserZone user_zone = new();
     public uint target;
-    public PathfindManager.ObstacleCache cache = new();
     public PathfindManager.Avoidance avoidance = new();
     public float avoid_time;
     public Vector avoid_direction;
@@ -365,14 +329,7 @@ public partial class PathfindManager
     public Vector destination;
     public IBehaviorManager? owner;
     public uint ship_type;
-    public Watcher<IObjRW> unknown1C8 = new();
-    public Vector unknown1D0;
-    public int unknown1DC;
-    public PathfindManager.Timer properties_timer = new();
     public PathfindManager.Timer rays_timer = new();
-    public int unknown1F0;
-    public float top_speed;
-    public float stop_distance;
     public float stop_distance_300;
     public Vector goal_position;
     public PathfindManager.Timer goal_timer = new();
@@ -381,11 +338,7 @@ public partial class PathfindManager
     public bool enabled;
     public int dock_id;
     public bool give_way;
-    public int unknown250;
     public bool avoid_obstacles;
-    public bool dock_found;
-    public uint dock_object;
-    public int steering;
     public uint obstacle;
     public bool avoiding;
     public PathfindRay rays = new();
@@ -393,7 +346,6 @@ public partial class PathfindManager
     protected virtual void Destruct()
     {
         goal.Delete();
-        unknown1C8.Delete();
     }
 
     public void Delete() => Destruct();

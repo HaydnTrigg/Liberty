@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CELauncher_cpp;
 
 public partial class CELauncher
 {
@@ -242,21 +241,6 @@ public partial class CELauncher
         return timeSinceFire >= LauncherArch()!.refireDelay;
     }
 
-    public CELauncher.Barrel? GetBarrelInfo(uint barrel)
-    {
-        if (IsDestroyed())
-        {
-            return null;
-        }
-
-        if (barrel >= (uint)barrels.size())
-        {
-            return null;
-        }
-
-        return barrels[(int)barrel];
-    }
-
     public Vector GetBarrelPosWS(uint barrel)
     {
         if (IsDestroyed() || barrel >= (uint)barrels.size())
@@ -308,7 +292,7 @@ public partial class CELauncher
         return (uint)barrels.size();
     }
 
-    protected virtual FireResult CanFire(in Vector arg0)
+    protected virtual FireResult CanFire(in Vector target)
     {
         if (IsDestroyed())
         {
@@ -361,20 +345,6 @@ public partial class CEMineDropper
         return (Archetype.Mine?)projectileArch;
     }
 
-    public Archetype.MineDropper? MineDropperArch()
-    {
-        return (Archetype.MineDropper?)archetype;
-    }
-
-    public new static CEMineDropper? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == MINE_DROPPER_TYPE)
-        {
-            return (CEMineDropper)equip;
-        }
-        return null;
-    }
-
     protected override FireResult CanFire(in Vector target)
     {
         FireResult result = base.CanFire(target);
@@ -405,15 +375,6 @@ public partial class CECounterMeasureDropper
     public Archetype.CounterMeasureDropper? CounterMeasureDropperArch()
     {
         return (Archetype.CounterMeasureDropper?)archetype;
-    }
-
-    public new static CECounterMeasureDropper? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == COUNTERMEASURE_DROPPER_TYPE)
-        {
-            return (CECounterMeasureDropper)equip;
-        }
-        return null;
     }
 
     public override bool Update(float delta, uint flags)
@@ -452,6 +413,3 @@ public partial class CECounterMeasureDropper
     }
 }
 
-internal static partial class CELauncher_cpp
-{
-}

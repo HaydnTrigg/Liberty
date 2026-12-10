@@ -22,7 +22,6 @@ public static partial class Nebulae
         internal ZoneShell zoneShell = new();
         public Exclusion.NebulaExclusionZoneMgr? exclusions;
         internal StdMap<uint, NebulaModel?> models = new();
-        public bool cloudsChanged;
         public float age;
         public float sortTimer;
         public float turnTimer;
@@ -66,7 +65,6 @@ public static partial class Nebulae
         public Vector color;
         public float fogStart;
         public float fadeDistance;
-        public float cloudReach;
         public bool fogDrawnFull;
         public float minFarClip;
         public bool loaded;
@@ -101,7 +99,6 @@ public static partial class Nebulae
             sunBurnthroughIntensity = 0.5f;
             sunBurnthroughScaler = 1.75f;
             minFarClip = 5000.0f;
-            cloudReach = 0.0f;
             exteriorShape = null;
             exclusions = null;
             age = 0.1f;
@@ -138,9 +135,7 @@ public static partial class Nebulae
             {
                 unload();
             }
-            cloudsChanged = true;
-            uint system = StarSys_GetSystem();
-            zone = Universe.get_zone(system, zoneName);
+            zone = Universe.get_zone(zoneName);
             if (zone == null)
             {
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Nebula linked to missing Zone (%s)", "Lancer/space/Nebula.cpp", 337,
@@ -162,7 +157,7 @@ public static partial class Nebulae
             lightningTimer = -1.0f;
             planeSlices = 1;
 
-            using INI_Reader ini = new();
+            INI_Reader ini = new();
             string path = "";
             GetFileSysPath(ref path, file, DALib.Data);
             if (ini.open(path, false))
@@ -283,7 +278,6 @@ public static partial class Nebulae
                     else if (ini.is_header("Lightning"))
                     {
                         lightning.load(ini);
-                        lightning.zone = zone;
                     }
                     else if (ini.is_header("BackgroundLightning"))
                     {
@@ -369,7 +363,7 @@ public static partial class Nebulae
                             if (ini.is_value("exclusion"))
                             {
                                 string? name = ini.get_value_string();
-                                Universe.IZone? excluded = Universe.get_zone(system, name);
+                                Universe.IZone? excluded = Universe.get_zone(name);
                                 if (excluded == null)
                                 {
                                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: AsteroidField linked to missing Exclusion Zone (%s)",
@@ -631,23 +625,6 @@ public static partial class Nebulae
         public override void update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
         {
             this.dt = dt;
-            if (cloudsChanged)
-            {
-                cloudReach = 0.0f;
-                foreach (RingClouds? cloud in clouds)
-                {
-                    float reach = cloud!.maxDistance * 0.5f + cloud.puffRadius;
-                    if (reach > cloudReach)
-                    {
-                        cloudReach = reach;
-                    }
-                }
-                if (exclusions != null)
-                {
-                    exclusions.set_max_distance(cloudReach);
-                }
-                cloudsChanged = false;
-            }
 
             Vector position = camera!.Position;
             bool cut = ((EngineCamera)camera).cut;
@@ -1277,7 +1254,7 @@ public static partial class Nebulae
             return fadeDistance;
         }
 
-        public override float get_far_clip(float farClip)
+        public override float get_far_clip()
         {
             float clip = get_fade_distance() + 500.0f;
             if (clip < minFarClip)
@@ -1300,12 +1277,6 @@ public static partial class Nebulae
         public override Universe.IZone? get_zone()
         {
             return zone;
-        }
-
-        public override float get_sphere(ref Vector center)
-        {
-            center = zone!.get_position();
-            return zone.get_radius();
         }
 
         public void update_lightning(in Vector position)
@@ -1421,11 +1392,11 @@ internal static partial class Nebula_cpp
     public partial class NebulaModel : global::Liberty.Rendering.Materials.IAppearanceColor
     {
         public global::Liberty.Rendering.Materials.AppearanceColor AppearanceColor =>
-            new(new global::System.Numerics.Vector4(color.X, color.Y, color.Z, unknown1C), alpha);
+            new(new global::System.Numerics.Vector4(color.X, color.Y, color.Z, 1.0f), alpha);
 
         public NebulaModel()
         {
-            color.X = color.Y = color.Z = unknown1C = 1.0f;
+            color.X = color.Y = color.Z = 1.0f;
             alpha = 1.0f;
             scale = 1.0f;
             baseAlpha = 1.0f;
@@ -1440,7 +1411,6 @@ internal static partial class Nebula_cpp
 
         public ObjectHandle handle = new();
         public Vector color;
-        public float unknown1C;
         public float alpha;
         public float scale;
         public float baseAlpha;
@@ -1503,6 +1473,4 @@ internal static partial class Nebula_cpp
         glDisable(GL_BLEND);
         glEnable(GL_CULL_FACE);
     }
-
-    internal static PerfOptions.Registrar nebulaOption;
 }

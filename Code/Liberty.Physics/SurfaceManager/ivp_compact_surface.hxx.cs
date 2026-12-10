@@ -18,7 +18,6 @@ public unsafe partial struct IVP_Compact_Surface
 	public IVP_FLOAT upper_limit_radius;
 	private uint bits;
 	public int offset_ledgetree_root;
-	public IVP_Array3<int> dummy;
 
 	public uint max_factor_surface_deviation
 	{
@@ -31,8 +30,6 @@ public unsafe partial struct IVP_Compact_Surface
 		readonly get => ((int)bits) >> 8;
 		set => bits = (bits & 0xffu) | (((uint)value & 0xffffff) << 8);
 	}
-
-	public readonly int get_size() { return byte_size; }
 
 	public readonly IVP_Compact_Ledgetree_Node* get_compact_ledge_tree_root()
 	{

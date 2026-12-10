@@ -94,7 +94,7 @@ public sealed unsafe partial class RenderPipeline
             Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref stageStates[0, 0], stageStates.Length))),
             Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Matrix4x4>(ref view))),
             Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Matrix4x4>(ref projection))),
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(worlds.AsSpan(0, worldCount))),
+            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Matrix4x4>(ref world))),
             Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(textureTransforms.AsSpan())),
             Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Material>(ref material))),
             Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Interop.Viewport>(ref viewport))),
@@ -130,28 +130,6 @@ public sealed unsafe partial class RenderPipeline
             }
         }
         return text.ToString();
-    }
-
-    public void CopyStateFrom(RenderPipeline other)
-    {
-        other.pipelineStates.CopyTo(pipelineStates, 0);
-        other.renderStates.CopyTo(renderStates, 0);
-        Array.Copy(other.stageStates, stageStates, stageStates.Length);
-        view = other.view;
-        projection = other.projection;
-        other.worlds.CopyTo(worlds, 0);
-        worldCount = other.worldCount;
-        other.textureTransforms.CopyTo(textureTransforms, 0);
-        material = other.material;
-        viewport = other.viewport;
-        lights.Clear();
-        lightIndexUsed.Clear();
-        lightIndexUsed.AddRange(other.lightIndexUsed);
-        foreach (KeyValuePair<nuint, LightSlot> light in other.lights)
-        {
-            lights[light.Key] = new LightSlot { Index = light.Value.Index, Enabled = light.Value.Enabled, Values = light.Value.Values };
-        }
-        InvalidateDrawState();
     }
 
     private static void CensusTextureLevel(uint id, Texture texture, int face, int level, byte* data, int size)

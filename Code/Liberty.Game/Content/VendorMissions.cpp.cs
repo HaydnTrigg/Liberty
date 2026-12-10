@@ -7,7 +7,7 @@ public static partial class Globals
     public static bool CreateNpcMission(NpcMission mission, MPlayer? player, uint @base, uint faction, MissionCreateInfo info)
     {
         info.name = mission.type;
-        bool created = CreateMissionCreator(mission.type, info);
+        bool created = CreateMissionCreator(info);
 
         MissionParams @params = default;
         @params.client = player!.get_client();
@@ -59,7 +59,7 @@ public static partial class Globals
         foreach (MissionVendorOffer offer in visit!.offers)
         {
             Pub.GF.MissionVendorOfferDestroy(ref offer.handle);
-            offer.info.mission!.destroy_parms(offer.info.parms);
+            offer.info.mission!.destroy_parms();
             ((IRefCounted)offer.info.mission).Release();
         }
         visit.offers.clear();
@@ -122,7 +122,7 @@ internal static partial class VendorMissions_cpp
 
                 MissionCreateInfo create = new();
                 create.name = mission.Value.first.type;
-                if (!CreateMissionCreator(create.name, create))
+                if (!CreateMissionCreator(create))
                 {
                     continue;
                 }
@@ -159,7 +159,7 @@ internal static partial class VendorMissions_cpp
                     }
                 }
 
-                create.mission!.destroy_parms(create.parms);
+                create.mission!.destroy_parms();
                 ((IRefCounted)create.mission).Release();
             }
 

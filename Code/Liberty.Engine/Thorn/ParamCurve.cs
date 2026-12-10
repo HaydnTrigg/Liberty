@@ -22,11 +22,11 @@ public abstract class ParamCurve
 
     public abstract float Evaluate(float t);
 
-    public int AddKey(float time, float value, float inTangent, float outTangent)
+    public void AddKey(float time, float value, float inTangent, float outTangent)
     {
         if (time < 0.0f || time > 1.0f)
         {
-            return -1;
+            return;
         }
 
         int id = nextId;
@@ -51,7 +51,6 @@ public abstract class ParamCurve
         }
 
         Update();
-        return id;
     }
 
     public float EvaluateStep(int step, int numSteps)
@@ -65,11 +64,11 @@ public abstract class ParamCurve
 
     protected virtual void Update() => SortKeys();
 
-    private bool SetKey(int id, float time, float value, float inTangent, float outTangent)
+    private void SetKey(int id, float time, float value, float inTangent, float outTangent)
     {
         if (!keys.ContainsKey(id))
         {
-            return false;
+            return;
         }
 
         if (id == 0)
@@ -91,12 +90,11 @@ public abstract class ParamCurve
 
         if ((time == 0.0f && id != 0) || (time == 1.0f && id != 1))
         {
-            return false;
+            return;
         }
 
         keys[id] = new Key(time, value, inTangent, outTangent, id);
         Update();
-        return true;
     }
 
     private void SortKeys()

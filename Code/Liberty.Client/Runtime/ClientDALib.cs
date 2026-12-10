@@ -79,13 +79,13 @@ public static class ClientDALib
         return section != null ? string.Join("\n", section.Lines) : "";
     }
 
-    private static bool StartSound(nint window)
+    private static bool StartSound()
     {
         bool started = true;
 
         if (Sound != null)
         {
-            if (!Sound.Startup(window, SM_USE_2D_HARDWARE | SM_USE_3D_HARDWARE | SM_USE_RIGHT_HANDED_SYSTEM | SM_USE_3D_SOFTWARE_LIGHT))
+            if (!Sound.Startup(SM_USE_2D_HARDWARE | SM_USE_3D_HARDWARE | SM_USE_RIGHT_HANDED_SYSTEM | SM_USE_3D_SOFTWARE_LIGHT))
             {
                 started = false;
                 Sound.Shutdown();
@@ -127,7 +127,7 @@ public static class ClientDALib
             Alchemy = AlchemyEntryPoints.Create(() => TextureLib);
             FxRuntime = Alchemy.Runtime;
 
-            if (!StartSound(window))
+            if (!StartSound())
             {
                 result = ReportCriticalWarning(DALIB_WARNING_SOUND_INIT_FAILED);
             }
@@ -153,7 +153,7 @@ public static class ClientDALib
         return result;
     }
 
-    public static void Shutdown(nint window)
+    public static void Shutdown()
     {
         global::System.Diagnostics.Debug.Write("DALib::Shutdown () ENTER\n");
 

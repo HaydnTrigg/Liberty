@@ -302,13 +302,6 @@ public static partial class Font
         textColor = color;
     }
 
-    public static QuadGroup SetGroup(QuadGroup group)
-    {
-        QuadGroup previous = fontGroup;
-        fontGroup = group;
-        return previous;
-    }
-
     public static IFont? FindFont(string? nickname)
     {
         foreach (FontImp font in fonts)
@@ -325,16 +318,15 @@ public static partial class Font
 
 public static partial class Globals
 {
-    public static int Font_ReadFile(string? file, global::Liberty.Files.FileSystems.FileSystem? fs)
+    public static void Font_ReadFile(string? file, global::Liberty.Files.FileSystems.FileSystem? fs)
     {
-        int count = 0;
         string path = "";
         GetFileSysPath(ref path, file, fs);
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(path, false))
         {
-            return count;
+            return;
         }
 
         while (ini.read_header())
@@ -369,17 +361,11 @@ public static partial class Globals
             FontDesc desc = new FontDesc();
             desc.face = font;
             desc.height = fixedHeight;
-            if (f.init(desc))
-            {
-                count++;
-            }
-            else
+            if (!f.init(desc))
             {
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: failed to create FONT font %s", "Lancer/cmn/Font.cpp", 1921, nickname);
             }
         }
-
-        return count;
     }
 
     public static void Font_Shutdown()
@@ -398,7 +384,6 @@ public static partial class Globals
 
     public static void Font_Flush()
     {
-        glMatrixMode(GL_PROJECTION);
         glPushProjection();
         glOrthoScreen();
 
@@ -419,7 +404,7 @@ public static partial class Globals
         zfunc.Delete();
     }
 
-    public static void Font_Reset(int width, int height)
+    public static void Font_Reset()
     {
         if (++generation == 0)
         {
@@ -594,7 +579,6 @@ internal static partial class Font_cpp
                 return null;
             }
 
-            memory += (int)(t.width * t.height * sizeof(ushort));
             return t;
         }
 
@@ -623,7 +607,6 @@ internal static partial class Font_cpp
                 if (ClientDALib.Pipeline != null)
                 {
                     ClientDALib.Pipeline.DestroyTexture(t!.handle);
-                    memory -= (int)(t.width * t.height * sizeof(ushort));
                 }
             }
 
@@ -631,7 +614,6 @@ internal static partial class Font_cpp
         }
 
         internal StdVector<FontTexture?> free = new();
-        public int memory = 0;
     }
 
     internal static FontTexturePool pool = new();
@@ -672,20 +654,18 @@ internal static partial class Font_cpp
 
         public void Delete() => Destruct();
 
-        public override int AddRef()
+        public override void AddRef()
         {
-            return ++refs;
+            ++refs;
         }
 
-        public override int Release()
+        public override void Release()
         {
             int result = --refs;
             if (result <= 0)
             {
                 Delete();
             }
-
-            return result;
         }
 
         public override void set_font(IFont? f)
@@ -874,20 +854,18 @@ internal static partial class Font_cpp
 
         public void Delete() => Destruct();
 
-        public override int AddRef()
+        public override void AddRef()
         {
-            return ++refs;
+            ++refs;
         }
 
-        public override int Release()
+        public override void Release()
         {
             int result = --refs;
             if (result <= 0)
             {
                 Delete();
             }
-
-            return result;
         }
 
         public override void set_font(IFont? f)
@@ -991,11 +969,6 @@ internal static partial class Font_cpp
 
         public void Delete() => Destruct();
 
-        public override string? get_name()
-        {
-            return name;
-        }
-
         public override string? get_nickname()
         {
             return nickname;
@@ -1010,12 +983,6 @@ internal static partial class Font_cpp
         {
             validate();
             return hfont;
-        }
-
-        public override global::Liberty.Platform.Gdi.LOGFONT? get_logfont()
-        {
-            validate();
-            return logfont;
         }
 
         public override int get_height()
@@ -1051,10 +1018,10 @@ internal static partial class Font_cpp
             nickname = Text.Fit(s ?? "", 63);
         }
 
-        public bool char_width(uint c, ref int width)
+        public void char_width(uint c, ref int width)
         {
             width = 0;
-            return global::Liberty.Platform.Gdi.GetCharWidth32(hdc, c, c, out width);
+            global::Liberty.Platform.Gdi.GetCharWidth32(hdc, c, c, out width);
         }
 
         public float get_ratio(int pixels, int width)
@@ -1183,11 +1150,11 @@ internal static partial class Font_cpp
 
     public partial class FontString
     {
-        public bool render(bool exact)
+        public void render(bool exact)
         {
             if (font == null)
             {
-                return false;
+                return;
             }
 
             TextSize tex = get_size();
@@ -1198,13 +1165,13 @@ internal static partial class Font_cpp
                 tex.height = NextPow2(size.height);
                 if (tex.width > bitmap.width || tex.height > bitmap.height)
                 {
-                    return false;
+                    return;
                 }
             }
 
             if (textures_hold(tex, size.height))
             {
-                return true;
+                return;
             }
 
             if (textures == null)
@@ -1221,7 +1188,7 @@ internal static partial class Font_cpp
                         if (t == null)
                         {
                             pool.release(first);
-                            return false;
+                            return;
                         }
                         if (prev == null)
                         {
@@ -1250,7 +1217,7 @@ internal static partial class Font_cpp
                 textures = first;
                 if (first == null)
                 {
-                    return false;
+                    return;
                 }
             }
 
@@ -1315,8 +1282,6 @@ internal static partial class Font_cpp
             {
                 textures.text_height = size.height;
             }
-
-            return ok;
         }
 
         public override void draw(global::System.ReadOnlySpan<float> pos, float left, float right)
@@ -1582,17 +1547,6 @@ internal static partial class Font_cpp
             stamp = 0;
         }
 
-        public override void print_float(float value, int decimals, sbyte suffix)
-        {
-            string format = Text.Fit(CFormat.Sprintf("%%.%df%c", decimals, suffix), 9);
-            print(format, value);
-        }
-
-        public override void print_int(int value, sbyte suffix)
-        {
-            print("%d%c", value, suffix);
-        }
-
         public void release_entry()
         {
             StdMap<IFont?, FontEntry?>.Iterator i = entries.find(entry!.font);
@@ -1664,13 +1618,13 @@ internal static partial class Font_cpp
             return true;
         }
 
-        public bool make_font(int pixels)
+        public void make_font(int pixels)
         {
             if (hfont != 0)
             {
                 if (font_height == pixels || pixels == metrics.tmHeight)
                 {
-                    return true;
+                    return;
                 }
 
                 global::Liberty.Platform.Gdi.DeleteObject(hfont);
@@ -1682,14 +1636,13 @@ internal static partial class Font_cpp
             if (hfont == 0)
             {
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: failed to create font %s height=%d\n", "Lancer/cmn/Font.cpp", 1295, nickname, pixels);
-                return false;
+                return;
             }
 
             font_height = pixels;
             global::Liberty.Platform.Gdi.SelectObject(hdc, hfont);
             global::Liberty.Platform.Gdi.GetTextMetrics(hdc, out metrics);
             stamp = generation;
-            return true;
         }
 
         public int find_offset(float h, int width, int screen_height, float target)
@@ -1791,10 +1744,9 @@ internal static partial class Font_cpp
             return (float)width;
         }
 
-        public override int get_widths(string? text, int length, global::System.Span<int> widths)
+        public override void get_widths(string? text, int length, global::System.Span<int> widths)
         {
             validate();
-            int total = 0;
             nint dc = hdc;
             nint old = global::Liberty.Platform.Gdi.SelectObject(dc, hfont);
             if (length == -1)
@@ -1806,12 +1758,10 @@ internal static partial class Font_cpp
             {
                 int width = 0;
                 char_width(CRuntime.CharAt(text!, i), ref width);
-                total += width;
                 widths[i] = width;
             }
 
             global::Liberty.Platform.Gdi.SelectObject(dc, old);
-            return total;
         }
 
         public override int count_fit(uint width, string? text, int length)

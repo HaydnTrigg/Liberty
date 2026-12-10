@@ -17,7 +17,5 @@ public partial class IVP_Friction_Hash : IVP_VHash_Store<IVP_Friction_Info_For_C
 		return find_elem(fs);
 	}
 
-	public int friction_hash_len() { return size; }
-
 	public IVP_Friction_Hash(int size_) : base(size_) { }
 }

@@ -195,15 +195,8 @@ public unsafe partial class IVP_Contact_Point
 		}
 	}
 
-	internal void reset_time(IVP_Time offset)
-	{
-		last_time_of_recalc_friction_s_vals -= offset;
-	}
-
 	public void recalc_friction_s_vals()
 	{
-		IVP_Environment env = get_synapse(0).get_object().get_environment();
-
 		IVP_Impact_Solver_Long_Term info = new IVP_Impact_Solver_Long_Term();
 		info.init_tmp_contact_info();
 		this.tmp_contact_info = info;
@@ -211,7 +204,6 @@ public unsafe partial class IVP_Contact_Point
 		IVP_Synapse_Friction syn0 = this.get_synapse(0);
 		IVP_Synapse_Friction syn1 = this.get_synapse(1);
 
-		env.get_statistic_manager().processed_fmindists++;
 
 		IVP_SYNAPSE_POLYGON_STATUS stat0 = syn0.get_status();
 		IVP_SYNAPSE_POLYGON_STATUS stat1 = syn1.get_status();
@@ -223,11 +215,9 @@ public unsafe partial class IVP_Contact_Point
 
 			IVP_Compact_Edge* e1 = syn1.edge;
 			m_cache_1.init_cache_ledge_point(syn1.l_obj, e1->get_compact_ledge());
-			m_cache_1.tmp.synapse_friction = syn1;
 
 			IVP_Compact_Edge* e0 = syn0.edge;
 			m_cache_0.init_cache_ledge_point(syn0.l_obj, e0->get_compact_ledge());
-			m_cache_0.tmp.synapse_friction = syn0;
 
 			IVP_U_Point point0_position_ws = default;
 

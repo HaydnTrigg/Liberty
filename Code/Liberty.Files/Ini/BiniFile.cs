@@ -39,15 +39,6 @@ internal sealed class BiniFile : IniFile
 
     public override bool IsEnd => Position >= strings;
 
-    public override int LineNumber
-    {
-        get
-        {
-            Log.Warning("INI_Reader behavior here differs from traditional behavior.");
-            return 0;
-        }
-    }
-
     public override CText Header => block < 0 ? Empty.Text : TextAt(strings + ReadUInt16(block));
 
     public override CText Name => value < 0 ? Empty.Text : TextAt(strings + ReadUInt16(value));

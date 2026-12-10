@@ -6,15 +6,13 @@ namespace Liberty.Platform;
 
 public static class Log
 {
-    public const int GeneralKind = 65536;
-
     private static readonly Lock Sync = new();
     private static readonly List<LogSink> Sinks = [new ConsoleSink()];
     private static readonly HashSet<string> OnceKeys = [];
 
     public static LogSeverity MaxSeverity { get; set; } = LogSeverity.Trace5;
 
-    public static void Write(LogSeverity severity, int kind, string text, LogStyle style = LogStyle.Normal)
+    public static void Write(LogSeverity severity, string text, LogStyle style = LogStyle.Normal)
     {
         if (severity > MaxSeverity)
         {
@@ -38,7 +36,7 @@ public static class Log
                 return;
             }
         }
-        Write(severity, GeneralKind, text);
+        Write(severity, text);
     }
 
     public static void Fatal(string text, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
@@ -86,7 +84,7 @@ public static class Log
     }
 
     private static void Report(LogSeverity severity, string text, string file, int line) =>
-        Write(severity, GeneralKind, $"{file}({line}) : {Label(severity)}: {text}");
+        Write(severity, $"{file}({line}) : {Label(severity)}: {text}");
 
     private static string Label(LogSeverity severity) => severity switch
     {

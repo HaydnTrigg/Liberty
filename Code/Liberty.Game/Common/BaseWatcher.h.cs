@@ -47,15 +47,14 @@ public partial class Watcher<T> : BaseWatcher, IClone<Watcher<T>>
         return copy;
     }
 
-    public Watcher<T> CopyFrom(T? @object)
+    public void CopyFrom(T? @object)
     {
         set(@object);
-        return this;
     }
 
-    public Watcher<T> CopyFrom(Watcher<T> other)
+    public void CopyFrom(Watcher<T> other)
     {
-        return CopyFrom(other.get());
+        CopyFrom(other.get());
     }
 
     public void set(T? @object)

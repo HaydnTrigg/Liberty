@@ -4,7 +4,7 @@ namespace Liberty.Engine.Thorn;
 
 public enum ThornEntityType
 {
-    Unknown = 0,
+    Invalid = 0,
 
     Compound,
 
@@ -31,8 +31,6 @@ public enum ThornEntityType
     Deleted,
 
     PSys,
-
-    Last,
 }
 
 public enum ThornEventType
@@ -84,15 +82,11 @@ public enum ThornState
 {
     Invalid = 0,
 
-    Deleted,
-
     Ready,
 
     Stopped,
 
     Complete,
-
-    Paused,
 
     Playing,
 
@@ -187,8 +181,6 @@ public enum LightPropertyIndex
     Ambient,
 
     Diffuse,
-
-    Count,
 }
 
 public enum CameraPropertyIndex
@@ -200,8 +192,6 @@ public enum CameraPropertyIndex
     Far,
 
     Aspect,
-
-    Count,
 }
 
 public enum SpatialPropertyIndex
@@ -211,8 +201,6 @@ public enum SpatialPropertyIndex
     Orientation,
 
     AxisRotation,
-
-    Count,
 }
 
 public enum AudioPropertyIndex
@@ -232,8 +220,6 @@ public enum AudioPropertyIndex
     AtOut,
 
     RMix,
-
-    Count,
 }
 
 public enum FogPropertyIndex
@@ -251,8 +237,6 @@ public enum FogPropertyIndex
     End,
 
     Density,
-
-    Count,
 }
 
 public enum ReverbPropertyIndex
@@ -264,8 +248,6 @@ public enum ReverbPropertyIndex
     Decay,
 
     Damping,
-
-    Count,
 }
 
 public struct LightRgb
@@ -279,8 +261,6 @@ public struct LightRgb
 
 public enum D3DLightType
 {
-    None = 0,
-
     Point = 1,
 
     Spot = 2,
@@ -406,10 +386,6 @@ public struct ThornReverbProperties
 public struct SceneEntityProperties
 {
     public LightRgb Ambient;
-
-    public uint Duration;
-
-    public uint StartTime;
 
     public Axis Up;
 

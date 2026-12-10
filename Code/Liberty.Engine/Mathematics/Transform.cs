@@ -32,7 +32,7 @@ public struct Transform
         Translation.CopyTo(floats[9..]);
     }
 
-    public readonly Transform GeneralInverse(out float w)
+    public readonly Transform GeneralInverse()
     {
         const float MinimumDeterminant = 1e-8f;
         ref readonly Matrix3 t = ref Orientation;
@@ -60,8 +60,6 @@ public struct Transform
                 t.M00 * t.M22 * p.Y - t.M10 * t.M02 * p.Z - t.M20 * t.M12 * p.X) * dt,
             -(t.M00 * t.M11 * p.Z + t.M10 * t.M21 * p.X + t.M20 * t.M01 * p.Y -
                 t.M00 * t.M21 * p.Y - t.M10 * t.M01 * p.Z - t.M20 * t.M11 * p.X) * dt);
-        w = (t.M00 * t.M11 * t.M22 + t.M10 * t.M21 * t.M02 + t.M20 * t.M01 * t.M12 -
-            t.M20 * t.M11 * t.M02 - t.M00 * t.M21 * t.M12 - t.M10 * t.M01 * t.M22) * dt;
         return result;
     }
 

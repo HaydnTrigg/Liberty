@@ -11,11 +11,11 @@ internal static class NetworkTrace
     public static void Message(string direction, uint connection, byte[] message)
     {
         ushort type = message.Length >= sizeof(ushort) ? BinaryPrimitives.ReadUInt16LittleEndian(message) : (ushort)0;
-        Log.Write(LogSeverity.Notice, Log.GeneralKind, $"NETWORK {direction} {connection} {type:X4} {message.Length}");
+        Log.Write(LogSeverity.Notice, $"NETWORK {direction} {connection} {type:X4} {message.Length}");
     }
 
     public static void Queue(uint connection, long throughput, long queuedBytes, double saturation) =>
-        Log.Write(LogSeverity.Notice, Log.GeneralKind,
+        Log.Write(LogSeverity.Notice,
             $"NETWORK queue {connection} throughput {throughput} queued {queuedBytes} saturation {saturation:F3}");
 
     private static bool IsOn(string? value) =>

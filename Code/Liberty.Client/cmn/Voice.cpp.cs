@@ -120,11 +120,6 @@ public partial class VoiceProfile
         }
     }
 
-    public override uint get_id()
-    {
-        return nickname.id;
-    }
-
     public override string? get_name()
     {
         return nickname.get_string();
@@ -156,11 +151,6 @@ public partial class VoiceProfile
             return get_file_node;
         }
 
-        return "";
-    }
-
-    public override string? unknown1C(uint msg)
-    {
         return "";
     }
 
@@ -209,13 +199,12 @@ public static partial class Globals
         return null;
     }
 
-    public static int Voice_Load(string? file)
+    public static void Voice_Load(string? file)
     {
-        int count = voices.size();
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
-            return 0;
+            return;
         }
 
         VoiceProfile? voice = null;
@@ -246,7 +235,6 @@ public static partial class Globals
                         string? name_ptr = ini.get_name_ptr();
                         string? profile_name = profile.get_name();
                         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Voice (%s) has invalid parameter %s", "Lancer/cmn/Voice.cpp", 292, profile_name, name_ptr);
-                        ini.log_link("");
                     }
                 }
 
@@ -257,7 +245,6 @@ public static partial class Globals
                 if (voice == null)
                 {
                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/cmn/Voice.cpp", 303, "Voice [Sound] listed outside [Voice] block\n");
-                    ini.log_link("");
                     continue;
                 }
 
@@ -288,14 +275,12 @@ public static partial class Globals
                         string? name_ptr = ini.get_name_ptr();
                         string? voice_name = voice.get_name();
                         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Voice (%s) has invalid [Sound] parameter %s", "Lancer/cmn/Voice.cpp", 334, voice_name, name_ptr);
-                        ini.log_link("");
                     }
                 }
 
                 if (msg.nickname.IsEmpty())
                 {
                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Voice (%s) missing [Sound] msg parameter", "Lancer/cmn/Voice.cpp", 341, voice.get_name());
-                    ini.log_link("");
                 }
                 else
                 {
@@ -304,7 +289,6 @@ public static partial class Globals
             }
         }
 
-        return voices.size() - count;
     }
 
     public static void Voice_Shutdown()

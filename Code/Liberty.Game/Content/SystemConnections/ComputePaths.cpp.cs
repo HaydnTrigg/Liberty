@@ -150,7 +150,7 @@ internal static partial class ComputePaths_cpp
     internal static void SaveSystemPaths()
     {
         StdMap<uint, string> names = new();
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         OpenDataIni("Universe\\universe.ini", ini);
         while (ini.read_header())
         {

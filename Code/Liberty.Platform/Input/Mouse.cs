@@ -54,7 +54,6 @@ public static unsafe class Mouse
     private static bool fullscreen;
     private static int screenWidth = 640;
     private static int screenHeight = 480;
-    private static float speed = 1.0f;
     private static int x;
     private static int y;
     private static int wheelPosition;
@@ -71,13 +70,9 @@ public static unsafe class Mouse
     private static int lastClickY = -777;
     private static uint doubleClickTime;
 
-    public static float Speed
-    {
-        get => speed;
-        set => speed = value;
-    }
+    public static float Speed { private get; set; } = 1.0f;
 
-    private static float MoveScale => screenWidth * 0.00125f * speed;
+    private static float MoveScale => screenWidth * 0.00125f * Speed;
 
     internal static void Attach(GameWindow gameWindow)
     {

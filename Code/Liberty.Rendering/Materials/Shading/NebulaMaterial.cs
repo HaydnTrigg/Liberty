@@ -31,7 +31,7 @@ public class NebulaMaterial : MaterialBase
 
     public override string TypeName => "Nebula";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.Unknown08;
+    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 

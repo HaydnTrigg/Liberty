@@ -10,7 +10,6 @@ public partial class UIStaticText
 
         base.setup(parent, param);
         active = false;
-        background = false;
         set_text("StaticText");
         if (init != null)
         {
@@ -33,7 +32,6 @@ public partial class UIStaticText
 
     public override void draw()
     {
-        DrawBox(transform, 0.0f, 0.0f, boxWidth, boxHeight);
         base.draw();
     }
 }
@@ -95,7 +93,6 @@ public partial class UITextMsgButton
             {
                 set_model(model, null);
             }
-            unknown2D2 = true;
         }
         rebuild();
         return result;
@@ -105,7 +102,6 @@ public partial class UITextMsgButton
     {
         clear();
         append(new JustifyNode(JUSTIFY_CENTER));
-        append(new RDLRefNode(prefix));
         append(new StyleNode(RICHTEXT_BUTTON_STYLE));
         append(new TRANode(attributes, 0xFFFFFF00, 0));
         append(new RDLRefNode(text));
@@ -147,7 +143,6 @@ public partial class UITextMsgButton
             rebuild();
         }
 
-        DrawBox(transform, 0.0f, 0.0f, boxWidth, boxHeight);
         base.draw();
     }
 
@@ -175,8 +170,8 @@ public partial class UITextEdit
         reset_text("TextEdit");
         if (init != null)
         {
-            width = boxWidth = init.width;
-            height = boxHeight = init.height;
+            width = init.width;
+            height = init.height;
             reset_text(init.text);
         }
         set_pass_cancel(false);
@@ -191,7 +186,7 @@ public partial class UIListBox
         UIPage.SizeParams? init = param.AsObject<UIPage.SizeParams>();
 
         reset();
-        setup_Own(parent, param);
+        setup_Own(parent);
         if (init != null)
         {
             width = boxWidth = init.width;
@@ -211,7 +206,6 @@ public partial class UIListBox
 
     public override void draw()
     {
-        DrawBox(transform, 0.0f, 0.0f, boxWidth, boxHeight);
         base.draw();
     }
 }
@@ -239,17 +233,12 @@ public partial class UIWinObject
 
     public override void place(in Transform t)
     {
-        @base = t;
-
         Vector position = t.Translation;
         Vector center = t.Orientation * new Vector(boxWidth * 0.5f, boxHeight * -0.5f, 0.0f) + position;
         float scale = distance / position.Z;
         position.Z = distance;
         position.X = center.X * scale;
         position.Y = center.Y * scale;
-
-        origin = t * new Vector(0.0f, 0.0f, 0.0f);
-        extent = t * new Vector(boxWidth, -boxHeight, 0.0f);
 
         Transform placed = Transform.Identity;
         placed.Translation = position;
@@ -260,14 +249,6 @@ public partial class UIWinObject
     {
         base.move_to(position);
         @object.update();
-    }
-
-    public override void draw()
-    {
-        Transform plane = Transform.Identity;
-        plane.Translation.Z = origin.Z;
-        DrawBox(plane, origin.X, origin.Y, extent.X - origin.X, origin.Y - extent.Y);
-        base.draw();
     }
 }
 
@@ -352,7 +333,7 @@ public partial class UIWinDeform
         pane.Y0 = FloatToInt(screen1.Y);
         pane.X1 = FloatToInt(screen2.X);
         pane.Y1 = FloatToInt(screen2.Y);
-        camera.set_pane(pane, true);
+        camera.set_pane(pane);
     }
 
     public override void move_to(in Vector position)
@@ -377,22 +358,20 @@ public partial class UIWinDeform
 
     public override void draw()
     {
-        DrawCenteredBox(transform, boxWidth, boxHeight);
 
         if (character.is_valid())
         {
             global::System.Span<int> meshes = stackalloc int[4];
             glCamera(camera);
-            glViewportCamera(camera, "Lancer/Interface/UIWin.cpp", 456);
+            glViewportCamera(camera);
             ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.CullMode,
                 global::Liberty.Graphics.D3D8Values.CullClockwise);
             ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction,
                 global::Liberty.Graphics.D3D8Values.CompareLessEqual);
             character.deformable?.Deform(meshes, 0.0f);
-            global::Liberty.Engine.Cameras.Visibility vis = character.deformable != null ?
-                character.deformable.Render(camera, null, 0) : global::Liberty.Engine.Cameras.Visibility.Unknown;
+            character.deformable?.Render(camera, null, 0);
             glCamera(interfaceCamera);
-            glViewportCamera(interfaceCamera, "Lancer/Interface/UIWin.cpp", 463);
+            glViewportCamera(interfaceCamera);
         }
         base.draw();
     }
@@ -448,8 +427,6 @@ public partial class UIShipViewControl
             set_rot_speed(new Vector(0.0f, 0.0f, 30.0f));
             set_ypr(new Vector(0.0f, 270.0f, 0.0f));
             set_hardpoint_pos(new Vector(0.0f, 0.0f, 0.0f));
-            set_show_rect(false);
-            set_show_wireframe(true);
             set_rect_color(shipViewRectColor);
             set_wire_color(shipViewWireColor);
         }
@@ -468,48 +445,11 @@ public partial class UIShipViewControl
 
 internal static partial class UIWin_cpp
 {
-    internal static WINFACTORY<UIStaticText> staticTextFactory;
-    internal static WINFACTORY<UITextMsgButton> textMsgButtonFactory;
-    internal static WINFACTORY<UITextEdit> textEditFactory;
-    internal static WINFACTORY<UIListBox> listBoxFactory;
-    internal static WINFACTORY<UIWinObject> winObjectFactory;
-    internal static WINFACTORY<UIWinDeform> winDeformFactory;
-    internal static WINFACTORY<UIRichTextWin> richTextWinFactory;
-    internal static WINFACTORY<UIShipViewControl> shipViewControlFactory;
-    internal static readonly bool showBoxes = false;
     internal const string DEFAULT_BUTTON_MODEL = "Interface\\NeuroNet\\Inventory\\FRONT_button.cmp";
     internal static readonly float[] shipViewRectColor = new float[] { 0.529412f, 0.764706f, 0.87451f, 0.486275f };
     internal static readonly float[] shipViewWireColor = new float[] { 0.529412f, 0.764706f, 0.87451f, 0.486275f };
     internal static readonly TextRenderAttributes normalAttributes = new(8, 0xE0C387);
     internal static readonly TextRenderAttributes disabledAttributes = new(8, 0x808080);
-
-    internal static void DrawBox(in Transform transform, float x, float y, float w, float h)
-    {
-        if (!showBoxes)
-        {
-            return;
-        }
-
-        float right = x + w;
-        float bottom = y - h;
-        glWorldTransform(interfaceCamera, transform);
-        glDisable(GL_TEXTURE_2D);
-        glDisable(GL_CULL_FACE);
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_BLEND);
-        glColor3ub(255, 0, 0);
-        glBegin(GL_LINE_LOOP);
-        glVertex3f(x, y, 0.0f);
-        glVertex3f(right, y, 0.0f);
-        glVertex3f(right, bottom, 0.0f);
-        glVertex3f(x, bottom, 0.0f);
-        glEnd();
-    }
-
-    internal static void DrawCenteredBox(in Transform transform, float w, float h)
-    {
-        DrawBox(transform, w * -0.5f, h * 0.5f, w, h);
-    }
 
     internal static float ProjectedWidth(in Matrix3 orientation, float width, float z)
     {

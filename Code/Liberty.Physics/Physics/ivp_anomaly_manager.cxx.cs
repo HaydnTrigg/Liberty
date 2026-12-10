@@ -5,37 +5,29 @@ namespace Liberty.Physics;
 
 public partial class IVP_Anomaly_Limits
 {
-	public IVP_Anomaly_Limits(IVP_BOOL delete_this_if_env_is_deleted_in = IVP_TRUE)
+	public IVP_Anomaly_Limits()
 	{
-		delete_this_if_env_is_deleted = delete_this_if_env_is_deleted_in;
 		max_velocity = 2000.0f;
 		max_angular_velocity_per_psi = (IVP_FLOAT)(IVP_PI * 0.5f);
 		max_collisions_per_psi = 70000;
 	}
 
-	public virtual void environment_will_be_deleted(IVP_Environment env)
+	public virtual void environment_will_be_deleted()
 	{
-		if (delete_this_if_env_is_deleted != IVP_FALSE)
-		{
-		}
 	}
 }
 
 public unsafe partial class IVP_Anomaly_Manager
 {
-	public IVP_Anomaly_Manager(IVP_BOOL delete_this_if_env_is_deleted_in = IVP_TRUE)
+	public IVP_Anomaly_Manager()
 	{
-		delete_this_if_env_is_deleted = delete_this_if_env_is_deleted_in;
 	}
 
-	public virtual void environment_will_be_deleted(IVP_Environment env)
+	public virtual void environment_will_be_deleted()
 	{
-		if (delete_this_if_env_is_deleted != IVP_FALSE)
-		{
-		}
 	}
 
-	public virtual void max_velocity_exceeded(IVP_Anomaly_Limits al, IVP_Core core, ref IVP_U_Float_Point velocity_in_out)
+	public virtual void max_velocity_exceeded(IVP_Anomaly_Limits al, ref IVP_U_Float_Point velocity_in_out)
 	{
 		IVP_DOUBLE square_speed = velocity_in_out.quad_length();
 		IVP_DOUBLE max_speed = al.get_max_velocity();
@@ -66,7 +58,7 @@ public unsafe partial class IVP_Anomaly_Manager
 			vec01.set(1.0f, 0.0f, 0.0f);
 		}
 
-		IVP_DOUBLE speed_change = get_push_speed_penetration(obj0, obj1);
+		IVP_DOUBLE speed_change = get_push_speed_penetration(obj0);
 
 		if (IVP_MTIS_SIMULATED(core0.movement_state))
 		{
@@ -154,7 +146,7 @@ public unsafe partial class IVP_Anomaly_Manager
 		IVP_U_Float_Point world_push_vec = default;
 		world_push_vec.set(in world_push_dir);
 
-		IVP_DOUBLE speed_change = get_push_speed_penetration(obj0, obj1);
+		IVP_DOUBLE speed_change = get_push_speed_penetration(obj0);
 
 		IVP_Core moving_core = moving_obj.get_core();
 		if (IVP_MTIS_SIMULATED(moving_core.movement_state))
@@ -164,7 +156,7 @@ public unsafe partial class IVP_Anomaly_Manager
 		}
 	}
 
-	public virtual IVP_FLOAT get_push_speed_penetration(IVP_Real_Object obj0, IVP_Real_Object obj1)
+	public virtual IVP_FLOAT get_push_speed_penetration(IVP_Real_Object obj0)
 	{
 		IVP_DOUBLE d_time = obj0.get_environment().get_delta_PSI_time();
 		IVP_DOUBLE grav = obj0.get_environment().get_gravity().real_length();
@@ -172,7 +164,7 @@ public unsafe partial class IVP_Anomaly_Manager
 		return speed_change;
 	}
 
-	public virtual IVP_BOOL max_collisions_exceeded_check_freezing(IVP_Anomaly_Limits al, IVP_Core core)
+	public virtual IVP_BOOL max_collisions_exceeded_check_freezing()
 	{
 		return IVP_TRUE;
 	}

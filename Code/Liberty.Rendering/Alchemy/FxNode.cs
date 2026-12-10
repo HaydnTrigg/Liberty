@@ -27,37 +27,7 @@ public class FxNode
 
     public string? Name => Properties.Name;
 
-    public uint NameCrc => Properties.NameCrc;
-
-    public FxNodeFlags Flags => flags;
-
     public bool IsDetached => (flags & FxNodeFlags.Detached) != 0;
-
-    public FxNode? Parent => parent;
-
-    public FxNode? FirstChild => firstChild;
-
-    public FxNode? NextSibling => nextSibling;
-
-    public float Age
-    {
-        get => age;
-        set => age = value;
-    }
-
-    public float LifeSpan
-    {
-        get => lifeSpan;
-        set => lifeSpan = value;
-    }
-
-    public float Parameter => parameter;
-
-    public float Intensity => intensity;
-
-    public ref readonly Transform World => ref world;
-
-    public ref readonly Transform Local => ref local;
 
     internal FxNodeProperties Properties => properties!;
 
@@ -111,14 +81,14 @@ public class FxNode
         }
     }
 
-    public virtual void UpdateTransform(float seconds, in Transform parentTransform)
+    public virtual void UpdateTransform(in Transform parentTransform)
     {
         if ((flags & FxNodeFlags.WorldSet) != 0)
         {
             flags &= ~FxNodeFlags.WorldSet;
             return;
         }
-        bool animated = (flags & FxNodeFlags.StaticTransform) == 0 && !Properties.Transform.IsIdentity;
+        bool animated = !Properties.Transform.IsIdentity;
         if ((flags & FxNodeFlags.LocalSet) != 0)
         {
             if (!animated)
@@ -166,9 +136,7 @@ public class FxNode
         }
     }
 
-    public ref readonly Transform GetTransform(FxTransformSelector selector) => ref selector == FxTransformSelector.World ? ref world : ref local;
-
-    public Transform GetRelativeTransform(FxNode reference) => reference.world.GeneralInverse(out _) * world;
+    public Transform GetRelativeTransform(FxNode reference) => reference.world.GeneralInverse() * world;
 
     public virtual void SetParameter(float value) => parameter = value;
 

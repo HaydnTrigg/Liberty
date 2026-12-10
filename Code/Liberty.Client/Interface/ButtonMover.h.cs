@@ -30,11 +30,6 @@ public partial interface ButtonMover
     void MoveDone()
     {
     }
-
-    bool ApplyMove(WinControl? window, in Vector offset)
-    {
-        return false;
-    }
 }
 
 public partial class ButtonMover_State
@@ -73,11 +68,6 @@ public partial interface ButtonScaler
 
     void ScaleDone()
     {
-    }
-
-    bool ApplyScale(WinControl? window, float scale)
-    {
-        return false;
     }
 }
 

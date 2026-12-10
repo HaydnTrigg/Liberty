@@ -15,7 +15,7 @@ public partial class Act_AdjHealth
         amount = ini.get_value_float(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         StdMap<uint, float> healths = new();
 
@@ -40,7 +40,6 @@ public partial class Act_AdjHealth
         {
             Pub.SpaceObj.SetRelativeHealth(health.first, health.second);
         }
-        return true;
     }
 }
 
@@ -57,7 +56,7 @@ public partial class Act_Cloak
         cloak = ini.get_value_bool(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = CreateID(label);
 
@@ -90,7 +89,6 @@ public partial class Act_Cloak
             info.activate = cloak;
             Pub.SpaceObj.ActivateEquipment(it.Value.second, info);
         }
-        return true;
     }
 }
 
@@ -113,16 +111,15 @@ public partial class Act_LightFuse
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = mission.find_object_id(@object);
         if (IsNullID(id))
         {
-            return false;
+            return;
         }
 
         Pub.SpaceObj.LightFuse(id, fuse, delay);
-        return true;
     }
 }
 
@@ -150,14 +147,13 @@ public partial class Act_Destroy
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = mission.find_object_id(@object);
         if (!IsNullID(id))
         {
             Pub.SpaceObj.Destroy(id, type);
         }
-        return true;
     }
 }
 
@@ -173,10 +169,9 @@ public partial class Act_DisableTradelane
         ring = Pub.GetNicknameId(ini.get_value_string(0));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         Pub.SpaceObj.DrainShields(ring);
-        return true;
     }
 }
 
@@ -206,7 +201,7 @@ public partial class Act_Invulnerable
     private static uint execute_ID_PLAYER;
     private static bool execute_ID_PLAYER_guard;
 
-    public override bool execute()
+    public override void execute()
     {
         if (!execute_ID_PLAYER_guard)
         {
@@ -222,7 +217,7 @@ public partial class Act_Invulnerable
                 Pub.SpaceObj.SetInvincible(mission.owner_player.get_ship_id(), invulnerable, allow_player_damage,
                     max_hp_loss);
             }
-            return true;
+            return;
         }
 
         StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(id);
@@ -264,7 +259,6 @@ public partial class Act_Invulnerable
                 }
             }
         }
-        return true;
     }
 }
 
@@ -281,7 +275,7 @@ public partial class Act_Jumper
         jumper = ini.get_value_bool(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         for (StdMap<uint, NpcShip?>.Iterator it = mission.npc_ships.begin(); it != mission.npc_ships.end(); ++it)
         {
@@ -310,7 +304,6 @@ public partial class Act_Jumper
                 mission.remove_owned_ship(npc.get_id());
             }
         }
-        return true;
     }
 }
 
@@ -328,9 +321,8 @@ public partial class Act_MarkObj
         mark = ini.get_value_int(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
-        bool result = true;
         uint label = CreateID(name);
 
         StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label);
@@ -342,10 +334,6 @@ public partial class Act_MarkObj
                 {
                     mission.mark_obj(it.Value.second, mark, GetMissionObjectName(mission, it.Value.second));
                 }
-                else
-                {
-                    result = false;
-                }
             }
         }
         else
@@ -355,12 +343,7 @@ public partial class Act_MarkObj
             {
                 mission.mark_obj(@object, mark, name);
             }
-            else
-            {
-                result = false;
-            }
         }
-        return result;
     }
 }
 
@@ -385,7 +368,7 @@ public partial class Act_SetPriority
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         for (StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label.id);
             it != mission.label_objects.upper_bound(label.id); ++it)
@@ -396,7 +379,6 @@ public partial class Act_SetPriority
                 npc.set_priority((Pub.AI.DirectivePriority)priority);
             }
         }
-        return true;
     }
 }
 
@@ -405,10 +387,8 @@ public partial class Act_SpawnShip
     public Act_SpawnShip(MissionBase? mission) : base(mission)
     {
         name = "";
-        ship_name = "";
         has_position = false;
         has_orientation = false;
-        has_name = false;
     }
 
     public override void read(INI_Reader ini)
@@ -422,7 +402,7 @@ public partial class Act_SpawnShip
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         foreach (MissionFormation wing in mission.formations)
         {
@@ -452,15 +432,10 @@ public partial class Act_SpawnShip
                 {
                     copy.transform.Orientation = transform.Orientation;
                 }
-                if (has_name)
-                {
-                    copy.ships.front().nickname = Text.Fit(ship_name, 47);
-                }
             }
             mission.spawn_formation(copy);
-            return true;
+            return;
         }
-        return true;
     }
 }
 
@@ -469,7 +444,6 @@ public partial class Act_SpawnShipRel
     public Act_SpawnShipRel(MissionBase? mission) : base(mission)
     {
         mode = 0;
-        unknownDC = false;
         has_name = false;
         angle = -1.0f;
     }
@@ -509,7 +483,7 @@ public partial class Act_SpawnShipRel
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         foreach (MissionFormation wing in mission.formations)
         {
@@ -542,7 +516,6 @@ public partial class Act_SpawnShipRel
                 break;
             }
         }
-        return true;
     }
 }
 
@@ -561,7 +534,7 @@ public partial class Act_SpawnSolar
         has_position = ReadPlacement(ini, 1, ref transform, ref has_orientation);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         foreach (MissionSolar solar in mission.solars)
         {
@@ -584,7 +557,6 @@ public partial class Act_SpawnSolar
             }
             break;
         }
-        return true;
     }
 }
 
@@ -603,7 +575,7 @@ public partial class Act_SpawnFormation
         has_position = ReadPlacement(ini, 1, ref transform, ref has_orientation);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         foreach (MissionFormation wing in mission.formations)
         {
@@ -633,7 +605,6 @@ public partial class Act_SpawnFormation
             }
             break;
         }
-        return true;
     }
 }
 
@@ -651,7 +622,7 @@ public partial class Act_SpawnLoot
         has_position = ReadPlacement(ini, 1, ref transform, ref has_orientation);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         foreach (MissionLoot loot in mission.loots)
         {
@@ -676,7 +647,6 @@ public partial class Act_SpawnLoot
             }
             break;
         }
-        return true;
     }
 }
 
@@ -696,12 +666,12 @@ public partial class Act_RelocateForm
         ReadOrientation(ini, 4, ref transform);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         NpcShip? leader = mission.find_ship(ship);
         if (leader == null || FindPlayer(mission.owner_client) == null)
         {
-            return false;
+            return;
         }
 
         VectorSet<NpcDirectives?> followers = new();
@@ -721,7 +691,6 @@ public partial class Act_RelocateForm
             uint system = mission.owner_player.get_system().get_id();
             RelocateShip(follower.get_id(), system, place.Translation, place.Orientation);
         }
-        return true;
     }
 }
 
@@ -742,12 +711,12 @@ public partial class Act_RelocateShip
         ReadOrientation(ini, 4, ref transform);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = mission.find_object_id(ship);
         if (IsNullID(id))
         {
-            return false;
+            return;
         }
 
         if (FindPlayer(mission.owner_client) != null)
@@ -755,7 +724,6 @@ public partial class Act_RelocateShip
             uint system = mission.owner_player.get_system().get_id();
             RelocateShip(id, system, transform.Translation, transform.Orientation);
         }
-        return true;
     }
 }
 
@@ -805,12 +773,12 @@ public partial class Act_SetFlee
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         NpcShip? npc = mission.find_ship(ship);
         if (npc == null)
         {
-            return true;
+            return;
         }
 
         switch (mode)
@@ -833,7 +801,6 @@ public partial class Act_SetFlee
                 npc.clear_flee();
                 break;
         }
-        return true;
     }
 }
 
@@ -850,14 +817,14 @@ public partial class Act_SetLifeTime
         lifetime = ini.get_value_float(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         NpcShip? npc = mission.find_ship(ship);
         if (npc != null)
         {
             npc.set_despawn_time(lifetime);
             npc.set_despawn_timer(lifetime);
-            return true;
+            return;
         }
 
         uint label = CreateID(ship);
@@ -869,7 +836,6 @@ public partial class Act_SetLifeTime
                 it.Value.second.set_despawn_timer(lifetime);
             }
         }
-        return true;
     }
 }
 
@@ -895,14 +861,13 @@ public partial class Act_PilotParams
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         NpcShip? npc = mission.find_ship(ship);
         if (npc != null)
         {
             mission.set_pilot_params(npc, mode);
         }
-        return true;
     }
 }
 
@@ -918,18 +883,18 @@ public partial class Act_GiveMB
         behavior.id = CreateID(ini.get_value_string(1));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         NpcShip? npc = mission.find_ship(ship);
         if (npc == null)
         {
-            return true;
+            return;
         }
 
         StdMap<uint, RefList>.Iterator it = mission.meta_behaviors.find(behavior.id);
         if (it == mission.meta_behaviors.end())
         {
-            return true;
+            return;
         }
 
         npc.cancel_directives();
@@ -942,7 +907,6 @@ public partial class Act_GiveMB
             npc.set_behavior(info, true);
             info.owner = null;
         }
-        return true;
     }
 }
 
@@ -959,11 +923,11 @@ public partial class Act_GiveObjList
         list.id = CreateID(ini.get_value_string(1));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission.owner_client) == null)
         {
-            return true;
+            return;
         }
 
         NpcDirectives? npc = mission.find_ship(ship);
@@ -973,13 +937,13 @@ public partial class Act_GiveObjList
         }
         if (npc == null)
         {
-            return true;
+            return;
         }
 
         StdMap<uint, RefList>.Iterator it = mission.obj_lists.find(list.id);
         if (it == mission.obj_lists.end())
         {
-            return true;
+            return;
         }
 
         if (npc.get_id() != mission.owner_player.get_ship_id())
@@ -994,7 +958,6 @@ public partial class Act_GiveObjList
         }
         npc.set_directives(directives, (Pub.AI.DirectivePriority)0);
         directives.Delete();
-        return true;
     }
 }
 
@@ -1035,17 +998,16 @@ public partial class Act_CallThorn
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = mission.find_object_id(@object);
         if (IsNullID(id))
         {
-            return false;
+            return;
         }
 
         Pub.SpaceObj.RequestSpaceScript(id, position, (int)mode, mission.owner_client, script);
         mission.hold_player();
-        return true;
     }
 }
 

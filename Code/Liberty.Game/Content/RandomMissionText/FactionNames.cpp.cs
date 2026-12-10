@@ -14,12 +14,6 @@ public partial class FactionNames
         global::System.Array.Clear(texts);
     }
 
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
     public bool read(INI_Reader ini)
     {
         global::System.Action<NameRange> add_range = range =>
@@ -107,7 +101,7 @@ public partial class FactionNames
         return rank_desigs[2];
     }
 
-    public bool pick_name(ref uint first, ref uint last, int gender, bool use)
+    public void pick_name(ref uint first, ref uint last, int gender, bool use)
     {
         NameRange firsts = gender == 1 ? male_names : female_names;
         int first_count = firsts.count;
@@ -115,7 +109,6 @@ public partial class FactionNames
         uint pairs = (uint)(first_count * last_count);
         uint first_name = 0;
         uint last_name = 0;
-        bool found;
 
         global::System.Func<uint, uint, bool> is_free = (first_id, last_id) =>
         {
@@ -128,8 +121,7 @@ public partial class FactionNames
                 !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref last))
             {
                 int start = RandomIndex(first_count);
-                int i = 0;
-                for (; i < first_count; i++)
+                for (int i = 0; i < first_count; i++)
                 {
                     first_name = firsts.get((uint)((start + i) % first_count));
                     if (SearchFree(last_count, index =>
@@ -141,12 +133,11 @@ public partial class FactionNames
                         break;
                     }
                 }
-                found = i < first_count;
             }
             else if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref last))
             {
                 first_name = 1;
-                found = SearchFree(last_count, index =>
+                SearchFree(last_count, index =>
                 {
                     last_name = last_names.get((uint)index);
                     return is_free(first_name, last_name);
@@ -155,7 +146,7 @@ public partial class FactionNames
             else
             {
                 last_name = 1;
-                found = SearchFree(first_count, index =>
+                SearchFree(first_count, index =>
                 {
                     first_name = firsts.get((uint)index);
                     return is_free(first_name, last_name);
@@ -168,7 +159,6 @@ public partial class FactionNames
                 firsts.get((uint)RandomIndex(first_count)) : 1;
             last_name = !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref last) ?
                 last_names.get((uint)RandomIndex(last_count)) : 1;
-            found = false;
         }
 
         if (use)
@@ -184,10 +174,9 @@ public partial class FactionNames
         {
             last = last_name;
         }
-        return found;
     }
 
-    public bool pick_formation(ref uint designation, ref int number, bool use)
+    public void pick_formation(ref uint designation, ref int number, bool use)
     {
         int count = formation_desigs.count;
         uint pairs = (uint)(FORMATION_NUMBERS * count);
@@ -219,7 +208,7 @@ public partial class FactionNames
             {
                 formations_used.use(new StdPair<uint, uint>(designation, (uint)number));
             }
-            return i < count;
+            return;
         }
 
         designation = formation_desigs.get((uint)RandomIndex(count));
@@ -228,10 +217,9 @@ public partial class FactionNames
         {
             use_formation(designation, number);
         }
-        return false;
     }
 
-    public bool pick_large_ship_name(ref uint name, bool use)
+    public void pick_large_ship_name(ref uint name, bool use)
     {
         int count = large_ship_names.count;
 
@@ -250,7 +238,7 @@ public partial class FactionNames
                 large_ships_used.use(pick);
             }
             name = pick;
-            return true;
+            return;
         }
 
         uint pick2 = large_ship_names.get((uint)RandomIndex(count));
@@ -259,7 +247,6 @@ public partial class FactionNames
             large_ships_used.use(pick2);
         }
         name = pick2;
-        return false;
     }
 
     public void use_formation(uint designation, int number)

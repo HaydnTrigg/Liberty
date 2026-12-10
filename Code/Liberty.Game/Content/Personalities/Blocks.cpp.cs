@@ -243,7 +243,6 @@ public static partial class Globals
             }
             else if (ini.is_value("buzz_break_direction_cone_angle"))
             {
-                block.buzz_break_direction_cone_angle = ini.get_value_float(0);
             }
             else if (ini.is_value("buzz_break_turn_throttle"))
             {
@@ -475,7 +474,6 @@ public static partial class Globals
             }
             else if (ini.is_value("mine_launch_interval"))
             {
-                block.mine_launch_interval = ini.get_value_float(0);
             }
             else if (ini.is_value("mine_launch_cone_angle"))
             {
@@ -502,7 +500,6 @@ public static partial class Globals
             }
             else if (ini.is_value("missile_launch_allow_out_of_range"))
             {
-                block.missile_launch_allow_out_of_range = ReadBool(ini);
             }
             else if (ini.is_value("missile_launch_interval_time"))
             {
@@ -803,7 +800,6 @@ public static partial class Globals
             }
             else if (ini.is_value("target_toughness_preference"))
             {
-                block.target_toughness_preference = ReadToughness(ini);
             }
             else if (ini.is_value("wait_for_leader_target"))
             {

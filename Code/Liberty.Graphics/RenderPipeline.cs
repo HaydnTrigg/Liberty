@@ -30,8 +30,6 @@ public sealed unsafe partial class RenderPipeline : IDisposable
 
     public bool IsStarted => device != null;
 
-    public GraphicsResult Startup(string? profileLines) => Startup(new ProfileSection(profileLines));
-
     public GraphicsResult Startup(ProfileSection? profile)
     {
         profile ??= new ProfileSection(null);
@@ -87,18 +85,17 @@ public sealed unsafe partial class RenderPipeline : IDisposable
 
     public void Dispose() => Shutdown();
 
-    public GraphicsResult SetPipelineState(PipelineState state, uint value)
+    public void SetPipelineState(PipelineState state, uint value)
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         if (state >= PipelineState.Count)
         {
-            return GraphicsResult.Invalid;
+            return;
         }
         pipelineStates[(int)state] = value;
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult GetPipelineState(PipelineState state, out uint value)
@@ -131,10 +128,9 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetDisplayModeCount(out uint count)
+    public void GetDisplayModeCount(out uint count)
     {
         count = device == null ? 0 : (uint)device.Modes.Count * 2;
-        return device == null ? GraphicsResult.Failed : GraphicsResult.Ok;
     }
 
     public GraphicsResult GetDisplayMode(uint index, out DisplayMode mode)
@@ -159,10 +155,8 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         OutputMode output = device.Modes[(int)(index % count)];
         mode = new DisplayMode
         {
-            Index = index,
             Width = output.Width,
             Height = output.Height,
-            RefreshRate = output.RefreshRate,
             PixelFormat = index < count ? PixelFormat.X8R8G8B8 : PixelFormat.R5G6B5,
         };
         return true;
@@ -303,24 +297,23 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         return true;
     }
 
-    public GraphicsResult DestroyBuffers()
+    public void DestroyBuffers()
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         ReleaseBufferMemory();
         device.DestroyTargets();
         buffersCreated = false;
         inScene = false;
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult Clear(ClearFlags flags, PixelRectangle? rectangle)
+    public void Clear(ClearFlags flags, PixelRectangle? rectangle)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         PixelRectangle area = new()
         {
@@ -339,7 +332,7 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         flags &= ClearFlags.Color | ClearFlags.Depth | ClearFlags.Stencil;
         if (area.Right <= area.Left || area.Bottom <= area.Top || flags == 0)
         {
-            return GraphicsResult.Ok;
+            return;
         }
 
         uint color = pipelineStates[(int)PipelineState.ClearColor];
@@ -354,7 +347,6 @@ public sealed unsafe partial class RenderPipeline : IDisposable
             device!.ClearArea(area, flags, color, depth, stencil);
             InvalidateDrawState();
         }
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult BeginScene()
@@ -367,14 +359,13 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult EndScene()
+    public void EndScene()
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         inScene = false;
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult Present()
@@ -426,61 +417,47 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         }
     }
 
-    public byte[]? ReadFrame() => buffersCreated ? device!.ReadFrame() : null;
-
-    public (uint Width, uint Height) FrameSize => buffersCreated ? (buffers.Width, buffers.Height) : (0, 0);
-
-    public GraphicsResult SetViewport(int x, int y, int width, int height)
+    public void SetViewport(int x, int y, int width, int height)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         viewport.TopLeftX = (uint)x;
         viewport.TopLeftY = (uint)y;
         viewport.Width = (uint)width;
         viewport.Height = (uint)height;
         InvalidateViewport();
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetViewport(out int x, out int y, out int width, out int height)
+    public void GetViewport(out int x, out int y, out int width, out int height)
     {
         x = (int)viewport.TopLeftX;
         y = (int)viewport.TopLeftY;
         width = (int)viewport.Width;
         height = (int)viewport.Height;
-        return buffersCreated ? GraphicsResult.Ok : GraphicsResult.Failed;
     }
 
-    public GraphicsResult SetDepthRange(float lower, float upper)
+    public void SetDepthRange(float lower, float upper)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         viewport.MinDepth = lower;
         viewport.MaxDepth = upper;
         InvalidateViewport();
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetDepthRange(out float lower, out float upper)
-    {
-        lower = viewport.MinDepth;
-        upper = viewport.MaxDepth;
-        return buffersCreated ? GraphicsResult.Ok : GraphicsResult.Failed;
-    }
-
-    public GraphicsResult SetGammaFunction(uint components, float gamma, float bias, float slope, float black)
+    public void SetGammaFunction(uint components, float gamma, float bias, float slope, float black)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         if (abilities[(int)DeviceAbility.DeviceGamma] == 0)
         {
-            return GraphicsResult.Unsupported;
+            return;
         }
         float correction = 1.0f / gamma;
         for (int entry = 0; entry < 256; entry++)
@@ -500,16 +477,6 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         {
             device!.SetGammaRamp(gammaRamp);
         }
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult SetGammaCalibration(bool enable)
-    {
-        if (device == null)
-        {
-            return GraphicsResult.Failed;
-        }
-        return abilities[(int)DeviceAbility.DeviceGamma] == 0 || abilities[(int)DeviceAbility.Ability2] == 0 ? GraphicsResult.Unsupported : GraphicsResult.Ok;
     }
 
     private void ResetRenderStates()
@@ -533,51 +500,47 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         }
     }
 
-    public GraphicsResult SetRenderState(RenderState state, uint value)
+    public void SetRenderState(RenderState state, uint value)
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         if ((uint)state >= RenderStateCount)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         renderStates[(int)state] = value;
         RenderStateChanged(state);
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetRenderState(RenderState state, out uint value)
+    public void GetRenderState(RenderState state, out uint value)
     {
         value = 0;
         if (device == null || (uint)state >= RenderStateCount)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         value = renderStates[(int)state];
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetStageState(uint stage, StageState state, uint value)
+    public void SetStageState(uint stage, StageState state, uint value)
     {
         if (device == null || stage >= StageCount || (uint)state >= StageStateCount)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         stageStates[stage, (int)state] = value;
         StageStateChanged(stage, state);
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetStageState(uint stage, StageState state, out uint value)
+    public void GetStageState(uint stage, StageState state, out uint value)
     {
         value = 0;
         if (device == null || stage >= StageCount || (uint)state >= StageStateCount)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         value = stageStates[stage, (int)state];
-        return GraphicsResult.Ok;
     }
 }

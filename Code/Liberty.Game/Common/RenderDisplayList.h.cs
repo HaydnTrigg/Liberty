@@ -30,16 +30,6 @@ public partial class RDLNodePtr : IClone<RDLNodePtr>
     {
         return new RDLNodePtr(node!);
     }
-
-    public void CopyFrom(RDLNodePtr other)
-    {
-        if (!ReferenceEquals(this, other))
-        {
-            RDLNode? copy = other.node!.Clone();
-            clear();
-            node = copy;
-        }
-    }
 }
 
 public partial class RenderDisplayList : IClone<RenderDisplayList>

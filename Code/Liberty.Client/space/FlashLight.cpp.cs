@@ -101,7 +101,7 @@ public partial class FlashLight
         return true;
     }
 
-    public bool draw_flare(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void draw_flare(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         Transform world = Transform.Identity;
         get_world_transform(ref world);
@@ -131,24 +131,22 @@ public partial class FlashLight
         glow *= alpha;
         QuadCache.AddFlare(camera, world.Translation, stackalloc float[] { color.X, color.Y, color.Z }, stackalloc float[] { glow.X, glow.Y, glow.Z },
             arch.bulbSize, arch.glowSize);
-        return true;
     }
 
-    public override bool draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         if (GetConfigOption((int)CONFIG_FLASHLIGHTS) == 0)
         {
-            return false;
+            return;
         }
         if (intensity < 0.0f)
         {
-            return false;
+            return;
         }
         if (GetConfigOption((int)CONFIG_FLASHLIGHTS) == 1)
         {
-            return draw_flare(camera);
+            draw_flare(camera);
         }
-        return true;
     }
 
     public override float get_sphere(ref Vector center)

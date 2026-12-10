@@ -2,8 +2,6 @@ global using static Liberty.Client.NN_Inventory_h;
 
 namespace Liberty.Client;
 
-public delegate void InventoryCloseCallback(bool closing, MsgArg data);
-
 public partial class NN_Inventory : WinControl
 {
     public int tab;
@@ -44,38 +42,23 @@ public partial class NN_Inventory : WinControl
     public WinControl?[] rowMountToggles = new WinControl?[5];
     public WinControl?[] rowMissionTexts = new WinControl?[5];
     public WinControl? jettisonButton;
-    public WinControl? infoBackground;
-    public WinControl? infoName;
     public RichTextWin? info;
-    public WinControl?[] infoCard = new WinControl?[3];
     public WinControl? emptyCargoBar;
     public WinControl? fullCargoBar;
     public WinControl? selectedCargoBar;
     public WinControl? closeButton;
     public WinControl? cargoLabel;
     public bool showShip;
-    public bool unknown4E1;
-    public bool unknown4E2;
-    public bool unknown4E3;
-    public bool unknown4E4;
-    public bool nothingTraded;
-    public bool chosenTradable;
     public bool refresh;
     public uint shownArch;
     public int shownIds;
-    public int unknown4F0;
     public EquipDesc? selectedItem;
-    public byte[] unknown4F8 = new byte[8];
-    public InventoryCloseCallback? onClose;
-    public MsgArg onCloseData;
     public string buffer { get; set => field = Text.Fit(value, 254); } = "";
     public string format { get; set => field = Text.Fit(value, 254); } = "";
-    public int unknown904;
     public int equipmentVersion;
     public int collisionGroupsVersion;
     public int pendingVolume;
     public float jettisonTimer;
-    public int unknown918;
     public WinControl?[] jettisonDialog = new WinControl?[8];
     public int jettisonCount;
     public int jettisonMax;

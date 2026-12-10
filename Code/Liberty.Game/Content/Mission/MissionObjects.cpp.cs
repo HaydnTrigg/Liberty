@@ -513,7 +513,7 @@ public partial class Mission
         if (IsNullID(id))
         {
             id = Pub.GetNicknameId(nickname);
-            if (!IsSolar(id, owner_player.get_system()))
+            if (!IsSolar(id))
             {
                 id = 0;
             }
@@ -796,23 +796,22 @@ public partial class Mission
         }
     }
 
-    public bool spawn_solar(MissionSolar solar)
+    public void spawn_solar(MissionSolar solar)
     {
         if (FindPlayer(owner_client) == null)
         {
-            return false;
+            return;
         }
 
         SystemInfo? system = owner_player!.get_system();
         if (system == null)
         {
-            return false;
+            return;
         }
 
         Pub.SpaceObj.SolarInfo info = new();
         info.nickname = solar.name;
         solar.id = Pub.GetNicknameId(info.nickname);
-        info.unknown00 = id;
         info.archID = solar.archetype;
         info.system = system.get_id();
 
@@ -830,11 +829,10 @@ public partial class Mission
 
         info.position = position;
         info.orientation = solar.transform.Orientation;
-        info.vibe = solar.vibe;
         info.loadout = solar.loadout;
         info.@base = solar.@base;
         info.voiceID = solar.voice;
-        info.unknown80 = solar.visit != 0;
+        info.visit = solar.visit != 0;
         info.costume = solar.costume;
 
         Pub.Reputation.Alloc(ref info.vibe, solar.text, new FmtStr());
@@ -860,7 +858,7 @@ public partial class Mission
 
         if (Pub.SpaceObj.CreateSolar(ref solar.id, info) != 0)
         {
-            return false;
+            return;
         }
 
         Pub.AI.SetPersonalityParams @params = new();
@@ -888,7 +886,6 @@ public partial class Mission
         }
 
         system.add_solar(solar.id);
-        return true;
     }
 
     public void spawn_loot(MissionLoot loot)
@@ -924,7 +921,6 @@ public partial class Mission
             return;
         }
 
-        loot.state = 1;
         foreach (uint label in loot.labels)
         {
             label_objects.insert(new StdPair<uint, uint>(label, loot.id));
@@ -946,9 +942,8 @@ public partial class Mission
         }
     }
 
-    public bool spawn_solar(string nickname, in Transform transform)
+    public void spawn_solar(string nickname, in Transform transform)
     {
-        bool created = false;
         foreach (MissionSolar solar in solars)
         {
             if (CRuntime.StrICmp(solar.name, nickname) != 0)
@@ -962,11 +957,10 @@ public partial class Mission
                 solar.transform.Translation = transform.Translation;
                 solar.transform.Orientation = transform.Orientation;
             }
-            created = spawn_solar(solar);
+            spawn_solar(solar);
             solar.transform.Translation = saved.Translation;
             solar.transform.Orientation = saved.Orientation;
         }
-        return created;
     }
 }
 

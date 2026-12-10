@@ -605,10 +605,10 @@ public static class CFormat
                 case 'o':
                     {
                         int radix = conversion switch { 'd' or 'u' => 10, 'i' => 0, 'o' => 8, _ => 16 };
-                        string field = text[position..limit];
+                        string token = text[position..limit];
                         int end;
-                        long number = conversion is 'd' or 'i' ? CRuntime.strtol(field, out end, radix) :
-                            CRuntime.strtoul(field, out end, radix);
+                        long number = conversion is 'd' or 'i' ? CRuntime.strtol(token, out end, radix) :
+                            CRuntime.strtoul(token, out end, radix);
                         if (end == 0)
                         {
                             return assigned;
@@ -694,7 +694,7 @@ public static class CFormat
         return assigned;
     }
 
-    public static int Swscanf(string text, string format, out ScanValues values) => Sscanf(text, format, out values);
+    public static void Swscanf(string text, string format, out ScanValues values) => Sscanf(text, format, out values);
 
     private static bool InSet(string set, char character)
     {
@@ -771,8 +771,6 @@ public sealed class ScanValues
         this.values = values;
     }
 
-    public int Count => values.Count;
-
     public bool Has(int index) => index < values.Count;
 
     public int Int(int index) => values[index] is uint value ? unchecked((int)value) : (int)values[index];
@@ -788,14 +786,6 @@ public sealed class ScanValues
         if (Has(index))
         {
             target = Int(index);
-        }
-    }
-
-    public void Assign(int index, ref uint target)
-    {
-        if (Has(index))
-        {
-            target = UInt(index);
         }
     }
 

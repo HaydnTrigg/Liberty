@@ -33,8 +33,6 @@ public partial class JumpGateEffect
     public JumpGateEffectDesc? desc;
     public Solar? solar;
     public float time;
-    public Vector position;
     public bool closed;
-    public EffectInstance effect = new();
     public JumpGateGlow[] glows = Arrays.New<JumpGateGlow>(5);
 }

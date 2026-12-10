@@ -48,7 +48,7 @@ public sealed class DcDtEtMaterial : MaterialBase
 
     public override string TypeName => "DcDtEt";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Unknown40 | MaterialFlags.Unknown08;
+    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 

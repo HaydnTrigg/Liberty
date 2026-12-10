@@ -95,7 +95,6 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
     {
         if (renderer.PerpBatch.End() != 0)
         {
-            renderer.statistics.Batches++;
             SetBatchState(PerpProperties.Blend, Texture.Frame, renderer.Camera!.InverseTransform * world);
             renderer.PerpBatch.Draw();
         }
@@ -103,7 +102,6 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
 
     internal override void AppendToBatch()
     {
-        renderer.statistics.PerpFills++;
         FxPerpAppearanceProperties properties = PerpProperties;
         FxDrawBatch batch = renderer.PerpBatch;
         uint propertyFlags = properties.Flags;
@@ -111,7 +109,7 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
         bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTexFrame) == 0;
         bool angleFade = (propertyFlags & FxAppearanceFlags.ViewingAngleFade) != 0;
 
-        Transform toLocal = world.GeneralInverse(out _);
+        Transform toLocal = world.GeneralInverse();
         TextureFrame frame = texture.Frame;
         int shownFrame = -1;
         FlipFrame(ref frame, propertyFlags);

@@ -4,15 +4,15 @@ namespace Liberty.Game.Common;
 
 public static partial class Globals
 {
-    public static bool ReadConstants(string? file_name)
+    public static void ReadConstants(string? file_name)
     {
         string path = "";
         GetFileSysPath(ref path, file_name, DALib.Data);
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(path, false))
         {
-            return false;
+            return;
         }
 
         while (ini.read_header())
@@ -41,12 +41,7 @@ public static partial class Globals
             {
                 read_block(ini, COMM_CONSTS);
             }
-            else if (ini.is_header("CollisionConsts"))
-            {
-                Collision.Load(ini);
-            }
         }
-        return true;
     }
 
     public static void CensusConstants(CensusWriter census)
@@ -62,9 +57,6 @@ public static partial class Globals
 
 internal static partial class Constants_cpp
 {
-    internal static float test_value = 3.1415f;
-    internal static string test_string = "sample";
-
     public enum ConstantType
     {
         FLOAT = 0,
@@ -72,7 +64,6 @@ internal static partial class Constants_cpp
         INT = 2,
         VECTOR = 3,
         ID = 4,
-        TEXT = 5,
     }
 
     public partial class Constant
@@ -86,8 +77,6 @@ internal static partial class Constants_cpp
 
     internal static Constant[] CONSTANTS =
     {
-        new Constant { name = "TestValue", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref test_value) },
-        new Constant { name = "TestString", type = ConstantType.TEXT, value = new Pointer<string>(() => ref test_string) },
         new Constant { name = "COLLISION_DAMAGE_FACTOR", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref COLLISION_DAMAGE_FACTOR) },
         new Constant { name = "LOOT_OWNER_SAFE_TIME", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref LOOT_OWNER_SAFE_TIME) },
         new Constant { name = "LOOT_UNSEEN_LIFE_TIME", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref LOOT_UNSEEN_LIFE_TIME) },
@@ -201,6 +190,11 @@ internal static partial class Constants_cpp
             }
             if (constant == null)
             {
+                if (table == CONSTANTS && (ini.is_value("TestValue") || ini.is_value("TestString")))
+                {
+                    continue;
+                }
+
                 COMMON_WARNING("Common/Constants.cpp", 197, "Unknown Constant definition: %s", ini.get_line_ptr());
                 continue;
             }
@@ -227,9 +221,6 @@ internal static partial class Constants_cpp
                 case ConstantType.ID:
                     ((Pointer<ID_String>)constant.value!)() = ini.get_value_ptr();
                     break;
-                case ConstantType.TEXT:
-                    ((Pointer<string>)constant.value!)() = Text.Fit(ini.get_value_ptr(), 128 - 1);
-                    break;
             }
         }
     }
@@ -255,9 +246,6 @@ internal static partial class Constants_cpp
                     break;
                 case ConstantType.ID:
                     census.hex(entry.name, ((Pointer<ID_String>)entry.value!)().get_id());
-                    break;
-                case ConstantType.TEXT:
-                    census.text(entry.name, ((Pointer<string>)entry.value!)());
                     break;
             }
         }

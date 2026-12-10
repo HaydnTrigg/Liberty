@@ -3,9 +3,8 @@ namespace Liberty.Physics;
 
 public partial class IVP_Range_Manager
 {
-	public IVP_Range_Manager(IVP_Environment env, IVP_BOOL delete_this_on_env_delete)
+	public IVP_Range_Manager(IVP_Environment env)
 	{
-		bound_to_environment = delete_this_on_env_delete;
 		environment = env;
 		look_ahead_time_world = 1.0f;
 		look_ahead_max_radius_world = 5.0f;
@@ -20,11 +19,8 @@ public partial class IVP_Range_Manager
 		look_ahead_min_seconds_intra = 0.1f;
 	}
 
-	public virtual void environment_will_be_deleted(IVP_Environment env)
+	public virtual void environment_will_be_deleted()
 	{
-		if (bound_to_environment != IVP_FALSE)
-		{
-		}
 	}
 
 	public virtual void get_coll_range_intra_objects(IVP_Real_Object obj0, IVP_Real_Object obj1, ref IVP_DOUBLE range0, ref IVP_DOUBLE range1)

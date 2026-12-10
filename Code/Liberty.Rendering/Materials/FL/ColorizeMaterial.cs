@@ -18,7 +18,7 @@ public sealed class ColorizeMaterial : StandardMaterial
 
     public override string TypeName => "ColorizeMaterial";
 
-    public override uint Flags => (alphaBlend || alpha < 1.0f ? MaterialFlags.Translucent : 0) | MaterialFlags.Unknown08;
+    public override uint Flags => (alphaBlend || alpha < 1.0f ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 

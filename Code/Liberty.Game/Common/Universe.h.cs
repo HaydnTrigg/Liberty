@@ -192,15 +192,13 @@ public static partial class Universe
 
         public abstract uint get_nested_properties(Geometry.Sphere sphere);
 
-        public abstract Universe.IZone? find_zone(in Vector position);
-
         public abstract Universe.IZone? find_flight_zone(in Vector position);
 
         public abstract Universe.IZone? find_zone_with_properties(in Vector position, uint properties);
 
         public abstract int get_connection_count();
 
-        public abstract bool get_connection(int index, Universe.ISystem.Connection connection);
+        public abstract void get_connection(int index, Universe.ISystem.Connection connection);
 
         public abstract uint get_object_count();
 
@@ -209,8 +207,6 @@ public static partial class Universe
         public abstract ref readonly Vector get_position();
 
         public abstract byte get_visit();
-
-        public abstract void set_visit(byte visit);
 
         public abstract float get_nav_map_scale();
 
@@ -243,8 +239,6 @@ public static partial class Universe
         public abstract ref readonly Vector get_fog_color();
 
         public abstract Vector get_size();
-
-        public abstract int get_mesh();
 
         public abstract float get_radius();
 

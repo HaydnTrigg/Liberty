@@ -21,12 +21,11 @@ public partial class ServerEquip
 
     public void Delete() => Destruct();
 
-    public virtual bool update(float arg0)
+    public virtual void update(float delta)
     {
-        return equip != null;
     }
 
-    public virtual void notify(INotify.Event @event, object? arg1)
+    public virtual void notify(INotify.Event @event, object? data)
     {
         if (@event == INotify.Event.EQUIP_DISCONNECTING)
         {
@@ -80,17 +79,17 @@ public partial class SrvTractor
 
 public partial class SrvRepairDroid
 {
-    public override bool update(float delta)
+    public override void update(float delta)
     {
         CERepairDroid? droid = (CERepairDroid?)equip;
         if (droid == null)
         {
-            return false;
+            return;
         }
 
         if (!droid.IsActive())
         {
-            return true;
+            return;
         }
 
         if (target == SUBOBJ_ID_NONE)
@@ -99,13 +98,13 @@ public partial class SrvRepairDroid
         }
         if (target == SUBOBJ_ID_NONE)
         {
-            return true;
+            return;
         }
 
         timer += delta;
         if (timer <= REPAIR_INTERVAL)
         {
-            return true;
+            return;
         }
 
         CEqObj? eqobj = equip.GetOwner();
@@ -116,7 +115,7 @@ public partial class SrvRepairDroid
         {
             target = SUBOBJ_ID_NONE;
             timer = 0.0f;
-            return true;
+            return;
         }
 
         DamageList damage = new DamageList();
@@ -141,7 +140,6 @@ public partial class SrvRepairDroid
 
         owner.apply_damage_list(damage);
         timer = 0.0f;
-        return true;
     }
 
     public ushort find_target()
@@ -182,12 +180,12 @@ public partial class SrvRepairDroid
 
 public partial class SrvLauncher
 {
-    public virtual bool fire_forward(uint arg0)
+    public virtual void fire_forward(uint client)
     {
-        return fire(ForwardTarget(equip));
+        fire(ForwardTarget(equip));
     }
 
-    public bool can_fire_remote(in Vector arg0)
+    public bool can_fire_remote()
     {
         if (equip == null || equip.IsDestroyed() || owner.is_dead())
         {
@@ -195,7 +193,6 @@ public partial class SrvLauncher
         }
 
         CELauncher launcher = (CELauncher)equip;
-        ++shots;
         if (!SinglePlayer())
         {
             if (!launcher.AmmoNeedsMet())
@@ -236,14 +233,13 @@ public partial class SrvMineDropper
             return false;
         }
         dropper.ConsumeFireResources();
-        ++shots;
         launch(target);
         return true;
     }
 
     public override bool fire_remote(in Vector target)
     {
-        if (!can_fire_remote(target))
+        if (!can_fire_remote())
         {
             return false;
         }
@@ -256,7 +252,6 @@ public partial class SrvMineDropper
         CEMineDropper dropper = (CEMineDropper)equip;
 
         MineLaunch mine = new MineLaunch();
-        mine.ownerPlayer = owner.csimple().GetOwnerPlayer();
         mine.ownerID = owner.get_id();
         mine.mine = dropper.MineArch();
         mine.launcherID = equip.GetID();
@@ -299,14 +294,13 @@ public partial class SrvCounterMeasureDropper
             return false;
         }
         dropper.ConsumeFireResources();
-        ++shots;
         launch(target);
         return true;
     }
 
     public override bool fire_remote(in Vector target)
     {
-        if (!can_fire_remote(target))
+        if (!can_fire_remote())
         {
             return false;
         }
@@ -319,7 +313,6 @@ public partial class SrvCounterMeasureDropper
         CECounterMeasureDropper dropper = (CECounterMeasureDropper)equip;
 
         CounterMeasureLaunch counterMeasure = new CounterMeasureLaunch();
-        counterMeasure.ownerPlayer = owner.csimple().GetOwnerPlayer();
         counterMeasure.ownerID = owner.get_id();
         counterMeasure.counterMeasure = dropper.CounterMeasureArch();
         counterMeasure.launcherID = equip.GetID();
@@ -347,7 +340,6 @@ public partial class SrvGun
             return false;
         }
         gun.ConsumeFireResources();
-        ++shots;
 
         if (gun.MunitionArch().seeker != Archetype.Munition.SeekerType.None)
         {
@@ -360,7 +352,7 @@ public partial class SrvGun
         return true;
     }
 
-    public override bool fire_forward(uint client)
+    public override void fire_forward(uint client)
     {
         Vector target = ForwardTarget(equip);
         bool fired = fire(target);
@@ -383,12 +375,11 @@ public partial class SrvGun
             guns.push_back(equip.GetID());
             system.guns_fired(owner.get_id(), guns, target, client);
         }
-        return fired;
     }
 
     public override bool fire_remote(in Vector target)
     {
-        if (!can_fire_remote(target))
+        if (!can_fire_remote())
         {
             return false;
         }
@@ -405,7 +396,6 @@ public partial class SrvGun
         CEGun gun = (CEGun)equip;
 
         MunitionLaunch munition = new MunitionLaunch();
-        munition.ownerPlayer = owner.csimple().GetOwnerPlayer();
         munition.ownerID = owner.get_id();
         munition.munition = gun.MunitionArch();
         munition.launcherID = equip.GetID();
@@ -427,7 +417,6 @@ public partial class SrvGun
         ProjectileLaunch projectile = new ProjectileLaunch();
         projectile.ownerID = owner.get_id();
         projectile.munition = gun.MunitionArch();
-        projectile.launcherID = equip.GetID();
 
         foreach (ProjLaunchInfo info in LaunchInfo(gun, target))
         {

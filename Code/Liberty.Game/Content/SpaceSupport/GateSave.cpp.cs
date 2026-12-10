@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.GateSave_cpp;
 
 public static partial class Globals
 {
@@ -48,8 +47,4 @@ public static partial class Globals
             }
         }
     }
-}
-
-internal static partial class GateSave_cpp
-{
 }

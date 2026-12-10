@@ -8,7 +8,6 @@ public partial struct GLTextureClamp : global::System.IDisposable
 
 public static partial class Globals
 {
-    public const uint GL_PROJECTION = 0x1701;
     public const uint GL_POINTS = 1;
     public const uint GL_LINES = 2;
     public const uint GL_LINE_STRIP = 3;

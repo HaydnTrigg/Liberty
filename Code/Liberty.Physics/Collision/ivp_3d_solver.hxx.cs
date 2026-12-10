@@ -1,5 +1,4 @@
 global using static Liberty.Physics.ivp_3d_solver;
-global using static Liberty.Physics.IVP_3D_SOLVER_TYPE;
 
 using System;
 using System.Runtime.CompilerServices;
@@ -9,7 +8,6 @@ namespace Liberty.Physics;
 public static class ivp_3d_solver
 {
 	public const int IVP_3D_SOLVER_MAX_STEPS_PER_PSI = 20;
-	public const float IVP_3D_SOLVER_MIN_T_STEP_DPSI_FACTOR = (1.0f / IVP_3D_SOLVER_MAX_STEPS_PER_PSI);
 	public const int IVP_3D_SOLVER_PSIS_PER_SECOND = ((int)(1.0f / IVP_MAX_DELTA_PSI_TIME));
 }
 
@@ -17,8 +15,6 @@ public partial class IVP_U_Matrix_Cache
 {
 	public IVP_Real_Object @object;
 	public IVP_Core core;
-	public IVP_Time base_time;
-	public IVP_Time_CODE base_time_code;
 
 	public readonly byte[] m_world_f_object = new byte[IVP_3D_SOLVER_MAX_STEPS_PER_PSI + 1];
 	private IVP_Cache_Object m_world_f_object_cache;
@@ -46,7 +42,7 @@ public partial class IVP_U_Matrix_Cache
 		return ref get_m_world_f_object(index);
 	}
 
-	public ref IVP_U_Matrix calc_matrix_at_now(IVP_Time t, int index)
+	public ref IVP_U_Matrix calc_matrix_at_now()
 	{
 		return ref get_m_world_f_object(0);
 	}
@@ -71,21 +67,8 @@ public partial class IVP_U_Matrix_Cache
 			}
 			m_world_f_object[0] = M_CACHE_OBJECT;
 		}
-		base_time_code = co.valid_until_time_code;
 	}
 
-	public void calc_calc_matrix_cache(IVP_Cache_Object co)
-	{
-		if (base_time_code == co.valid_until_time_code) return;
-		p_init(co);
-	}
-}
-
-public enum IVP_3D_SOLVER_TYPE
-{
-	IVP_3D_SOLVER_TYPE_MAX_DEV,
-	IVP_3D_SOLVER_TYPE_MAX_DEV2,
-	IVP_3D_SOLVER_TYPE_NO_ZERO_DEV,
 }
 
 public abstract partial class IVP_3D_Solver
@@ -94,8 +77,6 @@ public abstract partial class IVP_3D_Solver
 
 	public IVP_DOUBLE max_deviation;
 	public IVP_DOUBLE inv_max_deviation;
-	public IVP_3D_SOLVER_TYPE type;
-	public IVP_DOUBLE max_deviation2;
 
 	public void set_max_deviation(IVP_DOUBLE dev)
 	{

@@ -13,7 +13,7 @@ public interface IFxCamera
 
 public enum Visibility
 {
-    Unknown,
+    Undetermined,
 
     NotVisible,
 

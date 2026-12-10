@@ -32,7 +32,7 @@ public sealed class WireMaterial : WireMaterialBase
             if (startVertex == 0)
             {
                 using ScopedRenderState lighting = new(pipeline, RenderState.Lighting, 1);
-                using ScopedRenderState ambient = new(pipeline, RenderState.Ambient, color32);
+                using ScopedRenderState ambient = new(pipeline, RenderState.Ambient, packedColor);
                 wire.Draw();
             }
             return true;
@@ -63,7 +63,7 @@ public sealed class WireMaterial : WireMaterialBase
                 {
                     Span<byte> vertex = memory[(written * vertexSize)..];
                     MemoryMarshal.Write(vertex, points[pointIndices[edge * 2 + end]]);
-                    BinaryPrimitives.WriteUInt32LittleEndian(vertex[colorOffset..], color32);
+                    BinaryPrimitives.WriteUInt32LittleEndian(vertex[colorOffset..], packedColor);
                     written++;
                 }
             }

@@ -2,18 +2,9 @@
 namespace Liberty.Client;
 using static Liberty.Client.Support_cpp;
 
-public partial class MousePoint
-{
-    public void set(long lparam)
-    {
-        x = (ushort)((ulong)lparam & 0xffff);
-        y = (ushort)(((ulong)lparam >> 16) & 0xffff);
-    }
-}
-
 public static partial class Globals
 {
-    public static void Support_Startup(nint window)
+    public static void Support_Startup()
     {
         locationController.startup();
         CharacterInfo_LoadScriptPaths();
@@ -29,7 +20,7 @@ public static partial class Globals
         Hotspot.report_leaks();
     }
 
-    public static bool Support_EnterBase(uint @base, uint location, bool skip_arrival)
+    public static void Support_EnterBase(uint @base, uint location, bool skip_arrival)
     {
         LoadingScreen_Show();
         locationController.reset();
@@ -83,7 +74,6 @@ public static partial class Globals
         RefreshLoadingProgress();
 
         minFrameRateCap = RtcSlider.get_fps_cap();
-        return true;
     }
 
     public static void Support_EndInSpaceflight()
@@ -137,7 +127,7 @@ public static partial class Globals
 
         if (RenderMgr_BeginScene())
         {
-            glViewportCamera(null, "Lancer/supt/Support.cpp", 227);
+            glViewportCamera(null);
             glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             locationController.draw_current_room();
@@ -172,7 +162,7 @@ public static partial class Globals
         return result;
     }
 
-    public static void Support_RefreshView(int width, int height)
+    public static void Support_RefreshView()
     {
         BaseCamera? camera = LocationController_GetCamera();
         if (camera != null)
@@ -215,7 +205,7 @@ internal static partial class Support_cpp
 
         Letterbox_Update(LocationController_GetCamera(), seconds);
         FadeToBlack_Update(seconds);
-        SupportHandler_Update(seconds);
+        SupportHandler_Update();
 
         if (Letterbox_GetTarget() == 0.0 && Letterbox_GetAmount() == 0.0 && FadeToBlack_GetTarget() == 0.0 &&
             FadeToBlack_GetAlpha() == 0.0)

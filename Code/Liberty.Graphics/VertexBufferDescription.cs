@@ -216,8 +216,8 @@ public sealed class VertexBufferDescription
                 int slot = VertexFormat.TextureSetSize(format, set) * 4;
                 if (set < sourceSets)
                 {
-                    VertexItem item = mapCoordinates[set];
-                    item.Of(vertex, indexed, item.Stride, Math.Min(item.Size, slot)).CopyTo(output[offset..]);
+                    VertexItem coordinates = mapCoordinates[set];
+                    coordinates.Of(vertex, indexed, coordinates.Stride, Math.Min(coordinates.Size, slot)).CopyTo(output[offset..]);
                 }
                 offset += slot;
             }

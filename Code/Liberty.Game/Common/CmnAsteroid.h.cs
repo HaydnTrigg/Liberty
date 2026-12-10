@@ -115,38 +115,20 @@ public static partial class CmnAsteroid
     {
         public LootableZone()
         {
-            asteroidLootCountMin = 1;
-            asteroidLootCountMax = 1;
             dynamicLootCountMin = 1;
             dynamicLootCountMax = 1;
-            asteroidLootDifficulty = 100;
             dynamicLootDifficulty = 1;
         }
 
-        public ID_String asteroidLootContainer = new();
         public ID_String dynamicLootContainer = new();
-        public ID_String asteroidLootCommodity = new();
         public ID_String dynamicLootCommodity = new();
-        public int asteroidLootCountMin;
-        public int asteroidLootCountMax;
         public int dynamicLootCountMin;
         public int dynamicLootCountMax;
-        public int asteroidLootDifficulty;
         public int dynamicLootDifficulty;
     }
 
     public partial class CAsteroidCube : IClone<CAsteroidCube>
     {
-        public Vector get_pos()
-        {
-            return pos;
-        }
-
-        public Matrix3 get_orient()
-        {
-            return orient;
-        }
-
         public void set_system(uint cube_system)
         {
             system = cube_system;
@@ -156,8 +138,6 @@ public static partial class CmnAsteroid
         public CmnAsteroid.CAsteroidField? field;
         public uint id;
         public Matrix3 orient;
-        public Vector pos;
-        public int size;
         public CmnAsteroid.CubeState state;
         public StdList<CAsteroid?> asteroids = new();
         public uint system;
@@ -176,8 +156,6 @@ public static partial class CmnAsteroid
             field = other.field;
             id = other.id;
             orient = other.orient;
-            pos = other.pos;
-            size = other.size;
             state = other.state;
             asteroids.CopyFrom(other.asteroids);
             system = other.system;
@@ -187,11 +165,6 @@ public static partial class CmnAsteroid
 
     public partial class CAsteroidField
     {
-        public uint create_cube_id(in Vector position)
-        {
-            return compute_cube_id(closest_cube_pos(position));
-        }
-
         public CmnAsteroid.AxisRotations get_axis_rotations()
         {
             return rotations;
@@ -249,11 +222,6 @@ public static partial class CmnAsteroid
 
     public partial class CAsteroidSystem : IClone<CAsteroidSystem>
     {
-        public uint get_sys_id()
-        {
-            return system;
-        }
-
         public void set_sys_id(uint id)
         {
             system = id;

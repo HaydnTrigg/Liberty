@@ -182,7 +182,6 @@ public partial class Thorn_Deformable
         DeformAim aim = aims[slot];
         global::Liberty.Rendering.Characters.AimDesc desc = new global::Liberty.Rendering.Characters.AimDesc
         {
-            Name = "",
             Root = root,
             EndEffector = end_effector,
             Target = () => aims[slot].target.pos,

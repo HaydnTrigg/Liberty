@@ -57,14 +57,14 @@ public partial class CliShield
             case INotify.Event.EQUIP_ACTIVATED:
                 if (owner == Space_GetPlayer())
                 {
-                    Messaging_Say(SHIELD_ACTIVATED, false);
+                    Messaging_Say(SHIELD_ACTIVATED);
                 }
                 break;
 
             case INotify.Event.EQUIP_DEACTIVATED:
                 if (owner == Space_GetPlayer() && !CShip.cast(owner)!.is_launching())
                 {
-                    Messaging_Say(SHIELD_DEACTIVATED, false);
+                    Messaging_Say(SHIELD_DEACTIVATED);
                 }
                 break;
 
@@ -73,7 +73,7 @@ public partial class CliShield
                 {
                     if (owner_is_living_player())
                     {
-                        Messaging_Say(NNV_SHIELD_FAILED, false);
+                        Messaging_Say(NNV_SHIELD_FAILED);
                     }
 
                     Transform transform = DALib.Engine.GetTransform(CEShield.cast(equip)!.GetRootIndex());
@@ -92,7 +92,7 @@ public partial class CliShield
             case INotify.Event.UPDATE_SHIELD_HEALTH:
                 if (owner_is_living_player())
                 {
-                    Messaging_Say(SHIELD_RESTORED, false);
+                    Messaging_Say(SHIELD_RESTORED);
                 }
                 break;
 
@@ -116,7 +116,7 @@ public partial class CliShield
         base.notify(@event, null);
     }
 
-    public virtual void hit(CollisionInfo info, GameObject? other, ushort subObj)
+    public virtual void hit(CollisionInfo info, GameObject? other)
     {
         if (cliarch() != null)
         {
@@ -125,7 +125,7 @@ public partial class CliShield
             EffectArch? effect = cliarch()!.GetHitEffect(damage);
 
             EffectInstance instance = new EffectInstance();
-            owner.add_hit_effect(other.get_id(), effect, info.position, info.normal, instance);
+            owner.add_hit_effect(other.get_id(), effect, info.position, info.normal);
             if (instance.effect != null)
             {
                 instance.effect.set_strength(equip!.GetRelativeHealth());
@@ -144,7 +144,7 @@ public partial class CliShield
             EffectArch? effect = cliarch()!.GetHitEffect(damage);
 
             EffectInstance instance = new EffectInstance();
-            owner!.add_hit_effect(CMunition.cast(munition)!.get_owner(), effect, info.position, info.normal, instance);
+            owner!.add_hit_effect(CMunition.cast(munition)!.get_owner(), effect, info.position, info.normal);
             if (instance.effect != null)
             {
                 instance.effect.set_strength(equip!.GetRelativeHealth());
@@ -168,7 +168,7 @@ public partial class CliShieldGenerator
     {
         if (@event == INotify.Event.EQUIP_DISCONNECTING && owner_is_living_player())
         {
-            Messaging_Say(SHIELD_DESTROYED, false);
+            Messaging_Say(SHIELD_DESTROYED);
         }
 
         base.notify(@event, data);

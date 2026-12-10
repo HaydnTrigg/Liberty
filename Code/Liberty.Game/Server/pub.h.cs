@@ -53,7 +53,7 @@ public static partial class Pub
 {
     public abstract partial class CargoEnumerator
     {
-        public abstract void cargo(uint good, int count, ushort id);
+        public abstract void cargo(uint good, ushort id);
     }
 
     public static partial class Audio
@@ -96,11 +96,8 @@ public static partial class Pub
 
         public enum PRIORITY
         {
-            PRIORITY_HIGHEST = 0,
             PRIORITY_ABOVE_NORMAL = 1,
             PRIORITY_NORMAL = 2,
-            PRIORITY_BELOW_NORMAL = 3,
-            PRIORITY_LOWEST = 4,
         }
 
         public partial class TimerExpired : IClone<TimerExpired>
@@ -139,10 +136,10 @@ public static partial class Pub
         {
             public MissionObjective()
             {
-                unknown00 = 1;
+                state = 1;
             }
 
-            public uint unknown00;
+            public uint state;
             public FmtStr text = new();
 
             protected virtual void Destruct()
@@ -161,7 +158,7 @@ public static partial class Pub
 
             public void CopyFrom(MissionObjective other)
             {
-                unknown00 = other.unknown00;
+                state = other.state;
                 text.CopyFrom(other.text);
             }
         }
@@ -187,7 +184,6 @@ public static partial class Pub
         {
             public int type;
             public bool activate;
-            public int unknown08;
         }
 
         public partial class EQScanInfo : Pub.SpaceObj.EQInfo
@@ -218,7 +214,7 @@ public static partial class Pub
                 hitPtsPercentage = 0.0f;
                 canAITractor = true;
                 isMissionLoot = false;
-                flag = 0;
+                flaggedClient = 0;
                 orientation = Matrix3.Identity;
             }
 
@@ -234,7 +230,7 @@ public static partial class Pub
             public float hitPtsPercentage;
             public bool canAITractor;
             public bool isMissionLoot;
-            public uint flag;
+            public uint flaggedClient;
 
             public LootInfo Clone()
             {
@@ -257,7 +253,7 @@ public static partial class Pub
                 hitPtsPercentage = other.hitPtsPercentage;
                 canAITractor = other.canAITractor;
                 isMissionLoot = other.isMissionLoot;
-                flag = other.flag;
+                flaggedClient = other.flaggedClient;
             }
         }
 
@@ -278,13 +274,7 @@ public static partial class Pub
         {
             public string nickname { get; set => field = Text.Fit(value, 31); } = "";
             public Vector position;
-            public uint archID;
-            public uint idsName;
-            public uint idsInfo;
-            public string reputation { get; set => field = Text.Fit(value, 31); } = "";
             public uint dockWith;
-            public uint gotoSystem;
-            public uint system;
         }
 
         public abstract partial class SysObjEnumerator
@@ -305,7 +295,6 @@ public static partial class Pub
             }
 
             public uint[] system = new uint[10];
-            public ID_String[] destination = new ID_String[10];
             public uint[] @object = new uint[10];
             public Vector[] position = new Vector[10];
             public uint count;
@@ -327,14 +316,12 @@ public static partial class Pub
                 position = new Vector(0.0f, 0.0f, 0.0f);
                 angularVelocity = new Vector(0.0f, 0.0f, 0.0f);
                 velocity = new Vector(0.0f, 0.0f, 0.0f);
-                groupName = 0;
                 loadout = 0;
                 vibe = -1;
                 voiceID = 0;
                 @base = 0;
                 hitPts = -1;
-                unknownB4 = 0;
-                flag = 0;
+                flaggedClient = 0;
                 rank = 0;
                 orientation = Matrix3.Identity;
             }
@@ -346,7 +333,6 @@ public static partial class Pub
             public Vector angularVelocity;
             public Vector velocity;
             public Matrix3 orientation;
-            public uint groupName;
             public uint loadout;
             public OwnerList<Pub.SpaceObj.CargoDesc> cargo = new();
             public Costume costume = new();
@@ -354,8 +340,7 @@ public static partial class Pub
             public uint voiceID;
             public uint @base;
             public int hitPts;
-            public uint unknownB4;
-            public uint flag;
+            public uint flaggedClient;
             public uint rank;
         }
 
@@ -363,7 +348,6 @@ public static partial class Pub
         {
             public SolarInfo()
             {
-                unknown00 = 0;
                 archID = 0;
                 system = 0;
                 position = new Vector(0.0f, 0.0f, 0.0f);
@@ -371,15 +355,13 @@ public static partial class Pub
                 vibe = -1;
                 voiceID = 0;
                 @base = 0;
-                unknown80 = true;
+                visit = true;
                 hitPts = -1;
-                unknownC8 = 0;
-                flag = 0;
+                flaggedClient = 0;
                 nickname = "";
                 orientation = Matrix3.Identity;
             }
 
-            public uint unknown00;
             public uint archID;
             public uint system;
             public Vector position;
@@ -389,11 +371,10 @@ public static partial class Pub
             public int vibe;
             public uint voiceID;
             public uint @base;
-            public bool unknown80;
+            public bool visit;
             public int hitPts;
             public string nickname { get; set => field = Text.Fit(value, 63); } = "";
-            public uint unknownC8;
-            public uint flag;
+            public uint flaggedClient;
         }
     }
 }

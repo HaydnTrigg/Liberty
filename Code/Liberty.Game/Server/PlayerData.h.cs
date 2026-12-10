@@ -10,9 +10,6 @@ public partial class CharacterData : IClone<CharacterData>
     public FILETIME timeStamp;
     public uint shipArchetype;
     public int money;
-    public int numKills;
-    public int numMissionSuccesses;
-    public int numMissionFailures;
     public float hullStatus;
     public EquipDescList equipment = new();
     public StdList<CollisionGroupDesc> collisionGroups = new();
@@ -54,9 +51,6 @@ public partial class CharacterData : IClone<CharacterData>
         timeStamp = other.timeStamp;
         shipArchetype = other.shipArchetype;
         money = other.money;
-        numKills = other.numKills;
-        numMissionSuccesses = other.numMissionSuccesses;
-        numMissionFailures = other.numMissionFailures;
         hullStatus = other.hullStatus;
         equipment.CopyFrom(other.equipment);
         collisionGroups.CopyFrom(other.collisionGroups);
@@ -132,9 +126,6 @@ public partial class PlayerData
     public int worth;
     public uint shipArchetypeWhenLanding;
     public EquipDescList shadowEquipDescList = new();
-    public int numKills;
-    public int numMissionSuccesses;
-    public int numMissionFailures;
     public bool skipAutosave;
     public uint saveCount;
     public uint client;
@@ -155,14 +146,13 @@ public partial class PlayerData
     public uint ship;
     public uint createdShip;
     public uint @base;
-    public uint unknown3F0;
+    public uint lastBase;
     public uint enteredBase;
     public uint location;
-    public uint unknown3FC;
     public CAccount? account;
     public CPlayerGroup? group;
     public uint missionID;
     public uint missionSetBy;
-    public uint unknown410;
-    public ID_String unknown414 = new();
+    public uint launchBase;
+    public ID_String startingRing = new();
 }

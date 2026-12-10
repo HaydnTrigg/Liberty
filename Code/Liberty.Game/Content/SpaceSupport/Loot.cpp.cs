@@ -58,20 +58,20 @@ public partial class SpaceSupport
             if (total_worth >= props!.min_worth)
             {
                 int excess = total_worth - props.min_worth;
-                int extra = 0;
+                int droppable = 0;
 
                 if (excess > 0)
                 {
-                    extra = item_count;
+                    droppable = item_count;
                     if (props.worth_mult != 0)
                     {
-                        extra = DoubleToInt(global::System.Math.Floor((item_count < excess / props.worth_mult ? item_count : excess / props.worth_mult) + 0.5));
+                        droppable = DoubleToInt(global::System.Math.Floor((item_count < excess / props.worth_mult ? item_count : excess / props.worth_mult) + 0.5));
                     }
                 }
 
-                extra = props.max_drop < props.min_drop + extra ? props.max_drop : props.min_drop + extra;
+                droppable = props.max_drop < props.min_drop + droppable ? props.max_drop : props.min_drop + droppable;
 
-                float amount = (item_count < extra ? item_count : extra) * props.drop_chance;
+                float amount = (item_count < droppable ? item_count : droppable) * props.drop_chance;
                 int drop = DoubleToInt(global::System.Math.Floor((double)amount));
 
                 if (RandomChance((float)(amount - global::System.Math.Floor((double)amount))))

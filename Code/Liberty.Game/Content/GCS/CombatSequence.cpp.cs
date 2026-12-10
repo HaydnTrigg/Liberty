@@ -76,7 +76,7 @@ public partial class GcsCombatSequence
                         NpcDirectives? leader = victim.get_leader();
                         if (leader.get_id() != @event.receiver)
                         {
-                            line = new GcsCombatDeathSympathy(system, leader.get_id(), @event.receiver);
+                            line = new GcsCombatDeathSympathy(system, leader.get_id());
                         }
                         else
                         {
@@ -294,7 +294,7 @@ public partial class GcsCombatSequence
                 break;
 
             case 16:
-                AddSequenceLine(this, ref system, new GcsCombatTakingLead(system, @event.sender, 0));
+                AddSequenceLine(this, ref system, new GcsCombatTakingLead(system, @event.sender));
                 break;
 
             case 14:

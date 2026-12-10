@@ -4,9 +4,9 @@ using static Liberty.Game.Content.LaneRings_cpp;
 
 public partial class SpawnLocation
 {
-    public SpawnLocation(bool flag, uint zone_kind, uint controller, ObjDistance? @object, Transform transform, Vector velocity, StdVector<SpawnObstacle> obstacles)
+    public SpawnLocation(bool nearby, uint zone_kind, uint controller, ObjDistance? @object, Transform transform, Vector velocity, StdVector<SpawnObstacle> obstacles)
     {
-        this.flag = flag;
+        this.nearby = nearby;
         this.zone_kind = zone_kind;
         this.controller = controller;
         this.@object = @object;

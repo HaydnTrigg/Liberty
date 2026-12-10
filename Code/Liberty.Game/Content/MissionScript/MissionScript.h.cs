@@ -34,13 +34,7 @@ public abstract partial class TriggerCondition
     {
     }
 
-    public void set_trigger(in ID_String id)
-    {
-        trigger = id;
-    }
-
     public MissionBase? mission;
-    public ID_String trigger = new();
 }
 
 public abstract partial class TriggerAction
@@ -58,7 +52,7 @@ public abstract partial class TriggerAction
 
     public abstract void read(INI_Reader ini);
 
-    public abstract bool execute();
+    public abstract void execute();
 
     public void set_trigger(in ID_String id)
     {
@@ -190,16 +184,16 @@ public partial class Cnd_DistShip : TriggerCondition
     public Cnd_DistShip(MissionBase? mission) : base(mission)
     {
         @object = "";
-        other = "";
+        other_object = "";
         inside = false;
         duration = 0.0f;
         tick = 0;
         object_id = 0;
-        other_id = 0;
+        other_object_id = 0;
     }
 
     public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string other { get; set => field = Text.Fit(value, 47); } = "";
+    public string other_object { get; set => field = Text.Fit(value, 47); } = "";
     public float distance;
     public bool inside;
     public float time_left;
@@ -207,8 +201,7 @@ public partial class Cnd_DistShip : TriggerCondition
     public int tick;
     public float last;
     public uint object_id;
-    public uint other_id;
-    public int unknown94;
+    public uint other_object_id;
 }
 
 public partial class Cnd_DistVec : TriggerCondition
@@ -231,7 +224,6 @@ public partial class Cnd_DistVec : TriggerCondition
     public int tick;
     public float last;
     public uint object_id;
-    public int unknown68;
 }
 
 public partial class Cnd_DistVecLbl : TriggerCondition
@@ -250,7 +242,6 @@ public partial class Cnd_DistVecLbl : TriggerCondition
     public bool any;
     public float time_left;
     public float duration;
-    public int unknown2C;
 }
 
 public partial class Cnd_EncLaunched : TriggerCondition
@@ -426,12 +417,6 @@ public partial class CndNpcEntry : IClone<CndNpcEntry>
         copy.system = system;
         return copy;
     }
-
-    public void CopyFrom(CndNpcEntry other)
-    {
-        name = other.name;
-        system = other.system;
-    }
 }
 
 public partial class Cnd_NPCSystemEnter : TriggerCondition
@@ -445,7 +430,6 @@ public partial class Cnd_NPCSystemEnter : TriggerCondition
     public float start;
     public float elapsed;
     public float delay;
-    public bool same_system;
 }
 
 public partial class Cnd_NPCSystemExit : TriggerCondition
@@ -543,12 +527,10 @@ public partial class Cnd_RumorHeard : TriggerCondition
     public Cnd_RumorHeard(MissionBase? mission) : base(mission)
     {
         location = 0;
-        @base = 0;
     }
 
     public uint location;
     public string fixture { get; set => field = Text.Fit(value, 31); } = "";
-    public uint @base;
 }
 
 public partial class Cnd_SpaceEnter : TriggerCondition
@@ -600,9 +582,9 @@ public partial class Cnd_TetherBroke : TriggerCondition
     public Cnd_TetherBroke(MissionBase? mission) : base(mission)
     {
         ship = "";
-        other = "";
+        other_ship = "";
         ship_id = 0;
-        other_id = 0;
+        other_ship_id = 0;
         tethered = false;
         distance = 0.0f;
         inner_distance = 0.0f;
@@ -611,9 +593,9 @@ public partial class Cnd_TetherBroke : TriggerCondition
     }
 
     public string ship { get; set => field = Text.Fit(value, 47); } = "";
-    public string other { get; set => field = Text.Fit(value, 47); } = "";
+    public string other_ship { get; set => field = Text.Fit(value, 47); } = "";
     public uint ship_id;
-    public uint other_id;
+    public uint other_ship_id;
     public bool tethered;
     public float distance;
     public float inner_distance;
@@ -667,9 +649,9 @@ public partial class Cnd_WatchVibe : TriggerCondition
 {
     public int compare;
     public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string other { get; set => field = Text.Fit(value, 47); } = "";
+    public string other_object { get; set => field = Text.Fit(value, 47); } = "";
     public uint object_id;
-    public uint other_id;
+    public uint other_object_id;
     public float value;
 }
 
@@ -727,7 +709,6 @@ public partial class Act_DeactTrig : TriggerAction
 
 public partial class Act_DebugMsg : TriggerAction
 {
-    public string text { get; set => field = Text.Fit(value, 127); } = "";
 }
 
 public partial class Act_Destroy : TriggerAction
@@ -754,7 +735,6 @@ public partial class Act_DisableTradelane : TriggerAction
 public partial class Act_DockRequest : TriggerAction
 {
     public uint target;
-    public ID_String unknown10 = new();
 }
 
 public partial class Act_EnableEnc : TriggerAction
@@ -860,8 +840,6 @@ public partial class Act_MovePlayer : TriggerAction
 public partial class Act_NagClamp : TriggerAction
 {
     public bool clamp;
-    public bool unknown0D;
-    public bool unknown0E;
 }
 
 public partial class Act_NagDistLeaving : TriggerAction
@@ -1113,15 +1091,12 @@ public partial class Act_SetPriority : TriggerAction
 public partial class Act_SetRep : TriggerAction
 {
     public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string faction_name { get; set => field = Text.Fit(value, 47); } = "";
     public uint faction;
     public float value;
 }
 
 public partial class Act_SetShipAndLoadout : TriggerAction
 {
-    public string loadout_name { get; set => field = Text.Fit(value, 31); } = "";
-    public string ship_name { get; set => field = Text.Fit(value, 31); } = "";
     public EquipDescVector loadout = new();
     public uint ship;
 
@@ -1193,11 +1168,9 @@ public partial class Act_SpawnLoot : TriggerAction
 public partial class Act_SpawnShip : TriggerAction
 {
     public string name { get; set => field = Text.Fit(value, 47); } = "";
-    public string ship_name { get; set => field = Text.Fit(value, 47); } = "";
     public Transform transform = Transform.Identity;
     public bool has_position;
     public bool has_orientation;
-    public bool has_name;
     public ID_String objectives = new();
 }
 
@@ -1208,7 +1181,6 @@ public partial class Act_SpawnShipRel : TriggerAction
     public string ship_name { get; set => field = Text.Fit(value, 47); } = "";
     public Transform transform = Transform.Identity;
     public int mode;
-    public bool unknownDC;
     public bool has_name;
     public ID_String objectives = new();
     public float angle;
@@ -1232,8 +1204,6 @@ public partial class Act_StartDialog : TriggerAction
 public partial class Act_StaticCam : TriggerAction
 {
     public Transform transform = Transform.Identity;
-    public float unknown3C;
-    public float unknown40;
 }
 
 public partial class MissionGreetNag : MissionBaseObject

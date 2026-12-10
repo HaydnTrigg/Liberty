@@ -151,17 +151,16 @@ internal static partial class Spatial_cpp
             return -1;
         }
 
-        public bool add(ISpatialPartition.Entry entry)
+        public void add(ISpatialPartition.Entry entry)
         {
             foreach (ISpatialPartition.Entry slot in entries)
             {
                 if (slot.@object == null)
                 {
                     slot.CopyFrom(entry);
-                    return true;
+                    return;
                 }
             }
-            return false;
         }
 
         public void remove(object? @object)
@@ -272,11 +271,6 @@ internal static partial class Spatial_cpp
             base.Destruct();
         }
 
-        public override int unknown04()
-        {
-            return 0;
-        }
-
         public override void clear()
         {
             entries.resize(0);
@@ -301,11 +295,6 @@ internal static partial class Spatial_cpp
             }
         }
 
-        public override uint query(ISpatialPartition.Ray arg0, ISpatialPartition.Result_2048 arg1)
-        {
-            return 0;
-        }
-
         public override uint query(Geometry.Sphere sphere, ISpatialPartition.Result_2048 result)
         {
             foreach (ISpatialPartition.Entry entry in entries)
@@ -320,14 +309,8 @@ internal static partial class Spatial_cpp
             return result.count;
         }
 
-        public override uint query(Geometry.Frustum arg0, ISpatialPartition.Result_2048 arg1)
+        public override void query(Geometry.Frustum frustum, ISpatialPartition.Result_2048 result)
         {
-            return 0;
-        }
-
-        public override void get_stats(ISpatialPartition.Stats? stats)
-        {
-            stats!.Zero();
         }
 
         public StdVector<ISpatialPartition.Entry> entries = new(() => new ISpatialPartition.Entry());
@@ -338,7 +321,6 @@ internal static partial class Spatial_cpp
         public BspPartition()
         {
             root = null;
-            count = 0;
         }
 
         protected override void Destruct()
@@ -347,18 +329,12 @@ internal static partial class Spatial_cpp
             base.Destruct();
         }
 
-        public override int unknown04()
-        {
-            return 0;
-        }
-
         public override void clear()
         {
             if (root != null)
             {
                 free_node(root);
                 root = null;
-                count = 0;
             }
         }
 
@@ -412,7 +388,6 @@ internal static partial class Spatial_cpp
                 BspNode? child = new_node();
                 node.child[side] = child;
                 child!.add(entry);
-                ++count;
             }
         }
 
@@ -427,7 +402,6 @@ internal static partial class Spatial_cpp
             if (!node.full())
             {
                 node.add(entry);
-                ++count;
                 return;
             }
 
@@ -436,7 +410,6 @@ internal static partial class Spatial_cpp
             {
                 add_below(node, old_entry);
                 old_entry.@object = null;
-                --count;
             }
             add_below(node, entry);
         }
@@ -516,7 +489,6 @@ internal static partial class Spatial_cpp
                 foreach (ISpatialPartition.Entry entry in entries)
                 {
                     node!.add(entry);
-                    ++count;
                 }
                 return;
             }
@@ -541,122 +513,9 @@ internal static partial class Spatial_cpp
             }
         }
 
-        public override uint query(ISpatialPartition.Ray ray, ISpatialPartition.Result_2048 result)
+        public override void query(Geometry.Frustum frustum, ISpatialPartition.Result_2048 result)
         {
-            query(root, ray, result);
-            return result.size();
-        }
-
-        public static bool intersect(ISpatialPartition.Ray ray, Plane plane, ref Vector hit, ref int side)
-        {
-            float distance = plane.distance(ray.origin);
-            float speed = Vector.Dot(ray.direction, plane.normal);
-
-            if (distance > 0.0f)
-            {
-                side = 1;
-                speed = -speed;
-            }
-            else
-            {
-                side = 2;
-                distance = -distance;
-            }
-            if (speed < 0.001)
-            {
-                return false;
-            }
-
-            float t = distance / speed;
-            if (t < 0.0f || t > ray.length)
-            {
-                return false;
-            }
-            hit = ray.origin + ray.direction * t;
-            return true;
-        }
-
-        public static bool hits(ISpatialPartition.Ray ray, Geometry.Sphere sphere)
-        {
-            Vector offset = sphere.center - ray.origin;
-            float distance = offset.Magnitude();
-            if (distance < sphere.radius)
-            {
-                return true;
-            }
-
-            offset /= distance;
-            float t = Vector.Dot(ray.direction, offset);
-            if (t < 0.0f)
-            {
-                return false;
-            }
-            t *= distance;
-            return distance * distance - t * t < sphere.radius * sphere.radius;
-        }
-
-        public void query(BspNode? node, ISpatialPartition.Ray ray, ISpatialPartition.Result_2048 result)
-        {
-            if (node == null)
-            {
-                return;
-            }
-
-            if (!node.is_split())
-            {
-                foreach (ISpatialPartition.Entry entry in node.entries)
-                {
-                    if (entry.@object == null)
-                    {
-                        break;
-                    }
-                    if (hits(ray, entry.sphere))
-                    {
-                        result.add(entry.@object);
-                    }
-                }
-                return;
-            }
-
-            BspNode?[] child = node.child;
-            if (child[0] != null)
-            {
-                query(child[0], ray, result);
-            }
-
-            Vector hit = default;
-            int side = 0;
-            if (!intersect(ray, node.plane, ref hit, ref side))
-            {
-                if (child[side] != null)
-                {
-                    query(child[side], ray, result);
-                }
-                return;
-            }
-
-            int other = side ^ 3;
-            if (child[side] != null)
-            {
-                ISpatialPartition.Ray part = new ISpatialPartition.Ray();
-                part.origin = ray.origin;
-                part.direction = ray.direction;
-                part.length = (hit - ray.origin).Magnitude();
-                query(child[side], part, result);
-            }
-            if (child[other] != null)
-            {
-                ISpatialPartition.Ray part = new ISpatialPartition.Ray();
-                part.origin = hit;
-                part.direction = ray.direction;
-                part.length = ray.length;
-                query(child[other], part, result);
-            }
-        }
-
-        public override uint query(Geometry.Frustum frustum, ISpatialPartition.Result_2048 result)
-        {
-            return query(bounding_sphere(frustum), result);
+            query(bounding_sphere(frustum), result);
         }
 
         public override uint query(Geometry.Sphere sphere, ISpatialPartition.Result_2048 result)
@@ -708,13 +567,7 @@ internal static partial class Spatial_cpp
             }
         }
 
-        public override void get_stats(ISpatialPartition.Stats? stats)
-        {
-            stats!.Zero();
-        }
-
         public BspNode? root;
-        public uint count;
     }
 
     public partial class Plane

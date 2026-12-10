@@ -4,10 +4,6 @@ using static Liberty.Game.Common.AnimDB_cpp;
 
 public static partial class AnimDB
 {
-    public static void Shutdown()
-    {
-    }
-
     public static void Add(AnimDB.VChannel? channel)
     {
         foreach (AnimChannel listed in channels)
@@ -149,11 +145,6 @@ public static partial class AnimDB
                 ++it;
             }
         }
-    }
-
-    public static uint Count()
-    {
-        return (uint)(scripts.size() + channels.size());
     }
 }
 

@@ -45,18 +45,17 @@ public partial class IClientImpl
             parms.costume = info.costume;
             parms.equipment.CopyFrom(equipment);
             parms.collisionGroups.CopyFrom(info.collisionGroups);
-            parms.destructible = info.destructible;
             parms.dynamic = true;
             parms.nickname.id = parms.id;
             CSolar.cast(solar)!.init(parms);
         }
 
         CSolar? csolar = CSolar.cast(solar);
-        csolar!.get_archetype()!.cliObj!.load(true);
-        ShapeDB_LoadEquipment(equipment, true);
+        csolar!.get_archetype()!.cliObj!.load();
+        ShapeDB_LoadEquipment(equipment);
         ShapeDB_HookUpInstanceMaterials(csolar.get_index());
         solar.on_created();
-        solar.set_listed(clientID, info.flagged ? 1 : 0);
+        solar.set_listed(info.flagged ? 1 : 0);
         ObjDB_Add(solar, false);
         csolar.enable_collisions_r(true);
 
@@ -116,7 +115,7 @@ public partial class IClientImpl
 
             if (info.flagged)
             {
-                ship.set_listed(clientID, 1);
+                ship.set_listed(1);
             }
         }
         else
@@ -141,26 +140,21 @@ public partial class IClientImpl
             parms.costume = info.costume;
             parms.equipment.CopyFrom(equipment);
             parms.collisionGroups.CopyFrom(info.collisionGroups);
-            parms.groupName = info.groupName;
             parms.@base = info.@base;
-            if (info.flagged)
-            {
-                parms.flaggedFor = clientID;
-            }
             parms.usingTradelane = info.usingTradelane;
 
             CShip? cship = CShip.cast(ship);
             cship!.init(parms);
             cship.groupID = info.groupID;
-            PhySys.RCBegin(cship, info.pos, info.velocity, info.orientation, info.angularVelocity);
+            PhySys.RCBegin(cship, info.pos, info.velocity, info.orientation);
         }
 
         CShip? cship1 = CShip.cast(ship);
-        cship1!.get_archetype()!.cliObj!.load(true);
-        ShapeDB_LoadEquipment(equipment, true);
+        cship1!.get_archetype()!.cliObj!.load();
+        ShapeDB_LoadEquipment(equipment);
         ShapeDB_HookUpInstanceMaterials(cship1.get_index());
         ship.on_created();
-        ship.set_listed(clientID, info.flagged ? 1 : 0);
+        ship.set_listed(info.flagged ? 1 : 0);
         ObjDB_Add(ship, false);
 
         if (!global::Liberty.Game.Common.Globals.SinglePlayer())
@@ -224,17 +218,17 @@ public partial class IClientImpl
 
                 CLoot? cloot = CLoot.cast(loot);
                 cloot!.init(parms);
-                PhySys.RCBegin(cloot, item.position, item.velocity, item.orientation, new Vector(0.0f, 0.0f, 0.0f));
+                PhySys.RCBegin(cloot, item.position, item.velocity, item.orientation);
             }
 
-            CLoot.cast(loot)!.get_archetype()!.cliObj!.load(true);
+            CLoot.cast(loot)!.get_archetype()!.cliObj!.load();
             ShapeDB_HookUpInstanceMaterials(loot.get_index());
             loot.on_created();
-            loot.set_listed(clientID, item.flagged ? 1 : 0);
+            loot.set_listed(item.flagged ? 1 : 0);
             ObjDB_Add(loot, false);
         }
 
-        if (info.unknown04 == LOOT_JETTISONED)
+        if (info.kind == LOOT_JETTISONED)
         {
             GameObject? @object = ObjDB_FindByID(info.ownerID, (int)OBJDB_SHIP);
             if (@object != null)
@@ -271,7 +265,6 @@ public partial class IClientImpl
             CProjectile.CreateParms parms = new();
             parms.id = info.id;
             parms.objectDB = clientObjDB;
-            parms.ownerPlayer = info.unknown44;
             parms.position = info.position;
             parms.orientation = new Matrix3(info.orientation);
             parms.velocity = info.velocity;
@@ -280,13 +273,13 @@ public partial class IClientImpl
 
             CMine? cmine = CMine.cast(mine);
             cmine!.init(parms);
-            PhySys.RCBegin(cmine, info.position, info.velocity, info.orientation, info.angularVelocity);
+            PhySys.RCBegin(cmine, info.position, info.velocity, info.orientation);
         }
 
         if (found)
         {
             CMine? cmine1 = CMine.cast(mine);
-            cmine1!.get_archetype()!.cliObj!.load(true);
+            cmine1!.get_archetype()!.cliObj!.load();
             ShapeDB_HookUpInstanceMaterials(cmine1.get_index());
             mine.on_created();
             ObjDB_Add(mine, false);
@@ -322,7 +315,6 @@ public partial class IClientImpl
             CProjectile.CreateParms parms = new();
             parms.id = info.id;
             parms.objectDB = clientObjDB;
-            parms.ownerPlayer = info.unknown44;
             parms.position = info.position;
             parms.orientation = new Matrix3(info.orientation);
             parms.velocity = info.velocity;
@@ -331,13 +323,13 @@ public partial class IClientImpl
 
             CCounterMeasure? ccounter = CCounterMeasure.cast(counter);
             ccounter!.init(parms);
-            PhySys.RCBegin(ccounter, info.position, info.velocity, info.orientation, info.angularVelocity);
+            PhySys.RCBegin(ccounter, info.position, info.velocity, info.orientation);
         }
 
         if (found)
         {
             CCounterMeasure? ccounter1 = CCounterMeasure.cast(counter);
-            ccounter1!.get_archetype()!.cliObj!.load(true);
+            ccounter1!.get_archetype()!.cliObj!.load();
             ShapeDB_HookUpInstanceMaterials(ccounter1.get_index());
             counter.on_created();
             ObjDB_Add(counter, false);
@@ -373,7 +365,6 @@ public partial class IClientImpl
             CGuided.CreateParms parms = new();
             parms.id = info.id;
             parms.objectDB = clientObjDB;
-            parms.ownerPlayer = info.unknown2C;
             parms.position = info.position;
             parms.orientation = new Matrix3(info.orientation);
             parms.velocity = new Vector(0.0f, 0.0f, 0.0f);
@@ -384,12 +375,12 @@ public partial class IClientImpl
 
             CGuided? cguided = CGuided.cast(guided);
             cguided!.init(parms);
-            PhySys.RCBegin(cguided, info.position, parms.velocity, info.orientation, parms.angularVelocity);
+            PhySys.RCBegin(cguided, info.position, parms.velocity, info.orientation);
         }
 
         if (found)
         {
-            CGuided.cast(guided)!.get_archetype()!.cliObj!.load(true);
+            CGuided.cast(guided)!.get_archetype()!.cliObj!.load();
             ShapeDB_HookUpInstanceMaterials(guided.get_index());
             guided.on_created();
             ObjDB_Add(guided, false);
@@ -400,15 +391,15 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_SERVER_DESTROYOBJECT(uint client, FLPACKET_DESTROYOBJECT info)
     {
-        GameObject? @object = ObjDB_FindByID(info.unknown00, (int)OBJDB_ANY);
+        GameObject? @object = ObjDB_FindByID(info.id, (int)OBJDB_ANY);
         if (@object == null)
         {
             return;
         }
 
-        if (Space_IsPlayerShip(info.unknown00))
+        if (Space_IsPlayerShip(info.id))
         {
-            if (info.unknown04 == (uint)DestroyType.FUSE)
+            if (info.type == (uint)DestroyType.FUSE)
             {
                 Player_ReqHullStatus(0.0f);
             }
@@ -420,8 +411,8 @@ public partial class IClientImpl
             CSimple.cast(@object)!.connect(clientObjDB);
         }
 
-        @object.destroy((DestroyType)info.unknown04);
-        if (!global::Liberty.Game.Common.Globals.SinglePlayer() && info.unknown04 == (uint)DestroyType.VANISH)
+        @object.destroy((DestroyType)info.type);
+        if (!global::Liberty.Game.Common.Globals.SinglePlayer() && info.type == (uint)DestroyType.VANISH)
         {
             ObjDB_Remove(@object);
             @object.Delete();
@@ -468,7 +459,7 @@ public partial class IClientImpl
                 EquipDesc desc = new();
                 if (equip == null)
                 {
-                    Player_RemoveItem(0, entry.subObj, -1);
+                    Player_RemoveItem(entry.subObj, -1);
                 }
                 else if (equip.GetEquipDesc(desc))
                 {
@@ -522,32 +513,28 @@ public partial class IClientImpl
         }
     }
 
-    public override void Send_FLPACKET_SERVER_SETGUIDEDTARGET(uint client, uint arg1, uint arg2, ushort arg3)
-    {
-    }
-
     public override void Send_FLPACKET_SERVER_BURNFUSE(uint client, FLPACKET_BURNFUSE info)
     {
-        GameObject? @object = ObjDB_FindByID(info.unknown04, (int)OBJDB_ANY);
+        GameObject? @object = ObjDB_FindByID(info.@object, (int)OBJDB_ANY);
         if (CEqObj.cast(@object) == null)
         {
             return;
         }
 
         ID_String fuse = new();
-        fuse.id = info.unknown08;
+        fuse.id = info.fuseId;
         EquippedObj eqobj = (EquippedObj)@object!;
-        if (info.unknown18 != 0)
+        if (info.ignite != 0)
         {
-            eqobj.light_fuse(info.unknown00, fuse, info.unknown0C, info.unknown10, info.unknown14);
+            eqobj.light_fuse(info.inflictor, fuse, info.subObj, info.time, info.lifetime);
         }
         else
         {
-            eqobj.unlight_fuse(fuse, info.unknown0C, info.unknown10);
+            eqobj.unlight_fuse(fuse, info.subObj, info.time);
         }
     }
 
-    public override void Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(uint client, uint ship_id, EquipDescVector cargo, byte arg3)
+    public override void Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(uint client, uint ship_id, EquipDescVector cargo)
     {
         GameObject? @object = ObjDB_FindByID(ship_id, (int)OBJDB_ANY);
         if (@object == null)
@@ -589,7 +576,7 @@ public partial class IClientImpl
 
         if (Player_FindEquipment(item.get_id()) == null)
         {
-            Player_AddItem(0, item);
+            Player_AddItem(item);
         }
         else if (item.get_count() > 0)
         {
@@ -597,11 +584,11 @@ public partial class IClientImpl
         }
         else
         {
-            Player_RemoveItem(0, item.get_id(), -1);
+            Player_RemoveItem(item.get_id(), -1);
         }
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_6(uint client, uint ship_id, uint group_id)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(uint client, uint ship_id, uint group_id)
     {
         GameObject? @object = ObjDB_FindByID(ship_id, (int)OBJDB_ANY);
         if (@object == null)
@@ -616,7 +603,7 @@ public partial class IClientImpl
         }
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_2(uint client, uint ship_id, uint affiliation)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(uint client, uint ship_id, uint affiliation)
     {
         GameObject? @object = ObjDB_FindByID(ship_id, (int)OBJDB_ANY);
         if (@object != null)
@@ -656,7 +643,7 @@ public partial class IClientImpl
         GameObject? @object = ObjDB_FindByID(info.ship, (int)OBJDB_SHIP);
         if (@object != null)
         {
-            @object.toggle_cruise(info.activate, info.unknown05, 0);
+            @object.toggle_cruise(info.activate, info.disrupted, 0);
         }
     }
 
@@ -713,7 +700,7 @@ public partial class IClientImpl
 
         if (!objects.empty())
         {
-            ship.tractor_objects(info.unknown04, objects, 0);
+            ship.tractor_objects(info.tractor, objects, 0);
         }
     }
 
@@ -722,7 +709,7 @@ public partial class IClientImpl
         GameObject? ship = ObjDB_FindByID(info.ship, (int)OBJDB_SHIP);
         if (ship != null)
         {
-            CliTractor? tractor = (CliTractor?)((EquippedObj)ship).get_client_equip(info.tractor);
+            CliTractor? tractor = ((EquippedObj)ship).get_client_equip(info.tractor) as CliTractor;
             if (tractor != null)
             {
                 tractor.item_tractored(info.loot, info.count);
@@ -743,23 +730,23 @@ public partial class IClientImpl
     {
         if (!global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            CEqObj? eqobj = CEqObj.cast(ObjDB_FindByID(info.unknown00, (int)OBJDB_ANY));
+            CEqObj? eqobj = CEqObj.cast(ObjDB_FindByID(info.ship, (int)OBJDB_ANY));
             if (eqobj != null)
             {
-                CECargo? cargo = CECargo.cast(eqobj.equipManager.FindByID(info.unknown04));
+                CECargo? cargo = CECargo.cast(eqobj.equipManager.FindByID(info.id));
                 if (cargo != null)
                 {
-                    cargo.RemoveFromStack(info.unknown06);
+                    cargo.RemoveFromStack(info.count);
                 }
             }
         }
 
-        if (Space_IsPlayerShip(info.unknown00))
+        if (Space_IsPlayerShip(info.ship))
         {
-            EquipDesc? desc = Player_FindEquipment(info.unknown04);
+            EquipDesc? desc = Player_FindEquipment(info.id);
             if (desc != null)
             {
-                Player_RemoveItem((uint)(desc.count > info.unknown06 ? 1 : 0), desc.id, info.unknown06);
+                Player_RemoveItem(desc.id, info.count);
             }
         }
     }
@@ -774,7 +761,7 @@ public partial class IClientImpl
 
         if (Space_IsPlayerShip(info.ship))
         {
-            Player_RemoveItem(0, info.slot, (int)info.count);
+            Player_RemoveItem(info.slot, (int)info.count);
         }
     }
 
@@ -785,13 +772,13 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_COMMON_GOTRADELANE(uint client, XGoTradelane info)
     {
-        TradelaneEvent data = new();
-        data.ring1 = info.ring1;
-        data.ring2 = info.ring2;
-        data.ship = info.ship;
-        data.instant = info.instant;
-        data.enter = true;
-        TellPlayerBehavior(BEHAVIOR_EVENT_TRADELANE, data);
+        TradelaneEvent laneEvent = new();
+        laneEvent.target = info.ring1;
+        laneEvent.nextRing = (int)info.ring2;
+        laneEvent.ship = info.ship;
+        laneEvent.instant = info.instant;
+        laneEvent.enter = true;
+        TellPlayerBehavior(BEHAVIOR_EVENT_TRADELANE, laneEvent);
 
         GameObject? @object = ObjDB_FindByID(info.ship, (int)OBJDB_SHIP);
         CShip? ship = CShip.cast(@object);
@@ -808,12 +795,12 @@ public partial class IClientImpl
         }
     }
 
-    public override void Send_FLPACKET_COMMON_STOPTRADELANE(uint client, uint ship, uint ring1, uint ring2)
+    public override void Send_FLPACKET_COMMON_STOPTRADELANE(uint client, uint ship, uint ring1)
     {
-        TradelaneEvent data = new();
-        data.ship = ship;
-        data.ring1 = ring1;
-        TellPlayerBehavior(BEHAVIOR_EVENT_TRADELANE, data);
+        TradelaneEvent laneEvent = new();
+        laneEvent.ship = ship;
+        laneEvent.target = ring1;
+        TellPlayerBehavior(BEHAVIOR_EVENT_TRADELANE, laneEvent);
 
         GameObject? @object = ObjDB_FindByID(ship, (int)OBJDB_SHIP);
         if (@object == null)
@@ -840,13 +827,13 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_SERVER_SYSTEM_SWITCH_OUT(uint client, FLPACKET_SYSTEM_SWITCH_OUT info)
     {
-        GameObject? ship = ObjDB_FindByID(info.unknown00, (int)OBJDB_SHIP);
+        GameObject? ship = ObjDB_FindByID(info.ship, (int)OBJDB_SHIP);
         if (ship == null)
         {
             return;
         }
 
-        GameObject? gate = ObjDB_FindByID(info.unknown04, (int)OBJDB_SOLAR);
+        GameObject? gate = ObjDB_FindByID(info.gate, (int)OBJDB_SOLAR);
         if (gate == null)
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/IClientS.cpp", 1090,
@@ -862,11 +849,11 @@ public partial class IClientImpl
         uint type = 0;
         gate.get_type(ref type);
 
-        SwitchOutEvent data = new();
-        data.ship = info.unknown00;
-        data.gate = info.unknown04;
-        data.gateType = type;
-        TellPlayerBehavior(BEHAVIOR_EVENT_SWITCH_OUT, data);
+        SwitchOutEvent switchOut = new();
+        switchOut.ship = info.ship;
+        switchOut.gate = info.gate;
+        switchOut.gateType = type;
+        TellPlayerBehavior(BEHAVIOR_EVENT_SWITCH_OUT, switchOut);
 
         if (ship != Space_GetPlayer())
         {
@@ -886,32 +873,32 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_SERVER_SYSTEM_SWITCH_IN(uint client, FLPACKET_SYSTEM_SWITCH_IN info)
     {
-        GameObject? @object = ObjDB_FindByID(info.unknown00, (int)OBJDB_SHIP);
+        GameObject? @object = ObjDB_FindByID(info.ship, (int)OBJDB_SHIP);
         if (@object == null)
         {
             return;
         }
 
         Ship ship = (Ship)@object;
-        if ((info.unknown04 & (OBJ_JUMP_GATE | OBJ_JUMP_HOLE)) != 0)
+        if ((info.gateType & (OBJ_JUMP_GATE | OBJ_JUMP_HOLE)) != 0)
         {
-            ship.arrive_through_gate(info.unknown08, new Matrix3(info.unknown14));
+            ship.arrive_through_gate(info.position, new Matrix3(info.orientation));
         }
         else
         {
-            ship.arrive_from_airlock(info.unknown08, new Matrix3(info.unknown14));
+            ship.arrive_from_airlock(info.position, new Matrix3(info.orientation));
         }
     }
 
     public override void Send_FLPACKET_SERVER_LAND(uint client, FLPACKET_LAND info)
     {
-        GameObject? @object = ObjDB_FindByID(info.unknown00, (int)OBJDB_SHIP);
+        GameObject? @object = ObjDB_FindByID(info.ship, (int)OBJDB_SHIP);
         if (@object == null)
         {
             return;
         }
 
-        GameObject? target = ObjDB_FindByID(info.unknown04, (int)OBJDB_ANY);
+        GameObject? target = ObjDB_FindByID(info.dockObject, (int)OBJDB_ANY);
         if (target != null)
         {
             if (@object == Space_GetPlayer())
@@ -928,26 +915,26 @@ public partial class IClientImpl
         {
             PhySys.RCEnd(CSimple.cast(@object.CBase_state.cobj));
         }
-        ((Ship)@object).land(target, info.unknown08);
+        ((Ship)@object).land(target, info.@base);
     }
 
     public override void Send_FLPACKET_SERVER_LAUNCH(uint client, FLPACKET_LAUNCH info)
     {
-        GameObject? ship = ObjDB_FindByID(info.unknown00, (int)OBJDB_SHIP);
+        GameObject? ship = ObjDB_FindByID(info.ship, (int)OBJDB_SHIP);
         if (ship == null)
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/IClientS.cpp", 1181,
-                CFormat.Sprintf("Launch (): launching object %d not found.", info.unknown00));
+                CFormat.Sprintf("Launch (): launching object %d not found.", info.ship));
             return;
         }
 
-        if (info.unknown04 == 0 || !global::Liberty.Game.Common.Globals.SinglePlayer())
+        if (info.dockObject == 0 || !global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            ship.CBase_state.cobj!.beam_object(info.unknown1C, new Matrix3(info.unknown0C), false);
+            ship.CBase_state.cobj!.beam_object(info.position, new Matrix3(info.orientation), false);
         }
-        if (info.unknown04 != 0)
+        if (info.dockObject != 0)
         {
-            ((Ship)ship).launch(ObjDB_FindByID(info.unknown04, (int)OBJDB_ANY), info.unknown08);
+            ((Ship)ship).launch(ObjDB_FindByID(info.dockObject, (int)OBJDB_ANY), info.dockIndex);
         }
         shipLaunched = true;
     }
@@ -955,7 +942,6 @@ public partial class IClientImpl
     public override void Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(uint client, bool response, uint ship)
     {
         createShipAnswered = true;
-        createShipResponse = response;
         playerShip = ship;
     }
 
@@ -994,7 +980,7 @@ public partial class IClientImpl
                 {
                     directive.behavior = BEHAVIOR_DELAY;
                     Pub.AI.DirectiveDelayOp op = new();
-                    op.time = info.unknown0C;
+                    op.time = info.delayTime;
                     behavior.set_current_directive(directive, op);
                 }
                 break;
@@ -1003,13 +989,13 @@ public partial class IClientImpl
                 {
                     directive.behavior = BEHAVIOR_DOCK;
                     Pub.AI.DirectiveDockOp op = new();
-                    op.target = info.unknown10;
-                    op.directionRing = info.unknown14;
-                    op.useIndex = info.unknown08 != 0;
-                    op.index = info.unknown18;
-                    op.paceObject = info.unknown1C;
-                    op.paceNearDistance = info.unknown20;
-                    op.paceFarDistance = info.unknown24;
+                    op.target = info.dockTarget;
+                    op.directionRing = info.dockDirectionRing;
+                    op.useIndex = info.dockUseIndex != 0;
+                    op.index = info.dockIndex;
+                    op.paceObject = info.paceObject;
+                    op.paceNearDistance = info.paceNearDistance;
+                    op.paceFarDistance = info.paceFarDistance;
                     behavior.set_current_directive(directive, op);
                 }
                 break;
@@ -1018,23 +1004,22 @@ public partial class IClientImpl
                 {
                     directive.behavior = BEHAVIOR_GOTO;
                     Pub.AI.DirectiveGotoOp op = new();
-                    op.gotoType = (int)info.unknown40;
-                    op.position = info.unknown44;
-                    op.target = info.unknown50;
-                    op.spline.points[0] = info.unknown54;
-                    op.spline.points[1] = info.unknown60;
-                    op.spline.points[2] = info.unknown6C;
-                    op.spline.points[3] = info.unknown78;
-                    op.range = info.unknown84;
-                    op.thrust = info.unknown88;
-                    op.keepMoving = info.unknown8C != 0;
-                    op.unknown59 = info.unknown8D != 0;
-                    op.forceCruise = info.unknown8E != 0;
-                    op.noCruise = info.unknown8F != 0;
-                    op.paceObject = info.unknown1C;
-                    op.paceNearDistance = info.unknown20;
-                    op.paceFarDistance = info.unknown24;
-                    op.noAvoidance = info.unknown90 != 0;
+                    op.gotoType = (int)info.gotoType;
+                    op.position = info.gotoPosition;
+                    op.target = info.gotoTarget;
+                    op.spline.points[0] = info.gotoSpline0;
+                    op.spline.points[1] = info.gotoSpline1;
+                    op.spline.points[2] = info.gotoSpline2;
+                    op.spline.points[3] = info.gotoSpline3;
+                    op.range = info.gotoRange;
+                    op.thrust = info.gotoThrust;
+                    op.keepMoving = info.gotoKeepMoving != 0;
+                    op.forceCruise = info.gotoForceCruise != 0;
+                    op.noCruise = info.gotoNoCruise != 0;
+                    op.paceObject = info.paceObject;
+                    op.paceNearDistance = info.paceNearDistance;
+                    op.paceFarDistance = info.paceFarDistance;
+                    op.noAvoidance = info.gotoNoAvoidance != 0;
                     behavior.set_current_directive(directive, op);
                 }
                 break;
@@ -1052,10 +1037,10 @@ public partial class IClientImpl
                 {
                     directive.behavior = BEHAVIOR_FOLLOW;
                     Pub.AI.DirectiveFollowOp op = new();
-                    op.target = info.unknown28;
-                    op.distance = info.unknown2C;
-                    op.offset = info.unknown30;
-                    op.maxRange = info.unknown3C;
+                    op.target = info.followTarget;
+                    op.distance = info.followDistance;
+                    op.offset = info.followOffset;
+                    op.maxRange = info.followMaxRange;
                     behavior.set_current_directive(directive, op);
                 }
                 break;
@@ -1064,26 +1049,26 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_SERVER_REQUESTSPACESCRIPT(uint client, FLPACKET_REQUESTSPACESCRIPT info)
     {
-        GameObject? @object = ObjDB_FindByID(info.unknown000, (int)OBJDB_ANY);
+        GameObject? @object = ObjDB_FindByID(info.@object, (int)OBJDB_ANY);
         if (@object == null)
         {
             return;
         }
 
-        if (info.unknown114 == 1)
+        if (info.kind == 1)
         {
             Space_SetScriptCamera(@object, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Transform>(), info.script);
         }
-        else if (info.unknown114 == 2)
+        else if (info.kind == 2)
         {
-            Transform transform = new Transform(info.unknown108);
+            Transform transform = new Transform(info.position);
             Space_SetScriptCamera(@object, transform, info.script);
         }
     }
 
     public override void Send_FLPACKET_SERVER_SET_CAMERA(uint client, FLPACKET_SETCAMERA info)
     {
-        Space_SetStaticCamera(new Transform(new Matrix3(info.unknown0C), info.unknown00));
+        Space_SetStaticCamera(new Transform(new Matrix3(info.orientation), info.position));
     }
 
     public override void Send_FLPACKET_SERVER_REVERT_CAMERA(uint client)
@@ -1124,7 +1109,7 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_SERVER_SENDNNMESSAGE(uint client, uint message)
     {
-        Messaging_Say(message, false);
+        Messaging_Say(message);
     }
 
     public override void Send_FLPACKET_SERVER_LOADHINT(uint client, CostumeHint hint)
@@ -1203,17 +1188,6 @@ public partial class IClientImpl
         Player_SetRankLevel((uint)level);
     }
 
-    public override void Send_FLPACKET_SERVER_SETGROUPFEELINGS(uint client, FLPACKET_SETGROUPFEELINGS info)
-    {
-        StdVector<Reputation.Relation> relations = new(info.relationCount);
-        for (uint i = 0; i < info.relationCount; i++)
-        {
-            relations[(int)i].group = info.relations![i].group;
-            relations[(int)i].feelings = info.relations[i].feeling;
-        }
-        Reputation.set(Text.Fit(info.name, 16 - 1), relations.data(), info.relationCount);
-    }
-
     public override void Send_FLPACKET_SERVER_SCANNOTIFY(uint client, uint scanner, uint good)
     {
         if (Space_GetPlayer() != null)
@@ -1222,12 +1196,12 @@ public partial class IClientImpl
         }
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_4(uint client, uint player, uint group_id)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(uint client, uint player, uint group_id)
     {
         Chat_SetMemberValue(player, group_id);
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_3(uint client, uint player, uint rank)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(uint client, uint player, uint rank)
     {
         Chat_SetMemberRank(player, rank);
         if (client == player)
@@ -1240,12 +1214,12 @@ public partial class IClientImpl
         }
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_5(uint client, uint player, uint system)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(uint client, uint player, uint system)
     {
         Chat_SetMemberSystem(player, system);
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_7(uint client, uint mission, uint set_by)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(uint client, uint mission, uint set_by)
     {
         groupMissionOffer = mission;
         groupMissionLeader = set_by;
@@ -1255,12 +1229,12 @@ public partial class IClientImpl
         }
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE(uint client, string text)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(uint client, string text)
     {
         Chat_SetMotd(text);
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_8(uint client, StdVector<uint> list)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(uint client, StdVector<uint> list)
     {
         if (global::Liberty.Game.Common.Globals.SinglePlayer())
         {
@@ -1274,27 +1248,11 @@ public partial class IClientImpl
         }
     }
 
-    public override void Send_FLPACKET_SERVER_REPAIROBJECT(uint client, FLPACKET_REPAIROBJECT info)
-    {
-    }
-
-    public override void Send_FLPACKET_SERVER_SET_STORY_CUE(uint client, uint cue)
-    {
-    }
-
-    public override void Send_FLPACKET_SERVER_SETCARGO(uint client, EquipDescVector cargo)
-    {
-    }
-
-    public override void Send_FLPACKET_SERVER_PLAYERLIST_2(uint client)
-    {
-    }
-
     public override void SendPacket(uint client, CDAPacket? packet)
     {
     }
 
-    public override bool Startup(uint arg0, uint arg1)
+    public override bool Startup(uint max_players, uint port)
     {
         return true;
     }
@@ -1303,28 +1261,13 @@ public partial class IClientImpl
     {
     }
 
-    public override int DispatchMsgs()
+    public override void DispatchMsgs()
     {
-        return 1;
-    }
-
-    public override uint CDPClientProxy__GetSendQSize(uint client)
-    {
-        return 0;
-    }
-
-    public override uint CDPClientProxy__GetSendQBytes(uint client)
-    {
-        return 0;
     }
 
     public override double CDPClientProxy__GetLinkSaturation(uint client)
     {
         return 0.0;
-    }
-
-    public override void DumpPacketStats(string? file_name)
-    {
     }
 }
 
@@ -1356,9 +1299,9 @@ internal static partial class IClientS_cpp
     internal static EquipDescVector EquipmentOf(CEqObjCreateInfo info)
     {
         EquipDescVector equipment = new();
-        if (info.unknown6C != 0)
+        if (info.loadout != 0)
         {
-            equipment.CopyFrom(Loadout.Get(info.unknown6C)!.equipment);
+            equipment.CopyFrom(Loadout.Get(info.loadout)!.equipment);
         }
         foreach (var item in info.equipment.equip)
         {
@@ -1380,14 +1323,14 @@ internal static partial class IClientS_cpp
             return;
         }
 
-        CliLauncher? dropper = (CliLauncher?)((EquippedObj)@object!).get_client_equip(launcher);
+        CliLauncher? dropper = ((EquippedObj)@object!).get_client_equip(launcher) as CliLauncher;
         if (dropper != null && dropper.equip != null)
         {
             dropper.fired(direction * LAUNCH_AIM_DISTANCE + position);
         }
     }
 
-    internal static void TellPlayerBehavior(int type, object? data)
+    internal static void TellPlayerBehavior(int type, object? behaviorData)
     {
         GameObject? player = Space_GetPlayer();
         if (player == null)
@@ -1400,7 +1343,7 @@ internal static partial class IClientS_cpp
         {
             BehaviorEvent message = new();
             message.type = type;
-            message.data = data;
+            message.data = behaviorData;
             behavior.receive(message);
         }
     }

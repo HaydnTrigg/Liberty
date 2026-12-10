@@ -54,7 +54,7 @@ public partial class FuseAction
         return Std.find(triggeredSubObjs.begin(), triggeredSubObjs.end(), subObj) != triggeredSubObjs.end();
     }
 
-    public virtual void Trigger(uint arg0, ushort subObj)
+    public virtual void Trigger(uint @object, ushort subObj)
     {
         triggered = true;
         if (Std.find(triggeredSubObjs.begin(), triggeredSubObjs.end(), subObj) == triggeredSubObjs.end())

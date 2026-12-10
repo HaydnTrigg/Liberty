@@ -13,10 +13,7 @@ public partial class Hotspot
     }
 
     public SupportObject? owner;
-    public int id;
     public bool enabled;
-    public bool hot;
     public Rect rect = new();
     public SupportObject? target;
-    public bool offscreen;
 }

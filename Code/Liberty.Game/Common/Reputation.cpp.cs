@@ -18,12 +18,12 @@ public static partial class Reputation
         Groups.clear();
     }
 
-    public static bool Startup(string? file)
+    public static void Startup(string? file)
     {
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file, false))
         {
-            return false;
+            return;
         }
 
         while (ini.read_header())
@@ -46,7 +46,6 @@ public static partial class Reputation
             ini.read_value();
             group.shortName = ini.is_value("ids_short_name") ? (uint)FloatToInt(ini.get_value_float(0)) : 0;
         }
-        return true;
     }
 
     public static void Save(ISave? save)
@@ -119,17 +118,6 @@ public static partial class Reputation
         }
     }
 
-    public static void set(string nickname, global::System.ReadOnlySpan<Reputation.Relation> relations, uint count)
-    {
-        RepGroup group = Groups[MakeId(nickname)];
-        group.feelings.clear();
-
-        for (uint i = 0; i < count; i++)
-        {
-            group.feelings.insert(new StdPair<uint, float>(relations[(int)i].group, relations[(int)i].feelings));
-        }
-    }
-
     public static uint get_id(string nickname)
     {
         if (nickname.Length != 0)
@@ -143,15 +131,14 @@ public static partial class Reputation
         return unchecked((uint)(-1));
     }
 
-    public static int get_nickname(ref string nickname, uint id)
+    public static void get_nickname(ref string nickname, uint id)
     {
         var it = Groups.find(id);
         if (it == Groups.end())
         {
-            return -1;
+            return;
         }
         nickname = it.Value.second.nickname;
-        return 0;
     }
 
     public static uint get_name(uint id)
@@ -207,29 +194,6 @@ public static partial class Reputation
         }
         feelings = 0.0f;
         GetGroupFeelings(it.Value.second, from, to, ref feelings);
-        return 0;
-    }
-
-    public static int affect_relation(uint from, uint to, float change)
-    {
-        var it = Groups.find(from);
-        if (it == Groups.end())
-        {
-            return -1;
-        }
-
-        StdMap<uint, float> feelings = it.Value.second.feelings;
-        var feeling = feelings.find(to);
-        if (feeling != feelings.end())
-        {
-            feeling.Value.second = ClampFeelings(feeling.Value.second + change);
-            return 0;
-        }
-        if (Groups.find(to) == Groups.end())
-        {
-            return -2;
-        }
-        feelings.insert(new StdPair<uint, float>(to, ClampFeelings(change)));
         return 0;
     }
 
@@ -313,20 +277,19 @@ public static partial class Reputation
             return 0;
         }
 
-        public static int EnsureExists(int id)
+        public static void EnsureExists(int id)
         {
             if (GetVibe(id) == null)
             {
                 Alloc(id);
             }
-            return 0;
         }
 
-        public static int Free(int id)
+        public static void Free(int id)
         {
             if (DynamicVibes.erase(id) == 0)
             {
-                return -2;
+                return;
             }
             foreach (ref var entry in DynamicVibes)
             {
@@ -336,15 +299,14 @@ public static partial class Reputation
             {
                 staticVibe.vibe.RemoveAdjustments(id);
             }
-            return 0;
         }
 
-        public static int Get(int id, ref uint affiliation, ref uint rank, ref byte count, global::System.Span<Reputation.Relation> relations, FmtStr firstName, FmtStr secondName, ref string? name)
+        public static void Get(int id, ref uint affiliation, ref uint rank, ref byte count, global::System.Span<Reputation.Relation> relations, FmtStr firstName, FmtStr secondName, ref string? name)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return;
             }
 
             affiliation = (uint)vibe.affiliation;
@@ -359,19 +321,18 @@ public static partial class Reputation
             firstName.CopyFrom(vibe.firstName);
             secondName.CopyFrom(vibe.secondName);
             name = vibe.name;
-            return 0;
         }
 
-        public static int Set(int id, uint affiliation, uint rank, byte count, global::System.ReadOnlySpan<Reputation.Relation> relations, FmtStr firstName, FmtStr secondName, string? name)
+        public static void Set(int id, uint affiliation, uint rank, byte count, global::System.ReadOnlySpan<Reputation.Relation> relations, FmtStr firstName, FmtStr secondName, string? name)
         {
             if (id == -1)
             {
-                return -1;
+                return;
             }
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return;
             }
 
             vibe.affiliation = (int)affiliation;
@@ -395,18 +356,16 @@ public static partial class Reputation
             vibe.secondName.CopyFrom(secondName);
             vibe.SetName(name);
             vibe.UpdateAffiliation();
-            return 0;
         }
 
-        public static int SetClientID(int id, uint client)
+        public static void SetClientID(int id, uint client)
         {
             var it = DynamicVibes.find(id);
             if (it == DynamicVibes.end())
             {
-                return -2;
+                return;
             }
             it.Value.second.client = client;
-            return 0;
         }
 
         public static uint GetClientID(int id)
@@ -477,12 +436,12 @@ public static partial class Reputation
             return 0;
         }
 
-        public static int SetName(int id, FmtStr firstName, FmtStr secondName, string? name)
+        public static void SetName(int id, FmtStr firstName, FmtStr secondName, string? name)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return;
             }
             vibe.firstName.CopyFrom(firstName);
             vibe.secondName.CopyFrom(secondName);
@@ -494,30 +453,27 @@ public static partial class Reputation
             {
                 vibe.name = "";
             }
-            return 0;
         }
 
-        public static int GetInfocard(int id, ref uint infoCard)
+        public static void GetInfocard(int id, ref uint infoCard)
         {
             infoCard = 0;
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return;
             }
             infoCard = vibe.infoCard;
-            return 0;
         }
 
-        public static int SetInfocard(int id, uint infoCard)
+        public static void SetInfocard(int id, uint infoCard)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return;
             }
             vibe.infoCard = infoCard;
-            return 0;
         }
 
         public static int SetAffiliation(int id, uint affiliation, bool notify)
@@ -611,15 +567,14 @@ public static partial class Reputation
             return Reputation_cpp.AttitudeTowards(from, to, ref attitude, ref back);
         }
 
-        public static int SetAttitudeTowardsPlayer(int id, float attitude)
+        public static void SetAttitudeTowardsPlayer(int id, float attitude)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return;
             }
             vibe.playerAttitude = attitude;
-            return 0;
         }
 
         public static int AdjustAttitude(int from, int to, float attitude)
@@ -748,14 +703,6 @@ internal static partial class Reputation_cpp
         public StdVector<StdPair<uint, float>> relations = new();
         public StdList<Adjustment> adjustments = new(() => new Adjustment());
 
-        protected virtual void Destruct()
-        {
-            secondName.Delete();
-            firstName.Delete();
-        }
-
-        public void Delete() => Destruct();
-
         public VibeInfo Clone()
         {
             VibeInfo copy = new VibeInfo();
@@ -786,16 +733,8 @@ internal static partial class Reputation_cpp
     {
         public int id;
         public VibeInfo vibe = new();
-
-        protected virtual void Destruct()
-        {
-            vibe.Delete();
-        }
-
-        public void Delete() => Destruct();
     }
 
-    internal const double ATTITUDE_STEP = 0.01;
     internal const double ATTITUDE_SCALE = 100.0;
     internal const double ATTITUDE_HALF_STEP = 0.005;
     internal const double ATTITUDE_EPSILON = 1e-8;

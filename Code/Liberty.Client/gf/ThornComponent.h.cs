@@ -44,7 +44,7 @@ public partial class Base_Thorn_Entity_Controls : global::Liberty.Engine.Thorn.I
         return false;
     }
 
-    public virtual void StopSound(global::Liberty.Engine.Thorn.ThornSoundEvent sound)
+    public virtual void StopSound()
     {
     }
 
@@ -93,7 +93,7 @@ public partial class Base_Thorn_Entity_Controls : global::Liberty.Engine.Thorn.I
     {
     }
 
-    public virtual void SetVToHAspectRatio(float aspectRatio)
+    public virtual void SetVToHAspectRatio()
     {
     }
 
@@ -209,8 +209,6 @@ public partial class Base_Thorn_Entity_Controls : global::Liberty.Engine.Thorn.I
     public virtual void GetReverb(ref uint environment, ref float volume, ref float decay, ref float damping)
     {
     }
-
-    public int entity_index = -1;
 }
 
 public abstract partial class Thorn_Component : Base_Thorn_Entity_Controls

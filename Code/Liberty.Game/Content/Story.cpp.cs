@@ -16,11 +16,6 @@ public partial class Story
         Pub.Controller.SetHeartbeatInterval(this.id, 5.0f);
     }
 
-    protected override void Destruct()
-    {
-        base.Destruct();
-    }
-
     public void check_next_mission()
     {
         MPlayer? player = FindPlayer(client);
@@ -210,8 +205,6 @@ public partial class Story
             CFile.fprintf(file!, "%s = %d\n", KEY_MISSIONNUM, state);
             CFile.fprintf(file!, "%s = %f\n", KEY_DELTA_WORTH, next_worth);
         }
-
-        CFile.fprintf(file!, "%s = %d\n", KEY_DEBUG, g_story_debug ? 1 : 0);
     }
 
     public void load(INI_Reader ini)
@@ -267,10 +260,6 @@ public partial class Story
                 else if (ini.is_value(KEY_SHIP_BOUGHT))
                 {
                     ship_bought = ini.get_value_bool(0);
-                }
-                else if (ini.is_value(KEY_DEBUG))
-                {
-                    g_story_debug = ini.get_value_bool(0);
                 }
             }
         }
@@ -340,12 +329,11 @@ public partial class Story
 
 internal static partial class Story_cpp
 {
-    internal static readonly string? KEY_STORYINFO = "StoryInfo";
-    internal static readonly string? KEY_SHIP_BOUGHT = "ship_bought";
-    internal static readonly string? KEY_MISSION = "Mission";
-    internal static readonly string? KEY_MISSIONNUM = "MissionNum";
-    internal static readonly string? KEY_DELTA_WORTH = "delta_worth";
-    internal static readonly string? KEY_DEBUG = "debug";
+    internal const string KEY_STORYINFO = "StoryInfo";
+    internal const string KEY_SHIP_BOUGHT = "ship_bought";
+    internal const string KEY_MISSION = "Mission";
+    internal const string KEY_MISSIONNUM = "MissionNum";
+    internal const string KEY_DELTA_WORTH = "delta_worth";
     internal static readonly string? NO_MISSION = "No_Mission";
     internal const float NO_WORTH = -1.0f;
     internal const float BOUNTY_HUNTER_PENALTY = -0.2f;

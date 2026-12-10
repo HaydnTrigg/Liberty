@@ -36,7 +36,7 @@ public partial class BasePop
                         Offer offer = new Offer();
                         character.Value.set_offer(offer);
                         offer.Delete();
-                        @base.release_character(-1, character, null);
+                        @base.release_character(character, null);
                     }
                     characters.erase(it);
                 }

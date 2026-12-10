@@ -125,7 +125,7 @@ public partial class BaseData
         string path = "";
         GetFileSysPath(ref path, file, DALib.Data);
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(path, false))
         {
             COMMON_ERROR("Common/BaseData.cpp", 163, "Cannot open base .ini file %s\n", path);
@@ -200,7 +200,7 @@ public partial class BaseDataList
         string path = "";
         GetFileSysPath(ref path, file, DALib.Data);
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(path, false))
         {
             COMMON_ERROR("Common/BaseData.cpp", 245, "Cannot open market .ini file %s\n", path);
@@ -305,11 +305,6 @@ public partial class BaseDataList
             return null;
         }
         return it.Value.second;
-    }
-
-    public RoomData? get_room_data(uint room)
-    {
-        return get_unloaded_room_data(room);
     }
 }
 

@@ -114,18 +114,5 @@ public struct JointInfo
         floats[21] = Max1;
     }
 
-    public static JointInfo From(JointType type, ReadOnlySpan<float> floats) => new()
-    {
-        Type = type,
-        ParentPoint = Vector.From(floats),
-        ChildPoint = Vector.From(floats[3..]),
-        RelativeOrientation = Matrix3.From(floats[6..]),
-        Axis = Vector.From(floats[15..]),
-        Min0 = floats[18],
-        Max0 = floats[19],
-        Min1 = floats[20],
-        Max1 = floats[21],
-    };
-
     private static bool Is(string name, string typeName) => string.Equals(name, typeName, StringComparison.OrdinalIgnoreCase);
 }

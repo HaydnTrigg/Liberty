@@ -20,7 +20,6 @@ public partial class MunitionImpact
     public uint attackerID;
     public Archetype.Munition? munition;
     public ushort subObj;
-    public Vector position;
 }
 
 public partial class ExplosionDamageEvent
@@ -44,12 +43,8 @@ public partial class ExplosionDamageEvent
 
 public partial class ObjCollision
 {
-    public ushort subObj;
     public GameObject? other;
     public ushort otherSubObj;
-    public Vector position;
-    public Vector normal;
-    public Vector impulse;
 }
 
 public partial struct Invulnerability
@@ -62,9 +57,9 @@ public partial struct Invulnerability
 
 public abstract partial class GameObject : IObjInspectImpl
 {
-    public abstract bool instantiate_cobject(Archetype.Root? archetype);
+    public abstract void instantiate_cobject(Archetype.Root? archetype);
 
-    public abstract bool set_cobject(uint id);
+    public abstract void set_cobject(uint id);
 
     public virtual bool in_damage_callback()
     {

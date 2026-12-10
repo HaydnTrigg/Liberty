@@ -50,25 +50,11 @@ public interface IIKControl
     void UpdateIK(ThornIKEvent ik, Vector position, Matrix3 orientation);
 }
 
-public interface IUserEventControl
-{
-    bool StartUserEvent(ThornUserEvent user);
-
-    void StopUserEvent(ThornUserEvent user);
-}
-
-public interface ISubtitleControl
-{
-    void StartSubtitle(uint stringId);
-
-    void StopSubtitle(uint stringId);
-}
-
 public interface ICameraControl
 {
     void SetHFov(float fov);
 
-    void SetVToHAspectRatio(float aspectRatio);
+    void SetVToHAspectRatio();
 
     void SetNearPlaneDistance(float distance);
 
@@ -81,33 +67,6 @@ public interface ICameraControl
     void GetNearPlaneDistance(ref float distance);
 
     void GetFarPlaneDistance(ref float distance);
-}
-
-public interface ILightControl
-{
-    void SetColor(LightRgb color);
-
-    void SetDirection(Vector direction);
-
-    void SetRange(float distance);
-
-    void SetCutoff(float angle);
-
-    void SetOn(int on);
-
-    void SetInfinite(int infinite);
-
-    void GetColor(ref LightRgb color);
-
-    void GetDirection(ref Vector direction);
-
-    void GetRange(ref float distance);
-
-    void GetCutoff(ref float angle);
-
-    void GetOn(ref int on);
-
-    void GetInfinite(ref int infinite);
 }
 
 public interface ID3DLightControl
@@ -129,7 +88,7 @@ public interface ISoundControl
 {
     bool StartSound(ThornSoundEvent sound, uint time);
 
-    void StopSound(ThornSoundEvent sound);
+    void StopSound();
 
     void SetProperties(ThornAudioProperties props, uint propertyMask);
 
@@ -176,9 +135,4 @@ public interface IMotionPath
     bool GetOrientation(float t, ref Quaternion orientation);
 
     bool GetTangent(float t, ref Vector tangent);
-}
-
-public interface IUserEventStrings
-{
-    void SetUserEventString(ThornEvent userEvent, string? text);
 }

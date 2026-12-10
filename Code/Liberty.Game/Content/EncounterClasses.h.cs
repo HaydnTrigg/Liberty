@@ -32,7 +32,7 @@ public partial class TriggerMessage : StateMachineMessage
 
 public abstract partial class StateTrigger : StateMachineMessageHandler
 {
-    public abstract bool on_wait(SMEventData? @event, int state);
+    public abstract void on_wait(SMEventData? @event, int state);
 
     public uint receiver;
     public uint @object;
@@ -48,18 +48,10 @@ public abstract partial class StateTrigger : StateMachineMessageHandler
     public virtual void process(SMEventData? @event) => StateMachine.process(this, @event);
     public virtual void handle_state_change() => StateMachine.handle_state_change(this);
     public int get_state() => StateMachine.get_state(this);
-    public int get_next_state() => StateMachine.get_next_state(this);
-    public void reset() => StateMachine.reset(this);
     public void start() => StateMachine.start(this);
     public void set_state(int state) => StateMachine.set_state(this, state);
-    public bool is_state_change_pending() => StateMachine.is_state_change_pending(this);
-    public void complete_state_change() => StateMachine.complete_state_change(this);
-    public virtual void send_immediate_message(StateMachineMessage? message, uint receiver) =>
-        MessageHandler.send_immediate_message(this, message, receiver);
     public virtual void send_delayed_message(StateMachineMessage? message, float delay, uint receiver) =>
         MessageHandler.send_delayed_message(this, message, delay, receiver);
-    public virtual void send_delayed_message_to_me(StateMachineMessage? message, float delay, int state) =>
-        MessageHandler.send_delayed_message_to_me(this, message, delay, state);
     public uint get_id() => MessageHandler.get_id(this);
     public virtual void receive_message(StateMachineMessage? message) =>
         StateMachineMessageHandler.receive_message(this, message);
@@ -121,7 +113,6 @@ public abstract partial class TriggerGroup : StateMachineGroup
     public virtual void process(SMEventData? @event) => StateMachineGroup.process(this, @event);
     public int get_state() => StateMachine.get_state(this);
     public int get_next_state() => StateMachine.get_next_state(this);
-    public void reset() => StateMachine.reset(this);
     public void start() => StateMachine.start(this);
     public void set_state(int state) => StateMachine.set_state(this, state);
     public bool is_state_change_pending() => StateMachine.is_state_change_pending(this);
@@ -130,8 +121,6 @@ public abstract partial class TriggerGroup : StateMachineGroup
         MessageHandler.send_immediate_message(this, message, receiver);
     public virtual void send_delayed_message(StateMachineMessage? message, float delay, uint receiver) =>
         MessageHandler.send_delayed_message(this, message, delay, receiver);
-    public virtual void send_delayed_message_to_me(StateMachineMessage? message, float delay, int state) =>
-        MessageHandler.send_delayed_message_to_me(this, message, delay, state);
     public uint get_id() => MessageHandler.get_id(this);
     public virtual void receive_message(StateMachineMessage? message) =>
         StateMachineMessageHandler.receive_message(this, message);
@@ -272,13 +261,10 @@ public abstract partial class EncounterGroup : TriggerGroup, IEncounterTextParam
         base.Destruct();
     }
 
-    public abstract void on_timeout();
-
     public EncounterSolarMachine? solars;
     public EncounterShipMachine? ships;
     public EncounterLootMachine? loot;
     public ObjectiveList tasks = new();
-    public bool objectives_changed;
     public StdVector<EncounterObjective?> objectives = new();
     public RandomMission? mission;
     public EncounterDescRef description;
@@ -332,13 +318,6 @@ public partial class VignetteParams : IClone<VignetteParams>
 
 public partial class VignetteTreePath : StdVector<bool>
 {
-    public new VignetteTreePath Clone()
-    {
-        VignetteTreePath copy = new VignetteTreePath();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
     public void CopyFrom(VignetteTreePath other)
     {
         base.CopyFrom(other);
@@ -351,17 +330,6 @@ public abstract partial class VignetteGenerator
     {
         g_vignette_generator = this;
     }
-
-    protected virtual void Destruct()
-    {
-        g_vignette_generator = null;
-    }
-
-    public void Delete() => Destruct();
-
-    public abstract void load(INI_Reader ini);
-
-    public abstract void reset();
 
     public abstract bool create(VignetteParams @params, RefPtr<EncounterDesc> desc, VignetteTreePath path);
 
@@ -420,7 +388,6 @@ public static partial class Globals
     public static uint MSG_ENCOUNTER_STARTED;
     public static uint MSG_ENCOUNTER_DONE;
     public static uint MSG_ENCOUNTER_TIMER;
-    public static uint MSG_UNKNOWN_1128;
     public static NamedValue[] g_comm_events =
     [
         new NamedValue { name = "NONE", value = 0 },

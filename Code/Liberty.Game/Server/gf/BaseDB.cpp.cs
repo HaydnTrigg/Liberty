@@ -234,30 +234,6 @@ public partial class BaseRoom
         return data.placements[index];
     }
 
-    public void enumerate_placements(global::System.Action<int, INI_Reader?, object?>? callback, object? context)
-    {
-        data.enumerate_CharacterPlacement_ini(callback, context);
-    }
-
-    public uint get_character_on_placement(uint client, int index)
-    {
-        CharPlaceInfo? placement = get_placement(index);
-        if (placement == null || placement.name == null)
-        {
-            return 0;
-        }
-
-        foreach (CharacterRecord record in characters.get_records())
-        {
-            string at = record.properties.placement;
-            if (at.Length != 0 && CRuntime.StrICmp(at, placement.name) == 0 && record.is_for(client))
-            {
-                return record.get_id();
-            }
-        }
-        return 0;
-    }
-
     public void add_client(uint client)
     {
         if (AddClient(clients, client))
@@ -339,12 +315,6 @@ public partial class BaseInfo
         return nominal != null ? nominal.price : 0.0f;
     }
 
-    public bool is_in_demand(uint good)
-    {
-        MarketGoodInfo? info = get_market_good(good);
-        return info != null && IsBoughtByBase(info);
-    }
-
     public int get_num_for_sale()
     {
         return CountCommodities(data, IsSoldByBase);
@@ -379,11 +349,6 @@ public partial class BaseInfo
     {
         missions.remove(mission, clients);
         missionIDs.free(mission);
-    }
-
-    public int get_mission_count(uint client)
-    {
-        return missions.count(client);
     }
 
     public void send_mission_acceptance(uint mission, bool accepted, FmtStr text, uint client)
@@ -513,7 +478,7 @@ public partial class BaseDB
         return it.Value.second;
     }
 
-    public void enter_base(uint arg0, uint @base)
+    public void enter_base(uint @base)
     {
         BaseInfo? info = get_base(@base);
         if (info != null)
@@ -525,16 +490,9 @@ public partial class BaseDB
         }
     }
 
-    public void exit_base(uint arg0, uint @base)
+    public void exit_base(uint @base)
     {
-        BaseInfo? info = get_base(@base);
-        if (info != null)
-        {
-            foreach (BaseRoom room in info.get_rooms())
-            {
-                room.get_data().unload();
-            }
-        }
+        get_base(@base);
     }
 
     public void enter_location(uint client, uint room)
@@ -676,12 +634,6 @@ public partial class BaseDB
         ForgetPlace(missionMap, mission, MISSION_KIND);
     }
 
-    public int get_mission_count(uint @base, uint client)
-    {
-        BaseInfo? info = get_base(@base);
-        return info != null ? info.get_mission_count(client) : 0;
-    }
-
     public void mission_acceptance(uint mission, bool accepted, FmtStr text, uint client)
     {
         BaseInfo? @base = FindPlace(missionMap, mission, MISSION_KIND);
@@ -740,12 +692,12 @@ public partial class BaseDB
 
 public static partial class Globals
 {
-    public static void StartupBases(uint arg0)
+    public static void StartupBases()
     {
         BaseDB.get().load();
     }
 
-    public static void UpdateBases(float arg0)
+    public static void UpdateBases()
     {
         BaseDB.get().update();
     }
@@ -767,7 +719,7 @@ public static partial class Globals
             {
                 BaseDB.get().exit_location(client, location);
             }
-            BaseDB.get().exit_base(client, @base);
+            BaseDB.get().exit_base(@base);
         }
 
         player.@base = 0;

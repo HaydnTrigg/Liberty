@@ -6,7 +6,6 @@ public partial class CPlayerTradeOffer
 {
     public CPlayerTradeOffer()
     {
-        sourcePlayer = 0;
         targetPlayer = 0;
         targetOffer = null;
         money = 0;
@@ -30,11 +29,6 @@ public partial class CPlayerTradeOffer
         return money;
     }
 
-    public uint GetSourcePlayerID()
-    {
-        return sourcePlayer;
-    }
-
     public CPlayerTradeOffer? GetTargetOffer()
     {
         return targetOffer;
@@ -45,11 +39,6 @@ public partial class CPlayerTradeOffer
         return targetPlayer;
     }
 
-    public void SetSourcePlayerID(uint id)
-    {
-        sourcePlayer = id;
-    }
-
     public void SetTargetPlayerID(uint id)
     {
         targetPlayer = id;
@@ -58,11 +47,6 @@ public partial class CPlayerTradeOffer
     public void SetMoneyOffered(uint amount)
     {
         money = amount;
-    }
-
-    public void SetTargetOffer(CPlayerTradeOffer? offer)
-    {
-        targetOffer = offer;
     }
 
     public void SetAccepted(bool isAccepted)

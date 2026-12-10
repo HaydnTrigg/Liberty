@@ -5,12 +5,9 @@ namespace Liberty.Physics;
 
 public static partial class ivp_friction
 {
-	public const int IVP_SLOWLY_TURN_ON_KEEPER = 20;
-
 	public const int IVP_MAX_FRICTION_MATRIX = 150;
 	public const float IVP_MAX_ADHESION_GAUSS = 0.01f;
 
-	public const float IVP_MINIMAL_REAL_FRICTION_LEN = 0.005f;
 	public const float MAX_ENERGY_DESTROY = 0.1f;
 	public const int IVP_EASE_EVERY_NTH_PSI = 5;
 }
@@ -84,7 +81,6 @@ public unsafe partial class IVP_Synapse_Friction
 
 	public IVP_Real_Object get_object() { return l_obj; }
 	public IVP_Synapse_Friction get_next() { return next; }
-	public IVP_Synapse_Friction get_prev() { return prev; }
 	public IVP_Contact_Point get_contact_point() { return contact_point; }
 	public void set_contact_point(IVP_Contact_Point cp) { contact_point = cp; }
 
@@ -100,7 +96,6 @@ public partial class IVP_Contact_Point_Fast_Static
 
 	internal IVP_FLOAT inv_virt_mass_mindist_no_dir;
 
-	internal IVP_BOOL two_friction_values;
 
 	protected IVP_Contact_Point_Fast_Static()
 	{
@@ -113,7 +108,6 @@ public enum IVP_CONTACT_POINT_BREAK_STATUS
 {
 	IVP_CPBS_NORMAL,
 	IVP_CPBS_NEEDS_RECHECK,
-	IVP_CPBS_BROKEN,
 }
 
 public partial class IVP_Contact_Point_Fast : IVP_Contact_Point_Fast_Static
@@ -124,7 +118,6 @@ public partial class IVP_Contact_Point_Fast : IVP_Contact_Point_Fast_Static
 
 	internal IVP_FLOAT real_friction_factor;
 
-	internal IVP_FLOAT integrated_destroyed_energy;
 	internal IVP_FLOAT inv_triangle_det;
 	internal IVP_FLOAT old_energy_dynamic_fr;
 	internal IVP_FLOAT now_friction_pressure;
@@ -132,7 +125,6 @@ public partial class IVP_Contact_Point_Fast : IVP_Contact_Point_Fast_Static
 
 	internal IVP_FLOAT get_gap_length() { return last_gap_len; }
 
-	internal short slowly_turn_on_keeper;
 	internal IVP_CONTACT_POINT_BREAK_STATUS cp_status;
 	internal int has_negative_pull_since;
 	internal IVP_Time last_time_of_recalc_friction_s_vals;
@@ -151,8 +143,6 @@ public partial class IVP_Friction_Core_Pair
 {
 	internal IVP_U_Vector<IVP_Contact_Point> fr_dists = new IVP_U_Vector<IVP_Contact_Point>();
 
-	internal IVP_U_Float_Point span_vector_sum;
-
 	public int next_ease_nr_psi;
 	public IVP_Time last_impact_time_pair;
 	public IVP_FLOAT integrated_anti_energy;
@@ -164,8 +154,6 @@ public partial class IVP_Friction_Sys_Energy : IVP_Controller_Independent
 	public IVP_Friction_System l_friction_system;
 
 	public virtual IVP_CONTROLLER_PRIORITY get_controller_priority() { return IVP_CP_ENERGY_FRICTION; }
-
-	public IVP_DOUBLE get_mimumum_simulation_frequency() { return 1.0f; }
 }
 
 public partial class IVP_Friction_Sys_Static : IVP_Controller_Independent
@@ -173,8 +161,6 @@ public partial class IVP_Friction_Sys_Static : IVP_Controller_Independent
 	public IVP_Friction_System l_friction_system;
 
 	public virtual IVP_CONTROLLER_PRIORITY get_controller_priority() { return IVP_CP_STATIC_FRICTION; }
-
-	public virtual IVP_DOUBLE get_minimum_simulation_frequency() { return 1.0f; }
 }
 
 public partial class IVP_Friction_Info_For_Core
@@ -190,8 +176,6 @@ public partial class IVP_Friction_System : IVP_Controller_Dependent
 	internal IVP_Friction_Sys_Static static_fs_handle = new IVP_Friction_Sys_Static();
 	internal IVP_Friction_Sys_Energy energy_fs_handle = new IVP_Friction_Sys_Energy();
 
-	internal IVP_Friction_System next_friction_system;
-	internal IVP_Friction_System prev_friction_system;
 	internal IVP_Contact_Point first_friction_dist;
 
 	public IVP_U_Vector<IVP_Core> cores_of_friction_system = new IVP_U_Vector<IVP_Core>();
@@ -203,17 +187,12 @@ public partial class IVP_Friction_System : IVP_Controller_Dependent
 	internal short complex_not_necessary_number;
 
 	public IVP_BOOL union_find_necessary;
-	public IVP_BOOL fr_sys_simulated;
 
-	public int get_fr_dist_number() { return friction_dist_number; }
 	public IVP_Contact_Point get_first_friction_dist() { return first_friction_dist; }
 	public IVP_Contact_Point get_next_friction_dist(IVP_Contact_Point old) { return old.next_dist_in_friction; }
 	public IVP_Contact_Point get_prev_friction_dist(IVP_Contact_Point old) { return old.prev_dist_in_friction; }
 
 	public virtual IVP_CONTROLLER_PRIORITY get_controller_priority() { return IVP_CP_DYNAMIC_FRICTION; }
-
-	public IVP_DOUBLE sum_energy_destroyed;
-	public static int friction_global_counter;
 }
 
 public partial class IVP_Mutual_Energizer

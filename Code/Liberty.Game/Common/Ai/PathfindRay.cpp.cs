@@ -88,7 +88,6 @@ public partial class PathfindRay
                 {
                     hit = true;
                     blocker.hit_position = hits[k].position;
-                    blocker.hit_normal = hits[k].normal;
                 }
             }
         }

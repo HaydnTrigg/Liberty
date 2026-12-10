@@ -16,14 +16,11 @@ public partial class NN_MissionVendor : WinControl, Event.Handler
     }
 
     public new Vector position;
-    public global::System.Action<object?, int>? callback;
-    public object? user;
     public bool closing;
     public int materials;
     public string videoName = "";
     public SwappedMaterial video = new();
     public int firstRow;
-    public int unknown374;
     public int selected;
     public FmtStr text = new();
     public MissionVendorProperties[]? missions;
@@ -31,7 +28,6 @@ public partial class NN_MissionVendor : WinControl, Event.Handler
     public StdVector<string?> icons = new();
     public WireButtonControl? acceptButton;
     public ButtonControl? closeButton;
-    public TextControl? title;
     public StaticControl?[] rowIcons = new StaticControl?[5];
     public WireButtonControl?[] rowIconFrames = new WireButtonControl?[5];
     public WireButtonControl?[] rowBoxes = new WireButtonControl?[5];
@@ -43,9 +39,7 @@ public partial class NN_MissionVendor : WinControl, Event.Handler
     public TextControl? missionTitle;
     public TextControl? missionReward;
     public RichTextWin? missionText;
-    public uint unknown43C;
     public TextControl? reject;
-    public uint unknown444;
     public int hoverRow;
     public int selectedRow;
     public StaticControl? icon;

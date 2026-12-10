@@ -38,11 +38,6 @@ public partial class CObject
             DALib.Engine.DestroyInstance(index);
         }
 
-        for (StdList<CBase?>.Iterator @base = advised.begin(); @base != advised.end(); ++@base)
-        {
-            @base.Value!.notify_of_destruction(this);
-        }
-
         while (!phantoms.empty())
         {
             PhySys.DetachPhantom(phantoms.front());
@@ -104,38 +99,6 @@ public partial class CObject
         return @object;
     }
 
-    public static int Count(CObject.Class object_class)
-    {
-        StdList<CObject?>? list = get_list(object_class);
-        if (list == null)
-        {
-            return -1;
-        }
-        return list.size();
-    }
-
-    public static CObject? Find(int instance, CObject.Class object_class)
-    {
-        if (instance == -1)
-        {
-            return null;
-        }
-        StdList<CObject?>? list = get_list(object_class);
-        if (list == null)
-        {
-            return null;
-        }
-        foreach (CObject? @object in list)
-        {
-            if (@object!.get_index() == instance)
-            {
-                @object.AddRef();
-                return @object;
-            }
-        }
-        return null;
-    }
-
     public static CObject? Find(uint id, CObject.Class object_class)
     {
         StdList<CObject?>? list = get_list(object_class);
@@ -185,9 +148,9 @@ public partial class CObject
     {
     }
 
-    public uint AddRef()
+    public void AddRef()
     {
-        return ++refCount;
+        ++refCount;
     }
 
     public uint Release()
@@ -200,7 +163,7 @@ public partial class CObject
         return count;
     }
 
-    protected override void destroy_instance(int arg0)
+    protected override void destroy_instance()
     {
         index = -1;
         if (refCount == 1)
@@ -211,29 +174,17 @@ public partial class CObject
         }
     }
 
-    public void advise(CBase? @base, bool on)
-    {
-        if (on)
-        {
-            advised.push_back(@base);
-        }
-        else
-        {
-            advised.remove(@base);
-        }
-    }
-
     public virtual void open(Archetype.Root? root)
     {
         root!.load();
         archetype = root;
     }
 
-    public virtual int update(float delta, uint arg1)
+    public virtual int update(float delta, uint flags)
     {
         if (physical != null && collisionStateManager != null)
         {
-            collisionStateManager.update(delta);
+            collisionStateManager.update();
         }
         return 0;
     }
@@ -262,17 +213,16 @@ public partial class CObject
         return false;
     }
 
-    public bool flag_part_as_shield(uint part)
+    public void flag_part_as_shield(uint part)
     {
         foreach (CObject.PartInstance it in parts)
         {
             if (it.part == part)
             {
                 it.shield = true;
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     public virtual void remake_physical(PhySys.CreateParms parms, float mass)
@@ -298,21 +248,6 @@ public partial class CObject
             if (@object!.physical != null)
             {
                 PhySys.SetCollisionState(@object, enable);
-            }
-        }
-    }
-
-    public void get_intruder_set_r(CheapSet<CObject?, object> intruders)
-    {
-        CheapSet<CObject?, object> set = new();
-        set.insert(this);
-        collect_attached(this, get_index(), set);
-
-        foreach (CObject? @object in set.elems)
-        {
-            if (PhySys.GetCollisionState(@object))
-            {
-                @object!.collisionStateManager!.get_intruding_cobjs(true, intruders);
             }
         }
     }

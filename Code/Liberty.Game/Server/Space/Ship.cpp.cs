@@ -12,7 +12,6 @@ public partial class Ship
         requestCallback = null;
         jettisonTimer = 0.0f;
         openBays = 0;
-        data = null;
         launchInvulnerable = false;
         pendingZoneDamage = 0.0f;
         zoneTime = 0.0f;
@@ -25,28 +24,23 @@ public partial class Ship
         base.Destruct();
     }
 
-    public override bool instantiate_cobject(Archetype.Root? archetype)
+    public override void instantiate_cobject(Archetype.Root? archetype)
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CSHIP_OBJECT);
         archetype.create_instance(CBase_state.cobj);
         DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
-        ((CBase)this).advise(true);
         CBase_state.cobj.open(archetype);
-        return CBase_state.cobj != null;
     }
 
-    public override bool set_cobject(uint id)
+    public override void set_cobject(uint id)
     {
         CBase_state.cobj = CObject.Find(id, CObject.Class.CSHIP_OBJECT);
-        ((CBase)this).advise(true);
-        return CBase_state.cobj != null;
     }
 
-    public void init_equip_ids(SubObjectID.EquipIdMaker maker, object? ship_data)
+    public void init_equip_ids(SubObjectID.EquipIdMaker maker)
     {
         init_equipment();
         equipIdMaker.CopyFrom(maker);
-        data = ship_data;
     }
 
     public void set_launch_invulnerable()
@@ -97,27 +91,24 @@ public partial class Ship
         }
     }
 
-    public bool damage_relative(float fraction, DamageList damage)
+    public void damage_relative(float fraction, DamageList damage)
     {
         CShip? ship = cship();
         if (fraction > 1.0f)
         {
             damage_hull(ceqobj().get_hit_pts(), damage);
             damage.set_destroyed(true);
-            return true;
+            return;
         }
 
-        bool destroyed = damage_hull(ship.get_max_hit_pts() * fraction, damage);
+        damage_hull(ship.get_max_hit_pts() * fraction, damage);
 
         if (!damage.is_destroyed())
         {
             CEquipTraverser traverser = new((int)EQUIP_ATTACHED_NO_SHIELD);
             for (CEquip? equip = ship.equipManager.Traverse(traverser); equip != null; equip = ship.equipManager.Traverse(traverser))
             {
-                if (damage_equipment(equip, equip.GetMaxHitPoints() * fraction, damage))
-                {
-                    destroyed = true;
-                }
+                damage_equipment(equip, equip.GetMaxHitPoints() * fraction, damage);
             }
         }
 
@@ -127,13 +118,9 @@ public partial class Ship
             for (CArchGroup? group = ship.archGroupManager.Traverse(traverser); group != null;
                 group = ship.archGroupManager.Traverse(traverser))
             {
-                if (damage_collision_group(group, group.GetMaxHitPoints() * fraction, damage))
-                {
-                    destroyed = true;
-                }
+                damage_collision_group(group, group.GetMaxHitPoints() * fraction, damage);
             }
         }
-        return destroyed;
     }
 
     public override bool update(float delta)
@@ -335,25 +322,22 @@ public partial class Ship
         requestPending = type == REQUEST_DOCK && response == 3;
     }
 
-    public override int set_throttle(float throttle)
+    public override void set_throttle(float throttle)
     {
         cship().set_throttle(throttle);
-        return 0;
     }
 
-    public override int set_axis_throttle(in Vector throttle)
+    public override void set_axis_throttle(in Vector throttle)
     {
         cship().steering.SetAxisThrottle(throttle);
-        return 0;
     }
 
-    public override int set_nudge_vec(in Vector nudge)
+    public override void set_nudge_vec(in Vector nudge)
     {
         cship().set_nudge_vec(nudge);
-        return 0;
     }
 
-    public override int set_strafe_dir(StrafeDir direction)
+    public override void set_strafe_dir(StrafeDir direction)
     {
         if (cship().get_strafe_dir() != direction)
         {
@@ -368,10 +352,9 @@ public partial class Ship
             }
             cship().set_strafe_dir(direction);
         }
-        return 0;
     }
 
-    public override int instant_dock(uint @base)
+    public override void instant_dock(uint @base)
     {
         if (launchInvulnerable)
         {
@@ -389,10 +372,9 @@ public partial class Ship
             message.ship = get_id();
             SendControllerMessage((int)CONTROLLER_MSG_LAUNCH_COMPLETE, message);
         }
-        return 0;
     }
 
-    public override int send_message(uint message)
+    public override void send_message(uint message)
     {
         ShipEventMessage @event = new();
         @event.param = message;
@@ -405,27 +387,25 @@ public partial class Ship
         invulnerability.playerProof = false;
         invulnerability.maxHitPtsLoss = 1.0f;
         set_invulnerability(invulnerability);
-        return 0;
     }
 
-    public override int jettison_cargo(ushort id, uint count, uint arg2)
+    public override void jettison_cargo(ushort id, uint count, uint client)
     {
         if (starSystem == null || is_dead())
         {
-            return -5;
+            return;
         }
 
         CECargo? cargo = CECargo.cast(cship().equipManager.FindByID(id));
         if (cargo == null)
         {
-            return -2;
+            return;
         }
 
         uint units = count < cargo.GetCount() ? count : cargo.GetCount();
 
         JettisonMessage message = new();
         message.ship = get_id();
-        message.id = id;
         message.good = Arch2Good(cargo.EquipArch().get_id());
         message.count = units;
         SendControllerMessage((int)CONTROLLER_MSG_JETTISON, message);
@@ -439,13 +419,13 @@ public partial class Ship
             damage.set_inflictor_owner_player(csimple().GetOwnerPlayer());
             destroy_equipment(container, DamageEntry.SubObjFate.SOF_LOOT, damage);
             apply_damage_list(damage);
-            return 0;
+            return;
         }
 
         EquipDesc item = new();
         if (!cargo.GetEquipDesc(item))
         {
-            return -5;
+            return;
         }
         item.set_count((int)units);
         jettisoned.push_back(item);
@@ -455,14 +435,13 @@ public partial class Ship
             cargo.RemoveFromStack(units);
         }
         starSystem.jettison_cargo(this, id, units);
-        return 0;
     }
 
-    public override int set_target(IObjRW? target, ushort sub_obj, int client)
+    public override void set_target(IObjRW? target, ushort sub_obj, int client)
     {
         if (starSystem == null || is_dead())
         {
-            return -5;
+            return;
         }
 
         if (client == -1)
@@ -486,14 +465,13 @@ public partial class Ship
         {
             starSystem.set_gun_target(get_id(), SUBOBJ_ID_NONE, target, sub_obj, client);
         }
-        return 0;
     }
 
-    public override int toggle_cruise(bool on, bool disrupted, int client)
+    public override void toggle_cruise(bool on, bool disrupted, int client)
     {
         if (starSystem == null || is_dead())
         {
-            return -5;
+            return;
         }
 
         if (client == -1)
@@ -526,17 +504,15 @@ public partial class Ship
         {
             starSystem.toggle_cruise(get_id(), on, disrupted, client);
         }
-        return 0;
     }
 
-    public override int toggle_thrusters(bool on, int client)
+    public override void toggle_thrusters(bool on, int client)
     {
         if (starSystem == null || is_dead())
         {
-            return -5;
+            return;
         }
 
-        int result = 0;
         if (client == -1)
         {
             client = 0;
@@ -552,11 +528,7 @@ public partial class Ship
             {
                 cruise = cruise || engine.IsCruiseEngaged();
             }
-            if (client == 0 && on && cruise)
-            {
-                result = -5;
-            }
-            else
+            if (!(client == 0 && on && cruise))
             {
                 if (client == 0 && on)
                 {
@@ -588,14 +560,13 @@ public partial class Ship
         {
             starSystem.toggle_thrusters(get_id(), on, client);
         }
-        return result;
     }
 
-    public override int request_event(uint type, uint target, uint param, uint unknown, IObjAffect.RequestCB? callback)
+    public override void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback)
     {
         if (requestPending)
         {
-            return 0;
+            return;
         }
 
         requestCallback = callback;
@@ -608,7 +579,7 @@ public partial class Ship
                 message.ship = get_id();
                 message.target = target;
                 message.system = starSystem.get_id();
-                message.unknown0C = unknown == 1;
+                message.noTimeout = noTimeout == 1;
                 SendControllerMessage((int)CONTROLLER_MSG_DOCK_REQUEST, message);
             }
                 break;
@@ -638,10 +609,9 @@ public partial class Ship
                 requestPending = false;
                 break;
         }
-        return 0;
     }
 
-    public override int request_cancel(uint type, uint target, uint param)
+    public override void request_cancel(uint type, uint target, uint param)
     {
         requestCallback = null;
         requestPending = false;
@@ -673,10 +643,9 @@ public partial class Ship
         invulnerability.playerProof = false;
         invulnerability.maxHitPtsLoss = 1.0f;
         set_invulnerability(invulnerability);
-        return 0;
     }
 
-    public override int stop_tradelane()
+    public override void stop_tradelane()
     {
         cship().stop_tradelane();
         CShip? ship = cship();
@@ -684,20 +653,19 @@ public partial class Ship
         uint entranceRing = ship.get_tradelane_entrance_ring();
         uint id = get_id();
         starSystem.stop_tradelane(id, entranceRing, exitRing);
-        return 0;
     }
 
-    public override int go_tradelane(IObjInspect? entrance, IObjInspect? exit, bool instant, float position)
+    public override int go_tradelane(IObjInspect? entrance, IObjInspect? exit, bool instant)
     {
-        if (cship().go_tradelane(entrance, exit, this, instant, position) != 0)
+        if (cship().go_tradelane(entrance, exit, this, instant) != 0)
         {
             return -5;
         }
-        starSystem.go_tradelane(get_id(), entrance.get_id(), exit != null ? exit.get_id() : 0, instant, position);
+        starSystem.go_tradelane(get_id(), entrance.get_id(), exit != null ? exit.get_id() : 0, instant);
         return 0;
     }
 
-    public override FORMATION_RTYPE set_formation_offset(in Vector offset)
+    public override void set_formation_offset(in Vector offset)
     {
         cship().formationOffset = offset;
 
@@ -709,10 +677,9 @@ public partial class Ship
             Vector sent = offset;
             pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(client, leader != null ? leader.get_id() : 0, ref sent);
         }
-        return (FORMATION_RTYPE)0;
     }
 
-    public override FORMATION_RTYPE set_formation_leader(IObjRW? leader)
+    public override void set_formation_leader(IObjRW? leader)
     {
         cship().formationLeader.CopyFrom(leader);
 
@@ -723,17 +690,16 @@ public partial class Ship
             get_formation_offset(ref offset);
             pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(client, leader != null ? leader.get_id() : 0, ref offset);
         }
-        return (FORMATION_RTYPE)0;
     }
 
-    public override FORMATION_RTYPE add_formation_follower(IObjRW? follower)
+    public override void add_formation_follower(IObjRW? follower)
     {
-        return cship().add_formation_follower(follower);
+        cship().add_formation_follower(follower);
     }
 
-    public override FORMATION_RTYPE remove_formation_follower(IObjRW? follower)
+    public override void remove_formation_follower(IObjRW? follower)
     {
-        return cship().remove_formation_follower(follower);
+        cship().remove_formation_follower(follower);
     }
 
     public override int get_formation_follower_count()
@@ -741,32 +707,24 @@ public partial class Ship
         return cship().get_formation_follower_count();
     }
 
-    public override FORMATION_RTYPE set_follow_offset(in Vector offset)
+    public override void set_follow_offset(in Vector offset)
     {
         cship().set_follow_offset(offset);
-        return (FORMATION_RTYPE)0;
     }
 
-    public override FORMATION_RTYPE set_follow_leader(IObjRW? leader)
+    public override void set_follow_leader(IObjRW? leader)
     {
         cship().set_follow_leader(leader);
-        return (FORMATION_RTYPE)0;
     }
 
-    public override FORMATION_RTYPE add_follow_follower(IObjRW? follower)
+    public override void add_follow_follower(IObjRW? follower)
     {
-        return cship().add_follow_follower(follower);
+        cship().add_follow_follower(follower);
     }
 
-    public override FORMATION_RTYPE remove_follow_follower(IObjRW? follower)
+    public override void remove_follow_follower(IObjRW? follower)
     {
-        return cship().remove_follow_follower(follower);
-    }
-
-    public override int get_data(ref object? ship_data)
-    {
-        ship_data = data;
-        return 0;
+        cship().remove_follow_follower(follower);
     }
 }
 

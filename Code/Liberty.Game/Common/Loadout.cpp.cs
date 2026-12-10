@@ -19,11 +19,11 @@ public static partial class Loadout
         return CreateID(nickname);
     }
 
-    public static int Load(string? file, bool arg1)
+    public static int Load(string? file)
     {
         int count = Loadouts.size();
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (ini.open(file, false))
         {
             while (ini.read_header())
@@ -88,7 +88,7 @@ public static partial class Loadout
         Loadouts.clear();
     }
 
-    public static bool ReadEquipLine(INI_Reader ini, EquipDesc item)
+    public static void ReadEquipLine(INI_Reader ini, EquipDesc item)
     {
         item.set_equipped(true);
         item.set_count(1);
@@ -107,10 +107,9 @@ public static partial class Loadout
         {
             item.set_status(ini.get_value_float(2));
         }
-        return true;
     }
 
-    public static bool ReadCargoLine(INI_Reader ini, EquipDesc item)
+    public static void ReadCargoLine(INI_Reader ini, EquipDesc item)
     {
         item.set_equipped(false);
         item.set_arch_id(ReadArchetype(ini));
@@ -124,7 +123,7 @@ public static partial class Loadout
         {
             if (CRuntime.atof(ini.get_value_string(2)) != 0.0)
             {
-                return true;
+                return;
             }
             item.set_hardpoint(new CacheString(ini.get_value_string(2)));
         }
@@ -141,7 +140,6 @@ public static partial class Loadout
         {
             item.set_temporary(ini.get_value_bool(4));
         }
-        return true;
     }
 }
 

@@ -38,10 +38,6 @@ public partial class RoomLightInfo
         dir = new Vector(0.0f, 0.0f, -1.0f);
         lightGroup = 0;
     }
-
-    public void destroy()
-    {
-    }
 }
 
 public partial class RoomPropInfo
@@ -133,7 +129,6 @@ public partial class CharPlaceInfo
         csys.set_identity();
         occupancy = unchecked((uint)-1);
         posture = -1;
-        type = 0;
     }
 
     public void destroy()
@@ -203,12 +198,10 @@ public partial class RoomButtonInfo
         roomSwitch = null;
         virtualRoom = null;
         setVirtualRoom = null;
-        stateSend = 0;
         stateRead = 0;
         for (int i = 0; i < stateTransitions.Length; i++)
         {
-            ref string? transition = ref stateTransitions[i];
-            transition = null;
+            stateTransitions[i] = null;
         }
     }
 
@@ -280,7 +273,7 @@ public partial class FlashLightSetInfo
         lightCount++;
     }
 
-    public void fixup(int arg0, HardpointSummary? summary, RoomData? room)
+    public void fixup(HardpointSummary? summary, RoomData? room)
     {
         unfixup();
         for (int i = 0; i < pointCount; i++)
@@ -391,24 +384,16 @@ public partial class RoomData
         numScripts = 0;
         goodscartScript = null;
         goodscartID = 0;
-        hasCutoffShadowZ = false;
-        cutoffShadowZ = 0.0f;
-        extraShadowHeightOffset = 0.0f;
         music.clear();
         musicLooped = true;
         ambientSound.clear();
         ambientColor = new Vector(1.0f, 1.0f, 1.0f);
-        shadowSourcePosition = new Vector(0.0f, 0.0f, 0.0f);
-        shadowSourceDirection = new Vector(0.0f, 1.0f, 0.0f);
-        shadowSourceColor = new Vector(0.0f, 0.0f, 0.0f);
         glareSourcePosition = new Vector(0.0f, 0.0f, 0.0f);
         glareSourceDirection = new Vector(0.0f, 1.0f, 0.0f);
         ambientSoundLooped = true;
         hasShadowSource = false;
-        shadowSourceDirectional = true;
         hasGlareSource = false;
         glareSourceDirectional = true;
-        glareSourceColor = new Vector(0.0f, 0.0f, 0.0f);
         cameraName = null;
         camera.clear();
         cameras.clear();
@@ -465,10 +450,6 @@ public partial class RoomData
         loaded = true;
     }
 
-    public void unload()
-    {
-    }
-
     public void fixup(int instance)
     {
         setup_Camera();
@@ -478,7 +459,7 @@ public partial class RoomData
         {
             summary.analyze_instance(instance);
         }
-        fixup_FlashLight_list(instance, summary);
+        fixup_FlashLight_list(summary);
         summary.destroy();
         summary.Delete();
     }
@@ -530,44 +511,29 @@ public partial class RoomData
                         string? priorityName = ThornGetUserString(engine, i, "priority");
                         if (priorityName != null)
                         {
-                            RtcSlider.validate_setting(priorityName, script);
                             priority = CreateID(priorityName);
                         }
                         bool runningLights = ThornGetUserString(engine, i, "running_lights") != null;
                         add_set_script_Prop(entity.TemplateName, name, category, csys, (entity.Flags & 2) != 0,
                             (entity.Flags & 4) != 0, fog, hardpoint || category == 0, entity.LightGroup, entity.SortGroup,
-                            ThornGetRenderType(entity, script), loadout, priority, runningLights);
+                            ThornGetRenderType(entity), loadout, priority, runningLights);
                     }
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Camera:
                     {
                         global::Liberty.Engine.Thorn.ThornCameraProperties properties = ((global::Liberty.Engine.Thorn.ThornCameraEntity)entity).Props;
-                        add_set_script_Camera((uint)i, csys, name, in properties);
-                        add_set_script_Setpoint((uint)i, csys, name, entity);
+                        add_set_script_Camera(csys, name, in properties);
+                        add_set_script_Setpoint(csys, name);
                     }
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Light:
                     {
                         global::Liberty.Engine.Thorn.ThornLightProperties properties = ((global::Liberty.Engine.Thorn.ThornLightEntity)entity).Props;
-                        global::Liberty.Engine.Thorn.D3DColorValue diffuse = properties.D3DLight.Diffuse;
                         if (CRuntime.StrICmp(entity.Label, "LtShadowSource") == 0)
                         {
                             hasShadowSource = true;
-                            if (properties.D3DLight.Type == global::Liberty.Engine.Thorn.D3DLightType.Directional)
-                            {
-                                Vector direction = csys.orient * properties.Direction;
-                                direction.Normalize();
-                                shadowSourceDirectional = true;
-                                shadowSourceDirection = direction;
-                            }
-                            else
-                            {
-                                shadowSourceDirectional = false;
-                                shadowSourcePosition = csys.pos;
-                            }
-                            shadowSourceColor = new Vector(diffuse.R, diffuse.G, diffuse.B);
                         }
                         else if (CRuntime.StrICmp(entity.Label, "LtGlareSource") == 0)
                         {
@@ -588,17 +554,16 @@ public partial class RoomData
                                 glareSourceDirectional = false;
                                 glareSourcePosition = csys.pos;
                             }
-                            glareSourceColor = new Vector(diffuse.R, diffuse.G, diffuse.B);
                         }
                         else if (properties.On != 0)
                         {
-                            add_set_script_light((uint)i, csys, in properties, entity.LightGroup);
+                            add_set_script_light(csys, in properties, entity.LightGroup);
                         }
                     }
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Marker:
-                    add_set_script_Setpoint((uint)i, csys, name, entity);
+                    add_set_script_Setpoint(csys, name);
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Scene:
@@ -626,7 +591,6 @@ public partial class RoomData
                 place.csys.CopyFrom(setpoint.csys);
                 place.occupancy = (uint)setpoint.properties.occupancy;
                 place.posture = setpoint.properties.posture;
-                place.type = (byte)(setpoint.properties.special ? 1 : 0);
             }
         }
     }
@@ -677,7 +641,6 @@ public partial class RoomData
         uint priority = 0;
         if (priorityName != null)
         {
-            RtcSlider.validate_setting(priorityName, ini.get_file_name());
             priority = CreateID(priorityName);
         }
 
@@ -731,7 +694,6 @@ public partial class RoomData
                 if (!ini.is_value_empty(1))
                 {
                     string? priorityName = ini.get_value_string(1);
-                    RtcSlider.validate_setting(priorityName, ini.get_file_name());
                     goodscartID = CreateID(priorityName);
                 }
             }
@@ -747,15 +709,6 @@ public partial class RoomData
             {
                 COMMON_WARNING("Common/RoomData.cpp", 782, "goodscart_script_freighter is obsolete in %s, use goodscart_script\n", ini.get_file_name());
             }
-            else if (ini.is_value("cutoff_shadow_z"))
-            {
-                hasCutoffShadowZ = true;
-                cutoffShadowZ = ini.get_value_float(0);
-            }
-            else if (ini.is_value("extra_shadow_height_offset"))
-            {
-                extraShadowHeightOffset = ini.get_value_float(0);
-            }
             else if (ini.is_value("news_material"))
             {
                 COMMON_ERROR("Common/RoomData.cpp", 795, "news_material is obsolete in %s\n", ini.get_file_name());
@@ -767,10 +720,6 @@ public partial class RoomData
             else if (ini.is_value("scene"))
             {
                 read_ambient_script(ini);
-            }
-            else
-            {
-                warn(ini, false);
             }
         }
     }
@@ -789,14 +738,10 @@ public partial class RoomData
                 ambientSound.CopyFrom(ini.get_value_string(0));
                 ambientSoundLooped = ini.is_value_empty(1) || CRuntime.StrICmp(ini.get_value_string(1), "oneshot") != 0;
             }
-            else
-            {
-                warn(ini, false);
-            }
         }
     }
 
-    private void add_set_script_light(uint arg0, Csys csys, in global::Liberty.Engine.Thorn.ThornLightProperties properties, byte lightGroup)
+    private void add_set_script_light(Csys csys, in global::Liberty.Engine.Thorn.ThornLightProperties properties, byte lightGroup)
     {
         RoomLightInfo? light = lights.add();
         light.csys.CopyFrom(csys);
@@ -824,7 +769,7 @@ public partial class RoomData
         prop.runningLights = runningLights;
     }
 
-    private void add_set_script_Camera(uint arg0, Csys csys, string? name, in global::Liberty.Engine.Thorn.ThornCameraProperties properties)
+    private void add_set_script_Camera(Csys csys, string? name, in global::Liberty.Engine.Thorn.ThornCameraProperties properties)
     {
         RoomCameraInfo? info = cameras.add();
         info.name = name != null ? name : "";
@@ -834,7 +779,7 @@ public partial class RoomData
         info.zfar = properties.FarPlane;
     }
 
-    private void add_set_script_Setpoint(uint arg0, Csys csys, string? name, global::Liberty.Engine.Thorn.ThornEntity? arg3)
+    private void add_set_script_Setpoint(Csys csys, string? name)
     {
         SetpointInfo? setpoint = setpoints.add();
         malloc_strcpy(ref setpoint.name, name);
@@ -861,10 +806,6 @@ public partial class RoomData
             else if (ini.is_value("far_plane"))
             {
                 COMMON_WARNING("Common/RoomData.cpp", 903, "far_plane is obsolete in %s, use a camera name\n", ini.get_file_name());
-            }
-            else
-            {
-                warn(ini, false);
             }
         }
     }
@@ -1011,19 +952,18 @@ public partial class RoomData
         return found;
     }
 
-    private SetpointInfo? apply_setpoint(string? name, ref string? setpointName, Csys? csys, string? script)
+    private void apply_setpoint(string? name, ref string? setpointName, Csys? csys, string? script)
     {
         SetpointInfo? setpoint = find_setpoint(name, script);
         if (setpoint == null)
         {
-            return null;
+            return;
         }
         if (setpointName == null)
         {
             malloc_strcpy(ref setpointName, setpoint.name);
         }
         csys.CopyFrom(setpoint.csys);
-        return setpoint;
     }
 
     private static void make_setpoint_name_generic(string? name, ref string generic)
@@ -1063,10 +1003,6 @@ public partial class RoomData
             else if (ini.is_value("zoom_out"))
             {
                 COMMON_ERROR("Common/RoomData.cpp", 1112, "zoom_out in file %s is obsolete\n", ini.get_file_name());
-            }
-            else
-            {
-                warn(ini, false);
             }
         }
 
@@ -1109,10 +1045,6 @@ public partial class RoomData
             {
                 malloc_strcpy(ref place.launchingScript, ini.get_value_string());
             }
-            else
-            {
-                warn(ini, false);
-            }
         }
     }
 
@@ -1126,10 +1058,6 @@ public partial class RoomData
             if (ini.is_value("name"))
             {
                 apply_setpoint(ini.get_value_string(), ref place.name, place.csys, ini.get_file_name());
-            }
-            else
-            {
-                warn(ini, false);
             }
         }
     }
@@ -1148,7 +1076,7 @@ public partial class RoomData
                 string? behavior = null;
                 malloc_strcpy(ref behavior, ini.get_value_string());
                 hotspot.behavior = (int)select_option_from_string(ref behavior, HotspotBehaviors,
-                    HotspotBehaviors.Length, ini.get_file_name());
+                    HotspotBehaviors.Length);
                 malloc_strfree(ref behavior);
             }
             else if (ini.is_value("zoom_in"))
@@ -1171,10 +1099,6 @@ public partial class RoomData
             {
                 malloc_strcpy(ref hotspot.setVirtualRoom, ini.get_value_string());
             }
-            else if (ini.is_value("state_send"))
-            {
-                hotspot.stateSend |= (uint)FloatToInt(ini.get_value_float(0));
-            }
             else if (ini.is_value("state_read"))
             {
                 hotspot.stateRead |= (uint)FloatToInt(ini.get_value_float(0));
@@ -1190,10 +1114,6 @@ public partial class RoomData
                         break;
                     }
                 }
-            }
-            else
-            {
-                warn(ini, false);
             }
         }
     }
@@ -1241,10 +1161,6 @@ public partial class RoomData
             {
                 malloc_strcpy(ref set.setpoints[set.pointCount], ini.get_value_string());
                 set.pointCount++;
-            }
-            else
-            {
-                warn(ini, false);
             }
         }
     }
@@ -1297,10 +1213,6 @@ public partial class RoomData
             {
                 set.lineLights = FloatToInt(ini.get_value_float(0));
             }
-            else
-            {
-                warn(ini, false);
-            }
         }
 
         if (set.pointCount < 2 || set.lineLights < 2)
@@ -1315,11 +1227,11 @@ public partial class RoomData
         }
     }
 
-    private void fixup_FlashLight_list(int instance, HardpointSummary? summary)
+    private void fixup_FlashLight_list(HardpointSummary? summary)
     {
         for (int i = 0; i < flashlightSets.count(); i++)
         {
-            flashlightSets[i].fixup(instance, summary, this);
+            flashlightSets[i].fixup(summary, this);
         }
     }
 
@@ -1331,16 +1243,12 @@ public partial class RoomData
         }
     }
 
-    private void warn(INI_Reader? arg0, bool arg1)
-    {
-    }
-
     private void read_from_ini(string? file)
     {
         string path = "";
         GetFileSysPath(ref path, file, DALib.Data);
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(path, false))
         {
             return;
@@ -1431,29 +1339,6 @@ public partial class RoomData
             else if (ini.is_header("Lighting"))
             {
                 COMMON_WARNING("Common/RoomData.cpp", 1486, "%s", "[Lighting] is obsolete");
-            }
-        }
-        ini.close();
-    }
-
-    public void enumerate_CharacterPlacement_ini(global::System.Action<int, INI_Reader?, object?>? callback, object? data)
-    {
-        string path = "";
-        GetFileSysPath(ref path, iniFile, DALib.Data);
-
-        using INI_Reader ini = new INI_Reader();
-        if (!ini.open(path, false))
-        {
-            return;
-        }
-
-        int index = 0;
-        while (ini.read_header())
-        {
-            if (ini.is_header("CharacterPlacement"))
-            {
-                callback(index, ini, data);
-                index++;
             }
         }
         ini.close();

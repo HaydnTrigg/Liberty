@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CStrafeEngine_cpp;
 
 public partial class CStrafeEngine
 {
@@ -10,9 +9,9 @@ public partial class CStrafeEngine
         strafe = (StrafeDir)0;
     }
 
-    public virtual bool EnableController()
+    public virtual void EnableController()
     {
-        return ((CPhysControllerEquip)this).ControlObject(owner);
+        ((CPhysControllerEquip)this).ControlObject(owner);
     }
 
     public void SetStrafe(StrafeDir direction)
@@ -67,6 +66,3 @@ public partial class CStrafeEngine
     }
 }
 
-internal static partial class CStrafeEngine_cpp
-{
-}

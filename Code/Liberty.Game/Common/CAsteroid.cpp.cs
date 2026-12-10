@@ -1,26 +1,18 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CAsteroid_cpp;
 
 public partial class CAsteroid
 {
     public CAsteroid() : base(CObject.Class.CASTEROID_OBJECT)
     {
         asteroidID = 0;
-        cubeID = 0;
         asteroidSystem = 0;
-        ownerField = null;
     }
 
     protected override void Destruct()
     {
         PhySys.SetCollisionState(this, false);
         base.Destruct();
-    }
-
-    public Archetype.Asteroid? asteroidarch()
-    {
-        return (Archetype.Asteroid?)archetype;
     }
 
     public override Vector get_velocity()
@@ -37,13 +29,11 @@ public partial class CAsteroid
     {
         base.init(parms);
         asteroidID = parms.asteroidID;
-        cubeID = parms.cubeID;
         mine = parms.mine;
         instantKill = parms.instantKill;
-        ownerField = parms.ownerField;
     }
 
-    public override void init_physics(in Vector arg0, in Vector arg1)
+    public override void init_physics(in Vector velocity, in Vector angular_velocity)
     {
         PhySys.CreateParms parms = new();
         parms.collisionGroup = "Asteroid";
@@ -68,11 +58,6 @@ public partial class CDynamicAsteroid
         base.Destruct();
     }
 
-    public Archetype.DynamicAsteroid? dynamicAsteroidArch()
-    {
-        return (Archetype.DynamicAsteroid?)archetype;
-    }
-
     public override int update(float delta, uint flags)
     {
         return base.update(delta, flags);
@@ -80,10 +65,10 @@ public partial class CDynamicAsteroid
 
     public void init(CDynamicAsteroid.CreateParms parms)
     {
-        init_physics(parms.velocity, parms.angularVelocity, parms.system);
+        init_physics(parms.system);
     }
 
-    protected virtual void init_physics(in Vector arg0, in Vector arg1, uint system)
+    protected virtual void init_physics(uint system)
     {
         PhySys.CreateParms parms = new();
         parms.collisionGroup = "DynAst";
@@ -96,6 +81,3 @@ public partial class CDynamicAsteroid
     }
 }
 
-internal static partial class CAsteroid_cpp
-{
-}

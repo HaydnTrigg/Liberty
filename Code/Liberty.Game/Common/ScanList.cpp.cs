@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.ScanList_cpp;
 
 public partial class ScanList
 {
@@ -15,34 +14,9 @@ public partial class ScanList
         room = 256;
     }
 
-    public bool add(IObjRW? obj)
-    {
-        if (count < room)
-        {
-            list[count++].CopyFrom(obj);
-            return true;
-        }
-        return false;
-    }
-
-    public void remove(IObjRW? obj)
-    {
-        int kept = 0;
-        for (int i = 0; i < count; i++)
-        {
-            IObjRW? listed = list[i].get();
-            if (listed != obj)
-            {
-                list[kept++].CopyFrom(listed);
-            }
-        }
-        count = kept;
-    }
-
-    public int add_in_range(in Vector position, float range, IObjDB? objects, uint types, ScanList.Filter? filter)
+    public void add_in_range(in Vector position, float range, IObjDB? objects, uint types, ScanList.Filter? filter)
     {
         float range_squared = range * range;
-        int added = 0;
 
         ISpatialPartition? spatial;
         if ((types & OBJ_SOLARS) != 0 && (spatial = objects!.get_spatial(OBJ_SOLARS)) != null)
@@ -56,7 +30,6 @@ public partial class ScanList
                     if (filter!.add_obj(obj))
                     {
                         list[count++].CopyFrom(obj);
-                        added++;
                     }
                 }
             }
@@ -78,14 +51,9 @@ public partial class ScanList
                 if (filter!.add_obj(obj))
                 {
                     list[count++].CopyFrom(obj);
-                    added++;
                 }
             }
         }
-        return added;
     }
 }
 
-internal static partial class ScanList_cpp
-{
-}

@@ -5,28 +5,13 @@ using static Liberty.Client.MaterialBatcher_cpp;
 public partial class BatcherEventHandler : global::Liberty.Rendering.Materials.IMaterialBatcherCallback
 {
 
-    public virtual void BeginBin(uint bin)
-    {
-        return;
-    }
-
-    public virtual void EndBin(uint bin)
-    {
-        return;
-    }
-
-    public virtual void BeginPrimitive(global::Liberty.Rendering.Materials.IMaterial material, object? @object, object? room)
+    public virtual void BeginPrimitive(object? clientObject, object? clientRoom)
     {
         ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 0u);
-        if (@object != null)
+        if (clientObject != null)
         {
-            ((RoomObject)room!).light_object((SupportObject)@object);
+            ((RoomObject)clientRoom!).light_object((SupportObject)clientObject);
         }
-        return;
-    }
-
-    public virtual void EndPrimitive(global::Liberty.Rendering.Materials.IMaterial material, object? value0, object? value1)
-    {
         return;
     }
 }
@@ -56,8 +41,8 @@ public static partial class Globals
     {
         if (ClientDALib.MaterialBatcher != null)
         {
-            ClientDALib.MaterialBatcher.ClientValue0 = @object;
-            ClientDALib.MaterialBatcher.ClientValue1 = room;
+            ClientDALib.MaterialBatcher.ClientObject = @object;
+            ClientDALib.MaterialBatcher.ClientRoom = room;
         }
     }
 
@@ -65,8 +50,8 @@ public static partial class Globals
     {
         if (ClientDALib.MaterialBatcher != null)
         {
-            ClientDALib.MaterialBatcher.ClientValue0 = null;
-            ClientDALib.MaterialBatcher.ClientValue1 = null;
+            ClientDALib.MaterialBatcher.ClientObject = null;
+            ClientDALib.MaterialBatcher.ClientRoom = null;
         }
     }
 }

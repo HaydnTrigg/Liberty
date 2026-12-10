@@ -5,8 +5,6 @@ namespace Liberty.Physics;
 
 internal static class ivp_core_cxx
 {
-	internal const float IVP_SAFETY_FACTOR_HULL = 1.1f;
-
 	internal const float IVP_MINIMAL_TRANS_SPEED_PER_PSI_SHORT = 0.01f;
 	internal const float IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT = 0.005f;
 	internal const float IVP_MINIMAL_TRANS_SPEED_PER_PSI_LONG = 0.1f;
@@ -14,7 +12,7 @@ internal static class ivp_core_cxx
 
 	internal const float IVP_HAS_MOVED_LONG_TIME = 4.0f;
 
-	internal const float MAX_PLAUSIBLE_LEN = 100000.0f;
+	internal const float IVP_FREEZE_CHECK_DTIME = 0.3f;
 }
 
 public unsafe partial class IVP_Core
@@ -82,16 +80,7 @@ public unsafe partial class IVP_Core
 		{
 			max_of_coords = worst_direction.k[2];
 		}
-		IVP_DOUBLE dv;
-
-		if (pinned == IVP_FALSE)
-		{
-			dv = this.get_inv_mass() + max_of_coords;
-		}
-		else
-		{
-			dv = 1.0f + max_of_coords;
-		}
+		IVP_DOUBLE dv = this.get_inv_mass() + max_of_coords;
 
 		IVP_DOUBLE ret = 1.0f / dv;
 		return ret;
@@ -241,20 +230,13 @@ public unsafe partial class IVP_Core
 
 	public IVP_DOUBLE calc_correct_virt_mass(in IVP_U_Float_Point core_point, in IVP_U_Float_Point direction_core, in IVP_U_Float_Point direction_world)
 	{
-		if (pinned == IVP_FALSE)
-		{
-			IVP_U_Float_Point ret_center_speed = default, ret_rot_speed = default;
-			this.test_push_core(in core_point, in direction_core, in direction_world, ref ret_center_speed, ref ret_rot_speed);
+		IVP_U_Float_Point ret_center_speed = default, ret_rot_speed = default;
+		this.test_push_core(in core_point, in direction_core, in direction_world, ref ret_center_speed, ref ret_rot_speed);
 
-			IVP_U_Float_Point ret_world_speed = default;
-			this.get_surface_speed_on_test(in core_point, in ret_center_speed, in ret_rot_speed, ref ret_world_speed);
-			IVP_DOUBLE speed_after_test_push = ret_world_speed.real_length();
-			return 1.0f / speed_after_test_push;
-		}
-		else
-		{
-			return 1.0f;
-		}
+		IVP_U_Float_Point ret_world_speed = default;
+		this.get_surface_speed_on_test(in core_point, in ret_center_speed, in ret_rot_speed, ref ret_world_speed);
+		IVP_DOUBLE speed_after_test_push = ret_world_speed.real_length();
+		return 1.0f / speed_after_test_push;
 	}
 
 	public IVP_DOUBLE get_energy_on_test(in IVP_U_Float_Point speed_vec, in IVP_U_Float_Point rot_speed_vec)
@@ -360,11 +342,6 @@ public unsafe partial class IVP_Core
 	{
 		rot_inertia.set(in r);
 		this.calc_calc();
-	}
-
-	public void get_surface_speed(in IVP_U_Float_Point point_core, ref IVP_U_Float_Point speed_world_out)
-	{
-		this.get_surface_speed_on_test(in point_core, in this.speed, in this.rot_speed, ref speed_world_out);
 	}
 
 	public void async_push_core(in IVP_U_Float_Point point_cs,
@@ -510,13 +487,13 @@ public unsafe partial class IVP_Core
 
 	public void synchronize_with_rot_z()
 	{
-		tmp_null.old_sync_info = new IVP_Old_Sync_Rot_Z();
-		tmp_null.old_sync_info.was_pushed_during_i_s = IVP_FALSE;
+		old_sync_info = new IVP_Old_Sync_Rot_Z();
+		old_sync_info.was_pushed_during_i_s = IVP_FALSE;
 
 		IVP_Time current_time = environment.get_current_time();
 
-		tmp_null.old_sync_info.old_sync_rot_speed.set(in rot_speed);
-		tmp_null.old_sync_info.old_sync_q_world_f_core_next_psi = q_world_f_core_next_psi;
+		old_sync_info.old_sync_rot_speed.set(in rot_speed);
+		old_sync_info.old_sync_q_world_f_core_next_psi = q_world_f_core_next_psi;
 
 		IVP_U_Quat q_core_f_core = default; q_core_f_core.set_invert_mult(in q_world_f_core_last_psi, in q_world_f_core_next_psi);
 		inline_calc_at_quaternion(current_time, ref q_world_f_core_next_psi);
@@ -534,9 +511,9 @@ public unsafe partial class IVP_Core
 
 	public void undo_synchronize_rot_z()
 	{
-		rot_speed.set(in tmp_null.old_sync_info.old_sync_rot_speed);
-		q_world_f_core_next_psi = tmp_null.old_sync_info.old_sync_q_world_f_core_next_psi;
-		tmp_null.old_sync_info = null;
+		rot_speed.set(in old_sync_info.old_sync_rot_speed);
+		q_world_f_core_next_psi = old_sync_info.old_sync_q_world_f_core_next_psi;
+		old_sync_info = null;
 	}
 
 	public void calc_calc()
@@ -581,11 +558,9 @@ public unsafe partial class IVP_Core
 		physical_unmoveable = 0;
 		is_in_wakeup_vec = 0;
 		rot_inertias_are_equal = 0;
-		pinned = 0;
 		upper_limit_radius = 0.0f;
 		max_surface_deviation = 0.0f;
 		environment = null;
-		car_wheel = null;
 		rot_inertia = default;
 		rot_speed_damp_factor = default;
 		inv_rot_inertia = default;
@@ -614,13 +589,12 @@ public unsafe partial class IVP_Core
 		max_surface_rot_speed = 0.0f;
 		ivp_serial = 0;
 		controllers_of_core = new IVP_U_Vector<IVP_Controller>();
-		merged_core_which_replace_this_core = null;
 		sim_unit_of_core = null;
 		time_of_calm_reference = default;
 		q_world_f_core_calm_reference = default;
 		position_world_f_core_calm_reference = default;
-		tmp = default;
-		tmp_null = default;
+		union_find_father = null;
+		old_sync_info = null;
 		mindist_event_already_done = 0;
 
 		objects.reset();
@@ -635,7 +609,7 @@ public unsafe partial class IVP_Core
 		movement_state = IVP_MT_NOT_SIM;
 	}
 
-	public IVP_Core(IVP_Real_Object io, in IVP_U_Quat q_world_f_object_init, in IVP_U_Point position, IVP_BOOL physical_unmoveable_, IVP_BOOL enable_piling_optimization)
+	public IVP_Core(IVP_Real_Object io, in IVP_U_Quat q_world_f_object_init, in IVP_U_Point position, IVP_BOOL physical_unmoveable_)
 	{
 		init(io);
 		physical_unmoveable = physical_unmoveable_;
@@ -652,7 +626,6 @@ public unsafe partial class IVP_Core
 		m_world_f_core_last_psi.vv.set(in position);
 
 		set_radius(1000.0f, 1000.0f);
-		this.set_fast_piling_allowed(enable_piling_optimization);
 	}
 
 	public void Delete() => Destruct();
@@ -663,10 +636,10 @@ public unsafe partial class IVP_Core
 
 		if (this.physical_unmoveable == IVP_TRUE)
 		{
-			if (this.core_friction_info.for_unmoveables.l_friction_info_hash != null)
+			if (this.core_friction_info.l_friction_info_hash != null)
 			{
-				this.core_friction_info.for_unmoveables.l_friction_info_hash.Delete();
-				this.core_friction_info.for_unmoveables.l_friction_info_hash = null;
+				this.core_friction_info.l_friction_info_hash.Delete();
+				this.core_friction_info.l_friction_info_hash = null;
 			}
 		}
 		else
@@ -696,7 +669,7 @@ public unsafe partial class IVP_Core
 			IVP_DOUBLE qrot_sum = q_world_f_core_next_psi.inline_estimate_q_diff_to(in q_world_f_core_calm_reference[0]);
 			if (qrot_sum * upper_limit_radius * upper_limit_radius > ivp_core_cxx.IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT * ivp_core_cxx.IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT) break;
 
-			if (psi_time - time_of_calm_reference[0] > environment.get_freeze_manager().freeze_check_dtime)
+			if (psi_time - time_of_calm_reference[0] > ivp_core_cxx.IVP_FREEZE_CHECK_DTIME)
 			{
 				return IVP_MT_CALM;
 			}
@@ -751,7 +724,7 @@ public unsafe partial class IVP_Core
 	{
 		if (this.physical_unmoveable == IVP_TRUE)
 		{
-			IVP_Friction_Hash my_hash = this.core_friction_info.for_unmoveables.l_friction_info_hash;
+			IVP_Friction_Hash my_hash = this.core_friction_info.l_friction_info_hash;
 			if (my_hash != null)
 			{
 				IVP_Friction_Info_For_Core fr_info;
@@ -765,7 +738,7 @@ public unsafe partial class IVP_Core
 		}
 		else
 		{
-			IVP_Friction_Info_For_Core my_info = this.core_friction_info.for_moveables.moveable_core_friction_info;
+			IVP_Friction_Info_For_Core my_info = this.core_friction_info.moveable_core_friction_info;
 			if (my_info != null)
 			{
 				if (my_info.l_friction_system == my_fr_system)
@@ -779,35 +752,34 @@ public unsafe partial class IVP_Core
 
 	public IVP_Friction_Info_For_Core moveable_core_has_friction_info()
 	{
-		return this.core_friction_info.for_moveables.moveable_core_friction_info;
+		return this.core_friction_info.moveable_core_friction_info;
 	}
 
 	public void add_friction_info(IVP_Friction_Info_For_Core my_fr_info)
 	{
 		if (this.physical_unmoveable == IVP_TRUE)
 		{
-			if (this.core_friction_info.for_unmoveables.l_friction_info_hash == null)
+			if (this.core_friction_info.l_friction_info_hash == null)
 			{
-				this.core_friction_info.for_unmoveables.l_friction_info_hash = new IVP_Friction_Hash(2);
+				this.core_friction_info.l_friction_info_hash = new IVP_Friction_Hash(2);
 			}
-			this.core_friction_info.for_unmoveables.l_friction_info_hash.add_friction_info(my_fr_info);
+			this.core_friction_info.l_friction_info_hash.add_friction_info(my_fr_info);
 		}
 		else
 		{
-			this.core_friction_info.for_moveables.moveable_core_friction_info = my_fr_info;
+			this.core_friction_info.moveable_core_friction_info = my_fr_info;
 		}
 	}
 
 	public void unlink_friction_info(IVP_Friction_Info_For_Core my_fr_info)
 	{
-		IVP_Friction_Info_For_Core my_info;
 		if (this.physical_unmoveable == IVP_TRUE)
 		{
-			my_info = this.core_friction_info.for_unmoveables.l_friction_info_hash.remove_friction_info(my_fr_info);
+			this.core_friction_info.l_friction_info_hash.remove_friction_info(my_fr_info);
 		}
 		else
 		{
-			this.core_friction_info.for_moveables.moveable_core_friction_info = null;
+			this.core_friction_info.moveable_core_friction_info = null;
 		}
 	}
 

@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CommReferrable_cpp;
 
 public partial interface CommReferrable
 {
@@ -31,6 +30,3 @@ public partial interface CommReferrable
     }
 }
 
-internal static partial class CommReferrable_cpp
-{
-}

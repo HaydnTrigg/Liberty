@@ -19,11 +19,11 @@ public partial class RadioMessage
 
 public partial class RadioInbox
 {
-    public bool pop(RadioMessage message)
+    public void pop(RadioMessage message)
     {
         if (count == 0)
         {
-            return false;
+            return;
         }
         message.CopyFrom(messages[0]);
         for (uint i = 1; i < count; i++)
@@ -31,7 +31,6 @@ public partial class RadioInbox
             messages[i - 1].CopyFrom(messages[i]);
         }
         count--;
-        return true;
     }
 
     public bool peek(RadioMessage message)
@@ -137,7 +136,6 @@ internal static partial class HUD_Comm_cpp
         {
             public Costume costume = new();
             public EngineCharacter? head;
-            public int refs;
         }
 
         public void clear()
@@ -194,7 +192,6 @@ internal static partial class HUD_Comm_cpp
             rect.Left = 0;
             rect.Top = 0;
             showStatic = true;
-            flyTime = 0.5f;
             winWidth = 0.2f;
             winHeight = 0.2f;
             rect.Right = 1;
@@ -247,7 +244,6 @@ internal static partial class HUD_Comm_cpp
         public float winWidth;
         public float winHeight;
         public float progress;
-        public float flyTime;
         public bool opening;
         public bool closing;
         public bool showStatic;
@@ -257,7 +253,6 @@ internal static partial class HUD_Comm_cpp
 
     public partial class CommLine
     {
-        public uint id;
         public Archetype_Client.ISound? sound;
         public bool loaded;
         public Sound.Source? instance;
@@ -298,7 +293,6 @@ internal static partial class HUD_Comm_cpp
         public Sound.Source? staticSource;
         public float silentTime;
         public bool ducking;
-        public bool streamed;
         public float volume;
         public float level;
         public bool panned;
@@ -373,7 +367,6 @@ internal static partial class HUD_Comm_cpp
         internal CommSpeaker? speaker;
         public int priority = 0;
         public bool playing = false;
-        public bool waiting = false;
     }
 
     public partial class HUD_Receiver : Win3D, HUDItem
@@ -386,7 +379,7 @@ internal static partial class HUD_Comm_cpp
         internal CommSpeaker speakerPlayer = new();
         internal CommSpeaker speakerOther = new();
         internal CommChannel player = new();
-        internal CommChannel other = new();
+        internal CommChannel otherChannel = new();
         public TextureRef backdrop = new();
         public Matrix3 rotate;
         public Vector maleOffset;
@@ -398,7 +391,6 @@ internal static partial class HUD_Comm_cpp
         public HUDItem_State HUDItem_state { get; } = new();
     }
 
-    internal static HUDFACTORY<HUD_Receiver> factory;
     internal static HUD_Receiver? receiver;
 
     internal static void LoadText(uint ids, ref string text)
@@ -489,7 +481,6 @@ internal static partial class HUD_Comm_cpp
             {
                 if (Costume_is_equal(cached.costume, costume))
                 {
-                    cached.refs++;
                     return cached.head;
                 }
             }
@@ -501,7 +492,6 @@ internal static partial class HUD_Comm_cpp
                 entry.head.Delete();
                 entry.head = null;
             }
-            entry.refs = 1;
             heads.push_back(entry);
             return entry.head;
         }
@@ -541,7 +531,6 @@ internal static partial class HUD_Comm_cpp
             }
             if (ini.is_value("fly_time"))
             {
-                flyTime = ini.get_value_float(0);
                 return true;
             }
             if (ini.is_value("static"))
@@ -625,7 +614,6 @@ internal static partial class HUD_Comm_cpp
             staticSource = null;
             silentTime = 0.0f;
             ducking = false;
-            streamed = false;
             volume = 0.0f;
             level = 0.0f;
             panned = true;
@@ -661,7 +649,6 @@ internal static partial class HUD_Comm_cpp
         internal void play_line(CommLine line)
         {
             SoundParams @params = new SoundParams();
-            @params.streamed = (byte)(streamed ? 1 : 0);
             @params.volume = volume + level;
             if (Sound_Play(line.sound, @params, ref line.instance, false))
             {
@@ -757,7 +744,6 @@ internal static partial class HUD_Comm_cpp
 
         public void play(RadioMessage message, bool playStatic, bool duck, bool pan, ref uint sender, ref uint receiver, ref uint lastLine)
         {
-            streamed = false;
             sender = 0;
             receiver = 0;
             lastLine = 0;
@@ -840,7 +826,6 @@ internal static partial class HUD_Comm_cpp
                     continue;
                 }
                 CommLine line = new CommLine();
-                line.id = id;
                 line.sound = sound;
                 line.instance = null;
                 line.loaded = false;
@@ -967,7 +952,7 @@ internal static partial class HUD_Comm_cpp
 
             window.show();
             TextControl control = (TextControl)window;
-            control.init("Normal", new Vector(-0.51f, 0.229f, -1.0f), null, 0.129f, 0.06f, 1.0f, 0, 1, 0, true);
+            control.init("Normal", new Vector(-0.51f, 0.229f, -1.0f), null, 0.129f, 0.06f, 0, 1, 0, true);
             control.get_block()!.set_wrap(true);
             control.handle_message(WIN_SET_COLOR, MsgArg.Of(colorLightBlueAlpha), 1);
 
@@ -1072,7 +1057,7 @@ internal static partial class HUD_Comm_cpp
             view.finish();
             view.layout(interfaceCamera);
             global::Liberty.Engine.Cameras.ViewPane pane = HUD_GetScreenRect(view.corners[0].Translation, view.corners[3].Translation);
-            camera!.set_pane(pane, true);
+            camera!.set_pane(pane);
             if (!view.shown)
             {
                 return;
@@ -1104,7 +1089,7 @@ internal static partial class HUD_Comm_cpp
             glDisable(GL_CULL_FACE);
             glDisable(GL_DEPTH_TEST);
             glDisable(GL_FOG);
-            glViewportCamera(interfaceCamera, "Lancer/space/HUD_Comm.cpp", 1155);
+            glViewportCamera(interfaceCamera);
             glCamera(interfaceCamera);
             EngineLight.disable_all();
             ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
@@ -1142,7 +1127,7 @@ internal static partial class HUD_Comm_cpp
             glDisable(GL_DEPTH_TEST);
             glDisable(GL_BLEND);
             glCamera(camera);
-            glViewportCamera(camera, "Lancer/space/HUD_Comm.cpp", 1194);
+            glViewportCamera(camera);
             glDisable(GL_BLEND);
             glBindTexture(texture);
             glColor3ub(0x80, 0x80, 0xC8);
@@ -1173,8 +1158,7 @@ internal static partial class HUD_Comm_cpp
             {
                 global::System.Span<int> meshIndex = stackalloc int[5];
                 head.deformable?.Deform(meshIndex, 0.0f);
-                global::Liberty.Engine.Cameras.Visibility vis;
-                vis = head.deformable != null ? head.deformable.Render(camera!, null, 0) : global::Liberty.Engine.Cameras.Visibility.Unknown;
+                head.deformable.Render(camera!, null, 0);
                 ClientDALib.MaterialBatcher!.Flush(true);
             }
             EngineLight.disable_all();
@@ -1186,7 +1170,6 @@ internal static partial class HUD_Comm_cpp
         public HUD_Receiver(INI_Reader ini)
         {
             base.setup(null, 0);
-            HUDItem_state.name = "RadioReceiver";
             light = null;
             camera.set_clip(1.4f, 50.0f);
             while (ini.read_value())
@@ -1250,8 +1233,8 @@ internal static partial class HUD_Comm_cpp
             speakerPlayer.view.winPos = new Vector(-1.068f, 0.65f, -2.392f);
             player.inbox = radioInboxPlayer;
             player.speaker = speakerPlayer;
-            other.inbox = radioInboxOther;
-            other.speaker = speakerOther;
+            otherChannel.inbox = radioInboxOther;
+            otherChannel.speaker = speakerOther;
             commDucking.reset();
             receiver = this;
 
@@ -1259,8 +1242,8 @@ internal static partial class HUD_Comm_cpp
             if (lowEndButton != null)
             {
                 ((ButtonControl)lowEndButton).init("interface\\HUD\\HUD_genericcomm.3db", null, null,
-                    null, new Vector(-0.1617f, 0.0986f, -0.362f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false,
-                    false, 0, 0, 0);
+                    null, new Vector(-0.1617f, 0.0986f, -0.362f), null, new Vector(0.0f, 0.0f, 0.0f), false, false,
+                    0, 0, 0);
                 lowEndButton.hide();
             }
         }
@@ -1310,11 +1293,11 @@ internal static partial class HUD_Comm_cpp
             base.update();
             float dt = (float)Timing_GetDelta();
             update_channel(player, dt);
-            update_channel(other, dt);
+            update_channel(otherChannel, dt);
             float level = commDucking.fade(dt);
-            if (other.speaker != null)
+            if (otherChannel.speaker != null)
             {
-                other.speaker.level = level;
+                otherChannel.speaker.level = level;
             }
             speakerPlayer.update(dt, camera);
         }
@@ -1336,9 +1319,9 @@ internal static partial class HUD_Comm_cpp
                     if (speakerPlayer.head != null && speakerPlayer.head.deformable != null)
                     {
                         speakerPlayer.draw_head(camera, light, texture);
-                        glViewportCamera(interfaceCamera, "Lancer/space/HUD_Comm.cpp", 1355);
+                        glViewportCamera(interfaceCamera);
                     }
-                    glViewportCamera(interfaceCamera, "Lancer/space/HUD_Comm.cpp", 1357);
+                    glViewportCamera(interfaceCamera);
                     view.draw();
                     glOrthoScreen();
                     glDisable(GL_CULL_FACE);
@@ -1347,7 +1330,7 @@ internal static partial class HUD_Comm_cpp
                         DrawStatic(view.rect);
                     }
                 }
-                glViewportCamera(interfaceCamera, "Lancer/space/HUD_Comm.cpp", 1364);
+                glViewportCamera(interfaceCamera);
                 glCamera(interfaceCamera);
             }
             base.draw();
@@ -1523,13 +1506,8 @@ internal static partial class HUD_Comm_cpp
             {
                 channel.inbox.pop(message);
                 play(channel, message);
-                channel.waiting = false;
             }
-            else if (priority > COMM_CONFLICT_PRIORITY_CUTOFF)
-            {
-                channel.waiting = true;
-            }
-            else
+            else if (priority <= COMM_CONFLICT_PRIORITY_CUTOFF)
             {
                 RadioMessage next = new RadioMessage();
                 channel.inbox.pop(next);

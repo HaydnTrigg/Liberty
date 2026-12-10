@@ -2,7 +2,6 @@ using Liberty.Engine.Cameras;
 using System;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Characters;
 
@@ -49,7 +48,7 @@ public abstract class DeformableMesh
         return false;
     }
 
-    internal abstract bool Render(IRenderCamera camera, DeformablePart part);
+    internal abstract void Render(IRenderCamera camera, DeformablePart part);
 
     internal void AddReference() => references++;
 
@@ -91,24 +90,12 @@ public sealed class RigidMesh : DeformableMesh
         }
     }
 
-    internal override bool Render(IRenderCamera camera, DeformablePart part)
+    internal override void Render(IRenderCamera camera, DeformablePart part)
     {
         IDeformableGraphics? graphics = Component.Graphics;
-        SkeletonInstance skeleton = part.Skeleton!;
-        Transform worldToView = camera.InverseTransform;
-
-        bool viewSpace = graphics?.ViewSpaceLights ?? true;
-
         if (Part != null && graphics != null)
         {
-            for (int i = 0; i < skeleton.NextBone; i++)
-            {
-                BoneInstance bone = skeleton.Bones[i];
-                graphics.SetWorld(i + 1, viewSpace ? worldToView * bone.Skin : bone.Skin);
-            }
-
-            graphics.DrawRigidPart(Part, camera, skeleton.Bones[0].Index);
+            graphics.DrawRigidPart();
         }
-        return true;
     }
 }

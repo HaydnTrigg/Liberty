@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.VignetteParams_cpp;
 
 public partial class SystemZoneReader
 {
@@ -28,7 +27,6 @@ public partial class SystemZone
         {
             if (ini.is_value("nickname"))
             {
-                nickname.id = CreateID(ini.get_value_string());
                 if (ini.get_value_string()!.IndexOf("Tradelane", global::System.StringComparison.Ordinal) != -1)
                 {
                     ZoneShape shape = default;
@@ -75,7 +73,6 @@ public partial class SystemZone
             }
             else if (ini.is_value("mission_eligible"))
             {
-                point.mission_eligible = ini.get_value_bool(0);
             }
             else if (ini.is_value("faction"))
             {
@@ -158,7 +155,7 @@ public partial class SystemZone
         return population.tradelane_attack;
     }
 
-    public bool get_ends(ref Vector start, ref Vector end)
+    public void get_ends(ref Vector start, ref Vector end)
     {
         Vector size = default;
         Pub.Zone.GetSize(zone, ref size);
@@ -169,7 +166,6 @@ public partial class SystemZone
 
         start = transform.RotateTranslate(new Vector(0.0f, size.Y * 0.5f, 0.0f));
         end = transform.RotateTranslate(new Vector(0.0f, size.Y * -0.5f, 0.0f));
-        return true;
     }
 
     public void set_path(SystemPatrolPath? path)
@@ -181,8 +177,4 @@ public partial class SystemZone
     {
         return path;
     }
-}
-
-internal static partial class VignetteParams_cpp
-{
 }

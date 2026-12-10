@@ -4,7 +4,7 @@ using static Liberty.Game.Common.SubObjectID_cpp;
 
 public static partial class Globals
 {
-    public static string? malloc_strcpy(ref string? target, string? text)
+    public static void malloc_strcpy(ref string? target, string? text)
     {
         if (text != null)
         {
@@ -14,7 +14,6 @@ public static partial class Globals
         {
             target = null;
         }
-        return target;
     }
 
     public static void malloc_strfree(ref string? target)
@@ -44,19 +43,6 @@ public static partial class Globals
         {
             target = null;
         }
-    }
-
-    public static bool strequal(string? a, string? b)
-    {
-        if (a == null)
-        {
-            return b == null;
-        }
-        if (b == null)
-        {
-            return false;
-        }
-        return CRuntime.StrCmp(a, b) == 0;
     }
 }
 
@@ -132,11 +118,6 @@ public static partial class SubObjectID
         public ushort CreateShieldID()
         {
             return ++lastID;
-        }
-
-        public void Reset()
-        {
-            lastID = FIRST_SHIELD_ID;
         }
     }
 }
@@ -234,7 +215,7 @@ public partial class HardpointSummary
         return info;
     }
 
-    private static void hardpoint_callback1(string? arg0, object? context)
+    private static void hardpoint_callback1(object? context)
     {
         ((HardpointSummary)context).count++;
     }
@@ -242,7 +223,7 @@ public partial class HardpointSummary
     private static void count_hardpoints_callback(int instance, object? context)
     {
         int archetype = DALib.Engine.GetInstanceArchetype(instance);
-        DALib.Hardpoint.EnumerateHardpoints(name => hardpoint_callback1(name, context), archetype);
+        DALib.Hardpoint.EnumerateHardpoints(name => hardpoint_callback1(context), archetype);
         DALib.Engine.ReleaseArchetype(archetype);
     }
 
@@ -283,7 +264,7 @@ public partial class HardpointSummary
         CompoundInstanceAnalyze(instance, fill_hardpoints_callback, this);
     }
 
-    public int analyze_instance(int instance)
+    public void analyze_instance(int instance)
     {
         destroy();
         if (instance != -1)
@@ -302,15 +283,6 @@ public partial class HardpointSummary
         fillIndex = 0;
         fillInstance = -1;
         fillArchetype = -1;
-        return count;
-    }
-
-    public void expire_instance()
-    {
-        for (int i = 0; i < count; i++)
-        {
-            instances[i] = -1;
-        }
     }
 }
 

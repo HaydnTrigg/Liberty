@@ -42,7 +42,7 @@ public partial class CliLauncher
             constEffect = EffectArch_Find(proj.constEffect.id);
             if (constEffect != null)
             {
-                constEffect.AddRef(true);
+                constEffect.AddRef();
             }
             else
             {
@@ -64,7 +64,7 @@ public partial class CliLauncher
         sparksArch = EffectArch_Find(MULTI_SPARKS);
         if (sparksArch != null)
         {
-            sparksArch.AddRef(true);
+            sparksArch.AddRef();
         }
     }
 
@@ -296,7 +296,7 @@ public partial class CliLauncher
                 if (ammo != null)
                 {
                     int count = (int)launcher.GetProjectilesPerFire();
-                    Player_RemoveItem((uint)(ammo.count > count ? 1 : 0), ammo.id, count);
+                    Player_RemoveItem(ammo.id, count);
                 }
             }
             StarSys_OnPlayerFired(owner.get_id());
@@ -352,7 +352,7 @@ public partial class CliMineDropper
     {
         if (@event == INotify.Event.EQUIP_DISCONNECTING && owner_is_living_player())
         {
-            Messaging_Say(MINE_DROPPER_DESTROYED, false);
+            Messaging_Say(MINE_DROPPER_DESTROYED);
         }
 
         base.notify(@event, data);
@@ -380,7 +380,7 @@ public partial class CliCounterMeasureDropper
             case INotify.Event.EQUIP_DISCONNECTING:
                 if (owner_is_living_player())
                 {
-                    Messaging_Say(COUNTERMEASURE_DROPPER_DESTROYED, false);
+                    Messaging_Say(COUNTERMEASURE_DROPPER_DESTROYED);
                 }
                 break;
 
@@ -400,7 +400,7 @@ public partial class CliGun
 
         if (!cliarch()!.turretSound.IsEmpty() && ClientDALib.Sound != null)
         {
-            Sound_AddRef(cliarch()!.turretSound, 1);
+            Sound_AddRef(cliarch()!.turretSound);
             turretSound = new Sound.Source3D();
             turretSound.set_loop(true);
             turretSound.attach(gun()!.GetRootIndex(), Transform.Identity);
@@ -426,15 +426,15 @@ public partial class CliGun
                 CEGun? gun = this.gun();
                 if (gun!.GunArch()!.autoTurret)
                 {
-                    Messaging_Say(TURRET_DESTROYED, false);
+                    Messaging_Say(TURRET_DESTROYED);
                 }
                 else if (gun.MunitionArch()!.is_guided())
                 {
-                    Messaging_Say(LAUNCHER_DESTROYED, false);
+                    Messaging_Say(LAUNCHER_DESTROYED);
                 }
                 else
                 {
-                    Messaging_Say(GUN_DESTROYED, false);
+                    Messaging_Say(GUN_DESTROYED);
                 }
             }
             if (turretSound != null)
@@ -537,7 +537,7 @@ public partial class CliGun
                 velocity = parms.velocity;
             }
             beam.start(velocity, player);
-            ((Archetype_Client.CliRoot)arch.cliObj!).load(true);
+            ((Archetype_Client.CliRoot)arch.cliObj!).load();
             ObjDB_Add(beam, false);
         }
     }

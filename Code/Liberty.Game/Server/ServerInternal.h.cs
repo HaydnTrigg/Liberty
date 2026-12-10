@@ -24,10 +24,9 @@ public static partial class Globals
 
     public const uint ID_MASK = 0x3FFFFFFF;
 
-    public static string? CopyTruncated(ref string dest, int size, string? source)
+    public static void CopyTruncated(ref string dest, int size, string? source)
     {
         dest = Text.Fit(source, size - 1);
-        return dest;
     }
 
     public static T? CObjectCast<T>(CObject? @object) where T : CObject
@@ -43,7 +42,6 @@ public static partial class Globals
 
     public static IClient? pClient;
     public static IChatClient? pChatClient;
-    public static ServerStats serverStats = new();
     public static string initialWorld { get; set => field = Text.Fit(value, 259); } = "";
 
     public const ushort CHAT_STYLE_UNIVERSE = 0xD681;
@@ -65,12 +63,12 @@ public static partial class Globals
 public static partial class ServerInternal_h
 {
 
-    public static int SERVER_ERROR(string file, int line, string format, params object?[] args) =>
+    public static void SERVER_ERROR(string file, int line, string format, params object?[] args) =>
         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: " + format, [file, line, .. args]);
 
-    public static int SERVER_WARNING(string file, int line, string format, params object?[] args) =>
+    public static void SERVER_WARNING(string file, int line, string format, params object?[] args) =>
         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: " + format, [file, line, .. args]);
 
-    public static int SERVER_LOG(string format, params object?[] args) =>
+    public static void SERVER_LOG(string format, params object?[] args) =>
         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "LOG: " + format, args);
 }

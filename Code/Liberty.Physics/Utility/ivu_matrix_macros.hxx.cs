@@ -46,29 +46,6 @@ public partial struct IVP_U_Matrix
 		this.vimult3(in v_shift_korr, ref m_out.vv);
 		this.inline_mimult3(in mb, ref m_out);
 	}
-
-	public readonly void get_4x4_column_major(Span<IVP_FLOAT> o)
-	{
-		o[0] = get_elem(0, 0);
-		o[1] = get_elem(1, 0);
-		o[2] = get_elem(2, 0);
-		o[3] = 0.0f;
-
-		o[4] = get_elem(0, 1);
-		o[5] = get_elem(1, 1);
-		o[6] = get_elem(2, 1);
-		o[7] = 0.0f;
-
-		o[8] = get_elem(0, 2);
-		o[9] = get_elem(1, 2);
-		o[10] = get_elem(2, 2);
-		o[11] = 0.0f;
-
-		o[12] = vv.k[0];
-		o[13] = vv.k[1];
-		o[14] = vv.k[2];
-		o[15] = 1.0f;
-	}
 }
 
 public partial struct IVP_U_Quat

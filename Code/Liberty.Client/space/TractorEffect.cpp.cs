@@ -40,12 +40,12 @@ public partial class TractorEffect
         return visible(camera);
     }
 
-    public override bool draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         CETractor tractor = owner.tractor();
         if (!tractor.IsFunctioning())
         {
-            return false;
+            return;
         }
 
         Vector source = tractor.GetSourcePos();
@@ -136,7 +136,6 @@ public partial class TractorEffect
         glDepthMask(1);
         glEnable(GL_CULL_FACE);
         glDisable(GL_BLEND);
-        return true;
     }
 }
 

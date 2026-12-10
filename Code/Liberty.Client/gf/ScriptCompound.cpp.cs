@@ -9,7 +9,6 @@ public partial class Thorn_Compound
         @object = null;
         instance = -1;
         scripts = null;
-        category = -1;
         this.origin.CopyFrom(origin);
         frame.set_identity();
         reset_motions();

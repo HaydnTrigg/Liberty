@@ -46,15 +46,11 @@ public static class MaterialFlags
 
     public const uint Translucent = 0x02;
 
-    public const uint Unknown08 = 0x08;
+    public const uint OpacityPass = 0x08;
 
     public const uint Batched = 0x10;
 
     public const uint ApplyPerPrimitive = 0x20;
-
-    public const uint Unknown40 = 0x40;
-
-    public const uint Unknown80 = 0x80;
 }
 
 public static class MaterialRenderFlags
@@ -76,7 +72,7 @@ public static class MaterialRenderFlags
     public const uint NoAlphaTest = 0x0400;
 }
 
-public readonly record struct MaterialVertexBuffer(uint Handle, uint Unknown4, uint BaseVertex);
+public readonly record struct MaterialVertexBuffer(uint Handle, uint BaseVertex);
 
 public readonly record struct MaterialIndexBuffer(uint Handle, uint BaseIndex);
 
@@ -98,5 +94,5 @@ public sealed class MaterialContext
 
     public IMaterial? Material;
 
-    public object? Extra;
+    public object? ComponentContext;
 }

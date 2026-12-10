@@ -49,15 +49,9 @@ public partial class DamageMessage : IClone<DamageMessage>
 
 public partial class DamageNotice
 {
-    public uint system;
-    public uint inflictor;
     public uint @object;
-    public uint equipType;
-    public uint groupType;
     public uint cause;
     public float damage;
-    public float relativeDamage;
-    public float relativeHealth;
 }
 
 public partial class EquipLootMessage
@@ -65,7 +59,6 @@ public partial class EquipLootMessage
     public uint system;
     public uint inflictor;
     public uint @object;
-    public uint cause;
     public EquipDesc item = new();
 }
 
@@ -88,13 +81,6 @@ public partial class ObjectDestroyedMessage
     public uint type;
     public Vector position;
     public EquipDescVector loot = new();
-
-    protected virtual void Destruct()
-    {
-        loot.Delete();
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class ShipJumpedMessage

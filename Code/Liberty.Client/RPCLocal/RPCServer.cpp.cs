@@ -73,7 +73,6 @@ public partial class IServerImpl
             serverDll = null;
         }
 
-        queue.Delete();
         queue = null;
 
         if (factory != null)
@@ -85,7 +84,7 @@ public partial class IServerImpl
         Client.CloseConnection();
     }
 
-    public override int Update()
+    public override void Update()
     {
         GiveServerRunPermission();
 
@@ -102,7 +101,6 @@ public partial class IServerImpl
         WaitForClientRunPermission();
 
         Client.DispatchMsgs();
-        return 1;
     }
 
     public override void ElapseTime(float seconds)
@@ -111,15 +109,6 @@ public partial class IServerImpl
         {
             server.ElapseTime(seconds);
         }
-    }
-
-    public override void SetActiveConnection(EFLConnection arg0)
-    {
-    }
-
-    public override bool SwapConnections(EFLConnection arg0, EFLConnection arg1)
-    {
-        return true;
     }
 
     public override void Connect(string? address, ref string password)
@@ -136,17 +125,17 @@ public partial class IServerImpl
         }
     }
 
-    public override void DisConnect(uint client, EFLConnection connection)
+    public override void DisConnect(uint client)
     {
         if (server != null)
         {
-            server.DisConnect(client, connection);
+            server.DisConnect(client);
         }
 
         Client.connected = false;
     }
 
-    public override void OnConnect(uint arg0)
+    public override void OnConnect(uint client)
     {
     }
 
@@ -161,15 +150,6 @@ public partial class IServerImpl
         {
             queue.PushToServer(packet);
         }
-        else
-        {
-            packet.Release();
-        }
-    }
-
-    public override void DumpPacketStats(string? file_name)
-    {
-        GetPacketFactory()!.DumpStats(file_name);
     }
 }
 

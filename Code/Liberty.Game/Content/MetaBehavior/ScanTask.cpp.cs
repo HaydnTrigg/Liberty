@@ -15,7 +15,6 @@ public partial class ScanTask
         good = other.good;
         cargo = other.cargo;
         elapsed = other.elapsed;
-        unknown54 = other.unknown54;
         scan_chance = other.scan_chance;
         timer = -1.0f;
         enabled = other.enabled;
@@ -34,7 +33,7 @@ public partial class ScanTask
         return Clone();
     }
 
-    public override int get_status()
+    public int get_status()
     {
         switch (state)
         {
@@ -95,8 +94,7 @@ public partial class ScanTask
         }
 
         FactionProps? props = FindFactionProps(owner.rep.get_affiliation());
-        int radar = 0;
-        if (!props.scan.cargo.empty() && Pub.SpaceObj.GetScannerRange(owner.get_id(), ref radar, ref scan_range) == 0 &&
+        if (!props.scan.cargo.empty() && Pub.SpaceObj.GetScannerRange(owner.get_id(), ref scan_range) == 0 &&
             scan_range > 500)
         {
             scan_range = 500;
@@ -203,7 +201,7 @@ public partial class ScanTask
     {
         using ComPtr<NpcTractorBeamDirective> tractor = new();
         NewDirective(NPC_DIRECTIVE_TRACTOR_BEAM, tractor, 0);
-        tractor.ptr.set_target(ship, false);
+        tractor.ptr.set_target(ship);
         directives.add(tractor.ptr);
     }
 
@@ -216,14 +214,14 @@ public partial class ScanTask
         Pub.AI.submit_forced_target(owner.get_id(), ship);
     }
 
-    public override int handle_event(int @event, object? data)
+    public int handle_event(int @event, object? data)
     {
         switch (@event)
         {
             case (int)CONTROLLER_MSG_COMM_COMPLETE:
             {
                 CommCompleteMessage comm = (CommCompleteMessage)data;
-                if (comm.arg1 == scanner && comm.arg2 == target)
+                if (comm.sender == scanner && comm.receiver == target)
                 {
                     if (state == 7)
                     {
@@ -301,7 +299,7 @@ public partial class ScanTask
                                 stop = false;
                                 continue;
                             }
-                            send_scan_event(17, 0, 0, 1);
+                            send_scan_event(17, 0);
                             state = 5;
                             stop = true;
                             break;
@@ -343,7 +341,7 @@ public partial class ScanTask
                             {
                                 if (announce)
                                 {
-                                    send_scan_event(18, 0, 0, 1);
+                                    send_scan_event(18, 0);
                                 }
                                 cancel();
                                 stop = true;
@@ -361,7 +359,6 @@ public partial class ScanTask
                                 {
                                     GcsScanEvent found = new GcsScanEvent(owner.get_system(), 19, owner.get_id());
                                     found.target = target;
-                                    found.good = good;
                                     scanner = owner.get_id();
                                     GcsManager.instance.handle(found);
                                     response = (int)Pub.AI.get_scan_response(owner.get_id(), target, good);
@@ -375,14 +372,14 @@ public partial class ScanTask
                                 }
                                 else if (response > 0 && response <= 2)
                                 {
-                                    send_scan_event(21, 0, 0, response);
+                                    send_scan_event(21, 0);
                                     state = 13;
                                 }
                                 else
                                 {
                                     if (announce)
                                     {
-                                        send_scan_event(18, 0, 0, 1);
+                                        send_scan_event(18, 0);
                                     }
                                     cancel();
                                     stop = true;
@@ -397,7 +394,6 @@ public partial class ScanTask
                                 elapsed = 0.0f;
                                 GcsScanEvent found = new GcsScanEvent(owner.get_system(), 19, owner.get_id());
                                 found.target = target;
-                                found.good = good;
                                 scanner = owner.get_id();
                                 GcsManager.instance.handle(found);
                                 state = 7;
@@ -424,7 +420,7 @@ public partial class ScanTask
                                 stop = true;
                                 break;
                             }
-                            send_scan_event(20, 0, 0, 1);
+                            send_scan_event(20, 0);
                             state = 11;
                             stop = true;
                             break;
@@ -458,7 +454,7 @@ public partial class ScanTask
                                 stop = true;
                                 break;
                             }
-                            send_scan_event(22, 0, 0, 1);
+                            send_scan_event(22, 0);
                             SetShipAttitude(owner.get_system(), owner.get_id(), target, true, true, REP_HOSTILE_MAXIMUM);
                             cancel();
                             stop = true;
@@ -541,7 +537,7 @@ public partial class ScanTask
                         int type = (int)destroyed.type;
                         if (type >= 0 && type <= 2)
                         {
-                            send_scan_event(24, destroyed.killer, 0, 1);
+                            send_scan_event(24, destroyed.killer);
                         }
                         SetShipAttitude(owner.get_system(), owner.get_id(), destroyed.killer, true, true, REP_HOSTILE_MAXIMUM);
                     }
@@ -569,7 +565,7 @@ public partial class ScanTask
 
                 if (!IsInGroup(owner, tractored.ship))
                 {
-                    send_scan_event(24, tractored.ship, 0, 1);
+                    send_scan_event(24, tractored.ship);
                     SetShipAttitude(owner.get_system(), owner.get_id(), tractored.ship, true, true, REP_HOSTILE_MAXIMUM);
                 }
                 break;

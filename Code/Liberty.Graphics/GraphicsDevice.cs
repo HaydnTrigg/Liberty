@@ -71,10 +71,6 @@ internal sealed unsafe class GraphicsDevice : IDisposable
 
     public uint Height { get; private set; }
 
-    public ID3D11RenderTargetView* ColorTarget => colorTarget.Pointer;
-
-    public ID3D11DepthStencilView* DepthTarget => depthView.Pointer;
-
     public static GraphicsDevice? Create(bool debug)
     {
         GraphicsDevice graphics = new();

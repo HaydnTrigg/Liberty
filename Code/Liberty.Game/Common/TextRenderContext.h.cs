@@ -29,15 +29,6 @@ public abstract partial class TextRenderContext
             copy.underline = underline;
             return copy;
         }
-
-        public void CopyFrom(FontDesc other)
-        {
-            name = other.name;
-            height = other.height;
-            bold = other.bold;
-            italic = other.italic;
-            underline = other.underline;
-        }
     }
 
     public partial class Image
@@ -60,15 +51,13 @@ public abstract partial class TextRenderContext
         public global::Liberty.Platform.Interop.Rect clip;
     }
 
-    public abstract int get_cell_width();
-
     public abstract int get_cell_height();
 
     public abstract void get_text_visual_size(string? text, VisualSize size, int length);
 
     public abstract void get_font_metrics(ref int ascent, ref int descent);
 
-    public abstract void get_text_fit(string? text, int width, ref int fit, ref int extents, VisualSize size, int length);
+    public abstract void get_text_fit(string? text, int width, ref int fit, int length);
 
     public abstract void execute_text(string? text, bool render, int length);
 
@@ -86,12 +75,6 @@ public abstract partial class TextRenderContext
     {
         set_pos_v(v);
         set_pos_h(h);
-    }
-
-    public void set_origin(int h, int v)
-    {
-        set_origin_v(v);
-        set_origin_h(h);
     }
 
     public StdList<TextRenderContext.State> states = new(() => new TextRenderContext.State());

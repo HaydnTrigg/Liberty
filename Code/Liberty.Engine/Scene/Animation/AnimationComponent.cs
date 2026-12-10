@@ -34,7 +34,13 @@ internal sealed class TargetMap
         return value;
     }
 
-    public bool Remove(Target key) => values.Remove(key) && keys.Remove(key);
+    public void Remove(Target key)
+    {
+        if (values.Remove(key))
+        {
+            keys.Remove(key);
+        }
+    }
 
     public bool FirstKey(out Target key)
     {
@@ -91,14 +97,20 @@ public sealed class AnimationComponent : ISceneComponent
 
     public ScriptSet CreateEmptyScriptSetArchetype() => new();
 
-    public GenResult LoadScripts(ScriptSet? set, FileSystem files, IReadOnlyList<string?> names) =>
-        set != null ? set.LoadSubset(files, names) : GenResult.Generic;
-
-    public GenResult RemoveScripts(ScriptSet? set, IReadOnlyList<string?> names) =>
-        set != null ? set.UnloadSubset(names) : GenResult.Generic;
-
-    public void ReleaseScriptSetArchetype(ScriptSet? set)
+    public void LoadScripts(ScriptSet? set, FileSystem files, IReadOnlyList<string?> names)
     {
+        if (set != null)
+        {
+            set.LoadSubset(files, names);
+        }
+    }
+
+    public void RemoveScripts(ScriptSet? set, IReadOnlyList<string?> names)
+    {
+        if (set != null)
+        {
+            set.UnloadSubset(names);
+        }
     }
 
     public float GetDuration(ScriptSet? set, string? name)
@@ -121,7 +133,7 @@ public sealed class AnimationComponent : ISceneComponent
         }
     }
 
-    public GenResult EnumerateScriptsInFile(Action<string> callback, FileSystem files) => ScriptSet.EnumerateScripts(callback, files);
+    public void EnumerateScriptsInFile(Action<string> callback, FileSystem files) => ScriptSet.EnumerateScripts(callback, files);
 
     public bool GetScriptStartHeight(ScriptSet? set, string? name, out float startHeight)
     {
@@ -280,11 +292,11 @@ public sealed class AnimationComponent : ISceneComponent
 
     public ChannelObject? FindChannel(int instance, in Target target) => FindInstance(instance)?.FindChannel(target);
 
-    public GenResult EnumerateChannels(Func<ChannelObject, bool> callback, int instance)
+    public void EnumerateChannels(Func<ChannelObject, bool> callback, int instance)
     {
         if (FindInstance(instance) is not Script script)
         {
-            return GenResult.Generic;
+            return;
         }
         foreach (ChannelObject? channel in script.Channels)
         {
@@ -293,7 +305,6 @@ public sealed class AnimationComponent : ISceneComponent
                 break;
             }
         }
-        return GenResult.Ok;
     }
 
     public GenResult ExcludeInstance(int instance)
@@ -305,13 +316,15 @@ public sealed class AnimationComponent : ISceneComponent
         return excludedInstances.Add(instance) ? GenResult.Ok : GenResult.Generic;
     }
 
-    public GenResult IsInstanceExcluded(int instance, out bool excluded)
+    public void IsInstanceExcluded(int instance, out bool excluded)
     {
         excluded = excludedInstances.Contains(instance);
-        return GenResult.Ok;
     }
 
-    public GenResult IncludeInstance(int instance) => excludedInstances.Remove(instance) ? GenResult.Ok : GenResult.Generic;
+    public void IncludeInstance(int instance)
+    {
+        excludedInstances.Remove(instance);
+    }
 
     public bool GetRootOffset(int instance, out Vector offset, uint flags = AnimationFlags.Forward, float time = AnimationTime.Current,
         float scale = 1.0f, float transitionDuration = 0.0f, float weight = 1.0f, float translationScale = 1.0f)
@@ -424,7 +437,7 @@ public sealed class AnimationComponent : ISceneComponent
             switch (target.Type)
             {
                 case TargetType.Joint:
-                    scene.SetJointState(target.Instance, JointStateType.Basic, u);
+                    scene.SetJointState(target.Instance, u);
                     break;
                 case TargetType.Object:
                     scene.SetPosition(target.Instance, Vector.From(u));
@@ -625,8 +638,6 @@ public sealed class AnimationComponent : ISceneComponent
         channel.Id = nextChannel++;
         channels.Add(channel.Id, channel);
     }
-
-    public ChannelObject? GetChannel(int id) => channels.GetValueOrDefault(id);
 
     private ChannelObject? MakeChannel(uint dataType, Func<ChannelObject> floatStream, Func<ChannelObject> vectorStream,
         Func<ChannelObject> quaternionStream, Func<ChannelObject> fullStream, Func<ChannelObject> eventChannel)

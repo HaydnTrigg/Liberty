@@ -63,14 +63,10 @@ public sealed class UVBoneContext
     public nint BoneInstance = -1;
 
     public IEngineServices? Engine;
-
-    public uint RenderedCount;
 }
 
 public sealed class EyeMaterial : MaterialBase
 {
-    public const string MapPattern = "^eye*";
-
     public const string Type = "EyeMaterial";
 
     private enum Option
@@ -103,11 +99,9 @@ public sealed class EyeMaterial : MaterialBase
 
     public override string TypeName => Type;
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Unknown08;
+    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
-
-    public static bool AddMaterialMap(MaterialLibrary library) => library.AddMaterialMap(MaterialLibrary.MapByName, MapPattern, Type);
 
     public override bool Apply(MaterialContext? context)
     {
@@ -116,7 +110,7 @@ public sealed class EyeMaterial : MaterialBase
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
         SetRenderStates(alphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        if (context?.Extra is UVBoneContext uv && uv.UVBone != null && GetUVOffset(uv, out float du, out float dv))
+        if (context?.ComponentContext is UVBoneContext uv && uv.UVBone != null && GetUVOffset(uv, out float du, out float dv))
         {
             Span<float> offset = stackalloc float[16];
             offset.Clear();
@@ -128,7 +122,6 @@ public sealed class EyeMaterial : MaterialBase
             offset[6] = dv;
             pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
             PipelineAccess.SetTextureTransform(pipeline, 0, offset);
-            uv.RenderedCount++;
         }
         return true;
     }

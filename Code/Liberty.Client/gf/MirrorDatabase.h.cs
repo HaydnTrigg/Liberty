@@ -16,12 +16,6 @@ public partial class MirrorDatabase<T> where T : class, IClone<T>
         };
     }
 
-    public void clear()
-    {
-        records.clear();
-        reset();
-    }
-
     public void reset()
     {
         synchronized = false;

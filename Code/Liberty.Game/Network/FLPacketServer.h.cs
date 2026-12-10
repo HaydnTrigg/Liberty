@@ -8,7 +8,7 @@ public partial class CDAPConnectResponse : CDAPValuePacket
 
 public partial class CDAPLoginResponse : CDAPacket
 {
-    public byte unknown20 = 0;
+    public byte response = 0;
 }
 
 public partial class CDAPCharacterInfo : CDAPacket
@@ -16,41 +16,35 @@ public partial class CDAPCharacterInfo : CDAPacket
     public partial class Character
     {
         public CHARACTER_ID id = new();
-        public byte unknown200 = 0;
-        public byte unknown201 = 0;
+        public byte isNewGame = 0;
+        public byte isAutoSave = 0;
         public byte inUse = 0;
         public string name = "";
         public string description = "";
-        public uint unknown224 = 0;
-        public uint unknown228 = 0;
-        public uint unknown22C = 0;
-        public uint unknown230 = 0;
-        public uint unknown234 = 0;
-        public uint unknown238 = 0;
-        public uint unknown23C = 0;
-        public uint unknown240 = 0;
-        public uint unknown244 = 0;
-        public uint unknown248 = 0;
-        public uint unknown24C = 0;
-        public float unknown250 = 0.0f;
-        public uint unknown254 = 0;
-        public uint unknown258 = 0;
-        public uint unknown25C = 0;
-        public byte unknown260 = 0;
+        public uint descriptionStrID = 0;
+        public uint timeLow = 0;
+        public uint timeHigh = 0;
+        public uint ship = 0;
+        public uint money = 0;
+        public uint system = 0;
+        public uint @base = 0;
+        public uint room = 0;
+        public uint voice = 0;
+        public uint rank = 0;
+        public float hullStatus = 0.0f;
         public PacketEquipList equipment = new();
         public StdList<CollisionGroupDesc> collisionGroups = new();
         public PacketCostume? costume;
         public PacketCostume? commCostume;
     }
 
-    public uint unknown20 = 0;
+    public uint failedSaves = 0;
     public StdList<CDAPCharacterInfo.Character?> characters = new();
 }
 
 public partial class CDAPCharSelectVerified : CDAPacket
 {
-    public uint unknown20 = 0;
-    public double unknown28 = 0.0;
+    public uint reputation = 0;
     public bool accepted = false;
 }
 
@@ -73,100 +67,86 @@ public partial class CDAPSetStartRoom : CDAPValuePairPacket
 
 public partial class CDAPCreateShip : CDAPCreateObjectPacket
 {
-    public bool unknown9C = false;
-    public PacketVector unknownA0;
-    public PacketVector unknownAC;
-    public float unknownB8 = 0.0f;
-    public uint unknownBC = 0;
-    public ushort unknownC0 = 0;
-    public byte unknownC2 = 0;
-    public ushort unknownC4 = 0;
+    public bool usingTradelane = false;
+    public PacketVector velocity;
+    public uint ownerPlayer = 0;
+    public byte rank = 0;
+    public ushort groupID = 0;
     public FmtStr firstName = new();
     public FmtStr secondName = new();
     public uint nameLength = 0;
     public ushort[]? name;
     public uint affiliation = 0;
     public float attitude = 0.0f;
-    public bool unknownE8 = false;
+    public bool flagged = false;
 }
 
 public partial class CDAPCreateSolar : CDAPCreateObjectPacket
 {
-    public bool unknown9C = false;
-    public bool unknown9D = false;
+    public bool flagged = false;
     public FmtStr firstName = new();
     public FmtStr secondName = new();
     public uint affiliation = 0;
     public float attitude = 0.0f;
 
-    protected override void Destruct()
-    {
-        secondName.Delete();
-        firstName.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class CDAPCreateGuided : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
-    public ushort unknown2C = 0;
-    public uint unknown30 = 0;
-    public ushort unknown34 = 0;
-    public uint unknown38 = 0;
-    public PacketVector unknown3C;
-    public PacketQuaternion unknown48 = new();
+    public uint archID = 0;
+    public uint ownerID = 0;
+    public ushort launcherID = 0;
+    public uint targetID = 0;
+    public ushort targetSubObj = 0;
+    public uint id = 0;
+    public PacketVector position;
+    public PacketQuaternion orientation = new();
 }
 
 public partial class CDAPCreateMine : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
-    public ushort unknown2C = 0;
-    public PacketQuaternion unknown30 = new();
-    public PacketVector unknown40;
-    public PacketVector unknown4C;
-    public PacketVector unknown58;
-    public uint unknown64 = 0;
+    public uint id = 0;
+    public uint archID = 0;
+    public uint ownerID = 0;
+    public ushort launcherID = 0;
+    public PacketQuaternion orientation = new();
+    public PacketVector position;
+    public PacketVector velocity;
+    public PacketVector angularVelocity;
 }
 
 public partial class CDAPCreateCounter : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
-    public uint unknown2C = 0;
-    public ushort unknown30 = 0;
-    public PacketQuaternion unknown34 = new();
-    public PacketVector unknown44;
-    public PacketVector unknown50;
-    public PacketVector unknown5C;
+    public uint archID = 0;
+    public uint id = 0;
+    public uint ownerID = 0;
+    public ushort launcherID = 0;
+    public PacketQuaternion orientation = new();
+    public PacketVector position;
+    public PacketVector velocity;
+    public PacketVector angularVelocity;
 }
 
 public partial class CDAPCreateLoot : CDAPacket
 {
-    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 72)]
     public partial struct Item
     {
         public Item()
         {
         }
 
-        [global::System.Runtime.InteropServices.FieldOffset(0)] public uint unknown00 = 0;
-        [global::System.Runtime.InteropServices.FieldOffset(4)] public uint unknown04 = 0;
-        [global::System.Runtime.InteropServices.FieldOffset(8)] public float unknown08 = 0.0f;
-        [global::System.Runtime.InteropServices.FieldOffset(12)] public ushort unknown0C = 0;
-        [global::System.Runtime.InteropServices.FieldOffset(16)] public uint unknown10 = 0;
-        [global::System.Runtime.InteropServices.FieldOffset(20)] public float unknown14 = 0.0f;
-        [global::System.Runtime.InteropServices.FieldOffset(24)] public uint unknown18 = 0;
-        [global::System.Runtime.InteropServices.FieldOffset(28)] public PacketVector unknown1C;
-        [global::System.Runtime.InteropServices.FieldOffset(40)] public PacketVector unknown28;
-        [global::System.Runtime.InteropServices.FieldOffset(52)] public PacketQuaternion unknown34 = new();
-        [global::System.Runtime.InteropServices.FieldOffset(68)] public bool unknown44 = false;
-        [global::System.Runtime.InteropServices.FieldOffset(69)] public bool unknown45 = false;
+        public uint id = 0;
+        public uint contentsArchID = 0;
+        public float contentsHitPts = 0.0f;
+        public ushort units = 0;
+        public uint archID = 0;
+        public float hitPts = 0.0f;
+        public uint name = 0;
+        public PacketVector position;
+        public PacketVector velocity;
+        public PacketQuaternion orientation = new();
+        public bool flagged = false;
+        public bool temporary = false;
     }
 
     public void AddItem(in CDAPCreateLoot.Item item)
@@ -174,28 +154,22 @@ public partial class CDAPCreateLoot : CDAPacket
         items.push_back(item);
     }
 
-    public StdList<CDAPCreateLoot.Item> GetItems()
-    {
-        return items;
-    }
-
-    public uint unknown20 = 0;
-    public byte unknown24 = 0;
+    public uint ownerID = 0;
+    public byte reason = 0;
     public StdList<CDAPCreateLoot.Item> items = new();
 }
 
 public partial class CDAPExplodeAsteroidMine : CDAPacket
 {
-    public uint unknown20 = 0;
-    public PacketVector unknown24;
+    public uint asteroid = 0;
+    public PacketVector position;
 }
 
 public partial class CDAPDamageSpaceObj : CDAPacket
 {
-    public int GetDamage(DamageList list)
+    public void GetDamage(DamageList list)
     {
         list.CopyFrom(damage);
-        return PACKET_OK;
     }
 
     public void SetDamage(DamageList list)
@@ -203,39 +177,30 @@ public partial class CDAPDamageSpaceObj : CDAPacket
         damage.CopyFrom(list);
     }
 
-    public uint unknown20 = 0;
+    public uint @object = 0;
     public DamageList damage = new();
 
-    protected override void Destruct()
-    {
-        damage.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class CDAPDestroyObject : CDAPacket
 {
-    public uint unknown20 = 0;
-    public byte unknown24 = 0;
+    public uint @object = 0;
+    public byte destroyType = 0;
 }
 
 public partial class CDAPActivateObject : CDAPacket
 {
-    public uint unknown20 = 0;
-    public byte unknown24 = 0;
-    public uint unknown28 = 0;
+    public uint id = 0;
+    public byte active = 0;
+    public uint index = 0;
 }
 
 public partial class CDAPItemTractored : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public ushort unknown28 = 0;
-    public ushort unknown2A = 0;
-}
-
-public partial class CDAPRepairObject : CDAPValueTripletPacket
-{
+    public uint loot = 0;
+    public uint ship = 0;
+    public ushort tractor = 0;
+    public ushort count = 0;
 }
 
 public partial class CDAPSetHullStatus : CDAPFloatPacket
@@ -246,28 +211,21 @@ public partial class CDAPSetCollisionGroups : CDAPCollisionGroupList
 {
 }
 
-public partial class CDAPSetGuidedTarget : CDAPacket
-{
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public ushort unknown28 = 0;
-}
-
 public partial class CDAPBurnFuse : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
-    public ushort unknown2C = 0;
-    public float unknown30 = 0.0f;
-    public float unknown34 = -1.0f;
-    public byte unknown38 = 0;
+    public uint inflictor = 0;
+    public uint @object = 0;
+    public uint fuse = 0;
+    public ushort subObj = 0;
+    public float fuseTime = 0.0f;
+    public float lifetime = -1.0f;
+    public byte lit = 0;
 }
 
 public partial class CDAPFormationUpdate : CDAPacket
 {
-    public uint unknown20 = 0;
-    public PacketVector unknown24;
+    public uint ship = 0;
+    public PacketVector offset;
 }
 
 public partial class CDAPSetDirective : CDAPacket
@@ -277,47 +235,45 @@ public partial class CDAPSetDirective : CDAPacket
 
 public partial class CDAPUseItem : CDAPacket
 {
-    public uint unknown20 = 0;
-    public ushort unknown24 = 0;
-    public ushort unknown26 = 0;
+    public uint ship = 0;
+    public ushort id = 0;
+    public ushort count = 0;
 }
 
 public partial class CDAPMarkObj : CDAPacket
 {
-    public uint unknown20 = 0;
-    public byte unknown24 = 0;
+    public uint @object = 0;
+    public byte mark = 0;
 }
 
 public partial class CDAPMiscObjUpdate : CDAPacket
 {
     public ushort flags = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
-    public ushort unknown2C = 0;
-    public uint unknown30 = 0;
-    public uint unknown34 = 0;
-    public uint unknown38 = 0;
-    public uint unknown3C = 0;
-    public string unknown40 = "";
-    public uint unknown54 = 0xFFFFFFFF;
-    public StdVector<uint> unknown58 = new();
-    public byte unknown68 = 0;
+    public uint player = 0;
+    public uint ship = 0;
+    public ushort rank = 0;
+    public uint system = 0;
+    public uint group = 0;
+    public uint mission = 0;
+    public uint setBy = 0;
+    public string motd = "";
+    public uint affiliation = 0xFFFFFFFF;
+    public StdVector<uint> formation = new();
 }
 
 public partial class CDAPObjectCargoUpdate : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public ushort unknown28 = 0;
-    public ushort unknown2A = 1;
-    public float unknown2C = 1.0f;
-    public byte unknown30 = 0;
+    public uint @object = 0;
+    public uint archID = 0;
+    public ushort id = 0;
+    public ushort count = 1;
+    public float status = 1.0f;
+    public byte temporary = 0;
 }
 
 public partial class CDAPRemoteObjectCargoUpdate : CDAPEquipListPacket
 {
-    public byte unknown24 = 0;
-    public uint unknown28 = 0;
+    public uint ship = 0;
 }
 
 public partial class CDAPScanNotify : CDAPValuePairPacket
@@ -326,11 +282,11 @@ public partial class CDAPScanNotify : CDAPValuePairPacket
 
 public partial class CDAPLaunch : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
-    public PacketVector unknown2C;
-    public PacketQuaternion unknown38 = new();
+    public uint ship = 0;
+    public uint from = 0;
+    public uint dock = 0;
+    public PacketVector position;
+    public PacketQuaternion orientation = new();
 }
 
 public partial class CDAPLand : CDAPValueTripletPacket
@@ -343,16 +299,16 @@ public partial class CDAPSystemSwitchOut : CDAPValuePairPacket
 
 public partial class CDAPSystemSwitchIn : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public PacketVector unknown28;
-    public PacketQuaternion unknown34 = new();
+    public uint ship = 0;
+    public uint gateType = 0;
+    public PacketVector position;
+    public PacketQuaternion orientation = new();
 }
 
 public partial class CDAPRequestCreateShipResp : CDAPacket
 {
-    public bool unknown20 = false;
-    public uint unknown24 = 0;
+    public bool response = false;
+    public uint ship = 0;
 }
 
 public partial class CDAPSetShipArch : CDAPValuePacket
@@ -363,20 +319,16 @@ public partial class CDAPSetEquipment : CDAPEquipListPacket
 {
 }
 
-public partial class CDAPSetCargo : CDAPEquipListPacket
-{
-}
-
 public partial class CDAPSetAddItem : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
+    public uint archID = 0;
+    public uint count = 0;
     public uint hardpointLength = 0;
-    public uint unknown2C = 0;
-    public uint unknown30 = 0;
-    public float unknown34 = 0.0f;
-    public bool unknown38 = false;
-    public bool unknown39 = false;
+    public uint combined = 0;
+    public uint id = 0;
+    public float status = 0.0f;
+    public bool equipped = false;
+    public bool temporary = false;
     public byte[]? hardpoint;
 }
 
@@ -392,117 +344,65 @@ public partial class CDAPSetReputation : CDAPacket
 {
     public FmtStr firstName = new();
     public FmtStr secondName = new();
-    public float unknown30 = 0.0f;
+    public float attitude = 0.0f;
     public StdList<FLPACKET_REPRELATION> relations = new();
-    public byte flags = 0;
     public uint target = 0;
     public uint affiliation = 0xFFFFFFFF;
     public uint nameLength = 0;
     public ushort[]? name;
 }
 
-public partial class CDAPAdjustAttitude : CDAPacket
-{
-    public uint unknown20 = 0;
-    public float unknown24 = 0.0f;
-}
-
-public partial class CDAPSetGroupFeelings : CDAPacket
-{
-    public byte[]? name;
-    public uint nameLength = 0;
-    public StdList<FLPACKET_REPRELATION> relations = new();
-}
-
 public partial class CDAPRequestSpaceScript : CDAPacket
 {
-    public uint unknown20 = 0;
+    public uint @object = 0;
     public uint scriptLength = 0;
-    public Vector unknown28;
-    public bool unknown34 = true;
+    public Vector offset;
+    public bool withoutOffset = true;
     public byte[]? script;
 }
 
 public partial class CDAPSetMissionObjectiveState : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public ushort unknown28 = 0;
-}
-
-public partial class CDAPReplaceMissionObjective : CDAPacket
-{
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public FmtStr text = new();
-
-    protected override void Destruct()
-    {
-        text.Delete();
-        base.Destruct();
-    }
+    public uint mission = 0;
+    public uint index = 0;
+    public ushort state = 0;
 }
 
 public partial class CDAPSetMissionObjectives : CDAPacket
 {
     public partial class Objective
     {
-        public byte unknown00 = 0;
+        public byte state = 0;
         public FmtStr text = new();
 
-        protected virtual void Destruct()
-        {
-            text.Delete();
-        }
-
-        public void Delete() => Destruct();
     }
 
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public FmtStr unknown28 = new();
-    public FmtStr unknown30 = new();
-    public uint unknown38 = 0;
+    public uint mission = 0;
+    public uint missionType = 0;
+    public FmtStr title = new();
+    public FmtStr text = new();
     public StdList<CDAPSetMissionObjectives.Objective?> objectives = new();
 }
 
 public partial class CDAPSetMissionMessage : CDAPacket
 {
     public FmtStr text = new();
-    public uint unknown28 = 0;
+    public uint kind = 0;
 
-    protected override void Destruct()
-    {
-        text.Delete();
-        base.Destruct();
-    }
-}
-
-public partial class CDAPSetStoryCue : CDAPValuePacket
-{
 }
 
 public partial class CDAPRequestReturned : CDAPacket
 {
-    public uint unknown20 = 0;
-    public byte unknown24 = 0;
-    public sbyte unknown25 = 0;
-    public sbyte unknown26 = 0;
-}
-
-public partial class CDAPCfgInterfaceNotification : CDAPacket
-{
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public byte unknown28 = 0;
+    public uint ship = 0;
+    public byte requestType = 0;
+    public sbyte response = 0;
+    public sbyte param = 0;
 }
 
 public partial class CDAPSetCamera : CDAPacket
 {
-    public PacketVector unknown20;
-    public PacketQuaternion unknown2C = new();
-    public float unknown3C = 0.0f;
-    public float unknown40 = 0.0f;
+    public PacketVector position;
+    public PacketQuaternion orientation = new();
 }
 
 public partial class CDAPRevertCamera : CDAPacket
@@ -513,25 +413,20 @@ public partial class CDAPLoadHint : CDAPacket
 {
     public CostumeHint hint = new();
 
-    protected override void Destruct()
-    {
-        hint.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class CDAPSendComm : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
+    public uint sender = 0;
+    public uint receiver = 0;
+    public uint voice = 0;
     public Costume costume = new();
-    public uint unknown60 = 0;
+    public uint name = 0;
     public uint[]? lines;
     public sbyte lineCount = 0;
-    public uint unknown6C = 0;
-    public float unknown70 = 0.0f;
-    public bool unknown74 = true;
+    public uint kind = 0;
+    public float radioSilence = 0.0f;
+    public bool hasCostume = true;
 }
 
 public partial class CDAPSendNNMessage : CDAPValuePacket
@@ -540,12 +435,12 @@ public partial class CDAPSendNNMessage : CDAPValuePacket
 
 public partial class CDAPSetMusic : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
-    public uint unknown2C = 0;
-    public bool unknown30 = false;
-    public float unknown34 = 0.0f;
+    public uint spaceMusic = 0;
+    public uint dangerMusic = 0;
+    public uint battleMusic = 0;
+    public uint overrideMusic = 0;
+    public bool playOnce = false;
+    public float crossFadeDuration = 0.0f;
 }
 
 public partial class CDAPCancelMusic : CDAPacket
@@ -556,61 +451,34 @@ public partial class CDAPPlaySoundEffect : CDAPValuePacket
 {
 }
 
-public partial class CDAPSetNumKills : CDAPValuePacket
-{
-}
-
-public partial class CDAPSetMissionSuccesses : CDAPValuePacket
-{
-}
-
-public partial class CDAPSetMissionFailures : CDAPValuePacket
-{
-}
-
 public partial class CDAPMissionSaveA : CDAPValuePacket
 {
 }
 
 public partial class CDAPPlayerList : CDAPacket
 {
-    public uint unknown20 = 3;
+    public uint action = 3;
     public ushort[]? name;
-    public uint unknown28 = 0;
-    public byte unknown2C = 0;
+    public uint player = 0;
+    public byte quiet = 0;
 }
 
 public partial class CDAPGFScriptBehavior : CDAPacket
 {
     public ScriptBehavior behavior = new();
 
-    protected override void Destruct()
-    {
-        behavior.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class CDAPGFUpdateMissionComputer : CDAPacket
 {
     public MissionVendorProperties mission = new();
 
-    protected override void Destruct()
-    {
-        mission.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class CDAPGFUpdateNewsBroadcast : CDAPacket
 {
     public NewsBroadcastProperties news = new();
 
-    protected override void Destruct()
-    {
-        news.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class CDAPGFUpdateAmbientScript : CDAPacket
@@ -622,16 +490,11 @@ public partial class CDAPGFMissionVendorAcceptance : CDAPacket
 {
     public MissionVendorAcceptance acceptance = new();
 
-    protected override void Destruct()
-    {
-        acceptance.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class CDAPGFMissionVendorWhyEmpty : CDAPacket
 {
-    public byte unknown20 = 0;
+    public byte reason = 0;
 }
 
 public partial class CDAPGFCompleteMissionComputerList : CDAPValuePacket
@@ -698,13 +561,10 @@ public static partial class Globals
     public const uint FLPACKET_SERVER_SYSTEM_SWITCH_IN = (PACKET_SERVER << 16) | 0x22;
     public const uint FLPACKET_SERVER_SETSHIPARCH = (PACKET_SERVER << 16) | 0x23;
     public const uint FLPACKET_SERVER_SETEQUIPMENT = (PACKET_SERVER << 16) | 0x24;
-    public const uint FLPACKET_SERVER_SETCARGO = (PACKET_SERVER << 16) | 0x25;
     public const uint FLPACKET_SERVER_GFUPDATECHAR = (PACKET_SERVER << 16) | 0x26;
     public const uint FLPACKET_SERVER_REQUESTCREATESHIPRESP = (PACKET_SERVER << 16) | 0x27;
     public const uint FLPACKET_SERVER_CREATELOOT = (PACKET_SERVER << 16) | 0x28;
     public const uint FLPACKET_SERVER_SETREPUTATION = (PACKET_SERVER << 16) | 0x29;
-    public const uint FLPACKET_SERVER_ADJUSTATTITUDE = (PACKET_SERVER << 16) | 0x2A;
-    public const uint FLPACKET_SERVER_SETGROUPFEELINGS = (PACKET_SERVER << 16) | 0x2B;
     public const uint FLPACKET_SERVER_CREATEMINE = (PACKET_SERVER << 16) | 0x2C;
     public const uint FLPACKET_SERVER_CREATECOUNTER = (PACKET_SERVER << 16) | 0x2D;
     public const uint FLPACKET_SERVER_SETADDITEM = (PACKET_SERVER << 16) | 0x2E;
@@ -713,26 +573,18 @@ public static partial class Globals
     public const uint FLPACKET_SERVER_EXPLODEASTEROIDMINE = (PACKET_SERVER << 16) | 0x31;
     public const uint FLPACKET_SERVER_REQUESTSPACESCRIPT = (PACKET_SERVER << 16) | 0x32;
     public const uint FLPACKET_SERVER_SETMISSIONOBJECTIVESTATE = (PACKET_SERVER << 16) | 0x33;
-    public const uint FLPACKET_SERVER_REPLACEMISSIONOBJECTIVE = (PACKET_SERVER << 16) | 0x34;
     public const uint FLPACKET_SERVER_SETMISSIONOBJECTIVES = (PACKET_SERVER << 16) | 0x35;
     public const uint FLPACKET_SERVER_CREATEGUIDED = (PACKET_SERVER << 16) | 0x37;
     public const uint FLPACKET_SERVER_ITEMTRACTORED = (PACKET_SERVER << 16) | 0x38;
     public const uint FLPACKET_SERVER_SCANNOTIFY = (PACKET_SERVER << 16) | 0x39;
-    public const uint FLPACKET_SERVER_REPAIROBJECT = (PACKET_SERVER << 16) | 0x3C;
     public const uint FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE = (PACKET_SERVER << 16) | 0x3D;
-    public const uint FLPACKET_SERVER_SETNUMKILLS = (PACKET_SERVER << 16) | 0x3E;
-    public const uint FLPACKET_SERVER_SETMISSIONSUCCESSES = (PACKET_SERVER << 16) | 0x3F;
-    public const uint FLPACKET_SERVER_SETMISSIONFAILURES = (PACKET_SERVER << 16) | 0x40;
     public const uint FLPACKET_SERVER_BURNFUSE = (PACKET_SERVER << 16) | 0x41;
     public const uint FLPACKET_SERVER_CREATESOLAR = (PACKET_SERVER << 16) | 0x42;
-    public const uint FLPACKET_SERVER_SET_STORY_CUE = (PACKET_SERVER << 16) | 0x43;
     public const uint FLPACKET_SERVER_REQUEST_RETURNED = (PACKET_SERVER << 16) | 0x44;
     public const uint FLPACKET_SERVER_SET_MISSION_MESSAGE = (PACKET_SERVER << 16) | 0x45;
     public const uint FLPACKET_SERVER_MARKOBJ = (PACKET_SERVER << 16) | 0x46;
-    public const uint FLPACKET_SERVER_CFGINTERFACENOTIFICATION = (PACKET_SERVER << 16) | 0x47;
     public const uint FLPACKET_SERVER_SETCOLLISIONGROUPS = (PACKET_SERVER << 16) | 0x48;
     public const uint FLPACKET_SERVER_SETHULLSTATUS = (PACKET_SERVER << 16) | 0x49;
-    public const uint FLPACKET_SERVER_SETGUIDEDTARGET = (PACKET_SERVER << 16) | 0x4A;
     public const uint FLPACKET_SERVER_SET_CAMERA = (PACKET_SERVER << 16) | 0x4B;
     public const uint FLPACKET_SERVER_REVERT_CAMERA = (PACKET_SERVER << 16) | 0x4C;
     public const uint FLPACKET_SERVER_LOADHINT = (PACKET_SERVER << 16) | 0x4D;
@@ -753,13 +605,13 @@ public static partial class Globals
 
 public static partial class FLPacketServer_h
 {
-    public const int MISCOBJ_UNKNOWN34 = 0x0001;
-    public const int MISCOBJ_UNKNOWN38 = 0x0002;
-    public const int MISCOBJ_UNKNOWN24 = 0x0004;
-    public const int MISCOBJ_UNKNOWN28 = 0x0008;
-    public const int MISCOBJ_UNKNOWN40 = 0x0010;
-    public const int MISCOBJ_UNKNOWN54 = 0x0020;
-    public const int MISCOBJ_UNKNOWN2C = 0x0040;
-    public const int MISCOBJ_UNKNOWN30 = 0x0080;
-    public const int MISCOBJ_UNKNOWN58 = 0x0100;
+    public const int MISCOBJ_GROUP = 0x0001;
+    public const int MISCOBJ_MISSION = 0x0002;
+    public const int MISCOBJ_PLAYER = 0x0004;
+    public const int MISCOBJ_SHIP = 0x0008;
+    public const int MISCOBJ_MOTD = 0x0010;
+    public const int MISCOBJ_AFFILIATION = 0x0020;
+    public const int MISCOBJ_RANK = 0x0040;
+    public const int MISCOBJ_SYSTEM = 0x0080;
+    public const int MISCOBJ_FORMATION = 0x0100;
 }

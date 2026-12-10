@@ -23,13 +23,12 @@ public partial class HUD_Status
         USER_REMAPPABLE_LEFT, USER_REMAPPABLE_RIGHT, USER_REMAPPABLE_UP, USER_REMAPPABLE_DOWN, USER_COLLECT_LOOT
     };
 
-    public HUD_Status(INI_Reader ini)
+    public HUD_Status()
     {
         hudStatus = this;
         openPosition = new Vector(0.295f, -0.367f, 0.0f);
         weaponListShown = 1;
         weaponListState = 1;
-        HUDItem_state.name = "Test_Status";
         setup(null, 0);
         name = "HUD_Status";
         viewCenter = new Vector(0.418f, -0.29f, -1.0f);
@@ -63,14 +62,14 @@ public partial class HUD_Status
     {
         frameWindow = create_static("StatusBackground", "Interface\\hud\\HUD_shipinfo.cmp",
             new Vector(0.3387f, -0.243f, -0.91f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false,
-            true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+            0);
         minimizedFrame = create_static("StatusMinimizedFrame", "Interface\\hud\\HUD_shipinfo_min.cmp",
             new Vector(0.4101f, -0.37f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false,
-            true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+            0);
         size = new WinSize(0.105f, 0.02f, 0.0f);
         mouseAreaOffset = new Vector(0.4f, -0.371f, 0.0f);
         openButton = create_button_control("HudStatusOpen", "interface\\hud\\hud_ShipInfo_button.3db", null,
-            "ui_window_open", null, openPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, true, false, false, 0x3FF,
+            "ui_window_open", null, openPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, false, 0x3FF,
             0, 0);
         openButton!.handle_message(BUTTON_SET_ROTATE, 1, 0);
 
@@ -79,15 +78,14 @@ public partial class HUD_Status
         {
             float y = -0.199f - i * 0.018f;
             name = Text.Fit(CFormat.Sprintf("WeaponNumberText%d", i), 255);
-            numberTexts[i] = create_text(name, "HudSmall", new Vector(0.27f, y, 0.0f), null, 0.02f, 0.018f - 0.001f, 1.0f,
-                0x515 + i, 1, 0, true);
+            numberTexts[i] = create_text(name, "HudSmall", new Vector(0.27f, y, 0.0f), null, 0.02f, 0.018f - 0.001f, 0x515 + i, 1, 0, true);
             numberTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
             name = Text.Fit(CFormat.Sprintf("WeaponText%d", i), 255);
-            nameTexts[i] = create_text(name, "HudSmall", new Vector(0.288f, y, 0.0f), null, 0.165f, 0.018f - 0.001f, 1.0f, 0,
+            nameTexts[i] = create_text(name, "HudSmall", new Vector(0.288f, y, 0.0f), null, 0.165f, 0.018f - 0.001f, 0,
                 0, 0, true);
             nameTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
             name = Text.Fit(CFormat.Sprintf("AmmoText%d", i), 255);
-            ammoTexts[i] = create_text(name, "HudSmall", new Vector(0.458f, y, 0.0f), null, 0.04f, 0.017f, 1.0f, 0x514, 0,
+            ammoTexts[i] = create_text(name, "HudSmall", new Vector(0.458f, y, 0.0f), null, 0.04f, 0.017f, 0x514, 0,
                 0, true);
             ammoTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
             numberTexts[i]!.handle_message(WIN_HIDE, 1, 0);
@@ -96,38 +94,34 @@ public partial class HUD_Status
         }
 
         closeButton = create_button_control("StatusCloseButton", "interface\\NeuroNet\\Inventory\\x.3db", null,
-            "ui_select_item", null, new Vector(0.383f, -0.307f, -0.5f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, (int)IDS_CLOSE, 0, 0);
+            "ui_select_item", null, new Vector(0.383f, -0.307f, -0.5f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, (int)IDS_CLOSE, 0, 0);
         repairButton = create_button_control("HudRepairButton", "interface\\hud\\HUD_repairactivate.3db", null,
-            "ui_item_select", null, new Vector(0.341f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x43E, 0, USER_REPAIR_HEALTH);
+            "ui_item_select", null, new Vector(0.341f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x43E, 0, USER_REPAIR_HEALTH);
         repairCount = create_text("RepairCountText", "HudSmall", new Vector(0.347f, -0.359f, 0.0f), null, 0.034f, 0.03f,
-            0.8f, 0, 1, 0x4B2, true);
+            0, 1, 0x4B2, true);
         repairCount!.handle_message(TEXT_SET_TEXT, "123", 0x10);
         batteryButton = create_button_control("UseBatteryButton", "interface\\hud\\HUD_shieldgaugeicon.3db", null,
-            "ui_item_select", null, new Vector(0.397f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x4B5, 0, USER_REPAIR_SHIELD);
+            "ui_item_select", null, new Vector(0.397f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x4B5, 0, USER_REPAIR_SHIELD);
         batteryCount = create_text("BatteryCountText", "HudSmall", new Vector(0.404f, -0.359f, 0.0f), null, 0.034f, 0.03f,
-            0.8f, 0, 1, 0x4B3, true);
+            0, 1, 0x4B3, true);
         batteryCount!.handle_message(TEXT_SET_TEXT, "123", 0x10);
         weaponScroll = create_scroll("WeaponListScroll", new Vector(0.49f, -0.234f, -1.0f), 0.016f, 0.118f, 0, 5, 10, false);
         set_buttons(true);
 
-        modeText = create_text("SpecialModeText", "PageHeader", new Vector(-0.513f, -0.29f, 0.0f), null, 1.022f, 0.03f, 1.5f,
-            0, 1, 0, true);
+        modeText = create_text("SpecialModeText", "PageHeader", new Vector(-0.513f, -0.29f, 0.0f), null, 1.022f, 0.03f, 0, 1, 0, true);
         cancelText = create_text("SpecialModeTextCancel", "Normal", new Vector(-0.513f, -0.321f, 0.0f), null, 1.028f, 0.03f,
-            1.3f, 0, 1, 0, true);
+            0, 1, 0, true);
         modeText!.hide();
         cancelText!.hide();
         list_weapons();
 
         lootButton = create_button_control("LootButton", "interface\\HUD\\HUD_loot_bw.3db", null, "ui_select_item",
-            null, new Vector(0.21f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true, false, false, 0x3A2,
+            null, new Vector(0.21f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x3A2,
             0, USER_COLLECT_LOOT);
         lootButton!.hide();
         set_offset(new Vector(0.0f, 0.0f, -1.0f));
         move_to(transform.Translation);
-        return setup_Own(parent, param);
+        return setup_Own(parent);
     }
 
     public virtual void set_target(IObjRW? @object)
@@ -153,12 +147,12 @@ public partial class HUD_Status
         closeButton!.handle_message(WIN_HIDE, on, 0);
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_CLICKED:
-                if (arg1 == MsgArg.Of(closeButton))
+                if (wParam == MsgArg.Of(closeButton))
                 {
                     toggle();
                     return 1;
@@ -166,9 +160,9 @@ public partial class HUD_Status
 
                 for (uint i = 0; i < 10; i++)
                 {
-                    if (arg1 == MsgArg.Of(nameTexts[i]) ||
-                        arg1 == MsgArg.Of(numberTexts[i]) ||
-                        arg1 == MsgArg.Of(ammoTexts[i]))
+                    if (wParam == MsgArg.Of(nameTexts[i]) ||
+                        wParam == MsgArg.Of(numberTexts[i]) ||
+                        wParam == MsgArg.Of(ammoTexts[i]))
                     {
                         if (firstWeapon + i < (uint)weapons.size())
                         {
@@ -181,14 +175,14 @@ public partial class HUD_Status
                 break;
 
             case SCROLL_CHANGED:
-                if (!NeuroNet_IsUnavailable() && arg1 == MsgArg.Of(weaponScroll))
+                if (!NeuroNet_IsUnavailable() && wParam == MsgArg.Of(weaponScroll))
                 {
-                    firstWeapon = arg2.AsUInt();
+                    firstWeapon = lParam.AsUInt();
                     refreshTimer = REFRESH_TIME;
                 }
                 break;
         }
-        return base.handle_message(message, arg1, arg2);
+        return base.handle_message(message, wParam, lParam);
     }
 
     public override void draw()
@@ -1261,7 +1255,6 @@ public partial class HUD_Status
 
 internal static partial class HUD_Status_cpp
 {
-    internal static HUDFACTORY<HUD_Status> factory;
     internal const float REFRESH_TIME = 1.0f;
     internal const float LOOT_RANGE_SQUARED = 1000000.0f;
     internal static bool autoLevel = true;

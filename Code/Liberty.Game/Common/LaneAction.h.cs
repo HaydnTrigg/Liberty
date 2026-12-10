@@ -29,22 +29,19 @@ public partial class LaneAction : IAction, PhySys.Controller
     public const int LEAVING = 4;
     public const int LEFT = 5;
 
-    public override bool update(float arg0)
+    public override bool update(float dt)
     {
         return state != FINISHED;
     }
 
     public Watcher<IObjRW> ship = new();
     public IObjInspect? entrance;
-    public IObjInspect? second;
     public LaneAction.Ring current = new();
     public new LaneAction.Ring next = new();
     public int state;
     public bool disrupted;
-    public bool unknown95;
     public bool forward;
     public bool instant;
-    public float position;
     public Transform xform = Transform.Identity;
     public Vector lanePos;
     public Quaternion startOrient;
@@ -52,7 +49,6 @@ public partial class LaneAction : IAction, PhySys.Controller
     public float speed;
     public float minSpeed;
     public float exitSpeed;
-    public bool unknownF8;
 
     public PhySys.Controller_State Controller_state { get; } = new();
 

@@ -1,15 +1,14 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.StoryLauncher_cpp;
 
 public partial class StoryLauncher
 {
-    public StoryLauncher(uint id, Pub.Controller.CreateParms? parms)
+    public StoryLauncher(uint id)
     {
         this.id = id;
         Pub.Controller.SetHeartbeatInterval(this.id, -1.0f);
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         OpenDataIni("missions\\specific_npc.ini", ini);
         while (ini.read_header())
         {
@@ -42,8 +41,4 @@ public partial class StoryLauncher
             Pub.Controller.Create(path, Story.NAME, parms, Pub.Controller.PRIORITY.PRIORITY_NORMAL);
         }
     }
-}
-
-internal static partial class StoryLauncher_cpp
-{
 }

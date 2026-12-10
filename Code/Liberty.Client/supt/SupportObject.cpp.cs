@@ -45,7 +45,7 @@ public partial class SupportObject
     {
         if (instance != -1)
         {
-            root!.ApplyLodsTo(instance, null, false);
+            root!.ApplyLodsTo(instance, null);
         }
     }
 }

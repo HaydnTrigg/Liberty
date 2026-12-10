@@ -40,15 +40,11 @@ public static partial class Globals
         s_receiver_kinds.insert(new StdPair<int, bool>(kind, true));
     }
 
-    public static void AddGcsHistory(int kind, SystemInfo? system, uint sender, uint receiver)
+    public static void AddGcsHistory(int kind, uint sender, uint receiver)
     {
         GcsHistoryEntry entry = new();
         entry.time = (float)Globals.GetGameTime();
-        entry.system = system;
         entry.position = new Vector(-0.1f, -0.1f, -0.1f);
-        entry.sender = sender;
-        entry.receiver = receiver;
-        entry.unknown1C = -1;
 
         Matrix3 orientation = default;
         Pub.SpaceObj.GetLocation(sender != 0 ? sender : receiver, ref entry.position, ref orientation);
@@ -121,12 +117,8 @@ internal static partial class Settings_cpp
 {
     public partial class GcsHistoryEntry
     {
-        public SystemInfo? system;
         public float time;
         public Vector position;
-        public uint sender;
-        public uint receiver;
-        public int unknown1C;
     }
 
     internal const int HISTORY_LENGTH = 10;

@@ -49,12 +49,6 @@ public partial class TextureRef : IClone<TextureRef>
         copy.hasAlpha = hasAlpha;
         return copy;
     }
-
-    public void CopyFrom(TextureRef other)
-    {
-        texture = other.texture;
-        hasAlpha = other.hasAlpha;
-    }
 }
 
 public partial class Shape : TextureRef
@@ -74,44 +68,7 @@ public partial class Shape : TextureRef
     public float v1;
     public int width;
     public int height;
-    public float scale_x;
-    public float scale_y;
-    public float offset_x;
-    public float offset_y;
 
-    public new Shape Clone()
-    {
-        Shape copy = new();
-        copy.texture = 0;
-        copy.set(texture);
-        copy.hasAlpha = hasAlpha;
-        copy.u0 = u0;
-        copy.v0 = v0;
-        copy.u1 = u1;
-        copy.v1 = v1;
-        copy.width = width;
-        copy.height = height;
-        copy.scale_x = scale_x;
-        copy.scale_y = scale_y;
-        copy.offset_x = offset_x;
-        copy.offset_y = offset_y;
-        return copy;
-    }
-
-    public void CopyFrom(Shape other)
-    {
-        base.CopyFrom(other);
-        u0 = other.u0;
-        v0 = other.v0;
-        u1 = other.u1;
-        v1 = other.v1;
-        width = other.width;
-        height = other.height;
-        scale_x = other.scale_x;
-        scale_y = other.scale_y;
-        offset_x = other.offset_x;
-        offset_y = other.offset_y;
-    }
 }
 
 public partial class ShapeMap : StdMap<string, Shape>

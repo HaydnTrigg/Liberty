@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CEShield_cpp;
 
 public partial class CEShieldIntruderChecker : PhySys.CObjectCB
 {
@@ -21,12 +20,12 @@ public partial class CEShieldIntruderChecker : PhySys.CObjectCB
         phantom = null;
     }
 
-    public virtual void enter(CObject? arg0)
+    public virtual void enter(CObject? @object)
     {
         intruders++;
     }
 
-    public virtual void leave(CObject? arg0)
+    public virtual void leave(CObject? @object)
     {
         intruders--;
     }
@@ -101,11 +100,6 @@ public partial class CEShield
         base.Destruct();
     }
 
-    public Archetype.Shield? ShieldArch()
-    {
-        return (Archetype.Shield?)archetype;
-    }
-
     public new static CEShield? cast(CEquip? equip)
     {
         if (equip != null && equip.GetType() == SHIELD_TYPE)
@@ -115,7 +109,7 @@ public partial class CEShield
         return null;
     }
 
-    public override void SetFate(DamageEntry.SubObjFate arg0)
+    public override void SetFate(DamageEntry.SubObjFate sub_obj_fate)
     {
     }
 
@@ -326,7 +320,7 @@ public partial class CEShield
         }
     }
 
-    protected internal bool Activate_Internal(bool on)
+    protected internal void Activate_Internal(bool on)
     {
         if (online != on)
         {
@@ -346,7 +340,6 @@ public partial class CEShield
                     "Tried to change change activation state on non-connected shield.");
             }
         }
-        return online;
     }
 }
 
@@ -355,7 +348,6 @@ public partial class CEShieldGenerator
     public CEShieldGenerator(CEqObj? owner, ushort id, Archetype.ShieldGenerator? archetype, bool temporary) : base(SHIELD_GENERATOR_TYPE, owner, id, archetype, temporary)
     {
         shield = null;
-        unknown50 = 0;
         lastUpdate = Timing.GetGlobalTime();
         Activate(true);
     }
@@ -432,6 +424,3 @@ public partial class CEShieldGenerator
     }
 }
 
-internal static partial class CEShield_cpp
-{
-}

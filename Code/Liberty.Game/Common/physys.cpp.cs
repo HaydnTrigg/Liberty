@@ -48,7 +48,6 @@ public static partial class PhySys
         public global::Liberty.Physics.PhysicsPhantom? handle;
         public PhySys.CObjectCB? callback;
         public CObject? attached;
-        public uint system;
     }
 }
 
@@ -199,11 +198,6 @@ public static partial class PhySys
         events = ps.collisions.data();
     }
 
-    public static uint MovingObjectCount(uint system)
-    {
-        return (uint)systems.find(system).Value.second.moving.size();
-    }
-
     public static void GenerateCollisions(CBeam? beam)
     {
         Vector direction = beam!.get_position() - beam.get_last_pos();
@@ -303,34 +297,22 @@ public static partial class PhySys
         UnMakeObjectR(@object);
     }
 
-    public static int CreatePhantom(PhySys.PhantomParms parms, in Vector extents, ref object? handle)
-    {
-        global::Liberty.Physics.PhysicsPhantomParms templ = PhantomTemplate(parms);
-        PhysicalSystem system = systems.find(parms.system).Value.second;
-        Phantom phantom = NewPhantom(parms)!;
-        Vector half_extents = extents;
-        phantom.handle = global::Liberty.Physics.PhysicsPhantom.CreateBox(system.world!, templ, half_extents, parms.callback != null ? phantom : null);
-        handle = phantom;
-        return 0;
-    }
-
-    public static int CreatePhantom(PhySys.PhantomParms parms, float radius, ref object? handle)
+    public static void CreatePhantom(PhySys.PhantomParms parms, float radius, ref object? handle)
     {
         global::Liberty.Physics.PhysicsPhantomParms templ = PhantomTemplate(parms);
         PhysicalSystem system = systems.find(parms.system).Value.second;
         Phantom phantom = NewPhantom(parms)!;
         phantom.handle = global::Liberty.Physics.PhysicsPhantom.CreateBall(system.world!, templ, radius, parms.callback != null ? phantom : null);
         handle = phantom;
-        return 0;
     }
 
-    public static int CreatePhantom(PhySys.PhantomParms parms, PhyArch.Part part, ref object? handle)
+    public static void CreatePhantom(PhySys.PhantomParms parms, PhyArch.Part part, ref object? handle)
     {
         if (part.surface == null)
         {
             COMMON_WARNING("Common/physys.cpp", 928, "%s", "Failed to create Phantom surface.");
             handle = null;
-            return 1;
+            return;
         }
 
         global::Liberty.Physics.PhysicsPhantomParms templ = PhantomTemplate(parms);
@@ -338,7 +320,6 @@ public static partial class PhySys
         Phantom phantom = NewPhantom(parms)!;
         phantom.handle = global::Liberty.Physics.PhysicsPhantom.CreateShape(system.world!, templ, part.surface, parms.callback != null ? phantom : null);
         handle = phantom;
-        return 0;
     }
 
     public static void DestroyPhantom(object? handle)
@@ -383,12 +364,12 @@ public static partial class PhySys
         }
     }
 
-    public static int AttachPhantom(CObject? @object, object? handle)
+    public static void AttachPhantom(CObject? @object, object? handle)
     {
         Phantom? phantom = (Phantom?)handle;
         if (phantom == null)
         {
-            return 1;
+            return;
         }
         DetachPhantom(handle);
 
@@ -397,15 +378,14 @@ public static partial class PhySys
         phantom.handle.Attach(@object.physical!, distance);
         @object.phantoms.push_back(handle);
         phantom.attached = @object;
-        return 0;
     }
 
-    public static int DetachPhantom(object? handle)
+    public static void DetachPhantom(object? handle)
     {
         Phantom? phantom = (Phantom?)handle;
         if (phantom == null || phantom.attached == null)
         {
-            return 1;
+            return;
         }
 
         CObject @object = phantom.attached;
@@ -413,41 +393,38 @@ public static partial class PhySys
         @object.phantoms.remove(handle);
 
         phantom.handle!.Detach(@object.physical!.GetGroup());
-        return 0;
     }
 
-    public static int SetPhantomPosition(object? handle, in Vector position)
+    public static void SetPhantomPosition(object? handle, in Vector position)
     {
         Phantom? phantom = (Phantom?)handle;
         if (phantom == null)
         {
-            return 1;
+            return;
         }
 
         Vector p = position;
         phantom.handle!.SetPosition(p);
-        return 0;
     }
 
-    public static int GetPhantomPosition(object? handle, ref Vector position)
+    public static void GetPhantomPosition(object? handle, ref Vector position)
     {
         Phantom? phantom = (Phantom?)handle;
         if (phantom == null)
         {
-            return 1;
+            return;
         }
 
         Vector p = phantom.handle!.GetPosition();
         position = p;
-        return 0;
     }
 
-    public static bool GetClosestPhantomIntruderPos(object? handle, uint types, uint ignore, ref CSimple? closest, ref Vector position)
+    public static void GetClosestPhantomIntruderPos(object? handle, uint types, uint ignore, ref CSimple? closest, ref Vector position)
     {
         Phantom? phantom = (Phantom?)handle;
         if (phantom == null)
         {
-            return false;
+            return;
         }
 
         StdVector<global::Liberty.Physics.PhysicsIntruder> intruders = new(16);
@@ -473,7 +450,6 @@ public static partial class PhySys
                 closest = simple;
             }
         }
-        return best < float.MaxValue;
     }
 }
 
@@ -678,7 +654,7 @@ internal static partial class physys_cpp
                 profile.updates, (double)profile.window * ms / profile.every, profile.every,
                 (double)profile.total * ms / (double)profile.updates,
                 (double)profile.longest * ms), 199);
-            global::Liberty.Platform.Log.Write(global::Liberty.Platform.LogSeverity.Notice, global::Liberty.Platform.Log.GeneralKind, text, global::Liberty.Platform.LogStyle.Normal);
+            global::Liberty.Platform.Log.Write(global::Liberty.Platform.LogSeverity.Notice, text, global::Liberty.Platform.LogStyle.Normal);
             profile.window = 0;
         }
     }
@@ -785,7 +761,7 @@ internal static partial class physys_cpp
             case global::Liberty.Engine.Scene.JointType.Revolute:
             {
                 float angle = 0.0f;
-                DALib.Engine.GetJointState(child, global::Liberty.Engine.Scene.JointStateType.Basic, new global::System.Span<float>(ref angle));
+                DALib.Engine.GetJointState(child, new global::System.Span<float>(ref angle));
 
                 float half_angle = angle * 0.5f;
                 float sine = (float)global::System.Math.Sin((double)half_angle) / info.Value.Axis.Magnitude();
@@ -809,7 +785,7 @@ internal static partial class physys_cpp
             case global::Liberty.Engine.Scene.JointType.Prismatic:
             {
                 float offset = 0.0f;
-                DALib.Engine.GetJointState(child, global::Liberty.Engine.Scene.JointStateType.Basic, new global::System.Span<float>(ref offset));
+                DALib.Engine.GetJointState(child, new global::System.Span<float>(ref offset));
                 rotation = rotation * info.Value.RelativeOrientation;
                 transform.Translation = transform.Translation + (orientation * (info.Value.ParentPoint + info.Value.Axis * offset) - rotation * info.Value.ChildPoint);
                 break;
@@ -1096,7 +1072,6 @@ internal static partial class physys_cpp
         phantom.handle = null;
         phantom.callback = parms.callback;
         phantom.attached = null;
-        phantom.system = parms.system;
         return phantom;
     }
 

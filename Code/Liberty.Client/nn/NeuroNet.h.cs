@@ -12,17 +12,6 @@ public partial class WatchedObject : Watcher<Simple>
         return get() == other.get();
     }
 
-    public new WatchedObject Clone()
-    {
-        WatchedObject copy = new WatchedObject();
-        copy.set(get());
-        return copy;
-    }
-
-    public void CopyFrom(WatchedObject other)
-    {
-        base.CopyFrom(other);
-    }
 }
 
 public static partial class Globals
@@ -31,7 +20,7 @@ public static partial class Globals
 
     public static bool interfaceMoving = false;
     public static bool keepStoryObjectives = false;
-    public static int neuroNetBufferSize = 4096;
+    public const int neuroNetBufferSize = 4096;
     public static ushort[] neuroNetBuffer = new ushort[4096];
     public static ushort[] neuroNetText = new ushort[4096];
 

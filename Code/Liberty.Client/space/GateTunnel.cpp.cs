@@ -4,16 +4,6 @@ using static Liberty.Client.GateTunnel_cpp;
 
 public partial class GateTunnelList : StdVector<GateTunnel?>
 {
-    protected virtual void Destruct()
-    {
-        foreach (GateTunnel? tunnel in this)
-        {
-            tunnel?.Delete();
-        }
-        clear();
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class SplineValues
@@ -70,12 +60,12 @@ public partial class GateTunnelSpline
         set(count, drawn.data(), 1);
     }
 
-    public float shift(int keep)
+    public void shift(int keep)
     {
         int count = values.size();
         if (keep < 8 || count < 8)
         {
-            return 0.0f;
+            return;
         }
 
         int i;
@@ -88,8 +78,6 @@ public partial class GateTunnelSpline
             values[i] = DrawValue(tMin, tMax);
         }
         BuildSpans(values.data(), count - 1, spans);
-
-        return -(float)(count - keep) / (count - 1);
     }
 }
 
@@ -487,12 +475,12 @@ public static partial class Globals
         tunnels.clear();
     }
 
-    public static int GateTunnel_Load(string? file)
+    public static void GateTunnel_Load(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
-            return 0;
+            return;
         }
 
         GateTunnel? tunnel = null;
@@ -517,7 +505,6 @@ public static partial class Globals
                 }
             }
         }
-        return 0;
     }
 
     public static GateTunnel? GateTunnel_Get(in ID_String name)

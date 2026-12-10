@@ -4,22 +4,6 @@ namespace Liberty.Files.FileSystems;
 
 internal static class FileNames
 {
-    public static bool EqualsIgnoreCase(ReadOnlySpan<char> left, ReadOnlySpan<char> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-        for (int index = 0; index < left.Length; index++)
-        {
-            if (ToLower(left[index]) != ToLower(right[index]))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
     public static string ToBackslashes(string path) => path.Replace('/', '\\');
 
     public static bool PatternMatch(string name, string pattern)

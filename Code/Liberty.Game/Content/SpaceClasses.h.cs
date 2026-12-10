@@ -33,7 +33,7 @@ public partial class SpawnObstacle : IClone<SpawnObstacle>
 
 public partial class SpawnLocation
 {
-    public bool flag;
+    public bool nearby;
     public uint zone_kind;
     public uint controller;
     public ObjDistance? @object;
@@ -54,7 +54,6 @@ public partial class NpcShipEvent : IClone<NpcShipEvent>
     public uint timer;
     public uint @object;
     public Pub.AI.ContentCallback.LeadProgressType lead;
-    public Pub.AI.ContentCallback.FollowStatusType follow;
     public Pub.AI.ContentCallback.TetherStatusType tether;
     public float distance;
     public Vector position;
@@ -74,7 +73,6 @@ public partial class NpcShipEvent : IClone<NpcShipEvent>
         timer = other.timer;
         @object = other.@object;
         lead = other.lead;
-        follow = other.follow;
         tether = other.tether;
         distance = other.distance;
         position = other.position;
@@ -85,14 +83,13 @@ public partial class NpcShipEvent : IClone<NpcShipEvent>
 public partial class NpcShipEvents : StdList<NpcShipEvent>
 {
     public Pub.AI.ContentCallback.LeadProgressType last_lead;
-    public Pub.AI.ContentCallback.FollowStatusType last_follow;
     public Pub.AI.ContentCallback.TetherStatusType last_tether;
     public static NpcShipEvents instance = new();
 }
 
 public partial class DockReservation : IClone<DockReservation>
 {
-    public DockReservation(uint system, uint ship, uint target, int index, bool unknown20)
+    public DockReservation(uint system, uint ship, uint target, int index, bool scripted)
     {
         time = Globals.GetGameTime();
         this.system = system;
@@ -100,13 +97,13 @@ public partial class DockReservation : IClone<DockReservation>
         this.index = index;
         this.target = target;
         at_point = false;
-        this.unknown20 = unknown20;
+        this.scripted = scripted;
     }
 
     public DockReservation(NpcDirectives? npc, uint target, int index)
     {
         time = Globals.GetGameTime();
-        unknown20 = false;
+        scripted = false;
         system = npc!.get_system()!.get_id();
         ship = npc.id;
         this.index = index;
@@ -120,23 +117,12 @@ public partial class DockReservation : IClone<DockReservation>
     public int index;
     public bool at_point;
     public double time;
-    public bool unknown20;
+    public bool scripted;
 
     public DockReservation Clone()
     {
         DockReservation copy = (DockReservation)MemberwiseClone();
         return copy;
-    }
-
-    public void CopyFrom(DockReservation other)
-    {
-        system = other.system;
-        ship = other.ship;
-        target = other.target;
-        index = other.index;
-        at_point = other.at_point;
-        time = other.time;
-        unknown20 = other.unknown20;
     }
 }
 
@@ -181,12 +167,6 @@ public partial class LockedGate : IClone<LockedGate>
     {
         return new LockedGate(gate, clients);
     }
-
-    public void CopyFrom(LockedGate other)
-    {
-        gate = other.gate;
-        clients.CopyFrom(other.clients);
-    }
 }
 
 public partial struct DockState
@@ -199,7 +179,7 @@ public partial struct DockState
 
 public static partial class Globals
 {
-    public static float g_wander_clearance = 150.0f;
+    public const float WANDER_CLEARANCE = 150.0f;
 }
 
 public static partial class SpaceClasses_h

@@ -100,7 +100,6 @@ public partial class GateTunnel
     public Transform transform = Transform.Identity;
     public Ship? ship;
     public float time;
-    public byte[] unknown268 = new byte[4];
     public int span;
     public float progress;
     public Vector shipPosition;

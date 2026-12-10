@@ -19,7 +19,6 @@ public partial class EffectKindList
                 head = link;
             }
             tail = link;
-            count++;
         }
     }
 
@@ -55,10 +54,8 @@ public partial class EffectKindList
             link.next = null;
             link.prev = null;
         }
-        count--;
     }
 
-    public int count = 0;
     public EffectLink? tail;
     public EffectLink? head;
 }
@@ -85,19 +82,18 @@ public partial class Effect
 
     public void Delete() => Destruct();
 
-    public int addref()
+    public void addref()
     {
-        return ++refs;
+        ++refs;
     }
 
-    public int release()
+    public void release()
     {
         int left = --refs;
         if (left <= 0)
         {
             Delete();
         }
-        return left;
     }
 
     public virtual bool start_effect(EffectArch? effectArch)
@@ -497,24 +493,23 @@ public partial class ParticleEffect
             Transform world = get_world_transform();
             set_lod(lod);
             effect.SetTransform(global::Liberty.Rendering.Alchemy.FxTransformSelector.World, world);
-            effect.UpdateTransforms(0.0f);
+            effect.UpdateTransforms();
             effect.Update(seconds);
         }
         return true;
     }
 
-    public override bool draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         shown = false;
         if (GetConfigOption((int)CONFIG_PARTICLES) == 0)
         {
-            return false;
+            return;
         }
         if (effect != null)
         {
             effect.Draw(camera);
         }
-        return true;
     }
 
     public override void set_strength(float strength)
@@ -619,9 +614,8 @@ public partial class CameraParticles
         return !done;
     }
 
-    public override bool draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        return true;
     }
 }
 
@@ -671,7 +665,6 @@ public partial class BeamEffect
         beamArch = null;
         shown = false;
         hit = false;
-        player = false;
         playerShot = false;
         radius = 50.0f;
         elapsed = -1.0f;
@@ -821,12 +814,12 @@ public partial class BeamEffect
         set_render_states(rp, no_vertex_color_states);
     }
 
-    public override bool draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         shown = false;
         if (GetConfigOption((int)CONFIG_PARTICLES) == 0)
         {
-            return false;
+            return;
         }
 
         Transform world = Transform.Identity;
@@ -842,7 +835,7 @@ public partial class BeamEffect
             fade = fading / beamFadeTime;
             if (fade <= 0.0f)
             {
-                return false;
+                return;
             }
         }
 
@@ -857,13 +850,12 @@ public partial class BeamEffect
                     draw_bolt(world, travelled, fade);
                     break;
             }
-            return true;
+            return;
         }
         draw_spear(world, 0.0f, fade);
-        return true;
     }
 
-    public bool draw_spear(in Transform world, float travelled, float fade)
+    public void draw_spear(in Transform world, float travelled, float fade)
     {
         float width = beamArch.core_width;
         if (travelled == 0.0f && playerShot && !Space_IsInside())
@@ -945,10 +937,9 @@ public partial class BeamEffect
         builder.IndexTriangle(tc, itail, icnx);
         builder.IndexTriangle(tc, itail, icy);
         builder.IndexTriangle(tc, itail, icny);
-        return true;
     }
 
-    public bool draw_bolt(in Transform world, float travelled, float fade)
+    public void draw_bolt(in Transform world, float travelled, float fade)
     {
         float width = beamArch.core_width;
         if (travelled == 0.0f)
@@ -1064,7 +1055,6 @@ public partial class BeamEffect
         builder.IndexTriangle(io, itail, ionx);
         builder.IndexTriangle(io, itail, ioy);
         builder.IndexTriangle(io, itail, iony);
-        return true;
     }
 
     public void set_speed(float speed)
@@ -1079,10 +1069,9 @@ public partial class BeamEffect
         }
     }
 
-    public void set_hit(bool hitSomething, bool hitPlayer)
+    public void set_hit(bool hitSomething)
     {
         hit = hitSomething;
-        player = hitPlayer;
     }
 }
 
@@ -1098,18 +1087,16 @@ public static partial class Globals
         return 1.0f - detail;
     }
 
-    public static int Effect_LoadShapes()
+    public static void Effect_LoadShapes()
     {
-        int result = 0;
         foreach (UniqueCacheString file in shapeFiles)
         {
-            result = effectShapes.load(file, null);
+            effectShapes.load(file, null);
         }
         if (ClientDALib.FxRuntime != null && meshFactory.ptr == null && FxMesh_CreateFactory(ref meshFactory.ptr))
         {
             ClientDALib.FxRuntime.MeshFactory = meshFactory.ptr;
         }
-        return result;
     }
 
     public static void Effect_Shutdown()
@@ -1158,10 +1145,6 @@ public static partial class Globals
         if (ClientDALib.Alchemy != null)
         {
             ClientDALib.Alchemy.Batching = GetConfigOption((int)CONFIG_BATCH_PARTICLES) != 0;
-            (bool UseDynamicVertexBuffer, bool CopyToDynamicVertexBuffer) settings = default;
-            settings.UseDynamicVertexBuffer = GetConfigOption((int)CONFIG_USE_DYN_VB) == 1;
-            settings.CopyToDynamicVertexBuffer = GetConfigOption((int)CONFIG_COPY_TO_DYN_VB) == 1;
-            ClientDALib.Alchemy.Settings = settings;
         }
         ClientDALib.MaterialBatcher.SetBinPriority(1, -1);
 
@@ -1279,7 +1262,7 @@ internal static partial class Effect_cpp
 
     internal static Heap ParticleHeap()
     {
-        ParticleHeap_heap ??= new Heap(0, -1);
+        ParticleHeap_heap ??= new Heap();
         return ParticleHeap_heap;
     }
 
@@ -1302,8 +1285,6 @@ internal static partial class Effect_cpp
             detail = 1.0f - v;
         }
     }
-
-    internal static PerfOptions.Registrar genericEffectOption;
 
     internal static void TextureRange(int type, float a0, float a1, float b0, float b1, ref float from, ref float to)
     {

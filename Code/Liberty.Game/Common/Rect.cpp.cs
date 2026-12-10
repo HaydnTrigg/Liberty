@@ -1,4 +1,3 @@
-using static Liberty.Game.Common.Rect_cpp;
 
 namespace Liberty.Game.Common;
 
@@ -46,64 +45,6 @@ public partial struct Rect
 
 public static partial class Globals
 {
-    public static Rect rect_intersect(in Rect a, in Rect b)
-    {
-        int left = global::System.Math.Max(a.leftmost(), b.leftmost());
-        int right = global::System.Math.Min(a.rightmost(), b.rightmost());
-        if (right < left)
-        {
-            return new Rect(0, 0, 0, 0);
-        }
-
-        int top = global::System.Math.Max(a.topmost(), b.topmost());
-        int bottom = global::System.Math.Min(a.bottommost(), b.bottommost());
-        if (bottom < top)
-        {
-            return new Rect(0, 0, 0, 0);
-        }
-
-        Rect result = new Rect();
-        result.init_from_ltrb(left, top, right, bottom);
-        return result;
-    }
-
-    public static Rect rect_union(in Rect a, in Rect b)
-    {
-        if (a.@null())
-        {
-            return b;
-        }
-        if (b.@null())
-        {
-            return a;
-        }
-
-        Rect result = new Rect();
-        int bottom = global::System.Math.Max(a.bottommost(), b.bottommost());
-        int right = global::System.Math.Max(a.rightmost(), b.rightmost());
-        int top = global::System.Math.Min(a.topmost(), b.topmost());
-        int left = global::System.Math.Min(a.leftmost(), b.leftmost());
-        result.init_from_ltrb(left, top, right, bottom);
-        return result;
-    }
-
-    public static Liberty.Platform.Interop.Rect Rect_to_RECT(in Rect rect)
-    {
-        Liberty.Platform.Interop.Rect result = default;
-        result.Left = rect.x;
-        result.Right = rect.rightmost() - 1;
-        result.Top = rect.y;
-        result.Bottom = rect.bottommost() - 1;
-        return result;
-    }
-
-    public static Rect RECT_to_Rect(Liberty.Platform.Interop.Rect rect)
-    {
-        Rect result = new Rect();
-        result.init_from_ltrb(rect.Left, rect.Top, rect.Right + 1, rect.Bottom + 1);
-        return result;
-    }
-
     public static global::Liberty.Engine.Cameras.ViewPane Rect_to_ViewRect(in Rect rect)
     {
         global::Liberty.Engine.Cameras.ViewPane result = new global::Liberty.Engine.Cameras.ViewPane();
@@ -113,15 +54,5 @@ public static partial class Globals
         result.Y1 = rect.bottommost();
         return result;
     }
-
-    public static Rect ViewRect_to_Rect(in global::Liberty.Engine.Cameras.ViewPane view)
-    {
-        Rect result = new Rect();
-        result.init_from_ltrb(view.X0, view.Y0, view.X1, view.Y1);
-        return result;
-    }
 }
 
-internal static partial class Rect_cpp
-{
-}

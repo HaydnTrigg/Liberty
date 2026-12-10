@@ -49,7 +49,7 @@ internal static partial class ContentData_cpp
 {
     internal static void ReadDataIni(string? file, global::System.Action<INI_Reader>? reader)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         OpenDataIni(file, ini);
         reader!(ini);
         ini.close();

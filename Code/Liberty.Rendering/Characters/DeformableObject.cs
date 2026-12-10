@@ -7,7 +7,6 @@ using Liberty.Engine.Scene.Animation;
 using Liberty.Files.FileSystems;
 using Liberty.Platform;
 using Liberty.Rendering.Materials;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Characters;
 
@@ -18,8 +17,6 @@ public sealed class ScriptLink
     internal int Instance { get; set; } = -1;
 
     internal IKScriptLink? Aim { get; init; }
-
-    internal float StartHeight { get; set; }
 
     internal void Release(AnimationComponent animation)
     {
@@ -44,8 +41,6 @@ public sealed class DeformableObject : IAnimationEventHandler
     private readonly AnimationComponent animation;
     private readonly List<ScriptLink> activeScripts = [];
     private DeformablePart[] parts = [];
-    private IDeformableEventHandler? callback;
-    private nint userData;
     private float lastHeight;
     private float deformTimer;
 
@@ -91,11 +86,8 @@ public sealed class DeformableObject : IAnimationEventHandler
         return n;
     }
 
-    internal bool Create(DeformPartDesc[] descriptions, IDeformableEventHandler? handler, nint data)
+    internal bool Create(DeformPartDesc[] descriptions)
     {
-        callback = handler;
-        userData = data;
-
         parts = new DeformablePart[descriptions.Length];
         for (int i = 0; i < parts.Length; i++)
         {
@@ -330,7 +322,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             deformTimer = component.DeformPeriod;
             foreach (DeformablePart part in parts)
             {
-                part.Deform(dt);
+                part.Deform();
             }
         }
     }
@@ -351,9 +343,9 @@ public sealed class DeformableObject : IAnimationEventHandler
         return a;
     }
 
-    public Visibility Render(IRenderCamera camera, IMaterial? material, uint flags)
+    public void Render(IRenderCamera camera, IMaterial? material, uint flags)
     {
-        Visibility visibility = Visibility.Unknown;
+        Visibility visibility = Visibility.Undetermined;
 
         float radius = 0;
         Vector center = new(0, 0, 0);
@@ -383,7 +375,6 @@ public sealed class DeformableObject : IAnimationEventHandler
             Visibility childVisibility = component.Graphics.RenderInstance(camera, Root, 1.0f, flags | DontCullFrustum | RelativeLod, material);
             visibility = CombineVisibility(visibility, childVisibility);
         }
-        return visibility;
     }
 
     public int StartMotion(ScriptSet? set, string scriptName, float startTime, float transitionDuration, float timeScale = 1.0f,
@@ -393,7 +384,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         Update();
 
-        int instance = animation.CreateScriptInstance(set, Root, scriptName, this, motionUserData != 0 ? motionUserData : userData);
+        int instance = animation.CreateScriptInstance(set, Root, scriptName, this, motionUserData);
         if (instance == -1)
         {
             return result;
@@ -429,7 +420,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         if (0 <= animation.ScriptStart(instance, flags, startTime, timeScale, transitionDuration, weight, scale, start))
         {
-            activeScripts.Add(new ScriptLink { Instance = instance, StartHeight = startHeight });
+            activeScripts.Add(new ScriptLink { Instance = instance });
             result = instance;
         }
         else
@@ -608,13 +599,13 @@ public sealed class DeformableObject : IAnimationEventHandler
         return activeScripts.Count;
     }
 
-    public bool EnumerateHardpoints(Action<int, string> callback)
+    public void EnumerateHardpoints(Action<int, string> callback)
     {
         Hardpoints? hardpoints = engine.GetComponent<Hardpoints>();
         if (hardpoints == null)
         {
             Log.Warning("Deform: Unable to acquire IID_IHardpoint, unable to continue");
-            return false;
+            return;
         }
 
         foreach (DeformablePart part in parts)
@@ -626,7 +617,6 @@ public sealed class DeformableObject : IAnimationEventHandler
                 hardpoints.EnumerateHardpoints(name => callback(bone, name), skeleton.Archetype!.Bones[j].Archetype);
             }
         }
-        return true;
     }
 
     public bool GetBoundingSphere(out float radius, out Vector center)
@@ -749,17 +739,8 @@ public sealed class DeformableObject : IAnimationEventHandler
             animation.Start(channel, parameters);
 
             Quaternion.Identity.CopyTo(state);
-            engine.GetJointState(joints[i], JointStateType.Basic, state);
+            engine.GetJointState(joints[i], state);
             aim.Rmid[i] = new Matrix3(Quaternion.From(state));
-
-            foreach (int locked in description.LockedChildren)
-            {
-                if (locked == joints[i])
-                {
-                    aim.Locked[i] = true;
-                    break;
-                }
-            }
         }
 
         return link;
@@ -792,20 +773,8 @@ public sealed class DeformableObject : IAnimationEventHandler
         return null;
     }
 
-    void IAnimationEventHandler.OnEvent(ChannelObject channel, nint userSupplied, ReadOnlySpan<AnimationEvent> events)
+    void IAnimationEventHandler.OnEvent(nint userSupplied, ReadOnlySpan<AnimationEvent> events)
     {
-        if (callback == null)
-        {
-            return;
-        }
-
-        string? scriptName = null;
-        if (FindScript(channel) is ScriptLink link)
-        {
-            animation.GetInstanceName(link.Instance, out scriptName);
-        }
-
-        callback.OnEvent(scriptName, userSupplied, events);
     }
 
     void IAnimationEventHandler.OnLoop(ChannelObject channel, ref Transform transform, nint userSupplied)
@@ -823,7 +792,5 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         transform.Translation = new Vector(position.X, height, position.Z);
         transform.Orientation = new Matrix3(GetHeadingQuaternion(transform.Orientation));
-
-        callback?.OnLoop(channel, ref transform, userSupplied);
     }
 }

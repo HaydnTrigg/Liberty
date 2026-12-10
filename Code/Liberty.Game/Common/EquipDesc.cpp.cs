@@ -132,14 +132,6 @@ public partial class EquipDescList
         }
     }
 
-    public void append(EquipDescList other)
-    {
-        foreach (EquipDesc item in other.equip)
-        {
-            equip.push_back(item.Clone());
-        }
-    }
-
     public int add_equipment_item(EquipDesc item, bool combine)
     {
         return AddEquipmentItem(this, item, combine);

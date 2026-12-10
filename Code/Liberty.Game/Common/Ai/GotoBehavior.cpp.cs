@@ -4,41 +4,35 @@ using static Liberty.Game.Common.GotoBehavior_cpp;
 
 public partial class GotoBehavior
 {
-    public GotoBehavior(int type) : base(type)
+    public GotoBehavior() : base()
     {
         engine_engaged = true;
         turning = false;
         turn = new Vector(0.0f, 0.0f, 0.0f);
         cruise = false;
         throttle = 0.0f;
-        throttle_set = false;
         brake_reverse = false;
-        unknown2F0 = 1.5f;
         goto_mode = 3;
         target_position = new Vector(0.0f, 0.0f, 0.0f);
         target.set(null);
-        unknown369 = false;
         no_stop = false;
         cruise_engaged = false;
         force_cruise = false;
         no_cruise = false;
         arrive_distance = 200.0f;
-        speed = -1.0f;
         directive_throttle = 1.0f;
         first_update = true;
         wait_for_facing = true;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            unknown367 = true;
-            move.init(owner, state, m);
-            move.set_unknown58(unknown367);
-            face.init(owner, state, m);
-            spline.init(owner, state, m);
+            move.init(owner, state, manager);
+            face.init(owner, state, manager);
+            spline.init(owner, state, manager);
         }
         return ok;
     }
@@ -46,7 +40,6 @@ public partial class GotoBehavior
     public override void activate()
     {
         base.activate();
-        unknown369 = false;
         int error = owner.is_cruise_active(ref cruise_engaged);
         move.set_mode(cruise_engaged && error == 0 ? 2 : 0);
         first_update = true;
@@ -74,16 +67,16 @@ public partial class GotoBehavior
         base.deactivate();
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         if (!directed)
         {
-            return set_status(2);
+            return 2;
         }
-        return set_status(1);
+        return 1;
     }
 
-    public override int check(float arg0)
+    public override int check()
     {
         IObjRW? t = null;
         owner.get_target(ref t);
@@ -153,23 +146,23 @@ public partial class GotoBehavior
                 {
                     if (state.info.is_player())
                     {
-                        owner.request_dock_cancel(3, 0);
+                        owner.request_dock_cancel(3);
                     }
                     cruise_engaged = false;
                     finished = true;
                     deactivate();
                     directed = false;
-                    mgr.set_behavior_result(2, 2);
+                    mgr.set_behavior_result(2);
                     return result = 3;
                 }
                 if (state.info.is_player() && target.get().get_velocity().MagnitudeSquared() > MAX_TARGET_SPEED_SQUARED)
                 {
-                    owner.request_dock_cancel(2, 0);
+                    owner.request_dock_cancel(2);
                     cruise_engaged = false;
                     finished = true;
                     deactivate();
                     directed = false;
-                    mgr.set_behavior_result(2, 2);
+                    mgr.set_behavior_result(2);
                     return result = 3;
                 }
                 destination = TurnHelper.get_center(target.get());
@@ -186,7 +179,7 @@ public partial class GotoBehavior
                         finished = true;
                         deactivate();
                         directed = false;
-                        mgr.set_behavior_result(2, 0);
+                        mgr.set_behavior_result(2);
                         return result = 2;
                     }
                 }
@@ -221,7 +214,7 @@ public partial class GotoBehavior
                         finished = true;
                         deactivate();
                         directed = false;
-                        mgr.set_behavior_result(2, 0);
+                        mgr.set_behavior_result(2);
                         return result = 2;
                     }
                 }
@@ -414,7 +407,7 @@ public partial class GotoBehavior
             finished = true;
             deactivate();
             directed = false;
-            mgr.set_behavior_result(2, r == 2 ? 0 : 2);
+            mgr.set_behavior_result(2);
         }
         return result = r;
     }
@@ -446,7 +439,6 @@ public partial class GotoBehavior
                 path.points[1] = go.spline.points[0];
                 path.points[2] = go.spline.points[1];
                 path.points[3] = go.spline.points[3];
-                path.calculate_arclength();
                 spline.start(path);
                 spline.set_cruise_engine(go.forceCruise);
                 destination = path.points[2];
@@ -459,7 +451,6 @@ public partial class GotoBehavior
 
         arrive_distance = go.range;
         move.set_arrive_distance(go.range);
-        speed = go.thrust;
         if (go.thrust <= 0.00001)
         {
             directive_throttle = 1.0f;
@@ -468,8 +459,6 @@ public partial class GotoBehavior
         {
             directive_throttle = TurnHelper.get_projected_throttle(owner, go.thrust, 1);
         }
-        unknown367 = go.unknown59;
-        move.set_unknown58(unknown367);
         no_stop = go.keepMoving;
         move.set_cruise(no_stop ? 2 : 0);
         spline.set_cruise(no_stop ? 2 : 0);
@@ -516,7 +505,6 @@ public partial class GotoBehavior
 
     public override void update_throttle(float t)
     {
-        throttle_set = true;
         throttle = t;
         engine_engaged = true;
     }

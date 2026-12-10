@@ -8,21 +8,18 @@ public partial struct CHAT_ID
     {
         id = 0;
         channel = false;
-        unknown03 = 0;
     }
 
     public CHAT_ID(uint client)
     {
         id = (ushort)client;
         channel = false;
-        unknown03 = 0;
     }
 
     public CHAT_ID(ushort number, bool is_channel)
     {
         id = number;
         channel = is_channel;
-        unknown03 = 0;
     }
 
     public static bool operator ==(CHAT_ID left, CHAT_ID right)
@@ -49,12 +46,11 @@ public partial struct CHAT_ID
 
     public readonly uint value()
     {
-        return id | ((uint)(channel ? 1 : 0) << 16) | ((uint)unknown03 << 24);
+        return id | ((uint)(channel ? 1 : 0) << 16);
     }
 
     [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort id;
     [global::System.Runtime.InteropServices.FieldOffset(2)] public bool channel;
-    [global::System.Runtime.InteropServices.FieldOffset(3)] public byte unknown03;
 }
 
 public partial class XFireWeaponInfo
@@ -156,7 +152,7 @@ public partial class MissionLogData : IClone<MissionLogData>
 public partial class XTractorObjects
 {
     public uint ship;
-    public ushort unknown04;
+    public ushort tractor;
     public StdVector<uint> objects = new();
 }
 
@@ -171,7 +167,7 @@ public partial class XActivateCruise
 {
     public uint ship;
     public bool activate;
-    public bool unknown05;
+    public bool disrupted;
 }
 
 public partial class XActivateThrusters
@@ -205,78 +201,51 @@ public partial class XJettisonCargo
 
 public partial struct XSetManeuver
 {
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
-}
-
-public partial struct SGFGoodBuyInfo
-{
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
-    public uint unknown0C;
-}
-
-public partial struct SGFGoodSellInfo
-{
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
-}
-
-public partial struct SGFGoodVaporizedInfo
-{
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
+    public uint target;
+    public uint ship;
+    public uint maneuver;
 }
 
 public partial class SSPMunitionCollisionInfo
 {
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
-    public ushort unknown0C;
-    public Vector pos;
+    public uint munition;
+    public uint attacker;
+    public uint target;
+    public ushort targetSubObj;
 }
 
 public partial struct SSPBadLandsObjCollisionInfo
 {
-    public uint unknown00;
-    public uint unknown04;
-    public ushort unknown08;
+    public uint mine;
+    public uint @object;
 }
 
 public partial struct SSPObjCollisionInfo
 {
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
-    public ushort unknown0C;
-    public float unknown10;
+    public uint attacker;
+    public uint target;
+    public ushort targetSubObj;
+    public float damage;
 }
 
 public partial struct SSPUseItem
 {
-    public uint unknown00;
-    public ushort unknown04;
-    public ushort unknown06;
+    public uint ship;
+    public ushort id;
+    public ushort count;
 }
 
 public partial class SLoginInfo
 {
     public ushort[] account = new ushort[80];
-    public ushort[] unknownA0 = new ushort[16];
-    public bool unknownC0;
+    public bool newAccount;
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 1026)]
+[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 514)]
 public partial struct SLoginData
 {
     [global::System.Runtime.InteropServices.FieldOffset(0)] public Array256<ushort> account;
-    [global::System.Runtime.InteropServices.FieldOffset(512)] public Array256<ushort> unknown200;
-    [global::System.Runtime.InteropServices.FieldOffset(1024)] public bool unknown400;
+    [global::System.Runtime.InteropServices.FieldOffset(512)] public bool newAccount;
 
     public void Zero()
     {
@@ -292,15 +261,6 @@ public partial struct SCreateCharacterInfo
     [global::System.Runtime.InteropServices.FieldOffset(52)] public uint @base;
     [global::System.Runtime.InteropServices.FieldOffset(56)] public uint package;
     [global::System.Runtime.InteropServices.FieldOffset(60)] public uint pilot;
-}
-
-public partial class SCreateCharacterData
-{
-    public ushort[] name = new ushort[64];
-    public uint nickName;
-    public uint @base;
-    public uint package;
-    public uint pilot;
 }
 
 public partial class SSPObjUpdateInfo
@@ -325,7 +285,7 @@ public partial class SSPObjUpdateInfoSimple
 
 public partial class FLPACKET_LOGINRESPONSE
 {
-    public byte unknown00;
+    public byte result;
 }
 
 public partial class FLPACKET_ITEMTRACTORED
@@ -346,27 +306,21 @@ public partial class FLPACKET_ITEMTRACTORED
 
 public partial class FLPACKET_USEITEM
 {
-    public uint unknown00;
-    public ushort unknown04;
-    public ushort unknown06;
-}
-
-public partial class FLPACKET_ADJUSTATTITUDE
-{
-    public uint unknown00;
-    public float unknown04;
+    public uint ship;
+    public ushort id;
+    public ushort count;
 }
 
 public partial class FLPACKET_DESTROYOBJECT
 {
     public FLPACKET_DESTROYOBJECT()
     {
-        unknown00 = 0;
-        unknown04 = 0;
+        id = 0;
+        type = 0;
     }
 
-    public uint unknown00;
-    public uint unknown04;
+    public uint id;
+    public uint type;
 }
 
 public partial class FLPACKET_ACTIVATEOBJECT
@@ -378,8 +332,7 @@ public partial class FLPACKET_ACTIVATEOBJECT
 
 public partial class FLPACKET_CHARSELECTVERIFIED
 {
-    public uint unknown00;
-    public double unknown08;
+    public uint vibe;
     public bool accepted;
 }
 
@@ -391,53 +344,39 @@ public partial class FLPACKET_EXPLODEASTEROIDMINE
 
 public partial class FLPACKET_SYSTEM_SWITCH_OUT
 {
-    public uint unknown00;
-    public uint unknown04;
+    public uint ship;
+    public uint gate;
 }
 
 public partial class FLPACKET_SYSTEM_SWITCH_IN
 {
-    public uint unknown00;
-    public uint unknown04;
-    public Vector unknown08;
-    public Quaternion unknown14;
+    public uint ship;
+    public uint gateType;
+    public Vector position;
+    public Quaternion orientation;
 }
 
 public partial class FLPACKET_LAND
 {
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
+    public uint ship;
+    public uint dockObject;
+    public uint @base;
 }
 
 public partial class FLPACKET_LAUNCH
 {
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
-    public Quaternion unknown0C;
-    public Vector unknown1C;
+    public uint ship;
+    public uint dockObject;
+    public uint dockIndex;
+    public Quaternion orientation;
+    public Vector position;
 }
 
 public partial class FLPACKET_SETMISSIONOBJECTIVESTATE
 {
-    public uint unknown00;
-    public byte unknown04;
-    public uint unknown08;
-}
-
-public partial class FLPACKET_CFGINTERFACENOTIFICATION
-{
-    public uint unknown00;
-    public uint unknown04;
-    public byte unknown08;
-}
-
-public partial class FLPACKET_REPAIROBJECT
-{
-    public uint unknown00;
-    public ushort unknown04;
-    public uint unknown08;
+    public uint missionId;
+    public byte objective;
+    public uint state;
 }
 
 public partial class FLPACKET_CREATEMINE
@@ -451,7 +390,6 @@ public partial class FLPACKET_CREATEMINE
         position = new Vector(0.0f, 0.0f, 0.0f);
         velocity = new Vector(0.0f, 0.0f, 0.0f);
         angularVelocity = new Vector(0.0f, 0.0f, 0.0f);
-        unknown44 = 0;
     }
 
     public uint id;
@@ -462,7 +400,6 @@ public partial class FLPACKET_CREATEMINE
     public Quaternion orientation;
     public Vector velocity;
     public Vector angularVelocity;
-    public uint unknown44;
 }
 
 public partial class FLPACKET_CREATEGUIDED
@@ -473,39 +410,36 @@ public partial class FLPACKET_CREATEGUIDED
     public uint targetID;
     public ushort targetSubObj;
     public uint archID;
-    public uint unknown2C;
     public uint ownerID;
     public ushort launcherID;
 }
 
 public partial class FLPACKET_SETCAMERA
 {
-    public Vector unknown00;
-    public Quaternion unknown0C;
-    public float unknown1C;
-    public float unknown20;
+    public Vector position;
+    public Quaternion orientation;
 }
 
 public partial class FLPACKET_BURNFUSE
 {
     public FLPACKET_BURNFUSE()
     {
-        unknown00 = 0;
-        unknown04 = 0;
-        unknown08 = 0;
-        unknown0C = SUBOBJ_ID_NONE;
-        unknown10 = 0.0f;
-        unknown14 = -1.0f;
-        unknown18 = 1;
+        inflictor = 0;
+        @object = 0;
+        fuseId = 0;
+        subObj = SUBOBJ_ID_NONE;
+        time = 0.0f;
+        lifetime = -1.0f;
+        ignite = 1;
     }
 
-    public uint unknown00;
-    public uint unknown04;
-    public uint unknown08;
-    public ushort unknown0C;
-    public float unknown10;
-    public float unknown14;
-    public byte unknown18;
+    public uint inflictor;
+    public uint @object;
+    public uint fuseId;
+    public ushort subObj;
+    public float time;
+    public float lifetime;
+    public byte ignite;
 }
 
 public partial class FLPACKET_CREATELOOT_ITEM
@@ -519,7 +453,6 @@ public partial class FLPACKET_CREATELOOT_ITEM
         archID = 0;
         hitPts = 0;
         name = 0;
-        unknown44 = true;
         temporary = false;
         flagged = false;
     }
@@ -534,7 +467,6 @@ public partial class FLPACKET_CREATELOOT_ITEM
     public Vector position;
     public Quaternion orientation;
     public Vector velocity;
-    public bool unknown44;
     public bool temporary;
     public bool flagged;
 }
@@ -543,16 +475,12 @@ public partial class FLPACKET_CREATELOOT
 {
     public FLPACKET_CREATELOOT()
     {
-        flagged = false;
-        temporary = false;
         items = null;
         count = 0;
     }
 
     public uint ownerID;
-    public uint unknown04;
-    public bool flagged;
-    public bool temporary;
+    public uint kind;
     public FLPACKET_CREATELOOT_ITEM[]? items;
     public byte count;
 }
@@ -578,9 +506,6 @@ public partial struct ShipTypeKills
 public partial class PlayerStats : IClone<PlayerStats>
 {
     public int missionsCompleted = 0;
-    public int missionsAborted = 0;
-    public int missionsFailed = 0;
-    public float cashEarned = 0.0f;
     public float timePlayed = 0.0f;
     public int systemsVisited = 0;
     public int basesVisited = 0;
@@ -601,9 +526,6 @@ public partial class PlayerStats : IClone<PlayerStats>
     public void CopyFrom(PlayerStats other)
     {
         missionsCompleted = other.missionsCompleted;
-        missionsAborted = other.missionsAborted;
-        missionsFailed = other.missionsFailed;
-        cashEarned = other.cashEarned;
         timePlayed = other.timePlayed;
         systemsVisited = other.systemsVisited;
         basesVisited = other.basesVisited;
@@ -634,21 +556,6 @@ public partial class FLPACKET_SETREPUTATION
     public FmtStr firstName = new();
     public FmtStr secondName = new();
     public ushort[] name = new ushort[24];
-
-    protected virtual void Destruct()
-    {
-        secondName.Delete();
-        firstName.Delete();
-    }
-
-    public void Delete() => Destruct();
-}
-
-public partial class FLPACKET_SETGROUPFEELINGS
-{
-    public string name { get; set => field = Text.Fit(value, 15); } = "";
-    public FLPACKET_REPRELATION[]? relations;
-    public byte relationCount;
 }
 
 [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 148)]
@@ -656,105 +563,79 @@ public partial struct FLPACKET_SETDIRECTIVE
 {
     public FLPACKET_SETDIRECTIVE()
     {
-        unknown04 = 0;
-        unknown08 = 0;
-        unknown0C = 0;
-        unknown10 = 0;
-        unknown14 = 0;
-        unknown18 = -1;
-        unknown1C = 0;
-        unknown20 = 0;
-        unknown24 = 0;
-        unknown28 = 0;
-        unknown2C = 0;
-        unknown30 = new Vector(0, 0, 0);
-        unknown3C = 0;
-        unknown40 = 3;
-        unknown44 = new Vector(0, 0, 0);
-        unknown50 = 0;
-        unknown54 = new Vector(0, 0, 0);
-        unknown60 = new Vector(0, 0, 0);
-        unknown6C = new Vector(0, 0, 0);
-        unknown78 = new Vector(0, 0, 0);
-        unknown84 = 0;
-        unknown88 = 0;
-        unknown8C = 0;
-        unknown8D = 0;
-        unknown8E = 0;
-        unknown8F = 0;
-        unknown90 = 0;
+        dockUseIndex = 0;
+        delayTime = 0;
+        dockTarget = 0;
+        dockDirectionRing = 0;
+        dockIndex = -1;
+        paceObject = 0;
+        paceNearDistance = 0;
+        paceFarDistance = 0;
+        followTarget = 0;
+        followDistance = 0;
+        followOffset = new Vector(0, 0, 0);
+        followMaxRange = 0;
+        gotoType = 3;
+        gotoPosition = new Vector(0, 0, 0);
+        gotoTarget = 0;
+        gotoSpline0 = new Vector(0, 0, 0);
+        gotoSpline1 = new Vector(0, 0, 0);
+        gotoSpline2 = new Vector(0, 0, 0);
+        gotoSpline3 = new Vector(0, 0, 0);
+        gotoRange = 0;
+        gotoThrust = 0;
+        gotoKeepMoving = 0;
+        gotoForceCruise = 0;
+        gotoNoCruise = 0;
+        gotoNoAvoidance = 0;
     }
 
     [global::System.Runtime.InteropServices.FieldOffset(0)] public uint kind;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public uint unknown04;
-    [global::System.Runtime.InteropServices.FieldOffset(8)] public byte unknown08;
-    [global::System.Runtime.InteropServices.FieldOffset(12)] public float unknown0C;
-    [global::System.Runtime.InteropServices.FieldOffset(16)] public uint unknown10;
-    [global::System.Runtime.InteropServices.FieldOffset(20)] public uint unknown14;
-    [global::System.Runtime.InteropServices.FieldOffset(24)] public int unknown18;
-    [global::System.Runtime.InteropServices.FieldOffset(28)] public uint unknown1C;
-    [global::System.Runtime.InteropServices.FieldOffset(32)] public float unknown20;
-    [global::System.Runtime.InteropServices.FieldOffset(36)] public float unknown24;
-    [global::System.Runtime.InteropServices.FieldOffset(40)] public uint unknown28;
-    [global::System.Runtime.InteropServices.FieldOffset(44)] public float unknown2C;
-    [global::System.Runtime.InteropServices.FieldOffset(48)] public Vector unknown30;
-    [global::System.Runtime.InteropServices.FieldOffset(60)] public float unknown3C;
-    [global::System.Runtime.InteropServices.FieldOffset(64)] public uint unknown40;
-    [global::System.Runtime.InteropServices.FieldOffset(68)] public Vector unknown44;
-    [global::System.Runtime.InteropServices.FieldOffset(80)] public uint unknown50;
-    [global::System.Runtime.InteropServices.FieldOffset(84)] public Vector unknown54;
-    [global::System.Runtime.InteropServices.FieldOffset(96)] public Vector unknown60;
-    [global::System.Runtime.InteropServices.FieldOffset(108)] public Vector unknown6C;
-    [global::System.Runtime.InteropServices.FieldOffset(120)] public Vector unknown78;
-    [global::System.Runtime.InteropServices.FieldOffset(132)] public float unknown84;
-    [global::System.Runtime.InteropServices.FieldOffset(136)] public float unknown88;
-    [global::System.Runtime.InteropServices.FieldOffset(140)] public byte unknown8C;
-    [global::System.Runtime.InteropServices.FieldOffset(141)] public byte unknown8D;
-    [global::System.Runtime.InteropServices.FieldOffset(142)] public byte unknown8E;
-    [global::System.Runtime.InteropServices.FieldOffset(143)] public byte unknown8F;
-    [global::System.Runtime.InteropServices.FieldOffset(144)] public byte unknown90;
+    [global::System.Runtime.InteropServices.FieldOffset(8)] public byte dockUseIndex;
+    [global::System.Runtime.InteropServices.FieldOffset(12)] public float delayTime;
+    [global::System.Runtime.InteropServices.FieldOffset(16)] public uint dockTarget;
+    [global::System.Runtime.InteropServices.FieldOffset(20)] public uint dockDirectionRing;
+    [global::System.Runtime.InteropServices.FieldOffset(24)] public int dockIndex;
+    [global::System.Runtime.InteropServices.FieldOffset(28)] public uint paceObject;
+    [global::System.Runtime.InteropServices.FieldOffset(32)] public float paceNearDistance;
+    [global::System.Runtime.InteropServices.FieldOffset(36)] public float paceFarDistance;
+    [global::System.Runtime.InteropServices.FieldOffset(40)] public uint followTarget;
+    [global::System.Runtime.InteropServices.FieldOffset(44)] public float followDistance;
+    [global::System.Runtime.InteropServices.FieldOffset(48)] public Vector followOffset;
+    [global::System.Runtime.InteropServices.FieldOffset(60)] public float followMaxRange;
+    [global::System.Runtime.InteropServices.FieldOffset(64)] public uint gotoType;
+    [global::System.Runtime.InteropServices.FieldOffset(68)] public Vector gotoPosition;
+    [global::System.Runtime.InteropServices.FieldOffset(80)] public uint gotoTarget;
+    [global::System.Runtime.InteropServices.FieldOffset(84)] public Vector gotoSpline0;
+    [global::System.Runtime.InteropServices.FieldOffset(96)] public Vector gotoSpline1;
+    [global::System.Runtime.InteropServices.FieldOffset(108)] public Vector gotoSpline2;
+    [global::System.Runtime.InteropServices.FieldOffset(120)] public Vector gotoSpline3;
+    [global::System.Runtime.InteropServices.FieldOffset(132)] public float gotoRange;
+    [global::System.Runtime.InteropServices.FieldOffset(136)] public float gotoThrust;
+    [global::System.Runtime.InteropServices.FieldOffset(140)] public byte gotoKeepMoving;
+    [global::System.Runtime.InteropServices.FieldOffset(142)] public byte gotoForceCruise;
+    [global::System.Runtime.InteropServices.FieldOffset(143)] public byte gotoNoCruise;
+    [global::System.Runtime.InteropServices.FieldOffset(144)] public byte gotoNoAvoidance;
 }
 
 public partial class FLPACKET_REQUESTSPACESCRIPT
 {
-    public uint unknown000;
+    public uint @object;
     public string script { get; set => field = Text.Fit(value, 259); } = "";
-    public Vector unknown108;
-    public int unknown114;
-}
-
-public partial class FLPACKET_REPLACEMISSIONOBJECTIVE
-{
-    public uint unknown00;
-    public FmtStr text = new();
-    public uint unknown1C;
-    public byte unknown20;
-
-    protected virtual void Destruct()
-    {
-        text.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public Vector position;
+    public int kind;
 }
 
 public partial class FLPACKET_SETMISSIONMESSAGE
 {
     public FmtStr text = new();
-    public uint unknown18;
-
-    protected virtual void Destruct()
-    {
-        text.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public uint type;
 }
 
 public partial class FLPACKET_MISSIONOBJECTIVE
 {
     public FmtStr text = new();
-    public uint unknown18;
+    public uint state;
 
     protected virtual void Destruct()
     {
@@ -766,20 +647,12 @@ public partial class FLPACKET_MISSIONOBJECTIVE
 
 public partial class FLPACKET_SETMISSIONOBJECTIVES
 {
-    public uint unknown00;
+    public uint missionId;
     public FLPACKET_MISSIONOBJECTIVE[]? objectives;
     public uint objectiveCount;
-    public FmtStr unknown0C = new();
-    public FmtStr unknown24 = new();
-    public byte unknown3C;
-
-    protected virtual void Destruct()
-    {
-        unknown24.Delete();
-        unknown0C.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public FmtStr title = new();
+    public FmtStr text = new();
+    public byte missionType;
 }
 
 public partial class CEqObjCreateInfo
@@ -792,17 +665,9 @@ public partial class CEqObjCreateInfo
         vibe = -1;
         voiceID = 0;
         hitPts = -1;
-        unknown6C = 0;
+        loadout = 0;
         flagged = false;
     }
-
-    protected virtual void Destruct()
-    {
-        damage.Delete();
-        equipment.Delete();
-    }
-
-    public void Delete() => Destruct();
 
     public virtual void Clear()
     {
@@ -811,11 +676,10 @@ public partial class CEqObjCreateInfo
         @base = 0;
         vibe = -1;
         voiceID = 0;
-        unknown6C = 0;
+        loadout = 0;
         flagged = false;
         equipment.equip.clear();
         collisionGroups.clear();
-        damage.damageEntries.clear();
     }
 
     public uint id;
@@ -827,10 +691,9 @@ public partial class CEqObjCreateInfo
     public Vector pos;
     public Quaternion orientation;
     public int hitPts;
-    public uint unknown6C;
+    public uint loadout;
     public EquipDescVector equipment = new();
     public StdList<CollisionGroupDesc> collisionGroups = new();
-    public DamageList damage = new();
     public bool flagged;
 }
 
@@ -839,9 +702,7 @@ public partial class CShipCreateInfo : CEqObjCreateInfo, IClone<CShipCreateInfo>
     public CShipCreateInfo()
     {
         ownerPlayer = 0;
-        groupName = 0;
         rank = 0;
-        throttle = 0;
         playerVibe = -1;
         groupID = 0;
         usingTradelane = false;
@@ -851,20 +712,16 @@ public partial class CShipCreateInfo : CEqObjCreateInfo, IClone<CShipCreateInfo>
     {
         base.Clear();
         ownerPlayer = 0;
-        groupName = 0;
         rank = 0;
-        throttle = 0;
         playerVibe = -1;
         groupID = 0;
         usingTradelane = false;
     }
 
     public uint ownerPlayer;
-    public uint groupName;
     public uint rank;
     public Vector velocity;
     public Vector angularVelocity;
-    public float throttle;
     public int playerVibe;
     public uint groupID;
     public bool usingTradelane;
@@ -887,17 +744,14 @@ public partial class CShipCreateInfo : CEqObjCreateInfo, IClone<CShipCreateInfo>
         pos = other.pos;
         orientation = other.orientation;
         hitPts = other.hitPts;
-        unknown6C = other.unknown6C;
+        loadout = other.loadout;
         equipment.CopyFrom(other.equipment);
         collisionGroups.CopyFrom(other.collisionGroups);
-        damage.CopyFrom(other.damage);
         flagged = other.flagged;
         ownerPlayer = other.ownerPlayer;
-        groupName = other.groupName;
         rank = other.rank;
         velocity = other.velocity;
         angularVelocity = other.angularVelocity;
-        throttle = other.throttle;
         playerVibe = other.playerVibe;
         groupID = other.groupID;
         usingTradelane = other.usingTradelane;
@@ -909,13 +763,11 @@ public partial class CSolarCreateInfo : CEqObjCreateInfo
     public CSolarCreateInfo()
     {
         dynamic = false;
-        destructible = false;
-        unknownB0 = -1;
+        observerReputation = -1;
     }
 
     public bool dynamic;
-    public bool destructible;
-    public int unknownB0;
+    public int observerReputation;
 }
 
 public partial struct CCharacterSet
@@ -925,14 +777,7 @@ public partial struct CCharacterSet
 public partial class FLPACKET_CHARACTERINFO
 {
     public OwnerList<CCharacterSet.CharacterInfo> characters = new();
-    public uint unknown14;
-
-    protected virtual void Destruct()
-    {
-        characters.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public uint failedSaves;
 }
 
 public partial struct CCharacterSet
@@ -941,47 +786,41 @@ public partial struct CCharacterSet
     {
         public CharacterInfo()
         {
-            unknown200 = false;
-            unknown201 = false;
+            isRestart = false;
+            isAutoSave = false;
             inUse = false;
-            unknown224 = 0;
-            unknown228 = 0;
-            unknown22C = 0;
-            unknown230 = 0;
-            unknown234 = 0;
-            unknown238 = 0;
-            unknown23C = 0;
-            unknown240 = 0;
-            unknown244 = 0;
-            unknown260 = 0;
-            unknown264 = 0;
-            unknown268 = 0;
-            unknown26C = 0;
-            unknown270 = 0;
+            descriptionIds = 0;
+            fileTimeLow = 0;
+            fileTimeHigh = 0;
+            shipArch = 0;
+            money = 0;
+            hullStatus = 0;
+            system = 0;
+            @base = 0;
+            room = 0;
+            voice = 0;
+            rank = 0;
         }
 
         public CHARACTER_ID id = new();
-        public bool unknown200;
-        public bool unknown201;
+        public bool isRestart;
+        public bool isAutoSave;
         public bool inUse;
         public string name = "";
         public string description = "";
-        public uint unknown224;
-        public uint unknown228;
-        public uint unknown22C;
-        public uint unknown230;
-        public uint unknown234;
-        public uint unknown238;
-        public uint unknown23C;
-        public uint unknown240;
-        public float unknown244;
+        public uint descriptionIds;
+        public uint fileTimeLow;
+        public uint fileTimeHigh;
+        public uint shipArch;
+        public uint money;
+        public float hullStatus;
         public EquipDescList equipment = new();
         public StdList<CollisionGroupDesc> collisionGroups = new();
-        public uint unknown260;
-        public uint unknown264;
-        public uint unknown268;
-        public uint unknown26C;
-        public uint unknown270;
+        public uint system;
+        public uint @base;
+        public uint room;
+        public uint voice;
+        public uint rank;
         public Costume costume = new();
         public Costume commCostume = new();
 
@@ -995,27 +834,24 @@ public partial struct CCharacterSet
         public void CopyFrom(CharacterInfo other)
         {
             id = other.id;
-            unknown200 = other.unknown200;
-            unknown201 = other.unknown201;
+            isRestart = other.isRestart;
+            isAutoSave = other.isAutoSave;
             inUse = other.inUse;
             name = other.name;
             description = other.description;
-            unknown224 = other.unknown224;
-            unknown228 = other.unknown228;
-            unknown22C = other.unknown22C;
-            unknown230 = other.unknown230;
-            unknown234 = other.unknown234;
-            unknown238 = other.unknown238;
-            unknown23C = other.unknown23C;
-            unknown240 = other.unknown240;
-            unknown244 = other.unknown244;
+            descriptionIds = other.descriptionIds;
+            fileTimeLow = other.fileTimeLow;
+            fileTimeHigh = other.fileTimeHigh;
+            shipArch = other.shipArch;
+            money = other.money;
+            hullStatus = other.hullStatus;
             equipment.CopyFrom(other.equipment);
             collisionGroups.CopyFrom(other.collisionGroups);
-            unknown260 = other.unknown260;
-            unknown264 = other.unknown264;
-            unknown268 = other.unknown268;
-            unknown26C = other.unknown26C;
-            unknown270 = other.unknown270;
+            system = other.system;
+            @base = other.@base;
+            room = other.room;
+            voice = other.voice;
+            rank = other.rank;
             costume = other.costume;
             commCostume = other.commCostume;
         }

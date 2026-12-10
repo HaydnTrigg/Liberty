@@ -9,7 +9,6 @@ public interface P_List_Elem<T> where T : class
 public class P_List<T> where T : class, P_List_Elem<T>
 {
 	public T first;
-	public int len;
 
 	public void insert(T elem)
 	{
@@ -20,7 +19,6 @@ public class P_List<T> where T : class, P_List_Elem<T>
 		}
 		elem.prev = null;
 		first = elem;
-		len++;
 	}
 
 	public void remove(T elem)
@@ -40,12 +38,10 @@ public class P_List<T> where T : class, P_List_Elem<T>
 			h.prev = e.prev;
 		}
 		e.next = null;
-		len--;
 	}
 
 	public P_List()
 	{
 		first = null;
-		len = 0;
 	}
 }

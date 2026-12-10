@@ -70,45 +70,6 @@ public static partial class Globals
         return point;
     }
 
-    public static Vector random_inside_box(float x, float y, float z)
-    {
-        Vector point = default;
-        point.X = CRuntime.rand() * x / 32768.0f;
-        point.Y = CRuntime.rand() * y / 32768.0f;
-        point.Z = CRuntime.rand() * z / 32768.0f;
-        return point;
-    }
-
-    public static Vector random_inside_ellipsoid(float x, float y, float z)
-    {
-        float rx = (float)(global::System.Math.Pow(RandomPoints_cpp.RandomFraction(), 1.0 / 3.0) * x);
-        float ry = (float)(global::System.Math.Pow(RandomPoints_cpp.RandomFraction(), 1.0 / 3.0) * y);
-        float rz = (float)(global::System.Math.Pow(RandomPoints_cpp.RandomFraction(), 1.0 / 3.0) * z);
-        float cosPhi = (float)(RandomUpTo(2.0) - 1.0);
-        float sinPhi = (float)global::System.Math.Sin(global::System.Math.Acos(cosPhi));
-        float theta = (float)RandomUpTo(TWO_PI);
-
-        Vector point = default;
-        point.X = (float)(global::System.Math.Sin(theta) * (sinPhi * rx));
-        point.Y = cosPhi * ry;
-        point.Z = (float)(global::System.Math.Cos(theta) * (sinPhi * rz));
-        return point;
-    }
-
-    public static Vector random_sphere_constrained(in Vector direction, float angle)
-    {
-        Vector up = new Vector(0.0f, 0.0f, 1.0f);
-        float q_angle = (float)global::System.Math.Acos(Vector.Dot(direction, up));
-        Vector q_axis = Vector.Cross(direction, up);
-        Quaternion q = new Quaternion(q_axis, q_angle);
-        float minZ = (float)(-global::System.Math.Sin(angle));
-        float z = (float)(RandomUpTo(1.0f - minZ) + minZ);
-        float theta = (float)RandomUpTo(TWO_PI);
-        float latitude = (float)global::System.Math.Asin(z);
-        Vector point = new Vector((float)(global::System.Math.Cos(theta) * global::System.Math.Cos(latitude)), (float)(global::System.Math.Sin(theta) * global::System.Math.Cos(latitude)), z);
-        return Matrix3.TransposeMultiply(new Matrix3(q), point);
-    }
-
     public static Vector random_sphere_constrained_2(in Vector direction, float min_angle, float max_angle)
     {
         float elevation = (float)(RandomUpTo(max_angle - min_angle) + min_angle);

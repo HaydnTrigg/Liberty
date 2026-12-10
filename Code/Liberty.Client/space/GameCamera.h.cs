@@ -9,9 +9,8 @@ public partial class GameCamera : EngineCamera
         return false;
     }
 
-    public virtual int filter_key_command(ShipKeyCommand? command)
+    public virtual void filter_key_command()
     {
-        return 0;
     }
 
     public virtual int handle_key_event(global::System.ReadOnlySpan<int> @event)
@@ -29,7 +28,6 @@ public partial class GameCamera : EngineCamera
 
     public Watcher<IObjRW> target = new();
     public float fov;
-    public uint unknownCC;
     public Vector lastPosition;
     public Vector velocity;
     private byte bitfield0;
@@ -38,11 +36,6 @@ public partial class GameCamera : EngineCamera
     public byte clearRed;
     public byte clearGreen;
     public byte clearBlue;
-    public uint unknownEC;
-    public uint unknownF0;
-    public bool unknownF4;
-    public bool unknownF5;
-    public bool unknownF6;
 
     protected virtual void Destruct()
     {

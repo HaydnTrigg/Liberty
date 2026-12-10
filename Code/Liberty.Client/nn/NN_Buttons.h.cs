@@ -33,24 +33,9 @@ public partial class NN_MainButton : WinControl, Event.Handler, ButtonMover, But
         }
     }
 
-    public ButtonControl? navMapButton;
-    public ButtonControl? inventoryButton;
-    public ButtonControl? missionLogButton;
-    public ButtonControl? playerInfoButton;
-    public ButtonControl? chatButton;
-    public ButtonControl? groupButton;
-    public ButtonControl? helpButton;
-    public ButtonControl? navMapRoot;
-    public ButtonControl? inventoryRoot;
-    public ButtonControl? missionLogRoot;
-    public ButtonControl? playerInfoRoot;
-    public ButtonControl? chatRoot;
-    public ButtonControl? groupRoot;
-    public ButtonControl? helpRoot;
     public WinControl? openWindow;
     public int openId;
     public int openToolTip;
-    public StaticControl? background;
     public WinControl?[] buttons = new WinControl?[7];
     public WinControl?[] roots = new WinControl?[7];
     public Vector[] buttonPositions = new Vector[7];

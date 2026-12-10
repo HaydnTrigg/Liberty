@@ -156,15 +156,13 @@ public partial class NpcGuideDirective
         return npc!.submit_directive(op);
     }
 
-    public void setup(uint guided, in Vector offset, in Vector position, float range, bool no_cruise, bool cruise, bool lead, bool keep_moving)
+    public void setup(uint guided, in Vector offset, in Vector position, float range, bool lead, bool keep_moving)
     {
         op.gotoOp.gotoType = 1;
         op.gotoOp.position = position;
         op.gotoOp.range = range;
         op.gotoOp.keepMoving = keep_moving;
         op.gotoOp.paceObject = guided;
-        op.gotoOp.noCruise = no_cruise;
-        op.gotoOp.forceCruise = cruise;
         op.gotoOp.paceNearDistance = 200.0f;
         op.gotoOp.paceFarDistance = 500.0f;
         op.followOp.target = guided;
@@ -399,11 +397,10 @@ public partial class NpcInstantTradelaneDirective
         return npc!.submit_directive(op);
     }
 
-    public void set_target(uint target, float position, uint ring)
+    public void set_target(uint target, uint ring)
     {
         op.target = target;
         op.nextRing = ring;
-        op.position = position;
     }
 
     public override void read(INI_Reader ini)
@@ -531,10 +528,9 @@ public partial class NpcTractorBeamDirective
         return npc!.submit_directive(op);
     }
 
-    public void set_target(uint target, bool unknown10)
+    public void set_target(uint target)
     {
         op.target = target;
-        op.unknown10 = unknown10;
     }
 }
 
@@ -600,10 +596,6 @@ internal static partial class MoveDirectives_cpp
         if (!ini.is_value_empty(first))
         {
             op.lead = ini.get_value_bool(first);
-        }
-        if (!ini.is_value_empty(first + 1))
-        {
-            op.unknownAC = ini.get_value_int(first + 1);
         }
         if (!ini.is_value_empty(first + 2))
         {

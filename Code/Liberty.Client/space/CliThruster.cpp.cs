@@ -33,7 +33,7 @@ public partial class CliThruster
             case INotify.Event.EQUIP_DISCONNECTING:
                 if (owner_is_living_player())
                 {
-                    Messaging_Say(THRUSTER_DESTROYED, false);
+                    Messaging_Say(THRUSTER_DESTROYED);
                 }
                 owner!.effects.remove(flame);
                 break;
@@ -74,7 +74,6 @@ public partial class CliThrusterSound
     {
         this.ship = ship;
         position = new Vector(0.0f, 0.0f, 0.0f);
-        unknown40 = 0.0f;
         exterior = true;
         interiorSound = null;
         exteriorSound = null;
@@ -110,7 +109,7 @@ public partial class CliThrusterSound
         base.Destruct();
     }
 
-    public void update(float dt)
+    public void update()
     {
         if (sound() == null)
         {

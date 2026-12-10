@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.ThornScript_cpp;
 
 public static partial class Globals
 {
@@ -106,7 +105,7 @@ public static partial class Globals
         return true;
     }
 
-    public static uint ThornGetRenderType(global::Liberty.Engine.Thorn.ThornEntity? entity, string? arg1)
+    public static uint ThornGetRenderType(global::Liberty.Engine.Thorn.ThornEntity? entity)
     {
         if ((entity!.UserFlag & 2) != 0)
         {
@@ -120,6 +119,3 @@ public static partial class Globals
     }
 }
 
-internal static partial class ThornScript_cpp
-{
-}

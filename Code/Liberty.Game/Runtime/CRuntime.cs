@@ -10,10 +10,6 @@ public static class CRuntime
 {
     public const int RAND_MAX = 0x7FFF;
 
-    public const int INT_MAX = int.MaxValue;
-
-    public const int INT_MIN = int.MinValue;
-
     public const int MAX_PATH = 260;
 
     [ThreadStatic]
@@ -31,8 +27,6 @@ public static class CRuntime
     private static readonly Encoding AnsiEncoding = Encoding.Latin1;
 
     private static readonly Encoding AcpEncoding = CreateAcpEncoding();
-
-    public static readonly IComparer<string> AnsiOrder = Comparer<string>.Create(StrCmp);
 
     public static readonly IComparer<string> StrICmpOrder = Comparer<string>.Create((left, right) => StrICmp(left, right));
 
@@ -125,19 +119,7 @@ public static class CRuntime
 
     public static bool isalpha(int c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
 
-    public static bool isalnum(int c) => isalpha(c) || isdigit(c);
-
-    public static bool isupper(int c) => c is >= 'A' and <= 'Z';
-
-    public static bool islower(int c) => c is >= 'a' and <= 'z';
-
     public static bool isspace(int c) => c == ' ' || c is >= '\t' and <= '\r';
-
-    public static bool ispunct(int c) => c is > ' ' and < 0x7F && !isalnum(c);
-
-    public static bool isprint(int c) => c is >= ' ' and < 0x7F;
-
-    public static bool iscntrl(int c) => c is >= 0 and < ' ' or 0x7F;
 
     public static int atoi(string? text) => strtol(text, out _, 10);
 
@@ -347,32 +329,40 @@ public static class CRuntime
         return (mode & 2) != 0 && readOnlyFile ? -1 : 0;
     }
 
-    public static int _mkdir(string path)
+    public static void _mkdir(string path)
     {
         string? parent = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path));
         if (System.IO.Path.Exists(path) || (parent != null && !System.IO.Directory.Exists(parent)))
         {
-            return -1;
+            return;
         }
-        return Try(() => System.IO.Directory.CreateDirectory(path));
+        Try(() => System.IO.Directory.CreateDirectory(path));
     }
 
-    public static int _rmdir(string path) => Try(() => System.IO.Directory.Delete(path, recursive: false));
+    public static void _rmdir(string path) => Try(() => System.IO.Directory.Delete(path, recursive: false));
 
-    public static int _unlink(string path) =>
-        System.IO.File.Exists(path) ? Try(() => System.IO.File.Delete(path)) : -1;
+    public static void _unlink(string path)
+    {
+        if (System.IO.File.Exists(path))
+        {
+            Try(() => System.IO.File.Delete(path));
+        }
+    }
 
-    public static int rename(string oldName, string newName)
+    public static void rename(string oldName, string newName)
     {
         if (System.IO.Path.Exists(newName))
         {
-            return -1;
+            return;
         }
         if (System.IO.Directory.Exists(oldName))
         {
-            return Try(() => System.IO.Directory.Move(oldName, newName));
+            Try(() => System.IO.Directory.Move(oldName, newName));
         }
-        return System.IO.File.Exists(oldName) ? Try(() => System.IO.File.Move(oldName, newName)) : -1;
+        else if (System.IO.File.Exists(oldName))
+        {
+            Try(() => System.IO.File.Move(oldName, newName));
+        }
     }
 
     public static bool CopyFile(string existingName, string newName, bool failIfExists) =>
@@ -412,12 +402,6 @@ public static class CRuntime
 
     public static int clock() => (int)System.Diagnostics.Stopwatch.GetElapsedTime(ClockStart).TotalMilliseconds;
 
-    public static double modf(double x, out double whole)
-    {
-        whole = Math.Truncate(x);
-        return double.IsInfinity(x) ? Math.CopySign(0.0, x) : Math.CopySign(x - whole, x);
-    }
-
     public static bool iswcntrl(int c) =>
         c is >= 0 and <= 0x1F or >= 0x7F and <= 0x9F or 0xAD or >= 0x600 and <= 0x603 or 0x6DD or 0x70F or 0x17B4 or 0x17B5 or
             >= 0x200B and <= 0x200F or >= 0x202A and <= 0x202E or >= 0x2060 and <= 0x2064 or >= 0x206A and <= 0x206F or 0xFEFF or
@@ -433,42 +417,14 @@ public static class CRuntime
         return count;
     }
 
-    public const int _P_WAIT = 0;
-
-    public static int _spawnl(int mode, string path, string arg0)
-    {
-        if (mode != _P_WAIT)
-        {
-            throw new NotSupportedException("_spawnl: _P_WAIT only");
-        }
-        try
-        {
-            using System.Diagnostics.Process? process = System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo(System.IO.Path.GetFullPath(path)) { UseShellExecute = false });
-            if (process == null)
-            {
-                return -1;
-            }
-            process.WaitForExit();
-            return process.ExitCode;
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return -1;
-        }
-    }
-
-    public static bool CreateProcess(string application)
+    public static void CreateProcess(string application)
     {
         try
         {
-            using System.Diagnostics.Process? process = System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo(application) { UseShellExecute = false });
-            return process != null;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(application) { UseShellExecute = false })?.Dispose();
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            return false;
         }
     }
 

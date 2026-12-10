@@ -14,9 +14,8 @@ public partial class IServerImpl
 
         byte[]? rdlBytes = (byte[]?)rdl;
 
-        uint length = 0;
         string hookText = HookText()!;
-        reader.extract_text_from_buffer(ref hookText, TEXT_LENGTH, ref length, rdlBytes, size);
+        reader.extract_text_from_buffer(ref hookText, TEXT_LENGTH, rdlBytes, size);
         text = hookText;
         if (CRuntime.CharAt(text, 0) == '/')
         {
@@ -79,7 +78,7 @@ public partial class IServerImpl
         }
 
         hookText = HookText()!;
-        reader.extract_text_from_buffer(ref hookText, TEXT_LENGTH, ref length, chatBuffer, total);
+        reader.extract_text_from_buffer(ref hookText, TEXT_LENGTH, chatBuffer, total);
         text = hookText;
 
         if (!to.channel)
@@ -112,17 +111,6 @@ public partial class IServerImpl
 
 public static partial class Globals
 {
-    public static void SendChatText(ushort style, CHAT_ID to, string? format, params object?[] args)
-    {
-        string message = Text.Fit(CFormat.Swprintf(format!, args), 1023);
-
-        uint size = 0;
-        if (EncodeText(style, message, ref size))
-        {
-            pChatClient.DispatchChat(to, CHATID_CONSOLE, size, commandBuffer);
-        }
-    }
-
     public static void SendGroupMessage(CHAT_ID to, BaseGroupMessage.Type type, CHAT_ID who)
     {
         GroupMessage message = new GroupMessage { type = type, client = who.id };
@@ -380,7 +368,7 @@ internal static partial class FLChatServer_cpp
         }
     }
 
-    internal static void LeaveCommand(ChatMessage message, StdVector<string> arg1)
+    internal static void LeaveCommand(ChatMessage message, StdVector<string> args)
     {
         if (!message.from.channel)
         {

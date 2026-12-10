@@ -127,9 +127,9 @@ public partial class CachedWire
         }
     }
 
-    public bool Show(int inst, bool children, uint color)
+    public void Show(int inst, bool children, uint color)
     {
-        global::System.Func<int, bool> show = (int instance) =>
+        global::System.Action<int> show = (int instance) =>
         {
             for (int i = 0; i < num_parts; i++)
             {
@@ -149,34 +149,27 @@ public partial class CachedWire
                     }
                 }
 
-                return true;
+                return;
             }
-
-            return false;
         };
 
-        bool found = show(inst);
+        show(inst);
 
         if (children)
         {
             for (int child = DALib.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
                 child = DALib.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, child))
             {
-                if (show(child))
-                {
-                    found = true;
-                }
+                show(child);
             }
         }
-
-        return found;
     }
 
-    public bool Init(int root, uint color)
+    public void Init(int root, uint color)
     {
         if (root == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
-            return false;
+            return;
         }
 
         Clear();
@@ -218,11 +211,10 @@ public partial class CachedWire
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "%s(%d) : TRACE_1:General:%s", "Lancer/cmn/cached_wire.cpp", 412, "way too many indicies in the wireframe object");
             Clear();
-            return false;
+            return;
         }
 
         indices = new ushort[num_indices];
-        return true;
     }
 
     public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Transform xform)
@@ -308,13 +300,13 @@ public partial class CachedWire
         public void build(global::Liberty.Rendering.Meshes.VMeshWireframe? wire, in Transform xform)
         {
             global::Liberty.Engine.Meshes.VMeshData? mesh = wire.MeshData;
-            global::Liberty.Engine.Meshes.VWireData? data = wire.Data;
-            if (mesh == null || data == null)
+            global::Liberty.Engine.Meshes.VWireData? wireData = wire.Data;
+            if (mesh == null || wireData == null)
             {
                 return;
             }
 
-            num_vertices = data.VertexCount;
+            num_vertices = wireData.VertexCount;
             if (num_vertices == 0)
             {
                 return;
@@ -322,7 +314,7 @@ public partial class CachedWire
 
             uint vertex_size = fvf_sizeof(mesh.VertexFormat);
             vertices = new WireVertex[num_vertices];
-            num_indices = data.Indices.Length;
+            num_indices = wireData.Indices.Length;
             indices = new ushort[num_indices];
 
             global::System.ReadOnlySpan<byte> points = global::System.MemoryExtensions.AsSpan(mesh.Bytes, mesh.VertexOffset);
@@ -332,7 +324,7 @@ public partial class CachedWire
             global::System.Array.Fill(map, (ushort)0xFFFF);
 
             ushort next = 0;
-            ushort[] src = data.Indices;
+            ushort[] src = wireData.Indices;
             for (int i = 0; i < num_indices; i++)
             {
                 ushort index = src[i];
@@ -340,7 +332,7 @@ public partial class CachedWire
                 if (mapped == UNMAPPED)
                 {
                     mapped = next++;
-                    uint offset = (ushort)(index + data.StartVertex) * vertex_size;
+                    uint offset = (ushort)(index + wireData.StartVertex) * vertex_size;
                     Vector point = global::System.Runtime.InteropServices.MemoryMarshal.Read<Vector>(points.Slice((int)offset));
                     vertices[mapped].pos = xform.RotateTranslate(point);
                     vertices[mapped].color = color;
@@ -364,8 +356,8 @@ public partial class CachedWire
                 indices = new ushort[num_indices];
                 mesh.LockFaceGroup(0);
                 mesh.LockFaceGroupData(global::Liberty.Engine.Meshes.MeshElements.Edges);
-                uint stride, size, num_points;
-                mesh.GetFaceGroupData<Vector>(global::Liberty.Engine.Meshes.MeshElements.Edges, out points, out stride, out size, out num_points);
+                uint num_points;
+                mesh.GetFaceGroupData<Vector>(global::Liberty.Engine.Meshes.MeshElements.Edges, out points, out num_points);
                 vertices = new WireVertex[num_points];
                 mesh.UnlockFaceGroup();
                 map = new ushort[num_points];
@@ -389,10 +381,8 @@ public partial class CachedWire
 
                 mesh.LockFaceGroupIndices(global::Liberty.Engine.Meshes.MeshElements.Edges | global::Liberty.Engine.Meshes.MeshElements.EdgeAngles);
 
-                uint stride, size, num_angles;
-                mesh.GetFaceGroupData<float>(global::Liberty.Engine.Meshes.MeshElements.EdgeAngles, out global::System.ReadOnlySpan<float> angles, out stride, out size, out num_angles);
-                uint num_angle_indices;
-                mesh.GetFaceGroupIndices(global::Liberty.Engine.Meshes.MeshElements.EdgeAngles, out global::System.ReadOnlySpan<ushort> angle_indices, out num_angle_indices);
+                mesh.GetFaceGroupData<float>(global::Liberty.Engine.Meshes.MeshElements.EdgeAngles, out global::System.ReadOnlySpan<float> angles, out _);
+                mesh.GetFaceGroupIndices(global::Liberty.Engine.Meshes.MeshElements.EdgeAngles, out global::System.ReadOnlySpan<ushort> angle_indices, out _);
                 uint num_edge_indices;
                 mesh.GetFaceGroupIndices(global::Liberty.Engine.Meshes.MeshElements.Edges, out global::System.ReadOnlySpan<ushort> edge_indices, out num_edge_indices);
 

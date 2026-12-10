@@ -105,8 +105,6 @@ internal static partial class NN_ShipTrader_cpp
         }
     }
 
-    internal static WINFACTORY<NN_ShipTrader> factory;
-
     public partial class NN_ShipTrader
     {
         public override bool setup(Win3D? parent, MsgArg param)
@@ -128,7 +126,7 @@ internal static partial class NN_ShipTrader_cpp
             mouseAreaOffset = new Vector(0.64f, -0.27f, 0.0f);
             closeButton = create_button_control("ShipTraderCancelButton", "Interface\\NeuroNet\\Inventory\\X.3db",
                 null, "ui_select_item", null, new Vector(1.25f, -0.04f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false,
-                false, false, false, (int)IDS_CANCEL, 0, 0);
+                false, (int)IDS_CANCEL, 0, 0);
 
             if (count > PACKAGE_COUNT)
                 count = PACKAGE_COUNT;
@@ -169,8 +167,7 @@ internal static partial class NN_ShipTrader_cpp
                         {
                             name = Text.Fit(CFormat.Sprintf("ShipTraderShipMesh%d", i), 255);
                             models[i] = create_static(name, shipGood.itemIcon, new Vector(0.277f, 0.13f - i * 0.068f, -1.288f),
-                                null, new Vector(0.036f, 0.041f, 0.0f), false, false, false, true, true, true, true, 80, 0,
-                                false, zero);
+                                null, new Vector(0.036f, 0.041f, 0.0f), false, false, false, true, true, true, 80);
                             models[i]!.pickable = false;
                             package.model = shipGood.itemIcon;
                         }
@@ -180,44 +177,42 @@ internal static partial class NN_ShipTrader_cpp
                 float dy = i * 0.068f;
                 name = Text.Fit(CFormat.Sprintf("ShipTraderShipNameIconFrame%d", i), 255);
                 texts[i] = create_button(name, "ui_select_item", new Vector(0.916f, -0.2f - dy, 0.0f),
-                    new Vector(0.035f, 0.0335f, 0.0f), false, false, 0, 0, 0);
+                    new Vector(0.035f, 0.0335f, 0.0f), false, 0, 0, 0);
                 name = Text.Fit(CFormat.Sprintf("ShipTraderShipNameFrame%d", i), 255);
                 buttons[i] = create_button(name, "ui_select_item", new Vector(1.098f, -0.2f - dy, 0.0f),
-                    new Vector(0.138f, 0.034f, 0.0f), false, false, 0, 0, 0);
+                    new Vector(0.138f, 0.034f, 0.0f), false, 0, 0, 0);
                 name = Text.Fit(CFormat.Sprintf("ShipTraderShipName%d", i), 255);
-                names[i] = create_text(name, "ItemName", new Vector(0.97f, -0.167f - dy, 0.0f), null, 0.264f, 0.03f, 1.6f,
-                    ids, 0, 0, true);
+                names[i] = create_text(name, "ItemName", new Vector(0.97f, -0.167f - dy, 0.0f), null, 0.264f, 0.03f, ids, 0, 0, true);
                 package.name = ids;
                 name = Text.Fit(CFormat.Sprintf("ShipTraderShipClass%d", i), 255);
                 classTexts[i] = create_text(name, "ItemName", new Vector(0.97f, -0.195f - dy, 0.0f), null, 0.15f, 0.03f,
-                    1.6f, (int)SHIP_CLASS_NAMES[package.shipClass], 0, 0, true);
+                    (int)SHIP_CLASS_NAMES[package.shipClass], 0, 0, true);
                 name = Text.Fit(CFormat.Sprintf("ShipTraderShipPrice%d", i), 255);
                 priceTexts[i] = create_text(name, "ItemName", new Vector(1.078f, -0.195f - dy, 0.0f), null, 0.153f, 0.03f,
-                    1.6f, ids, 2, 0, true);
+                    ids, 2, 0, true);
                 FormatNumber(ref buffer, price, -1);
                 priceTexts[i]!.handle_message(TEXT_SET_TEXT, buffer, 0);
                 package.price = price;
             }
 
             view = create_ship_view("ShipTrader3DShip", zero, new Vector(0.005f, 0.078f, -1.288f), zero,
-                new Vector(0.18f, -0.162f, 0.0f), null, false, false, new RGBA(12, 220, 255, 255), new RGBA(255, 255, 255, 255));
+                new Vector(0.18f, -0.162f, 0.0f), null, new RGBA(12, 220, 255, 255), new RGBA(255, 255, 255, 255));
             viewName = create_text("ShipTraderViewName", "PageHeader", new Vector(0.647f, -0.031f, 0.0f), null, 0.367f,
-                0.03f, 1.6f, 0, 1, 0, false);
+                0.03f, 0, 1, 0, false);
             viewClass = create_text("ShipTraderViewClass", "SubHeader", new Vector(0.647f, -0.07f, 0.0f), null, 0.367f,
-                0.03f, 1.6f, 0, 1, 0, false);
+                0.03f, 0, 1, 0, false);
             buyButton = create_button("ShipTraderBuyButton", "ui_select_item", new Vector(0.642f, -0.472f, 0.0f),
-                new Vector(0.15f, 0.026f, 0.0f), false, false, (int)IDS_BUY_TIP, 0, 0);
+                new Vector(0.15f, 0.026f, 0.0f), false, (int)IDS_BUY_TIP, 0, 0);
             buyText = create_text("ShipTraderBuytext", "ButtonText", new Vector(0.64f, -0.465f, 0.0f), null, 0.198f, 0.03f,
-                1.6f, (int)IDS_BUY, 1, 0, false);
+                (int)IDS_BUY, 1, 0, false);
             facts = create_rich_text("ShipInfoCard_Facts", 0.4f, 0.2f, new Vector(-0.42f, -0.164f, -1.0f), true);
             stats = create_rich_text("ShipInfoCard_Stats", 0.24f, 0.2f, new Vector(0.01f, -0.164f, -1.0f), true);
             values = create_rich_text("ShipInfoCard_Values", 0.14f, 0.2f, new Vector(0.27f, -0.164f, -1.0f), true);
-            cash = create_text("PlayerCash", "Normal", new Vector(0.23f, -0.137f, 0.0f), null, 0.413f, 0.03f, 1.6f, 0, 1,
+            cash = create_text("PlayerCash", "Normal", new Vector(0.23f, -0.137f, 0.0f), null, 0.413f, 0.03f, 0, 1,
                 0, false);
             FormatNumber(ref buffer, Player_GetCash(), (int)IDS_CREDITS_PREFIX);
             cash!.handle_message(TEXT_SET_TEXT, buffer, 0);
-            create_text("ShipTraderTitle", "PageHeader", new Vector(1.07f, -0.085f, 0.0f), null, 0.422f, 0.03f, 1.6f,
-                (int)IDS_TITLE, 1, 0, false);
+            create_text("ShipTraderTitle", "PageHeader", new Vector(1.07f, -0.085f, 0.0f), null, 0.422f, 0.03f, (int)IDS_TITLE, 1, 0, false);
 
             ownShipButton = null;
             ownShipFrame = null;
@@ -225,7 +220,7 @@ internal static partial class NN_ShipTrader_cpp
             if (arch != 0)
             {
                 create_text("ShipTraderCurrentShipText", "PageHeader", new Vector(0.235f, -0.085f, 0.0f), null, 0.41f,
-                    0.03f, 1.6f, (int)IDS_CURRENT_SHIP, 1, 0, false);
+                    0.03f, (int)IDS_CURRENT_SHIP, 1, 0, false);
                 Archetype.Ship? ship = Archetype.GetShip(arch);
                 if (ship != null)
                 {
@@ -237,24 +232,24 @@ internal static partial class NN_ShipTrader_cpp
                         {
                             ownShipModel = create_static("ShipTraderCurrentShipMesh", shipGood.itemIcon,
                                 new Vector(-0.557f, 0.13f, -1.288f), null, new Vector(0.035f, 0.041f, 0.0f), false, false,
-                                false, true, true, true, true, 80, 0, false, zero);
+                                false, true, true, true, 80);
                             ownShipModel!.pickable = false;
                         }
                     }
                     ownShipButton = create_button("ShipTraderCurrentShip", "ui_item_select", new Vector(0.082f, -0.2f, 0.0f),
-                        new Vector(0.035f, 0.0335f, 0.0f), false, false, 0, 0, 0);
+                        new Vector(0.035f, 0.0335f, 0.0f), false, 0, 0, 0);
                     ownShipFrame = create_button("ShipTraderCurrentShipFrame", "ui_item_select",
-                        new Vector(0.264f, -0.2f, 0.0f), new Vector(0.138f, 0.034f, 0.0f), false, false, 0, 0, 0);
+                        new Vector(0.264f, -0.2f, 0.0f), new Vector(0.138f, 0.034f, 0.0f), false, 0, 0, 0);
                     create_text("ShipTraderCurrentShipName", "ItemName", new Vector(0.135f, -0.167f, 0.0f), null, 0.26f,
-                        0.03f, 1.6f, (int)ship.idsName, 0, 0, true);
+                        0.03f, (int)ship.idsName, 0, 0, true);
                     ownShipClass = (int)ship.shipClass;
                     if (ownShipClass < 0 || ownShipClass >= 4)
                         ownShipClass = 0;
                     create_text("ShipTraderCurrentShipClass", "ItemName", new Vector(0.135f, -0.198f, 0.0f), null, 0.146f,
-                        0.03f, 1.6f, (int)SHIP_CLASS_NAMES[ownShipClass], 0, 0, true);
-                    int value = Inventory_GetShipValue(arch, true);
+                        0.03f, (int)SHIP_CLASS_NAMES[ownShipClass], 0, 0, true);
+                    int value = Inventory_GetShipValue(arch);
                     TextControl? text = create_text("ShipTraderCurrentShipPrice", "ItemName", new Vector(0.258f, -0.198f, 0.0f),
-                        null, 0.14f, 0.03f, 1.6f, 1, 2, 0, true);
+                        null, 0.14f, 0.03f, 1, 2, 0, true);
                     FormatNumber(ref buffer, value, -1);
                     text!.handle_message(TEXT_SET_TEXT, buffer, 0);
                 }
@@ -265,14 +260,11 @@ internal static partial class NN_ShipTrader_cpp
             viewName!.handle_message(WIN_HIDE, 1, 0);
             viewClass!.handle_message(WIN_HIDE, 1, 0);
 
-            welcome = create_text("WelcomeText", "SubHeader", new Vector(0.645f, -0.061f, 0.0f), null, 0.37f, 0.06f, 1.6f,
-                0, 1, 0, false);
+            welcome = create_text("WelcomeText", "SubHeader", new Vector(0.645f, -0.061f, 0.0f), null, 0.37f, 0.06f, 0, 1, 0, false);
             welcome!.block!.set_wrap(true);
             welcomeLine = create_static("WelcomeLine", "Interface\\NeuroNet\\Inventory\\partitionline.3db",
-                new Vector(0.0f, 0.159f, -1.288f), null, zero, false, false, false, true, false, false, true, 0, 0, false,
-                zero);
-            welcomeHelp = create_text("WelcomeHelp", "Normal", new Vector(0.657f, -0.217f, 0.0f), null, 0.35f, 0.06f, 1.4f,
-                (int)IDS_WELCOME_HELP, 0, 0, false);
+                new Vector(0.0f, 0.159f, -1.288f), null, zero, false, false, false, true, false, false, 0);
+            welcomeHelp = create_text("WelcomeHelp", "Normal", new Vector(0.657f, -0.217f, 0.0f), null, 0.35f, 0.06f, (int)IDS_WELCOME_HELP, 0, 0, false);
             welcomeHelp!.block!.set_wrap(true);
             uint baseName = locationController.get_base_name();
             if (baseName != 0)
@@ -289,8 +281,7 @@ internal static partial class NN_ShipTrader_cpp
                 buffer = buffer.ToUpperInvariant();
                 welcome.handle_message(TEXT_SET_TEXT, buffer, 0);
             }
-            errorHelp = create_text("ErrorHelp", "Normal", new Vector(0.657f, -0.438f, 0.0f), null, 0.37f, 0.06f, 1.4f,
-                (int)IDS_NOT_ENOUGH_MONEY, 0, 0, false);
+            errorHelp = create_text("ErrorHelp", "Normal", new Vector(0.657f, -0.438f, 0.0f), null, 0.37f, 0.06f, (int)IDS_NOT_ENOUGH_MONEY, 0, 0, false);
             errorHelp!.handle_message(WIN_HIDE, 1, 0);
             errorHelp.block!.set_wrap(true);
             RGBA white = new RGBA(255, 255, 255, 255);
@@ -298,7 +289,7 @@ internal static partial class NN_ShipTrader_cpp
 
             money = Player_GetCash();
             money += Inventory_GetItemsValue(Player_GetEquipment()!, 0, null);
-            money += Inventory_GetShipValue(Player_GetShipArch(), true);
+            money += Inventory_GetShipValue(Player_GetShipArch());
             zOrder = 100;
             set_offset(new Vector(-0.64f, 0.33f, -1.288f));
             move_to(transform.Translation);
@@ -306,33 +297,33 @@ internal static partial class NN_ShipTrader_cpp
             if (global::Liberty.Game.Common.Globals.SinglePlayer())
                 Player_ReqRankLevel();
             update_packages();
-            ((Event.Handler)this).add_cancel(0);
+            ((Event.Handler)this).add_cancel();
             return base.setup(parent, param);
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             switch (message)
             {
                 case WIN_MOUSE_ENTER:
                 case WIN_MOUSE_LEAVE:
                 {
-                    if (arg1 == MsgArg.Of(ownShipButton))
+                    if (wParam == MsgArg.Of(ownShipButton))
                     {
                         ownShipFrame!.handle_message(message, 0, 0);
                         return 0;
                     }
-                    if (arg1 == MsgArg.Of(ownShipFrame))
+                    if (wParam == MsgArg.Of(ownShipFrame))
                     {
                         ownShipButton!.handle_message(message, 0, 0);
                         return 0;
                     }
-                    int i = find_package(arg1);
+                    int i = find_package(wParam);
                     if (i >= 0)
                     {
-                        if (arg1 != MsgArg.Of(buttons[i]))
+                        if (wParam != MsgArg.Of(buttons[i]))
                             buttons[i]!.handle_message(message, 0, 0);
-                        if (arg1 != MsgArg.Of(texts[i]))
+                        if (wParam != MsgArg.Of(texts[i]))
                             texts[i]!.handle_message(message, 0, 0);
                         lit = message == WIN_MOUSE_ENTER ? i : -1;
                     }
@@ -341,7 +332,7 @@ internal static partial class NN_ShipTrader_cpp
 
                 case WIN_DOUBLE_CLICKED:
                 {
-                    int i = find_package(arg1);
+                    int i = find_package(wParam);
                     if (i < 0 || packages[i].price > money || packages[i].state != (int)PackageState.PACKAGE_FOR_SALE)
                         return 0;
                     int package = packages[i].index;
@@ -357,24 +348,24 @@ internal static partial class NN_ShipTrader_cpp
 
                 case WIN_CLICKED:
                 {
-                    if (arg1 == MsgArg.Of(closeButton))
+                    if (wParam == MsgArg.Of(closeButton))
                     {
                         close();
                         return 1;
                     }
-                    if (arg1 == MsgArg.Of(buyButton))
+                    if (wParam == MsgArg.Of(buyButton))
                     {
                         buy(packages[chosen].index);
                         return 1;
                     }
-                    int i = find_package(arg1);
+                    int i = find_package(wParam);
                     if (i >= 0)
                     {
                         choose(i);
                         return 1;
                     }
-                    if (arg1 == MsgArg.Of(ownShipButton)
-                        || arg1 == MsgArg.Of(ownShipFrame))
+                    if (wParam == MsgArg.Of(ownShipButton)
+                        || wParam == MsgArg.Of(ownShipFrame))
                     {
                         choose(CHOSEN_OWN_SHIP);
                         return 1;

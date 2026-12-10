@@ -6,8 +6,17 @@ internal static class GroupMaterial
 {
     public static bool IsBatched(IMaterial material) => material is BatchedMaterial;
 
-    public static bool Apply(MaterialContext context) =>
-        context.Material is BatchedMaterial batched ? batched.SuperApply(context) : context.Material!.Apply(context);
+    public static void Apply(MaterialContext context)
+    {
+        if (context.Material is BatchedMaterial batched)
+        {
+            batched.SuperApply(context);
+        }
+        else
+        {
+            context.Material!.Apply(context);
+        }
+    }
 
     public static bool Unapply(MaterialContext context) =>
         context.Material is BatchedMaterial batched ? batched.SuperUnapply(context) : context.Material!.Unapply(context);
@@ -49,7 +58,7 @@ public abstract class StandardMaterial : MaterialBase
 
     protected override MaterialOption[] Options => OptionTable;
 
-    protected static MaterialOption[] StandardOptions(MaterialOptionType ambientType, params MaterialOption[] extra) =>
+    protected static MaterialOption[] StandardOptions(MaterialOptionType ambientType, params MaterialOption[] typeOptions) =>
     [
         FloatOption(ambientType, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
         FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
@@ -61,7 +70,7 @@ public abstract class StandardMaterial : MaterialBase
         WrapModeOption("Dt_flags", "Texture Wrap Mode"),
         AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Texture U Address Mode"),
         AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode"),
-        .. extra,
+        .. typeOptions,
     ];
 
     protected override OptionSlot GetOptionSlot(int index) => (StandardOption)index switch

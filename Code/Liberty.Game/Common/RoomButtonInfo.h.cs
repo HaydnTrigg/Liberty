@@ -9,14 +9,12 @@ public partial class RoomButtonInfo
     public string? virtualRoom;
     public string? setVirtualRoom;
     public int behavior;
-    public uint stateSend;
     public uint stateRead;
     public string?[] stateTransitions = new string?[4];
 }
 
 public static partial class RoomButtonInfo_h
 {
-    public const int HOTSPOT_EXIT_DOOR = 1;
     public const int HOTSPOT_NEWS_VENDOR = 2;
     public const int HOTSPOT_MISSION_VENDOR = 3;
     public const int HOTSPOT_LAUNCH = 4;

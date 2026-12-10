@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.RandomEncounterSave_cpp;
 
 public partial class SPParams
 {
@@ -376,15 +375,10 @@ public partial class SPPzr
         ini.set_state(state);
     }
 
-    public override RandomEncounterParams? reset(RandomEncounterParams? @params)
+    public override void reset(RandomEncounterParams? @params)
     {
         @params.target = 0;
         ((SPParams)@params).time = 0.0f;
         elapsed = 0.0f;
-        return @params;
     }
-}
-
-internal static partial class RandomEncounterSave_cpp
-{
 }

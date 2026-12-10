@@ -9,6 +9,5 @@ public partial class CEShieldGenerator : CAttachedEquip
     }
 
     public CEShield? shield;
-    public uint unknown50;
     public double lastUpdate;
 }

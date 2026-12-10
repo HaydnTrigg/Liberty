@@ -19,16 +19,15 @@ public static partial class Globals
         return graph;
     }
 
-    public static int GraphLib_Load(string? file)
+    public static void GraphLib_Load(string? file)
     {
         IGraph.Point[] points = new IGraph.Point[MAX_GRAPH_POINTS];
-        int loaded = 0;
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file, false))
         {
             Error(file, "Error: unable to open IGraph file");
-            return loaded;
+            return;
         }
 
         while (ini.read_header())
@@ -102,7 +101,6 @@ public static partial class Globals
                     desc.count = (uint)count;
                     desc.points = points;
                     graph.set_desc(desc);
-                    loaded++;
                 }
                 else
                 {
@@ -110,8 +108,6 @@ public static partial class Globals
                 }
             }
         }
-
-        return loaded;
     }
 
     public static void GraphLib_Shutdown()
@@ -183,29 +179,9 @@ internal static partial class GraphLibrary_cpp
             return name;
         }
 
-        public override IGraph.ElemType get_type()
+        public override void AddRef()
         {
-            return desc.type;
-        }
-
-        public override uint get_count()
-        {
-            return desc.count;
-        }
-
-        public override IGraph.Range? get_range()
-        {
-            return range;
-        }
-
-        public override IGraph.Desc get_desc()
-        {
-            return desc.Clone();
-        }
-
-        public override int AddRef()
-        {
-            return ++refs;
+            ++refs;
         }
 
         public bool init(string? nickname)
@@ -303,11 +279,11 @@ internal static partial class GraphLibrary_cpp
 
     public partial class GraphData
     {
-        public override int Release()
+        public override void Release()
         {
             if (--refs != 0)
             {
-                return refs;
+                return;
             }
 
             for (StdList<GraphData>.Iterator i = graphs.begin(); i != graphs.end(); ++i)
@@ -319,8 +295,6 @@ internal static partial class GraphLibrary_cpp
                     break;
                 }
             }
-
-            return 0;
         }
 
         public override void set_desc(IGraph.Desc d)

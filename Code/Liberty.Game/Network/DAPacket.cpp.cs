@@ -1,42 +1,8 @@
-using static Liberty.Game.Network.DAPacket_cpp;
 
 namespace Liberty.Game.Network;
 
-public partial class CDARefCount
-{
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
-    public uint AddRef()
-    {
-        return refCount++;
-    }
-
-    public uint Release()
-    {
-        if (refCount > 0)
-        {
-            refCount--;
-            if (refCount == 0)
-            {
-                Delete();
-                return 0;
-            }
-        }
-        return refCount;
-    }
-}
-
 public partial class CDAPacket
 {
-    protected override void Destruct()
-    {
-        base.Destruct();
-    }
-
     public virtual int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
@@ -50,13 +16,6 @@ public partial class CDAPacket
     {
         BeginRead(buffer, maxSize);
         return EndRead(ref read);
-    }
-
-    private static StdMap<uint, PacketStats> GetPacketStats_packetStats = new(() => new PacketStats());
-
-    public static PacketStats GetPacketStats(uint type)
-    {
-        return GetPacketStats_packetStats[type];
     }
 
     private bool Claim(uint count, int code)
@@ -89,15 +48,6 @@ public partial class CDAPacket
     protected int EndWrite(ref uint written)
     {
         written = stream.size;
-
-        PacketStats stats = GetPacketStats(type);
-        stats.outCount++;
-        stats.outTotalBytes += stream.size;
-        if (stream.size > stats.outMaxSize)
-        {
-            stats.outMaxSize = stream.size;
-        }
-        stats.outAvgSize = stats.outTotalBytes / stats.outCount;
         return PACKET_OK;
     }
 
@@ -137,15 +87,6 @@ public partial class CDAPacket
     protected int EndRead(ref uint read)
     {
         read = stream.size;
-
-        PacketStats stats = GetPacketStats(type);
-        stats.inCount++;
-        stats.inTotalBytes += stream.size + PACKET_HEADER_SIZE;
-        if (stream.size > stats.inMaxSize + PACKET_HEADER_SIZE)
-        {
-            stats.inMaxSize = stream.size + PACKET_HEADER_SIZE;
-        }
-        stats.inAvgSize = stats.inTotalBytes / stats.inCount;
         return PACKET_OK;
     }
 
@@ -310,9 +251,4 @@ public partial class CDAPacket
         }
         return new string(characters);
     }
-}
-
-internal static partial class DAPacket_cpp
-{
-    internal const uint PACKET_HEADER_SIZE = 2;
 }

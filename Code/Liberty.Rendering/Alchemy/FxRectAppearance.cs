@@ -119,7 +119,6 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
     {
         if (renderer.RectBatch.End() != 0)
         {
-            renderer.statistics.Batches++;
             SetBatchState(RectProperties.Blend, Texture.Frame, renderer.Camera!.InverseTransform * world);
             renderer.RectBatch.Draw();
         }
@@ -127,7 +126,6 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
 
     internal override void AppendToBatch()
     {
-        renderer.statistics.RectFills++;
         FxRectAppearanceProperties properties = RectProperties;
         FxDrawBatch batch = renderer.RectBatch;
         uint propertyFlags = properties.Flags;
@@ -137,7 +135,7 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
         bool centred = (propertyFlags & FxAppearanceFlags.CenterOnPos) != 0;
         bool angleFade = (propertyFlags & FxAppearanceFlags.ViewingAngleFade) != 0;
 
-        Transform toLocal = world.GeneralInverse(out _);
+        Transform toLocal = world.GeneralInverse();
         int shownFrame = -1;
         TextureFrame frame = texture.Frame;
         FlipFrame(ref frame, propertyFlags);

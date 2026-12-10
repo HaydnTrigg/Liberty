@@ -18,7 +18,6 @@ internal sealed class MaterialPattern
 
     public MaterialPattern(string pattern)
     {
-        Text = pattern;
         try
         {
             regex = new Regex(pattern, RegexOptions.ECMAScript | RegexOptions.CultureInvariant);
@@ -28,8 +27,6 @@ internal sealed class MaterialPattern
             regex = null;
         }
     }
-
-    public string Text { get; }
 
     public bool Match(string? subject) => regex != null && subject != null && regex.IsMatch(subject);
 }
@@ -60,7 +57,6 @@ public class MaterialLibrary
 
     private sealed class Library
     {
-        public string Name = "";
         public List<uint> Materials = [];
     }
 
@@ -71,11 +67,6 @@ public class MaterialLibrary
     private readonly List<MaterialMap> materialMaps = [];
     private readonly List<(bool Defined, uint Value)> globalOptions = [];
     private uint nextLibrary = 1;
-
-    public MaterialLibrary(RenderPipeline pipeline, Func<TextureLibrary?> textures)
-        : this(() => pipeline, textures)
-    {
-    }
 
     public MaterialLibrary(Func<RenderPipeline> pipeline, Func<TextureLibrary?> textures)
     {
@@ -88,7 +79,7 @@ public class MaterialLibrary
 
     public MaterialServices Services { get; }
 
-    public virtual bool Initialize()
+    public virtual void Initialize()
     {
         foreach (string line in ProfileFile.Dacom?.Section("MaterialMap")?.Lines ?? [])
         {
@@ -110,7 +101,6 @@ public class MaterialLibrary
             string typeName = TrimEnd(SkipBlanks(line[(last + 1)..]), "; \t");
             AddMaterialMap(mapType, pattern, typeName);
         }
-        return true;
     }
 
     internal static string SkipBlanks(string text) => text.TrimStart(' ', '\t');
@@ -156,23 +146,10 @@ public class MaterialLibrary
         return material;
     }
 
-    public bool AddMaterialMap(uint mapType, string pattern, string typeName)
+    public void AddMaterialMap(uint mapType, string pattern, string typeName)
     {
         Log.Notice($"Adding material map: {(mapType == MapByType ? "Type" : "Name")}:{pattern}:{typeName}");
         materialMaps.Insert(0, new MaterialMap(mapType, new MaterialPattern(pattern), CutName(typeName)));
-        return true;
-    }
-
-    public string? FindMaterialMap(uint mapType, string pattern)
-    {
-        foreach (MaterialMap map in materialMaps)
-        {
-            if (map.Type == mapType && string.Equals(map.Pattern.Text, pattern, StringComparison.Ordinal))
-            {
-                return map.TypeName;
-            }
-        }
-        return null;
     }
 
     public string? MatchMaterialMap(string materialName, string materialType)
@@ -188,25 +165,12 @@ public class MaterialLibrary
         return null;
     }
 
-    public bool RemoveMaterialMap(uint mapType, string pattern)
-    {
-        int index = materialMaps.FindIndex(map => map.Type == mapType && string.Equals(pattern, map.Pattern.Text, StringComparison.Ordinal));
-        if (index < 0)
-        {
-            return false;
-        }
-        materialMaps.RemoveAt(index);
-        return true;
-    }
-
     private uint InsertLibrary(List<uint> contents)
     {
         uint id = nextLibrary++;
         libraries[id] = new Library { Materials = contents };
         return id;
     }
-
-    public uint CreateLibrary() => InsertLibrary([]);
 
     public bool LoadLibrary(Liberty.Files.FileSystems.FileSystem? files, out uint libraryId)
     {
@@ -285,11 +249,11 @@ public class MaterialLibrary
         return Encoding.Latin1.GetString(bytes, 0, end < 0 ? length : end);
     }
 
-    public bool FreeLibrary(uint libraryId)
+    public void FreeLibrary(uint libraryId)
     {
         if (libraryId == InvalidLibrary)
         {
-            return false;
+            return;
         }
         if (libraryId == 0)
         {
@@ -305,11 +269,11 @@ public class MaterialLibrary
             {
                 materials.Remove(crc);
             }
-            return true;
+            return;
         }
         if (!libraries.Remove(libraryId, out Library? library))
         {
-            return false;
+            return;
         }
         foreach (uint crc in library.Materials)
         {
@@ -326,7 +290,6 @@ public class MaterialLibrary
                 materials.Remove(crc);
             }
         }
-        return true;
     }
 
     private IEnumerable<IMaterial?> MaterialsOf(uint libraryId)
@@ -350,95 +313,41 @@ public class MaterialLibrary
         }
     }
 
-    public bool VerifyLibrary(uint libraryId, uint maxPasses, float maxDetailLevel)
+    public void VerifyLibrary(uint libraryId, uint maxPasses, float maxDetailLevel)
     {
         if (libraryId == InvalidLibrary)
         {
-            return false;
+            return;
         }
         foreach (IMaterial? material in MaterialsOf(libraryId))
         {
             material?.Verify(maxPasses, maxDetailLevel);
         }
-        return true;
     }
 
-    public bool UpdateLibrary(uint libraryId, float seconds)
+    public void UpdateLibrary(uint libraryId, float seconds)
     {
         if (libraryId == InvalidLibrary)
         {
-            return false;
+            return;
         }
         foreach (IMaterial? material in MaterialsOf(libraryId))
         {
             material?.Update(seconds);
         }
-        return true;
     }
-
-    public bool SetLibraryName(uint libraryId, string? name)
-    {
-        if (libraryId == 0 || !libraries.TryGetValue(libraryId, out Library? library))
-        {
-            return false;
-        }
-        library.Name = name ?? "";
-        return true;
-    }
-
-    public string? GetLibraryName(uint libraryId) => libraryId != 0 && libraries.TryGetValue(libraryId, out Library? library) ? library.Name : null;
 
     public IMaterial? CreateMaterial(string materialName, string typeName) =>
         materials.TryGetValue(DacomCrc.Compute(materialName), out Entry? entry) ? entry.Material : CreateMaterialEntry(materialName, typeName, true);
 
-    public bool Contains(IMaterial material)
-    {
-        foreach (Entry entry in materials.Values)
-        {
-            if (entry.Material == material)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
     public IMaterial? FindMaterial(uint crc) => materials.TryGetValue(crc, out Entry? entry) ? entry.Material : null;
 
-    public bool AddMaterial(uint libraryId, uint crc, IMaterial material)
+    public void RemoveMaterial(uint libraryId, uint crc)
     {
-        if (libraryId != 0)
-        {
-            if (!libraries.TryGetValue(libraryId, out Library? library))
-            {
-                return false;
-            }
-            library.Materials.Add(crc);
-        }
-        if (materials.TryGetValue(crc, out Entry? entry))
-        {
-            if (libraryId == 0)
-            {
-                return false;
-            }
-            entry.Holds++;
-            return true;
-        }
-        materials[crc] = new Entry(material) { Holds = libraryId != 0 ? 2 : 1 };
-        return true;
-    }
-
-    public bool RemoveMaterial(uint libraryId, uint crc)
-    {
-        bool result = true;
         materials.TryGetValue(crc, out Entry? entry);
         if (libraryId != 0)
         {
-            if (!libraries.TryGetValue(libraryId, out Library? library))
-            {
-                result = false;
-            }
-            else if (library.Materials.Remove(crc) && entry != null && entry.Holds > 1)
+            if (libraries.TryGetValue(libraryId, out Library? library) && library.Materials.Remove(crc) && entry != null && entry.Holds > 1)
             {
                 entry.Holds--;
             }
@@ -452,29 +361,6 @@ public class MaterialLibrary
         {
             materials.Remove(crc);
         }
-        return result;
-    }
-
-    public int LibraryCount => libraries.Count + 1;
-
-    public uint GetLibrary(int number)
-    {
-        if ((uint)number >= (uint)LibraryCount)
-        {
-            return InvalidLibrary;
-        }
-        if (number == 0)
-        {
-            return 0;
-        }
-        foreach (uint id in libraries.Keys)
-        {
-            if (--number == 0)
-            {
-                return id;
-            }
-        }
-        return InvalidLibrary;
     }
 
     public int GetMaterialCount(uint libraryId) =>
@@ -504,24 +390,22 @@ public class MaterialLibrary
         return materials.TryGetValue(library.Materials[number], out Entry? found) ? found.Material : null;
     }
 
-    public bool DefineGlobalOption(uint option, uint value)
+    public void DefineGlobalOption(uint option, uint value)
     {
         while (globalOptions.Count <= option)
         {
             globalOptions.Add((false, 0xFFFFFFFF));
         }
         globalOptions[(int)option] = (true, value);
-        return true;
     }
 
-    public bool SetGlobalOption(uint option, uint value)
+    public void SetGlobalOption(uint option, uint value)
     {
         if (option >= globalOptions.Count)
         {
-            return false;
+            return;
         }
         globalOptions[(int)option] = (globalOptions[(int)option].Defined, value);
-        return true;
     }
 
     public bool GetGlobalOption(uint option, out uint value)

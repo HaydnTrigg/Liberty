@@ -16,7 +16,6 @@ public static class VertexFormat
     public const uint Specular = 0x080;
     public const uint TextureCountMask = 0xF00;
     public const int TextureCountShift = 8;
-    public const uint LastBetaUByte4 = 0x1000;
 
     public static int BlendValues(uint format) => (format & 0xE) switch
     {

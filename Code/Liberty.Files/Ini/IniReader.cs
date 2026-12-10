@@ -17,11 +17,7 @@ public sealed class IniReader
 
     public string FileName => file.FileName;
 
-    public bool IsBinary => file is BiniFile;
-
     public bool IsEnd => file.IsEnd;
-
-    public int LineNumber => file.LineNumber;
 
     public string Header => Latin1(file.Header);
 
@@ -59,23 +55,6 @@ public sealed class IniReader
     public bool ReadHeader() => file.ReadHeader();
 
     public bool ReadValue() => file.ReadValue();
-
-    public bool FindHeader(string name)
-    {
-        Reset();
-        while (ReadHeader())
-        {
-            if (IsHeader(name))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public bool IsHeader(string name) => CNumbers.EqualsIgnoreCase(file.Header.Span, Encoding.Latin1.GetBytes(name));
-
-    public bool IsValue(string name) => CNumbers.EqualsIgnoreCase(file.Name.Span, Encoding.Latin1.GetBytes(name));
 
     public bool IsEmpty(uint index) => file.IsEmpty(index);
 

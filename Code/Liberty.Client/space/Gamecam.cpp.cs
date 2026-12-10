@@ -6,23 +6,13 @@ public partial class GameCamera
 {
     public GameCamera()
     {
-        unknownF0 = 0;
-        unknownEC = 0;
         target.CopyFrom((IObjRW?)null);
         clearColor = false;
         clearDepth = false;
-        unknownF4 = false;
-        unknownF5 = false;
-        unknownF6 = false;
         fov = 35.0f;
         set_fovx(35.0f);
         velocity = default;
         lastPosition = default;
-    }
-
-    public virtual string? get_name()
-    {
-        return "GameCamera";
     }
 
     public virtual void set_target(IObjRW? @object)
@@ -59,7 +49,7 @@ public partial class GameCamera
 
     public virtual void set_view_pane(global::Liberty.Engine.Cameras.ViewPane? pane)
     {
-        set_pane(pane!.Value, false);
+        set_pane(pane!.Value);
         Letterbox_Refresh();
     }
 
@@ -70,7 +60,7 @@ public partial class GameCamera
         {
             clear();
         }
-        glViewportCamera(this, "Lancer/space/Gamecam.cpp", 223);
+        glViewportCamera(this);
         glCamera(this);
     }
 
@@ -106,11 +96,11 @@ public partial class GameCamera
         }
         if (mask != 0)
         {
-            glViewportCamera(null, "Lancer/space/Gamecam.cpp", 261);
+            glViewportCamera(null);
             glClear(mask);
             if (clearColor && letterbox)
             {
-                glViewportCamera(this, "Lancer/space/Gamecam.cpp", 265);
+                glViewportCamera(this);
                 glClearColor(red, green, blue, 1.0f);
                 glClear(GL_COLOR_BUFFER_BIT);
             }
@@ -195,23 +185,23 @@ public partial class GameCamera
             return;
         }
 
-        foreach (AsteroidField? field in Asteroid_GetFields())
+        foreach (AsteroidField? asteroidField in Asteroid_GetFields())
         {
-            int count = field!.get_cube_count();
+            int count = asteroidField!.get_cube_count();
             if (count == 1)
             {
-                float distance = EdgeDistanceSquared(field.zone, Position, nearSq);
+                float distance = EdgeDistanceSquared(asteroidField.zone, Position, nearSq);
                 if (distance < nearSq)
                 {
                     distance = nearSq;
                 }
                 if (distance < fadeSq)
                 {
-                    ZItem.zitemList.add_list0(new ZItemAsteroidField(field, distance, 0));
+                    ZItem.zitemList.add_list0(new ZItemAsteroidField(asteroidField, distance, 0));
                 }
                 else
                 {
-                    ZItem.zitemList.add_list2(new ZItemAsteroidField(field, distance, 0));
+                    ZItem.zitemList.add_list2(new ZItemAsteroidField(asteroidField, distance, 0));
                 }
                 continue;
             }
@@ -220,15 +210,15 @@ public partial class GameCamera
             Transform inverse = InverseTransform;
             for (int i = 0; i < count; i++)
             {
-                Vector position = field.get_piece_pos(i);
-                if (ObjectVisibility(inverse.RotateTranslate(position), field.get_piece_radius(i)) < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible)
+                Vector position = asteroidField.get_piece_pos(i);
+                if (ObjectVisibility(inverse.RotateTranslate(position), asteroidField.get_piece_radius(i)) < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible)
                 {
                     continue;
                 }
                 double distance = (position - camera).MagnitudeSquared();
                 if (fadeSq < distance)
                 {
-                    ZItem.zitemList.add_list2(new ZItemAsteroidField(field, (float)distance, i));
+                    ZItem.zitemList.add_list2(new ZItemAsteroidField(asteroidField, (float)distance, i));
                 }
                 else
                 {
@@ -236,7 +226,7 @@ public partial class GameCamera
                     {
                         distance = (nearSq - distance) * 0.05f + nearSq;
                     }
-                    ZItem.zitemList.add_list0(new ZItemAsteroidField(field, (float)distance, i));
+                    ZItem.zitemList.add_list0(new ZItemAsteroidField(asteroidField, (float)distance, i));
                 }
             }
         }
@@ -309,12 +299,12 @@ public partial class GameCamera
         }
     }
 
-    public virtual void render(uint flags, uint unknown)
+    public virtual void render(uint flags)
     {
-        render_Own(flags, unknown);
+        render_Own(flags);
     }
 
-    public void render_Own(uint flags, uint unknown)
+    public void render_Own(uint flags)
     {
         Ship? player = (Ship?)Space_GetPlayer();
         if (player != null && (player.jumpState == 2 || player.jumpState == 3))
@@ -326,7 +316,7 @@ public partial class GameCamera
                 set_fovx(fov);
             }
             player.jumpEffect!.draw(this);
-            player.draw(this, new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Unknown, -1), in global::System.Runtime.CompilerServices.Unsafe.NullRef<Transform>(), null);
+            player.draw(this, new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Undetermined, -1), in global::System.Runtime.CompilerServices.Unsafe.NullRef<Transform>(), null);
             if (GetConfigOption((int)CONFIG_EFFECTS) != 0)
             {
                 Effect_DrawList(this, (float)Timing_GetDelta(), EFT_JUMP_EFFECTS);
@@ -342,8 +332,6 @@ public partial class GameCamera
         }
 
         ZItem.zitemList.clear();
-        ZItem.zitemList.flags = flags;
-        ZItem.zitemList.unknown04 = unknown;
         find_nebulae();
         if (cameraNebulaState != NEBULA_INSIDE)
         {
@@ -360,7 +348,7 @@ public partial class GameCamera
         }
         else
         {
-            farClip = cameraNebula!.get_far_clip(cameraFarDistance);
+            farClip = cameraNebula!.get_far_clip();
             if (farClip > cameraFarDistance)
             {
                 farClip = cameraFarDistance;
@@ -488,7 +476,7 @@ public partial class GameCamera
         {
             if (cameraNebulaState != NEBULA_INSIDE)
             {
-                star!.draw_first(this, 1.0f);
+                star!.draw_first(this);
             }
             else
             {
@@ -542,34 +530,24 @@ internal static partial class Gamecam_cpp
             nebula.draw_interior(camera);
         }
 
-        public override int get_type()
-        {
-            return 2;
-        }
-
         public INebula? nebula;
     }
 
     public partial class ZItemAsteroidField : ZItem.Zitem
     {
-        public ZItemAsteroidField(AsteroidField? field, float distance, int cube)
+        public ZItemAsteroidField(AsteroidField? asteroidField, float distance, int cube)
         {
-            this.field = field;
+            this.asteroidField = asteroidField;
             this.cube = cube;
             this.distance = distance;
         }
 
         public override void render(global::Liberty.Engine.Cameras.IRenderCamera? camera)
         {
-            field!.draw_cube(camera, cube);
+            asteroidField!.draw_cube(camera, cube);
         }
 
-        public override int get_type()
-        {
-            return 2;
-        }
-
-        public AsteroidField? field;
+        public AsteroidField? asteroidField;
         public int cube;
     }
 
@@ -585,11 +563,6 @@ internal static partial class Gamecam_cpp
         public override void render(global::Liberty.Engine.Cameras.IRenderCamera? camera)
         {
             ring!.draw_piece(camera, piece);
-        }
-
-        public override int get_type()
-        {
-            return 2;
         }
 
         public IPlanetRing? ring;

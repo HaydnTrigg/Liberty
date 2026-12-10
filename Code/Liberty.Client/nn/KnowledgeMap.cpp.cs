@@ -222,7 +222,7 @@ internal static partial class KnowledgeMap_cpp
             string path = "";
             GetFileSysPath(ref path, "interface\\KnowledgeMap.ini", null);
 
-            using INI_Reader ini = new();
+            INI_Reader ini = new();
             if (!ini.open(path, false))
             {
                 return;

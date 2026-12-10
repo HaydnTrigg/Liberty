@@ -14,7 +14,7 @@ internal abstract class IniFile
         FileName = fileName;
     }
 
-    public const int StateSize = 12 + 3 * TextIniFile.TextSize;
+    public const int StateSize = 4 + 3 * TextIniFile.TextSize;
 
     protected static readonly TextBuffer Empty = new(1);
 
@@ -27,8 +27,6 @@ internal abstract class IniFile
     protected int Position { get; set; }
 
     public abstract bool IsEnd { get; }
-
-    public abstract int LineNumber { get; }
 
     public abstract CText Header { get; }
 

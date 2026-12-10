@@ -7,7 +7,6 @@ public partial class ModelCacheEntry
     {
         this.archetype = archetype;
         model_materials = null;
-        materials = null;
     }
 
     public bool Equal(int other)
@@ -17,7 +16,6 @@ public partial class ModelCacheEntry
 
     public int archetype;
     public MaterialLibEntry? model_materials;
-    public MaterialLibEntry? materials;
 }
 
 public partial class ModelCache

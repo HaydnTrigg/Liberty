@@ -26,19 +26,17 @@ public partial interface RefCounted : IRefCounted
 
     void Delete() => RefCounted_state.Delete();
 
-    int IRefCounted.AddRef()
+    void IRefCounted.AddRef()
     {
-        return ++refCount;
+        ++refCount;
     }
 
-    int IRefCounted.Release()
+    void IRefCounted.Release()
     {
-        int count = --refCount;
-        if (count == 0)
+        if (--refCount == 0)
         {
             Delete();
         }
-        return count;
     }
 }
 
@@ -90,12 +88,7 @@ public partial class RefPtr<T> where T : class, RefCounted
         }
     }
 
-    public T? Arrow()
-    {
-        return @object;
-    }
-
-    public RefPtr<T> CopyFrom<U>(RefPtr<U> other) where U : class, T
+    public void CopyFrom<U>(RefPtr<U> other) where U : class, T
     {
         if (@object != other.@object)
         {
@@ -103,21 +96,9 @@ public partial class RefPtr<T> where T : class, RefCounted
             @object = other.@object;
             @object!.AddRef();
         }
-        return this;
     }
 
-    public RefPtr<T> CopyFrom(RefPtr<T> other)
-    {
-        release();
-        @object = other.@object;
-        if (@object != null)
-        {
-            @object.AddRef();
-        }
-        return this;
-    }
-
-    public RefPtr<T> CopyFrom(T? other)
+    public void CopyFrom(T? other)
     {
         if (@object != other)
         {
@@ -128,7 +109,6 @@ public partial class RefPtr<T> where T : class, RefCounted
                 @object.AddRef();
             }
         }
-        return this;
     }
 
     public T? @object;
@@ -136,10 +116,6 @@ public partial class RefPtr<T> where T : class, RefCounted
 
 public partial class RefList : IClone<RefList>
 {
-    public RefList()
-    {
-    }
-
     protected virtual void Destruct()
     {
         release_all();
@@ -213,15 +189,12 @@ public partial class VectorSet<T> : StdVector<T>
         return find(value) != this.end();
     }
 
-    public StdPair<Iterator, bool> insert(T value)
+    public void insert(T value)
     {
-        Iterator it = find(value);
-        if (it != this.end())
+        if (find(value) == this.end())
         {
-            return new StdPair<Iterator, bool>(it, false);
+            this.push_back(value);
         }
-        this.push_back(value);
-        return new StdPair<Iterator, bool>(this.end() - 1, true);
     }
 
     public void insert(Iterator first, Iterator last)
@@ -232,15 +205,14 @@ public partial class VectorSet<T> : StdVector<T>
         }
     }
 
-    public int remove(T value)
+    public void remove(T value)
     {
         Iterator it = find(value);
         if (it == this.end())
         {
-            return 0;
+            return;
         }
         this.erase(it);
-        return 1;
     }
 }
 
@@ -296,16 +268,17 @@ public partial class CountedKey<K> : IEqual<CountedKey<K>>
 
 public partial class CountedSet<K> : VectorSet<CountedKey<K>>
 {
-    public StdPair<Iterator, int> add(K key)
+    public void add(K key)
     {
         Iterator it = this.find(new CountedKey<K>(key));
         if (it != this.end())
         {
-            int count = ++it.Value.count;
-            return new StdPair<Iterator, int>(it, count);
+            ++it.Value.count;
         }
-        it = this.insert(new CountedKey<K>(key)).first;
-        return new StdPair<Iterator, int>(it, it.Value.count);
+        else
+        {
+            this.insert(new CountedKey<K>(key));
+        }
     }
 
     public void use(K key)
@@ -313,16 +286,7 @@ public partial class CountedSet<K> : VectorSet<CountedKey<K>>
         add(key);
     }
 
-    public new void remove(CountedKey<K> value)
-    {
-        Iterator it = this.find(value);
-        if (it != this.end() && --it.Value.count == 0)
-        {
-            this.erase(it);
-        }
-    }
-
-    public bool release(K key, ref int left)
+    public void release(K key, ref int left)
     {
         Iterator it = this.find(new CountedKey<K>(key));
         if (it == this.end())
@@ -331,7 +295,7 @@ public partial class CountedSet<K> : VectorSet<CountedKey<K>>
             {
                 left = 0;
             }
-            return false;
+            return;
         }
 
         it.Value.count--;
@@ -343,7 +307,6 @@ public partial class CountedSet<K> : VectorSet<CountedKey<K>>
         {
             this.erase(it);
         }
-        return true;
     }
 }
 
@@ -359,13 +322,6 @@ public partial class Singleton<T>
     {
         ms_Singleton = (T)(object)this;
     }
-
-    protected virtual void Destruct()
-    {
-        ms_Singleton = default;
-    }
-
-    public void Delete() => Destruct();
 
     public static T? ms_Singleton;
 }
@@ -437,15 +393,7 @@ public static partial class Globals
         return difficulty;
     }
 
-    public static readonly uint SHIPCLASS_ANY = CreateID("any");
-    public static readonly uint SHIPCLASS_HOUSE_FIGHTERS = CreateID("house_fighters");
     public static readonly uint SHIPCLASS_FIGHTERS = CreateID("fighters");
-    public static readonly uint SHIPCLASS_FREIGHTERS = CreateID("freighters");
-    public static readonly uint SHIPCLASS_SMALL_SHIPS = CreateID("small_ships");
-    public static readonly uint SHIPCLASS_CAPITALS = CreateID("capitals");
-    public static readonly uint SHIPCLASS_TRANSPORTS = CreateID("transports");
-    public static readonly uint SHIPCLASS_MERCHANTS = CreateID("merchants");
-    public static readonly uint SHIPCLASS_UTILITY_SHIPS = CreateID("utility_ships");
     public static readonly uint SHIPCLASS_LARGE_SHIPS = CreateID("large_ships");
     public static readonly uint SHIPCLASS_FIGHTER = CreateID("fighter");
     public static readonly uint SHIPCLASS_FREIGHTER = CreateID("freighter");
@@ -620,17 +568,16 @@ public static partial class Globals
         return false;
     }
 
-    public static bool FindNamedValue(NamedValue[] table, uint count, string? name, ref uint value)
+    public static void FindNamedValue(NamedValue[] table, uint count, string? name, ref uint value)
     {
         for (uint i = 0; i < count; i++)
         {
             if (table[(int)i].name != null && CRuntime.StrICmp(name, table[(int)i].name) == 0)
             {
                 value = (uint)table[(int)i].value;
-                return true;
+                return;
             }
         }
-        return false;
     }
 }
 

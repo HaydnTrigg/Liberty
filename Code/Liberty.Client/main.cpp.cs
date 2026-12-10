@@ -53,7 +53,6 @@ public partial class CommandLine
             }
             words[count++] = new string(text, word, length);
         }
-        buffer = new string(text, 0, global::System.Array.IndexOf(text, '\0'));
     }
 }
 
@@ -69,7 +68,7 @@ public static partial class Globals
         return Client;
     }
 
-    public static int WinMain(nint instance, nint previous, string cmdLine, int show)
+    public static int WinMain(nint instance, string cmdLine)
     {
         int result = 1;
         result = Main_Run(instance, cmdLine);
@@ -84,19 +83,6 @@ public static partial class Globals
     public static bool Main_PumpMessages(ref int exitCode)
     {
         return global::Liberty.Platform.MessagePump.Pump(out exitCode);
-    }
-
-    public static void UpdateGameTime()
-    {
-        Timing_Update();
-        if (SinglePlayer())
-        {
-            gameTime += Timing_GetDelta();
-        }
-        else
-        {
-            gameTime += Timing_GetRawDelta();
-        }
     }
 
     public static void Main_ReturnToIntro()
@@ -159,8 +145,6 @@ internal static partial class main_cpp
     internal static bool appRunning = true;
     internal static bool appActive = true;
 
-    public delegate int EBUEulaFn(string? key, string? eula, string? warranty, int firstRun);
-
     public partial class AppHandler : Event.Handler
     {
         public AppHandler()
@@ -191,8 +175,6 @@ internal static partial class main_cpp
             return false;
         }
     }
-
-    internal static AppHandler handler = null!;
 
     internal static void LoadText(uint ids, ref string buffer, int count)
     {
@@ -370,7 +352,7 @@ internal static partial class main_cpp
 
     internal static void Main_LoadData(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
             return;
@@ -451,7 +433,7 @@ internal static partial class main_cpp
 
     public partial class DataConfigPump : DataConfig.ProgressCB
     {
-        public override int progress(string? value)
+        public override int progress()
         {
             int exitCode = 0;
             return Main_PumpMessages(ref exitCode) ? 0 : 1;
@@ -468,7 +450,7 @@ internal static partial class main_cpp
     internal static void DrawStartupScreen(string? file)
     {
         Image image = new();
-        glViewportCamera(null, "Lancer/main.cpp", 515);
+        glViewportCamera(null);
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         if (image.load(file))
         {
@@ -565,7 +547,6 @@ internal static partial class main_cpp
             return false;
         }
 
-        Async.Startup();
         Timing.init();
         if (!RenderMgr_Startup())
         {
@@ -719,7 +700,6 @@ internal static partial class main_cpp
     internal static void Main_Shutdown()
     {
         LoadingScreen_Destroy();
-        Async.Shutdown();
         if (currentEnvironment != null)
         {
             currentEnvironment.leave();
@@ -770,7 +750,7 @@ internal static partial class main_cpp
         MaterialLib_ReleaseAll();
         ALELib.Shutdown();
         DALib.CloseData();
-        ClientDALib.Shutdown(mainWindow);
+        ClientDALib.Shutdown();
         loginMgr.Cleanup();
         CFLIDMaker.Shutdown();
         StringShutdown();
@@ -829,7 +809,7 @@ internal static partial class main_cpp
                             {
                                 if (mainLoopRunning)
                                 {
-                                    NN_Exit_Open(false);
+                                    NN_Exit_Open();
                                 }
                                 else
                                 {
@@ -952,12 +932,7 @@ internal static partial class main_cpp
                 env.enter(false);
                 break;
 
-            case STATE_REFRESH_SPACE:
-                Space_Get().unknown28();
-                break;
-
             case STATE_REFRESH_BASE:
-                Gameflow_Get().unknown28();
                 break;
 
             case STATE_QUIT:
@@ -992,7 +967,7 @@ internal static partial class main_cpp
         {
             if (serverConnected)
             {
-                NN_GeneralDialogs_ShowError(IDS_CONNECTION_LOST, false, null);
+                NN_GeneralDialogs_ShowError(IDS_CONNECTION_LOST, false);
             }
             serverConnectionLost = false;
             serverConnected = false;
@@ -1118,7 +1093,7 @@ internal static partial class main_cpp
         commandLine.parse(cmdLine);
         Main_ParseOptions(commandLine);
         clientConfig.load(commandLine);
-        ListServer_LoadSettings(commandLine, clientConfig.ini_file);
+        ListServer_LoadSettings(clientConfig.ini_file);
 
         mainWindow = global::Liberty.Platform.GameWindow.Create(global::Liberty.Platform.Interop.User32.LoadIconW(exeModule, IDI_GAME),
             clientConfig.display.fullscreen, (int)clientConfig.display.width, (int)clientConfig.display.height,
@@ -1130,13 +1105,13 @@ internal static partial class main_cpp
             mainLoopRunning = true;
             if (quitRequested)
             {
-                NN_Exit_Open(false);
+                NN_Exit_Open();
             }
             currentEnvironment = Main_SwitchEnvironment(Main_GetInitialState(), null);
             KeyMap_ActivateMap("IDR_ALWAYS_PRESENT");
             for (;;)
             {
-                UpdateGameTime();
+                Timing_Update();
                 double dt = Timing_GetDelta();
                 if (!Main_PumpMessages(ref result))
                 {
@@ -1150,12 +1125,5 @@ internal static partial class main_cpp
         }
         Main_Shutdown();
         return result;
-    }
-
-    internal static int Main_ExceptionFilter()
-    {
-        RenderMgr_Shutdown(true);
-        global::Liberty.Platform.Cursor.Show(true);
-        return 0;
     }
 }

@@ -49,7 +49,6 @@ public partial class CliThrusterSound : Sound.Source
 
     public Ship? ship;
     public Vector position;
-    public float unknown40;
     public bool exterior;
     public Archetype_Client.ISound? interiorSound;
     public Archetype_Client.ISound? exteriorSound;

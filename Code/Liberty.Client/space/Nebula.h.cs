@@ -37,13 +37,11 @@ public abstract partial class INebula
 
     public abstract float get_fade_distance();
 
-    public abstract float get_far_clip(float farClip);
+    public abstract float get_far_clip();
 
     public abstract global::Liberty.Client.RGB? get_ambient();
 
     public abstract Universe.IZone? get_zone();
-
-    public abstract float get_sphere(ref Vector center);
 
     public abstract void set_detail(float detail);
 

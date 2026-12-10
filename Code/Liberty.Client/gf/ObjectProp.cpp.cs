@@ -49,7 +49,7 @@ public partial class PropObject
         Archetype_Client.CliRoot? root = (Archetype_Client.CliRoot?)arch.cliObj;
         int index = -1;
         envmap = root.envmapMaterial.value.Length != 0;
-        instance = LoadModelInstance(arch.archName, DALib.Data, animations, 0, root.materialLibs, materials, ref index);
+        instance = LoadModelInstance(arch.archName, animations, root.materialLibs, materials, ref index);
         apply_lods(root, index);
     }
 
@@ -66,7 +66,7 @@ public partial class PropObject
         {
             libs.push_back(new Archetype_Client.MaterialLibRef(file, -1));
         }
-        instance = LoadModelInstance(record.name, DALib.Data, animations, 0, libs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+        instance = LoadModelInstance(record.name, animations, libs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
     }
 
     public uint get_archetype_id(string? name)
@@ -214,10 +214,10 @@ public partial class PropObject
         }
         else if (equipment.is_attached())
         {
-            int part = LoadModelInstance(equipment.archName, DALib.Data, null, 0, root.materialLibs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+            int part = LoadModelInstance(equipment.archName, null, root.materialLibs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
             parts.push_back(part);
             int arch = DALib.Engine.GetInstanceArchetype(part);
-            root.ApplyLodsTo(arch, null, false);
+            root.ApplyLodsTo(arch, null);
             DALib.Engine.ReleaseArchetype(arch);
 
             string? parent_hp = item.get_hardpoint();

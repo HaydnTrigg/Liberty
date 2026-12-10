@@ -7,7 +7,7 @@ public partial class CDAPValuePacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(unknown20))
+            !Write<uint>(value))
         {
             return PACKET_E_WRITE;
         }
@@ -17,7 +17,7 @@ public partial class CDAPValuePacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref unknown20))
+        if (!Read<uint>(ref value))
         {
             return stream.error;
         }
@@ -30,8 +30,8 @@ public partial class CDAPValuePairPacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(unknown20) ||
-            !Write<uint>(unknown24))
+            !Write<uint>(first) ||
+            !Write<uint>(second))
         {
             return PACKET_E_WRITE;
         }
@@ -41,8 +41,8 @@ public partial class CDAPValuePairPacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref unknown20) ||
-            !Read<uint>(ref unknown24))
+        if (!Read<uint>(ref first) ||
+            !Read<uint>(ref second))
         {
             return stream.error;
         }
@@ -55,9 +55,9 @@ public partial class CDAPValueTripletPacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(unknown20) ||
-            !Write<uint>(unknown24) ||
-            !Write<uint>(unknown28))
+            !Write<uint>(first) ||
+            !Write<uint>(second) ||
+            !Write<uint>(third))
         {
             return PACKET_E_WRITE;
         }
@@ -67,9 +67,9 @@ public partial class CDAPValueTripletPacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref unknown20) ||
-            !Read<uint>(ref unknown24) ||
-            !Read<uint>(ref unknown28))
+        if (!Read<uint>(ref first) ||
+            !Read<uint>(ref second) ||
+            !Read<uint>(ref third))
         {
             return stream.error;
         }
@@ -82,7 +82,7 @@ public partial class CDAPFloatPacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<float>(unknown20))
+            !Write<float>(value))
         {
             return PACKET_E_WRITE;
         }
@@ -92,7 +92,7 @@ public partial class CDAPFloatPacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<float>(ref unknown20))
+        if (!Read<float>(ref value))
         {
             return stream.error;
         }
@@ -218,70 +218,59 @@ public partial class CDAPFireWeapon
             return PACKET_E_WRITE;
         }
 
-        if (SinglePlayer())
+        byte flags = 0;
+        float x = (float)global::System.Math.Abs((double)target.x);
+        if (x < 64.0)
         {
-            if (!Write<PacketVector>(target) ||
-                !Write<byte>((byte)hpIds.size()))
-            {
-                return PACKET_E_WRITE;
-            }
+            flags = FIREWEAPON_X_BYTE;
         }
-        else
+        else if (x < 8192.0)
         {
-            byte flags = 0;
-            float x = (float)global::System.Math.Abs((double)target.x);
-            if (x < 64.0)
-            {
-                flags = FIREWEAPON_X_BYTE;
-            }
-            else if (x < 8192.0)
-            {
-                flags = FIREWEAPON_X_SHORT;
-            }
-            float y = (float)global::System.Math.Abs((double)target.y);
-            if (y < 64.0)
-            {
-                flags |= FIREWEAPON_Y_BYTE;
-            }
-            else if (y < 8192.0)
-            {
-                flags |= FIREWEAPON_Y_SHORT;
-            }
-            if (global::System.Math.Abs((double)target.z) < 64.0)
-            {
-                flags |= FIREWEAPON_Z_BYTE;
-            }
-            if (hpIds.size() == 1)
-            {
-                flags |= FIREWEAPON_ONE;
-            }
+            flags = FIREWEAPON_X_SHORT;
+        }
+        float y = (float)global::System.Math.Abs((double)target.y);
+        if (y < 64.0)
+        {
+            flags |= FIREWEAPON_Y_BYTE;
+        }
+        else if (y < 8192.0)
+        {
+            flags |= FIREWEAPON_Y_SHORT;
+        }
+        if (global::System.Math.Abs((double)target.z) < 64.0)
+        {
+            flags |= FIREWEAPON_Z_BYTE;
+        }
+        if (hpIds.size() == 1)
+        {
+            flags |= FIREWEAPON_ONE;
+        }
 
-            bool writeCoordinate(float value, byte byteFlag, byte shortFlag)
+        bool writeCoordinate(float value, byte byteFlag, byte shortFlag)
+        {
+            if ((flags & byteFlag) != 0)
             {
-                if ((flags & byteFlag) != 0)
-                {
-                    return Write<sbyte>((sbyte)PacketTruncate(value * (1.0f / 64.0f) * 127.0));
-                }
-                if ((flags & shortFlag) != 0)
-                {
-                    return Write<short>((short)PacketTruncate(value * (1.0f / 8192.0f) * 32767.0));
-                }
-                return Write<float>(value);
+                return Write<sbyte>((sbyte)PacketTruncate(value * (1.0f / 64.0f) * 127.0));
             }
+            if ((flags & shortFlag) != 0)
+            {
+                return Write<short>((short)PacketTruncate(value * (1.0f / 8192.0f) * 32767.0));
+            }
+            return Write<float>(value);
+        }
 
-            if (!Write<byte>(flags) ||
-                !writeCoordinate(target.x, FIREWEAPON_X_BYTE, FIREWEAPON_X_SHORT) ||
-                !writeCoordinate(target.y, FIREWEAPON_Y_BYTE, FIREWEAPON_Y_SHORT) ||
-                !writeCoordinate(target.z, FIREWEAPON_Z_BYTE, FIREWEAPON_Z_SHORT))
-            {
-                return PACKET_E_WRITE;
-            }
+        if (!Write<byte>(flags) ||
+            !writeCoordinate(target.x, FIREWEAPON_X_BYTE, FIREWEAPON_X_SHORT) ||
+            !writeCoordinate(target.y, FIREWEAPON_Y_BYTE, FIREWEAPON_Y_SHORT) ||
+            !writeCoordinate(target.z, FIREWEAPON_Z_BYTE, FIREWEAPON_Z_SHORT))
+        {
+            return PACKET_E_WRITE;
+        }
 
-            byte count = (byte)hpIds.size();
-            if (count != 1 && !Write<byte>(count))
-            {
-                return PACKET_E_WRITE;
-            }
+        byte count = (byte)hpIds.size();
+        if (count != 1 && !Write<byte>(count))
+        {
+            return PACKET_E_WRITE;
         }
 
         foreach (ushort id in hpIds)
@@ -302,63 +291,52 @@ public partial class CDAPFireWeapon
             return stream.error;
         }
 
-        byte count = 0;
-        if (SinglePlayer())
+        byte flags = 0;
+        if (!Read<byte>(ref flags))
         {
-            if (!Read<PacketVector>(ref target) ||
-                !Read<byte>(ref count))
-            {
-                return stream.error;
-            }
+            return stream.error;
         }
-        else
+
+        bool readCoordinate(ref float value, byte byteFlag, byte shortFlag)
         {
-            byte flags = 0;
-            if (!Read<byte>(ref flags))
+            if ((flags & byteFlag) != 0)
             {
-                return stream.error;
-            }
-
-            bool readCoordinate(ref float value, byte byteFlag, byte shortFlag)
-            {
-                if ((flags & byteFlag) != 0)
+                sbyte packed = 0;
+                if (!Read<sbyte>(ref packed))
                 {
-                    sbyte packed = 0;
-                    if (!Read<sbyte>(ref packed))
-                    {
-                        return false;
-                    }
-                    value = (float)(packed * (64.0 / 127.0));
-                    return true;
+                    return false;
                 }
-                if ((flags & shortFlag) != 0)
+                value = (float)(packed * (64.0 / 127.0));
+                return true;
+            }
+            if ((flags & shortFlag) != 0)
+            {
+                short packed = 0;
+                if (!Read<short>(ref packed))
                 {
-                    short packed = 0;
-                    if (!Read<short>(ref packed))
-                    {
-                        return false;
-                    }
-                    value = (float)(packed * (8192.0 / 32767.0));
-                    return true;
+                    return false;
                 }
-                return Read<float>(ref value);
+                value = (float)(packed * (8192.0 / 32767.0));
+                return true;
             }
+            return Read<float>(ref value);
+        }
 
-            if (!readCoordinate(ref target.x, FIREWEAPON_X_BYTE, FIREWEAPON_X_SHORT) ||
-                !readCoordinate(ref target.y, FIREWEAPON_Y_BYTE, FIREWEAPON_Y_SHORT) ||
-                !readCoordinate(ref target.z, FIREWEAPON_Z_BYTE, FIREWEAPON_Z_SHORT))
-            {
-                return stream.error;
-            }
+        if (!readCoordinate(ref target.x, FIREWEAPON_X_BYTE, FIREWEAPON_X_SHORT) ||
+            !readCoordinate(ref target.y, FIREWEAPON_Y_BYTE, FIREWEAPON_Y_SHORT) ||
+            !readCoordinate(ref target.z, FIREWEAPON_Z_BYTE, FIREWEAPON_Z_SHORT))
+        {
+            return stream.error;
+        }
 
-            if ((flags & FIREWEAPON_ONE) != 0)
-            {
-                count = 1;
-            }
-            else if (!Read<byte>(ref count))
-            {
-                return stream.error;
-            }
+        byte count = 0;
+        if ((flags & FIREWEAPON_ONE) != 0)
+        {
+            count = 1;
+        }
+        else if (!Read<byte>(ref count))
+        {
+            return stream.error;
         }
 
         for (byte i = 0; i < count; i++)
@@ -413,11 +391,6 @@ public partial class CDAPChatMsg
     public CDAPChatMsg()
     {
         SetType(FLPACKET_COMMON_CHATMSG);
-    }
-
-    protected override void Destruct()
-    {
-        base.Destruct();
     }
 
     public void SetData(byte[]? bytes, uint size)
@@ -510,7 +483,7 @@ public partial class CDAPActivateCruise
         if (!BeginWrite(buffer, maxSize) ||
             !Write<uint>(ship) ||
             !Write<bool>(activate) ||
-            !Write<bool>(unknown25))
+            !Write<bool>(disrupted))
         {
             return PACKET_E_WRITE;
         }
@@ -522,7 +495,7 @@ public partial class CDAPActivateCruise
         BeginRead(buffer, maxSize);
         if (!Read<uint>(ref ship) ||
             !Read<bool>(ref activate) ||
-            !Read<bool>(ref unknown25))
+            !Read<bool>(ref disrupted))
         {
             return stream.error;
         }
@@ -636,48 +609,47 @@ public partial class CDAPPlayerTrade
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<byte>((byte)unknown20))
+            !Write<byte>((byte)kind))
         {
             return PACKET_E_WRITE;
         }
 
         bool server = IsMPServer();
         bool done = true;
-        switch (unknown20)
+        switch (kind)
         {
             case PLAYERTRADE_INITIATE:
             case PLAYERTRADE_REQUEST:
             case PLAYERTRADE_STOP_REQUEST:
-                done = Write<uint>(unknown28);
+                done = Write<uint>(target);
                 break;
 
             case PLAYERTRADE_TERMINATE:
-                done = Write<sbyte>((sbyte)unknown24);
+                done = Write<sbyte>((sbyte)reason);
                 break;
 
             case PLAYERTRADE_SET_MONEY:
-                done = Write<uint>(unknown2C) &&
-                    (!server || Write<uint>(unknown28));
+                done = Write<uint>(money) &&
+                    (!server || Write<uint>(target));
                 break;
 
             case PLAYERTRADE_ADD_EQUIP:
-                done = Write<uint>(unknown34) &&
-                    Write<uint>(unknown38) &&
-                    Write<float>(unknown3C) &&
-                    Write<ushort>(unknown40) &&
-                    (!server || Write<uint>(unknown28));
+                done = Write<uint>(archID) &&
+                    Write<uint>(count) &&
+                    Write<float>(status) &&
+                    Write<ushort>(id) &&
+                    (!server || Write<uint>(target));
                 break;
 
             case PLAYERTRADE_DEL_EQUIP:
-                done = Write<uint>(unknown34) &&
-                    Write<uint>(unknown38) &&
-                    Write<ushort>(unknown40) &&
-                    (!server || Write<uint>(unknown28));
+                done = Write<uint>(archID) &&
+                    Write<uint>(count) &&
+                    Write<ushort>(id) &&
+                    (!server || Write<uint>(target));
                 break;
 
             case PLAYERTRADE_ACCEPT:
-                done = Write<bool>(unknown30) &&
-                    (!server || Write<uint>(unknown28));
+                done = Write<bool>(accept);
                 break;
         }
 
@@ -691,48 +663,47 @@ public partial class CDAPPlayerTrade
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<byte, uint>(ref unknown20))
+        if (!Read<byte, uint>(ref kind))
         {
             return stream.error;
         }
 
         bool client = !IsMPServer();
         bool done = true;
-        switch (unknown20)
+        switch (kind)
         {
             case PLAYERTRADE_INITIATE:
             case PLAYERTRADE_REQUEST:
             case PLAYERTRADE_STOP_REQUEST:
-                done = Read<uint>(ref unknown28);
+                done = Read<uint>(ref target);
                 break;
 
             case PLAYERTRADE_TERMINATE:
-                done = Read<sbyte, uint>(ref unknown24);
+                done = Read<sbyte, uint>(ref reason);
                 break;
 
             case PLAYERTRADE_SET_MONEY:
-                done = Read<uint>(ref unknown2C) &&
-                    (!client || Read<uint>(ref unknown28));
+                done = Read<uint>(ref money) &&
+                    (!client || Read<uint>(ref target));
                 break;
 
             case PLAYERTRADE_ADD_EQUIP:
-                done = Read<uint>(ref unknown34) &&
-                    Read<uint>(ref unknown38) &&
-                    Read<float>(ref unknown3C) &&
-                    Read<ushort>(ref unknown40) &&
-                    (!client || Read<uint>(ref unknown28));
+                done = Read<uint>(ref archID) &&
+                    Read<uint>(ref count) &&
+                    Read<float>(ref status) &&
+                    Read<ushort>(ref id) &&
+                    (!client || Read<uint>(ref target));
                 break;
 
             case PLAYERTRADE_DEL_EQUIP:
-                done = Read<uint>(ref unknown34) &&
-                    Read<uint>(ref unknown38) &&
-                    Read<ushort>(ref unknown40) &&
-                    (!client || Read<uint>(ref unknown28));
+                done = Read<uint>(ref archID) &&
+                    Read<uint>(ref count) &&
+                    Read<ushort>(ref id) &&
+                    (!client || Read<uint>(ref target));
                 break;
 
             case PLAYERTRADE_ACCEPT:
-                done = Read<bool>(ref unknown30) &&
-                    (!client || Skip(sizeof(uint), PACKET_E_READ));
+                done = Read<bool>(ref accept);
                 break;
         }
 
@@ -787,7 +758,7 @@ public partial class CDAPTractorObjects
     {
         if (!BeginWrite(buffer, maxSize) ||
             !Write<uint>(ship) ||
-            !Write<ushort>(unknown24) ||
+            !Write<ushort>(tractor) ||
             !Write<ushort>((ushort)objects.size()))
         {
             return PACKET_E_WRITE;
@@ -807,7 +778,7 @@ public partial class CDAPTractorObjects
         BeginRead(buffer, maxSize);
         ushort count = 0;
         if (!Read<uint>(ref ship) ||
-            !Read<ushort>(ref unknown24) ||
+            !Read<ushort>(ref tractor) ||
             !Read<ushort>(ref count))
         {
             return stream.error;
@@ -965,13 +936,11 @@ public partial class CDAPRequestBestPath
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint count = (uint)path.waypoints.size();
-        global::System.Span<byte> padding = stackalloc byte[(int)BEST_PATH_PADDING];
         if (!BeginWrite(buffer, maxSize) ||
             !Write<uint>(BEST_PATH_HEADER_SIZE + count * BEST_PATH_WAYPOINT_SIZE) ||
             !Write<uint>(path.id) ||
             !Write<int>((int)count) ||
-            !Write<bool>(path.failed) ||
-            !WriteBytes(padding, BEST_PATH_PADDING))
+            !Write<bool>(path.failed))
         {
             return PACKET_E_WRITE;
         }
@@ -997,8 +966,7 @@ public partial class CDAPRequestBestPath
         if (!Read<uint>(ref size) ||
             !Read<uint>(ref path.id) ||
             !Read<int>(ref count) ||
-            !Read<bool>(ref path.failed) ||
-            !Skip(BEST_PATH_PADDING, PACKET_E_READ))
+            !Read<bool>(ref path.failed))
         {
             return stream.error;
         }
@@ -1042,8 +1010,7 @@ public partial class CDAPRequestPlayerStats
         }
         if (!answer)
         {
-            if (!Write<uint>(PLAYER_STATS_REQUEST_SIZE) ||
-                !Write<int>(0))
+            if (!Write<uint>(0))
             {
                 return PACKET_E_WRITE;
             }
@@ -1054,9 +1021,6 @@ public partial class CDAPRequestPlayerStats
         uint feelings = (uint)stats.feelings.size();
         if (!Write<uint>(PLAYER_STATS_HEADER_SIZE + (kills + feelings) * PLAYER_STATS_ENTRY_SIZE) ||
             !Write<int>(stats.missionsCompleted) ||
-            !Write<int>(stats.missionsAborted) ||
-            !Write<int>(stats.missionsFailed) ||
-            !Write<float>(stats.cashEarned) ||
             !Write<float>(stats.timePlayed) ||
             !Write<int>(stats.systemsVisited) ||
             !Write<int>(stats.basesVisited) ||
@@ -1096,22 +1060,15 @@ public partial class CDAPRequestPlayerStats
         {
             return stream.error;
         }
-        answer = size != PLAYER_STATS_REQUEST_SIZE;
+        answer = size != 0;
         if (!answer)
         {
-            if (!Skip(PLAYER_STATS_REQUEST_SIZE, PACKET_E_READ))
-            {
-                return stream.error;
-            }
             return EndRead(ref read);
         }
 
         int kills = 0;
         int feelings = 0;
         if (!Read<int>(ref stats.missionsCompleted) ||
-            !Read<int>(ref stats.missionsAborted) ||
-            !Read<int>(ref stats.missionsFailed) ||
-            !Read<float>(ref stats.cashEarned) ||
             !Read<float>(ref stats.timePlayed) ||
             !Read<int>(ref stats.systemsVisited) ||
             !Read<int>(ref stats.basesVisited) ||
@@ -1373,35 +1330,29 @@ public partial class CDAPRequestRankLevel
 
 public static partial class Globals
 {
-    public static int RegisterCommonPackets(CDAPacketFactory? factory)
+    public static void RegisterCommonPackets(CDAPacketFactory factory)
     {
-        if (factory == null)
-        {
-            return PACKET_E_INVALID_ARG;
-        }
-
-        factory.Register(FLPACKET_COMMON_FIREWEAPON, "FLPACKET_COMMON_FIREWEAPON", CreatePacketOf<CDAPFireWeapon>);
-        factory.Register(FLPACKET_COMMON_UPDATEOBJECT, "FLPACKET_COMMON_UPDATEOBJECT", CreatePacketOf<CDAPUpdateObject>);
-        factory.Register(FLPACKET_COMMON_CHATMSG, "FLPACKET_COMMON_CHATMSG", CreatePacketOf<CDAPChatMsg>);
-        factory.Register(FLPACKET_COMMON_ACTIVATEEQUIP, "FLPACKET_COMMON_ACTIVATEEQUIP", CreatePacketOf<CDAPActivateEquip>);
-        factory.Register(FLPACKET_COMMON_SETTARGET, "FLPACKET_COMMON_SETTARGET", CreatePacketOf<CDAPSetTarget>);
-        factory.Register(FLPACKET_COMMON_ACTIVATECRUISE, "FLPACKET_COMMON_ACTIVATECRUISE", CreatePacketOf<CDAPActivateCruise>);
-        factory.Register(FLPACKET_COMMON_ACTIVATETHRUSTERS, "FLPACKET_COMMON_ACTIVATETHRUSTERS", CreatePacketOf<CDAPActivateThrusters>);
-        factory.Register(FLPACKET_COMMON_GOTRADELANE, "FLPACKET_COMMON_GOTRADELANE", CreatePacketOf<CDAPGoTradelane>);
-        factory.Register(FLPACKET_COMMON_STOPTRADELANE, "FLPACKET_COMMON_STOPTRADELANE", CreatePacketOf<CDAPStopTradelane>);
-        factory.Register(FLPACKET_COMMON_SET_WEAPON_GROUP, "FLPACKET_COMMON_SET_WEAPON_GROUP", CreatePacketOf<CDAPSetWeaponGroup>);
-        factory.Register(FLPACKET_COMMON_PLAYER_TRADE, "FLPACKET_COMMON_PLAYER_TRADE", CreatePacketOf<CDAPPlayerTrade>);
-        factory.Register(FLPACKET_COMMON_SET_VISITED_STATE, "FLPACKET_COMMON_SET_VISITED_STATE", CreatePacketOf<CDAPSetVisitedState>);
-        factory.Register(FLPACKET_COMMON_JETTISONCARGO, "FLPACKET_COMMON_JETTISONCARGO", CreatePacketOf<CDAPJettisonCargo>);
-        factory.Register(FLPACKET_COMMON_REQUEST_BEST_PATH, "FLPACKET_COMMON_REQUEST_BEST_PATH", CreatePacketOf<CDAPRequestBestPath>);
-        factory.Register(FLPACKET_COMMON_REQUEST_PLAYER_STATS, "FLPACKET_COMMON_REQUEST_PLAYER_STATS", CreatePacketOf<CDAPRequestPlayerStats>);
-        factory.Register(FLPACKET_COMMON_POP_UP_DIALOG, "FLPACKET_COMMON_POP_UP_DIALOG", CreatePacketOf<CDAPPopUpDialog>);
-        factory.Register(FLPACKET_COMMON_REQUEST_GROUP_POSITIONS, "FLPACKET_COMMON_REQUEST_GROUP_POSITIONS", CreatePacketOf<CDAPRequestGroupPositions>);
-        factory.Register(FLPACKET_COMMON_SET_MISSION_LOG, "FLPACKET_COMMON_SET_MISSION_LOG", CreatePacketOf<CDAPSetMissionLog>);
-        factory.Register(FLPACKET_COMMON_REQUEST_RANK_LEVEL, "FLPACKET_COMMON_REQUEST_RANK_LEVEL", CreatePacketOf<CDAPRequestRankLevel>);
-        factory.Register(FLPACKET_COMMON_SET_INTERFACE_STATE, "FLPACKET_COMMON_SET_INTERFACE_STATE", CreatePacketOf<CDAPSetInterfaceState>);
-        factory.Register(FLPACKET_COMMON_TRACTOROBJECTS, "FLPACKET_COMMON_TRACTOROBJECTS", CreatePacketOf<CDAPTractorObjects>);
-        return PACKET_OK;
+        factory.Register(FLPACKET_COMMON_FIREWEAPON, CreatePacketOf<CDAPFireWeapon>);
+        factory.Register(FLPACKET_COMMON_UPDATEOBJECT, CreatePacketOf<CDAPUpdateObject>);
+        factory.Register(FLPACKET_COMMON_CHATMSG, CreatePacketOf<CDAPChatMsg>);
+        factory.Register(FLPACKET_COMMON_ACTIVATEEQUIP, CreatePacketOf<CDAPActivateEquip>);
+        factory.Register(FLPACKET_COMMON_SETTARGET, CreatePacketOf<CDAPSetTarget>);
+        factory.Register(FLPACKET_COMMON_ACTIVATECRUISE, CreatePacketOf<CDAPActivateCruise>);
+        factory.Register(FLPACKET_COMMON_ACTIVATETHRUSTERS, CreatePacketOf<CDAPActivateThrusters>);
+        factory.Register(FLPACKET_COMMON_GOTRADELANE, CreatePacketOf<CDAPGoTradelane>);
+        factory.Register(FLPACKET_COMMON_STOPTRADELANE, CreatePacketOf<CDAPStopTradelane>);
+        factory.Register(FLPACKET_COMMON_SET_WEAPON_GROUP, CreatePacketOf<CDAPSetWeaponGroup>);
+        factory.Register(FLPACKET_COMMON_PLAYER_TRADE, CreatePacketOf<CDAPPlayerTrade>);
+        factory.Register(FLPACKET_COMMON_SET_VISITED_STATE, CreatePacketOf<CDAPSetVisitedState>);
+        factory.Register(FLPACKET_COMMON_JETTISONCARGO, CreatePacketOf<CDAPJettisonCargo>);
+        factory.Register(FLPACKET_COMMON_REQUEST_BEST_PATH, CreatePacketOf<CDAPRequestBestPath>);
+        factory.Register(FLPACKET_COMMON_REQUEST_PLAYER_STATS, CreatePacketOf<CDAPRequestPlayerStats>);
+        factory.Register(FLPACKET_COMMON_POP_UP_DIALOG, CreatePacketOf<CDAPPopUpDialog>);
+        factory.Register(FLPACKET_COMMON_REQUEST_GROUP_POSITIONS, CreatePacketOf<CDAPRequestGroupPositions>);
+        factory.Register(FLPACKET_COMMON_SET_MISSION_LOG, CreatePacketOf<CDAPSetMissionLog>);
+        factory.Register(FLPACKET_COMMON_REQUEST_RANK_LEVEL, CreatePacketOf<CDAPRequestRankLevel>);
+        factory.Register(FLPACKET_COMMON_SET_INTERFACE_STATE, CreatePacketOf<CDAPSetInterfaceState>);
+        factory.Register(FLPACKET_COMMON_TRACTOROBJECTS, CreatePacketOf<CDAPTractorObjects>);
     }
 }
 
@@ -1417,19 +1368,15 @@ internal static partial class FLPacketCommon_cpp
 
     internal static CHAT_ID ChatIdFromValue(uint value)
     {
-        CHAT_ID id = new CHAT_ID((ushort)value, ((value >> 16) & 0xFF) != 0);
-        id.unknown03 = (byte)(value >> 24);
-        return id;
+        return new CHAT_ID((ushort)value, ((value >> 16) & 0xFF) != 0);
     }
 
     internal const uint VISIT_ENTRY_SIZE = 4 + 1;
 
-    internal const uint BEST_PATH_PADDING = 3;
-    internal const uint BEST_PATH_HEADER_SIZE = 4 + 4 + 1 + BEST_PATH_PADDING;
+    internal const uint BEST_PATH_HEADER_SIZE = 4 + 4 + 1;
     internal const uint BEST_PATH_WAYPOINT_SIZE = 5 * 4;
 
-    internal const uint PLAYER_STATS_REQUEST_SIZE = 4;
-    internal const uint PLAYER_STATS_HEADER_SIZE = 13 * 4;
+    internal const uint PLAYER_STATS_HEADER_SIZE = 10 * 4;
     internal const uint PLAYER_STATS_ENTRY_SIZE = 2 * 4;
 
     internal const uint GROUP_POSITION_SIZE = 6 * 4;

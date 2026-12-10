@@ -7,27 +7,11 @@ public partial class weighted_vector<T> : StdVector<StdPair<T, float>>
     {
     }
 
-    public weighted_vector(StdVector<T> values)
-    {
-        CopyFrom(values);
-    }
-
     protected virtual void Destruct()
     {
     }
 
     public void Delete() => Destruct();
-
-    public weighted_vector<T> CopyFrom(StdVector<T> values)
-    {
-        this.clear();
-        this.reserve(values.size());
-        for (StdVector<T>.Iterator it = values.begin(); it != values.end(); ++it)
-        {
-            this.push_back(new StdPair<T, float>(it.Value, 1.0f));
-        }
-        return this;
-    }
 
     public float GetSumOfWeights()
     {

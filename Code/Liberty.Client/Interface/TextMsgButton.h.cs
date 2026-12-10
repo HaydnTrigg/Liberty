@@ -7,12 +7,11 @@ public partial class TextMsgButton : TextWin
     public TextMsgButton()
     {
         message = 0;
-        enabled = true;
     }
 
     public override bool on_mouse_button(WinEvent? @event)
     {
-        if (@event!.type == WINEVENT_PRESSED && enabled && @event.key == -1 && parent != null)
+        if (@event!.type == WINEVENT_PRESSED && @event.key == -1 && parent != null)
         {
             return parent.handle_command(TEXTMSGBUTTON_CLICKED, message, 0);
         }
@@ -21,10 +20,7 @@ public partial class TextMsgButton : TextWin
 
     public override void on_mouse_enter(in Vector mouse)
     {
-        if (enabled)
-        {
-            InterfaceSound_PlayRollover();
-        }
+        InterfaceSound_PlayRollover();
     }
 
     public int message;

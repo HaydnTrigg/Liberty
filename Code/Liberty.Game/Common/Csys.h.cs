@@ -33,13 +33,6 @@ public partial class Csys
     public Vector pos;
     public Matrix3 orient;
 
-    public Csys Clone()
-    {
-        Csys copy = new Csys();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
     public void CopyFrom(Csys other)
     {
         pos = other.pos;

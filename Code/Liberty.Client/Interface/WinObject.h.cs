@@ -3,13 +3,6 @@ namespace Liberty.Client;
 
 public partial class WinObject : Win3D
 {
-    public WinObject()
-    {
-        wire = false;
-        noMesh = false;
-        unknownA4_2 = false;
-    }
-
     public override void on_close()
     {
         if (@object.is_valid())
@@ -37,10 +30,6 @@ public partial class WinObject : Win3D
     }
 
     public Object3D @object = new();
-    public bool wire;
-    public bool noMesh;
-    public bool unknownA4_2;
-    public RGBA wireColor = new();
 
     protected override void Destruct()
     {
@@ -56,9 +45,6 @@ public partial class WinButton : WinObject
         mouseOver = false;
         angle = 0.0f;
         speed = 180.0f;
-        unknownE8 = 0.85f;
-        unknownEC = 0.75f;
-        unknownF0 = false;
     }
 
     public override void turn_to(in Matrix3 orientation)
@@ -92,7 +78,4 @@ public partial class WinButton : WinObject
     public bool mouseOver;
     public float angle;
     public float speed;
-    public float unknownE8;
-    public float unknownEC;
-    public bool unknownF0;
 }

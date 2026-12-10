@@ -3,10 +3,6 @@ namespace Liberty.Game.Content;
 
 public partial class SystemEncounters
 {
-    public SystemEncounters()
-    {
-    }
-
     protected virtual void Destruct()
     {
         for (StdMap<uint, Encounter?>.Iterator it = encounters.begin(); it != encounters.end(); ++it)
@@ -32,7 +28,6 @@ public partial class TradeLaneRingInfo : IClone<TradeLaneRingInfo>
         ring = 0;
         prev_ring = 0;
         next_ring = 0;
-        reputation = unchecked((uint)(-1));
     }
 
     public uint ring;
@@ -40,7 +35,6 @@ public partial class TradeLaneRingInfo : IClone<TradeLaneRingInfo>
     public Transform transform = Transform.Identity;
     public uint prev_ring;
     public uint next_ring;
-    public uint reputation;
 
     public TradeLaneRingInfo Clone()
     {
@@ -56,6 +50,5 @@ public partial class TradeLaneRingInfo : IClone<TradeLaneRingInfo>
         transform = other.transform;
         prev_ring = other.prev_ring;
         next_ring = other.next_ring;
-        reputation = other.reputation;
     }
 }

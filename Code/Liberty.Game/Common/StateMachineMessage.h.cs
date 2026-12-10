@@ -23,27 +23,11 @@ public partial class StateMachineMessage : IClone<StateMachineMessage>
         return sender;
     }
 
-    public bool is_delivered()
-    {
-        return delivered;
-    }
-
-    public void set_delivered(bool value)
-    {
-        delivered = value;
-    }
-
-    public void set_message_type(uint type)
-    {
-        message_type = type;
-    }
-
     protected uint message_type;
     protected uint sender;
     protected uint receiver;
     protected int delivery_state;
     protected float delivery_time;
-    protected bool delivered;
     private static uint s_unique_message_type_generator;
 
     public StateMachineMessage Clone()
@@ -60,6 +44,5 @@ public partial class StateMachineMessage : IClone<StateMachineMessage>
         receiver = other.receiver;
         delivery_state = other.delivery_state;
         delivery_time = other.delivery_time;
-        delivered = other.delivered;
     }
 }

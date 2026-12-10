@@ -74,7 +74,7 @@ public static partial class Globals
         app.set_camera("death", app.player.get());
     }
 
-    public static void Space_SetPendingSystem(uint system, bool unused)
+    public static void Space_SetPendingSystem(uint system)
     {
         App().pendingSystem = system;
     }
@@ -235,8 +235,6 @@ internal static partial class space_cpp
             flag = false;
         }
 
-        public void Delete() => Destruct();
-
         public void Dispose() => Destruct();
 
         public ref bool flag;
@@ -264,7 +262,6 @@ internal static partial class space_cpp
                     maxSpeed = 50.0f;
                     slowdown = 0.85f;
                 }
-                position = target.get()!.get_position();
                 velocity = target.get()!.get_velocity();
                 float magnitude = velocity.Magnitude();
                 if (magnitude > maxSpeed)
@@ -274,7 +271,6 @@ internal static partial class space_cpp
             }
             else
             {
-                position = new Vector(0.0f, 0.0f, 0.0f);
                 velocity = new Vector(-1.0f, 0.0f, 0.0f);
             }
         }
@@ -320,7 +316,6 @@ internal static partial class space_cpp
             transform.Translation = place;
         }
 
-        public Vector position;
         public new Vector velocity;
         public Matrix3 rotation;
         public Vector place;
@@ -333,29 +328,12 @@ internal static partial class space_cpp
 
     public partial class SpaceApp : IEnvironment, Event.Handler
     {
-        public override bool unknown04(uint window, uint message, uint wParam)
-        {
-            return false;
-        }
-
-        public override void mouse_leave()
-        {
-        }
-
-        public override void unknown18(uint unknown)
-        {
-        }
-
         public override int get_type()
         {
             return 0;
         }
 
         public override void init()
-        {
-        }
-
-        public override void unknown28()
         {
         }
 
@@ -381,22 +359,6 @@ internal static partial class space_cpp
         public int state;
         public uint pendingSystem;
         public uint pendingBase;
-
-        protected virtual void Destruct()
-        {
-            player.Delete();
-            docking.Delete();
-            staticCamera.Delete();
-            script.Delete();
-            death.Delete();
-            rearView.Delete();
-            turret.Delete();
-            thirdPerson.Delete();
-            firstPerson.Delete();
-            Event.Handler.Destruct(this);
-        }
-
-        public void Delete() => Destruct();
     }
 
     internal static SpaceApp? App_app;
@@ -405,11 +367,6 @@ internal static partial class space_cpp
     {
         App_app ??= new SpaceApp();
         return App_app;
-    }
-
-    internal static byte Modifiers(bool shift, bool control)
-    {
-        return (byte)((shift ? 1 : 0) | (control ? 2 : 0));
     }
 
     public partial class SpaceApp
@@ -434,7 +391,7 @@ internal static partial class space_cpp
         public void load_cameras()
         {
             string? file = GetFullFilename("cameras.ini");
-            using INI_Reader ini = new();
+            INI_Reader ini = new();
             if (!ini.open(file, false))
             {
                 return;
@@ -535,7 +492,7 @@ internal static partial class space_cpp
             }
         }
 
-        public GameCamera? set_camera(string? name, IObjRW? @object)
+        public void set_camera(string? name, IObjRW? @object)
         {
             bool scripted = false;
             string view = Text.Fit(name, 31);
@@ -613,14 +570,13 @@ internal static partial class space_cpp
                     next.set_target(@object);
                 }
             }
-            return next;
         }
 
         public bool key_command(ShipKeyCommand? command)
         {
             if (camera != null)
             {
-                camera.filter_key_command(command);
+                camera.filter_key_command();
                 if (command!.@event == USER_NONE)
                 {
                     return true;
@@ -643,109 +599,6 @@ internal static partial class space_cpp
                     ((EquippedObj)@object).key_command(command);
                 }
             }
-            return true;
-        }
-
-        public override bool key_message(uint window, uint message, uint wParam, uint lParam)
-        {
-            ShipKeyCommand command = new();
-            command.@event = USER_KEY;
-            command.message = message;
-            command.wParam = wParam;
-            command.lParam = lParam;
-            bool control = (global::Liberty.Platform.Keyboard.GetKeyState(VK_CONTROL) & 0x8000) != 0;
-            bool shift = (global::Liberty.Platform.Keyboard.GetKeyState(VK_SHIFT) & 0x8000) != 0;
-            command.modifiers = Modifiers(shift, control);
-
-            int keyState = 0;
-            switch (message)
-            {
-                case WM_KEYUP:
-                case WM_SYSKEYUP:
-                    keyState = 0x100;
-                    break;
-                case WM_KEYDOWN:
-                case WM_SYSKEYDOWN:
-                    keyState = 0x200;
-                    break;
-            }
-            command.inputState = (byte)keyState;
-
-            if (!Chat_IsInputOpen())
-            {
-                key_command(command);
-            }
-            return true;
-        }
-
-        public override bool mouse_move(uint window, uint wParam, uint lParam)
-        {
-            ShipKeyCommand command = new();
-            command.@event = USER_MOVE;
-            command.message = WM_MOUSEMOVE;
-            command.wParam = wParam;
-            command.lParam = lParam;
-            command.position.X = (short)(ushort)(lParam & 0xFFFF);
-            command.position.Y = (short)(ushort)((lParam >> 16) & 0xFFFF);
-            key_command(command);
-            return true;
-        }
-
-        public override bool mouse_button(uint window, uint message, uint wParam, uint lParam)
-        {
-            ShipKeyCommand command = new();
-            command.position.X = (short)(ushort)(lParam & 0xFFFF);
-            command.position.Y = (short)(ushort)((lParam >> 16) & 0xFFFF);
-            command.@event = USER_BUTTON;
-            command.message = message;
-            command.wParam = wParam;
-            command.lParam = lParam;
-            command.modifiers = Modifiers((wParam & MK_SHIFT) != 0, (wParam & MK_CONTROL) != 0);
-
-            int buttonState = 0;
-            switch (message)
-            {
-                case WM_LBUTTONDOWN:
-                    buttonState = 0x201;
-                    break;
-                case WM_LBUTTONUP:
-                    buttonState = 0x101;
-                    break;
-                case WM_RBUTTONDOWN:
-                    buttonState = 0x202;
-                    break;
-                case WM_RBUTTONUP:
-                    buttonState = 0x102;
-                    break;
-                case WM_MBUTTONDOWN:
-                    buttonState = 0x204;
-                    break;
-                case WM_MBUTTONUP:
-                    buttonState = 0x104;
-                    break;
-                case WM_LBUTTONDBLCLK:
-                    buttonState = 0x401;
-                    break;
-                case WM_RBUTTONDBLCLK:
-                    buttonState = 0x402;
-                    break;
-            }
-            command.inputState = (byte)buttonState;
-            return key_command(command);
-        }
-
-        public override bool mouse_wheel(uint window, uint wParam, uint lParam)
-        {
-            ShipKeyCommand command = new();
-            command.@event = USER_WHEEL;
-            command.message = 0;
-            command.wParam = wParam;
-            command.lParam = lParam;
-            command.position.X = (short)(ushort)(lParam & 0xFFFF);
-            command.position.Y = (short)(ushort)((lParam >> 16) & 0xFFFF);
-            command.modifiers = Modifiers((wParam & MK_SHIFT) != 0, (wParam & MK_CONTROL) != 0);
-            command.inputState = 0;
-            key_command(command);
             return true;
         }
 
@@ -909,7 +762,7 @@ internal static partial class space_cpp
 
         public override bool enter(bool skip_arrival)
         {
-            using ScopedFlag flag = new ScopedFlag(ref loading);
+            using ScopedFlag loadingScope = new ScopedFlag(ref loading);
             LoadingScreen_Show();
             NeuroNet_Create(true);
             RefreshLoadingProgress();
@@ -918,7 +771,6 @@ internal static partial class space_cpp
 
             Globals.g_pServer!.RequestCreateShip(clientID);
             createShipAnswered = false;
-            createShipResponse = false;
             WaitForAnswer(ref createShipAnswered, ANSWER_NOTICE_TIME, ANSWER_TIMEOUT);
             if (!createShipAnswered)
             {
@@ -1031,9 +883,6 @@ internal static partial class space_cpp
             CharacterInfo_ResetScripts();
             switch_camera(null, false);
             firstPerson.release_cockpit();
-            thirdPerson.release_cockpit();
-            turret.release_cockpit();
-            rearView.release_cockpit();
             HUD_Unload();
             launchHold = false;
             scriptCameraSet = false;
@@ -1059,11 +908,9 @@ internal static partial class space_cpp
             Effect_RemoveAll();
             GameLight_ClearTree();
             GameLight_ReleaseAll();
-            GameLight_ShrinkHeap();
             Light.FreeAnimations();
             Sound_Shutdown();
             SoundArch_ReleaseClasses(1);
-            AnimDB.Shutdown();
             NeuroNet_Destroy();
         }
 
@@ -1082,7 +929,7 @@ internal static partial class space_cpp
                 PhySys.Update(StarSys_GetSystem(), dt);
                 ObjDB_MoveBeams(dt);
                 Collide_Update();
-                Tradelane_Update(dt, camera);
+                Tradelane_Update(dt);
                 if (GetConfigOption((int)CONFIG_LIGHTING) != 0)
                 {
                     GameLight_UpdateAll(dt);
@@ -1110,7 +957,7 @@ internal static partial class space_cpp
                 if (camera != null)
                 {
                     camera.setup();
-                    camera.render(0xFFFF, 0);
+                    camera.render(0xFFFF);
                 }
                 WireControls_Flush();
                 ButtonControl_Flush();
@@ -1234,7 +1081,7 @@ internal static partial class space_cpp
             }
         }
 
-        public Ship? create_player_ship()
+        public void create_player_ship()
         {
             Ship ship = new Ship();
             Archetype.Ship? arch = Archetype.GetShip(Player_GetShipArch());
@@ -1259,14 +1106,12 @@ internal static partial class space_cpp
             int length = 0;
             while (playerName[length] != 0)
             {
-                parms.name[length] = playerName[length];
                 length++;
             }
-            parms.name[length] = 0;
             cship!.init(parms);
 
-            cship.get_archetype()!.cliObj!.load(true);
-            ShapeDB_LoadEquipment(parms.equipment, true);
+            cship.get_archetype()!.cliObj!.load();
+            ShapeDB_LoadEquipment(parms.equipment);
             ShapeDB_HookUpInstanceMaterials(ship.get_index());
             ship.on_created();
 
@@ -1280,7 +1125,6 @@ internal static partial class space_cpp
             player.CopyFrom(ship);
             shipLaunched = false;
             Globals.g_pServer!.PlayerLaunch(playerShip, clientID);
-            return ship;
         }
     }
 }

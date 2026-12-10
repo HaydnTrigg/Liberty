@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CEquip_cpp;
 
 public partial class CEquip
 {
@@ -37,7 +36,7 @@ public partial class CEquip
         return IsDestroyed();
     }
 
-    public virtual void NotifyArchGroupDestroyed(ushort arg0)
+    public virtual void NotifyArchGroupDestroyed(ushort group)
     {
     }
 
@@ -50,7 +49,7 @@ public partial class CEquip
         return false;
     }
 
-    public virtual bool Update(float arg0, uint arg1)
+    public virtual bool Update(float delta, uint flags)
     {
         return !IsDestroyed();
     }
@@ -114,7 +113,7 @@ public partial class CEquip
         return GetMaxHitPoints();
     }
 
-    public virtual void SetHitPoints(float arg0)
+    public virtual void SetHitPoints(float hit_pts)
     {
     }
 
@@ -128,19 +127,16 @@ public partial class CEquip
         return 0.0f;
     }
 
-    public virtual bool GetConnectionPosition(ref Vector arg0, ref Matrix3 arg1)
+    public virtual void GetConnectionPosition(ref Vector position, ref Matrix3 orientation)
     {
-        return false;
     }
 
-    public virtual bool EnableController()
+    public virtual void EnableController()
     {
-        return false;
     }
 
-    public virtual bool DisableController()
+    public virtual void DisableController()
     {
-        return false;
     }
 
     public virtual bool IsControllerEnabled()
@@ -193,12 +189,12 @@ public partial class CEquip
 
 public partial interface CPhysControllerEquip
 {
-    bool ControlObject(CObject? @object)
+    void ControlObject(CObject? @object)
     {
-        return ControlObject(this, @object);
+        ControlObject(this, @object);
     }
 
-    static bool ControlObject(CPhysControllerEquip self, CObject? @object)
+    static void ControlObject(CPhysControllerEquip self, CObject? @object)
     {
         if (!self.enabled)
         {
@@ -206,25 +202,20 @@ public partial interface CPhysControllerEquip
             PhySys.Controller.Register(self, @object);
             self.wakeup();
         }
-        return self.enabled;
     }
 
-    bool DisableController()
+    void DisableController()
     {
-        return DisableController(this);
+        DisableController(this);
     }
 
-    static bool DisableController(CPhysControllerEquip self)
+    static void DisableController(CPhysControllerEquip self)
     {
         if (self.enabled)
         {
             self.enabled = false;
             PhySys.Controller.UnRegister(self);
         }
-        return self.enabled;
     }
 }
 
-internal static partial class CEquip_cpp
-{
-}

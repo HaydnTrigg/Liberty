@@ -9,19 +9,16 @@ public partial class Loot
         return OBJ_LOOT;
     }
 
-    public override bool instantiate_cobject(Archetype.Root? archetype)
+    public override void instantiate_cobject(Archetype.Root? archetype)
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CLOOT_OBJECT);
         CBase_state.cobj.open(archetype);
-        ((CBase)this).advise(true);
         archetype.create_instance(CBase_state.cobj);
         DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
-        return get_index() != -1;
     }
 
-    public override bool set_cobject(uint arg0)
+    public override void set_cobject(uint id)
     {
-        return false;
     }
 
     public override bool update(float delta)
@@ -95,7 +92,7 @@ public partial class Loot
         if (in_damage_callback())
         {
             SERVER_ERROR("Server/Space/Loot.cpp", 127, "ID(0x%X) Arch(%s): Tried to apply damage of type %s within another damage callback.", get_id(),
-                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString(damage.get_cause()));
+                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString());
         }
 
         set_damage_callback(true);
@@ -130,19 +127,19 @@ public partial class Loot
         set_damage_callback(false);
     }
 
-    public bool update_decay(float delta)
+    public void update_decay(float delta)
     {
         CLoot? loot = CObjectCast<CLoot>(CBase_state.cobj);
         Archetype.Equipment? contents = loot.contents_arch();
         if (contents.get_class_type() != Archetype.AClassType.COMMODITY)
         {
-            return true;
+            return;
         }
 
         float loss = ((Archetype.Commodity)contents).get_decay_per_second() * delta;
         if (loss <= 0.0f)
         {
-            return true;
+            return;
         }
 
         decay += loss;
@@ -151,7 +148,7 @@ public partial class Loot
             if (loot.get_units() == 1)
             {
                 object_destroyed(FUSE, get_id());
-                return false;
+                return;
             }
 
             {
@@ -162,7 +159,6 @@ public partial class Loot
             }
             decay -= contents.hitPoints;
         }
-        return true;
     }
 
     public void explode()

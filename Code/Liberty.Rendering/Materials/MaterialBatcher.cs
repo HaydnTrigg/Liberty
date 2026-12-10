@@ -6,19 +6,12 @@ using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 using Liberty.Platform;
 using Liberty.Rendering.Interop;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Materials;
 
 public interface IMaterialBatcherCallback
 {
-    void BeginBin(uint bin);
-
-    void EndBin(uint bin);
-
-    void BeginPrimitive(IMaterial material, object? value0, object? value1);
-
-    void EndPrimitive(IMaterial material, object? value0, object? value1);
+    void BeginPrimitive(object? clientObject, object? clientRoom);
 }
 
 public class MaterialBatcher : MaterialLibrary
@@ -53,8 +46,8 @@ public class MaterialBatcher : MaterialLibrary
         public int StartIndex;
         public int IndexCount;
         public uint Flags;
-        public object? Value0;
-        public object? Value1;
+        public object? ClientObject;
+        public object? ClientRoom;
         public float Depth;
         public bool OwnsIndices;
     }
@@ -84,12 +77,6 @@ public class MaterialBatcher : MaterialLibrary
     private readonly Bin[] bins = [new(-1, SortByState), new(1, SortDepthAscending)];
     private Bin currentBin;
 
-    public MaterialBatcher(RenderPipeline pipeline, Func<TextureLibrary?> textures)
-        : base(pipeline, textures)
-    {
-        currentBin = bins[0];
-    }
-
     public MaterialBatcher(Func<RenderPipeline> pipeline, Func<TextureLibrary?> textures)
         : base(pipeline, textures)
     {
@@ -98,11 +85,11 @@ public class MaterialBatcher : MaterialLibrary
 
     public IMaterialBatcherCallback? Callback { get; set; }
 
-    public object? ClientValue0 { get; set; }
+    public object? ClientObject { get; set; }
 
-    public object? ClientValue1 { get; set; }
+    public object? ClientRoom { get; set; }
 
-    public override bool Initialize()
+    public override void Initialize()
     {
         base.Initialize();
         foreach (string line in ProfileFile.Dacom?.Section("BatchedMaterials")?.Lines ?? [])
@@ -129,7 +116,6 @@ public class MaterialBatcher : MaterialLibrary
         bins[0] = new Bin(-1, SortByState);
         bins[1] = new Bin(1, sortOrder);
         currentBin = bins[0];
-        return true;
     }
 
     public bool IsBatched(string materialName, string materialType)
@@ -160,54 +146,34 @@ public class MaterialBatcher : MaterialLibrary
         return AddEntry(crc, name, batched);
     }
 
-    public bool ClearBatchMaps()
-    {
-        batchMaps.Clear();
-        return true;
-    }
-
-    public bool AddBatchMap(uint mapType, string pattern)
+    public void AddBatchMap(uint mapType, string pattern)
     {
         batchMaps.Add(new BatchMap(mapType, new MaterialPattern(pattern)));
-        return true;
     }
 
-    public bool RemoveBatchMap(uint mapType, string pattern)
-    {
-        int index = batchMaps.FindIndex(map => map.Type == mapType && string.Equals(pattern, map.Pattern.Text, StringComparison.Ordinal));
-        if (index < 0)
-        {
-            return false;
-        }
-        batchMaps.RemoveAt(index);
-        return true;
-    }
-
-    public bool SetCurrentBin(uint bin)
+    public void SetCurrentBin(uint bin)
     {
         if (bin >= BinCount)
         {
-            return false;
+            return;
         }
         currentBin = bins[bin];
-        return true;
     }
 
-    public bool SetBinSortOrder(uint bin, uint sortOrder)
+    public void SetBinSortOrder(uint bin, uint sortOrder)
     {
         if (bin >= BinCount)
         {
-            return false;
+            return;
         }
         bins[bin].SortOrder = sortOrder;
-        return true;
     }
 
-    public bool SetBinPriority(uint bin, int priority)
+    public void SetBinPriority(uint bin, int priority)
     {
         if (bin >= BinCount)
         {
-            return false;
+            return;
         }
         bins[bin].Priority = priority;
         binOrder[0] = -1;
@@ -248,27 +214,9 @@ public class MaterialBatcher : MaterialLibrary
                 count++;
             }
         }
-        return true;
     }
 
-    public bool FlushBin(uint bin, bool clear)
-    {
-        if (bin >= BinCount)
-        {
-            return false;
-        }
-        if (bins[bin].Count != 0)
-        {
-            RenderBin(bins[bin], bin);
-            if (clear)
-            {
-                bins[bin].Clear();
-            }
-        }
-        return true;
-    }
-
-    public bool Flush(bool clear)
+    public void Flush(bool clear)
     {
         foreach (int order in binOrder)
         {
@@ -276,22 +224,12 @@ public class MaterialBatcher : MaterialLibrary
             {
                 continue;
             }
-            RenderBin(bins[order], (uint)order);
+            RenderBin(bins[order]);
             if (clear)
             {
                 bins[order].Clear();
             }
         }
-        return true;
-    }
-
-    public bool Clear()
-    {
-        foreach (Bin bin in bins)
-        {
-            bin.Clear();
-        }
-        return true;
     }
 
     public bool QueuePrimitive(BatchedMaterial material, MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, float depth, uint flags)
@@ -317,7 +255,7 @@ public class MaterialBatcher : MaterialLibrary
         {
             Instance = context.Instance,
             Material = context.Material,
-            Extra = context.Extra,
+            ComponentContext = context.ComponentContext,
             ObjectToWorld = context.ObjectToWorld,
             WorldToView = context.WorldToView,
             VertexBuffer = prebound ? context.VertexBuffer ?? default(MaterialVertexBuffer) : null,
@@ -336,8 +274,8 @@ public class MaterialBatcher : MaterialLibrary
             IndexCount = indexCount,
             Flags = flags,
             Depth = depth,
-            Value0 = ClientValue0,
-            Value1 = ClientValue1,
+            ClientObject = ClientObject,
+            ClientRoom = ClientRoom,
             OwnsIndices = !persistentIndices,
         });
         return true;
@@ -356,15 +294,14 @@ public class MaterialBatcher : MaterialLibrary
         return copy;
     }
 
-    private static VertexItem CopyItem(VertexItem item, int vertexCount) => item with
+    private static VertexItem CopyItem(VertexItem stream, int vertexCount) => stream with
     {
-        Data = item.Data.IsEmpty ? default : item.Data[..(item.Stride * item.Count)].ToArray(),
-        Indices = item.Indices.IsEmpty ? default : item.Indices[..vertexCount].ToArray(),
+        Data = stream.Data.IsEmpty ? default : stream.Data[..(stream.Stride * stream.Count)].ToArray(),
+        Indices = stream.Indices.IsEmpty ? default : stream.Indices[..vertexCount].ToArray(),
     };
 
-    private void RenderBin(Bin bin, uint index)
+    private void RenderBin(Bin bin)
     {
-        Callback?.BeginBin(index);
         switch (bin.SortOrder)
         {
             case SortByState:
@@ -381,7 +318,6 @@ public class MaterialBatcher : MaterialLibrary
                 Log.Notice("IMB_SO_PRIM_BACK_TO_FRONT/FRONT_TO_BACK sort order unimplemented, contact pbleisch\n");
                 break;
         }
-        Callback?.EndBin(index);
     }
 
     private static (float X, float Y, float Z, float T) DepthRow(in Transform objectToView) =>
@@ -489,7 +425,7 @@ public class MaterialBatcher : MaterialLibrary
         RenderPipeline pipeline = Services.Pipeline;
         BatchedMaterial? applied = null;
         MaterialContext? appliedContext = null;
-        object? lastValue0 = null;
+        object? lastObject = null;
         foreach (SortEntry entry in entries)
         {
             Record record = entry.Record;
@@ -525,16 +461,14 @@ public class MaterialBatcher : MaterialLibrary
                 applied.SuperApply(record.Context);
             }
 
-            IMaterial drawn = entry.Batched.Inner!;
-            if (Callback != null && (record.Value0 == null || !Equals(lastValue0, record.Value0)))
+            if (Callback != null && (record.ClientObject == null || !Equals(lastObject, record.ClientObject)))
             {
-                Callback.BeginPrimitive(drawn, record.Value0, record.Value1);
-                lastValue0 = record.Value0;
+                Callback.BeginPrimitive(record.ClientObject, record.ClientRoom);
+                lastObject = record.ClientObject;
             }
 
             appliedContext = record.Context;
             applied.SuperRender(record.Context, record.Type, record.StartVertex, record.VertexCount, record.StartIndex, record.IndexCount, record.Flags);
-            Callback?.EndPrimitive(drawn, record.Value0, record.Value1);
         }
 
         if (appliedContext != null)

@@ -56,53 +56,33 @@ public static partial class NewChar
             bases.clear();
         }
 
-        public override bool add_faction(NewChar.Faction faction)
+        public override void add_faction(NewChar.Faction faction)
         {
-            return Add(factions, faction);
+            Add(factions, faction);
         }
 
-        public override bool add_package(NewChar.Package package)
+        public override void add_package(NewChar.Package package)
         {
-            return Add(packages, package);
+            Add(packages, package);
         }
 
-        public override bool add_pilot(NewChar.Pilot pilot)
+        public override void add_pilot(NewChar.Pilot pilot)
         {
-            return Add(pilots, pilot);
+            Add(pilots, pilot);
         }
 
-        public override bool add_base(NewChar.Base @base)
+        public override void add_base(NewChar.Base @base)
         {
-            return Add(bases, @base);
+            Add(bases, @base);
         }
 
-        public override bool remove_faction(uint id)
+        public override void load(string? file)
         {
-            return Remove(factions, id);
-        }
-
-        public override bool remove_package(uint id)
-        {
-            return Remove(packages, id);
-        }
-
-        public override bool remove_pilot(uint id)
-        {
-            return Remove(pilots, id);
-        }
-
-        public override bool remove_base(uint id)
-        {
-            return Remove(bases, id);
-        }
-
-        public override bool load(string? file)
-        {
-            using INI_Reader ini = new INI_Reader();
+            INI_Reader ini = new INI_Reader();
             if (!ini.open(file, false))
             {
                 COMMON_ERROR("Common/NewCharDB.cpp", 175, "failed to open configuration file (%s)\n", file);
-                return false;
+                return;
             }
 
             while (ini.read_header())
@@ -150,7 +130,6 @@ public static partial class NewChar
                         }
                         else if (ini.is_value("strid_name"))
                         {
-                            package.stridName = DoubleToInt(ini.value_num(0));
                         }
                         else if (ini.is_value("strid_desc"))
                         {
@@ -200,20 +179,10 @@ public static partial class NewChar
                         {
                             pilot.voice = ini.get_value_string();
                         }
-                        else if (ini.is_value("thumb"))
-                        {
-                            pilot.thumb = ini.get_value_string();
-                        }
                     }
                     add_pilot(pilot);
                 }
             }
-            return true;
-        }
-
-        public override bool save(string? arg0)
-        {
-            return false;
         }
     }
 }
@@ -246,44 +215,24 @@ internal static partial class NewCharDB_cpp
         return it != records.end() ? it.Value.second : null;
     }
 
-    internal static bool Add(StdMap<uint, NewChar.Base> records, NewChar.Base record)
+    internal static void Add(StdMap<uint, NewChar.Base> records, NewChar.Base record)
     {
-        return records.emplace(record.id, record).second;
+        records.emplace(record.id, record);
     }
 
-    internal static bool Add(StdMap<uint, NewChar.Faction> records, NewChar.Faction record)
+    internal static void Add(StdMap<uint, NewChar.Faction> records, NewChar.Faction record)
     {
-        return records.emplace(record.id, record).second;
+        records.emplace(record.id, record);
     }
 
-    internal static bool Add(StdMap<uint, NewChar.Package> records, NewChar.Package record)
+    internal static void Add(StdMap<uint, NewChar.Package> records, NewChar.Package record)
     {
-        return records.emplace(record.id, record).second;
+        records.emplace(record.id, record);
     }
 
-    internal static bool Add(StdMap<uint, NewChar.Pilot> records, NewChar.Pilot record)
+    internal static void Add(StdMap<uint, NewChar.Pilot> records, NewChar.Pilot record)
     {
-        return records.emplace(record.id, record).second;
-    }
-
-    internal static bool Remove(StdMap<uint, NewChar.Base> records, uint id)
-    {
-        return records.erase(id) != 0;
-    }
-
-    internal static bool Remove(StdMap<uint, NewChar.Faction> records, uint id)
-    {
-        return records.erase(id) != 0;
-    }
-
-    internal static bool Remove(StdMap<uint, NewChar.Package> records, uint id)
-    {
-        return records.erase(id) != 0;
-    }
-
-    internal static bool Remove(StdMap<uint, NewChar.Pilot> records, uint id)
-    {
-        return records.erase(id) != 0;
+        records.emplace(record.id, record);
     }
 
     internal static void ReadList(INI_Reader ini, StdVector<string> list)

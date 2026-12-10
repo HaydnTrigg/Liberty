@@ -9,8 +9,6 @@ public partial class GotoGuideDef : MetaBehaviorDef
     public Vector destination;
     public float radius;
     public string target { get; set => field = Text.Fit(value, 47); } = "";
-    public bool cruise;
-    public bool no_cruise;
     public bool lead;
 }
 
@@ -21,7 +19,7 @@ public partial class DockGuideDef : GotoGuideDef
 
 public partial class NothingBehavior : RouteBehavior
 {
-    public override void directive_event(uint arg0, uint arg1)
+    public override void directive_event()
     {
         apply();
     }
@@ -43,12 +41,6 @@ public partial class NothingBehavior : RouteBehavior
     {
         return new NothingBehavior(this);
     }
-
-    public void CopyFrom(NothingBehavior other)
-    {
-        base.CopyFrom(other);
-        directive.CopyFrom(other.directive);
-    }
 }
 
 public partial class WanderBehavior : RouteBehavior
@@ -58,7 +50,7 @@ public partial class WanderBehavior : RouteBehavior
         state = 0;
     }
 
-    public override void directive_event(uint arg0, uint arg1)
+    public override void directive_event()
     {
         apply();
     }
@@ -90,17 +82,6 @@ public partial class WanderBehavior : RouteBehavior
     {
         return new WanderBehavior(this);
     }
-
-    public void CopyFrom(WanderBehavior other)
-    {
-        base.CopyFrom(other);
-        state = other.state;
-        directive.CopyFrom(other.directive);
-        zone = other.zone;
-        radius = other.radius;
-        max_radius = other.max_radius;
-        height = other.height;
-    }
 }
 
 public partial class PathTask : BehaviorTask
@@ -112,11 +93,6 @@ public partial class PathTask : BehaviorTask
         index = @params.route.patrol.path_start;
         end = @params.route.patrol.path_end;
         state = 1;
-    }
-
-    public override int get_kind()
-    {
-        return 2;
     }
 
     public void turn(int end)
@@ -148,16 +124,6 @@ public partial class PathTask : BehaviorTask
     {
         return new PathTask(this);
     }
-
-    public void CopyFrom(PathTask other)
-    {
-        base.CopyFrom(other);
-        path = other.path;
-        direction = other.direction;
-        index = other.index;
-        end = other.end;
-        state = other.state;
-    }
 }
 
 public partial class ScanTask : BehaviorTask
@@ -172,16 +138,10 @@ public partial class ScanTask : BehaviorTask
         good = 0;
         cargo = null;
         elapsed = 0.0f;
-        unknown54 = 0;
         timer = -1.0f;
         enabled = true;
         announce = true;
         set_owner_Own(owner);
-    }
-
-    public override int get_kind()
-    {
-        return 3;
     }
 
     public void release_target()
@@ -197,9 +157,9 @@ public partial class ScanTask : BehaviorTask
         }
     }
 
-    public void send_scan_event(int kind, uint other, uint good, int response)
+    public void send_scan_event(int kind, uint other)
     {
-        GcsScanEvent @event = new GcsScanEvent(owner.get_system(), kind, owner.get_id(), target, other, good, response);
+        GcsScanEvent @event = new GcsScanEvent(owner.get_system(), kind, owner.get_id(), target, other);
         scanner = owner.get_id();
         GcsManager.instance.handle(@event);
     }
@@ -215,7 +175,6 @@ public partial class ScanTask : BehaviorTask
     public VectorSet<uint> @checked = new();
     public VectorSet<uint> loot = new();
     public float elapsed;
-    public uint unknown54;
     public float scan_chance;
     public float timer;
     public bool enabled;
@@ -225,32 +184,11 @@ public partial class ScanTask : BehaviorTask
     {
         return new ScanTask(this);
     }
-
-    public void CopyFrom(ScanTask other)
-    {
-        base.CopyFrom(other);
-        directives.CopyFrom(other.directives);
-        state = other.state;
-        scan_range = other.scan_range;
-        cargo_count = other.cargo_count;
-        target = other.target;
-        scanner = other.scanner;
-        good = other.good;
-        cargo = other.cargo;
-        @checked.CopyFrom(other.@checked);
-        loot.CopyFrom(other.loot);
-        elapsed = other.elapsed;
-        unknown54 = other.unknown54;
-        scan_chance = other.scan_chance;
-        timer = other.timer;
-        enabled = other.enabled;
-        announce = other.announce;
-    }
 }
 
 public partial class PatrolBehavior : RouteBehavior
 {
-    public override void directive_event(uint arg0, uint arg1)
+    public override void directive_event()
     {
         apply();
     }
@@ -270,21 +208,11 @@ public partial class PatrolBehavior : RouteBehavior
     {
         return new PatrolBehavior(this);
     }
-
-    public void CopyFrom(PatrolBehavior other)
-    {
-        base.CopyFrom(other);
-        active = other.active;
-        scan_enabled = other.scan_enabled;
-        state = other.state;
-        path = other.path;
-        scan = other.scan;
-    }
 }
 
 public partial class GotoGuideBehavior : GuideBehavior, IClone<GotoGuideBehavior>
 {
-    public override void directive_event(uint arg0, uint arg1)
+    public override void directive_event()
     {
     }
 
@@ -320,8 +248,6 @@ public partial class GotoGuideBehavior : GuideBehavior, IClone<GotoGuideBehavior
     public float radius;
     public string target_name { get; set => field = Text.Fit(value, 47); } = "";
     public uint target;
-    public bool cruise;
-    public bool no_cruise;
     public bool lead;
     public global::Liberty.Game.Runtime.ComPtr<NpcDirective> directive = new();
     public int state;
@@ -342,8 +268,6 @@ public partial class GotoGuideBehavior : GuideBehavior, IClone<GotoGuideBehavior
         radius = other.radius;
         target_name = other.target_name;
         target = other.target;
-        cruise = other.cruise;
-        no_cruise = other.no_cruise;
         lead = other.lead;
         directive = new global::Liberty.Game.Runtime.ComPtr<NpcDirective>(other.directive);
         state = other.state;
@@ -361,34 +285,6 @@ public partial class GotoGuideBehavior : GuideBehavior, IClone<GotoGuideBehavior
     public GotoGuideBehavior Clone()
     {
         return new GotoGuideBehavior(this);
-    }
-
-    public void CopyFrom(GotoGuideBehavior other)
-    {
-        RefCounted_state.refCount = other.RefCounted_state.refCount;
-        owner = other.owner;
-        type = other.type;
-        done = other.done;
-        line = other.line;
-        offset = other.offset;
-        destination = other.destination;
-        radius = other.radius;
-        target_name = other.target_name;
-        target = other.target;
-        cruise = other.cruise;
-        no_cruise = other.no_cruise;
-        lead = other.lead;
-        directive.CopyFrom(other.directive);
-        state = other.state;
-        last_state = other.last_state;
-        priority = other.priority;
-        waypoints.CopyFromDeep(other.waypoints);
-        lane_entry = other.lane_entry;
-        get_going_timer = other.get_going_timer;
-        get_going_calls = other.get_going_calls;
-        attackers.CopyFrom(other.attackers);
-        changed = other.changed;
-        node_end_called = other.node_end_called;
     }
 }
 
@@ -411,14 +307,6 @@ public partial class DockGuideBehavior : GotoGuideBehavior
     public new DockGuideBehavior Clone()
     {
         return new DockGuideBehavior(this);
-    }
-
-    public void CopyFrom(DockGuideBehavior other)
-    {
-        base.CopyFrom(other);
-        dock_target = other.dock_target;
-        dock_changed = other.dock_changed;
-        docked = other.docked;
     }
 }
 

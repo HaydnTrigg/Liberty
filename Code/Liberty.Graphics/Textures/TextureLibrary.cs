@@ -28,7 +28,6 @@ public enum TexturePlayMode : uint
 {
     OneTime,
     Looped,
-    PingPong,
 }
 
 public sealed partial class TextureLibrary
@@ -73,7 +72,7 @@ public sealed partial class TextureLibrary
 
     public void SetState(TextureLibraryState state, uint value) => states[(int)state] = value;
 
-    public GraphicsResult FreeLibrary(uint libraryId)
+    public void FreeLibrary(uint libraryId)
     {
         if (libraryId != 0 && libraries.Remove(libraryId, out Library? library))
         {
@@ -92,61 +91,18 @@ public sealed partial class TextureLibrary
             names.Remove(texture.Name);
             textures.Remove(texture.Id);
         }
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult Update(uint libraryId, float milliseconds)
+    public void Update(uint libraryId, float milliseconds)
     {
         if (libraryId != 0)
         {
-            return GraphicsResult.Ok;
+            return;
         }
         foreach (TextureReference reference in references.Values)
         {
             reference.Update(milliseconds);
         }
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult SetLibraryName(uint libraryId, string? name)
-    {
-        if (!libraries.TryGetValue(libraryId, out Library? library))
-        {
-            return GraphicsResult.Failed;
-        }
-        library.Name = name ?? "";
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult GetLibraryName(uint libraryId, out string name)
-    {
-        name = "";
-        if (!libraries.TryGetValue(libraryId, out Library? library))
-        {
-            return GraphicsResult.Failed;
-        }
-        name = library.Name;
-        return GraphicsResult.Ok;
-    }
-
-    public uint CreateLibrary()
-    {
-        libraries[nextLibraryId] = new Library([]);
-        return nextLibraryId++;
-    }
-
-    public GraphicsResult GetTextureId(string name, bool addReference, out uint id)
-    {
-        if (!names.TryGetValue(name, out id))
-        {
-            BuildNormalTexture(NoTexture, name, out _, false);
-            id = names[name];
-        }
-        if (addReference)
-        {
-            textures[id].AddReference();
-        }
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult GetTextureIdByCrc(uint crc, bool addReference, out uint id)
@@ -163,93 +119,13 @@ public sealed partial class TextureLibrary
         return GraphicsResult.Ok;
     }
 
-    public bool HasTexture(string name) => names.ContainsKey(name);
-
-    public GraphicsResult ReleaseTexture(uint id)
+    public void ReleaseTexture(uint id)
     {
         if (!textures.TryGetValue(id, out TextureObject? texture))
         {
-            return GraphicsResult.Failed;
+            return;
         }
         ReleaseTexture(texture, remove: true);
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult GetTextureName(uint id, out string name)
-    {
-        name = "";
-        if (!textures.TryGetValue(id, out TextureObject? texture))
-        {
-            return GraphicsResult.Failed;
-        }
-        name = texture.Name;
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult SetTextureName(uint id, string name)
-    {
-        if (names.ContainsKey(name) || !textures.TryGetValue(id, out TextureObject? texture))
-        {
-            return GraphicsResult.Failed;
-        }
-        crcs.Remove(NameCrc.Compute(texture.Name));
-        names.Remove(texture.Name);
-        texture.Name = name;
-        InsertName(name, id);
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult SetFrameTexture(uint id, uint index, uint pipelineTexture)
-    {
-        if (!textures.TryGetValue(id, out TextureObject? destination))
-        {
-            return GraphicsResult.Failed;
-        }
-        foreach (TextureObject texture in textures.Values)
-        {
-            if (texture.PipelineTexture != pipelineTexture)
-            {
-                continue;
-            }
-            if (index < (uint)destination.FrameTextures.Count)
-            {
-                ReleaseTexture(destination.FrameTextures[(int)index], remove: true);
-            }
-            if (destination.Id != texture.Id)
-            {
-                texture.AddReference();
-            }
-            destination.SetFrameTexture((int)index, texture);
-            return GraphicsResult.Ok;
-        }
-
-        string name = $"Anon{(pipelineTexture == NoTexture ? -1 : pipelineTexture)}";
-        if (!BuildNormalTexture(pipelineTexture, name, out uint anonymous, false))
-        {
-            return GraphicsResult.Failed;
-        }
-        destination.SetFrameTexture((int)index, textures[anonymous]);
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult SetFrameIndex(uint id, uint frame, uint index)
-    {
-        if (!TryGetFrameNumber(id, frame, out TextureObject? texture, out int number))
-        {
-            return GraphicsResult.Failed;
-        }
-        texture.SetFrameIndex(number, index);
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult SetFrameRect(uint id, uint frame, float u0, float v0, float u1, float v1)
-    {
-        if (!TryGetFrameNumber(id, frame, out TextureObject? texture, out int number))
-        {
-            return GraphicsResult.Failed;
-        }
-        texture.SetFrameRect(number, u0, v0, u1, v1);
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult GetFrame(uint id, uint frame, out TextureFrame result)
@@ -259,14 +135,14 @@ public sealed partial class TextureLibrary
         {
             return GraphicsResult.Failed;
         }
-        texture.TryGetFrame(number, out result);
+        texture.GetFrame(number, out result);
         return GraphicsResult.Ok;
     }
 
     public GraphicsResult GetPipelineTextureFormat(uint pipelineTexture, out PixelFormat format) =>
         pipeline.GetTextureFormat(pipelineTexture, out format);
 
-    public GraphicsResult GetTextureFormat(uint id, out PixelFormat format)
+    public void GetTextureFormat(uint id, out PixelFormat format)
     {
         format = PixelFormat.Unknown;
         uint pipelineTexture = NoTexture;
@@ -276,41 +152,19 @@ public sealed partial class TextureLibrary
         }
         if (pipelineTexture == 0 || pipelineTexture == NoTexture)
         {
-            return GraphicsResult.Failed;
+            return;
         }
-        return pipeline.GetTextureFormat(pipelineTexture, out format);
+        pipeline.GetTextureFormat(pipelineTexture, out format);
     }
 
-    public GraphicsResult SetFramesPerSecond(uint id, float framesPerSecond)
-    {
-        if (!textures.TryGetValue(id, out TextureObject? texture))
-        {
-            return GraphicsResult.Failed;
-        }
-        texture.FramesPerSecond = framesPerSecond;
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult GetFramesPerSecond(uint id, out float framesPerSecond)
-    {
-        framesPerSecond = 0;
-        if (!textures.TryGetValue(id, out TextureObject? texture))
-        {
-            return GraphicsResult.Failed;
-        }
-        framesPerSecond = texture.FramesPerSecond;
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult GetFrameCount(uint id, out uint count)
+    public void GetFrameCount(uint id, out uint count)
     {
         count = 0;
         if (!textures.TryGetValue(id, out TextureObject? texture))
         {
-            return GraphicsResult.Failed;
+            return;
         }
         count = (uint)texture.Frames.Count;
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult AddReference(uint id, bool makeReference, out uint referenceId)
@@ -329,44 +183,17 @@ public sealed partial class TextureLibrary
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult AddReferenceHolder(uint referenceId)
+    public void ReleaseReference(uint referenceId)
     {
         if (!references.TryGetValue(referenceId, out TextureReference? reference))
         {
-            return GraphicsResult.Failed;
-        }
-        reference.ReferenceCount++;
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult ReleaseReference(uint referenceId)
-    {
-        if (!references.TryGetValue(referenceId, out TextureReference? reference))
-        {
-            return GraphicsResult.Failed;
+            return;
         }
         if (--reference.ReferenceCount == 0)
         {
             ReleaseTexture(reference.Texture, remove: true);
             references.Remove(referenceId);
         }
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult GetReferenceTexture(uint referenceId, out uint id)
-    {
-        id = InvalidId;
-        if (!references.TryGetValue(referenceId, out TextureReference? reference))
-        {
-            return GraphicsResult.Failed;
-        }
-        reference.Texture.AddReference();
-        if (!textures.TryGetValue(reference.Texture.Id, out TextureObject? texture) || texture != reference.Texture)
-        {
-            return GraphicsResult.Failed;
-        }
-        id = texture.Id;
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult GetReferenceFrame(uint referenceId, uint frame, out TextureFrame result)
@@ -376,78 +203,26 @@ public sealed partial class TextureLibrary
         {
             return GraphicsResult.Failed;
         }
-        reference.TryGetFrame(frame, out result);
+        reference.GetFrame(frame, out result);
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetReferenceFrameTime(uint referenceId, float time) =>
-        WithReference(referenceId, reference => reference.SetFrameTime(time));
-
-    public GraphicsResult GetReferenceFrameTime(uint referenceId, out float time)
-    {
-        time = references.TryGetValue(referenceId, out TextureReference? reference) ? (float)reference.FrameTime : 0;
-        return reference != null ? GraphicsResult.Ok : GraphicsResult.Failed;
-    }
-
-    public GraphicsResult SetReferenceFrameNumber(uint referenceId, uint frame) =>
-        WithReference(referenceId, reference => reference.SetFrameNumber(frame));
-
-    public GraphicsResult GetReferenceFrameNumber(uint referenceId, out uint frame)
-    {
-        frame = references.TryGetValue(referenceId, out TextureReference? reference) ? reference.FrameNumber : 0;
-        return reference != null ? GraphicsResult.Ok : GraphicsResult.Failed;
-    }
-
-    public GraphicsResult SetReferenceFramesPerSecond(uint referenceId, float framesPerSecond) =>
-        WithReference(referenceId, reference => reference.SetFramesPerSecond(framesPerSecond));
-
-    public GraphicsResult GetReferenceFramesPerSecond(uint referenceId, out float framesPerSecond)
-    {
-        framesPerSecond = references.TryGetValue(referenceId, out TextureReference? reference) ? reference.FramesPerSecond : 0;
-        return reference != null ? GraphicsResult.Ok : GraphicsResult.Failed;
-    }
-
-    public GraphicsResult SetReferencePlayMode(uint referenceId, TexturePlayMode mode) =>
+    public void SetReferencePlayMode(uint referenceId, TexturePlayMode mode) =>
         WithReference(referenceId, reference => reference.PlayMode = mode);
 
-    public GraphicsResult GetReferencePlayMode(uint referenceId, out TexturePlayMode mode)
-    {
-        mode = references.TryGetValue(referenceId, out TextureReference? reference) ? reference.PlayMode : TexturePlayMode.OneTime;
-        return reference != null ? GraphicsResult.Ok : GraphicsResult.Failed;
-    }
-
-    public GraphicsResult UpdateReference(uint referenceId, float milliseconds) =>
+    public void UpdateReference(uint referenceId, float milliseconds) =>
         WithReference(referenceId, reference => reference.Update(milliseconds));
-
-    public uint TextureCount => (uint)textures.Count;
-
-    public GraphicsResult GetTexture(uint index, bool addReference, out uint id)
-    {
-        id = InvalidId;
-        if (index >= (uint)textures.Count)
-        {
-            return GraphicsResult.Failed;
-        }
-        TextureObject texture = textures.Values.ElementAt((int)index);
-        if (addReference)
-        {
-            texture.AddReference();
-        }
-        id = texture.Id;
-        return GraphicsResult.Ok;
-    }
 
     public GraphicsResult ChooseFormat(PixelFormat source, out PixelFormat format) =>
         formatMaps.Choose(source, out format) ? GraphicsResult.Ok : GraphicsResult.Failed;
 
-    private GraphicsResult WithReference(uint referenceId, Action<TextureReference> action)
+    private void WithReference(uint referenceId, Action<TextureReference> action)
     {
         if (!references.TryGetValue(referenceId, out TextureReference? reference))
         {
-            return GraphicsResult.Failed;
+            return;
         }
         action(reference);
-        return GraphicsResult.Ok;
     }
 
     private bool TryGetFrameNumber(uint id, uint frame, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TextureObject? texture, out int number)
@@ -543,8 +318,6 @@ public sealed partial class TextureLibrary
     private sealed class Library(List<uint> references)
     {
         public List<uint> References { get; } = references;
-
-        public string Name { get; set; } = "";
     }
 
     private sealed class NameComparer : IEqualityComparer<string>

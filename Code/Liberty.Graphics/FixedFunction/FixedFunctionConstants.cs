@@ -5,23 +5,17 @@ using System.Runtime.InteropServices;
 namespace Liberty.Graphics.FixedFunction;
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct Bone
+internal struct WorldTransform
 {
     public Matrix4x4 WorldView;
     public Matrix4x4 Normal;
-}
-
-[InlineArray(FixedFunctionConstants.Bones)]
-internal struct BoneArray
-{
-    private Bone element;
 }
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct TransformConstants
 {
     public Matrix4x4 Projection;
-    public BoneArray Bones;
+    public WorldTransform World;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -99,13 +93,9 @@ internal struct PixelConstants
     public Vector4 NoTexture;
 }
 
-[StructLayout(LayoutKind.Sequential)]
+[StructLayout(LayoutKind.Sequential, Size = 80)]
 internal struct DrawConstants
 {
-    public uint VertexFormat;
-    public uint BlendMatrices;
-    public uint IndexedBlending;
-    public uint FogFromW;
     public uint TextureSize0;
     public uint TextureSize1;
     public uint TextureSize2;
@@ -116,12 +106,12 @@ internal struct DrawConstants
     public uint TextureSize7;
     public Vector4 Screen;
     public Vector4 DepthRange;
+    public uint VertexFormat;
+    public uint FogFromW;
 }
 
 internal static class FixedFunctionConstants
 {
-    public const int Bones = 64;
-
     public const int Lights = 8;
 
     public const int Stages = 8;

@@ -95,7 +95,6 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
 
     public override void Draw()
     {
-        renderer.statistics.OrientedFills++;
         if (particles.Head == null)
         {
             return;
@@ -106,7 +105,6 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
             FillGeometry(batch);
             if (batch.End() != 0)
             {
-                renderer.statistics.Batches++;
                 SetBatchState(OrientedProperties.Blend, Texture.Frame, renderer.Camera!.InverseTransform * world);
                 batch.Draw();
             }
@@ -124,7 +122,7 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
         Vector camera = default;
         if (angleFade)
         {
-            toLocal = world.GeneralInverse(out _);
+            toLocal = world.GeneralInverse();
             camera = renderer.Camera!.Position;
         }
         TextureFrame frame = texture.Frame;

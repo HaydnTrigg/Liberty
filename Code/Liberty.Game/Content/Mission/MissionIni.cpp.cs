@@ -109,7 +109,6 @@ public partial class Mission
                     else if (ini.is_value("string_id"))
                     {
                         solar.text.begin_mad_lib((uint)ini.get_value_int(0));
-                        solar.text.end_mad_lib();
                     }
                     else if (ini.is_value("pilot"))
                     {
@@ -236,12 +235,10 @@ public partial class Mission
                     if (ini.is_value("mission_title"))
                     {
                         mission_title.begin_mad_lib((uint)ini.get_value_int(0));
-                        mission_title.end_mad_lib();
                     }
                     else if (ini.is_value("mission_offer"))
                     {
                         mission_offer.begin_mad_lib((uint)ini.get_value_int(0));
-                        mission_offer.end_mad_lib();
                     }
                     else if (ini.is_value("reward"))
                     {
@@ -249,7 +246,7 @@ public partial class Mission
                     }
                     else if (ini.is_value("npc_ship_file"))
                     {
-                        using INI_Reader npc_ini = new();
+                        INI_Reader npc_ini = new();
                         OpenDataIni(ini.get_value_string(0), npc_ini);
                         LoadNpcShipArchs(npc_ini, npc_ship_archs);
                         npc_ini.close();

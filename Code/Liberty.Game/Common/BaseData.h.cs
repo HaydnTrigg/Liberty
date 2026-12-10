@@ -23,11 +23,6 @@ public partial class BaseData
         return priceVariance;
     }
 
-    public StdList<RoomData?>? get_room_data_list()
-    {
-        return roomDataList;
-    }
-
     public float get_ship_repair_cost()
     {
         return shipRepairCost;

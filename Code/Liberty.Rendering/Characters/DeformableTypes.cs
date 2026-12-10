@@ -42,8 +42,6 @@ public sealed class AimDesc
 {
     public const uint Point = 0x01;
 
-    public const uint Direction = 0x02;
-
     public const uint AimI = 0x04;
 
     public const uint AimJ = 0x08;
@@ -58,8 +56,6 @@ public sealed class AimDesc
 
     public const uint Overlay = 0x100;
 
-    public string Name { get; set; } = "";
-
     public int Root { get; set; }
 
     public int EndEffector { get; set; }
@@ -71,13 +67,4 @@ public sealed class AimDesc
     public required Func<Matrix3> Orientation { get; init; }
 
     public float DampingFactor { get; set; } = 1.0f;
-
-    public int[] LockedChildren { get; set; } = [];
-}
-
-public interface IDeformableEventHandler
-{
-    void OnEvent(string? scriptName, nint userData, ReadOnlySpan<AnimationEvent> events);
-
-    void OnLoop(ChannelObject channel, ref Transform transform, nint userData);
 }

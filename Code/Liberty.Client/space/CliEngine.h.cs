@@ -20,7 +20,6 @@ public partial class EngineTrailEffect : ParticleEffect
     }
 
     public float strength;
-    public byte[] unknown88 = new byte[8];
 }
 
 public partial class EffectRef
@@ -30,14 +29,7 @@ public partial class EffectRef
         effect = null;
     }
 
-    protected virtual void Destruct()
-    {
-        release();
-    }
-
-    public void Delete() => Destruct();
-
-    public EffectRef CopyFrom(Effect? other)
+    public void CopyFrom(Effect? other)
     {
         if (effect != other)
         {
@@ -45,7 +37,6 @@ public partial class EffectRef
             effect = other;
             effect!.addref();
         }
-        return this;
     }
 
     public void release()
@@ -75,14 +66,6 @@ public partial class EngineNozzle
     public ushort archGroup;
     public EffectRef flame = new();
     public EffectRef trail = new();
-
-    protected virtual void Destruct()
-    {
-        trail.Delete();
-        flame.Delete();
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class CliEngine : ClientEquip

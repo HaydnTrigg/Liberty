@@ -94,13 +94,11 @@ public sealed class UtfFileSystem : FileSystem
         bool byName = description.FindHandle == InvalidHandle;
         if (byName && isDirectory && (description.FileName == null || !AbsolutePath(description.FileName, PathSize, out path)))
         {
-            LastError = Win32Error.FileNotFound;
             return InvalidHandle;
         }
         if (description.DesiredAccess != OpenDescription.GenericRead ||
             description.CreationDistribution != OpenDescription.OpenExisting)
         {
-            LastError = Win32Error.AccessDenied;
             return InvalidHandle;
         }
 
@@ -109,7 +107,6 @@ public sealed class UtfFileSystem : FileSystem
         {
             if (!isDirectory && (description.FileName == null || !AbsolutePath(description.FileName, PathSize, out path)))
             {
-                LastError = Win32Error.FileNotFound;
                 return InvalidHandle;
             }
             entry = Archive.Find(path, baseEntry);
@@ -120,13 +117,11 @@ public sealed class UtfFileSystem : FileSystem
             if (entry is UtfEntry found && !found.IsDirectory &&
                 (description.FileName == null || !found.NameEquals(description.FileName)))
             {
-                LastError = Win32Error.InvalidParameter;
                 return InvalidHandle;
             }
         }
         if (entry is not UtfEntry file || file.IsDirectory)
         {
-            LastError = Win32Error.FileNotFound;
             return InvalidHandle;
         }
         return state.OpenChild(file);
@@ -136,14 +131,12 @@ public sealed class UtfFileSystem : FileSystem
     {
         if (isDirectory && handle == 0)
         {
-            LastError = Win32Error.AccessDenied;
             return false;
         }
         if (state.CloseChild(handle))
         {
             return true;
         }
-        LastError = Win32Error.InvalidHandle;
         return false;
     }
 
@@ -161,7 +154,6 @@ public sealed class UtfFileSystem : FileSystem
             {
                 if (!source.Parent.Read(source.Handle, buffer, out read))
                 {
-                    LastError = source.Parent.LastError;
                     return false;
                 }
                 return true;
@@ -171,7 +163,6 @@ public sealed class UtfFileSystem : FileSystem
             int result = source.ReadAt(Archive.DataOffset(child.Entry) + child.Position, buffer[..(int)count]);
             if (result < 0)
             {
-                LastError = source.Parent.LastError;
                 return false;
             }
             read = (uint)result;
@@ -192,12 +183,7 @@ public sealed class UtfFileSystem : FileSystem
             FileSystemSource source = state.Source;
             lock (source.Sync)
             {
-                uint result = source.Parent.SetPosition(source.Handle, distance, distanceHigh, method, out newHigh);
-                if (result == InvalidValue)
-                {
-                    LastError = source.Parent.LastError;
-                }
-                return result;
+                return source.Parent.SetPosition(source.Handle, distance, distanceHigh, method, out newHigh);
             }
         }
         lock (state.Source.Sync)
@@ -234,7 +220,6 @@ public sealed class UtfFileSystem : FileSystem
         data = default;
         if (!AbsolutePath(pattern, PathSize, out string path))
         {
-            LastError = Win32Error.BadPathName;
             return InvalidHandle;
         }
         int separator = path.LastIndexOf('\\');
@@ -243,7 +228,6 @@ public sealed class UtfFileSystem : FileSystem
         {
             if (Archive.Find(path[..separator], baseEntry) is not UtfEntry found || !found.IsDirectory)
             {
-                LastError = Win32Error.BadPathName;
                 return InvalidHandle;
             }
             directory = found;
@@ -264,7 +248,6 @@ public sealed class UtfFileSystem : FileSystem
         {
             if (state.GetFind(find) is not Find search)
             {
-                LastError = Win32Error.InvalidHandle;
                 return false;
             }
             for (; search.Next != 0; search.Next = new UtfEntry(Archive, search.Next).NextOffset)
@@ -274,37 +257,28 @@ public sealed class UtfFileSystem : FileSystem
                 {
                     continue;
                 }
-                data = new FindData(entry.Attributes, FileTime(entry.CreationTime), FileTime(entry.LastAccessTime),
-                    FileTime(entry.LastWriteTime), entry.Size, entry.Name);
+                data = new FindData(entry.Attributes, entry.Name);
                 search.Previous = entry;
                 search.Next = entry.NextOffset;
                 return true;
             }
-            LastError = Win32Error.NoMoreFiles;
             return false;
         }
     }
 
-    public override bool FindClose(nint find)
+    public override void FindClose(nint find)
     {
-        if (state.CloseFind(find))
-        {
-            return true;
-        }
-        LastError = Win32Error.InvalidHandle;
-        return false;
+        state.CloseFind(find);
     }
 
     public override uint GetAttributes(string name)
     {
         if (!AbsolutePath(name, PathSize, out string path))
         {
-            LastError = Win32Error.BadPathName;
             return 0;
         }
         if (Archive.Find(path, baseEntry) is not UtfEntry entry)
         {
-            LastError = Win32Error.FileNotFound;
             return InvalidValue;
         }
         return entry.Attributes;
@@ -314,12 +288,10 @@ public sealed class UtfFileSystem : FileSystem
     {
         if (!AbsolutePath(path, PathSize, out string directory))
         {
-            LastError = Win32Error.BadPathName;
             return false;
         }
         if (Archive.Find(directory, baseEntry) is not UtfEntry entry || !entry.IsDirectory)
         {
-            LastError = Win32Error.BadPathName;
             return false;
         }
         current = directory.EndsWith('\\') ? directory : directory + "\\";
@@ -327,8 +299,6 @@ public sealed class UtfFileSystem : FileSystem
     }
 
     public override string GetFileName() => isDirectory ? fileName + current : fileName;
-
-    public override bool GetAbsolutePath(string input, int size, out string output) => AbsolutePath(input, size, out output);
 
     public override nint MapView(nint handle, uint offset, uint count)
     {
@@ -339,12 +309,7 @@ public sealed class UtfFileSystem : FileSystem
         FileSystemSource source = state.Source;
         if (handle == 0)
         {
-            nint view = source.Parent.MapView(source.Handle, offset, count);
-            if (view == 0)
-            {
-                LastError = source.Parent.LastError;
-            }
-            return view;
+            return source.Parent.MapView(source.Handle, offset, count);
         }
         UtfEntry entry;
         lock (source.Sync)
@@ -352,12 +317,7 @@ public sealed class UtfFileSystem : FileSystem
             entry = state.Children[(int)handle]!.Entry;
         }
         count = count == 0 ? entry.Size : Math.Min(count, entry.Size);
-        nint mapped = source.Parent.MapView(source.Handle, offset + (uint)Archive.DataOffset(entry), count);
-        if (mapped == 0)
-        {
-            LastError = source.Parent.LastError;
-        }
-        return mapped;
+        return source.Parent.MapView(source.Handle, offset + (uint)Archive.DataOffset(entry), count);
     }
 
     protected override void Close()
@@ -379,7 +339,6 @@ public sealed class UtfFileSystem : FileSystem
     {
         if (isDirectory && handle == 0)
         {
-            LastError = Win32Error.AccessDenied;
             return false;
         }
         lock (state.Source.Sync)
@@ -389,7 +348,6 @@ public sealed class UtfFileSystem : FileSystem
                 return true;
             }
         }
-        LastError = Win32Error.InvalidHandle;
         return false;
     }
 
@@ -437,23 +395,6 @@ public sealed class UtfFileSystem : FileSystem
     }
 
     private static string Truncate(string text, int length) => text.Length > length ? text[..Math.Max(length, 0)] : text;
-
-    private static ulong FileTime(uint dosTime)
-    {
-        int date = (int)(dosTime & 0xFFFF);
-        int time = (int)(dosTime >> 16);
-        int year = 1980 + (date >> 9);
-        int month = (date >> 5) & 15;
-        int day = date & 31;
-        int hour = time >> 11;
-        int minute = (time >> 5) & 63;
-        int second = (time & 31) * 2;
-        if (month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month) || hour > 23 || minute > 59 || second > 59)
-        {
-            return 0;
-        }
-        return (ulong)new DateTime(year, month, day, hour, minute, second, DateTimeKind.Utc).ToFileTimeUtc();
-    }
 
     private sealed class Child(UtfEntry entry)
     {

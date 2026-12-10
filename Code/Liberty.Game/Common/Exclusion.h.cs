@@ -21,9 +21,9 @@ public static partial class Exclusion
     {
         public abstract void push_back(Universe.IZone? zone, Universe.IZone? field_zone);
 
-        public abstract bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type, ref float data);
+        public abstract bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type, ref float density);
 
-        public abstract void sort(object? data);
+        public abstract void sort(in Vector viewpoint);
     }
 
     public partial class AsteroidExclusionZoneMgr : Exclusion.ExclusionZoneMgr
@@ -58,12 +58,6 @@ public static partial class Exclusion
 
     public partial class NebulaExclusionZoneMgr : Exclusion.ExclusionZoneMgr
     {
-        public void set_max_distance(float distance)
-        {
-            maxDistanceSquared = distance * distance;
-        }
-
         public StdVector<Exclusion.NebulaExclusionZone?> zones = new();
-        public float maxDistanceSquared;
     }
 }

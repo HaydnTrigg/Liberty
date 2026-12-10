@@ -113,11 +113,10 @@ public partial class CTradeEquipList
     }
 
     public ScrollControl? scrollBar;
-    public WinControl? parent;
     public StdVector<CTradeEquipListLine> lines = new();
     public EquipDescList items = new();
     public int firstLine;
-    public int lineCount;
+    public const int LINE_COUNT = 5;
     public EquipDesc money = new();
     public EquipDesc? selected;
     public bool infocards;
@@ -139,7 +138,7 @@ public partial class CTradeEquipListLine
         {
             infocard = parent!.create_button_control(new ControlName("InfoCard").ToString(),
                 "interface\\multiplayer\\trade\\TRADE_question.3db", "interface\\multiplayer\\trade\\TRADE_question.3db",
-                null, null, @base + new Vector(0.119f, 0.021f, 0.0f), null, zero, false, false, false, true, 0, 0, 0);
+                null, null, @base + new Vector(0.119f, 0.021f, 0.0f), null, zero, false, false, 0, 0, 0);
             infocard!.userData2 = MsgArg.Of(this);
             infocard.size.set(infocard.@object);
             infocard.pickOrder = 1000;
@@ -149,31 +148,28 @@ public partial class CTradeEquipListLine
             infocard = null;
         infoFrame = parent!.create_button_control(new ControlName("InfoFrame").ToString(),
             "interface\\multiplayer\\trade\\TRADE_plyr_item_info.3db",
-            "interface\\multiplayer\\trade\\TRADE_plyr_item_info.3db", null, null, @base, null, zero, true, false,
-            false, true, 0, 0, 0);
+            "interface\\multiplayer\\trade\\TRADE_plyr_item_info.3db", null, null, @base, null, zero, true, false, 0, 0, 0);
         infoFrame!.userData2 = MsgArg.Of(this);
         infoFrame.size.set(infoFrame.@object);
         iconFrame = parent.create_button_control(new ControlName("IconFrame").ToString(),
             "interface\\multiplayer\\trade\\TRADE_item_view.3db", "interface\\multiplayer\\trade\\TRADE_item_view.3db",
-            null, null, @base - new Vector(0.175f, 0.0f, 0.0f), null, zero, true, false, false, true, 0, 0, 0);
+            null, null, @base - new Vector(0.175f, 0.0f, 0.0f), null, zero, true, false, 0, 0, 0);
         iconFrame!.userData2 = MsgArg.Of(this);
         iconFrame.drawWire = true;
         iconFrame.size.set(iconFrame.@object);
         iconMesh = parent.create_static(new ControlName("IconMesh").ToString(), "interface\\multiplayer\\trade\\TRADE_item_view.3db",
-            @base - new Vector(0.175f, 0.0f, 0.0f), null, zero, false, false, false, true, false, true, true, 100, 0, false,
-            zero);
+            @base - new Vector(0.175f, 0.0f, 0.0f), null, zero, false, false, false, true, false, true, 100);
         iconMesh!.userData1 = MsgArg.Of(iconMesh);
         iconMesh.userData2 = MsgArg.Of(this);
         iconMesh.size.set(iconMesh.@object);
         infoFrame.userData1 = MsgArg.Of(iconMesh);
         itemName = parent.create_text(new ControlName("ItemName").ToString(), "ItemName", @base - new Vector(0.01f, 0.0f, 0.0f), null,
-            0.23f, 0.066f, 1.5f, 0, 0, 0, false);
+            0.23f, 0.066f, 0, 0, 0, false);
         itemCount = parent.create_text(new ControlName("ItemCount").ToString(), "ItemName", @base + new Vector(0.03f, -0.01f, 0.0f), null,
-            0.19f, 0.025f, 1.5f, 0, 2, 0, false);
+            0.19f, 0.025f, 0, 2, 0, false);
         cargoBar = (CargoBarControl?)Win3D_CreateWindow(new ControlName("CargoBar").ToString(), "CargoBarControl", parent,
             0);
         cargoBar!.size = new Vector(0.0264f, 0.0032f, 0.0f);
-        cargoBar.horizontal = true;
         cargoBar.offset = @base - new Vector(0.176f, 0.0272f, 0.0f);
         cargoBar.capacity = 100.0f;
         cargoBar.used = 100.0f;
@@ -267,12 +263,10 @@ public partial class CTradeEquipListLine
 
 public partial class CTradeEquipList
 {
-    public CTradeEquipList(WinControl? parent, string? hardpoint, string? backHp, string? prevHp, string? nextHp, string? thumbHp0, string? thumbHp1, int lineCount, bool infocards, bool highlightFrames)
+    public CTradeEquipList(WinControl? parent, string? hardpoint, string? backHp, string? prevHp, string? nextHp, string? thumbHp0, string? thumbHp1, bool infocards, bool highlightFrames)
     {
         scrollBar = null;
-        this.parent = parent;
         firstLine = 0;
-        this.lineCount = lineCount;
         selected = null;
         this.infocards = infocards;
         iconsOnly = false;
@@ -284,20 +278,19 @@ public partial class CTradeEquipList
         Vector position = transform.Translation;
         lines.push_back(new CTradeEquipListLine(this, parent, position));
         float step = lines.front().infoFrame != null ? lines.front().infoFrame!.size.y * 2.0f : 0.0f;
-        for (int i = 1; i < lineCount; i++)
+        for (int i = 1; i < LINE_COUNT; i++)
         {
             position.Y -= step;
             lines.push_back(new CTradeEquipListLine(this, parent, position));
         }
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
-        scrollBar = parent.create_scroll_control(new ControlName("ScrollBar").ToString(), lineCount == 4 ?
-            "interface\\multiplayer\\trade\\TRADE_transscrollbar.3db" :
+        scrollBar = parent.create_scroll_control(new ControlName("ScrollBar").ToString(),
             "interface\\multiplayer\\trade\\TRADE_inventoryscrollbar.3db",
             zero, backHp, new Vector(0.01f, 0.14f, 0.0f), true,
             "interface\\multiplayer\\trade\\TRADE_down_arrow.3db", zero, nextHp, new Vector(0.012f, 0.009f, 0.0f), false,
             "interface\\multiplayer\\trade\\TRADE_up_arrow.3db", zero, prevHp, new Vector(0.012f, 0.009f, 0.0f), false,
             "interface\\multiplayer\\trade\\TRADE_scrollhandle.3db", zero, zero, thumbHp0, thumbHp1,
-            new Vector(0.01f, 0.018f, 0.0f), false, 0, 0, lineCount, false, false);
+            new Vector(0.01f, 0.018f, 0.0f), false, 0, 0, LINE_COUNT, false);
         scrollBar!.userData2 = MsgArg.Of(this);
         refresh();
     }
@@ -352,47 +345,28 @@ public partial class CTradeEquipList
 
     public void update_range()
     {
-        int range = items.equip.size() - lineCount;
+        int range = items.equip.size() - LINE_COUNT;
         if (range < 0)
             range = 0;
         scrollBar!.handle_message(SCROLL_SET_RANGE, 0, range);
     }
 
-    public void refresh(int index = -1)
+    public void refresh()
     {
-        if (index < 0)
+        StdList<EquipDesc>.Iterator it = items.equip.begin();
+        for (int i = 0; i < firstLine; i++)
+            ++it;
+        StdVector<CTradeEquipListLine>.Iterator line = lines.begin();
+        for (; line != lines.end() && it != items.equip.end(); ++line, ++it)
         {
-            StdList<EquipDesc>.Iterator it = items.equip.begin();
-            for (int i = 0; i < firstLine; i++)
-                ++it;
-            StdVector<CTradeEquipListLine>.Iterator line = lines.begin();
-            for (; line != lines.end() && it != items.equip.end(); ++line, ++it)
-            {
-                line.Value.set_item(it.Value);
-                if (iconsOnly)
-                    line.Value.show_icon();
-                else
-                    line.Value.highlight(highlightFrames);
-            }
-            for (; line != lines.end(); ++line)
-                line.Value.clear();
+            line.Value.set_item(it.Value);
+            if (iconsOnly)
+                line.Value.show_icon();
+            else
+                line.Value.highlight(highlightFrames);
         }
-        else
-        {
-            int row = index - firstLine;
-            if (row < lineCount && row >= 0)
-            {
-                StdList<EquipDesc>.Iterator it = items.equip.begin();
-                for (int i = 0; i < index; i++)
-                    ++it;
-                CTradeEquipListLine line = lines[row];
-                line.set_item(it.Value);
-                if (iconsOnly)
-                    line.show_icon();
-                else
-                    line.highlight(highlightFrames);
-            }
-        }
+        for (; line != lines.end(); ++line)
+            line.Value.clear();
     }
 }
 
@@ -452,22 +426,7 @@ public partial class NN_Trade
     {
         if (!base.setup(parent, param))
             return false;
-        EquipDesc? nanobots = Player_FindCargo(nanobotsID);
-        EquipDesc? batteries = Player_FindCargo(batteriesID);
-        if (nanobots != null)
-            playerNanobots = nanobots.get_count();
-        if (batteries != null)
-            playerBatteries = batteries.get_count();
         CShip? ship = CShip.cast(Space_GetPlayer());
-        if (ship != null)
-        {
-            playerNanobotLimit = ship.shiparch()!.nanobotLimit;
-            playerBatteryLimit = ship.shiparch()!.shieldBatteryLimit;
-            if (playerBatteryLimit == -1)
-                playerBatteryLimit = NO_LIMIT;
-            if (playerNanobotLimit == -1)
-                playerNanobotLimit = NO_LIMIT;
-        }
         ownShip = ship;
         playerCargo = Player_GetCargoSpaceOccupied();
         offset = new Vector(0.0f, -0.257f, 0.0f);
@@ -476,78 +435,77 @@ public partial class NN_Trade
         size.set(@object);
 
         titleFrame = create_static(new ControlName("TitleFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_tradetitlebox.3db",
-            zero, "hp_title_frame", zero, true, true, true, false, false, false, true, 0, 0, false, zero);
+            zero, "hp_title_frame", zero, true, true, true, false, false, false, 0);
         titleFrame!.handle_message(WIN_HIDE, 1, 0);
         titleArrow = create_static(new ControlName("TitleArrow").ToString(),
             "Interface\\multiplayer\\trade\\TRADE_transactiondirection.3db", zero, "hp_title_arrow", zero, true, true,
-            false, true, false, false, true, 0, 0, false, zero);
-        titleText = create_text(new ControlName("TitleText").ToString(), "PageHeader", zero, "hp_title_text", 0.172f, 0.051f, 2.0f,
-            (int)IDS_TRADE_TITLE, 1, 0, false);
+            false, true, false, false, 0);
+        titleText = create_text(new ControlName("TitleText").ToString(), "PageHeader", zero, "hp_title_text", 0.172f, 0.051f, (int)IDS_TRADE_TITLE, 1, 0, false);
         playerNameText = create_text(new ControlName("PlayerName").ToString(), "TradePlayerName", zero, "hp_player_name", 0.415f, 0.039f,
-            2.0f, 0, 1, 0, false);
+            0, 1, 0, false);
         otherNameText = create_text(new ControlName("TargetName").ToString(), "TradePlayerName", zero, "hp_target_name", 0.415f, 0.039f,
-            2.0f, 0, 1, 0, false);
+            0, 1, 0, false);
         playerNameText!.handle_message(TEXT_SET_TEXT, Text.FromWide(playerName), 0);
         otherNameText!.handle_message(TEXT_SET_TEXT, "Target Name", 0);
         playerAcceptText = create_text(new ControlName("PlayerAcceptedText").ToString(), "SubHeader", zero, "hp_player_accepted", 0.415f,
-            0.029f, 1.5f, 0, 1, 0, false);
+            0.029f, 0, 1, 0, false);
         otherAcceptText = create_text(new ControlName("TargetAcceptedText").ToString(), "SubHeader", zero, "hp_target_accepted", 0.415f,
-            0.029f, 1.5f, 0, 1, 0, false);
+            0.029f, 0, 1, 0, false);
         show_own_acceptance(false);
         show_other_acceptance(false);
 
         playerCargoFull = create_static(new ControlName("PlayerCargoBarFull").ToString(),
             "Interface\\multiplayer\\trade\\TRADE_cargofull.3db", zero, "hp_player_cargo_capacity", zero, true, true,
-            false, true, false, false, true, 0, 0, false, zero);
+            false, true, false, false, 0);
         playerCargoFull!.size.set(playerCargoFull.@object);
         playerCargoFull.meshColor = new RGBA(255, 0, 0, 192);
         playerCargoFull.wireColor = new RGBA(255, 0, 0, 192);
-        playerCargoText = create_text(new ControlName("PlayerCargoText").ToString(), "SubHeader", zero, "hp_player_cargo_text",
-            playerCargoFull.size.x * 2.0f, 0.051f, 1.25f, (int)IDS_CARGO, 1, 0, false);
-        playerCargoEmpty = create_static(new ControlName("PlayerCargoBarFull").ToString(),
+        create_text(new ControlName("PlayerCargoText").ToString(), "SubHeader", zero, "hp_player_cargo_text",
+            playerCargoFull.size.x * 2.0f, 0.051f, (int)IDS_CARGO, 1, 0, false);
+        create_static(new ControlName("PlayerCargoBarFull").ToString(),
             "Interface\\multiplayer\\trade\\TRADE_cargoempty.3db", zero, "hp_player_cargo_capacity", zero, true, true,
-            false, true, false, false, true, 0, 0, false, zero);
+            false, true, false, false, 0);
         playerCargoFull.handle_message(WIN_HIDE, 1, 0);
         otherCargoFull = create_static(new ControlName("TargetCargoBarFull").ToString(),
             "Interface\\multiplayer\\trade\\TRADE_cargofull.3db", zero, "hp_target_cargo_capacity", zero, true, true,
-            false, true, false, false, true, 0, 0, false, zero);
+            false, true, false, false, 0);
         otherCargoFull!.size.set(otherCargoFull.@object);
         otherCargoFull.meshColor = new RGBA(255, 0, 0, 192);
         otherCargoFull.wireColor = new RGBA(255, 0, 0, 192);
         otherCargoFull.handle_message(WIN_HIDE, 1, 0);
-        otherCargoText = create_text(new ControlName("TargetCargoText").ToString(), "SubHeader", zero, "hp_traget_cargo_text",
-            otherCargoFull.size.x * 2.0f, 0.051f, 1.25f, (int)IDS_CARGO, 1, 0, false);
-        otherCargoEmpty = create_static(new ControlName("TargetCargoBarFull").ToString(),
+        create_text(new ControlName("TargetCargoText").ToString(), "SubHeader", zero, "hp_traget_cargo_text",
+            otherCargoFull.size.x * 2.0f, 0.051f, (int)IDS_CARGO, 1, 0, false);
+        create_static(new ControlName("TargetCargoBarFull").ToString(),
             "Interface\\multiplayer\\trade\\TRADE_cargoempty.3db", zero, "hp_target_cargo_capacity", zero, true, true,
-            false, true, false, false, true, 0, 0, false, zero);
+            false, true, false, false, 0);
 
         Transform transform = Transform.Identity;
         get_hardpoint_transform("hp_center_inventory_list", ref transform);
         middleLine = new CTradeEquipListLine(null, this, transform.Translation + new Vector(0.015f, -0.032f, 0.0f));
         quantityTitle = create_text(new ControlName("QuantTitTxt").ToString(), "ItemName", zero, "hp_quantity_title", 0.415f, 0.051f,
-            1.5f, 0, 1, 0, false);
+            0, 1, 0, false);
         quantityFrame = create_static(new ControlName("QuantFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_quantitybox.3db",
-            zero, "hp_quantity_number_frame", zero, true, true, true, false, false, false, true, 0, 0, false, zero);
+            zero, "hp_quantity_number_frame", zero, true, true, true, false, false, false, 0);
         quantityFrame!.size.set(quantityFrame.@object);
         quantityText = create_text(new ControlName("QuantText").ToString(), "ItemName", new Vector(0.0f, 0.01f, 0.0f),
-            "hp_quantity_number_frame", quantityFrame.size.x * 2.0f, quantityFrame.size.y, 1.5f, 0, 1, 0, false);
+            "hp_quantity_number_frame", quantityFrame.size.x * 2.0f, quantityFrame.size.y, 0, 1, 0, false);
         set_money(0);
         quantityAccept = create_button_control(new ControlName("QuantAccept").ToString(),
             "interface\\multiplayer\\trade\\TRADE_executetransaction.3db",
             "interface\\multiplayer\\trade\\TRADE_executetransaction.3db", null, null, zero, "hp_center_add_accept",
-            zero, false, false, false, true, 0, 0, 0);
+            zero, false, false, 0, 0, 0);
         quantityAccept!.size.set(quantityAccept.@object);
         quantityReject = create_button_control(new ControlName("QuantReject").ToString(),
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, zero, "hp_center_add_cancel",
-            zero, false, false, false, true, 0, 0, 0);
+            zero, false, false, 0, 0, 0);
         quantityReject!.size.set(quantityReject.@object);
         quantitySlider = create_scroll_control(new ControlName("QuantScrollBar").ToString(),
             "interface\\multiplayer\\trade\\TRADE_quantityscrollbar.3db", zero, "hp_center_quantity_bar", zero, true,
             "interface\\multiplayer\\trade\\TRADE_rightarrow.3db", zero, "hp_center_quantity_right", zero, false,
             "interface\\multiplayer\\trade\\TRADE_leftarrow.3db", zero, "hp_center_quantity_left", zero, false,
             "interface\\multiplayer\\trade\\TRADE_quantityscrollhandle.3db", zero, zero, "hp_center_quantity_thumb_left",
-            "hp_center_quantity_thumb_right", zero, false, 0, 100, 1, false, false);
+            "hp_center_quantity_thumb_right", zero, false, 0, 100, 1, false);
         quantitySlider!.backMouse.set(quantitySlider.backMesh);
         quantitySlider.nextbMouse.set(quantitySlider.nextbMesh);
         quantitySlider.prevbMouse.set(quantitySlider.prevbMesh);
@@ -555,28 +513,25 @@ public partial class NN_Trade
         acceptTradeButton = create_button_control(new ControlName("AcceptTradeFrame").ToString(),
             "interface\\multiplayer\\trade\\TRADE_accepttradebox.3db",
             "interface\\multiplayer\\trade\\TRADE_accepttradebox.3db", null, null, zero, "hp_center_trade_accept",
-            zero, true, false, false, true, 0, 0, 0);
+            zero, true, false, 0, 0, 0);
         acceptTradeButton!.size.set(acceptTradeButton.@object);
         acceptTradeText = create_text(new ControlName("AcceptTradeText").ToString(), "ButtonText", zero, "hp_center_trade_accept",
-            acceptTradeButton.size.x * 2.0f, acceptTradeButton.size.y * 2.0f, 2.0f, (int)IDS_ACCEPT_TRADE, 1, 0, false);
+            acceptTradeButton.size.x * 2.0f, acceptTradeButton.size.y * 2.0f, (int)IDS_ACCEPT_TRADE, 1, 0, false);
 
         playerInfoFrame = create_static(new ControlName("PICFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_infoframe.3db",
-            new Vector(0.002f, -0.007f, 0.0f), "hp_player_infocard_center", zero, false, true, true, false, false, false, true,
-            0, 0, false, zero);
+            new Vector(0.002f, -0.007f, 0.0f), "hp_player_infocard_center", zero, false, true, true, false, false, false, 0);
         playerInfoFrame!.handle_message(WIN_HIDE, 1, 0);
         playerInfoClose = create_button_control(new ControlName("PICClose").ToString(),
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, zero, "hp_player_infocard_close",
-            zero, false, false, false, true, 0, 0, 0);
+            zero, false, false, 0, 0, 0);
         playerInfoClose!.size.set(playerInfoClose.@object);
         playerInfoClose.handle_message(WIN_HIDE, 1, 0);
         playerInfoModel = create_ship_view(new ControlName("PICModel").ToString(), new Vector(0.0f, 0.0f, 30.0f), zero,
-            new Vector(0.0f, 270.0f, 0.0f), new Vector(0.13f, -0.047f, 0.0f), "hp_player_infocard_model", false, false,
-            new RGBA(0, 0, 0, 0), new RGBA(0, 0, 0, 0));
+            new Vector(0.0f, 270.0f, 0.0f), new Vector(0.13f, -0.047f, 0.0f), "hp_player_infocard_model", new RGBA(0, 0, 0, 0), new RGBA(0, 0, 0, 0));
         playerInfoModel!.handle_message(WIN_HIDE, 1, 0);
-        playerInfoModel.unknown518_7 = false;
         playerInfoTitle = create_text(new ControlName("PICTitle").ToString(), "SubHeader", new Vector(0.095f, 0.0125f, 0.0f),
-            "hp_player_infocard_itemname", 0.255f, 0.01f, 1.5f, 0, 0, 0, false);
+            "hp_player_infocard_itemname", 0.255f, 0.01f, 0, 0, 0, false);
         playerInfoTitle!.handle_message(WIN_HIDE, 1, 0);
         playerInfoText = (RichTextWin?)Win3D_CreateWindow(new ControlName("PICInfo").ToString(), "RichTextWin",
             playerInfoFrame, 0);
@@ -585,22 +540,19 @@ public partial class NN_Trade
         playerInfoText.hide();
 
         otherInfoFrame = create_static(new ControlName("TICFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_infoframe.3db",
-            new Vector(0.01f, -0.007f, 0.0f), "hp_target_infocard_center", zero, false, true, true, false, false, false, true,
-            0, 0, false, zero);
+            new Vector(0.01f, -0.007f, 0.0f), "hp_target_infocard_center", zero, false, true, true, false, false, false, 0);
         otherInfoFrame!.handle_message(WIN_HIDE, 1, 0);
         otherInfoClose = create_button_control(new ControlName("TICClose").ToString(),
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, new Vector(0.01f, 0.0f, 0.0f),
-            "hp_target_infocard_close", zero, false, false, false, true, 0, 0, 0);
+            "hp_target_infocard_close", zero, false, false, 0, 0, 0);
         otherInfoClose!.size.set(otherInfoClose.@object);
         otherInfoClose.handle_message(WIN_HIDE, 1, 0);
         otherInfoModel = create_ship_view(new ControlName("TICModel").ToString(), new Vector(0.0f, 0.0f, 30.0f), new Vector(0.01f, 0.0f, 0.0f),
-            new Vector(0.0f, 270.0f, 0.0f), new Vector(0.13f, -0.047f, 0.0f), "hp_target_infocard_model", false, false,
-            new RGBA(0, 0, 0, 0), new RGBA(0, 0, 0, 0));
+            new Vector(0.0f, 270.0f, 0.0f), new Vector(0.13f, -0.047f, 0.0f), "hp_target_infocard_model", new RGBA(0, 0, 0, 0), new RGBA(0, 0, 0, 0));
         otherInfoModel!.handle_message(WIN_HIDE, 1, 0);
-        otherInfoModel.unknown518_7 = false;
         otherInfoTitle = create_text(new ControlName("TICTitle").ToString(), "SubHeader", new Vector(0.105f, 0.0125f, 0.0f),
-            "hp_target_infocard_itemname", 0.255f, 0.01f, 1.5f, 0, 0, 0, false);
+            "hp_target_infocard_itemname", 0.255f, 0.01f, 0, 0, 0, false);
         otherInfoTitle!.handle_message(WIN_HIDE, 1, 0);
         otherInfoText = (RichTextWin?)Win3D_CreateWindow(new ControlName("TICInfo").ToString(), "RichTextWin",
             otherInfoFrame, 0);
@@ -611,15 +563,15 @@ public partial class NN_Trade
         closeButton = create_button_control(new ControlName("TradeClose").ToString(),
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, zero, "hp_tradecancel", zero,
-            false, false, false, true, 0, 0, 0);
+            false, false, 0, 0, 0);
         closeButton!.size.set(closeButton.@object);
         otherSide = new CTradeEquipList(this, "hp_target_inventory_list", "hp_target_scroll_bar", "hp_target_scroll_up",
-            "hp_target_scroll_down", "hp_target_thumb_top", "hp_target_thumb_bottom", 5, true, false);
+            "hp_target_scroll_down", "hp_target_thumb_top", "hp_target_thumb_bottom", true, false);
         playerSide = new CTradeEquipList(this, "hp_player_inventory_list", "hp_player_scroll_bar", "hp_player_scroll_up",
-            "hp_player_scroll_down", "hp_player_scroll_thumb_top", "hp_player_scroll_thumb_bottom", 5, true, true);
+            "hp_player_scroll_down", "hp_player_scroll_thumb_top", "hp_player_scroll_thumb_bottom", true, true);
         playerSide.fill_from_player();
         middle = new CTradeEquipList(this, "hp_center_inventory_list", "hp_center_scroll_bar", "hp_center_scroll_up",
-            "hp_center_scroll_down", "hp_center_thumb_top", "hp_center_thumb_down", 5, false, true);
+            "hp_center_scroll_down", "hp_center_thumb_top", "hp_center_thumb_down", false, true);
         set_mode(TRADE_MODE_NONE);
         set_mode(TRADE_MODE_OFFERS);
         zOrder = 1;
@@ -764,7 +716,7 @@ public partial class NN_Trade
                 if (typed)
                 {
                     if (quantitySlider.scrollPosition > count)
-                        Messaging_Say(InsufficientCargoSpaceLine(), false);
+                        Messaging_Say(InsufficientCargoSpaceLine());
                 }
                 else
                     digitTyped = false;
@@ -773,7 +725,7 @@ public partial class NN_Trade
                 quantityTitle.set_text_resource(fromPlayer ? IDS_GIVE : IDS_TAKE);
                 if (count < 1)
                 {
-                    Messaging_Say(InsufficientCargoSpaceLine(), false);
+                    Messaging_Say(InsufficientCargoSpaceLine());
                     drop_pick(pickedItem);
                 }
                 break;
@@ -842,7 +794,6 @@ public partial class NN_Trade
             otherHoldSize = ship!.shiparch()!.holdSize;
             otherCargo = otherHoldSize - ship.get_cargo_hold_remaining();
             otherNameText!.handle_message(TEXT_SET_TEXT, ship.get_pilot_name(), 0);
-            otherOwner = ship.GetOwnerPlayer();
             otherNanobotLimit = ship.shiparch()!.nanobotLimit;
             if (otherNanobotLimit == -1)
                 otherNanobotLimit = NO_LIMIT;
@@ -949,13 +900,13 @@ public partial class NN_Trade
         return handled;
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_CLICKED:
             {
-                WinControl? control = arg1.AsObject<WinControl>();
+                WinControl? control = wParam.AsObject<WinControl>();
                 if (control == closeButton)
                 {
                     Globals.g_pServer!.TerminateTrade(clientID, 0);
@@ -1076,7 +1027,7 @@ public partial class NN_Trade
             case WIN_MOUSE_ENTER:
             case WIN_MOUSE_LEAVE:
             {
-                WinControl? control = arg1.AsObject<WinControl>();
+                WinControl? control = wParam.AsObject<WinControl>();
                 CTradeEquipListLine? line = control!.userData2.AsObject<CTradeEquipListLine>();
                 if (line != null && control != line.infocard)
                 {
@@ -1095,17 +1046,17 @@ public partial class NN_Trade
             }
 
             case SCROLL_CHANGED:
-                if (arg1 == MsgArg.Of(quantitySlider))
+                if (wParam == MsgArg.Of(quantitySlider))
                 {
-                    if (quantity != arg2.AsInt())
-                        set_money(arg2.AsInt());
+                    if (quantity != lParam.AsInt())
+                        set_money(lParam.AsInt());
                 }
                 else
                 {
-                    CTradeEquipList? side = arg1.AsObject<WinControl>()!.userData2.AsObject<CTradeEquipList>();
-                    if (side != null && side.firstLine != arg2.AsInt())
+                    CTradeEquipList? side = wParam.AsObject<WinControl>()!.userData2.AsObject<CTradeEquipList>();
+                    if (side != null && side.firstLine != lParam.AsInt())
                     {
-                        side.firstLine = arg2.AsInt();
+                        side.firstLine = lParam.AsInt();
                         side.refresh();
                     }
                 }
@@ -1132,7 +1083,6 @@ public partial class NN_Trade
 
 internal static partial class NN_Trade_cpp
 {
-    internal static WINFACTORY<NN_Trade> factory;
     internal const int NO_LIMIT = 50000000;
     internal const uint IDS_TRADE_TITLE = 0x754;
     internal const uint IDS_CARGO = 0x755;

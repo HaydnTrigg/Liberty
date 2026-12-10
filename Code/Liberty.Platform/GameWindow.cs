@@ -48,10 +48,6 @@ public sealed unsafe class GameWindow
 
     public int RenderHeight { get; private set; }
 
-    public int ClientWidth => ClientRectangle().Right;
-
-    public int ClientHeight => ClientRectangle().Bottom;
-
     public Rectangle RenderRectangle
     {
         get

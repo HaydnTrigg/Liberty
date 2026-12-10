@@ -27,7 +27,7 @@ public sealed class SphereMeshData
         {
             return null;
         }
-        float radius = -1.0f;
+        float radius;
         if (MeshFile.Read(sphere, "Radius") is not byte[] radiusFile || !MemoryMarshal.TryRead(radiusFile, out radius))
         {
             radius = -1.0f;
@@ -53,12 +53,12 @@ public sealed class SphereMeshData
         return new SphereMeshData(radius, ids);
     }
 
-    public bool GetBoundingBox(Span<float> box)
+    public void GetBoundingBox(Span<float> box)
     {
         if (!(Radius >= 0.0f))
         {
             box[..6].Clear();
-            return false;
+            return;
         }
         float extent = AtmosphereScale * Radius;
         for (int axis = 0; axis < 6; axis += 2)
@@ -66,7 +66,6 @@ public sealed class SphereMeshData
             box[axis] = extent;
             box[axis + 1] = -extent;
         }
-        return true;
     }
 
     public void GetBoundingSphere(out Vector center, out float radius)

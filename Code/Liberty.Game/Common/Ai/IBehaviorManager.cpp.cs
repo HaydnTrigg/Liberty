@@ -21,7 +21,6 @@ public partial class IBehaviorManager
             directiveCallbacks[i] = null;
         }
         contentCallback = null;
-        behavior_result = 0;
         result_behavior = -1;
         pathfindManager = new PathfindManager(this);
         PilotState state = new PilotState();
@@ -35,17 +34,14 @@ public partial class IBehaviorManager
         behaviorID = 0;
         evaluate_time = random_phase(EVALUATE_INTERVAL);
         update_time = random_phase(UPDATE_INTERVAL);
-        time = 0.0f;
         target_time = random_phase(target_period);
         target_period = TARGET_INTERVAL;
         default_behavior = ship != null && ship.is_player() ? BEHAVIOR_FREE_FLIGHT : BEHAVIOR_IDLE;
         levelCamera = true;
         direction = new Vector(0.0f, 0.0f, 0.0f);
-        unknown130 = false;
         shipUp = new Vector(0.0f, 1.0f, 0.0f);
         cameraUp = new Vector(0.0f, 1.0f, 0.0f);
         userTurningInput = false;
-        unknown14C = 0;
         cameraMode = (IBehaviorManager.IBehaviorCameraMode)0;
         disabledManeuvers = 0;
         maneuversLocked = false;
@@ -87,14 +83,6 @@ public partial class IBehaviorManager
         pathfindManager.connect(objects);
     }
 
-    public void refresh_state_graph()
-    {
-        if (stateGraph != null)
-        {
-            set_state_graph(stateGraph.id, true);
-        }
-    }
-
     public void set_state_graph(int id, bool reset)
     {
         if (stateGraph != null && stateGraph.id == id && !reset)
@@ -128,56 +116,43 @@ public partial class IBehaviorManager
         set_current_directive(none, null);
     }
 
-    public void set_behavior_result(int behavior, int result)
+    public void set_behavior_result(int behavior)
     {
-        behavior_result = result;
         result_behavior = behavior;
     }
 
-    public bool follow_event(uint ship, uint leader, int status, float distance)
-    {
-        if (GetPilotState(this).targets.mode != 0 && behaviorID == BEHAVIOR_FOLLOW && contentCallback != null)
-        {
-            contentCallback.follow_event(ship, leader, (Pub.AI.ContentCallback.FollowStatusType)status, distance);
-            return true;
-        }
-        return false;
-    }
-
-    public bool pace_event(uint ship, uint @object, int what, in Vector pos)
+    public void pace_event(uint ship, uint @object, int what, in Vector pos)
     {
         if (GetPilotState(this).targets.mode != 0 && (behaviorID == BEHAVIOR_GOTO || behaviorID == BEHAVIOR_DOCK) && contentCallback != null)
         {
             contentCallback.tether_object_event(ship, @object, (Pub.AI.ContentCallback.TetherStatusType)what, pos);
-            return true;
+            return;
         }
-        return false;
     }
 
-    public bool lead_object_event(uint ship, uint @object, int progress, float distance, in Vector pos)
+    public void lead_object_event(uint @object, int progress, float distance, in Vector pos)
     {
         if (GetPilotState(this).targets.mode != 0 && behaviorID == BEHAVIOR_GUIDE && contentCallback != null)
         {
-            contentCallback.lead_object_event(ship, @object, (Pub.AI.ContentCallback.LeadProgressType)progress,
+            contentCallback.lead_object_event(@object, (Pub.AI.ContentCallback.LeadProgressType)progress,
                 distance, pos);
-            return true;
+            return;
         }
-        return false;
     }
 
-    public bool request_flee_destination(uint ship, int reason, ref int type, ref Vector pos, ref uint obj, ref float range)
+    public bool request_flee_destination(int reason, ref int type, ref Vector pos, ref uint obj, ref float range)
     {
         if (contentCallback != null)
         {
-            return contentCallback.request_flee_destination(ship, (Pub.AI.ContentCallback.FleeReason)reason,
+            return contentCallback.request_flee_destination((Pub.AI.ContentCallback.FleeReason)reason,
                 ref type, ref pos, ref obj, ref range);
         }
         return false;
     }
 
-    public Pub.AI.ScanResponse get_scan_response(uint scanner)
+    public Pub.AI.ScanResponse get_scan_response()
     {
-        return GetPilotState(this).targets.get_scan_response(scanner);
+        return GetPilotState(this).targets.get_scan_response();
     }
 
     public void check_directive_result()
@@ -190,7 +165,7 @@ public partial class IBehaviorManager
             {
                 if (directiveCallbacks[i] != null)
                 {
-                    directiveCallbacks[i].directive_event((uint)result_behavior, (uint)behavior_result);
+                    directiveCallbacks[i].directive_event();
                 }
             }
         }
@@ -227,7 +202,7 @@ public partial class IBehaviorManager
             IObjRW? target = state.targets.get_target();
             if (target != null)
             {
-                state.maneuvers.update_weapons(target, dt, state.targets.get_subtarget());
+                state.maneuvers.update_weapons(target);
                 if (contentCallback != null && !state.info.is_player() && TurnHelper.is_facing(state.info, target, -0.7f) &&
                     TurnHelper.is_reachable(state.info, target, SIGHTS_RANGE))
                 {
@@ -269,7 +244,6 @@ public partial class IBehaviorManager
         bool evaluate = false;
         evaluate_time += dt;
         update_time += dt;
-        time += dt;
         if (evaluate_time >= EVALUATE_INTERVAL)
         {
             evaluate_time = evaluate_time % EVALUATE_INTERVAL;
@@ -290,14 +264,14 @@ public partial class IBehaviorManager
         Behavior? behavior = behaviors[behaviorID];
         if (evaluate)
         {
-            int status = behavior.evaluate(time);
+            int status = behavior.evaluate();
             if (!idle && directed)
             {
                 choose = false;
             }
             if (status == 4)
             {
-                set_behavior_result(behaviorID, 2);
+                set_behavior_result(behaviorID);
                 check_directive_result();
                 return;
             }
@@ -402,7 +376,7 @@ public partial class IBehaviorManager
                 {
                     continue;
                 }
-                switch (behaviors[i].evaluate(time))
+                switch (behaviors[i].evaluate())
                 {
                     case 0:
                         weight = 1.0f;
@@ -430,7 +404,7 @@ public partial class IBehaviorManager
             {
                 if (directive.kind == 1)
                 {
-                    set_behavior_result(directive.behavior, 2);
+                    set_behavior_result(directive.behavior);
                     directive.kind = 0;
                 }
                 if (behaviorID != default_behavior)
@@ -548,7 +522,6 @@ public partial class IBehaviorManager
             if (GetPilotState(this).thrust.get_level_status())
             {
                 shipUp = new Vector(0.0f, 1.0f, 0.0f);
-                unknown130 = false;
             }
             levelCamera = true;
         }
@@ -595,7 +568,6 @@ public partial class IBehaviorManager
             }
             else
             {
-                unknown130 = false;
                 behavior.update_direction(d);
             }
         }
@@ -640,7 +612,7 @@ public partial class IBehaviorManager
             }
             else
             {
-                owner.get().request_dock_cancel(4, 0);
+                owner.get().request_dock_cancel(4);
             }
         }
     }
@@ -774,7 +746,7 @@ public partial class IBehaviorManager
     {
         if ((!maneuversLocked || behavior == behaviorID) && (disabledManeuvers & (uint)(2 << behavior)) == 0)
         {
-            return (EvaluateResult)behaviors[behavior].check(time);
+            return (EvaluateResult)behaviors[behavior].check();
         }
         return (EvaluateResult)2;
     }
@@ -801,7 +773,7 @@ public partial class IBehaviorManager
                 }
                 if (gone.ship == state.info.get_id())
                 {
-                    state.formation.set_leader_gate(0);
+                    state.formation.leader_gone = false;
                 }
                 state.object_destroyed(gone.ship);
                 for (int i = 0; i < BEHAVIOR_COUNT; i++)
@@ -817,7 +789,7 @@ public partial class IBehaviorManager
                     owner.get().get_formation_leader(ref leader);
                     if (leader != null && leader.get_id() == gone.ship && leader.get_id() != owner.get().get_id())
                     {
-                        state.formation.set_leader_gate((int)gone.gate);
+                        state.formation.leader_gone = gone.gate != 0;
                     }
                     behaviors[behaviorID].notify(message);
                 }
@@ -836,7 +808,7 @@ public partial class IBehaviorManager
                     int behavior = directive.behavior;
                     directive.kind = 0;
                     directive.behavior = -1;
-                    set_behavior_result(behavior, 0);
+                    set_behavior_result(behavior);
                 }
                 break;
             }
@@ -848,7 +820,7 @@ public partial class IBehaviorManager
                 if (leader != null && leader.get_id() == lane_event.ship)
                 {
                     state.formation.set_formation_info(lane_event.enter, (int)lane_event.target, lane_event.nextRing,
-                        lane_event.instant, lane_event.position);
+                        lane_event.instant);
                 }
                 behaviors[behaviorID].notify(message);
                 break;
@@ -858,15 +830,14 @@ public partial class IBehaviorManager
             {
                 FormationEvent value = (FormationEvent)message.data;
                 IObjRW? leader = state.formation.get_formation_leader();
-                if (leader != null && leader.get_id() == value.leader && (value.flags & 0x120) != 0)
+                if (leader != null && leader.get_id() == value.leader && (value.targetType & 0x120) != 0)
                 {
-                    state.formation.set_leader_dock(value.value, value.flag);
+                    state.formation.leader_docking = value.docking;
                 }
                 break;
             }
 
             case 1:
-                state.surroundings.object_added((uint)message.data);
                 break;
 
             case 0:
@@ -911,32 +882,9 @@ public partial class IBehaviorManager
         return shipUp;
     }
 
-    public void set_user_turning_input_state(bool state)
-    {
-        userTurningInput = state;
-    }
-
     public bool get_user_turning_input_state()
     {
         return userTurningInput;
-    }
-
-    public bool cancel_behavior(CancelRequestType type)
-    {
-        if (behaviorID != -1)
-        {
-            return behaviors[behaviorID].cancel(type);
-        }
-        return true;
-    }
-
-    public bool allow_head_tracking()
-    {
-        if (behaviorID != -1)
-        {
-            return behaviors[behaviorID].allow_head_tracking();
-        }
-        return false;
     }
 
     public void set_personality(Pub.AI.Personality personality)
@@ -1057,35 +1005,16 @@ public partial class IBehaviorManager
         }
     }
 
-    public IObjRW? get_debugger_target()
-    {
-        if (behaviorID != -1)
-        {
-            IObjRW? target = behaviors[behaviorID].get_target();
-            if (target != null)
-            {
-                return target;
-            }
-            return GetPilotState(this).targets.get_target();
-        }
-        return null;
-    }
-
-    public uint get_parent_id()
-    {
-        return GetPilotState(this).info.get_id();
-    }
-
     public float get_closest_trailing_ship()
     {
         return GetPilotState(this).surroundings.get_closest_trailing_ship();
     }
 
-    public bool enable_maneuver(int maneuver, bool enable)
+    public void enable_maneuver(int maneuver, bool enable)
     {
         if (maneuver == -1)
         {
-            return false;
+            return;
         }
         uint bit = (uint)(2 << maneuver);
         if (enable)
@@ -1096,13 +1025,6 @@ public partial class IBehaviorManager
         {
             disabledManeuvers |= bit;
         }
-        return true;
-    }
-
-    public bool enable_all_maneuvers()
-    {
-        disabledManeuvers = 0;
-        return true;
     }
 
     public void set_turn_sensitivity(float sensitivity)
@@ -1130,20 +1052,9 @@ public partial class IBehaviorManager
         return false;
     }
 
-    public bool lock_maneuvers(bool @lock)
+    public void lock_maneuvers(bool @lock)
     {
         maneuversLocked = @lock;
-        return true;
-    }
-
-    public IStateGraph? get_state_graph()
-    {
-        return stateGraph;
-    }
-
-    public SystemManager? get_sys()
-    {
-        return sys;
     }
 
     public void set_camera_mode(IBehaviorManager.IBehaviorCameraMode mode)

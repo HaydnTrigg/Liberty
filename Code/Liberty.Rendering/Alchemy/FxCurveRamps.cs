@@ -19,7 +19,7 @@ internal abstract class FxCurveRamp<TCurve> where TCurve : class
 
     public void Clear() => keys.Clear();
 
-    public int AddKey(float parameter, TCurve curve) => FxKeys.Insert(keys, new Key(parameter, curve));
+    public void AddKey(float parameter, TCurve curve) => FxKeys.Insert(keys, new Key(parameter, curve));
 
     public TCurve GetKeyCurve(int index) => keys[index].Curve;
 

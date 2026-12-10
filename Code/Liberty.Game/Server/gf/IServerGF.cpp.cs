@@ -42,10 +42,6 @@ public partial class IServerImpl
         }
     }
 
-    public override void ReqCargo(EquipDescList arg0, uint arg1)
-    {
-    }
-
     public override void ReqAddItem(uint good_id, string? hardpoint, int count, float status, bool mounted, uint client)
     {
         if (MayOutfit(client))
@@ -66,7 +62,7 @@ public partial class IServerImpl
     {
         if (MayOutfit(client))
         {
-            Players[client].modify_item(slot_id, new CacheString(hardpoint), count, status, mounted, false);
+            Players[client].modify_item(slot_id, new CacheString(hardpoint), count, status, mounted);
         }
     }
 
@@ -105,7 +101,7 @@ public partial class IServerImpl
             return;
         }
 
-        uint lastBase = player.unknown410;
+        uint lastBase = player.launchBase;
         if (lastBase != 0 && base_id != 0 && lastBase != base_id)
         {
             uint lastSystem = player.system;
@@ -124,9 +120,9 @@ public partial class IServerImpl
         }
 
         player.@base = base_id;
-        player.unknown3F0 = base_id;
+        player.lastBase = base_id;
         player.enteredBase = base_id;
-        BaseDB.get().enter_base(client, base_id);
+        BaseDB.get().enter_base(base_id);
         SendPlaceMessage(CONTROLLER_MSG_BASE_ENTER, base_id, client);
 
         if (!SinglePlayer())
@@ -158,9 +154,9 @@ public partial class IServerImpl
         }
 
         SendPlaceMessage(CONTROLLER_MSG_BASE_EXIT, base_id, client);
-        BaseDB.get().exit_base(client, base_id);
+        BaseDB.get().exit_base(base_id);
         player.save();
-        player.unknown410 = player.@base;
+        player.launchBase = player.@base;
         player.@base = 0;
         player.enteredBase = 0;
     }
@@ -221,39 +217,13 @@ public partial class IServerImpl
         }
     }
 
-    public override void GFGoodBuy(in SGFGoodBuyInfo info, uint client)
-    {
-        SendGoodMessage(CONTROLLER_MSG_GF_GOOD_BUY, info, client);
-    }
-
-    public override void GFGoodSell(in SGFGoodSellInfo info, uint client)
-    {
-        SendGoodMessage(CONTROLLER_MSG_GF_GOOD_SELL, info, client);
-    }
-
-    public override void GFGoodVaporized(in SGFGoodVaporizedInfo info, uint client)
-    {
-        SendGoodMessage(CONTROLLER_MSG_GF_GOOD_VAPORIZED, info, client);
-    }
 }
 
 internal static partial class IServerGF_cpp
 {
-    public partial class GoodMessage<Info>
-    {
-        public Info info;
-        public uint client;
-    }
-
     internal static void SendPlaceMessage(ControllerMessage message, uint place, uint client)
     {
         ControllerArgs data = new() { id = place, client = client };
-        SendControllerMessage((int)message, data);
-    }
-
-    internal static void SendGoodMessage<Info>(ControllerMessage message, Info info, uint client)
-    {
-        GoodMessage<Info> data = new() { info = info, client = client };
         SendControllerMessage((int)message, data);
     }
 

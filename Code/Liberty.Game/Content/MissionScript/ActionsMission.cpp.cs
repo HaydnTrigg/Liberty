@@ -19,10 +19,9 @@ public partial class Act_ChangeState
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.set_result(state, text);
-        return true;
     }
 }
 
@@ -42,17 +41,15 @@ public partial class Act_Save
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.at_save_point = true;
         mission.save_trigger = save;
 
         FmtStr message = new();
         message.begin_mad_lib(IDS_GAME_SAVED);
-        message.end_mad_lib();
         Pub.Player.DisplayMissionMessage(mission.owner_client, message, MISSION_MESSAGE_OBJECTIVE, true);
         Pub.Save(mission.owner_client, text);
-        return true;
     }
 }
 
@@ -68,10 +65,9 @@ public partial class Act_ActTrig
         target.id = CreateID(ini.get_value_string(0));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.pending_triggers.insert(new StdPair<uint, uint>(target.id, trigger.id));
-        return true;
     }
 }
 
@@ -87,10 +83,9 @@ public partial class Act_DeactTrig
         target.id = CreateID(ini.get_value_string(0));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.deactivate_trigger(target.id);
-        return true;
     }
 }
 
@@ -98,17 +93,14 @@ public partial class Act_DebugMsg
 {
     public Act_DebugMsg(MissionBase? mission) : base(mission)
     {
-        text = "";
     }
 
     public override void read(INI_Reader ini)
     {
-        text = ini.get_value_string();
     }
 
-    public override bool execute()
+    public override void execute()
     {
-        return true;
     }
 }
 
@@ -125,17 +117,15 @@ public partial class Act_AddAmbient
         scene.room = Pub.GF.FindLocation(scene.@base, ini.get_value_string(1));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         AmbientScriptDescription description = new();
         description.room = scene.room;
-        description.loop = false;
         description.name = scene.script;
         description.client = mission.owner_client;
 
         scene.ambient = Pub.GF.AmbientScriptCreate(description);
         mission.ambi_scenes.push_back(scene.Clone());
-        return true;
     }
 }
 
@@ -150,7 +140,7 @@ public partial class Act_RemoveAmbient
         script = ini.get_value_string(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         for (StdList<MissionAmbiScene>.Iterator it = mission.ambi_scenes.begin(); it != mission.ambi_scenes.end(); ++it)
         {
@@ -161,7 +151,6 @@ public partial class Act_RemoveAmbient
                 break;
             }
         }
-        return true;
     }
 }
 
@@ -182,14 +171,13 @@ public partial class Act_AddRTC
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         MissionRtc rtc = new();
         rtc.file = Text.Fit(file, 127);
         rtc.repeatable = repeatable;
         mission.start_rtc(rtc);
         mission.rtcs.push_back(rtc);
-        return true;
     }
 }
 
@@ -205,10 +193,9 @@ public partial class Act_RemoveRTC
         rtc = ini.get_value_string(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.end_rtc(rtc);
-        return true;
     }
 }
 
@@ -226,7 +213,7 @@ public partial class Act_DisableFriendlyFire
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         StdList<string> excused = mission.friendly_fire_excused;
         foreach (string name in names)
@@ -237,7 +224,6 @@ public partial class Act_DisableFriendlyFire
                 excused.push_back(name);
             }
         }
-        return true;
     }
 }
 
@@ -253,7 +239,7 @@ public partial class Act_DisableEnc
         encounter = ini.get_value_string(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         foreach (MissionRandomEncounter random in mission.random_encounters)
         {
@@ -262,7 +248,6 @@ public partial class Act_DisableEnc
                 random.enabled = false;
             }
         }
-        return true;
     }
 }
 
@@ -278,7 +263,7 @@ public partial class Act_EnableEnc
         encounter = ini.get_value_string(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         foreach (MissionRandomEncounter random in mission.random_encounters)
         {
@@ -288,7 +273,6 @@ public partial class Act_EnableEnc
                 random.enabled = true;
             }
         }
-        return true;
     }
 }
 
@@ -311,10 +295,9 @@ public partial class Act_RepChangeRequest
         request.pending = true;
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.rep_request.CopyFrom(request);
-        return true;
     }
 }
 
@@ -332,16 +315,16 @@ public partial class Act_SetNNHidden
         show = !ini.get_value_bool(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (objective.id == CreateID("all"))
         {
             mission.hide_objectives();
-            return true;
+            return;
         }
 
         mission.nav_path.reset();
-        return mission.show_objective(objective, show);
+        mission.show_objective(objective, show);
     }
 }
 
@@ -374,14 +357,13 @@ public partial class Act_SetNNObj
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.nav_path.reset();
         mission.hide_objectives();
         mission.set_objective_state(objective, state);
         mission.show_objective(objective, true);
         mission.update_objectives();
-        return true;
     }
 }
 
@@ -416,10 +398,9 @@ public partial class Act_SetNNState
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.set_objective_state(objective, state);
-        return true;
     }
 }
 
@@ -429,10 +410,9 @@ public partial class Act_GiveNNObjs
     {
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.update_objectives();
-        return true;
     }
 }
 
@@ -466,13 +446,11 @@ public partial class Act_NNIds
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         FmtStr text = new();
         text.begin_mad_lib(ids);
-        text.end_mad_lib();
         Pub.Player.DisplayMissionMessage(mission.owner_client, text, type, true);
-        return true;
     }
 }
 
@@ -515,17 +493,17 @@ public partial class Act_NNPath
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission.owner_client) == null)
         {
-            return false;
+            return;
         }
 
         SystemInfo? player_system = mission.owner_player.get_system();
         if (player_system == null)
         {
-            return false;
+            return;
         }
 
         MissionNavPath path = mission.nav_path;
@@ -541,7 +519,6 @@ public partial class Act_NNPath
         }
         path.path_state = 1;
         path.active = true;
-        return true;
     }
 }
 
@@ -557,13 +534,11 @@ public partial class Act_SetTitle
         text = (uint)ini.get_value_int(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.mission_title.clear();
         mission.mission_title.begin_mad_lib(text);
-        mission.mission_title.end_mad_lib();
         mission.update_objectives();
-        return true;
     }
 }
 
@@ -579,18 +554,16 @@ public partial class Act_SetOffer
         text = (uint)ini.get_value_int(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         FmtStr offer = mission.mission_offer;
         offer.clear();
         offer.begin_mad_lib(text);
-        offer.end_mad_lib();
         if (offer.strid != 1 && offer.strid != 0)
         {
             Pub.Player.DisplayMissionMessage(mission.owner_client, offer, MISSION_MESSAGE_HISTORY, true);
         }
         mission.update_objectives();
-        return true;
     }
 }
 
@@ -606,10 +579,9 @@ public partial class Act_GCSClamp
         clamp = ini.get_value_bool(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         SetGcsDisabled(clamp);
-        return true;
     }
 }
 
@@ -625,10 +597,9 @@ public partial class Act_HostileClamp
         clamp = !ini.get_value_bool(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         SetHostileClamp(clamp);
-        return true;
     }
 }
 
@@ -643,10 +614,9 @@ public partial class Act_RandomPop
         on = ini.get_value_bool(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         SetRandomPop(on);
-        return true;
     }
 }
 
@@ -675,7 +645,7 @@ public partial class Act_RandomPopSphere
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (state == 0)
         {
@@ -685,7 +655,6 @@ public partial class Act_RandomPopSphere
         {
             AddEncounterZone(0, center, radius);
         }
-        return true;
     }
 }
 
@@ -700,10 +669,9 @@ public partial class Act_RpopAttClamp
         on = ini.get_value_bool(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         g_att_clamp = on;
-        return true;
     }
 }
 
@@ -718,10 +686,9 @@ public partial class Act_RpopTLAttacksEnabled
         on = ini.get_value_bool(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         SetTradelaneAttacks(on);
-        return true;
     }
 }
 

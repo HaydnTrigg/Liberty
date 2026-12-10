@@ -16,8 +16,6 @@ public class IVP_U_FVector<T> : IVP_U_Vector_Base<T> where T : class, IVP_U_FVec
 		}
 	}
 
-	protected IVP_U_FVector(int size, bool preallocated) : base(size, preallocated) { }
-
 	public IVP_U_FVector(int size = 0) : base(size, false) { }
 
 	public void clear()
@@ -28,16 +26,6 @@ public class IVP_U_FVector<T> : IVP_U_Vector_Base<T> where T : class, IVP_U_FVec
 			memsize = 0;
 		}
 		n_elems = 0;
-	}
-
-	public void remove_all()
-	{
-		n_elems = 0;
-	}
-
-	public void Delete()
-	{
-		this.clear();
 	}
 
 	public int len()

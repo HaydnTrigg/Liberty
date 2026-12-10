@@ -19,44 +19,44 @@ public static partial class Globals
 
     public static void NavBar_Close()
     {
-        NavBar? bar = (NavBar?)Win3D_Find("NavBar");
-        if (bar != null)
+        NavBar? navBar = (NavBar?)Win3D_Find("NavBar");
+        if (navBar != null)
         {
-            bar.destroy_background();
+            navBar.destroy_background();
             DeleteRoomControls();
-            bar.on_close();
-            bar.Delete();
+            navBar.on_close();
+            navBar.Delete();
         }
     }
 
     public static void NavBar_ShowInventoryItem(int item)
     {
-        NavBar? bar = FindNavBar();
-        if (bar != null)
+        NavBar? navBar = FindNavBar();
+        if (navBar != null)
         {
-            ((ButtonMover)bar).Finish();
-            bar.swap_dealer_entries(true);
-            bar.return_to_front_desk = true;
-            NN_Inventory_OpenShipDealer((uint)item, null, 0);
+            ((ButtonMover)navBar).Finish();
+            navBar.swap_dealer_entries(true);
+            navBar.return_to_front_desk = true;
+            NN_Inventory_OpenShipDealer((uint)item);
         }
     }
 
     public static void NavBar_SelectEntry(int kind)
     {
-        NavBar? bar = FindNavBar();
-        if (bar == null || bar.repair_pending)
+        NavBar? navBar = FindNavBar();
+        if (navBar == null || navBar.repair_pending)
         {
             return;
         }
-        if (((ButtonMover)bar).IsActive())
+        if (((ButtonMover)navBar).IsActive())
         {
-            ((ButtonMover)bar).Finish();
+            ((ButtonMover)navBar).Finish();
         }
-        foreach (var entry in bar.entries)
+        foreach (var entry in navBar.entries)
         {
             if (entry.kind == kind)
             {
-                bar.choose(entry);
+                navBar.choose(entry);
                 return;
             }
         }
@@ -64,16 +64,16 @@ public static partial class Globals
 
     public static void NavBar_ResumePendingEntry(bool notify_vendors)
     {
-        NavBar? bar = FindNavBar();
-        if (bar == null)
+        NavBar? navBar = FindNavBar();
+        if (navBar == null)
         {
             return;
         }
         if (notify_vendors)
         {
-            bar.close_vendors();
+            navBar.close_vendors();
         }
-        bar.reopen_panel();
+        navBar.reopen_panel();
     }
 
     public static bool NavBar_IsVendorOpen()
@@ -88,39 +88,39 @@ public static partial class Globals
 
     public static bool NavBar_IsAnimating()
     {
-        NavBar? bar = (NavBar?)Win3D_Find("NavBar");
-        if (bar == null)
+        NavBar? navBar = (NavBar?)Win3D_Find("NavBar");
+        if (navBar == null)
         {
             return false;
         }
-        return ((ButtonMover)bar).IsActive() || ((ButtonScaler)bar).IsActive();
+        return ((ButtonMover)navBar).IsActive() || ((ButtonScaler)navBar).IsActive();
     }
 
     public static void NavBar_SetRepairDisabled(bool disable)
     {
-        NavBar? bar = FindNavBar();
-        if (bar != null)
+        NavBar? navBar = FindNavBar();
+        if (navBar != null)
         {
-            bar.update_repair_entry(disable);
+            navBar.update_repair_entry(disable);
         }
     }
 
     public static bool NavBar_OpenDealer(CharacterObject? character, int kind)
     {
-        NavBar? bar = FindNavBar();
-        if (bar != null)
+        NavBar? navBar = FindNavBar();
+        if (navBar != null)
         {
-            return bar.open_dealer_entry(character, kind);
+            return navBar.open_dealer_entry(character, kind);
         }
         return false;
     }
 
     public static void NavBar_RestoreEntries()
     {
-        NavBar? bar = FindNavBar();
-        if (bar != null)
+        NavBar? navBar = FindNavBar();
+        if (navBar != null)
         {
-            bar.swap_dealer_entries(false);
+            navBar.swap_dealer_entries(false);
         }
     }
 }
@@ -223,7 +223,7 @@ internal static partial class NavBar_cpp
 
     internal static void SayMissing(string? line, uint ids)
     {
-        Messaging_Say(CreateID(line), false);
+        Messaging_Say(CreateID(line));
         Rollover_Show(ids, 8.0f);
     }
 
@@ -355,7 +355,7 @@ internal static partial class NavBar_cpp
         public string virtual_room = "";
         internal StdList<NavBarEntry> entries = new(() => new NavBarEntry());
         public StdMap<string, string> models = new();
-        public string? unknown_model;
+        public string? defaultButtonModel;
         public StdList<string> free_room_controls = new();
         public StdList<string> free_button_controls = new();
         internal NavBarEntry? chosen;
@@ -382,16 +382,14 @@ internal static partial class NavBar_cpp
         public ButtonScaler_State ButtonScaler_state { get; } = new();
     }
 
-    internal static WINFACTORY<NavBar> factory;
-
     internal static void CameraDone(MsgArg user1, MsgArg user2, bool aborted)
     {
-        NavBar bar = user1.AsObject<NavBar>()!;
-        bar.script_playing = false;
+        NavBar navBar = user1.AsObject<NavBar>()!;
+        navBar.script_playing = false;
         Mouse_SetEnabled(true);
-        if (bar.chosen != null)
+        if (navBar.chosen != null)
         {
-            bar.open_entry(bar.chosen);
+            navBar.open_entry(navBar.chosen);
         }
     }
 
@@ -416,12 +414,9 @@ internal static partial class NavBar_cpp
         public override bool setup(Win3D? parent, MsgArg param)
         {
             maneuver_frame = create_static("ManeuverFrame", "Interface\\HUD\\HUD_maneuverbox6.cmp", new Vector(0.0f, 0.176f, -0.5f),
-                null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, true, 0, 0, false,
-                new Vector(0.0f, 0.0f, 0.0f));
+                null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
             maneuver_tab = create_static("ManeuverTab", "Interface\\Baseside\\CITY_maneuvertab3.cmp",
-                new Vector(0.0f, 0.282f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, true,
-                0, 0, false,
-                new Vector(0.0f, 0.0f, 0.0f));
+                new Vector(0.0f, 0.282f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
             maneuver_tab!.handle_message(WIN_HIDE, 1, 0);
             if (!base.setup(parent, param))
             {
@@ -433,7 +428,7 @@ internal static partial class NavBar_cpp
             string path = "";
             GetFileSysPath(ref path, "interface\\baseside\\navbar.ini", null);
             read_ini(path);
-            using INI_Reader ini = new();
+            INI_Reader ini = new();
             if (ini.open(path, false) && ini.find_header("NavBar"))
             {
                 while (ini.read_value())
@@ -443,7 +438,7 @@ internal static partial class NavBar_cpp
                     keep_model(entry_name, model);
                 }
             }
-            unknown_model = "interface\\baseside\\unknown.3db";
+            defaultButtonModel = "interface\\baseside\\unknown.3db";
             return true;
         }
 
@@ -793,8 +788,7 @@ internal static partial class NavBar_cpp
                 ((ButtonMover)this).Finish();
                 if (dealer_character != null)
                 {
-                    MousePoint point = new();
-                    dealer_character.on_hotspot_click(0, point);
+                    dealer_character.on_hotspot_click();
                     dealer_character = null;
                     dealer_opened = false;
                 }
@@ -814,7 +808,7 @@ internal static partial class NavBar_cpp
             }
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             if (message != WIN_CLICKED || neuroNetDialogOpen)
             {
@@ -831,7 +825,7 @@ internal static partial class NavBar_cpp
             }
             foreach (var entry in entries)
             {
-                if (MsgArg.Of(entry.button) != arg1)
+                if (MsgArg.Of(entry.button) != wParam)
                 {
                     continue;
                 }
@@ -855,8 +849,7 @@ internal static partial class NavBar_cpp
                         CharacterObject? character = locationController.get_current_room()!.find_character_by_type(dealer);
                         if (character != null)
                         {
-                            MousePoint point = new();
-                            character.on_hotspot_click(0, point);
+                            character.on_hotspot_click();
                             return 1;
                         }
                     }
@@ -867,22 +860,9 @@ internal static partial class NavBar_cpp
             return 0;
         }
 
-        public override void write_ini(CFile? file)
-        {
-            CFile.fprintf(file!, "[NavBar]\n");
-            foreach (ref var e in models)
-            {
-                var name = e.first;
-                ref var model = ref e.second;
-                CFile.fprintf(file!, "%s = %s\n", name, model);
-            }
-            CFile.fprintf(file!, "\n");
-        }
-
-        public bool keep_model(string? entry_name, string? model)
+        public void keep_model(string? entry_name, string? model)
         {
             models[entry_name!] = model!;
-            return true;
         }
 
         public void build_entries()
@@ -897,10 +877,10 @@ internal static partial class NavBar_cpp
                 free_button_controls.push_back(name);
             }
 
-            RoomData data = locationController.get_current_room()!.room_data!;
-            for (int h = 0; h < data.hotspots.count(); h++)
+            RoomData roomData = locationController.get_current_room()!.room_data!;
+            for (int h = 0; h < roomData.hotspots.count(); h++)
             {
-                RoomButtonInfo hotspot = data.hotspots[h]!;
+                RoomButtonInfo hotspot = roomData.hotspots[h]!;
                 if (hotspot.virtualRoom != null && string.CompareOrdinal(virtual_room, hotspot.virtualRoom) != 0)
                 {
                     if (CRuntime.StrICmp(hotspot.virtualRoom, "Deck") != 0 && CRuntime.StrICmp(hotspot.virtualRoom, "Planetscape") != 0)
@@ -944,8 +924,8 @@ internal static partial class NavBar_cpp
                 }
             }
 
-            if (string.CompareOrdinal(data.nickname, "Cityscape") == 0 || string.CompareOrdinal(data.nickname, "Deck") == 0
-                || string.CompareOrdinal(data.nickname, "Planetscape") == 0)
+            if (string.CompareOrdinal(roomData.nickname, "Cityscape") == 0 || string.CompareOrdinal(roomData.nickname, "Deck") == 0
+                || string.CompareOrdinal(roomData.nickname, "Planetscape") == 0)
             {
                 if (virtual_room.Length == 0 || string.CompareOrdinal(virtual_room, "Deck") == 0
                     || string.CompareOrdinal(virtual_room, "Planetscape") == 0)
@@ -964,7 +944,7 @@ internal static partial class NavBar_cpp
                     WinControl? window = find_child(name);
                     if (window != null)
                     {
-                        window.handle_message(WIN_SET_MODEL, unknown_model, 0);
+                        window.handle_message(WIN_SET_MODEL, defaultButtonModel, 0);
                         window.handle_message(WIN_SET_TOOLTIP, 0, 0);
                         window.handle_message(WIN_HIDE, 1, 0);
                         window.handle_message(WIN_DISABLE, 1, 0);
@@ -1033,7 +1013,7 @@ internal static partial class NavBar_cpp
             }
             else
             {
-                button.handle_message(WIN_SET_MODEL, unknown_model, 0);
+                button.handle_message(WIN_SET_MODEL, defaultButtonModel, 0);
                 var model = new global::System.Runtime.CompilerServices.StrongBox<string>("");
                 button.handle_message(WIN_GET_MODEL_FILE, MsgArg.Of(model), 256);
                 keep_model(entry.name, model.Value);
@@ -1240,7 +1220,7 @@ internal static partial class NavBar_cpp
                         RoomObject? room = LocationController_GetRoom();
                         if (room != null)
                         {
-                            room.activate_buttons(-1, 3, (uint)entry.kind);
+                            room.activate_buttons(3, (uint)entry.kind);
                         }
                         break;
                     }
@@ -1321,7 +1301,7 @@ internal static partial class NavBar_cpp
                     desk_pending = true;
                     desk_room = locationController.room;
                 }
-                room!.activate_buttons(-1, 3, entry.location);
+                room!.activate_buttons(3, entry.location);
                 close_vendors();
                 return;
             }
@@ -1424,7 +1404,7 @@ internal static partial class NavBar_cpp
                 }
                 case HOTSPOT_START_DEALER:
                     SetBaseVisited(VISITED_COMMODITIES);
-                    NN_Inventory_OpenDealer(DEALER_COMMODITIES, null, 0, 0);
+                    NN_Inventory_OpenDealer(DEALER_COMMODITIES, 0);
                     return;
                 case HOTSPOT_START_SHIP_DEALER:
                     if (!entry.lowered)
@@ -1437,7 +1417,7 @@ internal static partial class NavBar_cpp
                     return;
                 case HOTSPOT_START_EQUIP_DEALER:
                     SetBaseVisited(VISITED_EQUIPMENT);
-                    NN_Inventory_OpenDealer(DEALER_EQUIPMENT, null, 0, 0);
+                    NN_Inventory_OpenDealer(DEALER_EQUIPMENT, 0);
                     return;
                 case HOTSPOT_MISSION_VENDOR:
                     if (!entry.lowered)
@@ -1470,7 +1450,7 @@ internal static partial class NavBar_cpp
                     {
                         KeyMap_SendEvent(USER_INVENTORY_CLOSE, false);
                     }
-                    room!.activate_buttons(-1, 3, entry.location);
+                    room!.activate_buttons(3, entry.location);
                     return;
             }
         }
@@ -1728,7 +1708,7 @@ internal static partial class NavBar_cpp
         {
             destroy_background();
             background = create_static("ScaledBackground", file, at, null, new Vector(0.0f, 0.0f, 0.0f), false, false,
-                false, true, false, false, true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+                false, true, false, false, 0);
             int instance = background!.@object.get_instance();
             Transform transform = Transform.Identity;
             transform.Translation = DALib.Engine.GetTransform(instance).Translation;

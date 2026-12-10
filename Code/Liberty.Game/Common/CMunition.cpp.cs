@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CMunition_cpp;
 
 public partial class CGuided
 {
@@ -81,7 +80,6 @@ public partial class CBeam
             if (!moved)
             {
                 moved = true;
-                startPosition = get_position();
             }
             lastPosition = get_position();
             transform.Translation += velocity * delta;
@@ -98,7 +96,7 @@ public partial class CBeam
         return 0.0f;
     }
 
-    public override void init_physics(in Vector velocity, in Vector arg1)
+    public override void init_physics(in Vector velocity, in Vector angular_velocity)
     {
         DALib.Engine.SetUserObject(index, this);
         collisionGroup = CRuntime._itoa((int)owner, 24);
@@ -111,6 +109,3 @@ public partial class CBeam
     }
 }
 
-internal static partial class CMunition_cpp
-{
-}

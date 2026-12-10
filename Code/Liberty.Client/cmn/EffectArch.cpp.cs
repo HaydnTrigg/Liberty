@@ -35,7 +35,7 @@ public partial class EffectArch
 
     public void Delete() => Destruct();
 
-    public bool read(INI_Reader ini)
+    public void read(INI_Reader ini)
     {
         if (ini.is_value("nickname"))
         {
@@ -46,7 +46,6 @@ public partial class EffectArch
             effect_type = EffectType_FromName(ini.get_value_string());
             if (effect_type == EFT_NUMTYPES)
             {
-                ini.log_link("");
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/cmn/EffectArch.cpp", 58, "unknown effect type");
             }
             else
@@ -66,41 +65,21 @@ public partial class EffectArch
         {
             CacheString name = new(ini.get_value_string());
             vis_effect = VisEffectArch_Find(name);
-            if (vis_effect != null)
-            {
-                vis_effect_name = vis_effect.nickname;
-            }
-            else
-            {
-                ini.log_link(CFormat.Sprintf("[Effect] %s couldn't find [VisEffect] %s.", nickname.get_string(), name.value));
-            }
         }
         else if (ini.is_value("vis_generic"))
         {
             CacheString name = new(ini.get_value_string());
             vis_generic = VisEffectArch_Find(name);
-            if (vis_generic == null)
-            {
-                ini.log_link(CFormat.Sprintf("[Effect] %s couldn't find [VisEffect] %s.", nickname.get_string(), name.value));
-            }
         }
         else if (ini.is_value("vis_beam"))
         {
             CacheString name = new(ini.get_value_string());
             vis_beam = VisBeamArch_Find(name);
-            if (vis_beam == null)
-            {
-                ini.log_link(CFormat.Sprintf("[Effect] %s couldn't find [VisBeam] %s.", nickname.get_string(), name.value));
-            }
         }
         else if (ini.is_value("snd_effect"))
         {
             ID_String name = new(ini.get_value_string());
             snd_effect = SoundArch_Find(name);
-            if (snd_effect == null)
-            {
-                ini.log_link(CFormat.Sprintf("[Effect] %s couldn't find [Sound] %s.", nickname.get_string(), name.get_string()));
-            }
         }
         else if (ini.is_value("lgt_effect"))
         {
@@ -124,11 +103,6 @@ public partial class EffectArch
             lgt_color.g = (byte)FloatToInt(ini.get_value_float(1));
             lgt_color.b = (byte)FloatToInt(ini.get_value_float(2));
         }
-        else
-        {
-            return false;
-        }
-        return true;
     }
 
     public void redefine(EffectArch other)
@@ -138,7 +112,6 @@ public partial class EffectArch
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s: 'vis_effect' changed to %s", "Lancer/cmn/EffectArch.cpp", 146, nickname.get_string(),
                 other.vis_effect != null ? other.vis_effect.alchemy.value : "NULL");
             vis_effect = other.vis_effect;
-            vis_effect_name = other.vis_effect_name;
         }
 
         if (other.snd_effect != snd_effect)
@@ -185,7 +158,7 @@ public partial class EffectArch
         }
     }
 
-    public int AddRef(bool arg0)
+    public void AddRef()
     {
         if (vis_effect != null)
         {
@@ -195,10 +168,10 @@ public partial class EffectArch
         {
             snd_effect.AddRef();
         }
-        return ++refs;
+        ++refs;
     }
 
-    public int Release()
+    public void Release()
     {
         if (vis_effect != null)
         {
@@ -208,17 +181,15 @@ public partial class EffectArch
         {
             snd_effect.Release();
         }
-        return --refs;
+        --refs;
     }
 }
 
 public static partial class Globals
 {
-    public static int EffectArch_Load(string? file, bool redefine)
+    public static void EffectArch_Load(string? file, bool redefine)
     {
-        int count = effects.size();
-
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (ini.open(file, false))
         {
             while (ini.read_header())
@@ -267,7 +238,6 @@ public static partial class Globals
             }
         }
 
-        return effects.size() - count;
     }
 
     public static void EffectArch_Shutdown()
@@ -299,7 +269,6 @@ public static partial class Globals
             census.text("nickname", arch.nickname.get_string());
             census.integer("effect_type", arch.effect_type);
             census.text("vis_effect", arch.vis_effect != null ? arch.vis_effect.nickname.value : null);
-            census.text("vis_effect_name", arch.vis_effect_name.value);
             census.text("vis_generic", arch.vis_generic != null ? arch.vis_generic.nickname.value : null);
             census.text("vis_beam", arch.vis_beam != null ? arch.vis_beam.nickname.value : null);
             census.hex("snd_effect", arch.snd_effect != null ? arch.snd_effect.nickname.id : 0);

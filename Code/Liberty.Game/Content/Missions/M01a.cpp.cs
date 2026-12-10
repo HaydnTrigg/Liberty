@@ -6,20 +6,14 @@ public partial class Mission01a
 {
     public Mission01a(uint id, Pub.Controller.CreateParms? parms) : base(id, parms)
     {
-        unknown2B4 = 1;
         story_state = 2;
-        unknown2C0 = 21800;
         save_strid = 32000;
         heartbeat = 1.0f / 30.0f;
         Pub.Controller.SetHeartbeatInterval(this.id, heartbeat);
         new_state_num = 3;
-        unknown43C = false;
-        unknown43D = false;
         docked = false;
-        unknown334 = -1;
-        unknown3B8 = -1;
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         OpenDataIni("Missions\\M01a\\m01a.ini", ini);
         base.read_ini(ini);
         ini.close();

@@ -8,20 +8,12 @@ public partial class CensusWriter
     {
         this.file = file;
         depth = 0;
-        lines = 0;
-        sectionLines = 0;
         path = "";
     }
 
     public void section(string? name)
     {
         CFile.fprintf(file, "[%s]\n", name);
-        sectionLines = 0;
-    }
-
-    public void push(string? format, params object?[] args)
-    {
-        push_v(format, args);
     }
 
     public void push_v(string? format, object?[] args)
@@ -67,8 +59,6 @@ public partial class CensusWriter
         CFile.vfprintf(file, format, args);
 
         CFile.fputc('\n', file);
-        lines++;
-        sectionLines++;
     }
 
     public void text(string? key, string? value)
@@ -571,7 +561,6 @@ internal static partial class Census_cpp
 
     internal static void WriteLauncher(CensusWriter census, Archetype.Launcher launcher)
     {
-        census.real("damage_per_fire", launcher.damagePerFire);
         census.real("power_usage", launcher.powerUsage);
         census.real("refire_delay", launcher.refireDelay);
         census.real("muzzle_velocity", launcher.muzzleVelocity);
@@ -591,7 +580,6 @@ internal static partial class Census_cpp
     internal static void WriteEquipment(CensusWriter census, Archetype.Equipment equip, StdSet<uint> motors)
     {
         census.real("volume", equip.volume);
-        census.flag("use_count", equip.useCount);
         census.integer("units_per_container", equip.unitsPerContainer);
         census.hex("tractored_explosion", equip.tractoredExplosion.get_id());
         census.flag("lootable", equip.lootable);
@@ -674,7 +662,6 @@ internal static partial class Census_cpp
                 {
                     Archetype.CloakingDevice cloak = (Archetype.CloakingDevice)equip;
                     WriteAttached(census, cloak);
-                    census.real("power_usage", cloak.powerUsage);
                     census.real("cloakin_time", cloak.cloakinTime);
                     census.real("cloakout_time", cloak.cloakoutTime);
                     census.hex("cloakin_fx", cloak.cloakinFx.get_id());
@@ -720,8 +707,6 @@ internal static partial class Census_cpp
                         string key = Text.Fit(CFormat.Sprintf("turret_limits[%d]", i), 31);
                         census.real(key, gun.turretLimits[i]);
                     }
-                    census.flag("limited_azimuth", gun.limitedAzimuth);
-                    census.flag("limited_elevation", gun.limitedElevation);
                     census.flag("auto_turret", gun.autoTurret);
                     WriteHpTypes(census, "hp_gun_type", gun.hpGunTypes);
                 }
@@ -997,7 +982,6 @@ internal static partial class Census_cpp
             census.real("bad_buy_price", good.badBuyPrice);
             census.real("good_sell_price", good.goodSellPrice);
             census.real("bad_sell_price", good.badSellPrice);
-            census.integer("jump_dist", good.jumpDist);
             census.flag("combinable", good.multiCount);
             census.text("shop_archetype", good.shopArchetype.value);
             census.text("item_icon", good.itemIcon.value);
@@ -1043,24 +1027,16 @@ internal static partial class Census_cpp
         }
         census.text("goodscart_script", room.goodscartScript);
         census.hex("goodscart", room.goodscartID);
-        census.flag("has_cutoff_shadow_z", room.hasCutoffShadowZ);
-        census.real("cutoff_shadow_z", room.cutoffShadowZ);
-        census.real("extra_shadow_height_offset", room.extraShadowHeightOffset);
         census.hex("music", room.music.get_id());
         census.hex("ambient_sound", room.ambientSound.get_id());
         census.flag("music_looped", room.musicLooped);
         census.flag("ambient_sound_looped", room.ambientSoundLooped);
         census.vector("ambient_color", room.ambientColor);
         census.flag("has_shadow_source", room.hasShadowSource);
-        census.flag("shadow_source_directional", room.shadowSourceDirectional);
-        census.vector("shadow_source_position", room.shadowSourcePosition);
-        census.vector("shadow_source_direction", room.shadowSourceDirection);
-        census.vector("shadow_source_color", room.shadowSourceColor);
         census.flag("has_glare_source", room.hasGlareSource);
         census.flag("glare_source_directional", room.glareSourceDirectional);
         census.vector("glare_source_position", room.glareSourcePosition);
         census.vector("glare_source_direction", room.glareSourceDirection);
-        census.vector("glare_source_color", room.glareSourceColor);
 
         {
             using CensusScope scope = new(census, "camera");
@@ -1149,7 +1125,6 @@ internal static partial class Census_cpp
                 census.csys("csys", placement.csys);
                 census.hex("occupancy", placement.occupancy);
                 census.integer("posture", placement.posture);
-                census.integer("type", placement.type);
                 census.text("start_script", placement.startScript);
             }
         }
@@ -1180,7 +1155,6 @@ internal static partial class Census_cpp
                 census.text("virtual_room", hotspot.virtualRoom);
                 census.text("set_virtual_room", hotspot.setVirtualRoom);
                 census.integer("behavior", hotspot.behavior);
-                census.hex("state_send", hotspot.stateSend);
                 census.hex("state_read", hotspot.stateRead);
                 for (int t = 0; t < 4; t++)
                 {
@@ -1512,16 +1486,6 @@ internal static partial class Census_cpp
         WriteStringList(census, "animation", costumes.animations);
         WriteStringList(census, "preload", costumes.preloads);
         {
-            using CensusScope scope = new(census, "petal_anims");
-            census.integer("count", costumes.petalAnims.size());
-            int index = 0;
-            foreach (StdList<string> anims in costumes.petalAnims)
-            {
-                string key = Text.Fit(CFormat.Sprintf("[%d]", index++), 15);
-                WriteStringList(census, key, anims);
-            }
-        }
-        {
             using CensusScope scope = new(census, "switch_table");
             census.integer("count", costumes.switchTables.size());
             int index = 0;
@@ -1529,7 +1493,6 @@ internal static partial class Census_cpp
             {
                 using CensusScope element = new(census, "[%d]", index++);
                 census.real("fov", table.fov);
-                census.real("sizex", table.sizex);
                 census.integer("entries", table.table.size());
                 for (int i = 0; i < table.table.size(); i++)
                 {
@@ -1552,7 +1515,6 @@ internal static partial class Census_cpp
                 census.text("mesh", part.mesh);
                 census.integer("gender", part.gender);
                 census.integer("switch_table", IndexIn(costumes.switchTables, part.switchTable));
-                census.integer("petal_anims", IndexIn(costumes.petalAnims, part.petalAnims));
             }
         }
         {
@@ -1594,7 +1556,7 @@ internal static partial class Census_cpp
 
     internal static class CensusNewChar_Collect
     {
-        public static bool faction(uint id, NewChar.Faction? arg1, object? context)
+        public static bool faction(uint id, NewChar.Faction? faction, object? context)
         {
             ((StdVector<uint>)context).push_back(id);
             return true;
@@ -1644,7 +1606,6 @@ internal static partial class Census_cpp
             census.flag("found", package != null);
             if (package != null)
             {
-                census.integer("strid_name", package.stridName);
                 census.integer("strid_desc", package.stridDesc);
                 census.text("ship", package.ship);
                 census.text("loadout", package.loadout);
@@ -1663,7 +1624,6 @@ internal static partial class Census_cpp
                 census.text("comm", pilot.commCostume);
                 WriteStringList(census, "comm_anim", pilot.commAnims);
                 census.text("voice", pilot.voice);
-                census.text("thumb", pilot.thumb);
             }
         }
         foreach (uint id in bases)
@@ -1749,13 +1709,6 @@ internal static partial class Census_cpp
         {
             using CensusScope scope = new(census, "weapon_type");
             census.integer("count", mods.size());
-        }
-
-        census.section("common.collision");
-        for (int bit = 0; bit < 32; bit++)
-        {
-            string key = Text.Fit(CFormat.Sprintf("damage 0x%08x", 1u << bit), 31);
-            census.real(key, Collision.GetImpactDamageFromType(1u << bit));
         }
 
         census.section("common.constants");

@@ -3,12 +3,6 @@ namespace Liberty.Game.Network;
 
 public partial class PacketCostume
 {
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
     public PacketCostume CopyFrom(in Costume other)
     {
         head = other.head;
@@ -36,15 +30,14 @@ public partial class CDAPCreateObjectPacket : CDAPacket
 {
     public uint id = 0;
     public uint archID = 0;
-    public uint unknown28 = 0;
+    public uint @base = 0;
     public int rep = 0;
     public PacketCostume costume = new();
     public uint voiceID = 0;
     public PacketVector pos;
     public PacketQuaternion dir = new();
     public int hitPoints = 0;
-    public uint unknown6C = 0;
+    public uint loadout = 0;
     public PacketEquipList equipment = new();
     public StdList<CollisionGroupDesc> groups = new();
-    public DamageList damage = new();
 }

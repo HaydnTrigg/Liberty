@@ -214,7 +214,7 @@ internal static partial class AiMisc_cpp
         return not_entirely_clipped && (t0 != save_t0 || t1 != save_t1);
     }
 
-    internal static bool find_intersection(in Vector origin, in Vector dir, Box3 box, ref int quantity, global::System.Span<Vector> points)
+    internal static void find_intersection(in Vector origin, in Vector dir, Box3 box, ref int quantity, global::System.Span<Vector> points)
     {
         Vector diff = origin - box.center;
         Vector box_origin = new Vector(Vector.Dot(diff, box.axis[0]), Vector.Dot(diff, box.axis[1]),
@@ -243,7 +243,6 @@ internal static partial class AiMisc_cpp
         {
             quantity = 0;
         }
-        return intersects;
     }
 
     internal static int test_intersection(Box3 box0, Box3 box1)

@@ -59,10 +59,6 @@ public partial class CRemoteClientProxy
 
             if (packet == null || packet.UnSerialize(global::System.MemoryExtensions.AsMemory(data, offset), (uint)left, ref read) != PACKET_OK)
             {
-                if (packet != null)
-                {
-                    packet.Release();
-                }
                 Disconnect();
                 return;
             }
@@ -73,7 +69,7 @@ public partial class CRemoteClientProxy
         }
     }
 
-    public override void OnConnect(int arg0)
+    public override void OnConnect()
     {
         if (id == 0)
         {
@@ -148,14 +144,14 @@ public partial class RemoteClientImpl
 
         if (NewPacket<CDAPConnectResponse>(factory, FLPACKET_SERVER_CONNECTRESPONSE) is CDAPConnectResponse packet)
         {
-            packet.unknown20 = client;
+            packet.value = client;
             SendPacket(client, packet);
         }
 
         g_pServer!.OnConnect(client);
     }
 
-    public int GetClientStats(global::Liberty.Network.ConnectionStats[] stats, ref int count)
+    public void GetClientStats(global::Liberty.Network.ConnectionStats[] stats, ref int count)
     {
         int n = 0;
 
@@ -173,7 +169,6 @@ public partial class RemoteClientImpl
         }
 
         count = n;
-        return n;
     }
 
     [global::System.ThreadStatic]
@@ -207,11 +202,6 @@ public partial class RemoteClientImpl
                 }
             }
         }
-
-        if (packet != null)
-        {
-            packet.Release();
-        }
     }
 
     public override bool Startup(uint max_players, uint port)
@@ -226,32 +216,17 @@ public partial class RemoteClientImpl
 
         factory = GetPacketFactory();
 
-        string? failure = null;
-
         if (!hosting)
         {
-            failure = "CStartup: could not host the session";
-        }
-        else if (RegisterCommonPackets(factory) != PACKET_OK)
-        {
-            failure = "CStartup: failed to register common packets";
-        }
-        else if (RegisterServerPackets(factory) != PACKET_OK)
-        {
-            failure = "CStartup: failed to register server packets";
-        }
-        else if (RegisterClientPackets(factory) != PACKET_OK)
-        {
-            failure = "CStartup: failed to register client packets";
-        }
-        else
-        {
-            return true;
+            ServerLog(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "%s", "CStartup: could not host the session");
+            ServerLog(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "CStartup: Could not initialize server sockets.");
+            return false;
         }
 
-        ServerLog(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "%s", failure);
-        ServerLog(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "CStartup: Could not initialize server sockets.");
-        return false;
+        RegisterCommonPackets(factory);
+        RegisterServerPackets(factory);
+        RegisterClientPackets(factory);
+        return true;
     }
 
     public override void Shutdown()
@@ -268,33 +243,19 @@ public partial class RemoteClientImpl
         server = null;
     }
 
-    public override int DispatchMsgs()
+    public override void DispatchMsgs()
     {
         server!.DispatchMsgs();
-        return 1;
     }
 
-    public override bool CDPClientProxy__Disconnect(uint client)
+    public override void CDPClientProxy__Disconnect(uint client)
     {
         numClients--;
 
         DisconnectClient(client);
-        g_pServer!.DisConnect(client, (EFLConnection)0);
+        g_pServer!.DisConnect(client);
         RemoveClient(client);
 
-        return true;
-    }
-
-    public override uint CDPClientProxy__GetSendQSize(uint client)
-    {
-        DPClientProxy? proxy = GetClient(client);
-        return proxy != null ? proxy.GetSendQSize() : 0;
-    }
-
-    public override uint CDPClientProxy__GetSendQBytes(uint client)
-    {
-        DPClientProxy? proxy = GetClient(client);
-        return proxy != null ? proxy.GetSendQBytes() : 0;
     }
 
     public override double CDPClientProxy__GetLinkSaturation(uint client)
@@ -334,14 +295,9 @@ public static partial class Globals
         return Client.numClients;
     }
 
-    public static int GetClientStats(global::Liberty.Network.ConnectionStats[] stats, ref int count)
+    public static void GetClientStats(global::Liberty.Network.ConnectionStats[] stats, ref int count)
     {
-        return Client.GetClientStats(stats, ref count);
-    }
-
-    public static void ForceClientLogout(uint client)
-    {
-        Client.DisconnectClient(client);
+        Client.GetClientStats(stats, ref count);
     }
 
     public static void SetRemoteClientSessionName(string? name)
@@ -387,7 +343,7 @@ internal static partial class RemoteClient_cpp
 {
     internal const int NETWORK_MAX_ENUM_RESPONSE = global::Liberty.Network.HostSession.MaxEnumResponse;
 
-    internal static int DefaultServerLog(uint arg0, string? format, params object?[] args)
+    internal static void DefaultServerLog(uint code, string? format, params object?[] args)
     {
         string text = Text.Fit(CFormat.Sprintf(format!, args), 512 - 1);
 
@@ -399,7 +355,6 @@ internal static partial class RemoteClient_cpp
         }
 
         global::System.Diagnostics.Debug.Write(text);
-        return 0;
     }
 
     internal static Fdump.Handler ServerLog = DefaultServerLog;

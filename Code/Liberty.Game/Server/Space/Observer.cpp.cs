@@ -28,7 +28,7 @@ public partial class Observer
         }
 
         StdList<RemoteObject?> known = new();
-        StdList<RemoteObject?> unknown = new();
+        StdList<RemoteObject?> uncreated = new();
         foreach (var remote in remotes)
         {
             if (remote.created)
@@ -38,7 +38,7 @@ public partial class Observer
             }
             else
             {
-                unknown.push_back(remote);
+                uncreated.push_back(remote);
             }
         }
 
@@ -48,7 +48,7 @@ public partial class Observer
             return;
         }
 
-        foreach (var remote in unknown)
+        foreach (var remote in uncreated)
         {
             GameObject? @object = remote.@object;
             if (!in_range(@object))
@@ -68,11 +68,9 @@ public partial class Observer
 
                 FLPACKET_CREATELOOT info = new FLPACKET_CREATELOOT();
                 info.ownerID = loot.owner;
-                info.unknown04 = 5;
+                info.kind = 5;
                 info.items = [item];
                 info.count = 1;
-                info.flagged = @object.has_flag(client);
-                info.temporary = loot.is_loot_temporary();
                 pClient.Send_FLPACKET_SERVER_CREATELOOT(client, info);
             }
             else if (CObjectCast<CShip>(@object) is CShip cship)
@@ -144,8 +142,8 @@ public partial class Observer
             if (!in_range(@object))
             {
                 FLPACKET_DESTROYOBJECT info = new FLPACKET_DESTROYOBJECT();
-                info.unknown00 = @object.get_id();
-                info.unknown04 = (uint)VANISH;
+                info.id = @object.get_id();
+                info.type = (uint)VANISH;
                 pClient.Send_FLPACKET_SERVER_DESTROYOBJECT(client, info);
                 remote.created = false;
                 continue;
@@ -299,7 +297,7 @@ public partial class Observer
                 EquipDescVector equipment = new EquipDescVector();
                 CShip? ship = CObjectCast<CShip>(@object.cobject());
                 ship.get_equip_desc_list(equipment);
-                pClient.Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(client, ship.get_id(), equipment, 1);
+                pClient.Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(client, ship.get_id(), equipment);
             }
             return;
         }
@@ -308,12 +306,12 @@ public partial class Observer
     public void destroy_object(GameObject? @object, uint type)
     {
         FLPACKET_DESTROYOBJECT info = new FLPACKET_DESTROYOBJECT();
-        info.unknown00 = @object.get_id();
-        info.unknown04 = type;
+        info.id = @object.get_id();
+        info.type = type;
 
         for (StdList<RemoteObject>.Iterator it = remotes.begin(); it != remotes.end(); ++it)
         {
-            if (it.Value.@object.get_id() == info.unknown00)
+            if (it.Value.@object.get_id() == info.id)
             {
                 if (it.Value.created)
                 {
@@ -401,7 +399,6 @@ public partial class Observer
                 return;
             }
 
-            info.flagged = @object.has_flag(client);
             add_object(@object);
         }
 
@@ -478,8 +475,8 @@ public partial class Observer
         if (created || leaving)
         {
             FLPACKET_SYSTEM_SWITCH_OUT info = new FLPACKET_SYSTEM_SWITCH_OUT();
-            info.unknown00 = @object;
-            info.unknown04 = gate;
+            info.ship = @object;
+            info.gate = gate;
             pClient.Send_FLPACKET_SERVER_SYSTEM_SWITCH_OUT(client, info);
         }
     }
@@ -498,9 +495,9 @@ public partial class Observer
         }
 
         FLPACKET_LAND info = new FLPACKET_LAND();
-        info.unknown00 = ship;
-        info.unknown04 = host;
-        info.unknown08 = target;
+        info.ship = ship;
+        info.dockObject = host;
+        info.@base = target;
 
         bool own = ship == Players[client].ship;
         if (created || own)
@@ -521,7 +518,7 @@ public partial class Observer
             CShip? cship = CObjectCast<CShip>(@object.cobject());
             if (cship != null)
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_6(client, ship, cship.groupID);
+                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(client, ship, cship.groupID);
             }
         }
     }

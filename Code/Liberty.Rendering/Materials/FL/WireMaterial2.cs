@@ -12,7 +12,7 @@ public sealed class WireMaterial2 : WireMaterialBase
 {
     public const float EdgeWidth = 0.005f;
 
-    private uint color16 = 0xFFFFFFFF;
+    private uint farSideColor = 0xFFFFFFFF;
 
     public override string TypeName => "WireMaterial2";
 
@@ -64,12 +64,12 @@ public sealed class WireMaterial2 : WireMaterialBase
                 Vector p1 = points[pointIndices[edge * 2 + 1]];
                 foreach (float shift in (ReadOnlySpan<float>)[-EdgeWidth, EdgeWidth])
                 {
-                    Write(memory, p0, color32, 0.0f);
-                    Write(memory, p1, color32, 0.0f);
-                    Write(memory, p1, color16, shift);
-                    Write(memory, p0, color32, 0.0f);
-                    Write(memory, p0, color16, shift);
-                    Write(memory, p1, color16, shift);
+                    Write(memory, p0, packedColor, 0.0f);
+                    Write(memory, p1, packedColor, 0.0f);
+                    Write(memory, p1, farSideColor, shift);
+                    Write(memory, p0, packedColor, 0.0f);
+                    Write(memory, p0, farSideColor, shift);
+                    Write(memory, p1, farSideColor, shift);
                 }
             }
             pipeline.ReleaseVertexBuffer(acquire.VertexBuffer);
@@ -90,7 +90,7 @@ public sealed class WireMaterial2 : WireMaterialBase
             uint r = ColorByte(value.Floats.X);
             uint g = ColorByte(value.Floats.Y);
             uint b = ColorByte(value.Floats.Z);
-            color16 = (((r & ~7u) << 8) | (g & ~7u)) << 5 | (b >> 3);
+            farSideColor = (((r & ~7u) << 8) | (g & ~7u)) << 5 | (b >> 3);
         }
         return result;
     }

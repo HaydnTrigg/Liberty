@@ -4,13 +4,12 @@ using static Liberty.Game.Content.RandomMission_cpp;
 
 public partial class RandomMission
 {
-    public RandomMission(uint id, Pub.Controller.CreateParms? parms) : base(id, parms)
+    public RandomMission(uint id, Pub.Controller.CreateParms? parms) : base(id)
     {
         StateMachineGroup.Construct(this, g_message_router);
         info = new RefPtr<RandomMissionInfo>((RandomMissionInfo?)parms);
         players_left = 0;
         elapsed = 0.0f;
-        unknown238 = 0;
         failure_reason = 0;
 
         RandomMissionInfo? description = (RandomMissionInfo?)parms;
@@ -19,7 +18,6 @@ public partial class RandomMission
         heartbeat = 1.0f;
         Pub.Controller.SetHeartbeatInterval(this.id, heartbeat);
         set_client(description!.player);
-        ++s_random_missions;
 
         foreach (MPlayer? player in player_list)
         {
@@ -32,7 +30,6 @@ public partial class RandomMission
 
     protected override void Destruct()
     {
-        --s_random_missions;
         info.Delete();
         StateMachineGroup.Destruct(this);
         base.Destruct();
@@ -97,11 +94,11 @@ public partial class RandomMission
         }
     }
 
-    public virtual bool update_players_left_objective(MissionPlayer? player, ref bool changed)
+    public virtual void update_players_left_objective(MissionPlayer? player, ref bool changed)
     {
         if (player_names.size() == 1)
         {
-            return changed;
+            return;
         }
 
         StdList<MissionObjective?>.Iterator it;
@@ -113,7 +110,7 @@ public partial class RandomMission
                 if (players_left > 0 && objective.number != (uint)(players_left - 1))
                 {
                     objective.number = (uint)(players_left - 1);
-                    objective.objective.unknown00 |= STATE_CHANGED;
+                    objective.objective.state |= STATE_CHANGED;
                     objective.update_text();
                     changed = true;
                 }
@@ -124,18 +121,16 @@ public partial class RandomMission
         if (it == player.objectives.end())
         {
             NumberObjective objective = (NumberObjective)player.objectives.create(8, this)!;
-            objective.objective.unknown00 = STATE_PLAYERS_LEFT;
+            objective.objective.state = STATE_PLAYERS_LEFT;
             objective.hidden = false;
             objective.ids = IDS_PLAYERS_LEFT;
             objective.number = (uint)(players_left - 1);
             objective.update_text();
             changed = true;
         }
-
-        return changed;
     }
 
-    public virtual bool update_position_objective(MissionPlayer? player, ref bool changed)
+    public virtual void update_position_objective(MissionPlayer? player, ref bool changed)
     {
         changed = false;
 
@@ -148,13 +143,13 @@ public partial class RandomMission
                 MPlayer? record = FindPlayer(player.id);
                 if (record == null)
                 {
-                    return false;
+                    return;
                 }
 
                 Vector position = record.get_position();
                 if (!IsKnownPosition(position))
                 {
-                    return false;
+                    return;
                 }
 
                 MissionObjective? objective = null;
@@ -163,7 +158,7 @@ public partial class RandomMission
                 NavMarkerObjective marker = (NavMarkerObjective)objective!;
                 marker.hidden = false;
                 marker.ids = IDS_GO_TO_POSITION;
-                marker.objective.unknown00 = STATE_GO_TO_POSITION;
+                marker.objective.state = STATE_GO_TO_POSITION;
                 marker.marker.system = record.get_system_id();
                 marker.marker.idsName = 0;
                 marker.marker.pos = position;
@@ -176,36 +171,34 @@ public partial class RandomMission
             player.objectives.delete_front();
             changed = true;
         }
-
-        return changed;
     }
 
-    public virtual bool update_route_objectives(MissionPlayer? player, ref bool changed)
+    public virtual void update_route_objectives(MissionPlayer? player, ref bool changed)
     {
         uint target = (uint)get_mission_system();
         if (target == 0)
         {
             changed = false;
-            return false;
+            return;
         }
 
         MPlayer? record = FindPlayer(player!.id);
         if (record == null)
         {
-            return false;
+            return;
         }
 
         Vector position = record.get_position();
         if (!IsKnownPosition(position))
         {
-            return false;
+            return;
         }
 
         SystemInfo? system = record.get_system();
         if (system == null || system.get_id() == target)
         {
             changed = false;
-            return false;
+            return;
         }
 
         ObjectiveListEx objectives = player.objectives;
@@ -236,27 +229,15 @@ public partial class RandomMission
             GetJumpPosition(system.get_id(), jump, ref destination);
 
             StdList<GuideWaypoint> route = new(() => new GuideWaypoint());
-            PlanWaypoints(system, position, destination, route, MAX_ROUTE_LEGS, 0.0f, true);
+            PlanWaypoints(system, position, destination, route, 0.0f);
             changed = set_route_objectives(system, route, objectives, RandomIndex(IDS_ROUTE_FIRST_COUNT) + IDS_ROUTE_FIRST,
                 IDS_ROUTE_LANE, IDS_ROUTE_POINT, jump, STATE_ROUTE_FIRST, STATE_ROUTE_LANE, STATE_ROUTE_POINT, null);
         }
-
-        return changed;
     }
 
     public virtual int dec_players_left()
     {
         return --players_left;
-    }
-
-    public virtual int inc_players_left()
-    {
-        return ++players_left;
-    }
-
-    public virtual int get_players_left()
-    {
-        return players_left;
     }
 
     public void add_player(uint client)
@@ -387,7 +368,7 @@ public partial class RandomMission
                 break;
 
             case (int)CONTROLLER_MSG_ABORT_MISSION:
-                group_left(((ControllerArgPair)data!).arg1);
+                group_left((uint)data!);
                 break;
 
             case (int)CONTROLLER_MSG_OBJECT_DESTROYED:
@@ -495,14 +476,6 @@ public partial class RandomMission
         foreach (MPlayer? player in player_list)
         {
             player!.set_flags(0);
-            if (result == RESULT_ABORTED)
-            {
-                player.add_rm_aborted(mission_type);
-            }
-            else
-            {
-                player.add_rm_failed(mission_type);
-            }
             if (player.ship != null)
             {
                 Pub.Audio.SetMusic(player.client, music);
@@ -518,7 +491,7 @@ public partial class RandomMission
         MPlayer? owner = FindPlayer(owner_client);
         if (owner != null && owner.get_mission() == id)
         {
-            owner.end_mission(id, MISSION_FAILED, true);
+            owner.end_mission(MISSION_FAILED, true);
         }
     }
 
@@ -547,16 +520,14 @@ public partial class RandomMission
         switch (reason)
         {
             case RESULT_ABORTED:
-                player.add_rm_aborted(mission_type);
-                player.end_mission(id, MISSION_ABORTED, false);
+                player.end_mission(MISSION_ABORTED, false);
                 break;
 
             case RESULT_LEFT_GAME:
                 break;
 
             default:
-                player.add_rm_failed(mission_type);
-                player.end_mission(id, MISSION_FAILED, false);
+                player.end_mission(MISSION_FAILED, false);
                 break;
         }
     }
@@ -603,11 +574,6 @@ public partial class RandomMission
         get_player(player.get_client())!.send_temporary_objective();
         Pub.Player.DisplayMissionMessage(player.get_client(), new FmtStr(), MISSION_MESSAGE_START, false);
         Pub.Player.DisplayMissionMessage(player.get_client(), mission_offer, MISSION_MESSAGE_HISTORY, false);
-    }
-
-    public override void end_mission()
-    {
-        base.end_mission();
     }
 
     public virtual void change_player_rep_once(uint client, uint faction, float amount, bool always, bool empathy)
@@ -663,7 +629,7 @@ public partial class RandomMission
 
 internal static partial class RandomMission_cpp
 {
-    internal const float MUSIC_FADE = 0.25f;
+    internal const float MUSIC_CROSSFADE = 0.25f;
     internal const uint MAX_COUNTED_PLAYERS = 8;
     internal const int RESULT_ABORTED = 1;
     internal const int RESULT_SHIP_DESTROYED_SP = 2;
@@ -681,7 +647,6 @@ internal static partial class RandomMission_cpp
     internal const int STATE_ROUTE_FIRST = 90;
     internal const int STATE_ROUTE_LANE = 9;
     internal const int STATE_ROUTE_POINT = 26;
-    internal const int MAX_ROUTE_LEGS = 25;
     internal const float WAYPOINT_REACHED_SQUARED = 1000000.0f;
 
     internal static bool IsKnownPosition(in Vector position)
@@ -700,10 +665,8 @@ internal static partial class RandomMission_cpp
     {
         Pub.Audio.Tryptich tryptich = new();
         tryptich.overrideMusic = Pub.GetNicknameId(music);
-        tryptich.crossFadeDuration = MUSIC_FADE;
+        tryptich.crossFadeDuration = MUSIC_CROSSFADE;
         tryptich.playOnce = true;
         return tryptich;
     }
-
-    internal static int s_random_missions = 0;
 }

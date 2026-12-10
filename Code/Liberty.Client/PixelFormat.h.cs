@@ -6,21 +6,9 @@ public partial class PixelFormatDesc
     public uint pf;
     public uint bits;
     public uint rwidth;
-    public uint rmask;
-    public uint rl;
-    public uint rr;
     public uint gwidth;
-    public uint gmask;
-    public uint gl;
-    public uint gr;
     public uint bwidth;
-    public uint bmask;
-    public uint bl;
-    public uint br;
     public uint awidth;
-    public uint amask;
-    public uint al;
-    public uint ar;
     public bool has_alpha;
 }
 

@@ -12,9 +12,9 @@ public partial class CMissionObjectives : FLPACKET_SETMISSIONOBJECTIVES
 {
     public CMissionObjectives()
     {
-        unknown00 = 0;
+        missionId = 0;
         objectiveCount = 0;
-        unknown3C = 0;
+        missionType = 0;
         objectives = null;
     }
 }
@@ -38,6 +38,5 @@ public partial class CPlayerGroup
     protected uint id;
     protected StdSet<uint> members = new();
     protected StdSet<uint> invites = new();
-    protected static StdMap<uint, CPlayerGroup?> s_GroupIDToGroupPtrMap = new();
     protected static uint s_uiGroupID;
 }

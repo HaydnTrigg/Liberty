@@ -1,14 +1,13 @@
 // FixedFunction.hlsl
 //
 // Direct3D 9's fixed function pipeline for Direct3D 11, driven by constants
-// (FixedFunctionConstants.cs has their C# twins): vertex blending with up to
-// 64 matrices, lighting with up to 8 lights in view space, texture coordinate
-// generation and transforms, eight texture stages, specular, alpha test and
-// fog. The numbers in the constants are Direct3D 8's.
+// (FixedFunctionConstants.cs has their C# twins): lighting with up to 8 lights in
+// view space, texture coordinate generation and transforms, eight texture
+// stages, specular, alpha test and fog. The numbers in the constants are
+// Direct3D 8's.
 
 #define STAGES 8
 #define LIGHTS 8
-#define BONES 64
 
 // D3DFVF
 #define FVF_POSITION 0xE
@@ -33,7 +32,7 @@
 #define TCI_CAMERASPACEPOSITION 2
 #define TCI_CAMERASPACEREFLECTIONVECTOR 3
 
-struct Bone
+struct WorldTransform
 {
 	row_major float4x4 worldView;
 	row_major float4x4 normal;		// the inverse transpose of worldView's 3 x 3
@@ -42,7 +41,7 @@ struct Bone
 cbuffer Transforms : register(b0)
 {
 	row_major float4x4 projection;
-	Bone bones[BONES];
+	WorldTransform world;
 };
 
 struct LightData
@@ -91,10 +90,11 @@ cbuffer Stages : register(b2)
 
 cbuffer Draw : register(b3)
 {
-	uint4 vertexFlags;		// FVF, blend matrices (0: none), indexed blending, fog from w (a perspective projection)
 	uint4 textureSizes[2];	// the floats of texture coordinate sets 0 - 3, 4 - 7
 	float4 screen;			// the viewport: x, y, width, height
 	float4 depthRange;		// the viewport: minimum z, maximum z
+	uint vertexFormat;		// FVF
+	uint fogFromW;			// a perspective projection
 };
 
 Texture2D textures2D[STAGES] : register(t0);
@@ -104,8 +104,6 @@ SamplerState samplers[STAGES] : register(s0);
 struct VertexInput
 {
 	float4 position : POSITION;
-	float4 blendWeights : BLENDWEIGHT;
-	uint4 blendIndices : BLENDINDICES;
 	float3 normal : NORMAL;
 	float4 diffuse : COLOR0;
 	float4 specular : COLOR1;
@@ -183,7 +181,7 @@ float FogFactor(uint mode, float depth)
 PixelInput VertexMain(VertexInput input)
 {
 	PixelInput output = (PixelInput)0;
-	uint fvf = vertexFlags.x;
+	uint fvf = vertexFormat;
 	float4 diffuse = (fvf & FVF_DIFFUSE) != 0 ? input.diffuse.bgra : float4(1, 1, 1, 1);
 	float4 specular = (fvf & FVF_SPECULAR) != 0 ? input.specular.bgra : float4(0, 0, 0, 0);
 	float3 position = 0;
@@ -201,7 +199,7 @@ PixelInput VertexMain(VertexInput input)
 		output.diffuse = diffuse;
 		output.specular = specular;
 		output.fog = fogModes.x != 0 && fogModes.y == 0 ? specular.a : 1;
-		output.fogDepth = vertexFlags.w != 0 ? w : z;
+		output.fogDepth = fogFromW != 0 ? w : z;
 		[unroll]
 		for (uint passed = 0; passed < STAGES; passed++)
 		{
@@ -210,31 +208,8 @@ PixelInput VertexMain(VertexInput input)
 		return output;
 	}
 
-	// Vertex blending: the weights the vertex has, the last one 1 - the others.
-	float4 objectPosition = float4(input.position.xyz, 1);
-	uint matrices = vertexFlags.y;
-	if (matrices <= 1)
-	{
-		uint bone = matrices == 1 && vertexFlags.z != 0 ? min(input.blendIndices.x, BONES - 1) : 0;
-		position = mul(objectPosition, bones[bone].worldView).xyz;
-		normal = mul(input.normal, (float3x3)bones[bone].normal);
-	}
-	else
-	{
-		float remaining = 1;
-		[unroll]
-		for (uint blend = 0; blend < 4; blend++)
-		{
-			if (blend < matrices)
-			{
-				float weight = blend + 1 < matrices ? input.blendWeights[blend] : remaining;
-				remaining -= weight;
-				uint bone = vertexFlags.z != 0 ? min(input.blendIndices[blend], BONES - 1) : blend;
-				position += weight * mul(objectPosition, bones[bone].worldView).xyz;
-				normal += weight * mul(input.normal, (float3x3)bones[bone].normal);
-			}
-		}
-	}
+	position = mul(float4(input.position.xyz, 1), world.worldView).xyz;
+	normal = mul(input.normal, (float3x3)world.normal);
 	if ((lightingFlags & 8) != 0 && dot(normal, normal) > 0)
 	{
 		normal = normalize(normal);
@@ -319,7 +294,7 @@ PixelInput VertexMain(VertexInput input)
 	{
 		output.fog = FogFactor(fogModes.z, fogModes.w != 0 ? length(position) : abs(position.z));
 	}
-	output.fogDepth = vertexFlags.w != 0 ? clip.w : clip.z / clip.w;
+	output.fogDepth = fogFromW != 0 ? clip.w : clip.z / clip.w;
 
 	// Texture coordinates: a set of the vertex or one made in view space, then the transform.
 	float3 reflected = reflect((lightingFlags & 4) != 0 ? normalize(position) : float3(0, 0, 1), normal);

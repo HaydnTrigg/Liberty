@@ -83,17 +83,17 @@ public sealed class ChannelArchetype
         return result;
     }
 
-    internal GenResult Load(FileSystem? files)
+    internal void Load(FileSystem? files)
     {
         if (files == null)
         {
-            return GenResult.InvalidParameters;
+            return;
         }
 
         nint handle = files.OpenChild(SceneFiles.Describe("Header", implementation: "DOS"));
         if (handle == FileSystem.InvalidHandle)
         {
-            return GenResult.FileError;
+            return;
         }
 
         Span<byte> header = stackalloc byte[HeaderSize];
@@ -103,7 +103,7 @@ public sealed class ChannelArchetype
 
         if (!read || count != HeaderSize)
         {
-            return GenResult.FileError;
+            return;
         }
 
         frames = BinaryPrimitives.ReadUInt32LittleEndian(header);
@@ -120,7 +120,7 @@ public sealed class ChannelArchetype
         handle = files.OpenChild(SceneFiles.Describe("Frames", implementation: "DOS"));
         if (handle == FileSystem.InvalidHandle)
         {
-            return GenResult.FileError;
+            return;
         }
 
         uint size = files.GetSize(handle, out _);
@@ -128,7 +128,7 @@ public sealed class ChannelArchetype
         if (type != Event && size != (ulong)frameSize * frames)
         {
             files.CloseHandle(handle);
-            return GenResult.Generic;
+            return;
         }
 
         data = [];
@@ -145,14 +145,14 @@ public sealed class ChannelArchetype
 
         if (!read || count != size)
         {
-            return GenResult.FileError;
+            return;
         }
 
         if (IsPacked)
         {
             if (!Unpack(raw))
             {
-                return GenResult.Generic;
+                return;
             }
         }
 
@@ -164,8 +164,6 @@ public sealed class ChannelArchetype
         {
             duration = (frames - 1) * captureRate;
         }
-
-        return GenResult.Ok;
     }
 
     private bool IsPacked => (type & Packed) != 0;
@@ -564,8 +562,6 @@ public sealed class ChannelArchetype
     }
 
     internal uint ReadEventType(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
-
-    internal ReadOnlySpan<byte> EventData(int offset) => data.AsSpan(offset);
 
     private int GetEventDataOffset(uint frame)
     {

@@ -105,7 +105,7 @@ public unsafe partial class IVP_Mindist_Recursive
 		}
 	}
 
-	public void exact_phantom_mindist_went_invalid(IVP_Mindist_Manager mm)
+	public void exact_phantom_mindist_went_invalid()
 	{
 		IVP_Synapse_Real syn0 = this.get_synapse(0);
 		IVP_Synapse_Real syn1 = this.get_synapse(1);
@@ -230,7 +230,6 @@ public unsafe partial class IVP_Mindist_Recursive
 		IVP_Real_Object obj0 = get_synapse(0).get_object();
 		IVP_Real_Object obj1 = get_synapse(1).get_object();
 
-		IVP_Environment env = obj0.get_environment();
 
 		if (this.get_spawned_mindist_count() > ivp_mindist_settings.max_spawned_mindist_count)
 			return;
@@ -242,7 +241,6 @@ public unsafe partial class IVP_Mindist_Recursive
 		sl[1 - (int)recursive_status] = get_synapse(1 - (int)recursive_status).get_edge()->get_triangle()->get_compact_ledge();
 		rl[(int)recursive_status] = get_synapse((int)recursive_status).get_edge()->get_triangle()->get_compact_ledge();
 
-		IVP_Mindist_Manager mm = env.get_mindist_manager();
 
 		int l = mindists.len();
 		IVP_Mindist_Manager.create_exact_mindists(obj0, obj1, dist_intra, mindists, sl[0], sl[1], rl[0], rl[1], this);
@@ -284,7 +282,6 @@ public unsafe partial class IVP_Mindist_Recursive
 		IVP_Environment env = obj0.get_environment();
 		env.get_range_manager().get_coll_range_intra_objects(obj0, obj1, ref dist0, ref dist1);
 
-		env.get_statistic_manager().range_intra_exceeded++;
 
 		this.recheck_recursive_childs(dist0 + dist1);
 

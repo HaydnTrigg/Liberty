@@ -97,12 +97,11 @@ public interface IBroadcastRecord
 
 public partial class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
 {
-    public T add(T record, uint client, StdVector<uint> clients)
+    public void add(T record, uint client, StdVector<uint> clients)
     {
         record.client = client;
         T added = records.emplace_back(record);
         send(added, clients);
-        return added;
     }
 
     public T? find(uint id)
@@ -160,19 +159,6 @@ public partial class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
             }
         }
         T.send_complete(to, place);
-    }
-
-    public int count(uint to)
-    {
-        int n = 0;
-        foreach (T record in records)
-        {
-            if (record.is_for(to))
-            {
-                n++;
-            }
-        }
-        return n;
     }
 
     public StdVector<T> get_records()

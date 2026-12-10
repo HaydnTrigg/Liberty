@@ -14,7 +14,6 @@ public abstract partial class CSimple : CObject, Watchable
             position = new Vector(0.0f, 0.0f, 0.0f);
             velocity = new Vector(0.0f, 0.0f, 0.0f);
             angularVelocity = new Vector(0.0f, 0.0f, 0.0f);
-            flaggedFor = 0;
             orientation = Matrix3.Identity;
         }
 
@@ -26,7 +25,6 @@ public abstract partial class CSimple : CObject, Watchable
         public Matrix3 orientation;
         public Vector velocity;
         public Vector angularVelocity;
-        public uint flaggedFor;
     }
 
     public ref readonly uint get_id()

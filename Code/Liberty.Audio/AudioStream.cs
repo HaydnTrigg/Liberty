@@ -137,7 +137,6 @@ internal sealed class AudioStream : IDisposable
             case State.Playing:
                 if (voice.BuffersQueued == 0)
                 {
-                    AudioStats.StreamUnderrun();
                     Platform.Log.Once(Platform.LogSeverity.Warning, $"StreamingSound underrun {Name}", $"StreamingSound: '{Name}' ran out of queued audio");
                 }
                 Pump();
@@ -208,7 +207,7 @@ internal sealed class AudioStream : IDisposable
             int filled = Fill(buffer, out bool ended);
             if (filled > 0)
             {
-                if (!voice.Submit(buffer, 0, filled, endOfStream: ended))
+                if (!voice.Submit(buffer, filled, endOfStream: ended))
                 {
                     break;
                 }
@@ -256,5 +255,5 @@ internal sealed class AudioStream : IDisposable
 
     private void ApplyVolume() => voice.SetVolume(Volume);
 
-    private void ApplyPan() => voice.SetPan(Pan, 0.0f);
+    private void ApplyPan() => voice.SetPan(Pan);
 }

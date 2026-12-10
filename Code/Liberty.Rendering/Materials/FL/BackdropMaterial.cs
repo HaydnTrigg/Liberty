@@ -6,7 +6,7 @@ public sealed class BackdropMaterial(bool backdrop) : MaterialBase
 {
     public override string TypeName => backdrop ? "BackdropMaterial" : "StarsphereMaterial";
 
-    public override uint Flags => MaterialFlags.Unknown08;
+    public override uint Flags => MaterialFlags.OpacityPass;
 
     public override bool Apply(MaterialContext? context)
     {

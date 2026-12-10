@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using Liberty.Audio.Interop;
-using Liberty.Platform;
 using Liberty.Platform.Interop;
 
 namespace Liberty.Audio;
@@ -30,17 +29,6 @@ internal sealed unsafe class AudioEngine
     internal XAudio2Voice* ReverbReturn => reverb;
 
     internal ReadOnlySpan<byte> X3DInstance => x3dInstance;
-
-    public static bool IsRunning
-    {
-        get
-        {
-            lock (Sync)
-            {
-                return shared != null;
-            }
-        }
-    }
 
     public static AudioEngine? Acquire()
     {

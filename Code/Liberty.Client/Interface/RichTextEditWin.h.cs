@@ -53,20 +53,14 @@ public partial class RichTextEditWin : RichTextWin, Event.Handler
     }
 
     public int cursor;
-    public int selectionStart;
-    public int selectionEnd;
-    public int unknown4A8;
     public bool cursorOn;
     public float blinkTime;
-    public float blinkPeriod;
     public RGBA cursorColor = new();
-    public float cursorScale;
     public bool passCancel;
     public StdVector<RichTextEditChar> chars = new(() => new RichTextEditChar());
     public TextRenderAttributes attributes = new();
     public RenderDisplayList prefix = new();
     public RenderDisplayList text = new();
-    public int styleKeys;
     public bool useStyle;
     public RenderDisplayList style = new();
     public bool password;

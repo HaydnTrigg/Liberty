@@ -305,7 +305,7 @@ public sealed unsafe class PhysicsBody
 		ToIvp(ref point, position);
 		IVP_U_Quat rotation = default;
 		ToIvp(ref rotation, orientation);
-		IVP_Object_Attach.reposition_object_Ros(null, @object, in rotation, in point, IVP_FALSE);
+		IVP_Object_Attach.reposition_object_Ros(null, @object, in rotation, in point);
 	}
 
 	public PhysicsBodyState DebugState()

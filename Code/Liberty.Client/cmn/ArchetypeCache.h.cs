@@ -8,13 +8,6 @@ public partial class ArchetypeCache
         reset();
     }
 
-    protected virtual void Destruct()
-    {
-        release();
-    }
-
-    public void Delete() => Destruct();
-
     public void reset()
     {
         for (int i = 0; i < 256; i++)

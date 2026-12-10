@@ -88,6 +88,7 @@ public partial class Cnd_RumorHeard
     public override void read(INI_Reader ini)
     {
         string place = fixture;
+        uint @base = 0;
 
         ReadCharacterPlace(ini, ref place, ref @base, ref location);
         fixture = place;
@@ -118,7 +119,7 @@ public partial class Cnd_RTCDone
 
         foreach (MissionRtc running in mission.rtcs)
         {
-            if (running.info != null && ((ControllerArgPair)data).arg2 == running.info.rtc &&
+            if (running.info != null && (uint)data == running.info.rtc &&
                 CRuntime.StrICmp(running.file, rtc) == 0)
             {
                 return true;
@@ -176,7 +177,7 @@ public partial class Cnd_PopUpDialog
 
     public override bool test(int @event, object? data)
     {
-        return data != null && (((ControllerArgPair)data).arg2 & (uint)button) != 0;
+        return data != null && (((PopUpDialogMessage)data).button & (uint)button) != 0;
     }
 }
 
@@ -338,16 +339,16 @@ public partial class Cnd_WatchVibe
     {
         compare = 0;
         @object = "";
-        other = "";
+        other_object = "";
         object_id = 0;
-        other_id = 0;
+        other_object_id = 0;
         value = 0.0f;
     }
 
     public override void read(INI_Reader ini)
     {
         @object = ini.get_value_string(0);
-        other = ini.get_value_string(1);
+        other_object = ini.get_value_string(1);
 
         if (IsNumber(ini.get_value_string(2)))
         {
@@ -378,7 +379,7 @@ public partial class Cnd_WatchVibe
     public override void activate()
     {
         object_id = mission.find_object_id(@object);
-        other_id = mission.find_object_id(other);
+        other_object_id = mission.find_object_id(other_object);
     }
 
     public override bool test(int @event, object? data)
@@ -387,12 +388,12 @@ public partial class Cnd_WatchVibe
         {
             object_id = mission.find_object_id(@object);
         }
-        if (IsNullID(other_id))
+        if (IsNullID(other_object_id))
         {
-            other_id = mission.find_object_id(other);
+            other_object_id = mission.find_object_id(other_object);
         }
 
-        if (IsNullID(object_id) || IsNullID(other_id))
+        if (IsNullID(object_id) || IsNullID(other_object_id))
         {
             return false;
         }
@@ -402,7 +403,7 @@ public partial class Cnd_WatchVibe
         float attitude = 0.0f;
 
         Pub.SpaceObj.GetRep(object_id, ref rep);
-        Pub.SpaceObj.GetRep(other_id, ref other_rep);
+        Pub.SpaceObj.GetRep(other_object_id, ref other_rep);
         Pub.Reputation.GetAttitude(rep, other_rep, ref attitude);
 
         switch (compare)

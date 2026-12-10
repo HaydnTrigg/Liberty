@@ -45,10 +45,6 @@ public partial class IVP_Simulation_Unit
 
 public partial class IVP_Sim_Units_Manager
 {
-	public IVP_Environment l_environment;
-	public IVP_Time nb;
-	public IVP_Time bt;
-
 	public IVP_Simulation_Unit[] sim_units_slots = new IVP_Simulation_Unit[IVP_SIM_SLOTS_NUM];
 	public IVP_Simulation_Unit still_slot;
 }

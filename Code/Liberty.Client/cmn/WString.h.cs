@@ -30,16 +30,14 @@ public partial class WString : IClone<WString>
 
     public void Delete() => Destruct();
 
-    public WString CopyFrom(WString other)
+    public void CopyFrom(WString other)
     {
         assign(other.str);
-        return this;
     }
 
-    public WString CopyFrom(string? s)
+    public void CopyFrom(string? s)
     {
         assign(s);
-        return this;
     }
 
     public void destroy()
@@ -72,11 +70,6 @@ public partial class WString : IClone<WString>
         return str == null || str.Length == 0;
     }
 
-    public uint get_size()
-    {
-        return size;
-    }
-
     public new string? ToString()
     {
         return str;
@@ -98,10 +91,9 @@ public partial class WString : IClone<WString>
         }
     }
 
-    public WString AddAssign(string? s)
+    public void AddAssign(string? s)
     {
         append(s);
-        return this;
     }
 
     public bool NotEqual(string? s)

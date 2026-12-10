@@ -45,11 +45,6 @@ public partial class CAttachedEquip
         return (Archetype.AttachedEquipment?)archetype;
     }
 
-    public virtual int GetToughness()
-    {
-        return AttachedEquipArch()!.toughness;
-    }
-
     public override bool Update(float delta, uint flags)
     {
         if (IsDestroyed() && debris_object != null)
@@ -172,11 +167,11 @@ public partial class CAttachedEquip
         return true;
     }
 
-    public virtual bool GetRadius(ref float radius)
+    public virtual void GetRadius(ref float radius)
     {
         if (!IsConnected())
         {
-            return false;
+            return;
         }
         if (!sphere_cached)
         {
@@ -184,7 +179,6 @@ public partial class CAttachedEquip
             ComputeBoundingSphere(ref sphere_radius, ref sphere_centre);
         }
         radius = sphere_radius;
-        return true;
     }
 
     public virtual bool IsInstOnEquip(int instance)
@@ -504,15 +498,6 @@ public partial class CECloakingDevice
     public Archetype.CloakingDevice? CloakArch()
     {
         return (Archetype.CloakingDevice?)archetype;
-    }
-
-    public new static CECloakingDevice? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == CLOAKING_DEVICE_TYPE)
-        {
-            return (CECloakingDevice)equip;
-        }
-        return null;
     }
 
     public float cloak_percent()

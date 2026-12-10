@@ -42,15 +42,13 @@ public sealed class SoundArchetype
 
     public bool HasLoopRegion { get; private init; }
 
-    public bool IsSoftware { get; private init; }
-
     public uint LoopStart { get; private init; }
     public uint LoopEnd { get; private init; }
 
     public float BaseAttenuation { get; set => field = Math.Clamp(value, -100.0f, 0.0f); }
 
     internal static SoundArchetype? Create(Decoding.DecodedSound sound, uint loopStart, uint loopEnd, ArchetypeOptions options,
-        bool threeDByDefault, bool forceFrequencyControlToSoftware)
+        bool threeDByDefault)
     {
         int channels = sound.Channels;
         int bits = sound.BitsPerSample;
@@ -76,10 +74,6 @@ public sealed class SoundArchetype
         {
             is3D = false;
         }
-        if ((options & ArchetypeOptions.FrequencyControl) != 0 && forceFrequencyControlToSoftware)
-        {
-            options |= ArchetypeOptions.Software;
-        }
 
         byte[] samples = GC.AllocateUninitializedArray<byte>(sampleCount * frameBytes, pinned: true);
         sound.Samples.AsSpan(0, samples.Length).CopyTo(samples);
@@ -89,7 +83,6 @@ public sealed class SoundArchetype
             IsPan = !is3D,
             MutesAtMaxDistance = (options & ArchetypeOptions.MuteAtMaxDistance) != 0 && is3D,
             HasLoopRegion = (options & ArchetypeOptions.LoopRegion) != 0 && (loopStart != 0 || loopEnd < sampleCount),
-            IsSoftware = (options & ArchetypeOptions.Software) != 0,
             LoopStart = loopStart,
             LoopEnd = loopEnd,
         };

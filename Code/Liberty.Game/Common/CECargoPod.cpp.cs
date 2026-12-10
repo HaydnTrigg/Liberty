@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CECargoPod_cpp;
 
 public partial class CECargoPod
 {
@@ -57,6 +56,3 @@ public partial class CECargoPod
     }
 }
 
-internal static partial class CECargoPod_cpp
-{
-}

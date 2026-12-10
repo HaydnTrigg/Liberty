@@ -3,7 +3,7 @@ namespace Liberty.Game.Server;
 
 public partial class Guided : Munition, PhySys.Controller, PhySys.CObjectCB
 {
-    public virtual void leave(CObject? arg0)
+    public virtual void leave(CObject? @object)
     {
     }
 

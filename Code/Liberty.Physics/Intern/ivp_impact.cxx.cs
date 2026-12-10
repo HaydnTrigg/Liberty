@@ -13,7 +13,6 @@ internal static class ivp_impact_cxx
 	public const float IVP_SPEED_ADDON_SYSTEM_IMPACT = 0.01f;
 	public const float IVP_INV_HALF_CONSERVATION_STEPS = 0.5f;
 	public const int MAXIMUM_SYSTEM_PUSH_NUMBER = 5000;
-	public const float MINIMAL_IMPACT_VELOCITY_FIXPOINT = -11.552f;
 	public const float IMPACT_EPS = 10E-5f;
 }
 
@@ -73,27 +72,6 @@ public partial class IVP_Mindist
 		{
 			friction_dist.recalc_friction_s_vals();
 			friction_dist.read_materials_for_contact_situation(friction_dist.tmp_contact_info);
-		}
-
-		{
-			IVP_Event_Friction event_friction = new IVP_Event_Friction();
-			IVP_Environment env = obj0.get_environment();
-			event_friction.environment = env;
-			event_friction.contact_situation = friction_dist.tmp_contact_info;
-			event_friction.friction_handle = friction_dist;
-			env.fire_event_friction_created(event_friction);
-			{
-				if (obj0.flags.collision_listener_exists != 0)
-				{
-					IVP_Cluster_Manager clus_man = env.get_cluster_manager();
-					clus_man.fire_event_friction_created(obj0, event_friction);
-				}
-				if (obj1.flags.collision_listener_exists != 0)
-				{
-					IVP_Cluster_Manager clus_man = env.get_cluster_manager();
-					clus_man.fire_event_friction_created(obj1, event_friction);
-				}
-			}
 		}
 
 		having_new = IVP_TRUE;
@@ -220,7 +198,7 @@ public partial class IVP_Mindist
 		for (int j = 0; j < 2; j++)
 		{
 			IVP_Core core = objects[j].get_core();
-			if (IVP_MTIS_SIMULATED(core.movement_state) && core.pinned == IVP_FALSE)
+			if (IVP_MTIS_SIMULATED(core.movement_state))
 			{
 				core.synchronize_with_rot_z();
 			}
@@ -260,52 +238,16 @@ public ref partial struct IVP_Impact_Solver
 			return;
 		}
 
-		if (two_friction_values == IVP_FALSE)
+		if ((angle > -cos_friction))
 		{
-			if ((angle > -cos_friction))
-			{
-				IVP_DOUBLE mangle = -angle;
-				part_in_direction_surf.add_multiple(in world_push_direction, in surf_normal, mangle);
-				part_in_direction_surf.normize();
-				part_in_direction_surf.mult(sin_friction);
+			IVP_DOUBLE mangle = -angle;
+			part_in_direction_surf.add_multiple(in world_push_direction, in surf_normal, mangle);
+			part_in_direction_surf.normize();
+			part_in_direction_surf.mult(sin_friction);
 
-				world_push_direction.add_multiple(in part_in_direction_surf, in surf_normal, -cos_friction);
+			world_push_direction.add_multiple(in part_in_direction_surf, in surf_normal, -cos_friction);
 
-			}
 		}
-		else
-		{
-			get_world_push_direction_two_friction(angle);
-		}
-	}
-
-	private void get_world_push_direction_two_friction(IVP_FLOAT part_direction_surf_normal)
-	{
-		IVP_U_Float_Point part_in_direction_surf = default;
-		IVP_DOUBLE mangle = -part_direction_surf_normal;
-		part_in_direction_surf.add_multiple(in world_push_direction, in surf_normal, mangle);
-		IVP_FLOAT length_direction_surf = part_in_direction_surf.real_length_plus_normize();
-
-		IVP_DOUBLE part_second_friction = part_in_direction_surf.dot_product(in world_direction_second_friction);
-
-		IVP_FLOAT abs_second_part = IVP_Inline_Math.fabsd(part_second_friction);
-		IVP_FLOAT angle_2d = IVP_Inline_Math.asind(abs_second_part);
-		IVP_FLOAT axis_first_friction = IVP_Inline_Math.approx5_cos(angle_2d);
-		IVP_FLOAT axis_second_friction = abs_second_part;
-		IVP_FLOAT quad_len_allowed = axis_first_friction * axis_first_friction * sin_friction * sin_friction + axis_second_friction * axis_second_friction * sin_second_friction * sin_second_friction;
-
-		if (length_direction_surf * length_direction_surf > quad_len_allowed)
-		{
-			IVP_FLOAT allowed_len = IVP_Inline_Math.ivp_sqrtf(quad_len_allowed);
-
-			IVP_FLOAT length_angle = IVP_Inline_Math.asind(allowed_len);
-			IVP_FLOAT cos_part = IVP_Inline_Math.approx5_cos(length_angle);
-			IVP_U_Float_Point world_push_dir_fl = default;
-			world_push_dir_fl.set_multiple(in surf_normal, -cos_part);
-			world_push_direction.set(in world_push_dir_fl);
-			world_push_direction.add_multiple(in part_in_direction_surf, allowed_len);
-		}
-
 	}
 
 	private void confirm_impact(int core_nr)
@@ -318,7 +260,7 @@ public ref partial struct IVP_Impact_Solver
 		if (c.impacts_since_last_PSI > al.get_max_collisions_per_psi())
 		{
 			IVP_Anomaly_Manager am = c.environment.get_anomaly_manager();
-			c.temporarily_unmovable = am.max_collisions_exceeded_check_freezing(al, c);
+			c.temporarily_unmovable = am.max_collisions_exceeded_check_freezing();
 		}
 	}
 
@@ -439,7 +381,7 @@ public ref partial struct IVP_Impact_Solver
 	public void do_impact(Span<IVP_Core> pushed_cores, IVP_BOOL allow_delaying, int pushes_while_system, IVP_FLOAT rescue_speed_addon)
 	{
 
-		IVP_DOUBLE virtual_speed, give_back_speed = 0.0f, speed_before;
+		IVP_DOUBLE virtual_speed, give_back_speed = 0.0f;
 		IVP_DOUBLE used_conservation;
 
 		used_conservation = 1.0f - (1.0f / (pushes_while_system * IVP_INV_HALF_CONSERVATION_STEPS + 1.0f))
@@ -451,7 +393,6 @@ public ref partial struct IVP_Impact_Solver
 		pushed_cores[0] = core[0];
 		pushed_cores[1] = core[1];
 
-		core[0].environment.get_statistic_manager().impact_counter++;
 
 		m_world_f_core_0 = ref core[0].m_world_f_core_last_psi;
 		m_world_f_core_1 = ref core[1].m_world_f_core_last_psi;
@@ -459,12 +400,12 @@ public ref partial struct IVP_Impact_Solver
 		IVP_DOUBLE mass0, mass1;
 		mass0 = core[0].get_mass();
 		mass1 = core[1].get_mass();
-		if (core[0].physical_unmoveable != IVP_FALSE || core[0].pinned != IVP_FALSE)
+		if (core[0].physical_unmoveable != IVP_FALSE)
 		{
 			mass0 = mass1 * 10000000.0f;
 		}
 
-		if (core[1].physical_unmoveable != IVP_FALSE || core[1].pinned != IVP_FALSE)
+		if (core[1].physical_unmoveable != IVP_FALSE)
 		{
 			mass1 = mass0 * 10000000.0f;
 		}
@@ -473,8 +414,6 @@ public ref partial struct IVP_Impact_Solver
 		trans_speed[0].add(in core[0].speed, in core[0].speed_change);
 		rot_speed[1].add(in core[1].rot_speed, in core[1].rot_speed_change);
 		trans_speed[1].add(in core[1].speed, in core[1].speed_change);
-
-		energy_deformation = 0.0f;
 
 		this.get_relative_speed_vector();
 		speed.set(in relative_world_speed);
@@ -501,7 +440,6 @@ public ref partial struct IVP_Impact_Solver
 
 		integral_pushes_world.set_to_zero();
 		virtual_speed = -surf_normal.dot_product(in relative_world_speed);
-		speed_before = virtual_speed;
 
 		give_back_speed = virtual_speed * IVP_Inline_Math.ivp_sqrtf(used_conservation);
 		give_back_speed += IVP_SPEED_ADDON_SYSTEM_IMPACT * IVP_Inline_Math.ivp_sqrtf((IVP_DOUBLE)pushes_while_system);
@@ -547,7 +485,6 @@ public ref partial struct IVP_Impact_Solver
 
 		if ((core[0].temporarily_unmovable | core[1].temporarily_unmovable) != IVP_FALSE)
 		{
-			core[0].environment.get_statistic_manager().impact_unmov++;
 
 			{
 				IVP_Core c = core[0];
@@ -623,7 +560,6 @@ public ref partial struct IVP_Impact_Solver
 
 			if (closing_speed < -this.rescue_speed_impact_solver * 1.0f / IVP_SAFETY_FACTOR_FOR_DELAY)
 			{
-				core[0].environment.get_statistic_manager().impact_delayed_counter++;
 				pushed_cores[try_to_delay_core] = null;
 				clear_change_values_cores();
 				confirm_impact(1 - try_to_delay_core);
@@ -717,13 +653,11 @@ public ref partial struct IVP_Impact_Solver
 
 		push_v1 = -relative_world_speed.dot_product(in surf_normal);
 
-		IVP_DOUBLE u0, u1;
+		IVP_DOUBLE u0;
 		IVP_DOUBLE div_masses = 1.0f / (virt_mass[0] + virt_mass[1]);
 
 		u0 = (2.0f * virt_mass[1] * push_v1 + push_v0 * (virt_mass[0] - virt_mass[1]));
-		u1 = (2.0f * virt_mass[0] * push_v0 + push_v1 * (virt_mass[1] - virt_mass[0]));
 		u0 *= div_masses;
-		u1 *= div_masses;
 
 		IVP_DOUBLE diff_v0 = u0 - push_v0;
 
@@ -739,50 +673,6 @@ public ref partial struct IVP_Impact_Solver
 		sin_val = c * impact_fri_fact;
 	}
 
-	public void get_world_direction_second_friction(IVP_Contact_Point cp)
-	{
-		IVP_Material[] mtl = new IVP_Material[2];
-		cp.get_material_info(mtl);
-
-		ref IVP_U_Float_Point ret_second_friction_vec = ref world_direction_second_friction;
-
-		IVP_BOOL use_second_friction = IVP_FALSE;
-
-		int i;
-		for (i = 0; i < 2; i++)
-		{
-			if (mtl[i].second_friction_x_enabled != IVP_FALSE)
-			{
-				IVP_U_Float_Point x_direction = default;
-				IVP_Core i_core = cp.get_synapse(i).l_obj.friction_core;
-				ref IVP_U_Matrix mat = ref i_core.m_world_f_core_last_psi;
-				mat.get_col(IVP_INDEX_X, ref x_direction);
-				ref IVP_U_Float_Point surf_normal = ref cp.tmp_contact_info.surf_normal;
-
-				IVP_U_Float_Point x_in_surface = default;
-				x_in_surface.set_orthogonal_part(in x_direction, in surf_normal);
-
-				IVP_DOUBLE relevance_factor = x_in_surface.real_length();
-				IVP_DOUBLE second_friction_val = mtl[i].get_second_friction_factor();
-				IVP_DOUBLE other_factor = mtl[1 - i].get_friction_factor();
-				IVP_DOUBLE using_friction = other_factor * second_friction_val;
-				IVP_DOUBLE difference_in_friction = cp.real_friction_factor - using_friction;
-				IVP_FLOAT effective_friction_second = cp.real_friction_factor - difference_in_friction * relevance_factor;
-
-				if (relevance_factor < P_DOUBLE_EPS)
-				{
-					continue;
-				}
-				use_second_friction = IVP_TRUE;
-				x_in_surface.normize();
-				ret_second_friction_vec.set(in x_in_surface);
-
-				IVP_FLOAT dummy_cos = 0.0f;
-				get_cos_sin_for_impact(effective_friction_second, (IVP_FLOAT)percent_energy_conservation, ref dummy_cos, ref sin_second_friction);
-			}
-		}
-		two_friction_values = use_second_friction;
-	}
 }
 
 public partial class IVP_Impact_Solver_Long_Term
@@ -819,18 +709,6 @@ public partial class IVP_Impact_Solver_Long_Term
 
 		IVP_FLOAT rescue_val_addon = my_fr_dist.get_rescue_speed_impact(obj0.get_environment());
 
-		IVP_Core energy_core0 = imp_solve.objects[0].get_core();
-		IVP_Core energy_core1 = imp_solve.objects[1].get_core();
-		IVP_U_Float_Point hp = default;
-		IVP_FLOAT mass_before0 = energy_core0.get_mass();
-		hp.set_pairwise_mult(in energy_core0.rot_speed, in energy_core0.get_rot_inertia());
-		IVP_FLOAT energy_before0 = energy_core0.speed.dot_product(in energy_core0.speed) * mass_before0 * 0.5f;
-		energy_before0 += hp.dot_product(in energy_core0.rot_speed) * 0.5f;
-		IVP_FLOAT mass_before1 = energy_core1.get_mass();
-		hp.set_pairwise_mult(in energy_core1.rot_speed, in energy_core1.get_rot_inertia());
-		IVP_FLOAT energy_before1 = energy_core1.speed.dot_product(in energy_core1.speed) * mass_before1 * 0.5f;
-		energy_before1 += hp.dot_product(in energy_core1.rot_speed) * 0.5f;
-
 		imp_solve.do_impact_long_term(impacteers, rescue_val_addon, my_fr_dist);
 
 		IVP_U_Float_Point speed_for_callback = default;
@@ -845,38 +723,13 @@ public partial class IVP_Impact_Solver_Long_Term
 			imp_sys.init_and_solve_impact_system(mindist, affected_friction_system, pair, my_fr_dist);
 		}
 
-		IVP_FLOAT mass_after0 = energy_core0.get_mass();
-		hp.set_pairwise_mult(in energy_core0.rot_speed, in energy_core0.get_rot_inertia());
-		IVP_FLOAT energy_after0 = energy_core0.speed.dot_product(in energy_core0.speed) * mass_after0 * 0.5f;
-		energy_after0 += hp.dot_product(in energy_core0.rot_speed) * 0.5f;
-		IVP_FLOAT mass_after1 = energy_core1.get_mass();
-		hp.set_pairwise_mult(in energy_core1.rot_speed, in energy_core1.get_rot_inertia());
-		IVP_FLOAT energy_after1 = energy_core1.speed.dot_product(in energy_core1.speed) * mass_after1 * 0.5f;
-		energy_after1 += hp.dot_product(in energy_core1.rot_speed) * 0.5f;
-		imp_solve.delta_energy[0] = energy_after0 - energy_before0;
-		imp_solve.delta_energy[1] = energy_after1 - energy_before1;
-
 		IVP_Event_Collision event_collision = new IVP_Event_Collision();
 		event_collision.d_time_since_last_collision = now_time - last_time;
-		event_collision.environment = env;
 		event_collision.contact_situation = imp_solve;
 
 		imp_solve.speed.set(in speed_for_callback);
 		env.fire_event_post_collision(event_collision);
 
-		{
-			if (obj0.flags.collision_listener_exists != 0)
-			{
-				IVP_Cluster_Manager clus_man = env.get_cluster_manager();
-				clus_man.fire_event_post_collision(obj0, event_collision);
-			}
-
-			if (obj1.flags.collision_listener_exists != 0)
-			{
-				IVP_Cluster_Manager clus_man = env.get_cluster_manager();
-				clus_man.fire_event_post_collision(obj1, event_collision);
-			}
-		}
 	}
 
 	public void do_impact_long_term(Span<IVP_Core> pushed_cores, IVP_FLOAT rescue_speed_val, IVP_Contact_Point cp)
@@ -907,20 +760,8 @@ public partial class IVP_Impact_Solver_Long_Term
 		}
 		imp_solver_stack.speed = ref speed;
 		imp_solver_stack.percent_energy_conservation = this.impact.percent_energy_conservation;
-		imp_solver_stack.two_friction_values = IVP_FALSE;
 
-		if (imp_solver_stack.core[0].car_wheel != null || imp_solver_stack.core[1].car_wheel != null)
-		{
-			imp_solver_stack.get_cos_sin_for_impact(0.0f, this.impact.percent_energy_conservation, ref imp_solver_stack.cos_friction, ref imp_solver_stack.sin_friction);
-		}
-		else
-		{
-			imp_solver_stack.get_cos_sin_for_impact(cp.real_friction_factor, this.impact.percent_energy_conservation, ref imp_solver_stack.cos_friction, ref imp_solver_stack.sin_friction);
-			if (cp.two_friction_values != IVP_FALSE)
-			{
-				imp_solver_stack.get_world_direction_second_friction(cp);
-			}
-		}
+		imp_solver_stack.get_cos_sin_for_impact(cp.real_friction_factor, this.impact.percent_energy_conservation, ref imp_solver_stack.cos_friction, ref imp_solver_stack.sin_friction);
 		imp_solver_stack.do_impact(pushed_cores, IVP_TRUE, impacts_while_system, rescue_speed_val);
 	}
 }
@@ -940,7 +781,7 @@ public partial class IVP_Contact_Point
 			else
 			{
 				IVP_Environment env = get_synapse(0).get_object().get_environment();
-				mtl[k] = env.get_material_manager().get_material_by_index(in Unsafe.NullRef<IVP_U_Point>(), mat_index);
+				mtl[k] = env.get_material_manager().get_material_by_index();
 			}
 		}
 	}
@@ -1068,24 +909,24 @@ public partial class IVP_Impact_System
 
 		IVP_Core core0, core1;
 
-		if (start_core0 != null && start_core0.physical_unmoveable == IVP_FALSE && start_core0.pinned == IVP_FALSE)
+		if (start_core0 != null && start_core0.physical_unmoveable == IVP_FALSE)
 		{
 			add_pushed_core_with_pairs_except(start_core0, start_pair);
 		}
 
 		core0 = start_pair.objs[0];
-		if (core0.physical_unmoveable == IVP_FALSE && core0.pinned == IVP_FALSE)
+		if (core0.physical_unmoveable == IVP_FALSE)
 		{
 			add_known_core_to_impact_system(core0);
 		}
 
-		if (start_core1 != null && start_core1.physical_unmoveable == IVP_FALSE && start_core1.pinned == IVP_FALSE)
+		if (start_core1 != null && start_core1.physical_unmoveable == IVP_FALSE)
 		{
 			add_pushed_core_with_pairs_except(start_core1, start_pair);
 		}
 
 		core1 = start_pair.objs[1];
-		if (core1.physical_unmoveable == IVP_FALSE && core1.pinned == IVP_FALSE)
+		if (core1.physical_unmoveable == IVP_FALSE)
 		{
 			add_known_core_to_impact_system(core1);
 		}
@@ -1093,10 +934,8 @@ public partial class IVP_Impact_System
 		add_pair_to_impact_system(start_pair);
 		impact_system_check_start_pair(start_pair, start_fr_dist);
 
-		int impact_sys_counter = 0;
 		while (test_loop_all_pairs() == IVP_TRUE)
 		{
-			impact_sys_counter++;
 			sum_of_pushes++;
 			if (sum_of_pushes > MAXIMUM_SYSTEM_PUSH_NUMBER)
 			{
@@ -1104,7 +943,6 @@ public partial class IVP_Impact_System
 				break;
 			}
 		}
-		l_environment.get_statistic_manager().impact_sum_sys += impact_sys_counter + 1;
 
 		recalc_all_affected_cores();
 	}
@@ -1163,7 +1001,6 @@ public partial class IVP_Impact_System
 		IVP_Contact_Point worst_impact_dist = null;
 		IVP_Friction_Core_Pair associated_pair = null;
 		IVP_DOUBLE smallest_distance = ivp_mindist_settings.minimum_friction_dist;
-		IVP_DOUBLE rescue_speed_addon = 0.0f;
 		for (int i = i_s_pairs.len() - 1; i >= 0; i--)
 		{
 			IVP_Friction_Core_Pair my_pair = i_s_pairs.element_at(i);
@@ -1177,17 +1014,12 @@ public partial class IVP_Impact_System
 			for (int k = my_pair.fr_dists.len() - 1; k >= 0; k--)
 			{
 				IVP_Contact_Point my_fr = my_pair.fr_dists.element_at(k);
-				if (my_fr.tmp_contact_info.coll_time_is_valid == IVP_TRUE)
+				if (my_fr.tmp_contact_info.coll_time_is_valid != IVP_TRUE)
 				{
-				}
-				else
-				{
-					l_environment.get_statistic_manager().impact_coll_checks++;
 					my_fr.calc_coll_distance();
 				}
 				if (my_fr.tmp_contact_info.impact.distance_reached_in_time < smallest_distance)
 				{
-					rescue_speed_addon = my_fr.tmp_contact_info.impact.rescue_speed_addon;
 					smallest_distance = my_fr.tmp_contact_info.impact.distance_reached_in_time;
 					worst_impact_dist = my_fr;
 					associated_pair = my_pair;
@@ -1220,7 +1052,7 @@ public partial class IVP_Impact_System
 				for (int i = 1; i >= 0; i--)
 				{
 					core = impacting_cores[i];
-					if (core != null && core.physical_unmoveable == IVP_FALSE && core.pinned == IVP_FALSE)
+					if (core != null && core.physical_unmoveable == IVP_FALSE)
 					{
 						if (core_was_already_pushed_in_system(core) == IVP_FALSE)
 						{
@@ -1262,7 +1094,7 @@ public partial class IVP_Impact_System
 				{
 					my_core2.undo_synchronize_rot_z();
 				}
-				my_core2.tmp_null.old_sync_info = null;
+				my_core2.old_sync_info = null;
 			}
 		}
 		{
@@ -1277,11 +1109,11 @@ public partial class IVP_Impact_System
 					IVP_Event_Sim es = new IVP_Event_Sim(l_environment, delta_time_till_next_PSI);
 					IVP_Calc_Next_PSI_Solver nps = new IVP_Calc_Next_PSI_Solver(my_core);
 					nps.calc_next_PSI_matrix(es, active_hull_managers);
-					my_core.tmp_null.old_sync_info = null;
+					my_core.old_sync_info = null;
 					invalidate_impact_mindists(my_core);
 				}
 			}
-			IVP_Calc_Next_PSI_Solver.commit_all_hull_managers(l_environment, active_hull_managers);
+			IVP_Calc_Next_PSI_Solver.commit_all_hull_managers(active_hull_managers);
 		}
 		{
 			for (int k = i_s_pushed_cores.len() - 1; k >= 0; k--)

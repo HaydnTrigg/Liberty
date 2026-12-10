@@ -14,7 +14,7 @@ public sealed class VMeshData
 
     public const uint GroupIndices = 1 << 0;
 
-    public const uint Unknown800 = 1 << 11;
+    public const uint BlendWeights = 1 << 11;
 
     private const int HeaderSize = 16;
     private const int GroupSize = 12;
@@ -22,7 +22,7 @@ public sealed class VMeshData
     private static readonly (uint Element, uint FormatMask, int Size)[] Elements =
     [
         (MeshElements.Points, 0x400E, 12),
-        (Unknown800, 0x000C, 48),
+        (BlendWeights, 0x000C, 48),
         (MeshElements.Normals, 0x0010, 12),
         (MeshElements.Uv0, 0x0100, 8),
         (MeshElements.Uv1, 0x0200, 8),
@@ -247,24 +247,18 @@ public sealed class VWireData
 
     private VWireData(byte[] bytes)
     {
-        Bytes = bytes;
         ReadOnlySpan<byte> data = bytes;
         MeshCrc = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         StartVertex = BinaryPrimitives.ReadUInt16LittleEndian(data[8..]);
         VertexCount = BinaryPrimitives.ReadUInt16LittleEndian(data[10..]);
-        VertexRange = BinaryPrimitives.ReadUInt16LittleEndian(data[14..]);
         Indices = MemoryMarshal.Cast<byte, ushort>(data.Slice(HeaderSize, BinaryPrimitives.ReadUInt16LittleEndian(data[12..]) * 2)).ToArray();
     }
-
-    public byte[] Bytes { get; }
 
     public uint MeshCrc { get; }
 
     public ushort StartVertex { get; }
 
     public ushort VertexCount { get; }
-
-    public ushort VertexRange { get; }
 
     public ushort[] Indices { get; }
 

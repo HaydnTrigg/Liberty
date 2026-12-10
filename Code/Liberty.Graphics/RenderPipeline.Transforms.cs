@@ -24,8 +24,7 @@ public sealed unsafe partial class RenderPipeline
 
     private Matrix4x4 view = Matrix4x4.Identity;
     private Matrix4x4 projection = Matrix4x4.Identity;
-    private readonly Matrix4x4[] worlds = new Matrix4x4[FixedFunctionConstants.Bones];
-    private int worldCount = 1;
+    private Matrix4x4 world = Matrix4x4.Identity;
     private readonly Matrix4x4[] textureTransforms = new Matrix4x4[StageCount];
     private readonly Dictionary<nuint, LightSlot> lights = [];
     private readonly List<bool> lightIndexUsed = [];
@@ -54,9 +53,7 @@ public sealed unsafe partial class RenderPipeline
     {
         bool flip = IsViewFlipped;
         view = flip ? Mirrored(Matrix4x4.Identity) : Matrix4x4.Identity;
-        Array.Fill(worlds, Matrix4x4.Identity);
-        worlds[0] = flip ? Matrix4x4.Identity : Mirrored(Matrix4x4.Identity);
-        worldCount = 1;
+        world = flip ? Matrix4x4.Identity : Mirrored(Matrix4x4.Identity);
         projection = Matrix4x4.Identity;
         transformsDirty = true;
     }
@@ -71,14 +68,14 @@ public sealed unsafe partial class RenderPipeline
         switch (which)
         {
             case TransformKind.World:
-                worlds[0] = value;
+                world = value;
                 break;
             case TransformKind.View:
                 view = Mirrored(value);
                 break;
             case TransformKind.ModelView:
                 bool flip = IsViewFlipped;
-                worlds[0] = flip ? value : Mirrored(value);
+                world = flip ? value : Mirrored(value);
                 view = flip ? Mirrored(Matrix4x4.Identity) : Matrix4x4.Identity;
                 break;
             default:
@@ -89,50 +86,31 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetWorldN(uint index, float* transform)
+    public void SetProjection(float* matrix)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
-        }
-        if (index >= FixedFunctionConstants.Bones)
-        {
-            Log.Once(LogSeverity.Warning, "World matrix index", $"Liberty.Graphics: world matrix {index} (the pipeline has {FixedFunctionConstants.Bones})");
-            return GraphicsResult.Failed;
-        }
-        worlds[index] = FromTransform(transform);
-        worldCount = Math.Max(worldCount, (int)index + 1);
-        transformsDirty = true;
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult SetProjection(float* matrix)
-    {
-        if (!buffersCreated)
-        {
-            return GraphicsResult.Failed;
+            return;
         }
         projection = FromMatrix4(matrix);
         transformsDirty = true;
         drawDirty = true;
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetProjection(float* matrix)
+    public void GetProjection(float* matrix)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         *(Matrix4x4*)matrix = Matrix4x4.Transpose(projection);
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetOrtho(float left, float right, float bottom, float top, float nearZ, float farZ)
+    public void SetOrtho(float left, float right, float bottom, float top, float nearZ, float farZ)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         projection = new Matrix4x4
         {
@@ -146,14 +124,13 @@ public sealed unsafe partial class RenderPipeline
         };
         transformsDirty = true;
         drawDirty = true;
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetPerspective(float fieldOfViewY, float aspect, float nearZ, float farZ)
+    public void SetPerspective(float fieldOfViewY, float aspect, float nearZ, float farZ)
     {
         if (!buffersCreated || nearZ <= 0.0f || farZ <= 0.0f || farZ == nearZ)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         float cotangent = 1.0f / MathF.Tan(fieldOfViewY * (MathF.PI / 180.0f));
         float inverseDepth = 1.0f / (farZ - nearZ);
@@ -167,22 +144,20 @@ public sealed unsafe partial class RenderPipeline
         };
         transformsDirty = true;
         drawDirty = true;
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetTextureTransform(uint stage, float* matrix)
+    public void SetTextureTransform(uint stage, float* matrix)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         if (stage >= StageCount)
         {
-            return GraphicsResult.Invalid;
+            return;
         }
         textureTransforms[stage] = FromMatrix4(matrix);
         stagesDirty = true;
-        return GraphicsResult.Ok;
     }
 
     private LightSlot TrackLight(nuint key)
@@ -223,58 +198,46 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetLight(nuint key, out Light values)
-    {
-        values = default;
-        if (!buffersCreated || !lights.TryGetValue(key, out LightSlot? slot))
-        {
-            return GraphicsResult.Failed;
-        }
-        values = slot.Values;
-        return GraphicsResult.Ok;
-    }
+    public GraphicsResult IsLight(nuint key) =>
+        buffersCreated && lights.ContainsKey(key) ? GraphicsResult.Ok : GraphicsResult.Failed;
 
-    public GraphicsResult DestroyLight(nuint key)
+    public void DestroyLight(nuint key)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         if (lights.Remove(key, out LightSlot? slot))
         {
             lightIndexUsed[slot.Index] = false;
             lightingDirty |= slot.Enabled;
         }
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult EnableLight(nuint key, bool enable)
+    public void EnableLight(nuint key, bool enable)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         LightSlot slot = TrackLight(key);
         lightingDirty |= slot.Enabled != enable;
         slot.Enabled = enable;
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetMaterial(in Material values)
+    public void SetMaterial(in Material values)
     {
         if (!buffersCreated)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         material = values;
         lightingDirty = true;
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetMaterial(out Material values)
+    public void GetMaterial(out Material values)
     {
         values = material;
-        return buffersCreated ? GraphicsResult.Ok : GraphicsResult.Failed;
     }
 
     private void ResetLights()

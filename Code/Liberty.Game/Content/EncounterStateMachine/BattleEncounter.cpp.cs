@@ -109,19 +109,19 @@ public partial class BattleEncounter
             return true;
         }
 
-        PlayerLaunchedMessage? data =
+        PlayerLaunchedMessage? launched =
             (PlayerLaunchedMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_PLAYER_LAUNCHED);
-        if (data != null)
+        if (launched != null)
         {
-            on_player_entered(data.client, data.system);
+            on_player_entered(launched.client, launched.system);
             return true;
         }
 
-        SystemEnterMessage? data2 =
+        SystemEnterMessage? entered =
             (SystemEnterMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_SYSTEM_ENTER);
-        if (data2 != null)
+        if (entered != null)
         {
-            on_player_entered(data2.client, data2.system);
+            on_player_entered(entered.client, entered.system);
             return true;
         }
 
@@ -1127,7 +1127,7 @@ public partial class BattleEncounter
         return desc.Arrow()!.append_param(param, text);
     }
 
-    public override void on_timeout()
+    public void on_timeout()
     {
         FmtStr? text = desc.Arrow()!.reward_text.get_text(this);
         StdVector<MPlayer?> players = get_players();

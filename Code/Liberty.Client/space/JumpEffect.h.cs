@@ -23,7 +23,6 @@ public partial class JumpEffect
     public EffectInstance inEffect = new();
     public EffectInstance doneEffect = new();
     public Ship? ship;
-    public bool unknown6C;
     public bool tunnelEffectStopped;
     public float time;
     public Vector arrivalPosition;

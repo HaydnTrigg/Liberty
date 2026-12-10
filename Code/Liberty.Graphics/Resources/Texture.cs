@@ -42,8 +42,6 @@ internal sealed unsafe class Texture : IDisposable
 
     public ID3D11ShaderResourceView* View => view.Pointer;
 
-    public string? Name { get; set; }
-
     public static Texture? Create(GraphicsDevice device, SurfaceFormat format, int width, int height, int levels, bool cube)
     {
         if (width <= 0 || height <= 0 || format == SurfaceFormat.Unknown)

@@ -8,7 +8,6 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private Object3D zoomedMap2 = new();
     private Object3D universeMap = new();
     private Vector labelPlace;
-    private Matrix3 mapOrientation;
     private float zoom;
     private StdList<NavMapObject?> objects = new();
     private bool opened;
@@ -16,7 +15,8 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private Vector mapSize;
     private Vector rectCorner;
     private Vector rectSize;
-    private Vector[] corners = new Vector[4];
+    private Vector mapFirstCorner;
+    private Vector mapThirdCorner;
     private Vector pan;
     private bool moving;
     private float moveFade;
@@ -26,8 +26,6 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private Vector moveFrom;
     private float moveReach;
     private int nextView;
-    private float reachX;
-    private float reachZ;
     private uint shownTypes;
     private NavMapObject? playerMarker;
     private NavMapObject?[] waypointMarks = new NavMapObject?[99];
@@ -49,7 +47,6 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private WinControl? shipButton;
     private WinControl? closeButton;
     private StdList<NavMapJump?> jumps = new();
-    private bool beamMode;
     private Vector zoomedMapPosition;
     private Vector zoomedMap2Position;
     private bool resourcesLoaded;
@@ -61,12 +58,9 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private Universe.ISystem? requestedSystem;
     private bool layoutPending;
     private bool drawn;
-    private bool allVisited;
     private ShapeMap shapes = new();
-    private bool outlineZones;
     private Object3D groupMarker = new();
     private WinControl? systemTitle;
-    private TextControl? debugText;
     private TextControl? noBestPathText;
     private bool fading;
     private WinControl? physicalButton;
@@ -100,7 +94,6 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private WinControl?[] houseLabels = new WinControl?[4];
     private WinControl?[] gridColumns = new WinControl?[8];
     private WinControl?[] gridRows = new WinControl?[8];
-    private bool outlineFilter;
     private WinControl? patrolButton;
     private WinControl? missionButton;
     private WinControl? modeTitle;
@@ -145,8 +138,6 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private NavMapVertex[]? batchVertices;
     private ushort[]? batchIndices;
     private int batchVertexCount;
-    private int[] batchMinIndex = new int[16];
-    private int[] batchVertexNum = new int[16];
     private int[] batchStart = new int[16];
     private int[] batchIndexCount = new int[16];
     private int[] batchTexture = new int[16];
@@ -214,8 +205,6 @@ public partial class NeuroNetNavMap
         moveFrom = new Vector(0.0f, 0.0f, 0.0f);
         moveReach = 1.0f;
         nextView = VIEW_UNIVERSE;
-        reachX = MAP_REACH;
-        reachZ = MAP_REACH;
         shownTypes = (OBJ_SOLARS & ~OBJ_NON_TARGETABLE) | OBJ_CAPITAL | OBJ_ASTEROID;
         playerMarker = null;
         view = VIEW_SYSTEM;
@@ -226,7 +215,6 @@ public partial class NeuroNetNavMap
         shownSystem = null;
         markerRadius = 5000.0f;
         markRadius = 4500.0f;
-        beamMode = false;
         zoomedMapPosition = new Vector(0.0f, 0.0f, MAP_DEPTH);
         zoomedMap2Position = new Vector(0.0f, 0.0f, OVERLAY_DEPTH);
         resourcesLoaded = false;
@@ -234,8 +222,6 @@ public partial class NeuroNetNavMap
         requestedSystem = null;
         layoutPending = false;
         drawn = false;
-        allVisited = false;
-        outlineZones = false;
         fading = false;
         popupPoint = new Vector(0.0f, 0.0f, 0.0f);
         popupPlace = new Vector(0.0f, 0.0f, 0.0f);
@@ -244,7 +230,6 @@ public partial class NeuroNetNavMap
         popupOpen = false;
         rowOver = -1;
         rowFirst = 0;
-        outlineFilter = false;
         objectiveKey = 0;
         objectiveSystem = 0;
         blinkTime = 0.0f;
@@ -295,7 +280,6 @@ public partial class NeuroNetNavMap
         listBuilt = false;
         listFirst = 0;
 
-        mapOrientation = Matrix3.Identity;
         global::System.Array.Clear(waypointMarks);
         global::System.Array.Clear(objectiveMarks);
         bestPathFailed = false;
@@ -418,10 +402,6 @@ public partial class NeuroNetNavMap
         Player_GetVisitedState(@object.id, ref state);
         @object.visit |= state;
         @object.shown = (@object.visit & VISITED_SEEN) != 0;
-        if (allVisited)
-        {
-            @object.shown = true;
-        }
     }
 
     private bool is_hidden(Universe.ISystem? system)
@@ -467,110 +447,104 @@ public partial class NeuroNetNavMap
         briefing = MissionBriefing_IsOpeningMap();
         set_model("Interface\\NeuroNet\\NavMap\\NewNavMap\\navmap_background.cmp", null);
         rightWindow = create_static("NavMapRightWindow", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_navmap_right.cmp",
-            new Vector(0.19f, -0.23f, -0.22f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, true, 0,
-            0, false, new Vector(0.0f, 0.0f, 0.0f));
+            new Vector(0.19f, -0.23f, -0.22f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
         leftWindow = create_static("NavMapLeftWindow", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_navmap_left.cmp",
-            new Vector(1.045f, -0.23f, -0.22f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, true, 0,
-            0, false, new Vector(0.0f, 0.0f, 0.0f));
+            new Vector(1.045f, -0.23f, -0.22f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
         size = new Vector(0.35f, 0.33f, 0.0f);
 
         Vector buttonSize = new(0.018f, 0.018f, 0.0f);
         universeButton = create_button_control("NavMapUniverseButton",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_universebutton.3db", null, "ui_select_item", null,
-            new Vector(-0.26f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, 0x219C, 0, 0);
+            new Vector(-0.26f, 0.295f, 0.0f), null, buttonSize, false, false, 0x219C, 0, 0);
         labelButton = create_button_control("NavMapLabelButton", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_labels.3db",
-            null, "ui_select_item", null, new Vector(-0.214f, 0.295f, 0.0f), null, buttonSize, false, false, false,
-            false, 0x416, 0, 0);
+            null, "ui_select_item", null, new Vector(-0.214f, 0.295f, 0.0f), null, buttonSize, false, false,
+            0x416, 0, 0);
         closeButton = create_button_control("NavMapCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
-            "ui_select_item", null, new Vector(0.258f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, (int)IDS_CLOSE, 0,
+            "ui_select_item", null, new Vector(0.258f, 0.295f, 0.0f), null, buttonSize, false, false, (int)IDS_CLOSE, 0,
             0);
         if (briefing)
         {
             closeButton!.hide();
             briefingText = create_text("MissionBriefingText", "MissionObjective", new Vector(-0.76f, 0.47f, 0.0f), null, 1.48f,
-                0.06f, 4.0f, 0x627, 1, 0, true);
+                0.06f, 0x627, 1, 0, true);
             continueButton = create_button("NavMapContinueButton", "ui_select_item", new Vector(-0.004f, -0.443f, 0.0f),
-                new Vector(0.153f, 0.036f, 0.0f), false, false, 0x326, 0, 0);
+                new Vector(0.153f, 0.036f, 0.0f), false, 0x326, 0, 0);
             continueText = create_text("NavMapContinueText", "ButtonText", new Vector(-0.76f, -0.418f, 0.0f), null, 1.51f,
-                0.03f, 3.0f, 0x48E, 1, 0, true);
+                0.03f, 0x48E, 1, 0, true);
             ((Event.Handler)this).add(USER_CANCEL);
         }
         shipButton = create_button_control("NavMapShipButton", "Interface\\neuronet\\inventory\\gotoship.3db", null,
-            "ui_select_item", null, new Vector(0.212f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, 0x4DE, 0,
+            "ui_select_item", null, new Vector(0.212f, 0.295f, 0.0f), null, buttonSize, false, false, 0x4DE, 0,
             0);
         systemTitle = create_text("NavMapSystemName", "SubHeader", new Vector(-0.274f, -0.252f, 0.0f), null, 0.549f, 0.06f,
-            2.2f, 0, 1, 0, true);
-        debugText = create_text("NavMapDebugText", "Normal", new Vector(-0.314f, -0.222f, 0.0f), null, 0.64f, 0.06f, 2.2f,
-            0x4D2, 1, 0, true);
-        SetTextColor(debugText, colorYellow, true);
+            0, 1, 0, true);
         noBestPathText = create_text("NavMapNoBestPathText", "Normal", new Vector(-0.314f, -0.222f, 0.0f), null, 0.64f, 0.06f,
-            2.2f, 0x573, 1, 0, true);
+            0x573, 1, 0, true);
         SetTextColor(noBestPathText, colorYellow, true);
         legendButton = create_button_control("NavMapLegendFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_legendtoggle.3db", null, "ui_filter_select", null,
-            new Vector(0.092f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, 0x54E, 0, 0);
+            new Vector(0.092f, 0.295f, 0.0f), null, buttonSize, false, false, 0x54E, 0, 0);
         basesButton = create_button_control("NavMapBaseListFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_knownbases.3db", null, "ui_filter_select", null,
-            new Vector(0.138f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, 0x3C7, 0, 0);
+            new Vector(0.138f, 0.295f, 0.0f), null, buttonSize, false, false, 0x3C7, 0, 0);
         physicalButton = create_button_control("NavMapPhysicalFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_filter_physical.3db", null, "ui_filter_select", null,
-            new Vector(-0.092f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, 0x4D3, 0, 0);
+            new Vector(-0.092f, 0.295f, 0.0f), null, buttonSize, false, false, 0x4D3, 0, 0);
         physicalButton!.handle_message(WIN_SET_SELECTED, 1, 0);
         politicalButton = create_button_control("NavMapPoliticalFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_filter_political.3db", null, "ui_filter_select", null,
-            new Vector(-0.046f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, 0x4D4, 0, 0);
+            new Vector(-0.046f, 0.295f, 0.0f), null, buttonSize, false, false, 0x4D4, 0, 0);
         patrolButton = create_button_control("NavMapPatrolFilter", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_patrol.3db",
-            null, "ui_filter_select", null, new Vector(0.0f, 0.295f, 0.0f), null, buttonSize, false, false, false, false,
-            0x521, 0, 0);
+            null, "ui_filter_select", null, new Vector(0.0f, 0.295f, 0.0f), null, buttonSize, false, false, 0x521, 0, 0);
         mineableButton = create_button_control("NavMapmineableFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_minablezonefilter.3db", null, "ui_filter_select", null,
-            new Vector(0.046f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, 0x54F, 0, 0);
+            new Vector(0.046f, 0.295f, 0.0f), null, buttonSize, false, false, 0x54F, 0, 0);
         missionButton = create_button_control("NavMapMissionFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_filter_missions.3db", null, "ui_filter_select", null,
-            new Vector(-0.018f, 0.295f, 0.0f), null, buttonSize, false, false, false, false, 0x522, 0, 0);
+            new Vector(-0.018f, 0.295f, 0.0f), null, buttonSize, false, false, 0x522, 0, 0);
 
         reputationButtons[REPUTATION_ALL] = create_button_control("NavMapAllFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_allzonefilter.3db", null, "ui_filter_select", null,
-            new Vector(0.161f, 0.246f, 0.0f), null, buttonSize, false, false, false, false, 0x559, 0, 0);
+            new Vector(0.161f, 0.246f, 0.0f), null, buttonSize, false, false, 0x559, 0, 0);
         reputationButtons[REPUTATION_HOSTILE] = create_button_control("NavMapHostileFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_hostilezonefilter.3db", null, "ui_filter_select", null,
-            new Vector(0.207f, 0.246f, 0.0f), null, buttonSize, false, false, false, false, 0x55A, 0, 0);
+            new Vector(0.207f, 0.246f, 0.0f), null, buttonSize, false, false, 0x55A, 0, 0);
         reputationButtons[REPUTATION_FRIENDLY] = create_button_control("NavMapFriendlyFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_friendlyzonefilter.3db", null, "ui_filter_select", null,
-            new Vector(0.253f, 0.246f, 0.0f), null, buttonSize, false, false, false, false, 0x55B, 0, 0);
+            new Vector(0.253f, 0.246f, 0.0f), null, buttonSize, false, false, 0x55B, 0, 0);
         SetHidden([reputationButtons[0], reputationButtons[1], reputationButtons[2]], true);
 
         Vector popupSize = new(0.02f, 0.02f, 0.0f);
         Vector topRight = new(0.25f, 0.298f, 0.0f);
         Vector topLeft = new(-0.68f, 0.228f, 0.0f);
         zoomInButton = create_button_control("NavMapInZoom", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_zoomin.cmp",
-            null, "ui_select_item", null, topRight, null, popupSize, false, false, false, false, 0x4D5, 0, 0);
+            null, "ui_select_item", null, topRight, null, popupSize, false, false, 0x4D5, 0, 0);
         ScaleModel(zoomInButton, 1.7f);
         zoomOutButton = create_button_control("NavMapOutZoom", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_zoomout.cmp",
-            null, "ui_select_item", null, topRight, null, popupSize, false, false, false, false, 0x4D6, 0, 0);
+            null, "ui_select_item", null, topRight, null, popupSize, false, false, 0x4D6, 0, 0);
         ScaleModel(zoomOutButton, 1.7f);
         setWaypointButton = create_button_control("NavMapSetWaypointButton",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_addwaypoint.cmp", null, "ui_select_item", null, topLeft,
-            null, popupSize, false, false, false, false, 0x4D7, 0, 0);
+            null, popupSize, false, false, 0x4D7, 0, 0);
         ScaleModel(setWaypointButton, 1.7f);
         bestPathButton = create_button_control("NavMapBestPathButton",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_shortestpath.cmp", null, "ui_select_item", null, topLeft,
-            null, popupSize, false, false, false, false, 0x56E, 0, 0);
+            null, popupSize, false, false, 0x56E, 0, 0);
         ScaleModel(bestPathButton, 1.7f);
         jumpToSystemButton = create_button_control("NavMapJumpGateButton",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_jumptosystem.cmp", null, "ui_select_item", null, topLeft,
-            null, popupSize, false, false, false, false, 0x571, 0, 0);
+            null, popupSize, false, false, 0x571, 0, 0);
         ScaleModel(jumpToSystemButton, 1.7f);
         selectObjectButton = create_button_control("NavMapSelectObjectButton",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_selectorhand.cmp", null, "ui_select_item", null, topLeft,
-            null, popupSize, false, false, false, false, 0x572, 0, 0);
+            null, popupSize, false, false, 0x572, 0, 0);
         ScaleModel(selectObjectButton, 1.7f);
         infoButton = create_button_control("NavMapInfo", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_info.cmp", null,
-            "ui_select_item", null, topRight, null, popupSize, false, false, false, false, 0x4D9, 0, 0);
+            "ui_select_item", null, topRight, null, popupSize, false, false, 0x4D9, 0, 0);
         ScaleModel(infoButton, 1.7f);
         clearWaypointButton = create_button_control("NavMapClearWaypointButton",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_subtractwaypoint.cmp", null, "ui_select_item", null, topLeft,
-            null, popupSize, false, false, false, false, 0x4D8, 0, 0);
+            null, popupSize, false, false, 0x4D8, 0, 0);
         ScaleModel(clearWaypointButton, 1.7f);
 
         missionText = create_rich_text("NavMapInfoText", 0.27f, 0.33f, new Vector(PANEL_LEFT + 0.93f, -0.06f, 0.0f), true);
@@ -578,36 +552,35 @@ public partial class NeuroNetNavMap
         infocard = create_rich_text("NavMapInfoCard", 0.43f, 0.41f, new Vector(0.4f, -0.02f, 0.0f), true);
         infocard!.visible = false;
         missionTitle = create_text("NavMapInfoTitle", "Normal", new Vector(PANEL_LEFT + 0.36f, 0.256f, 0.0f), null, 0.32f,
-            0.03f, 2.1f, 0, 1, 0, true);
+            0.03f, 0, 1, 0, true);
         clearWaypointsButton = create_button("NavMapClearAllWaypointsButton", "ui_select_item",
-            new Vector(PANEL_RIGHT - 0.516f, -0.237f, 0.0f), new Vector(0.146f, 0.026f, 0.0f), false, false, 0x327, 0, 0);
+            new Vector(PANEL_RIGHT - 0.516f, -0.237f, 0.0f), new Vector(0.146f, 0.026f, 0.0f), false, 0x327, 0, 0);
         clearWaypointsText = create_text("NavMapClearAllWaypointsText", "ButtonText",
-            new Vector(PANEL_RIGHT - 0.659f, -0.209f, 0.0f), null, 0.288f, 0.03f, 1.9f, 0x219D, 1, 0, true);
+            new Vector(PANEL_RIGHT - 0.659f, -0.209f, 0.0f), null, 0.288f, 0.03f, 0x219D, 1, 0, true);
         abortButton = create_button("NavMapAbortMissionButton", "ui_select_item", new Vector(PANEL_LEFT + 0.53f, -0.23f, 0.0f),
-            new Vector(0.133f, 0.026f, 0.0f), false, false, 0x328, 0, 0);
+            new Vector(0.133f, 0.026f, 0.0f), false, 0x328, 0, 0);
         abortText = create_text("NavMapAbortMissionText", "ButtonText", new Vector(PANEL_LEFT + 0.397f, -0.206f, 0.0f), null,
-            0.266f, 0.03f, 1.9f, 0x4DA, 1, 0, true);
+            0.266f, 0.03f, 0x4DA, 1, 0, true);
         SetHidden([abortButton, abortText], true);
         abortYesButton = create_button("NavMapAbortYesButton", "ui_select_item", new Vector(PANEL_LEFT + 0.447f, -0.23f, 0.0f),
-            new Vector(0.067f, 0.026f, 0.0f), false, false, 0x329, 0, 0);
+            new Vector(0.067f, 0.026f, 0.0f), false, 0x329, 0, 0);
         abortYesText = create_text("NavMapAbortYesText", "ButtonText", new Vector(PANEL_LEFT + 0.381f, -0.206f, 0.0f), null,
-            0.132f, 0.03f, 1.9f, (int)IDS_YES, 1, 0, true);
+            0.132f, 0.03f, (int)IDS_YES, 1, 0, true);
         abortNoButton = create_button("NavMapAbortNoButton", "ui_select_item", new Vector(PANEL_LEFT + 0.617f, -0.23f, 0.0f),
-            new Vector(0.067f, 0.026f, 0.0f), false, false, 0x32A, 0, 0);
+            new Vector(0.067f, 0.026f, 0.0f), false, 0x32A, 0, 0);
         abortNoText = create_text("NavMapAbortNoText", "ButtonText", new Vector(PANEL_LEFT + 0.55f, -0.206f, 0.0f), null,
-            0.132f, 0.03f, 1.9f, (int)IDS_NO, 1, 0, true);
+            0.132f, 0.03f, (int)IDS_NO, 1, 0, true);
         SetHidden([abortYesButton, abortYesText, abortNoButton, abortNoText], true);
 
         popupBridge = create_static("NavMapOptionBridge", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_selector.3db",
-            new Vector(0.0f, 0.0f, 0.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, true, 0, 0,
-            false, new Vector(0.0f, 0.0f, 0.0f));
+            new Vector(0.0f, 0.0f, 0.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
         popupBridge!.handle_message(WIN_HIDE, 1, 0);
 
         for (int i = 0; i < 3; i++)
         {
             string name1 = CFormat.Sprintf("NavMapMissionObjective%d", i + 1);
             rowFrames[i] = create_wire_static(name1, new Vector(PANEL_RIGHT - 0.547f, setup_rowY[i], 0.0f), new Vector(0.146f, 0.068f, 0.0f),
-                false, false, 0, 0);
+                false, 0, 0);
         }
         rowScroll = create_scroll("NavMapMissionObjectiveScroll", new Vector(PANEL_RIGHT + 0.3261f, -0.058f, 0.0f), 0.019f,
             0.285f, 0, 5, 3, false);
@@ -615,20 +588,20 @@ public partial class NeuroNetNavMap
         {
             string name2 = CFormat.Sprintf("NavMapMissionObjectiveText%d", i + 1);
             rowTexts[i] = create_text(name2, "NewsMission", new Vector(PANEL_RIGHT - 0.686f, ROW_TEXT_Y[i], 0.0f), null, 0.285f,
-                0.03f, 1.4f, 0, 0, 0, true);
+                0.03f, 0, 0, 0, true);
             rowTexts[i]!.block!.set_wrap(true);
         }
 
         houseLabels[0] = create_text("NavMapLibertyLabel", "SubHeader", new Vector(-0.055f, -0.09f, 0.0f), null, 0.132f, 0.03f,
-            1.9f, 0x4E1, 0, 0, true);
+            0x4E1, 0, 0, true);
         houseLabels[1] = create_text("NavMapBretoniaLabel", "SubHeader", new Vector(-0.245f, -0.123f, 0.0f), null, 0.132f,
-            0.03f, 1.9f, 0x4E2, 0, 0, true);
+            0.03f, 0x4E2, 0, 0, true);
         houseLabels[2] = create_text("NavMapKusariLabel", "SubHeader", new Vector(0.005f, 0.121f, 0.0f), null, 0.132f, 0.03f,
-            1.9f, 0x4E3, 0, 0, true);
+            0x4E3, 0, 0, true);
         houseLabels[3] = create_text("NavMapRheinlandLabel", "SubHeader", new Vector(0.065f, -0.15f, 0.0f), null, 0.132f,
-            0.03f, 1.9f, 0x4E4, 0, 0, true);
+            0.03f, 0x4E4, 0, 0, true);
         SetHidden([houseLabels[0], houseLabels[1], houseLabels[2], houseLabels[3]], true);
-        modeTitle = create_text("NavMapFilterTitle", "Normal", new Vector(-0.274f, 0.266f, 0.0f), null, 0.547f, 0.03f, 1.5f, 0,
+        modeTitle = create_text("NavMapFilterTitle", "Normal", new Vector(-0.274f, 0.266f, 0.0f), null, 0.547f, 0.03f, 0,
             1, 0, true);
 
         string name;
@@ -636,27 +609,26 @@ public partial class NeuroNetNavMap
         {
             name = Text.Fit(CFormat.Sprintf("NavMapGridLetter%c", 'A' + i), 255);
             gridColumns[i] = create_text(name, "Normal", new Vector(i * 0.07f - 0.279f, -0.294f, 0.0f), null, 0.08f, 0.03f,
-                1.9f, (int)(FmtStrIds.IDS_GRID_LETTERS + (uint)i), 1, 0, true);
+                (int)(FmtStrIds.IDS_GRID_LETTERS + (uint)i), 1, 0, true);
         }
         for (int i = 0; i < 8; i++)
         {
             name = Text.Fit(CFormat.Sprintf("NavMapGridNumber%d", i + 1), 255);
-            gridRows[i] = create_text(name, "Normal", new Vector(-0.309f, 0.252f - i * 0.07f, 0.0f), null, 0.032f, 0.03f, 1.9f,
-                (int)(IDS_GRID_ROW + (uint)i), 1, 0, true);
+            gridRows[i] = create_text(name, "Normal", new Vector(-0.309f, 0.252f - i * 0.07f, 0.0f), null, 0.032f, 0.03f, (int)(IDS_GRID_ROW + (uint)i), 1, 0, true);
         }
 
         for (int i = 0; i < 5; i++)
         {
             legendLabels[i] = create_text(setup_legendNames[i], "Normal", new Vector(-0.159f, setup_legendY[i], 0.0f), null, 0.53f, 0.03f,
-                2.2f, (int)setup_legendIds[i], 0, 0, true);
+                (int)setup_legendIds[i], 0, 0, true);
             legendLabels[i]!.handle_message(WIN_HIDE, 1, 0);
             SetTextColor(legendLabels[i], colorLightBlue, true);
         }
 
         closeInfocardButton = create_button("NavMapCloseInfocardButton", "ui_select_item", new Vector(0.0f, -0.254f, 0.0f),
-            new Vector(0.133f, 0.026f, 0.0f), false, false, 0x32B, 0, 0);
+            new Vector(0.133f, 0.026f, 0.0f), false, 0x32B, 0, 0);
         closeInfocardText = create_text("NavMapCloseInfocardText", "ButtonText", new Vector(-0.133f, -0.229f, 0.0f), null,
-            0.266f, 0.03f, 1.9f, 0x3A1, 1, 0, true);
+            0.266f, 0.03f, 0x3A1, 1, 0, true);
         closeInfocardButton!.hide();
         closeInfocardText!.hide();
 
@@ -664,15 +636,15 @@ public partial class NeuroNetNavMap
         {
             float y = 0.171f - i * 0.03f;
             name = Text.Fit(CFormat.Sprintf("NavMapBaseText%d", i), 255);
-            listNames[i] = create_text(name, "ItemName", new Vector(-0.259f, y, 0.0f), null, 0.39f, 0.03f, 1.9f, 0, 0, 0, true);
+            listNames[i] = create_text(name, "ItemName", new Vector(-0.259f, y, 0.0f), null, 0.39f, 0.03f, 0, 0, 0, true);
             name = Text.Fit(CFormat.Sprintf("NavMapBaseSystemText%d", i), 255);
-            listSystems[i] = create_text(name, "ItemName", new Vector(0.019f, y, 0.0f), null, 0.21f, 0.03f, 1.9f, 0, 0, 0, true);
+            listSystems[i] = create_text(name, "ItemName", new Vector(0.019f, y, 0.0f), null, 0.21f, 0.03f, 0, 0, 0, true);
         }
         listScroll = create_scroll("NavMapBaseListScroll", new Vector(0.829f, -0.058f, 0.0f), 0.019f, 0.406f, 0, 5, 3, false);
         listHeaders[0] = create_text("NavMapBaseTitleText", "SubHeader", new Vector(-0.261f, 0.219f, 0.0f), null, 0.279f,
-            0.03f, 1.9f, 0x3CC, 0, 0, true);
+            0.03f, 0x3CC, 0, 0, true);
         listHeaders[1] = create_text("NavMapSystemTitleText", "SubHeader", new Vector(0.016f, 0.219f, 0.0f), null, 0.219f,
-            0.03f, 1.9f, 0x3CD, 0, 0, true);
+            0.03f, 0x3CD, 0, 0, true);
 
         update_route_buttons();
         list_rows();
@@ -773,10 +745,8 @@ public partial class NeuroNetNavMap
             add_systems();
         }
 
-        corners[0] = mapCorner;
-        corners[1] = mapCorner + new Vector(mapSize.X, 0.0f, 0.0f);
-        corners[2] = mapCorner + mapSize;
-        corners[3] = mapCorner + new Vector(0.0f, mapSize.Y, 0.0f);
+        mapFirstCorner = mapCorner;
+        mapThirdCorner = mapCorner + mapSize;
         SetHidden([universeButton, labelButton, physicalButton, politicalButton, patrolButton, missionButton,
             mineableButton, modeTitle, legendButton, basesButton, reputationButtons[0], reputationButtons[1],
             reputationButtons[2]], true);
@@ -813,8 +783,6 @@ public partial class NeuroNetNavMap
     private void add_systems()
     {
         scale = 1.0f;
-        reachX = MAP_REACH;
-        reachZ = MAP_REACH;
         for (Universe.ISystem? system = Universe.GetFirstSystem(); system != null; system = Universe.GetNextSystem())
         {
             float radius = (float)(CRuntime.rand() * 2000 / 0x8000 + 3000);
@@ -842,8 +810,6 @@ public partial class NeuroNetNavMap
 
     private void add_system_objects()
     {
-        reachX = MAP_REACH;
-        reachZ = MAP_REACH;
         lanes.clear();
         rings.clear();
         uint count = shownSystem!.get_object_count();
@@ -1099,8 +1065,8 @@ public partial class NeuroNetNavMap
         mouse.Y *= depth;
         if (view == VIEW_SYSTEM || view == VIEW_UNIVERSE)
         {
-            point.X = mouse.X / (mapSize.X * 0.5f) * reachX;
-            point.Z = -(mouse.Y / (mapSize.Y * 0.5f)) * reachZ;
+            point.X = mouse.X / (mapSize.X * 0.5f) * MAP_REACH;
+            point.Z = -(mouse.Y / (mapSize.Y * 0.5f)) * MAP_REACH;
             point.Y = 0.0f;
             return true;
         }
@@ -1113,8 +1079,8 @@ public partial class NeuroNetNavMap
             offset -= shown * 0.5f;
             offset -= new Vector(pan.X, -pan.Y, 0.0f);
             offset += mapSize * 0.5f;
-            point.X = (offset.X / mapSize.X * 2.0f - 1.0f) * reachX;
-            point.Z = (offset.Y / mapSize.Y * 2.0f - 1.0f) * reachZ;
+            point.X = (offset.X / mapSize.X * 2.0f - 1.0f) * MAP_REACH;
+            point.Z = (offset.Y / mapSize.Y * 2.0f - 1.0f) * MAP_REACH;
             point.Y = 0.0f;
             return true;
         }
@@ -1232,7 +1198,7 @@ public partial class NeuroNetNavMap
         {
             left = 0;
         }
-        glViewport(left, screenHeight - top - height, width, height, "Lancer/nn/NN_NavMap.cpp", 2179);
+        glViewport(left, screenHeight - top - height, width, height);
         glCamera(camera);
 
         if (mapMode != MODE_INFOCARD && mapMode != MODE_BASES && mapMode != MODE_LEGEND)
@@ -1258,7 +1224,6 @@ public partial class NeuroNetNavMap
                 draw_zone_shapes();
                 draw_fields();
                 draw_lanes();
-                draw_zone_outlines();
             }
             draw_routes();
             if (GetConfigOption((int)CONFIG_OBJECTS) != 0)
@@ -1299,7 +1264,7 @@ public partial class NeuroNetNavMap
             zoomedMap.set_color(new RGBA(255, 255, 255, 255));
         }
 
-        glViewport(viewport[0], viewport[1], viewport[2], viewport[3], "Lancer/nn/NN_NavMap.cpp", 2241);
+        glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         glCamera(interfaceCamera);
         if (view != VIEW_UNIVERSE && labelsShown)
         {
@@ -1313,7 +1278,7 @@ public partial class NeuroNetNavMap
 
         WinControl?[] controls =
         [
-            universeButton, labelButton, shipButton, closeButton, debugText, noBestPathText, physicalButton, legendButton,
+            universeButton, labelButton, shipButton, closeButton, noBestPathText, physicalButton, legendButton,
             basesButton, politicalButton, houseLabels[0], houseLabels[1], houseLabels[2], houseLabels[3], patrolButton,
             missionButton, mineableButton, modeTitle, reputationButtons[0], reputationButtons[1], reputationButtons[2],
             zoomInButton, zoomOutButton, infoButton, clearWaypointButton, popupBridge, setWaypointButton, bestPathButton,
@@ -1395,7 +1360,6 @@ public partial class NeuroNetNavMap
         {
             systemTitle.draw();
         }
-        post_draw();
     }
 
     private void draw_objects()
@@ -1527,10 +1491,8 @@ public partial class NeuroNetNavMap
             }
         }
 
-        corners[0] = mapCorner;
-        corners[1] = mapCorner + new Vector(mapSize.X, 0.0f, 0.0f);
-        corners[2] = mapCorner + mapSize;
-        corners[3] = mapCorner + new Vector(0.0f, mapSize.Y, 0.0f);
+        mapFirstCorner = mapCorner;
+        mapThirdCorner = mapCorner + mapSize;
 
         if (layoutPending && drawn)
         {
@@ -1542,8 +1504,8 @@ public partial class NeuroNetNavMap
             {
                 pendingPlace = false;
                 pendingPosition *= scale;
-                targetU = (pendingPosition.X + reachX) / (reachX + reachX);
-                targetV = (pendingPosition.Z + reachZ) / (reachZ + reachZ);
+                targetU = (pendingPosition.X + MAP_REACH) / (MAP_REACH + MAP_REACH);
+                targetV = (pendingPosition.Z + MAP_REACH) / (MAP_REACH + MAP_REACH);
                 begin_pan();
             }
         }
@@ -1592,19 +1554,11 @@ public partial class NeuroNetNavMap
                 if (@object != null)
                 {
                     using ToolTipInfo tip = new();
-                    if (@object.kind == NAVOBJ_OBJECTIVE && @object.text.str != null)
+                    tip.ids = (uint)@object.ids;
+                    tip.id = ToolTip_ObjectId(@object);
+                    if (tip.ids != 0)
                     {
-                        tip.text.assign(@object.text.str);
                         RequestTip(tip);
-                    }
-                    else
-                    {
-                        tip.ids = (uint)@object.ids;
-                        tip.id = ToolTip_ObjectId(@object);
-                        if (tip.ids != 0)
-                        {
-                            RequestTip(tip);
-                        }
                     }
                 }
                 else if (view != VIEW_UNIVERSE)
@@ -1630,7 +1584,7 @@ public partial class NeuroNetNavMap
                     }
                     else
                     {
-                        Universe.IZone? zone = NavMap_FindZone(shownSystem, point / scale, true, false, allVisited);
+                        Universe.IZone? zone = NavMap_FindZone(shownSystem, point / scale, true, false);
                         if (zone != null)
                         {
                             using ToolTipInfo tip = new();
@@ -1691,12 +1645,12 @@ public partial class NeuroNetNavMap
             }
         }
 
-        Vector at = new(paneOffset.X + corners[0].X, paneOffset.Y + corners[2].Y, -1.25f);
+        Vector at = new(paneOffset.X + mapFirstCorner.X, paneOffset.Y + mapThirdCorner.Y, -1.25f);
         interfaceCamera.PointToScreen(ref rectCorner.X, ref rectCorner.Y, ref rectCorner.Z, at);
         rectCorner.X = global::System.MathF.Floor(rectCorner.X);
         rectCorner.Y = global::System.MathF.Floor(rectCorner.Y);
-        at.X = paneOffset.X + corners[2].X;
-        at.Y = paneOffset.Y + corners[0].Y;
+        at.X = paneOffset.X + mapThirdCorner.X;
+        at.Y = paneOffset.Y + mapFirstCorner.Y;
         Vector end = default;
         interfaceCamera.PointToScreen(ref end.X, ref end.Y, ref end.Z, at);
         end.X = global::System.MathF.Floor(end.X);
@@ -1706,7 +1660,7 @@ public partial class NeuroNetNavMap
             FloatToInt(rectSize.X + rectCorner.X), FloatToInt(rectSize.Y + rectCorner.Y));
         camera.set_clip(interfaceCamera.znear, interfaceCamera.zfar);
         camera.set_fovx(interfaceCamera.fovx);
-        camera.set_pane(pane, true);
+        camera.set_pane(pane);
 
         if (view != VIEW_UNIVERSE)
         {
@@ -1801,7 +1755,7 @@ public partial class NeuroNetNavMap
             {
                 pan = moveDelta * t;
                 moved = true;
-                zoom = reachX / (moveReach + pan.Z);
+                zoom = MAP_REACH / (moveReach + pan.Z);
                 pan.Z = 0.0f;
                 pan += moveFrom;
                 if (nextView != VIEW_UNIVERSE)
@@ -1870,21 +1824,21 @@ public partial class NeuroNetNavMap
         }
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
-        WinControl? control = arg1.Ref as WinControl;
+        WinControl? control = wParam.Ref as WinControl;
         switch (message)
         {
             case SCROLL_CHANGED:
                 if (control == rowScroll)
                 {
-                    rowFirst = arg2.AsInt();
+                    rowFirst = lParam.AsInt();
                     list_rows();
                     return 1;
                 }
                 if (control == listScroll)
                 {
-                    listFirst = arg2.AsInt();
+                    listFirst = lParam.AsInt();
                     list_entries();
                     return 1;
                 }
@@ -2201,7 +2155,7 @@ public partial class NeuroNetNavMap
                         {
                             return 1;
                         }
-                        if (@object.kind == NAVOBJ_SOLAR || @object.kind == NAVOBJ_OTHER)
+                        if (@object.kind == NAVOBJ_SOLAR)
                         {
                             shownSystem = @object.system;
                             begin_fade(VIEW_SYSTEM);
@@ -2219,11 +2173,11 @@ public partial class NeuroNetNavMap
                             return 1;
                         }
                         close_popup();
-                        float reach = reachX / zoom;
+                        float reach = MAP_REACH / zoom;
                         moveFrom = pan;
                         moveReach = reach;
                         moveDelta = -pan;
-                        moveDelta.Z = reachX - reach;
+                        moveDelta.Z = MAP_REACH - reach;
                         moving = true;
                         nextView = VIEW_SYSTEM;
                         moveTime = 0.0f;
@@ -2274,15 +2228,15 @@ public partial class NeuroNetNavMap
             moving = false;
             to_system_view();
             Vector position = entry.position * scale;
-            targetU = (position.X + reachX) / (reachX + reachX);
-            targetV = (position.Z + reachZ) / (reachZ + reachZ);
+            targetU = (position.X + MAP_REACH) / (MAP_REACH + MAP_REACH);
+            targetV = (position.Z + MAP_REACH) / (MAP_REACH + MAP_REACH);
             begin_pan();
             return 1;
         }
         return 0;
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == WIN_COMMAND_SHOW)
         {
@@ -2293,7 +2247,6 @@ public partial class NeuroNetNavMap
             open();
             moveTime = moveDuration;
             show();
-            beamMode = false;
             if (view != VIEW_UNIVERSE)
             {
                 universeButton!.handle_message(WIN_HIDE, 0, 0);
@@ -2304,7 +2257,6 @@ public partial class NeuroNetNavMap
                 }
                 SetHidden([houseLabels[0], houseLabels[1], houseLabels[2], houseLabels[3]], true);
             }
-            debugText!.handle_message(WIN_HIDE, !beamMode, 0);
             noBestPathText!.handle_message(WIN_HIDE, 1, 0);
             return false;
         }
@@ -2377,27 +2329,6 @@ public partial class NeuroNetNavMap
 
         if (@event.type == WINEVENT_RELEASED && !dragged)
         {
-            if (beamMode && (view == VIEW_SYSTEM || view == VIEW_ZOOMED))
-            {
-                if (Player_InBase())
-                {
-                    return true;
-                }
-                Vector point = default;
-                if (!get_mouse_point(ref point))
-                {
-                    return true;
-                }
-                GameObject? player = Space_GetPlayer();
-                if (player == null)
-                {
-                    return true;
-                }
-                CObject.cast(player)!.beam_object(point / scale, player.get_orientation(), false);
-                beamMode = false;
-                debugText!.handle_message(WIN_HIDE, 1, 0);
-                return true;
-            }
             click();
         }
         return true;
@@ -2425,8 +2356,8 @@ public partial class NeuroNetNavMap
         nextView = VIEW_ZOOMED;
         moveDuration = PAN_TIME;
         moveFrom = pan;
-        float reach = reachX / zoom;
-        moveDelta.Z = reachX / ZOOMED_SCALE - reach;
+        float reach = MAP_REACH / zoom;
+        moveDelta.Z = MAP_REACH / ZOOMED_SCALE - reach;
         moveReach = reach;
         InterfaceSound_PlayOrRestart(INTERFACE_SOUND_ZOOM_IN);
     }
@@ -2685,7 +2616,7 @@ public partial class NeuroNetNavMap
                     jumpable = true;
                 }
             }
-            else if (@object.kind == NAVOBJ_SOLAR || @object.kind == NAVOBJ_OTHER)
+            else if (@object.kind == NAVOBJ_SOLAR)
             {
                 information = true;
                 if (view != VIEW_UNIVERSE && @object.system != null)
@@ -2707,7 +2638,7 @@ public partial class NeuroNetNavMap
             return;
         }
         bool zone = false;
-        if (!information && NavMap_FindZone(shownSystem, point / scale, false, true, allVisited) != null)
+        if (!information && NavMap_FindZone(shownSystem, point / scale, false, true) != null)
         {
             information = true;
             zone = true;
@@ -2779,7 +2710,7 @@ public partial class NeuroNetNavMap
 
     private void show_zone_information(in Vector point)
     {
-        Universe.IZone? zone = NavMap_FindZone(shownSystem, point / scale, false, true, allVisited);
+        Universe.IZone? zone = NavMap_FindZone(shownSystem, point / scale, false, true);
         if (zone != null)
         {
             show_info(zone.get_name(), zone.get_ids_info(), GetZoneVisit(zone), 0);
@@ -2813,9 +2744,9 @@ public partial class NeuroNetNavMap
             {
                 if (@base != 0)
                 {
-                    bool goods = (visit & VISITED_COMMODITIES) != 0 && entry!.flag2 != 0;
-                    bool equipment = (visit & VISITED_EQUIPMENT) != 0 && entry!.flag1 != 0;
-                    bool ships = (visit & VISITED_SHIPS) != 0 && entry!.flag3 != 0;
+                    bool goods = (visit & VISITED_COMMODITIES) != 0 && entry!.tradesGoods != 0;
+                    bool equipment = (visit & VISITED_EQUIPMENT) != 0 && entry!.tradesEquipment != 0;
+                    bool ships = (visit & VISITED_SHIPS) != 0 && entry!.tradesShips != 0;
                     NN_Help_AppendBaseTrade(list, @base, goods, equipment, ships);
                 }
                 if ((visit & VISITED_INFO) != 0 && entry!.infocard != 0)
@@ -2911,7 +2842,7 @@ public partial class NeuroNetNavMap
         MapFrame frame = get_frame();
         foreach (NavMapObject? @object in objects)
         {
-            if ((@object!.kind == NAVOBJ_SOLAR || @object.kind == NAVOBJ_OTHER) && (shownTypes & @object.type) == 0)
+            if ((@object!.kind == NAVOBJ_SOLAR) && (shownTypes & @object.type) == 0)
             {
                 continue;
             }
@@ -2952,21 +2883,21 @@ public partial class NeuroNetNavMap
             }
             else
             {
-                if (@object.position.X > reachX)
+                if (@object.position.X > MAP_REACH)
                 {
-                    @object.position.X = reachX;
+                    @object.position.X = MAP_REACH;
                 }
-                if (@object.position.X < -reachX)
+                if (@object.position.X < -MAP_REACH)
                 {
-                    @object.position.X = -reachX;
+                    @object.position.X = -MAP_REACH;
                 }
-                if (@object.position.Z > reachZ)
+                if (@object.position.Z > MAP_REACH)
                 {
-                    @object.position.Z = reachZ;
+                    @object.position.Z = MAP_REACH;
                 }
-                if (@object.position.Z < -reachZ)
+                if (@object.position.Z < -MAP_REACH)
                 {
-                    @object.position.Z = -reachZ;
+                    @object.position.Z = -MAP_REACH;
                 }
             }
 
@@ -2979,9 +2910,9 @@ public partial class NeuroNetNavMap
             }
             else
             {
-                size = MarkerReach(size, moving && !fading, zoom, reachX, moveReach, moveDelta.Z, moveFade);
+                size = MarkerReach(size, moving && !fading, zoom, MAP_REACH, moveReach, moveDelta.Z, moveFade);
             }
-            size = size / (reachZ + reachZ) * frame.size.X;
+            size = size / (MAP_REACH + MAP_REACH) * frame.size.X;
             if ((@object.type & OBJ_SUN) != 0)
             {
                 size *= 1.2f;
@@ -3261,14 +3192,12 @@ public partial class NeuroNetNavMap
             }
             if (jump1.from == to && jump1.to == from)
             {
-                jump1.both = true;
                 return;
             }
         }
         NavMapJump jump = new();
         jump.from = from;
         jump.to = to;
-        jump.both = false;
         jump.route = 0;
         if (on_objective_route(from) && on_objective_route(to))
         {
@@ -3495,7 +3424,7 @@ public partial class NeuroNetNavMap
         SetRichText(missionText, text);
         bool hide = true;
         MissionObjectives? mission = Player_GetObjectives();
-        if (mission != null && mission.unknown40 != 7 && mission.unknown40 != 8)
+        if (mission != null && mission.missionType != 7 && mission.missionType != 8)
         {
             hide = false;
         }
@@ -3535,11 +3464,11 @@ public partial class NeuroNetNavMap
         rowScroll!.handle_message(WIN_DISABLE, 1, 0);
 
         MissionObjectives? mission = Player_GetObjectives();
-        if (mission == null || mission.unknown40 == 7 || mission.unknown40 == 8)
+        if (mission == null || mission.missionType == 7 || mission.missionType == 8)
         {
             return;
         }
-        Globals.g_pServer!.AbortMission(clientID, mission.unknown40);
+        Globals.g_pServer!.AbortMission(clientID);
         StoryStar_ClearObjectives();
         if (briefing)
         {
@@ -4004,14 +3933,14 @@ public partial class NeuroNetNavMap
 
     private Vector to_map(MapFrame frame, in Vector point)
     {
-        float u = (point.X + reachX) / (reachX + reachX);
-        float v = 1.0f - (point.Z + reachZ) / (reachZ + reachZ);
+        float u = (point.X + MAP_REACH) / (MAP_REACH + MAP_REACH);
+        float v = 1.0f - (point.Z + MAP_REACH) / (MAP_REACH + MAP_REACH);
         return frame.corner + new Vector(frame.size.X * u, frame.size.Y * v, frame.size.Z);
     }
 
     private void draw_jumps()
     {
-        SetOverlayTransform(mapOrientation, 0.0f);
+        SetOverlayTransform(Matrix3.Identity, 0.0f);
         SetOverlayStates();
         glBegin(GL_TRIANGLES);
         RGBA edge = waypointColor;
@@ -4046,7 +3975,7 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        SetOverlayTransform(mapOrientation, 0.0f);
+        SetOverlayTransform(Matrix3.Identity, 0.0f);
         SetOverlayStates();
         glBindTexture(waypathShape!.get_rp_handle(0));
         glColor3ub(0xFF, 0xFF, 0xFF);
@@ -4116,7 +4045,7 @@ public partial class NeuroNetNavMap
             return;
         }
 
-        SetOverlayTransform(mapOrientation, OVERLAY_DEPTH);
+        SetOverlayTransform(Matrix3.Identity, OVERLAY_DEPTH);
         SetOverlayStates();
         Shape? shape = laneShapes[laneFrame];
         ClientDALib.Pipeline!.SetTexture(0, shape!.get_rp_handle(0));
@@ -4131,8 +4060,7 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, 0, (uint)laneVertexCount, start,
-            (uint)laneIndexCount);
+        rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, start, (uint)laneIndexCount);
         ClientDALib.Pipeline.SetTexture(0, 0);
         set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
     }
@@ -4197,86 +4125,6 @@ public partial class NeuroNetNavMap
         return true;
     }
 
-    private void draw_zone_outlines()
-    {
-        if (!outlineZones)
-        {
-            return;
-        }
-        SetOverlayTransform(mapOrientation, OVERLAY_DEPTH);
-        SetOverlayStates();
-        glBegin(GL_TRIANGLES);
-        MapFrame frame = get_frame();
-        int bands = 0;
-        global::System.Span<Vector> points = stackalloc Vector[16];
-        foreach (Universe.ISystem.Zone entry in shownSystem!.get_zones()!)
-        {
-            Universe.IZone? zone = entry.zone;
-            if (outlineFilter && (zone!.get_properties() & (ZONE_TEXTURED | ZONE_NEBULA)) == 0)
-            {
-                continue;
-            }
-            Vector size = zone!.get_size() * scale;
-            Transform transform = GetZoneTransform(zone, scale);
-            int count = 0;
-            switch (zone.get_shape())
-            {
-                case ZS_BOX:
-                    count = 4;
-                    BoxCorners(transform, size, points);
-                    break;
-                case ZS_SPHERE:
-                {
-                    count = 16;
-                    float angle = 0.0f;
-                    for (int i = 0; i < 16; i++, angle += MathConstants.Pi / 8)
-                    {
-                        points[i] = CirclePoint(transform, size.X, angle);
-                    }
-                    break;
-                }
-                case ZS_ELLIPSOID:
-                {
-                    count = 16;
-                    float angle = 0.0f;
-                    for (int i = 0; i < 16; i++, angle += MathConstants.Pi / 8)
-                    {
-                        points[i] = EdgePoint(zone, transform, scale, angle);
-                    }
-                    break;
-                }
-                case ZS_CYLINDER:
-                    count = 4;
-                    size.Y *= 0.5f;
-                    CylinderCorners(transform, size, points);
-                    break;
-                default:
-                    break;
-            }
-            if (count != 0)
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    points[i] = to_map(frame, points[i]);
-                }
-                for (int i = 0; i < count; i++)
-                {
-                    DrawBand(points[i], points[(i + 1) % count], new RGBA(0xFF, 0x00, 0x00, 0xFF), new RGBA(0x1F, 0x00, 0x00, 0x00),
-                        0.0025f, false);
-                }
-                bands += count;
-            }
-            if (bands >= 256)
-            {
-                bands = 0;
-                glEnd();
-                SetOverlayStates();
-                glBegin(GL_TRIANGLES);
-            }
-        }
-        glEnd();
-    }
-
     private void draw_fields()
     {
         bool rebuilt = build_fields();
@@ -4284,7 +4132,7 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        SetOverlayTransform(mapOrientation, OVERLAY_DEPTH);
+        SetOverlayTransform(Matrix3.Identity, OVERLAY_DEPTH);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -4304,8 +4152,7 @@ public partial class NeuroNetNavMap
             ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
             set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
             set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
-            rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, (uint)batchMinIndex[i],
-                (uint)batchVertexNum[i], (uint)batchStart[i] + start, (uint)batchIndexCount[i]);
+            rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, (uint)batchStart[i] + start, (uint)batchIndexCount[i]);
         }
         ClientDALib.Pipeline!.SetTexture(0, 0);
         set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
@@ -4347,7 +4194,7 @@ public partial class NeuroNetNavMap
                 {
                     continue;
                 }
-                if (!allVisited && (GetZoneVisit(zone) & VISITED_SEEN) == 0)
+                if ((GetZoneVisit(zone) & VISITED_SEEN) == 0)
                 {
                     continue;
                 }
@@ -4377,7 +4224,7 @@ public partial class NeuroNetNavMap
             {
                 continue;
             }
-            if (!allVisited && (GetZoneVisit(zone) & VISITED_SEEN) == 0)
+            if ((GetZoneVisit(zone) & VISITED_SEEN) == 0)
             {
                 continue;
             }
@@ -4444,9 +4291,7 @@ public partial class NeuroNetNavMap
             }
             if (texture != lastTexture)
             {
-                batchMinIndex[batchCount] = batchVertexCount;
                 batchTexture[batchCount] = texture;
-                batchVertexNum[batchCount] = 0;
                 batchStart[batchCount] = batchIndexTotal;
                 batchIndexCount[batchCount] = 0;
                 lastTexture = texture;
@@ -4489,7 +4334,6 @@ public partial class NeuroNetNavMap
             float texels = 1.0f / (zoom * 0.09f);
             int @base = batchVertexCount;
             batchVertexCount += 33;
-            batchVertexNum[batchCount - 1] += 33;
             for (int j = 0; j < 32; j++)
             {
                 batchVertices![vertex] = new NavMapVertex
@@ -4524,7 +4368,7 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        SetOverlayTransform(mapOrientation, OVERLAY_DEPTH);
+        SetOverlayTransform(Matrix3.Identity, OVERLAY_DEPTH);
         SetOverlayStates();
         set_render_states(ClientDALib.Pipeline, vertex_color_states);
         set_texture_stage_states(ClientDALib.Pipeline, 0, disabled_stage_states);
@@ -4536,8 +4380,7 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, 0, (uint)plainVertexCount, start,
-            (uint)plainIndexCount);
+        rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, start, (uint)plainIndexCount);
         set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
     }
 
@@ -4586,7 +4429,7 @@ public partial class NeuroNetNavMap
                 return false;
             }
         }
-        if (!allVisited && (GetZoneVisit(zone) & VISITED_SEEN) == 0)
+        if ((GetZoneVisit(zone) & VISITED_SEEN) == 0)
         {
             return false;
         }
@@ -4825,8 +4668,8 @@ public partial class NeuroNetNavMap
             groupMarker.set_color(colorGreen);
         }
         MapFrame frame = get_frame();
-        float reach = MarkerReach(markerRadius, moving, zoom, reachX, moveReach, moveDelta.Z, moveFade);
-        float markerScale = reach / (reachZ + reachZ) * frame.size.X * 60.0f;
+        float reach = MarkerReach(markerRadius, moving, zoom, MAP_REACH, moveReach, moveDelta.Z, moveFade);
+        float markerScale = reach / (MAP_REACH + MAP_REACH) * frame.size.X * 60.0f;
         foreach (GroupPosition member in groupPositions)
         {
             if (member.system != shownSystem!.get_id())
@@ -4958,8 +4801,8 @@ public partial class NeuroNetNavMap
         }
         else
         {
-            position.X = @object!.position.X / reachX;
-            position.Z = @object.position.Z / reachZ;
+            position.X = @object!.position.X / MAP_REACH;
+            position.Z = @object.position.Z / MAP_REACH;
         }
         position.X *= LABEL_SCALE_X;
         position.Z *= LABEL_SCALE_Y;
@@ -5123,7 +4966,7 @@ public static partial class Globals
         text = Text.Fit(CFormat.Swprintf(format, rowText, columnText), size - 1);
     }
 
-    public static Universe.IZone? NavMap_FindZone(Universe.ISystem? system, in Vector position, bool named, bool described, bool any)
+    public static Universe.IZone? NavMap_FindZone(Universe.ISystem? system, in Vector position, bool named, bool described)
     {
         ISpatialPartition? tree = system!.get_zone_tree();
         if (tree == null)
@@ -5147,17 +4990,14 @@ public static partial class Globals
                 {
                     continue;
                 }
-                if (!any)
+                byte visit = GetZoneVisit(zone);
+                if ((visit & VISITED_SEEN) == 0)
                 {
-                    byte visit = GetZoneVisit(zone);
-                    if ((visit & VISITED_SEEN) == 0)
-                    {
-                        continue;
-                    }
-                    if (described && (visit & ZONE_VISIT_DESCRIBED) == 0)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
+                if (described && (visit & ZONE_VISIT_DESCRIBED) == 0)
+                {
+                    continue;
                 }
                 if (!zone!.in_zone_xz(position, 0.0f))
                 {
@@ -5259,7 +5099,6 @@ internal static partial class NN_NavMap_cpp
     public const int REPUTATION_HOSTILE = 1;
     public const int REPUTATION_FRIENDLY = 2;
     public const int NAVOBJ_SOLAR = 0;
-    public const int NAVOBJ_OTHER = 1;
     public const int NAVOBJ_PLAYER = 2;
     public const int NAVOBJ_WAYPOINT = 3;
     public const int NAVOBJ_OBJECTIVE = 4;
@@ -5322,7 +5161,6 @@ internal static partial class NN_NavMap_cpp
         protected virtual void Destruct()
         {
             label?.Delete();
-            text.Delete();
             model.Delete();
         }
 
@@ -5340,7 +5178,6 @@ internal static partial class NN_NavMap_cpp
         public int infocard;
         public int colorKind;
         public int waypoint;
-        public WString text = new();
         public Universe.ISystem? system;
         public float pulseSpeed;
         public float pulse;
@@ -5387,7 +5224,6 @@ internal static partial class NN_NavMap_cpp
     {
         internal NavMapObject? from;
         internal NavMapObject? to;
-        public bool both;
         public int route;
     }
 
@@ -5411,7 +5247,6 @@ internal static partial class NN_NavMap_cpp
         public Vector size;
     }
 
-    internal static WINFACTORY<NeuroNetNavMap> factory;
     internal static int mapMode = MODE_PHYSICAL;
     internal static int reputationView = REPUTATION_ALL;
     internal static bool labelsShown = true;
@@ -5748,14 +5583,14 @@ internal static partial class NN_NavMap_cpp
         Globals.g_pServer!.RequestGroupPositions(clientID);
     }
 
-    internal static float MarkerReach(float reach, bool panning, float zoom, float reachX, float moveReach, float moveDelta, float moveFade)
+    internal static float MarkerReach(float reach, bool panning, float zoom, float MAP_REACH, float moveReach, float moveDelta, float moveFade)
     {
         if (!panning)
         {
             return ZoomedReach(reach, zoom);
         }
-        float from = ZoomedReach(reach, reachX / moveReach);
-        float to = ZoomedReach(reach, reachX / (moveDelta + moveReach));
+        float from = ZoomedReach(reach, MAP_REACH / moveReach);
+        float to = ZoomedReach(reach, MAP_REACH / (moveDelta + moveReach));
         return (to - from) * moveFade + from;
     }
 

@@ -37,7 +37,7 @@ public partial class MissionBase
         return -2.0f;
     }
 
-    public float set_vibe(uint object1, uint object2, float min, float max)
+    public void set_vibe(uint object1, uint object2, float min, float max)
     {
         float attitude = SetRandomAttitude(object1, object2, min, max);
 
@@ -54,7 +54,6 @@ public partial class MissionBase
 
         AddSolarRep(this, object1);
         AddSolarRep(this, object2);
-        return attitude;
     }
 }
 
@@ -81,16 +80,15 @@ public partial class Act_SetVibe
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
-        uint id1 = mission!.find_object_id(object1);
-        uint id2 = mission.find_object_id(object2);
+        uint object1_id = mission!.find_object_id(object1);
+        uint object2_id = mission.find_object_id(object2);
 
-        if (!IsNullID(id1) && !IsNullID(id2))
+        if (!IsNullID(object1_id) && !IsNullID(object2_id))
         {
-            mission.set_vibe(id1, id2, min, max);
+            mission.set_vibe(object1_id, object2_id, min, max);
         }
-        return true;
     }
 }
 
@@ -115,7 +113,7 @@ public partial class Act_SetVibeLbl
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         for (StdMap<uint, NpcShip?>.Iterator it = mission!.npc_ships.begin(); it != mission.npc_ships.end(); ++it)
         {
@@ -162,7 +160,6 @@ public partial class Act_SetVibeLbl
                 }
             }
         }
-        return true;
     }
 }
 
@@ -186,7 +183,7 @@ public partial class Act_SetVibeLblToShip
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = mission!.find_object_id(@object);
 
@@ -198,7 +195,6 @@ public partial class Act_SetVibeLblToShip
                 mission.set_vibe(it.Value.second, id, min, max);
             }
         }
-        return true;
     }
 }
 
@@ -222,7 +218,7 @@ public partial class Act_SetVibeShipToLbl
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = mission!.find_object_id(@object);
 
@@ -234,7 +230,6 @@ public partial class Act_SetVibeShipToLbl
                 mission.set_vibe(id, it.Value.second, min, max);
             }
         }
-        return true;
     }
 }
 
@@ -250,7 +245,7 @@ public partial class Act_SetVibeOfferBaseHack
         @base = Pub.GetNicknameId(ini.get_value_string(0));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (mission!.owner_player != null && FindPlayer(mission.owner_client) != null && mission.owner_player.ship != null)
         {
@@ -261,7 +256,6 @@ public partial class Act_SetVibeOfferBaseHack
                 Pub.Reputation.SetAttitude(base_rep, player_rep, REP_FRIEND_MAXIMUM);
             }
         }
-        return true;
     }
 }
 
@@ -277,7 +271,6 @@ public partial class Act_SetRep
     public override void read(INI_Reader ini)
     {
         @object = ini.get_value_string(0);
-        faction_name = ini.get_value_string(1);
         Pub.Reputation.GetReputationGroup(ref faction, ini.get_value_string(1));
 
         if (ini.is_number(ini.get_value_string(2)))
@@ -290,18 +283,18 @@ public partial class Act_SetRep
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = mission!.find_object_id(@object);
         bool player = CRuntime.StrCmp(@object, PLAYER_NICKNAME) == 0;
 
         if (IsNullID(id) && !player)
         {
-            return false;
+            return;
         }
         if (IsNullID(faction))
         {
-            return false;
+            return;
         }
 
         int rep = 0;
@@ -319,7 +312,6 @@ public partial class Act_SetRep
         {
             Pub.Reputation.SetReputation(rep, faction, value);
         }
-        return true;
     }
 }
 

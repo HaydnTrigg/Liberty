@@ -11,7 +11,6 @@ public unsafe partial class IVP_Solver_Core_Reaction
 		Span<IVP_U_Point_4> cr_mult_inv, IVP_FLOAT sign)
 	{
 		ref readonly IVP_U_Matrix m_world_f_core = ref core.get_m_world_f_core_PSI();
-		m_world_f_core_last_psi[0] = core;
 
 		IVP_U_Float_Point pos_rel_core = default;
 		pos_rel_core.subtract(in pos_ws, in core.get_position_PSI());

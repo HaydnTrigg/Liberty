@@ -220,7 +220,7 @@ public abstract class MaterialBase : IMaterial, IDisposable
     public bool SetOptionValue(int index, in MaterialOptionValue value)
     {
         MaterialOption[] options = Options;
-        if ((uint)index >= (uint)options.Length || !ValidateOption(index, options[index], value))
+        if ((uint)index >= (uint)options.Length || !ValidateOption(options[index], value))
         {
             return false;
         }
@@ -250,7 +250,7 @@ public abstract class MaterialBase : IMaterial, IDisposable
         return option.Name != "Oc" || UpdateAlphaFlags();
     }
 
-    protected virtual bool ValidateOption(int index, in MaterialOption option, in MaterialOptionValue value)
+    protected virtual bool ValidateOption(in MaterialOption option, in MaterialOptionValue value)
     {
         if (value.Type != option.Default.Type)
         {
@@ -448,7 +448,7 @@ public abstract class MaterialBase : IMaterial, IDisposable
         if ((flags & MaterialRenderFlags.Prebound) != 0)
         {
             uint baseIndex = context.IndexBuffer?.BaseIndex ?? 0;
-            GraphicsResult drawn = pipeline.DrawSelected(type, (uint)startVertex, (uint)vertexCount, (uint)startIndex + baseIndex, (uint)indexCount);
+            GraphicsResult drawn = pipeline.DrawSelected(type, (uint)startIndex + baseIndex, (uint)indexCount);
             if (drawn >= GraphicsResult.Ok)
             {
                 return drawn;
@@ -575,7 +575,6 @@ public abstract class MaterialBase : IMaterial, IDisposable
         private readonly ref float number;
         private readonly ref Vector4 color;
         private readonly ref string? text;
-        private readonly ref object? component;
 
         public OptionSlot(ref uint value) => word = ref value;
 
@@ -584,8 +583,6 @@ public abstract class MaterialBase : IMaterial, IDisposable
         public OptionSlot(ref Vector4 value) => color = ref value;
 
         public OptionSlot(ref string? value) => text = ref value;
-
-        public OptionSlot(ref object? value) => component = ref value;
 
         public void Write(in MaterialOptionValue value)
         {
@@ -618,12 +615,6 @@ public abstract class MaterialBase : IMaterial, IDisposable
                     if (!Unsafe.IsNullRef(ref text))
                     {
                         text = value.Text;
-                    }
-                    break;
-                case MaterialOptionType.Component:
-                    if (!Unsafe.IsNullRef(ref component))
-                    {
-                        component = value.Component;
                     }
                     break;
             }
@@ -666,15 +657,8 @@ public abstract class MaterialBase : IMaterial, IDisposable
                     }
                     value.Text = text;
                     return true;
-                case MaterialOptionType.Component:
-                    if (Unsafe.IsNullRef(ref component))
-                    {
-                        return false;
-                    }
-                    value.Component = component;
-                    return true;
             }
-            return !Unsafe.IsNullRef(ref word) || !Unsafe.IsNullRef(ref number) || !Unsafe.IsNullRef(ref color) || !Unsafe.IsNullRef(ref text) || !Unsafe.IsNullRef(ref component);
+            return !Unsafe.IsNullRef(ref word) || !Unsafe.IsNullRef(ref number) || !Unsafe.IsNullRef(ref color) || !Unsafe.IsNullRef(ref text);
         }
     }
 }

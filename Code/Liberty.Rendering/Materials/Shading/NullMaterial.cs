@@ -4,7 +4,7 @@ public sealed class NullMaterial : MaterialBase
 {
     public override string TypeName => "NullMaterial";
 
-    public override uint Flags => MaterialFlags.Unknown08;
+    public override uint Flags => MaterialFlags.OpacityPass;
 
     public override bool Verify(uint maxPasses, float maxDetailLevel) => true;
 

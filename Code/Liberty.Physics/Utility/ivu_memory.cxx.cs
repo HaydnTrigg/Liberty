@@ -37,24 +37,9 @@ public static unsafe partial class ivu_types
 
 public unsafe partial class IVP_U_Memory
 {
-	public void init_mem_transaction_usage(byte* external_mem = null, int size = 0)
+	public void init_mem_transaction_usage()
 	{
-		transaction_in_use = 0;
-		if (external_mem != null)
-		{
-			size_of_external_mem = (ushort)(size - IVU_MEM_ALIGN);
-			p_Memory_Elem* memelem = (p_Memory_Elem*)external_mem;
-			memelem->next = last_elem;
-			last_elem = memelem;
-			byte* tmp = (byte*)align_to_next_adress(&memelem->data[0]);
-			speicherbeginn = tmp;
-			speicherende = tmp + size_of_external_mem;
-		}
-		else
-		{
-			size_of_external_mem = 0;
-			neuer_sp_block(0);
-		}
+		neuer_sp_block(0);
 		first_elem = last_elem;
 	}
 
@@ -72,16 +57,7 @@ public unsafe partial class IVP_U_Memory
 		}
 		speicherbeginn = (byte*)align_to_next_adress(&first_elem->data[0]);
 
-		nuint ng;
-		if (size_of_external_mem != 0)
-		{
-			ng = size_of_external_mem;
-		}
-		else
-		{
-			ng = IVU_MEMORY_BLOCK_SIZE;
-		}
-		speicherende = speicherbeginn + ng;
+		speicherende = speicherbeginn + IVU_MEMORY_BLOCK_SIZE;
 		last_elem = first_elem;
 	}
 
@@ -107,8 +83,6 @@ public unsafe partial class IVP_U_Memory
 
 	public void init_mem()
 	{
-		transaction_in_use = 3;
-		size_of_external_mem = 0;
 		speicherbeginn = null;
 		speicherende = null;
 		last_elem = null;
@@ -121,10 +95,6 @@ public unsafe partial class IVP_U_Memory
 		for (f = last_elem; f != null; f = n)
 		{
 			n = f->next;
-			if (this.size_of_external_mem != 0 && f == first_elem)
-			{
-				break;
-			}
 			p_free(f);
 		}
 		speicherbeginn = null;

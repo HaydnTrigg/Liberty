@@ -110,16 +110,12 @@ public static partial class PerfOptions
         return enumValues[(int)type];
     }
 
-    public static void AddCallback(PerfOptions.CallbackClass? callback, int ids_name = 0, int ids_info = 0)
+    public static void AddCallback(PerfOptions.CallbackClass? callback, int ids_name = 0)
     {
         GetCallbacks().emplace_back(callback!);
         if (ids_name != 0)
         {
             callback!.ids_name = ids_name;
-        }
-        if (ids_info != 0)
-        {
-            callback!.ids_info = ids_info;
         }
     }
 
@@ -162,7 +158,7 @@ public static partial class PerfOptions
         bool upToDate = false;
         int count = 0;
         int read = 0;
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(path, false))
         {
             return false;
@@ -310,7 +306,6 @@ public static partial class Globals
             using CensusScope scope = new(census, "perf_option[%d]", index++);
             census.text("name", callback.name);
             census.integer("ids_name", callback.ids_name);
-            census.integer("ids_info", callback.ids_info);
             census.real("value", callback.value);
             census.real("applied", callback.applied);
         }
@@ -330,14 +325,7 @@ internal static partial class PerfOptions_cpp
 {
     internal const float PERF_VERSION = 5.0f;
     internal static float[] enumValues = new float[7];
-    internal static int generalGraphics = -1;
-    internal static bool enableTooltips = true;
-    internal static bool enableRollover = true;
     internal static int maxSubmittedSounds = 32;
-    internal static bool advancedGraphics = false;
-    internal static int defaultGraphics = 0;
-    internal static bool cockpit = false;
-    internal static bool autohideManeuverBar = false;
 
     internal static StdList<PerfOptions.CallbackClass>? GetCallbacks_callbacks;
 
@@ -356,17 +344,14 @@ internal static partial class PerfOptions_cpp
 
     internal static void SetEnableTooltips(float value)
     {
-        enableTooltips = value > 0.5;
     }
 
     internal static void SetEnableRollover(float value)
     {
-        enableRollover = value > 0.5;
     }
 
     internal static void SetCockpit(float value)
     {
-        cockpit = value > 0.5;
     }
 
     internal static void SetRunInBackground(float value)
@@ -383,7 +368,6 @@ internal static partial class PerfOptions_cpp
 
     internal static void SetAutohideManeuverBar(float value)
     {
-        autohideManeuverBar = value > 0.5;
     }
 
     internal static void SetMaxSubmittedSounds(float value)
@@ -393,17 +377,14 @@ internal static partial class PerfOptions_cpp
 
     internal static void SetGeneralGraphics(float value)
     {
-        generalGraphics = FloatToInt(value);
     }
 
     internal static void SetAdvancedGraphics(float value)
     {
-        advancedGraphics = value != 0.0;
     }
 
     internal static void SetDefaultGraphics(float value)
     {
-        defaultGraphics = FloatToInt(value);
     }
 
     public partial class MaterialCallback : PerfOptions.CallbackClass
@@ -489,7 +470,7 @@ internal static partial class PerfOptions_cpp
         {
             bool oldDevice = false;
             uint ability = 0;
-            if (ClientDALib.Pipeline != null && ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.Ability3, out ability) >= global::Liberty.Graphics.GraphicsResult.Ok)
+            if (ClientDALib.Pipeline != null && ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability) >= global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 oldDevice = (ability & 0xFFF00000) < 0x01100000;
             }
@@ -529,31 +510,4 @@ internal static partial class PerfOptions_cpp
             SoundArch_SetLodLevel(FloatToInt(global::System.MathF.Floor((1.0f - v) * 2)));
         }
     }
-
-    internal static PerfOptions.Registrar atmosphereMaterialOption;
-    internal static PerfOptions.Registrar hudAnimMaterialOption;
-    internal static PerfOptions.Registrar levelOfDetailOption;
-    internal static PerfOptions.Registrar environmentMapOption;
-    internal static PerfOptions.Registrar textureDetailOption;
-    internal static PerfOptions.Registrar soundMaxDistScaleOption;
-    internal static PerfOptions.Registrar soundLODLevelOption;
-    internal static PerfOptions.Registrar use3DSoundsOption;
-    internal static PerfOptions.Registrar audioMusicOption;
-    internal static PerfOptions.Registrar audioAmbientOption;
-    internal static PerfOptions.Registrar audioSfxOption;
-    internal static PerfOptions.Registrar audioInterfaceOption;
-    internal static PerfOptions.Registrar audioVoiceOption;
-    internal static PerfOptions.Registrar rtcPerformanceOption;
-    internal static PerfOptions.Registrar generalGraphicsOption;
-    internal static PerfOptions.Registrar advancedGraphicsOption;
-    internal static PerfOptions.Registrar defaultGraphicsOption;
-    internal static PerfOptions.Registrar skipTransitionScriptsOption;
-    internal static PerfOptions.Registrar enableTooltipsOption;
-    internal static PerfOptions.Registrar enableRolloverOption;
-    internal static PerfOptions.Registrar cockpitOption;
-    internal static PerfOptions.Registrar useDynamicCommHeadOption;
-    internal static PerfOptions.Registrar difficultyScaleOption;
-    internal static PerfOptions.Registrar autohideManeuverBarOption;
-    internal static PerfOptions.Registrar maxSubmittedSoundsOption;
-    internal static PerfOptions.Registrar runInBackgroundOption;
 }

@@ -116,13 +116,11 @@ public sealed class StartParameters
 public readonly record struct AnimationEvent(float Time, ChannelArchetype Channel, int DataOffset)
 {
     public uint EventType => Channel.ReadEventType(DataOffset);
-
-    public ReadOnlySpan<byte> Data => Channel.EventData(DataOffset + 4);
 }
 
 public interface IAnimationEventHandler
 {
-    void OnEvent(ChannelObject channel, nint userData, ReadOnlySpan<AnimationEvent> events);
+    void OnEvent(nint userData, ReadOnlySpan<AnimationEvent> events);
 
     void OnLoop(ChannelObject channel, ref Transform transform, nint userData);
 }

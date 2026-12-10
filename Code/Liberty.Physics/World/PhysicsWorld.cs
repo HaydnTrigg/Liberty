@@ -16,9 +16,8 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 	internal IVP_Environment? environment;
 	private readonly object? user;
 	private readonly double minTimeBetweenCollisions;
-	private readonly int enabled_callbacks = (int)IVP_LISTENER_COLLISION_CALLBACK_POST_COLLISION;
 
-	private PhysicsWorld(object? user, double minTimeBetweenCollisions) : base(IVP_FALSE)
+	private PhysicsWorld(object? user, double minTimeBetweenCollisions)
 	{
 		this.user = user;
 		this.minTimeBetweenCollisions = minTimeBetweenCollisions;
@@ -36,10 +35,6 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 		PhysicsCallbacks.ObjectEvent(user, e.real_object.client_data, PhysicsObjectEvent.Deleted);
 	}
 
-	public void event_object_created(IVP_Event_Object e)
-	{
-	}
-
 	public void event_object_revived(IVP_Event_Object e)
 	{
 		PhysicsCallbacks.ObjectEvent(user, e.real_object.client_data, PhysicsObjectEvent.Revived);
@@ -49,8 +44,6 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 	{
 		PhysicsCallbacks.ObjectEvent(user, e.real_object.client_data, PhysicsObjectEvent.Frozen);
 	}
-
-	public int get_enabled_callbacks() => enabled_callbacks;
 
 	public void event_post_collision(IVP_Event_Collision e)
 	{
@@ -86,7 +79,7 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 		return result;
 	}
 
-	public override void environment_will_be_deleted(IVP_Environment environment)
+	public override void environment_will_be_deleted()
 	{
 		this.environment = null;
 	}
@@ -101,7 +94,7 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 		PhysicsWorld world = new(user, parms.MinTimeBetweenCollisions);
 		IVP_Application_Environment appl_env = new();
 		appl_env.collision_filter = world;
-		IVP_Environment environment = IVP_Environment_Manager.get_environment_manager().create_environment(appl_env, "digitalanvil", 0x11C2DE34);
+		IVP_Environment environment = IVP_Environment_Manager.get_environment_manager().create_environment(appl_env);
 		world.environment = environment;
 		ivp_mindist_settings.max_spawned_mindist_count = parms.MaxSpawnedMindists;
 		environment.set_delta_PSI_time(1.0f / parms.SimRate);

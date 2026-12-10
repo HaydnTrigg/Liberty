@@ -19,17 +19,13 @@ namespace Liberty.Game.Server
                 OP_DIRECTIVE_TRAIL = 5,
                 OP_DIRECTIVE_STRAFE = 6,
                 OP_DIRECTIVE_FACE = 7,
-                OP_DIRECTIVE_RAM = 8,
                 OP_DIRECTIVE_TRACTOR_BEAM = 9,
-                OP_DIRECTIVE_EVADE = 10,
-                OP_DIRECTIVE_DRASTIC_EVADE = 11,
                 OP_DIRECTIVE_DELAY = 12,
                 OP_DIRECTIVE_DOCK = 13,
                 OP_DIRECTIVE_LAUNCH = 14,
                 OP_DIRECTIVE_INSTANT_TRADELANE = 15,
                 OP_DIRECTIVE_FORMATION = 16,
                 OP_DIRECTIVE_GUIDE = 17,
-                OP_DIRECTIVE_WAIT_FOR_SHIP = 18,
                 OP_DIRECTIVE_WAIT_FOR_PLAYER_MANEUVER = 19,
                 OP_DIRECTIVE_IDLE = 20,
                 OP_DIRECTIVE_CANCEL = 21,
@@ -63,7 +59,7 @@ namespace Liberty.Game.Server
 
             public partial interface DirectiveCallback
             {
-                void directive_event(uint arg0, uint arg1);
+                void directive_event();
             }
 
             public partial interface ContentCallback
@@ -80,14 +76,6 @@ namespace Liberty.Game.Server
                 {
                 }
 
-                public enum FollowStatusType
-                {
-                }
-
-                public enum InformationType
-                {
-                }
-
                 public enum LeadProgressType
                 {
                 }
@@ -96,37 +84,28 @@ namespace Liberty.Game.Server
                 {
                 }
 
-                void follow_event(uint arg0, uint arg1, Pub.AI.ContentCallback.FollowStatusType arg2, float arg3)
+                void tether_object_event(uint ship, uint @object, Pub.AI.ContentCallback.TetherStatusType status, in Vector position)
                 {
                 }
 
-                void tether_object_event(uint arg0, uint arg1, Pub.AI.ContentCallback.TetherStatusType arg2, in Vector arg3)
+                void lead_object_event(uint @object, Pub.AI.ContentCallback.LeadProgressType status, float distance, in Vector position)
                 {
                 }
 
-                void lead_object_event(uint arg0, uint arg1, Pub.AI.ContentCallback.LeadProgressType arg2, float arg3, in Vector arg4)
+                void ship_in_sights_event(uint @object)
                 {
                 }
 
-                void ship_in_sights_event(uint arg0)
-                {
-                }
-
-                bool request_flee_destination(uint arg0, Pub.AI.ContentCallback.FleeReason arg1, ref int arg2, ref Vector arg3, ref uint arg4, ref float arg5)
+                bool request_flee_destination(Pub.AI.ContentCallback.FleeReason reason, ref int type, ref Vector position, ref uint @object, ref float distance)
                 {
                     return false;
                 }
 
-                bool information_request(Pub.AI.ContentCallback.InformationType arg0, int arg1, ref string arg2)
-                {
-                    return false;
-                }
-
-                void scan_state_change(bool arg0)
+                void scan_state_change(bool scanning)
                 {
                 }
 
-                void combat_state_notification(Pub.AI.ContentCallback.CSNType arg0, uint arg1, uint arg2)
+                void combat_state_notification(Pub.AI.ContentCallback.CSNType type, uint sender, uint receiver)
                 {
                 }
 
@@ -152,7 +131,7 @@ namespace Liberty.Game.Server
 
                 public sealed class KeepCallback : Pub.AI.ContentCallback, Pub.AI.DirectiveCallback
                 {
-                    public void directive_event(uint arg0, uint arg1)
+                    public void directive_event()
                     {
                         throw new global::System.InvalidOperationException("the -1 directive callback was called");
                     }
@@ -194,7 +173,6 @@ namespace Liberty.Game.Server
                 public float range;
                 public float thrust;
                 public bool keepMoving;
-                public bool unknown59;
                 public bool forceCruise;
                 public bool noCruise;
                 public uint paceObject;
@@ -216,8 +194,6 @@ namespace Liberty.Game.Server
             {
                 public uint target;
                 public float distance;
-                public int unknown14;
-                public int unknown18;
             }
 
             public partial class DirectiveStrafeOp : Pub.AI.BaseOp
@@ -234,33 +210,13 @@ namespace Liberty.Game.Server
                 public bool engineKill;
             }
 
-            public partial class DirectiveRamOp : Pub.AI.BaseOp
-            {
-                public uint target;
-            }
-
             public partial class DirectiveTractorBeamOp : Pub.AI.BaseOp
             {
                 public uint target;
-                public bool unknown10;
             }
 
             public partial class DirectiveFormationOp : Pub.AI.BaseOp
             {
-            }
-
-            public partial class DirectiveEvadeOp : Pub.AI.BaseOp
-            {
-                public uint target;
-            }
-
-            public partial class DirectiveDrasticEvadeOp : Pub.AI.BaseOp
-            {
-                public int evadeType;
-                public Vector nudge;
-                public float time;
-                public int unknown20;
-                public Vector unknown24;
             }
 
             public partial class DirectiveDockOp : Pub.AI.BaseOp, IClone<DirectiveDockOp>
@@ -306,7 +262,6 @@ namespace Liberty.Game.Server
             {
                 public uint target;
                 public uint nextRing;
-                public float position;
             }
 
             public partial class DirectiveDelayOp : Pub.AI.BaseOp
@@ -316,12 +271,6 @@ namespace Liberty.Game.Server
 
             public partial class DirectiveCancelOp : Pub.AI.BaseOp
             {
-            }
-
-            public partial class DirectiveWaitForShip : Pub.AI.BaseOp
-            {
-                public uint target;
-                public int unknown10;
             }
 
             public partial class DirectiveWaitForPlayerManeuverOp : Pub.AI.BaseOp
@@ -340,7 +289,6 @@ namespace Liberty.Game.Server
                 public bool lead;
                 public float period;
                 public float maxAngle;
-                public int unknownAC;
                 public float maxClosing;
                 public float minClosing;
                 public float range;

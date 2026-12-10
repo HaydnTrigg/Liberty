@@ -4,7 +4,7 @@ using static Liberty.Client.ShapeDB_cpp;
 
 public partial class TextureRef
 {
-    public bool load(string? name)
+    public void load(string? name)
     {
         release();
 
@@ -12,7 +12,6 @@ public partial class TextureRef
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: texture (%s) is not defined", "Lancer/cmn/ShapeDB.cpp", 125, name);
         }
-        return texture != 0;
     }
 
     public uint get_rp_texture(uint frame)
@@ -45,9 +44,8 @@ public partial class Shape
         global::Liberty.Graphics.Textures.TextureFrame image;
         uint tex_width = 0;
         uint tex_height = 0;
-        uint levels;
         ClientDALib.TextureLib!.GetFrame(texture, 0, out image);
-        ClientDALib.Pipeline!.GetTextureSize(image.Texture, out tex_width, out tex_height, out levels);
+        ClientDALib.Pipeline!.GetTextureSize(image.Texture, out tex_width, out tex_height);
 
         if (x <= 1.0f && y <= 1.0f)
         {
@@ -95,23 +93,6 @@ public partial class Shape
             lry = bottom;
         }
 
-        float odd = FloatToInt(lrx - ulx) % 2 == 1 ? 0.5f : 0.0f;
-        float inner_w = lrx - ulx;
-        float inner_h = lry - uly;
-
-        float size_x = w != 0.0f ? w : 1.0f;
-        float size_y = h != 0.0f ? h : 1.0f;
-        float center_x = x + size_x * 0.5f;
-        float center_y = y + size_y * 0.5f;
-        float inner_center_x = inner_w * 0.5f + ulx + odd;
-        float inner_center_y = inner_h * 0.5f + uly;
-
-        float inv_w = 1.0f / (size_x * 0.5f);
-        float inv_h = 1.0f / (size_y * 0.5f);
-        scale_x = inner_w * inv_w * 0.5f;
-        scale_y = inner_h * inv_h * 0.5f;
-        offset_x = (inner_center_x - center_x) * inv_w;
-        offset_y = (inner_center_y - center_y) * inv_h;
     }
 }
 
@@ -127,9 +108,9 @@ public partial class ShapeMap
         clear();
     }
 
-    public int load(string? file, global::Liberty.Files.FileSystems.FileSystem? dir)
+    public void load(string? file, global::Liberty.Files.FileSystems.FileSystem? dir)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         StdVector<uint> libraries = new();
 
         uint old_lod_min = 0;
@@ -171,7 +152,6 @@ public partial class ShapeMap
                                 }
                                 else
                                 {
-                                    ini.log_link("");
                                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\nfile not found (%s)", "Lancer/cmn/ShapeDB.cpp", 329, "", current);
                                 }
                             }
@@ -180,21 +160,19 @@ public partial class ShapeMap
                         {
                             if (!shaped)
                             {
-                                ini.log_link("");
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\nshape definition never followed texture", "Lancer/cmn/ShapeDB.cpp", 337, "");
                             }
 
                             shape = null;
                             shaped = false;
                             string name = Text.Fit(ini.get_value_string(0), 259);
-                            texture = FindTexture(ini, name);
+                            texture = FindTexture(name);
                         }
                         else if (ini.is_value("shape_name"))
                         {
                             shaped = true;
                             if (texture == 0)
                             {
-                                ini.log_link("");
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\n'shape_name' field must be preceeded by valid 'texture_name' field", "Lancer/cmn/ShapeDB.cpp", 350, "");
                                 continue;
                             }
@@ -209,7 +187,6 @@ public partial class ShapeMap
                             else
                             {
                                 shape = null;
-                                ini.log_link("");
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\nshape name (%s) already found", "Lancer/cmn/ShapeDB.cpp", 364, "", name);
                             }
                         }
@@ -219,12 +196,11 @@ public partial class ShapeMap
                             texture = 0;
                             if (!shaped)
                             {
-                                ini.log_link("");
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\nshape definition never followed texture", "Lancer/cmn/ShapeDB.cpp", 373, "");
                             }
 
                             string? name = ini.get_value_string(0);
-                            uint id = FindTexture(ini, name);
+                            uint id = FindTexture(name);
                             if (id != 0)
                             {
                                 Shape found = this[Text.Fit(name, 23)];
@@ -234,7 +210,6 @@ public partial class ShapeMap
                                 }
                                 else
                                 {
-                                    ini.log_link("");
                                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\nshape name (%s) already found", "Lancer/cmn/ShapeDB.cpp", 387, "", name);
                                 }
                             }
@@ -243,12 +218,10 @@ public partial class ShapeMap
                         {
                             if (texture == 0)
                             {
-                                ini.log_link("");
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\n'dim' field must be preceeded by 'texture_name' field", "Lancer/cmn/ShapeDB.cpp", 395, "");
                             }
                             else if (shape == null)
                             {
-                                ini.log_link("");
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\n'dim' field must be preceeded by 'shape_name' field", "Lancer/cmn/ShapeDB.cpp", 399, "");
                             }
                             else
@@ -272,7 +245,6 @@ public partial class ShapeMap
                         else
                         {
                             string text = Text.Fit(CFormat.Sprintf("unknown [Shape] parameter %s", ini.get_name_ptr()), CRuntime.MAX_PATH - 1);
-                            ini.log_link(text);
                             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/cmn/ShapeDB.cpp", 420, text);
                         }
                     }
@@ -335,19 +307,16 @@ public partial class ShapeMap
                         }
                         else
                         {
-                            ini.log_link("");
                             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s\nunknown shape parameter", "Lancer/cmn/ShapeDB.cpp", 483, "");
                         }
                     }
 
                     if (CRuntime.CharAt(name, 0) == 0)
                     {
-                        ini.log_link("");
                         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\nno shape name was specified", "Lancer/cmn/ShapeDB.cpp", 489, "");
                     }
                     else if (texture == 0)
                     {
-                        ini.log_link("");
                         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/cmn/ShapeDB.cpp", 494, "bad texture id");
                     }
                     else
@@ -355,7 +324,6 @@ public partial class ShapeMap
                         Shape found = this[Text.Fit(name, 23)];
                         if (found.texture != 0)
                         {
-                            ini.log_link("");
                             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s\nshape name (%s) already found", "Lancer/cmn/ShapeDB.cpp", 501, "", name);
                         }
                         else
@@ -378,20 +346,19 @@ public partial class ShapeMap
         }
         ClientDALib.TextureLib.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, old_lod_min);
 
-        return (int)size();
     }
 }
 
 public static partial class Globals
 {
-    public static void ShapeDB_LoadEquipment(EquipDescVector equipment, bool param)
+    public static void ShapeDB_LoadEquipment(EquipDescVector equipment)
     {
         foreach (EquipDesc item in equipment.equip)
         {
             Archetype.Equipment? arch = Archetype.GetEquipment(item.get_arch_id());
             if (arch != null && !item.is_internal() && item.is_equipped())
             {
-                arch.cliObj!.load(param);
+                arch.cliObj!.load();
             }
         }
     }
@@ -409,7 +376,7 @@ public static partial class Globals
     {
         if (DALib.Engine.IsArchetypeCompound(archetype))
         {
-            DALib.Engine.EnumerateArchetypeParts(archetype, (parent, part) => HookUpPart(parent, part, null, null));
+            DALib.Engine.EnumerateArchetypeParts(archetype, (parent, part) => HookUpPart(part));
         }
         else
         {
@@ -445,7 +412,7 @@ internal static partial class ShapeDB_cpp
         }
     }
 
-    internal static bool HookUpPart(int arg0, int part, global::Liberty.Engine.Scene.JointInfo? arg2, object? arg3)
+    internal static bool HookUpPart(int part)
     {
         HookUpArchetypeLods(part);
         return true;
@@ -476,12 +443,11 @@ internal static partial class ShapeDB_cpp
         return result;
     }
 
-    internal static uint FindTexture(INI_Reader ini, string? name)
+    internal static uint FindTexture(string? name)
     {
         uint id = 0;
         if (GetTextureID(name, ref id) != global::Liberty.Graphics.GraphicsResult.Ok)
         {
-            ini.log_link("");
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: '%s'\n\nmissing texture (%s)", "Lancer/cmn/ShapeDB.cpp", 250, "", name);
         }
         else

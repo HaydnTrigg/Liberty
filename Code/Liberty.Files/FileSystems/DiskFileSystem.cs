@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
 using Liberty.Platform.Interop;
 using Microsoft.Win32.SafeHandles;
 
@@ -39,7 +38,7 @@ public sealed class DiskFileSystem : FileSystem
         uint attributes = Kernel32.GetFileAttributes(name);
         if (attributes == Kernel32.InvalidFileAttributes || (attributes & FileAttribute.Directory) == 0)
         {
-            nint handle = OpenFile(name, description, out _);
+            nint handle = OpenFile(name, description);
             if (handle == InvalidHandle)
             {
                 return GenResult.FileError;
@@ -92,40 +91,31 @@ public sealed class DiskFileSystem : FileSystem
     {
         if (isOpen || description.FileName == null || !ChildPath(description.FileName, out string path))
         {
-            LastError = Win32Error.FileNotFound;
             return InvalidHandle;
         }
         uint attributes = Kernel32.GetFileAttributes(path);
         if (attributes != Kernel32.InvalidFileAttributes && (attributes & FileAttribute.Directory) != 0)
         {
-            LastError = Win32Error.AccessDenied;
             return InvalidHandle;
         }
-        nint handle = OpenFile(path, description, out uint error);
-        if (handle == InvalidHandle)
-        {
-            LastError = error;
-        }
-        return handle;
+        return OpenFile(path, description);
     }
 
     public override bool CloseHandle(nint handle)
     {
         if (handle == 0 || handle == file)
         {
-            LastError = Win32Error.InvalidHandle;
             return false;
         }
         if (parent != null)
         {
-            return Forward(parent.CloseHandle(handle));
+            return parent.CloseHandle(handle);
         }
         if (DiskHandles.Remove(handle) is DiskFile diskFile)
         {
             diskFile.Handle.Dispose();
             return true;
         }
-        LastError = Win32Error.InvalidHandle;
         return false;
     }
 
@@ -133,7 +123,7 @@ public sealed class DiskFileSystem : FileSystem
     {
         if (parent != null)
         {
-            return Forward(parent.Read(Translate(handle), buffer, out read));
+            return parent.Read(Translate(handle), buffer, out read);
         }
         read = 0;
         if (GetFile(handle) is not DiskFile diskFile)
@@ -151,7 +141,6 @@ public sealed class DiskFileSystem : FileSystem
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            LastError = ErrorOf(exception);
             return false;
         }
     }
@@ -160,7 +149,7 @@ public sealed class DiskFileSystem : FileSystem
     {
         if (parent != null)
         {
-            return Forward(parent.Write(Translate(handle), buffer, out written));
+            return parent.Write(Translate(handle), buffer, out written);
         }
         written = 0;
         if (GetFile(handle) is not DiskFile diskFile)
@@ -179,7 +168,6 @@ public sealed class DiskFileSystem : FileSystem
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            LastError = ErrorOf(exception);
             return false;
         }
     }
@@ -188,8 +176,7 @@ public sealed class DiskFileSystem : FileSystem
     {
         if (parent != null)
         {
-            uint result = parent.SetPosition(Translate(handle), distance, distanceHigh, method, out newHigh);
-            return result == InvalidValue ? Forward(result) : result;
+            return parent.SetPosition(Translate(handle), distance, distanceHigh, method, out newHigh);
         }
         newHigh = distanceHigh ?? 0;
         if (GetFile(handle) is not DiskFile diskFile)
@@ -210,7 +197,6 @@ public sealed class DiskFileSystem : FileSystem
             }
             if (position < 0)
             {
-                LastError = Win32Error.NegativeSeek;
                 return InvalidValue;
             }
             diskFile.Position = position;
@@ -223,8 +209,7 @@ public sealed class DiskFileSystem : FileSystem
     {
         if (parent != null)
         {
-            uint result = parent.GetSize(Translate(handle), out sizeHigh);
-            return result == InvalidValue ? Forward(result) : result;
+            return parent.GetSize(Translate(handle), out sizeHigh);
         }
         sizeHigh = 0;
         if (GetFile(handle) is not DiskFile diskFile)
@@ -241,18 +226,15 @@ public sealed class DiskFileSystem : FileSystem
         data = default;
         if (isOpen)
         {
-            LastError = Win32Error.FileNotFound;
             return InvalidHandle;
         }
         if (!ChildPath(pattern, out string path))
         {
-            LastError = Win32Error.BadPathName;
             return InvalidHandle;
         }
         nint find = Kernel32.FindFirstFile(path, out Kernel32.FindData found);
         if (find == Kernel32.InvalidHandle)
         {
-            LastError = (uint)Marshal.GetLastPInvokeError();
             return InvalidHandle;
         }
         data = ToFindData(found);
@@ -264,100 +246,64 @@ public sealed class DiskFileSystem : FileSystem
         data = default;
         if (DiskHandles.Get(find) is not DiskFind diskFind)
         {
-            LastError = Win32Error.InvalidHandle;
             return false;
         }
         if (!Kernel32.FindNextFile(diskFind.Handle, out Kernel32.FindData found))
         {
-            LastError = (uint)Marshal.GetLastPInvokeError();
             return false;
         }
         data = ToFindData(found);
         return true;
     }
 
-    public override bool FindClose(nint find)
+    public override void FindClose(nint find)
     {
         if (DiskHandles.Remove(find) is DiskFind diskFind)
         {
-            return Kernel32.FindClose(diskFind.Handle);
+            Kernel32.FindClose(diskFind.Handle);
         }
-        LastError = Win32Error.InvalidHandle;
-        return false;
     }
 
     public override uint GetAttributes(string name)
     {
         if (isOpen)
         {
-            LastError = Win32Error.AccessDenied;
             return 0;
         }
         if (!ChildPath(name, out string path))
         {
-            LastError = Win32Error.BadPathName;
             return 0;
         }
-        uint attributes = Kernel32.GetFileAttributes(path);
-        if (attributes == Kernel32.InvalidFileAttributes)
-        {
-            LastError = (uint)Marshal.GetLastPInvokeError();
-        }
-        return attributes;
+        return Kernel32.GetFileAttributes(path);
     }
 
     public override bool SetCurrentDirectory(string path)
     {
         if (isOpen)
         {
-            LastError = Win32Error.AccessDenied;
             return false;
         }
         if (!ChildPath(path, out string directory))
         {
-            LastError = Win32Error.BadPathName;
             return false;
         }
         uint attributes = Kernel32.GetFileAttributes(directory);
         if (attributes == Kernel32.InvalidFileAttributes || (attributes & FileAttribute.Directory) == 0)
         {
-            LastError = Win32Error.BadPathName;
             return false;
         }
         fileName = directory.EndsWith('\\') ? directory : directory + "\\";
         return true;
     }
 
-    public override bool CreateDirectory(string path)
-    {
-        if (isOpen)
-        {
-            LastError = Win32Error.AccessDenied;
-            return false;
-        }
-        if (!ChildPath(path, out string directory))
-        {
-            LastError = Win32Error.BadPathName;
-            return false;
-        }
-        if (!Kernel32.CreateDirectory(directory))
-        {
-            LastError = (uint)Marshal.GetLastPInvokeError();
-            return false;
-        }
-        return true;
-    }
-
     public override string GetFileName() => rootIndex != 0 ? fileName[..rootIndex] : fileName;
-
-    public override bool GetAbsolutePath(string input, int size, out string output) => AbsolutePath(input, size, out output);
 
     public override nint MapView(nint handle, uint offset, uint count)
     {
         if (parent != null)
         {
             nint view = parent.MapView(Translate(handle), offset, count);
-            return view == 0 ? Forward(view) : view;
+            return view;
         }
         if (GetFile(handle) is not DiskFile diskFile)
         {
@@ -366,7 +312,6 @@ public sealed class DiskFileSystem : FileSystem
         long length = RandomAccess.GetLength(diskFile.Handle);
         if (offset > length || count != 0 && offset + (long)count > length)
         {
-            LastError = Win32Error.AccessDenied;
             return 0;
         }
         return MapCopy(count != 0 ? count : (uint)(length - offset),
@@ -392,9 +337,8 @@ public sealed class DiskFileSystem : FileSystem
         return new DiskFileSystem(path[..rootIndex] + "\\", rootIndex, null, InvalidHandle, isOpen: false);
     }
 
-    private static nint OpenFile(string path, OpenDescription description, out uint error)
+    private static nint OpenFile(string path, OpenDescription description)
     {
-        error = Win32Error.None;
         FileAccess fileAccess = (description.DesiredAccess & OpenDescription.GenericWrite) == 0 ? FileAccess.Read :
             (description.DesiredAccess & OpenDescription.GenericRead) == 0 ? FileAccess.Write : FileAccess.ReadWrite;
         try
@@ -403,30 +347,13 @@ public sealed class DiskFileSystem : FileSystem
                 (FileShare)(description.ShareMode & 7), (FileOptions)(description.FlagsAndAttributes & FileFlagsKept));
             return DiskHandles.Add(new DiskFile(handle));
         }
-        catch (ArgumentException)
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            error = Win32Error.InvalidParameter;
+            return InvalidHandle;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            error = ErrorOf(exception);
-        }
-        return InvalidHandle;
     }
 
-    private static uint ErrorOf(Exception exception) => exception switch
-    {
-        FileNotFoundException => Win32Error.FileNotFound,
-        DirectoryNotFoundException => 3,
-        PathTooLongException => 206,
-        UnauthorizedAccessException => Win32Error.AccessDenied,
-        _ when (exception.HResult & 0xFFFF0000) == 0x80070000 => (uint)exception.HResult & 0xFFFF,
-        _ => 31,
-    };
-
-    private static FindData ToFindData(in Kernel32.FindData found) =>
-        new(found.FileAttributes, found.CreationTime, found.LastAccessTime, found.LastWriteTime,
-            ((ulong)found.FileSizeHigh << 32) | found.FileSizeLow, found.Name);
+    private static FindData ToFindData(in Kernel32.FindData found) => new(found.FileAttributes, found.Name);
 
     private nint Translate(nint handle) => handle == 0 ? file : handle;
 
@@ -436,17 +363,7 @@ public sealed class DiskFileSystem : FileSystem
         {
             return diskFile;
         }
-        LastError = Win32Error.InvalidHandle;
         return null;
-    }
-
-    private T Forward<T>(T result)
-    {
-        if (parent != null)
-        {
-            LastError = parent.LastError;
-        }
-        return result;
     }
 
     private bool ChildPath(string name, out string path)

@@ -17,22 +17,18 @@ public partial class UITextMsgButton : RichTextWin
     public float boxWidth;
     public float boxHeight;
     public int message;
-    public RenderDisplayList prefix = new();
     public RenderDisplayList text = new();
     public TextRenderAttributes attributes = new();
 
     protected override void Destruct()
     {
         text.Delete();
-        prefix.Delete();
         base.Destruct();
     }
 }
 
 public partial class UITextEdit : RichTextEditWin
 {
-    public float boxWidth;
-    public float boxHeight;
 }
 
 public partial class UIListBox : ListBox
@@ -46,9 +42,6 @@ public partial class UIWinObject : WinObject
     public float boxWidth;
     public float boxHeight;
     public float distance;
-    public Transform @base = Transform.Identity;
-    public Vector origin;
-    public Vector extent;
 }
 
 public partial class UIWinDeform : Win3D
@@ -71,7 +64,6 @@ public partial class UIWinDeform : Win3D
         character.set_orientation(t.Orientation);
     }
 
-    public string costume = "";
     public EngineCharacter character = new();
     public EngineCamera camera = new();
     public float boxWidth;

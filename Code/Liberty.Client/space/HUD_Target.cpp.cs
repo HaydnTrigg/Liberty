@@ -12,7 +12,7 @@ public partial class HUD_Target
         USER_SCAN_CARGO
     };
 
-    public HUD_Target(INI_Reader ini)
+    public HUD_Target()
     {
         hudTarget = this;
         openPosition = new Vector(-0.296f, -0.367f, 0.0f);
@@ -27,7 +27,6 @@ public partial class HUD_Target
         requestGroupButton = null;
         mode = TARGET_MODE_CONTACT_LIST;
         shownMode = TARGET_MODE_CONTACT_LIST;
-        HUDItem_state.name = "Target";
         setup(null, 0);
         name = "HUD_Target";
         viewCenter = new Vector(-0.387f, -0.29f, -1.0f);
@@ -68,65 +67,53 @@ public partial class HUD_Target
     public override bool setup(Win3D? parent, MsgArg param)
     {
         frameWindow = create_static("TargetBackground", "Interface\\hud\\HUD_target.cmp", new Vector(-0.3405f, -0.243f, -0.91f),
-            null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, true, 0, 0, false,
-            new Vector(0.0f, 0.0f, 0.0f));
+            null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
         minimizedFrame = create_static("TargetMinimizedFrame", "Interface\\hud\\HUD_target_min.cmp",
             new Vector(-0.4105f, -0.37f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false,
-            true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+            0);
         size = new WinSize(0.109f, 0.02f, 0.0f);
         mouseAreaOffset = new Vector(-0.402f, -0.371f, 0.0f);
         openButton = create_button_control("HudTargetOpen", "interface\\hud\\hud_ShipTarget.3db", null, "ui_window_open",
-            null, openPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, true, false, false, 0x3FE, 0, 0);
+            null, openPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, false, 0x3FE, 0, 0);
         openButton!.handle_message(BUTTON_SET_ROTATE, 1, 0);
 
-        nameText = create_text("TargetShipName", "HudSmall", new Vector(-0.488f, -0.2f, 0.0f), null, 0.205f, 0.03f, 1.0f, 0,
+        nameText = create_text("TargetShipName", "HudSmall", new Vector(-0.488f, -0.2f, 0.0f), null, 0.205f, 0.03f, 0,
             1, 0, true);
         nameText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
         nameText.homePosition = new Vector(-0.488f, -0.2f, 0.0f);
         subTargetText = create_text("SubtargetName", "HudSmall", new Vector(-0.488f, -0.218f, 0.0f), null, 0.205f, 0.03f,
-            1.0f, 0, 1, 0, true);
+            0, 1, 0, true);
         subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
         subTargetText.homePosition = new Vector(-0.488f, -0.218f, 0.0f);
 
         previousButton = create_button_control("TargetPreviousButton", "interface\\hud\\HUD_previoussub.3db", null,
-            "ui_item_select", null, new Vector(-0.262f, -0.237f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x420, 0, 0);
+            "ui_item_select", null, new Vector(-0.262f, -0.237f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x420, 0, 0);
         nextButton = create_button_control("TargetNextButton", "interface\\hud\\HUD_nextsub.3db", null, "ui_item_select",
-            null, new Vector(-0.262f, -0.268f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true, false, false,
-            0x41F, 0, 0);
+            null, new Vector(-0.262f, -0.268f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x41F, 0, 0);
         scanButton = create_button_control("TargetScanButton", "interface\\hud\\HUD_scanshipinactive.3db", null,
-            "ui_item_select", null, new Vector(-0.411f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x440, 0, USER_SCAN_CARGO);
+            "ui_item_select", null, new Vector(-0.411f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x440, 0, USER_SCAN_CARGO);
         tractorButton = create_button_control("TargetTractorButton", "interface\\hud\\HUD_tractorbeam2.3db", null,
-            "ui_item_select", null, new Vector(-0.411f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0xBC2, 0, USER_TRACTOR_BEAM);
+            "ui_item_select", null, new Vector(-0.411f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0xBC2, 0, USER_TRACTOR_BEAM);
         commButton = create_button_control("TargetCommButton", "interface\\hud\\HUD_communication.3db", null,
-            "ui_item_select", null, new Vector(-0.445f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x3FD, 0, 0);
+            "ui_item_select", null, new Vector(-0.445f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x3FD, 0, 0);
         requestGroupButton = create_button_control("TargetRequestGroupButton", "interface\\hud\\HUD_grouprequest.3db",
             null, "ui_item_select", null, new Vector(-0.445f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false,
-            true, false, false, 0x621, 0, 0);
+            false, 0x621, 0, 0);
         tradeButton = create_button_control("TargetTradeButton", "interface\\hud\\HUD_trade.3db", null, "ui_item_select",
-            null, new Vector(-0.202f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true, false, false, 0xBC3,
+            null, new Vector(-0.202f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0xBC3,
             0, 0);
         closeButton = create_button_control("TargetCloseButton", "interface\\NeuroNet\\Inventory\\x.3db", null,
-            "ui_select_item", null, new Vector(-0.386f, -0.308f, -0.5f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, (int)IDS_CLOSE, 0, 0);
+            "ui_select_item", null, new Vector(-0.386f, -0.308f, -0.5f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, (int)IDS_CLOSE, 0, 0);
         contactListButton = create_button_control("SwitchToContactList", "interface\\hud\\HUD_contactlist.3db", null,
-            "ui_select_item", null, new Vector(-0.343f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x448, 0, USER_CONTACT_LIST);
+            "ui_select_item", null, new Vector(-0.343f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x448, 0, USER_CONTACT_LIST);
         targetButton = create_button_control("SwitchToTarget", "interface\\HUD\\HUD_targetedobject.3db", null,
-            "ui_select_item", null, new Vector(-0.377f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x5FF, 0, USER_SWITCH_TO_TARGET);
+            "ui_select_item", null, new Vector(-0.377f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x5FF, 0, USER_SWITCH_TO_TARGET);
         nextEnemyButton = create_button_control("NextEnemyButton", "interface\\HUD\\HUD_nextenemy.3db", null,
-            "ui_select_item", null, new Vector(-0.479f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x3E2, 0, USER_CLOSEST_ENEMY);
+            "ui_select_item", null, new Vector(-0.479f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x3E2, 0, USER_CLOSEST_ENEMY);
         formationList = create_button_control("FormationList", "interface\\HUD\\HUD_formation.3db", null,
-            "ui_select_item", null, new Vector(-0.278f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, true,
-            false, false, 0x60C, 0, USER_FORMATION_LIST);
+            "ui_select_item", null, new Vector(-0.278f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x60C, 0, USER_FORMATION_LIST);
         formationList!.handle_message(WIN_HIDE, 1, 0);
-        rankText = create_text("TargetRankText", "HudSmall", new Vector(-0.49f, -0.361f, 0.0f), null, 0.228f, 0.03f, 0.9f,
-            0, 1, 0x574, true);
+        rankText = create_text("TargetRankText", "HudSmall", new Vector(-0.49f, -0.361f, 0.0f), null, 0.228f, 0.03f, 0, 1, 0x574, true);
 
         set_buttons(true);
         previousButton!.handle_message(WIN_HIDE, 1, 0);
@@ -142,7 +129,7 @@ public partial class HUD_Target
         }
         set_offset(new Vector(0.0f, 0.0f, -1.0f));
         move_to(transform.Translation);
-        return setup_Own(parent, param);
+        return setup_Own(parent);
     }
 
     public override void set_buttons(bool on)
@@ -157,32 +144,32 @@ public partial class HUD_Target
         tradeButton!.handle_message(WIN_HIDE, on, 0);
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         if (message == WIN_CLICKED)
         {
-            if (arg1 == MsgArg.Of(closeButton))
+            if (wParam == MsgArg.Of(closeButton))
             {
                 toggle();
                 return 1;
             }
             if (viewObject.get() != null)
             {
-                if (arg1 == MsgArg.Of(nextButton))
+                if (wParam == MsgArg.Of(nextButton))
                 {
                     target_next_part();
                     show_names();
                     subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
                     return 1;
                 }
-                if (arg1 == MsgArg.Of(previousButton))
+                if (wParam == MsgArg.Of(previousButton))
                 {
                     target_previous_part();
                     show_names();
                     subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
                     return 1;
                 }
-                if (arg1 == MsgArg.Of(requestGroupButton))
+                if (wParam == MsgArg.Of(requestGroupButton))
                 {
                     if (Space_GetPlayer() != null && viewObject.get() != null)
                     {
@@ -194,7 +181,7 @@ public partial class HUD_Target
                     }
                     return 1;
                 }
-                if (arg1 == MsgArg.Of(commButton))
+                if (wParam == MsgArg.Of(commButton))
                 {
                     GameObject? player = Space_GetPlayer();
                     if (player != null && viewObject.get() != null)
@@ -203,13 +190,13 @@ public partial class HUD_Target
                     }
                     return 1;
                 }
-                if (arg1 == MsgArg.Of(tradeButton))
+                if (wParam == MsgArg.Of(tradeButton))
                 {
                     return KeyMap_SendEvent(USER_TRADE_REQUEST, false) ? 1 : 0;
                 }
             }
         }
-        return base.handle_message(message, arg1, arg2);
+        return base.handle_message(message, wParam, lParam);
     }
 
     public override void draw()
@@ -591,7 +578,7 @@ public partial class HUD_Target
             }
             case USER_CLOSEST_ENEMY:
             {
-                IObjRW? enemy = playerShip.find_nearest_enemy(clientID);
+                IObjRW? enemy = playerShip.find_nearest_enemy();
                 if (enemy != null)
                 {
                     playerShip.target_object(enemy, SUBOBJ_ID_NONE);
@@ -939,7 +926,7 @@ public partial class HUD_Target
             draw_scan_line();
         }
         glCamera(interfaceCamera);
-        glViewport(viewport[0], viewport[1], viewport[2], viewport[3], "Lancer/space/HUD_Target.cpp", 971);
+        glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         draw_flash(simple);
     }
 
@@ -1397,7 +1384,7 @@ public partial class HUD_Target
             return;
         }
 
-        Messaging_Say(SCANNING_CARGO, false);
+        Messaging_Say(SCANNING_CARGO);
         EquipDescVector cargo = new();
         if (player.scan_cargo(@object, cargo) == 0)
         {
@@ -1415,7 +1402,6 @@ public partial class HUD_Target
 
 internal static partial class HUD_Target_cpp
 {
-    internal static HUDFACTORY<HUD_Target> factory;
     internal static readonly uint SCANNING_CARGO = CreateID("scanning_cargo");
     internal const float REFRESH_TIME = 1.0f;
     internal const uint TYPE_SPEED = 20;
@@ -1431,8 +1417,8 @@ internal static partial class HUD_Target_cpp
         tradeRequestSent = false;
     }
 
-    internal static void AddHardpoint(string? name, object? misc)
+    internal static void AddHardpoint(string? name, object? context)
     {
-        ((HUD_Target)misc!).hardpoints.push_back(name!);
+        ((HUD_Target)context!).hardpoints.push_back(name!);
     }
 }

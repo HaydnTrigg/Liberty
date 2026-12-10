@@ -15,19 +15,16 @@ internal sealed class MotionEvent() : TypedEvent<ThornMotionEvent>(ThornEventTyp
 
     public override bool Update(uint now, List<ScriptEntity> entities) => IsRunning(now);
 
-    public override bool Stop(List<ScriptEntity> entities)
+    public override void Stop(List<ScriptEntity> entities)
     {
         Find<CompoundEntity>(entities, Entity1)?.CompoundControl?.StopMotion(data);
-        return false;
     }
 
     protected override void SetProperties(ThornMotionEvent motion)
     {
         data.Heading = motion.Heading;
-        data.Overlay = motion.Overlay;
         data.StartTime = motion.StartTime;
         data.TimeScale = motion.TimeScale;
-        data.StartTransform = motion.StartTransform;
         data.TransitionDuration = motion.TransitionDuration;
         data.TranslationScale = motion.TranslationScale;
         data.Weight = motion.Weight;
@@ -38,10 +35,8 @@ internal sealed class MotionEvent() : TypedEvent<ThornMotionEvent>(ThornEventTyp
     protected override void ClearProperties()
     {
         data.Heading = -1.0f;
-        data.Overlay = false;
         data.StartTime = 0.0f;
         data.TimeScale = 1.0f;
-        data.StartTransform = null;
         data.TransitionDuration = 0.0f;
         data.TranslationScale = 1.0f;
         data.Weight = 1.0f;
@@ -77,7 +72,7 @@ internal sealed class IKEvent() : TypedEvent<ThornIKEvent>(ThornEventType.StartI
         return IsRunning(now);
     }
 
-    public override bool Stop(List<ScriptEntity> entities)
+    public override void Stop(List<ScriptEntity> entities)
     {
         CompoundEntity? entity = Find<CompoundEntity>(entities, Entity1);
         ScriptEntity? target = Find<ScriptEntity>(entities, Entity2);
@@ -85,7 +80,6 @@ internal sealed class IKEvent() : TypedEvent<ThornIKEvent>(ThornEventType.StartI
         {
             entity.IKControl.StopIK(data);
         }
-        return false;
     }
 
     protected override void SetProperties(ThornIKEvent ik)
@@ -157,37 +151,14 @@ internal sealed class SoundEvent() : TypedEvent<ThornSoundEvent>(ThornEventType.
 
     public override bool Update(uint now, List<ScriptEntity> entities) => IsRunning(now);
 
-    public override bool Stop(List<ScriptEntity> entities)
+    public override void Stop(List<ScriptEntity> entities)
     {
-        Find<SoundEntity>(entities, Entity1)?.SoundControl?.StopSound(data);
-        return false;
+        Find<SoundEntity>(entities, Entity1)?.SoundControl?.StopSound();
     }
 
     protected override void SetProperties(ThornSoundEvent sound) => data.StartTime = sound.StartTime;
 
     protected override void ClearProperties() => data.StartTime = 0;
-}
-
-internal sealed class UserEvent() : TypedEvent<ThornUserEvent>(ThornEventType.UserEvent)
-{
-    public override bool Start(List<ScriptEntity> entities, uint now)
-    {
-        SetEndTime();
-        ScriptEntity? entity = Find<ScriptEntity>(entities, Entity1);
-        return entity?.UserEventControl != null && entity.UserEventControl.StartUserEvent(data);
-    }
-
-    public override bool Update(uint now, List<ScriptEntity> entities) => IsRunning(now);
-
-    public override bool Stop(List<ScriptEntity> entities)
-    {
-        Find<ScriptEntity>(entities, Entity1)?.UserEventControl?.StopUserEvent(data);
-        return false;
-    }
-
-    protected override void SetProperties(ThornUserEvent user) => data.Unknown2C = user.Unknown2C;
-
-    protected override void ClearProperties() => data.Unknown2C = 0;
 }
 
 internal sealed class SetCameraEvent() : TypedEvent<ThornSetCameraEvent>(ThornEventType.SetCamera)
@@ -220,14 +191,6 @@ internal sealed class SetCameraEvent() : TypedEvent<ThornSetCameraEvent>(ThornEv
     }
 
     public override bool Update(uint now, List<ScriptEntity> entities) => false;
-
-    protected override void SetProperties(ThornSetCameraEvent setCamera)
-    {
-    }
-
-    protected override void ClearProperties()
-    {
-    }
 }
 
 internal sealed class ConnectHardpointsEvent() : TypedEvent<ThornConnectHardpointsEvent>(ThornEventType.ConnectHardpoints)
@@ -241,10 +204,9 @@ internal sealed class ConnectHardpointsEvent() : TypedEvent<ThornConnectHardpoin
 
     public override bool Update(uint now, List<ScriptEntity> entities) => IsRunning(now);
 
-    public override bool Stop(List<ScriptEntity> entities)
+    public override void Stop(List<ScriptEntity> entities)
     {
         Find<CompoundEntity>(entities, Entity1)?.CompoundControl?.DisconnectHardpoints(data);
-        return false;
     }
 
     protected override void SetProperties(ThornConnectHardpointsEvent connect)
@@ -271,10 +233,9 @@ internal sealed class SubSceneEvent() : TypedEvent<ThornSubSceneEvent>(ThornEven
 
     public override bool Update(uint now, List<ScriptEntity> entities) => IsRunning(now);
 
-    public override bool Stop(List<ScriptEntity> entities)
+    public override void Stop(List<ScriptEntity> entities)
     {
         Find<SceneEntity>(entities, Entity1)?.ScriptControl?.StopScript();
-        return false;
     }
 
     protected override void SetProperties(ThornSubSceneEvent subScene) => data.StartTime = subScene.StartTime;
@@ -292,10 +253,9 @@ internal sealed class PSysEvent() : TypedEvent<ThornPSysEvent>(ThornEventType.St
 
     public override bool Update(uint now, List<ScriptEntity> entities) => IsRunning(now);
 
-    public override bool Stop(List<ScriptEntity> entities)
+    public override void Stop(List<ScriptEntity> entities)
     {
         Find<PSysEntity>(entities, Entity1)?.PSysControl?.StopPSys();
-        return false;
     }
 
     protected override void SetProperties(ThornPSysEvent psys)
@@ -311,37 +271,11 @@ internal sealed class SubtitleEvent() : TypedEvent<ThornSubtitleEvent>(ThornEven
 {
     public override bool Start(List<ScriptEntity> entities, uint now)
     {
-        GetControl(entities)?.StartSubtitle(data.StringId);
         SetEndTime();
         return true;
     }
 
     public override bool Update(uint now, List<ScriptEntity> entities) => IsRunning(now);
-
-    public override bool Stop(List<ScriptEntity> entities)
-    {
-        GetControl(entities)?.StopSubtitle(data.StringId);
-        return false;
-    }
-
-    protected override void SetProperties(ThornSubtitleEvent subtitle) => data.StringId = subtitle.StringId;
-
-    protected override void ClearProperties()
-    {
-    }
-
-    private ISubtitleControl? GetControl(List<ScriptEntity> entities)
-    {
-        ScriptEntity? entity = Find<ScriptEntity>(entities, Entity1);
-        return entity?.Type switch
-        {
-            ThornEntityType.Deformable => (entity as CompoundEntity)?.SubtitleControl,
-            ThornEntityType.Camera or ThornEntityType.Monitor => (entity as CameraEntity)?.SubtitleControl,
-            ThornEntityType.Sound => (entity as SoundEntity)?.SubtitleControl,
-            ThornEntityType.Scene => (entity as SceneEntity)?.SubtitleControl,
-            _ => null,
-        };
-    }
 }
 
 internal sealed class PathAnimEvent() : TypedEvent<ThornPathAnimEvent>(ThornEventType.StartPathAnimation)
@@ -763,7 +697,7 @@ internal sealed class LightPropertyAnimEvent() : TypedEvent<ThornLightPropertyAn
         else if (Find<SceneEntity>(entities, Entity1, ThornEntityType.Scene) is SceneEntity scene)
         {
             startProps = default;
-            startProps.Color = scene.GetAmbient();
+            startProps.Color = scene.Props.Ambient;
         }
         SetEndTime();
         return true;
@@ -782,7 +716,7 @@ internal sealed class LightPropertyAnimEvent() : TypedEvent<ThornLightPropertyAn
                 }
                 else if (Find<SceneEntity>(entities, Entity2, ThornEntityType.Scene) is SceneEntity targetScene)
                 {
-                    target.Color = targetScene.GetAmbient();
+                    target.Color = targetScene.Props.Ambient;
                 }
             }
 
@@ -813,7 +747,7 @@ internal sealed class LightPropertyAnimEvent() : TypedEvent<ThornLightPropertyAn
                 {
                     SceneEntityProperties sceneProps = scene.Props;
                     sceneProps.Ambient = props.Color;
-                    scene.SetProperties(sceneProps, true);
+                    scene.SetProperties(sceneProps);
                 }
             }
         }
@@ -915,9 +849,9 @@ internal sealed class CameraPropertyAnimEvent() : TypedEvent<ThornCameraProperty
         if (data.PropertyMask != 0)
         {
             ThornCameraProperties target = data.TargetProps;
-            if (Entity2 != ThornEntity.InvalidIndex && Find<CameraEntity>(entities, Entity2, ThornEntityType.Camera) is CameraEntity other)
+            if (Entity2 != ThornEntity.InvalidIndex && Find<CameraEntity>(entities, Entity2, ThornEntityType.Camera) is CameraEntity targetEntity)
             {
-                target = FetchProperties(other);
+                target = FetchProperties(targetEntity);
             }
 
             if (Find<CameraEntity>(entities, Entity1) is CameraEntity camera)
@@ -989,9 +923,9 @@ internal sealed class AudioPropertyAnimEvent() : TypedEvent<ThornAudioPropertyAn
         if (data.PropertyMask != 0)
         {
             ThornAudioProperties target = data.TargetProps;
-            if (Entity2 != ThornEntity.InvalidIndex && Find<SoundEntity>(entities, Entity2, ThornEntityType.Sound) is SoundEntity other)
+            if (Entity2 != ThornEntity.InvalidIndex && Find<SoundEntity>(entities, Entity2, ThornEntityType.Sound) is SoundEntity targetEntity)
             {
-                target = other.Props;
+                target = targetEntity.Props;
             }
 
             if (Find<SoundEntity>(entities, Entity1) is SoundEntity sound)
@@ -1079,9 +1013,9 @@ internal sealed class PSysPropertyAnimEvent() : TypedEvent<ThornPSysPropertyAnim
         if (data.PropertyMask != 0)
         {
             float target = data.SParam;
-            if (Entity2 != ThornEntity.InvalidIndex && Find<PSysEntity>(entities, Entity2, ThornEntityType.PSys) is PSysEntity other)
+            if (Entity2 != ThornEntity.InvalidIndex && Find<PSysEntity>(entities, Entity2, ThornEntityType.PSys) is PSysEntity targetEntity)
             {
-                target = other.SParam;
+                target = targetEntity.SParam;
             }
 
             if (Find<ScriptEntity>(entities, Entity1) != null)
@@ -1176,7 +1110,7 @@ internal sealed class FogPropertyAnimEvent() : TypedEvent<ThornFogPropertyAnimEv
                     props.Fog.FogColor.B = Interpolate(startProps.FogColor.B, target.FogColor.B, percent);
                 }
 
-                scene.SetProperties(props, false);
+                scene.SetProperties(props);
                 scene.SetFog(mask);
             }
         }

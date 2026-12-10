@@ -5,7 +5,6 @@ namespace Liberty.Physics;
 
 public enum mergeType
 {
-	MRGnone = 0,
 	MRGcoplanar,
 	MRGanglecoplanar,
 	MRGconcave,
@@ -13,7 +12,6 @@ public enum mergeType
 	MRGridge,
 	MRGdegen,
 	MRGredundant,
-	ENDmrg
 }
 
 public sealed class mergeT
@@ -26,8 +24,6 @@ public sealed class mergeT
 
 public static partial class qhull_merge
 {
-	public const double qh_ANGLEredundant = 6.0;
-
 	public const double qh_ANGLEdegen = 5.0;
 
 	public const double qh_ANGLEconcave = 1.5;

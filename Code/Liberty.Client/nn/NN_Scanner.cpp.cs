@@ -39,10 +39,6 @@ public partial class NN_Scanner
             {
                 cash.handle_message(WIN_HIDE, 1, 0);
             }
-            if (items.toggle != null)
-            {
-                items.toggle.handle_message(WIN_HIDE, 1, 0);
-            }
             if (cargoLabel != null)
             {
                 cargoLabel.handle_message(WIN_HIDE, 1, 0);
@@ -73,7 +69,7 @@ public partial class NN_Scanner
         foreach (EquipDesc item in cargo.equip)
         {
             bool added = add_row(ref listed, item.get_arch_id(), get_category(item), item.get_count(), 0, 0, false,
-                false, false, 1, 0, 0, false);
+                false, false, 1, 0, false);
             if (found == null && added)
             {
                 found = item;
@@ -120,12 +116,12 @@ public partial class NN_Scanner
         }
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_CLICKED:
-                if (arg1 == MsgArg.Of(closeButton))
+                if (wParam == MsgArg.Of(closeButton))
                 {
                     handle_command(WIN_COMMAND_HIDE, 0, 0);
                     return 1;
@@ -133,8 +129,8 @@ public partial class NN_Scanner
                 break;
 
             case SCANNER_SET_CARGO:
-                items.archID = arg2.AsUInt();
-                cargo.CopyFrom(arg1.AsObject<EquipDescList>()!);
+                items.archID = lParam.AsUInt();
+                cargo.CopyFrom(wParam.AsObject<EquipDescList>()!);
                 update();
                 break;
 
@@ -142,10 +138,10 @@ public partial class NN_Scanner
                 show();
                 break;
         }
-        return base.handle_message(message, arg1, arg2);
+        return base.handle_message(message, wParam, lParam);
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == WIN_COMMAND_HIDE)
         {
@@ -153,7 +149,7 @@ public partial class NN_Scanner
             close();
             return true;
         }
-        return base.handle_command(command, arg1, arg2);
+        return base.handle_command(command, wParam, lParam);
     }
 
     public virtual bool handle(int @event)
@@ -202,7 +198,6 @@ internal static partial class NN_Scanner_cpp
     internal const int IDS_SCANNER_TITLE = 0xBCB;
     internal static readonly Vector SCANNER_POSITION = new(0.0f, 0.076f, -1.288f);
     internal const uint VISIBLE_ROWS = 5;
-    internal static WINFACTORY<NN_Scanner> factory;
 
     internal static bool MayOpen()
     {

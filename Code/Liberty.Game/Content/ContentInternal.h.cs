@@ -25,26 +25,13 @@ public partial class AngerMessage
 
 public partial class ShipTargetMessage
 {
-    public uint ship;
-    public uint unknown04;
     public uint target;
-}
-
-public partial class ShipLeadMessage
-{
-    public uint ship;
-    public uint @object;
-    public int status;
-    public float distance;
-    public Vector position;
 }
 
 public partial class ShipTetherMessage
 {
     public uint ship;
     public uint @object;
-    public uint unknown08;
-    public bool broken;
 }
 
 public partial class RumorHeardMessage
@@ -68,7 +55,6 @@ public partial class RandomMissionInfo : Pub.Controller.CreateParms, RefCounted
     public uint offer_group;
     public uint enemy_group;
     public uint offer_base;
-    public int offer_ids;
     public FmtStr text = new();
     public int reward;
     public float rep_reward;
@@ -78,11 +64,6 @@ public partial class RandomMissionInfo : Pub.Controller.CreateParms, RefCounted
     public int jump_pref;
 
     public RefCounted_State RefCounted_state { get; } = new();
-
-    protected override void Destruct()
-    {
-        base.Destruct();
-    }
 }
 
 public partial class BribeRecord : IClone<BribeRecord>
@@ -192,7 +173,6 @@ public partial class SceneInfo
     public StdVector<SceneActor> actors = new(() => new SceneActor());
     public StdVector<int> users = new();
     public uint text;
-    public uint nooffer_text;
     public uint mission_text;
     public uint relocate_location;
     public uint start_room;
@@ -204,15 +184,12 @@ public partial class DialogLine
 {
     public DialogLine()
     {
-        unknown69 = false;
         first = false;
-        comm.unknown0C = 0.0f;
     }
 
     public string speaker { get; set => field = Text.Fit(value, 47); } = "";
     public string listener { get; set => field = Text.Fit(value, 47); } = "";
     public bool first;
-    public bool unknown69;
     public ObjDistance.Comm comm = new();
 }
 
@@ -279,8 +256,6 @@ public abstract partial class RandomEncounterParams : RefCounted
         public weighted_list<VectorSet<uint>> choices = new();
     }
 
-    public abstract int get_type();
-
     public abstract void dump(CFile? file);
 
     public void get_ship_name(ref string name, StdList<string>? names)
@@ -328,18 +303,13 @@ public abstract partial class RandomEncounterPzr : RefCounted
 
     public abstract void read(RandomEncounterParams? @params, INI_Reader ini);
 
-    public abstract RandomEncounterParams? reset(RandomEncounterParams? @params);
+    public abstract void reset(RandomEncounterParams? @params);
 
     public RefCounted_State RefCounted_state { get; } = new();
 }
 
 public partial class SPParams : RandomEncounterParams
 {
-    public override int get_type()
-    {
-        return 2;
-    }
-
     public const string NAME = "SPParams";
     public int activation;
     public Vector location;
@@ -363,11 +333,6 @@ public partial class SPPzr : RandomEncounterPzr
 
 public partial class TLParams : RandomEncounterParams
 {
-    public override int get_type()
-    {
-        return 3;
-    }
-
     public const string NAME = "TLParams";
     public int attack_chance;
     public int attack_chance_read_in;
@@ -488,7 +453,6 @@ public partial class FactionProps : CommReferrable
     public int jump_preference;
     public ScanParams scan = new();
     public StdVector<uint> goods = new();
-    public StdVector<uint> assassinate_targets = new();
     public int legality;
     public bool singular;
     public StdMap<uint, uint> formations = new();
@@ -561,8 +525,6 @@ public partial class VignetteCriticalLoot
         all_factions = false;
     }
 
-    public int why_desired;
-    public int why_desired2;
     public int name;
     public uint archetype;
     public VectorSet<uint> types = new();
@@ -585,7 +547,6 @@ public partial class VoiceInfo
 
 public static partial class Globals
 {
-    public static object? g_content_module;
     public static IMessageRouter? g_message_router;
 
     public static bool IsEnterEvent(SMEventData? @event)
@@ -675,12 +636,10 @@ public static partial class Globals
         new NamedValue { name = "mission_end", value = STORY_STATE_END },
         new NamedValue { name = null, value = 0 },
     ];
-    public static float g_density_range_mp = (float)(850.0f + 850.0f + 7500.0f);
-    public static float g_dock_arrival_range = 2700.0f;
-    public static float g_spawn_chance = 0.0f;
+    public const float DENSITY_RANGE_MP = 850.0f + 850.0f + 7500.0f;
+    public const float DOCK_ARRIVAL_RANGE = 2700.0f;
     public static bool g_att_clamp = false;
     public static bool g_scan_clamp = false;
-    public static bool g_story_debug = false;
     public const float NPC_UNSET = -1.0f;
     public const float NPC_IN_WING = 24.0f;
     public static StdMap<uint, Dialog> g_dialogs = new();
@@ -731,7 +690,6 @@ public static partial class ContentInternal_h
     public const int CONTENT_MSG_FRIENDLY_FIRE = 0x1005;
     public const int CONTENT_MSG_SHIP_TARGET = 0x1006;
     public const int CONTENT_MSG_JUMPGATE_ACTIVATED = 0x1007;
-    public const int CONTENT_MSG_SHIP_LEAD = 0x1008;
     public const int CONTENT_MSG_NEW_LEADER = 0x1009;
     public const int CONTENT_MSG_NPC_SYSTEM_EXIT = 0x100A;
     public const int CONTENT_MSG_MISSION_STARTED = 0x100B;

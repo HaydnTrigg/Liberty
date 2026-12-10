@@ -21,8 +21,6 @@ public partial class IVP_Friction_Solver
 
 	public IVP_Vector_of_Contact_Info_512 contact_info_vector = new IVP_Vector_of_Contact_Info_512();
 
-	public int gauss_succed;
-
 	public static IVP_DOUBLE get_closing_speed_core_i(IVP_Impact_Solver_Long_Term info,
 		int core_index_i,
 		in IVP_U_Float_Point rot_sped_cs, ref IVP_U_Float_Point speed_ws)

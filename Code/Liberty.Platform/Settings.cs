@@ -32,16 +32,16 @@ public static class Settings
         string? overrides = Environment.GetEnvironmentVariable(SettingsVariable);
         if (overrides != null)
         {
-            foreach (string item in overrides.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (string setting in overrides.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                int equals = item.IndexOf('=');
-                int dot = equals < 0 ? -1 : item.IndexOf('.', 0, equals);
+                int equals = setting.IndexOf('=');
+                int dot = equals < 0 ? -1 : setting.IndexOf('.', 0, equals);
                 if (dot <= 0)
                 {
-                    Log.Warning($"{SettingsVariable}: '{item}' is not Section.Key=value");
+                    Log.Warning($"{SettingsVariable}: '{setting}' is not Section.Key=value");
                     continue;
                 }
-                values.Add((item[..dot].Trim(), item[(dot + 1)..equals].Trim(), item[(equals + 1)..].Trim()));
+                values.Add((setting[..dot].Trim(), setting[(dot + 1)..equals].Trim(), setting[(equals + 1)..].Trim()));
             }
         }
         values.AddRange(Read(Path.Combine(AppContext.BaseDirectory, FileName)));

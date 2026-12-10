@@ -252,22 +252,6 @@ internal static partial class ZItem_cpp
     internal const float NEAR_DISTANCE_SQUARED = (float)(200.0f * 200.0f);
     internal const ushort MIN_VISIBILITY = 3;
 
-    internal static Heap? Heap16_heap;
-
-    internal static Heap Heap16()
-    {
-        Heap16_heap ??= new Heap(16, -1);
-        return Heap16_heap;
-    }
-
-    internal static Heap? Heap12_heap;
-
-    internal static Heap Heap12()
-    {
-        Heap12_heap ??= new Heap(12, -1);
-        return Heap12_heap;
-    }
-
     internal static StdVector<ZItem.Zitem?>[] lists = Arrays.New((int)ZItemListIndex.LIST_COUNT, () => new StdVector<ZItem.Zitem?>());
 
     internal static void Add(int list, ZItem.Zitem? item)

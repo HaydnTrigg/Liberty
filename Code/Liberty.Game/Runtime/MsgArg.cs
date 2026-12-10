@@ -26,8 +26,6 @@ public readonly struct MsgArg : IEquatable<MsgArg>
 
     public uint AsUInt() => unchecked((uint)Value);
 
-    public bool AsBool() => Value != 0;
-
     public static implicit operator MsgArg(int value) => new(value);
 
     public static implicit operator MsgArg(uint value) => new((long)value);

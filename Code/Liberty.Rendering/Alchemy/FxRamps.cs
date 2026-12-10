@@ -8,8 +8,6 @@ internal static class FxEasing
 {
     public const uint Step = 0;
 
-    public const uint Linear = 1;
-
     public const uint In = 2;
 
     public const uint Out = 3;
@@ -103,11 +101,10 @@ internal abstract class FxLeafRamp<TValue>
 
     public void Clear() => keys.Clear();
 
-    protected int AddValue(float time, TValue value)
+    protected void AddValue(float time, TValue value)
     {
-        int index = FxKeys.Insert(keys, new Key(time, value));
+        FxKeys.Insert(keys, new Key(time, value));
         ResetSegment();
-        return index;
     }
 
     protected bool Find(float time, out int lower, out float fraction, out TValue value)
@@ -172,7 +169,7 @@ internal abstract class FxLeafRamp<TValue>
 
 internal sealed class FxRampSingle : FxLeafRamp<float>, IFxScalarCurve
 {
-    public int AddKey(float time, float value) => AddValue(time, value);
+    public void AddKey(float time, float value) => AddValue(time, value);
 
     public float Sample(float time)
     {
@@ -213,7 +210,7 @@ internal sealed class FxRampSingle : FxLeafRamp<float>, IFxScalarCurve
 
 internal sealed class FxRampColor : FxLeafRamp<uint>
 {
-    public int AddKey(float time, float red, float green, float blue) => AddValue(time, FxColors.Pack(red, green, blue));
+    public void AddKey(float time, float red, float green, float blue) => AddValue(time, FxColors.Pack(red, green, blue));
 
     public (float Red, float Green, float Blue) Sample(float time) => FxColors.Unpack(SamplePacked(time));
 

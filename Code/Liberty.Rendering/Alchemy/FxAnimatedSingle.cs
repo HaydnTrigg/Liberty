@@ -31,7 +31,7 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
 
     public void Clear() => keys?.Clear();
 
-    public int AddKey(float time, in FxAnimatedKey key)
+    public void AddKey(float time, in FxAnimatedKey key)
     {
         keys ??= [];
         HermiteKey hermite = new(key.Value, time, key.SlopeIn, key.SlopeOut);
@@ -41,7 +41,6 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
             index++;
         }
         keys.Insert(index, hermite);
-        return index;
     }
 
     public float GetKeyTime(int index) => keys != null ? keys[index].Time : 0.0f;

@@ -90,7 +90,7 @@ public partial class HUD_Target_Base
             StdMap<int, int> lods = new();
             ArchLod_SetInstanceLod(instance, 3, lods);
             wire.Init(instance, ColorToARGB(color));
-            ArchLod_RestoreInstanceLods(instance, lods);
+            ArchLod_RestoreInstanceLods(lods);
             mark_wire_parts();
         }
         else
@@ -274,7 +274,7 @@ public partial class HUD_Target_Base
         pane.Y0 += FloatToInt((pane.Y1 - pane.Y0) * 0.125f);
         pane.X1 -= FloatToInt(border);
         pane.Y1 -= FloatToInt(border);
-        camera.set_pane(pane, true);
+        camera.set_pane(pane);
 
         if (!set_view_distanceScale_guard)
         {
@@ -294,7 +294,7 @@ public partial class HUD_Target_Base
             place_view(ref view, set_view_distanceScale * radius * 1.1f);
         }
 
-        glViewportCamera(camera, "Lancer/space/HUD_Target_Base.cpp", 303);
+        glViewportCamera(camera);
         glPerspectiveCamera(camera);
         viewSet = true;
     }
@@ -355,12 +355,11 @@ public partial class HUD_Target_Base
                 }
             }
         }
-        post_draw();
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
-        if (message == WIN_CLICKED && arg1 == MsgArg.Of(openButton))
+        if (message == WIN_CLICKED && wParam == MsgArg.Of(openButton))
         {
             toggle();
         }
@@ -409,7 +408,7 @@ public partial class HUD_Target_Base
             return 0;
         }
 
-        RayPick pick = new(true);
+        RayPick pick = new();
         pick.set_ray(camera.Position, end);
         uint ids = 0;
         CEquipTraverser equips = new((int)(CEquip.ATTACHED_TYPES & ~CEquip.SHIELD_TYPE));

@@ -4,7 +4,7 @@ using static Liberty.Game.Content.NpcPersonality_cpp;
 
 public partial class NpcPersonality
 {
-    public static bool read_value(INI_Reader ini, NpcPersonalityInfo info)
+    public static void read_value(INI_Reader ini, NpcPersonalityInfo info)
     {
         if (ini.is_value("nickname"))
         {
@@ -39,14 +39,12 @@ public partial class NpcPersonality
         }
         else
         {
-            return false;
+            return;
         }
-        return true;
     }
 
     public NpcPersonality(NpcPersonalityInfo? info) : base(info)
     {
-        CommReferrable.Construct(this);
         in_combat = false;
         state_graph = info!.state_graph;
 
@@ -114,7 +112,7 @@ internal static partial class NpcPersonality_cpp
 {
     public partial class NpcPersonalityRep : RepInstance
     {
-        public NpcPersonalityRep(string? nickname, uint group) : base(nickname)
+        public NpcPersonalityRep(string? nickname, uint group)
         {
             Pub.Reputation.GetReputation(ref rep, nickname);
             Pub.Reputation.SetAffiliation(rep, group);

@@ -48,10 +48,6 @@ public static partial class Globals
         NN_Error? dialog = CreateError(parent);
         if (dialog != null)
         {
-            if (dialog.title != null)
-            {
-                dialog.title.hide();
-            }
             if (dialog.text != null)
             {
                 dialog.text.set_text_resource(ids);
@@ -65,9 +61,9 @@ public static partial class Globals
         return Win3D_FindByType("NN_Error");
     }
 
-    public static void NN_GeneralDialogs_ShowError(uint ids, bool online, Win3D? parent)
+    public static void NN_GeneralDialogs_ShowError(uint ids, bool online)
     {
-        NN_GeneralDialogs_OpenError(ids, parent);
+        NN_GeneralDialogs_OpenError(ids, null);
 
         int exitCode = 0;
         while (Win3D_FindByType("NN_Error") != null)
@@ -102,58 +98,11 @@ public static partial class Globals
         }
     }
 
-    public static bool NN_GeneralDialogs_ShowFatalError(string? message)
+    public static bool NN_GeneralDialogs_PromptText(uint ids, ref string text)
     {
-        if (Win3D_FindByType("NN_Error") != null)
-        {
-            return true;
-        }
-
-        NN_Error? dialog = CreateError(null);
-        if (dialog != null)
-        {
-            if (dialog.title != null)
-            {
-                dialog.title.show();
-            }
-            string text = Text.Fit(message!, 1024);
-            if (dialog.text != null)
-            {
-                dialog.text.handle_message(TEXT_SET_TEXT, text, 0);
-            }
-            dialog.capture_mouse();
-        }
-
-        int exitCode = 0;
-        global::System.Threading.Thread.Sleep(10);
-        while (Main_PumpMessages(ref exitCode))
-        {
-            Win3D_Update(Timing_GetDelta());
-            Win3D? window = Win3D_FindByType("NN_Error");
-            if (window == null)
-            {
-                break;
-            }
-            if (RenderMgr_BeginScene())
-            {
-                Win3D_BeginDraw();
-                window.draw();
-                NeuroNet_FlushControls();
-                Mouse_Update();
-                RenderMgr_EndScene();
-                RenderMgr_SwapBuffers();
-            }
-            global::System.Threading.Thread.Sleep(10);
-        }
-        return true;
-    }
-
-    public static bool NN_GeneralDialogs_PromptText(uint ids, ref string text, bool online, uint okTip)
-    {
-        PromptSetup setup = new() { firstTip = okTip, secondTip = 0, kind = PROMPT_TEXT };
         global::System.Runtime.CompilerServices.StrongBox<int> result = new(ANSWER_NO);
         global::System.Runtime.CompilerServices.StrongBox<string> value = new(text);
-        NN_Prompt? prompt = OpenPrompt(setup);
+        NN_Prompt? prompt = OpenPrompt(PROMPT_TEXT);
         if (prompt != null)
         {
             prompt.set_text(ids, STYLE_PROMPT);
@@ -166,7 +115,7 @@ public static partial class Globals
             prompt.capture_mouse();
         }
 
-        bool waited = WaitForPrompt(online);
+        bool waited = WaitForPrompt();
         text = value.Value!;
         if (!waited)
         {
@@ -175,40 +124,38 @@ public static partial class Globals
         return result.Value == ANSWER_YES;
     }
 
-    public static bool NN_GeneralDialogs_PromptYesNo(uint ids, uint style, bool online, int yesTip, int noTip)
+    public static bool NN_GeneralDialogs_PromptYesNo(uint ids)
     {
-        PromptSetup setup = new() { firstTip = (uint)yesTip, secondTip = (uint)noTip, kind = PROMPT_YES_NO };
         global::System.Runtime.CompilerServices.StrongBox<int> result = new(ANSWER_NO);
-        NN_Prompt? prompt = OpenPrompt(setup);
+        NN_Prompt? prompt = OpenPrompt(PROMPT_YES_NO);
         if (prompt != null)
         {
-            prompt.set_text(ids, style);
+            prompt.set_text(ids, Intro_cpp.STYLE_DIALOG);
             prompt.result = result;
             prompt.capture_mouse();
         }
 
-        if (!WaitForPrompt(online))
+        if (!WaitForPrompt())
         {
             return false;
         }
         return result.Value == ANSWER_YES;
     }
 
-    public static bool NN_GeneralDialogs_PromptChoice(RenderDisplayList? text, uint style, RenderDisplayList? choice1, RenderDisplayList? choice2, ref int choice, bool online)
+    public static bool NN_GeneralDialogs_PromptChoice(RenderDisplayList? text, RenderDisplayList? choice1, RenderDisplayList? choice2, ref int choice)
     {
-        PromptSetup setup = new() { firstTip = 0, secondTip = 0, kind = PROMPT_CHOICE };
         global::System.Runtime.CompilerServices.StrongBox<int> result = new(ANSWER_NO);
-        NN_Prompt? prompt = OpenPrompt(setup);
+        NN_Prompt? prompt = OpenPrompt(PROMPT_CHOICE);
         if (prompt != null)
         {
-            prompt.set_text(text!, style);
+            prompt.set_text(text!, Intro_cpp.STYLE_DIALOG);
             prompt.result = result;
             prompt.set_choice(0, choice1!);
             prompt.set_choice(1, choice2!);
             prompt.capture_mouse();
         }
 
-        if (!WaitForPrompt(online))
+        if (!WaitForPrompt())
         {
             return false;
         }
@@ -272,7 +219,7 @@ internal static partial class NN_GeneralDialogs_cpp
     internal const uint DIALOG_Z_ORDER = 110;
     internal const uint DIALOG_LAYER = 6;
     internal const uint IDS_NETWORK_OPERATION = 0x736;
-    internal const uint IDS_OK_TIP = 0xD48;
+    internal const uint IDS_OK_TIP = 3400;
     internal const uint STYLE_PROMPT = 0x5C12;
     internal const float PROMPT_TEXT_WIDTH = 0.7f;
     internal const float PROMPT_TEXT_HEIGHT = 0.15f;
@@ -282,13 +229,6 @@ internal static partial class NN_GeneralDialogs_cpp
     internal const float PROMPT_EDIT_HEIGHT = 0.03f;
     internal const float PROMPT_EDIT_X = -0.3f;
     internal const float PROMPT_EDIT_Y = -0.015f;
-
-    public partial class PromptSetup
-    {
-        public uint firstTip;
-        public uint secondTip;
-        public int kind;
-    }
 
     internal static readonly Vector ORIGIN = new(0.0f, 0.0f, 0.0f);
 
@@ -325,9 +265,8 @@ internal static partial class NN_GeneralDialogs_cpp
         {
             Mouse_SetCursor("Arrow", false);
             create_static("ExitFrame", "Interface\\NeuroNet\\Options\\alt-f4window.cmp", new Vector(0.0f, 0.0f, -1.0f),
-                null, ORIGIN, false, false, false, true, true, false, true, 0, 0, false, ORIGIN);
-            text = create_text("ExitText", "Normal", new Vector(0.0f, 0.059f, -1.0f), null, 0.36f, 0.03f, 1.25f,
-                (int)IDS_NETWORK_OPERATION, 1, 0, false);
+                null, ORIGIN, false, false, false, true, true, false, 0);
+            text = create_text("ExitText", "Normal", new Vector(0.0f, 0.059f, -1.0f), null, 0.36f, 0.03f, (int)IDS_NETWORK_OPERATION, 1, 0, false);
             text!.block!.set_wrap(true);
             zOrder = DIALOG_Z_ORDER;
             layer = DIALOG_LAYER;
@@ -355,11 +294,11 @@ internal static partial class NN_GeneralDialogs_cpp
             return false;
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             if (message == WIN_VENDOR_SHOW_AT)
             {
-                MoveDialog(this, arg1);
+                MoveDialog(this, wParam);
             }
             return 0;
         }
@@ -447,18 +386,14 @@ internal static partial class NN_GeneralDialogs_cpp
         {
             Mouse_SetCursor("Arrow", false);
             create_static("Frame", "Interface\\NeuroNet\\errorexplanation.cmp", new Vector(0.0f, 0.0f, -1.7f), null,
-                ORIGIN, false, false, false, true, true, false, true, 0, 0, false, ORIGIN);
-            text = create_text("Text", "SubHeader", new Vector(0.0f, 0.0f, -1.0f), null, 0.53f, 0.1335f, 1.25f, 0, 1, 0,
+                ORIGIN, false, false, false, true, true, false, 0);
+            text = create_text("Text", "SubHeader", new Vector(0.0f, 0.0f, -1.0f), null, 0.53f, 0.1335f, 0, 1, 0,
                 false);
             text!.block!.set_wrap(true);
             button = create_button("ErrorOkayButton", "ui_select_item", new Vector(-0.012f, -0.075f, -1.0f),
-                new Vector(0.133f, 0.026f, 0.0f), false, false, 0, 0, 0);
-            okText = create_text("ErrorOkayText", "ButtonText", new Vector(-0.023f, -0.09f, -1.0f), null, 0.158f,
-                0.06f, 1.25f, (int)IDS_OK, 1, 0, false);
-            title = create_text("ErrorDialogTitle", "PageHeader", new Vector(-0.231f, 0.117f, -1.0f), null, 0.45f,
-                0.06f, 1.2f, 1000, 1, 0, true);
-            title!.block!.set_wrap(true);
-            title.handle_message(TEXT_SET_TEXT, PRODUCT_ERROR_TITLE, 0);
+                new Vector(0.133f, 0.026f, 0.0f), false, 0, 0, 0);
+            create_text("ErrorOkayText", "ButtonText", new Vector(-0.023f, -0.09f, -1.0f), null, 0.158f,
+                0.06f, (int)IDS_OK, 1, 0, false);
             zOrder = DIALOG_Z_ORDER;
             layer = DIALOG_LAYER;
             paused = Pause_Suspend();
@@ -485,18 +420,18 @@ internal static partial class NN_GeneralDialogs_cpp
             return false;
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             switch (message)
             {
                 case WIN_CLICKED:
-                    if (arg1 == MsgArg.Of(button))
+                    if (wParam == MsgArg.Of(button))
                     {
                         close();
                     }
                     break;
                 case WIN_VENDOR_SHOW_AT:
-                    MoveDialog(this, arg1);
+                    MoveDialog(this, wParam);
                     break;
             }
             return 0;
@@ -528,8 +463,6 @@ internal static partial class NN_GeneralDialogs_cpp
         public bool paused;
         public TextControl? text;
         public WireButtonControl? button;
-        public TextControl? okText;
-        public TextControl? title;
     }
 
     public partial class NN_Prompt : WinControl, Event.Handler
@@ -554,11 +487,10 @@ internal static partial class NN_GeneralDialogs_cpp
                 return false;
             }
 
-            PromptSetup prompt = param.AsObject<PromptSetup>()!;
             Mouse_SetCursor("Arrow", false);
-            kind = prompt.kind;
+            kind = param.AsInt();
             create_static("PromptFrame", "Interface\\NeuroNet\\errorexplanation.cmp", new Vector(0.0f, 0.0f, -1.7f),
-                null, ORIGIN, false, false, false, true, true, false, true, 0, 0, false, ORIGIN);
+                null, ORIGIN, false, false, false, true, true, false, 0);
             text = create_rich_text("PromptText", PROMPT_TEXT_WIDTH, PROMPT_TEXT_HEIGHT,
                 new Vector(PROMPT_TEXT_X, PROMPT_TEXT_Y, -1.0f), true);
 
@@ -584,30 +516,25 @@ internal static partial class NN_GeneralDialogs_cpp
             }
 
             uint firstTip = kind == PROMPT_TEXT ? IDS_OK_TIP : 0;
-            if (prompt.firstTip != 0)
-            {
-                firstTip = prompt.firstTip;
-            }
-            uint secondTip = prompt.secondTip;
 
             Vector buttonSize = new Vector(0.05f, 0.017f, 0.0f);
             if (kind == PROMPT_TEXT)
             {
                 first = create_rich_text_button("PromptOk", "ui_select_item", new Vector(0.0f, -0.065f, -1.0f), buttonSize,
-                    false, false, (int)firstTip, IDS_OK, 0, 0);
+                    false, (int)firstTip, IDS_OK, 0, 0);
             }
             else if (kind == PROMPT_YES_NO || kind == PROMPT_CHOICE)
             {
                 bool yesNo = kind == PROMPT_YES_NO;
                 first = create_rich_text_button("PromptYes", "ui_select_item", new Vector(-0.07f, -0.065f, -1.0f),
-                    buttonSize, false, false, (int)firstTip, yesNo ? IDS_YES : 0, 0, 0);
+                    buttonSize, false, (int)firstTip, yesNo ? IDS_YES : 0, 0, 0);
                 second = create_rich_text_button("PromptNo", "ui_select_item", new Vector(0.07f, -0.065f, -1.0f),
-                    buttonSize, false, false, (int)secondTip, yesNo ? IDS_NO : 0, 0, 0);
+                    buttonSize, false, 0, yesNo ? IDS_NO : 0, 0, 0);
             }
 
             cancel = create_button_control("PromptExit", "Interface\\NeuroNet\\Inventory\\X.3db", null,
                 "ui_select_item", null, new Vector(0.345f, 0.105f, -1.0f), null, new Vector(0.02f, 0.02f, 0.0f), false,
-                false, false, false, 0, 0, 0);
+                false, 0, 0, 0);
             zOrder = DIALOG_Z_ORDER;
             layer = DIALOG_LAYER;
             switch (kind)
@@ -631,7 +558,7 @@ internal static partial class NN_GeneralDialogs_cpp
             base.draw();
         }
 
-        public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+        public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
         {
             switch (command)
             {
@@ -642,29 +569,29 @@ internal static partial class NN_GeneralDialogs_cpp
                     close(ANSWER_NO);
                     return true;
             }
-            return base.handle_command(command, arg1, arg2);
+            return base.handle_command(command, wParam, lParam);
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             switch (message)
             {
                 case WIN_CLICKED:
-                    if (arg1 == MsgArg.Of(cancel))
+                    if (wParam == MsgArg.Of(cancel))
                     {
                         close(ANSWER_NO);
                     }
-                    else if (arg1 == MsgArg.Of(second))
+                    else if (wParam == MsgArg.Of(second))
                     {
                         close(kind == PROMPT_CHOICE ? ANSWER_SECOND : ANSWER_NO);
                     }
-                    else if (arg1 == MsgArg.Of(first))
+                    else if (wParam == MsgArg.Of(first))
                     {
                         close(kind == PROMPT_CHOICE ? ANSWER_FIRST : ANSWER_YES);
                     }
                     break;
                 case WIN_VENDOR_SHOW_AT:
-                    MoveDialog(this, arg1);
+                    MoveDialog(this, wParam);
                     break;
             }
             return 0;
@@ -750,10 +677,6 @@ internal static partial class NN_GeneralDialogs_cpp
         public RichTextWireButtonControl? first;
     }
 
-    internal static WINFACTORY<NN_NetworkOperation> networkOperationFactory;
-    internal static WINFACTORY<BlockingDialog> blockingDialogFactory;
-    internal static WINFACTORY<NN_Error> errorFactory;
-    internal static WINFACTORY<NN_Prompt> promptFactory;
 
     internal static NN_Error? CreateError(Win3D? parent)
     {
@@ -765,12 +688,12 @@ internal static partial class NN_GeneralDialogs_cpp
         return dialog;
     }
 
-    internal static NN_Prompt? OpenPrompt(PromptSetup setup)
+    internal static NN_Prompt? OpenPrompt(int kind)
     {
         Win3D? window = Win3D_FindByType("NN_Prompt");
         if (window == null)
         {
-            window = Win3D_CreateWindow("NN_Prompt", "NN_Prompt", null, MsgArg.Of(setup));
+            window = Win3D_CreateWindow("NN_Prompt", "NN_Prompt", null, kind);
         }
         NN_Prompt? prompt = (NN_Prompt?)window;
         if (prompt != null)
@@ -780,38 +703,25 @@ internal static partial class NN_GeneralDialogs_cpp
         return prompt;
     }
 
-    internal static bool WaitForPrompt(bool online)
+    internal static bool WaitForPrompt()
     {
         int exitCode = 0;
         while (Win3D_FindByType("NN_Prompt") != null)
         {
             global::System.Threading.Thread.Sleep(10);
-            UpdateGameTime();
+            Timing_Update();
             if (!Main_PumpMessages(ref exitCode))
             {
                 return false;
             }
-            if (online)
-            {
-                if (Globals.g_pServer != null)
-                {
-                    Globals.g_pServer.Update();
-                }
-            }
-            else
-            {
-                WaitForClientRunPermission();
-            }
+            WaitForClientRunPermission();
             double dt = Timing_GetDelta();
             Win3D_Update(dt);
             if (currentEnvironment != null)
             {
                 currentEnvironment.update((float)dt);
             }
-            if (!online)
-            {
-                GiveServerRunPermission();
-            }
+            GiveServerRunPermission();
         }
         return true;
     }

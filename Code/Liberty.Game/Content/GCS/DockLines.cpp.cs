@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.DockLines_cpp;
 
 public partial class GcsDockRequest
 {
@@ -488,8 +487,4 @@ public partial class GcsTradeHome
         GetRoute(npc, ref home, ref destination);
         add_line(GetDestinationLine(home));
     }
-}
-
-internal static partial class DockLines_cpp
-{
 }

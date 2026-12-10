@@ -49,7 +49,7 @@ public partial class CliEngine
         if (!cliarch()!.cruiseDisruptEffect.IsEmpty())
         {
             disruptEffect = EffectArch_Find(cliarch()!.cruiseDisruptEffect.id);
-            disruptEffect!.AddRef(false);
+            disruptEffect!.AddRef();
         }
 
         create_effects();
@@ -84,7 +84,7 @@ public partial class CliEngine
                 release_sounds();
                 if (owner_is_living_player())
                 {
-                    Messaging_Say(ENGINE_DESTROYED, false);
+                    Messaging_Say(ENGINE_DESTROYED);
                 }
                 break;
 

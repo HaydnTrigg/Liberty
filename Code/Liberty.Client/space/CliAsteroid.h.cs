@@ -5,11 +5,6 @@ public static partial class CliAsteroid
 {
     public partial class AsteroidCube : IClone<AsteroidCube>
     {
-        public CmnAsteroid.CAsteroidCube? cmnCube;
-        public uint id;
-        public Matrix3 orient;
-        public Vector pos;
-        public int cubeSize;
         public StdMap<uint, GameObject?> asteroids = new();
 
         public AsteroidCube Clone()
@@ -21,11 +16,6 @@ public static partial class CliAsteroid
 
         public void CopyFrom(AsteroidCube other)
         {
-            cmnCube = other.cmnCube;
-            id = other.id;
-            orient = other.orient;
-            pos = other.pos;
-            cubeSize = other.cubeSize;
             asteroids.CopyFrom(other.asteroids);
         }
     }

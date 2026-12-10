@@ -131,7 +131,7 @@ public partial class StartCameraParticlesAction
         arch = EffectArch_Find(effect.id);
         if (arch != null)
         {
-            arch.AddRef(false);
+            arch.AddRef();
         }
         return base.Load();
     }
@@ -184,10 +184,6 @@ public partial class StartEffectAction
                     Vector translation = ReadVector(ini);
                     attachments.back().offset.Translation = translation;
                 }
-                else
-                {
-                    ini.log_link("StartEffectAction::Read() pos_offset precedes any hardpoint.  Ignored.");
-                }
             }
             else if (ini.is_value("ori_offset"))
             {
@@ -197,10 +193,6 @@ public partial class StartEffectAction
                     float roll = ini.get_value_float(1);
                     float yaw = ini.get_value_float(2);
                     attachments.back().offset.Orientation.SetOrientation(pitch, roll, yaw);
-                }
-                else
-                {
-                    ini.log_link("StartEffectAction::Read() ori_offset precedes any hardpoint.  Ignored.");
                 }
             }
         }
@@ -292,7 +284,7 @@ public partial class StartEffectAction
         arch = EffectArch_Find(effect.id);
         if (arch != null)
         {
-            arch.AddRef(false);
+            arch.AddRef();
         }
         return base.Load();
     }

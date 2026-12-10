@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.Descriptions_cpp;
 
 public partial class MetaBehavior
 {
@@ -36,12 +35,12 @@ public partial class MetaBehaviorParams
         destination_base = null;
     }
 
-    public void set_route(uint home, uint destination, StdVector<uint> bases, int rep)
+    public void set_route(uint home, uint destination, int rep)
     {
         this.home = home;
         this.destination = destination;
-        home_base = find_base(home, bases, rep);
-        destination_base = find_base(destination, bases, rep);
+        home_base = find_base(home, rep);
+        destination_base = find_base(destination, rep);
     }
 
     public void get_route(ref uint home, ref uint destination, ref BaseInfo? home_base, ref BaseInfo? destination_base)
@@ -58,7 +57,7 @@ public partial class MetaBehaviorParams
         }
     }
 
-    public BaseInfo? find_base(uint @object, StdVector<uint> bases, int rep)
+    public BaseInfo? find_base(uint @object, int rep)
     {
         uint @base = 0;
         uint type = 0;
@@ -113,8 +112,6 @@ public partial class GotoGuideDef
         offset = new Vector(0.0f, 0.0f, 0.0f);
         destination = new Vector(0.0f, 0.0f, 0.0f);
         radius = 0;
-        cruise = false;
-        no_cruise = false;
         lead = true;
     }
 
@@ -201,7 +198,7 @@ public static partial class Globals
         return MB_NOTHING;
     }
 
-    public static bool CreateMetaBehavior(MetaBehaviorInfo? info, global::Liberty.Game.Runtime.ComPtr<MetaBehavior> behavior)
+    public static void CreateMetaBehavior(MetaBehaviorInfo? info, global::Liberty.Game.Runtime.ComPtr<MetaBehavior> behavior)
     {
         MetaBehavior? created = null;
 
@@ -237,7 +234,6 @@ public static partial class Globals
         {
             ((IRefCounted)behavior.ptr).Release();
         }
-        return behavior.ptr != null;
     }
 
     public static void ReadMetaBehaviorDefs(INI_Reader ini, RefList defs, ref ID_String nickname)
@@ -272,8 +268,4 @@ public static partial class Globals
             }
         }
     }
-}
-
-internal static partial class Descriptions_cpp
-{
 }

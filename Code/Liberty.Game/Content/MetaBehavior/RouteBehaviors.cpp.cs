@@ -74,12 +74,12 @@ public partial class RouteBehavior
         const float range = 2500.0f;
         if (home_distance < destination_distance)
         {
-            PlanRoute(owner.get_system(), owner.get_position(), home_position, directives, 1, range);
+            PlanRoute(owner.get_system(), owner.get_position(), home_position, directives, range);
             reverse_route();
         }
         else
         {
-            PlanRoute(owner.get_system(), owner.get_position(), destination_position, directives, 1, range);
+            PlanRoute(owner.get_system(), owner.get_position(), destination_position, directives, range);
         }
 
         if (directives.empty())
@@ -217,7 +217,7 @@ public partial class TradeBehavior
         Matrix3 orientation = default;
 
         Pub.SpaceObj.GetLocation(destination, ref to, ref orientation);
-        PlanWaypoints(owner.get_system(), from, to, waypoints, 1, 1500.0f, true);
+        PlanWaypoints(owner.get_system(), from, to, waypoints, 1500.0f);
 
         if (waypoints.empty() || waypoints.front().kind == 1)
         {
@@ -280,7 +280,7 @@ public partial class ApproachTask
             switch (state)
             {
                 case 0:
-                    PlanRoute(owner.get_system(), owner.get_position(), position, directives, 1, radius);
+                    PlanRoute(owner.get_system(), owner.get_position(), position, directives, radius);
                     if (directives.empty())
                     {
                         state = 4;
@@ -304,7 +304,7 @@ public partial class ApproachTask
                         from = owner.get_position();
                     }
 
-                    PlanRoute(owner.get_system(), from, position, directives, 1, radius);
+                    PlanRoute(owner.get_system(), from, position, directives, radius);
                     if (directives.empty())
                     {
                         state = 4;
@@ -394,7 +394,7 @@ public partial class WanderBehavior
         Vector position = owner.get_position();
         Vector nearest = default;
 
-        if (FindNearObject(owner.get_system().get_id(), position, g_wander_clearance, ref nearest))
+        if (FindNearObject(owner.get_system().get_id(), position, WANDER_CLEARANCE, ref nearest))
         {
             Vector away = position - nearest;
             away.Normalize();

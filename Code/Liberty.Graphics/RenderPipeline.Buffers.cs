@@ -88,23 +88,22 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult DestroyVertexBuffer(uint id)
+    public void DestroyVertexBuffer(uint id)
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         GeometryBuffer? buffer = id == 0 || id == SpecialId ? null : vertexBuffers.Remove(id);
         if (buffer == null)
         {
-            return GraphicsResult.Invalid;
+            return;
         }
         if (selectedVertexBuffer == id)
         {
             SelectVertexBufferOrNone(0);
         }
         buffer.Dispose();
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult LockVertexBuffer(uint id, uint* start, uint count, out void* data)
@@ -129,18 +128,18 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult UnlockVertexBuffer(uint id)
+    public void UnlockVertexBuffer(uint id)
     {
         GeometryBuffer? buffer = device != null ? VertexBufferOf(id) : null;
         if (buffer == null)
         {
-            return GraphicsResult.Invalid;
+            return;
         }
         if (Tracing)
         {
             buffer.KeepCopy();
         }
-        return buffer.Unlock() ? GraphicsResult.Ok : GraphicsResult.Failed;
+        buffer.Unlock();
     }
 
     public GraphicsResult SelectVertexBuffer(uint id)
@@ -172,9 +171,9 @@ public sealed unsafe partial class RenderPipeline
     public GraphicsResult IsVertexBuffer(uint id) =>
         device != null && VertexBufferOf(id) is { HasMemory: true } ? GraphicsResult.Ok : GraphicsResult.Failed;
 
-    public GraphicsResult GetVertexBuffer(uint id, out uint vertexFormat, out uint count, out void* locked)
+    public GraphicsResult GetVertexBuffer(uint id, out uint vertexFormat, out void* locked)
     {
-        vertexFormat = count = 0;
+        vertexFormat = 0;
         locked = null;
         GeometryBuffer? buffer = device != null ? VertexBufferOf(id) : null;
         if (buffer == null || !buffer.HasMemory)
@@ -182,7 +181,6 @@ public sealed unsafe partial class RenderPipeline
             return GraphicsResult.Failed;
         }
         vertexFormat = buffer.VertexFormat;
-        count = buffer.Count;
         locked = buffer.Locked;
         return GraphicsResult.Ok;
     }
@@ -256,11 +254,11 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult ReleaseVertexBuffer(uint id)
+    public void ReleaseVertexBuffer(uint id)
     {
         if (id == 0)
         {
-            return GraphicsResult.Invalid;
+            return;
         }
         GeometryBuffer? buffer = VertexBufferOf(id);
         if (Tracing)
@@ -276,14 +274,13 @@ public sealed unsafe partial class RenderPipeline
         {
             availableBuffers.Add(id);
         }
-        return unlocked ? GraphicsResult.Ok : GraphicsResult.Failed;
     }
 
-    public GraphicsResult CleanupVertexBuffers()
+    public void CleanupVertexBuffers()
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         if (copyVertexBuffer != 0)
         {
@@ -297,7 +294,6 @@ public sealed unsafe partial class RenderPipeline
         availableBuffers.Clear();
         selectedVertexBuffer = 0;
         selectedIndexBuffer = 0;
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult CreateIndexBuffer(uint count, uint flags, out uint id)
@@ -317,23 +313,22 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult DestroyIndexBuffer(uint id)
+    public void DestroyIndexBuffer(uint id)
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         GeometryBuffer? buffer = id == 0 || id == SpecialId ? null : indexBuffers.Remove(id);
         if (buffer == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         if (selectedIndexBuffer == id)
         {
             selectedIndexBuffer = 0;
         }
         buffer.Dispose();
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult LockIndexBuffer(uint id, uint* start, uint count, out void* data)

@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.StateMachine_cpp;
 
 public partial class StateMachineMessage
 {
@@ -11,7 +10,6 @@ public partial class StateMachineMessage
         receiver = 0;
         delivery_state = -1;
         delivery_time = 0.0f;
-        delivered = false;
     }
 
     public StateMachineMessage(uint type)
@@ -21,17 +19,6 @@ public partial class StateMachineMessage
         receiver = 0;
         delivery_state = -1;
         delivery_time = 0.0f;
-        delivered = false;
-    }
-
-    public StateMachineMessage(float delivery_time, uint type, uint sender, uint receiver, int delivery_state)
-    {
-        message_type = type;
-        this.sender = sender;
-        this.receiver = receiver;
-        this.delivery_state = delivery_state;
-        this.delivery_time = delivery_time;
-        delivered = false;
     }
 
     protected virtual void Destruct()
@@ -61,40 +48,6 @@ public partial class StateMachineMessage
         this.sender = sender;
         this.receiver = receiver;
         this.delivery_state = delivery_state;
-        delivered = false;
-    }
-
-    public void set_delivery_state(int state)
-    {
-        delivery_state = state;
-    }
-
-    public void set_delivery_time(float time)
-    {
-        delivery_time = time;
-    }
-
-    public void set_receiver(uint id)
-    {
-        receiver = id;
-    }
-
-    public void set_sender(uint id)
-    {
-        sender = id;
-    }
-}
-
-public partial class SMMChangeState
-{
-    public SMMChangeState(int state) : base(SMM_CHANGE_STATE)
-    {
-        new_state = state;
-    }
-
-    public override StateMachineMessage? clone()
-    {
-        return Clone();
     }
 }
 
@@ -108,11 +61,6 @@ public partial class SMEventData
     public bool is_sm_event()
     {
         return get_event_type() < SM_EVENT_USER;
-    }
-
-    public bool is_user_event()
-    {
-        return get_event_type() >= SM_EVENT_USER;
     }
 }
 
@@ -140,23 +88,12 @@ public partial interface StateMachine
         self.current_state = 0;
         self.StateMachine_state.next_state = 0;
         self.state_change_pending = false;
-        self.processing = false;
-    }
-
-    static void Destruct(StateMachine self)
-    {
     }
 
     static void start(StateMachine self)
     {
         SMEventData @event = new(SM_EVENT_ENTER);
         self.process(@event);
-    }
-
-    static void reset(StateMachine self)
-    {
-        self.current_state = 0;
-        self.StateMachine_state.next_state = 0;
     }
 
     static void set_state(StateMachine self, int state)
@@ -170,13 +107,11 @@ public partial interface StateMachine
 
     static void process(StateMachine self, SMEventData? @event)
     {
-        self.processing = true;
         if (!self.handle_event(@event, self.current_state))
         {
             self.handle_event(@event, SM_ANY_STATE);
         }
         self.handle_state_change();
-        self.processing = false;
     }
 
     static void handle_state_change(StateMachine self)
@@ -233,7 +168,6 @@ public partial interface StateMachineMessageHandler
     static void Destruct(StateMachineMessageHandler self)
     {
         MessageHandler.Destruct(self);
-        StateMachine.Destruct(self);
     }
 
     static void receive_message(StateMachineMessageHandler self, StateMachineMessage? message)
@@ -328,6 +262,3 @@ public partial interface StateMachineGroup
     }
 }
 
-internal static partial class StateMachine_cpp
-{
-}

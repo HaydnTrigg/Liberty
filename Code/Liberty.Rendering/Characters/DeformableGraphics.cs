@@ -5,7 +5,6 @@ using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering.Interop;
 using Liberty.Rendering.Materials;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Characters;
 
@@ -25,19 +24,13 @@ public sealed unsafe class DeformableGraphics : IDeformableGraphics
 
     private static PartBuffers Buffers(DeformablePart part) => (PartBuffers)(part.GraphicsState ??= new PartBuffers());
 
-    public IMaterial? FindMaterial(string name, uint crc) => RenderHost.Batcher.FindMaterial(crc);
+    public IMaterial? FindMaterial(uint crc) => RenderHost.Batcher.FindMaterial(crc);
 
     public bool ViewSpaceLights => Pipeline.GetPipelineState(PipelineState.ViewSpaceLights, out uint value) != GraphicsResult.Ok || value != 0;
 
     public void SetModelView(in Transform modelView) => PipelineAccess.SetModelView(Pipeline, modelView);
 
     public void SetWorld(in Transform world) => PipelineAccess.SetWorld(Pipeline, world);
-
-    public void SetWorld(int index, in Transform world)
-    {
-        Transform value = world;
-        Pipeline.SetWorldN((uint)index, (float*)&value);
-    }
 
     public bool SelectVertices(DeformablePart part)
     {
@@ -107,14 +100,14 @@ public sealed unsafe class DeformableGraphics : IDeformableGraphics
         int indexCount)
     {
         PartBuffers buffers = Buffers(part);
-        context.VertexBuffer = new MaterialVertexBuffer(buffers.Vertices, VertexFormat, 0);
+        context.VertexBuffer = new MaterialVertexBuffer(buffers.Vertices, 0);
         context.IndexBuffer = new MaterialIndexBuffer(buffers.Indices, 0);
         material.Apply(context);
         material.Render(context, TriangleList, minVertex, vertexCount, startIndex, indexCount, MaterialRenderFlags.Prebound);
         material.Unapply(context);
     }
 
-    public void DrawRigidPart(object part, IRenderCamera camera, int instance) =>
+    public void DrawRigidPart() =>
         Log.Once(LogSeverity.Warning, "Deformable.RigidPart", "Deformable: a rigid part (a VMesh of a deformable) is not drawn");
 
     public Visibility RenderInstance(IRenderCamera camera, int instance, float lodFraction, uint flags, IMaterial? material) =>

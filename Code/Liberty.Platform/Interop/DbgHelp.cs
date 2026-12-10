@@ -15,7 +15,7 @@ public static unsafe partial class DbgHelp
         public int ClientPointers;
     }
 
-    [LibraryImport("dbghelp.dll", SetLastError = true)]
+    [LibraryImport("dbghelp.dll")]
     public static partial int MiniDumpWriteDump(nint process, uint processId, SafeFileHandle file, uint type,
         MinidumpExceptionInformation* exception, nint userStream, nint callback);
 }

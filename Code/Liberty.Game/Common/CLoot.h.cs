@@ -14,16 +14,6 @@ public partial class CLoot : CSimple
         public bool temporary;
     }
 
-    public uint get_owner()
-    {
-        return owner;
-    }
-
-    public Archetype.Equipment? container_arch()
-    {
-        return (Archetype.Equipment?)get_archetype();
-    }
-
     public Archetype.Equipment? contents_arch()
     {
         return contentsArch;
@@ -49,19 +39,9 @@ public partial class CLoot : CSimple
         contentsHitPts = hit_pts;
     }
 
-    public float get_volume()
-    {
-        return units * contentsArch.volume;
-    }
-
     public bool can_ai_tractor()
     {
         return canAiTractor;
-    }
-
-    public bool is_loot_temporary()
-    {
-        return temporary;
     }
 
     public new static CLoot? cast(CObject? @object)
@@ -82,5 +62,4 @@ public partial class CLoot : CSimple
     public float ownerSafeTime;
     public bool canAiTractor;
     public bool temporary;
-    public uint unknown100;
 }

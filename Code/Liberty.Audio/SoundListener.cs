@@ -12,8 +12,6 @@ internal struct SoundListener
 
     public Vector3 Velocity;
 
-    public float DistanceFactor;
-
     public float DopplerFactor;
 
     public float RolloffFactor;

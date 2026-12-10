@@ -66,7 +66,6 @@ internal static class ivp_object_polygon_tetra_cxx
 		for (i = 0; i < 3; i++)
 		{
 			tri.three_edges[i].triangle = tri;
-			tri.three_edges[i].behind = tri.three_edges[i];
 			tri.three_edges[i].opposite = tri.three_edges[i].other_side();
 		}
 	}
@@ -82,17 +81,15 @@ public partial class IVP_Triangle
 		p1 = this.three_edges[0].next.start_point;
 		p2 = this.three_edges[0].prev.start_point;
 
-		this.tmp.gen.hesse.calc_hesse(in p0.base_point, in p2.base_point, in p1.base_point);
-		this.tmp.gen.hesse.normize_hesse();
+		this.hesse.calc_hesse(in p0.base_point, in p2.base_point, in p1.base_point);
+		this.hesse.normize_hesse();
 	}
 
 	public IVP_Triangle()
 	{
 		next = prev = other_side = null;
 		pierced_triangle = null;
-		flags.is_terminal = 0;
 		flags.is_hidden = 0;
-		ivp_surface = null;
 		three_edges[0] = new IVP_Tri_Edge();
 		three_edges[1] = new IVP_Tri_Edge();
 		three_edges[2] = new IVP_Tri_Edge();
@@ -151,7 +148,6 @@ public partial class P_Sur_2D_Line
 	{
 		IVP_DOUBLE hesse_dist = this.hesse_dist_to_point(in i_point);
 		if (hesse_dist <= P_DOUBLE_EPS) return 0;
-		if (hesse_dist <= P_Pop_Too_Flat_Eps) return 2;
 		return 1;
 	}
 
@@ -405,11 +401,6 @@ public partial class P_Sur_2D
 		if (max_koord == 1) trafo_is_mirrored = 1 - trafo_is_mirrored;
 
 		P_Sur_2D_Point[] point_hash_array = new P_Sur_2D_Point[pop.n_points];
-		this.line_array = null;
-		this.line_array = new P_Sur_2D_Line[sur.n_lines];
-		this.point_array = null;
-		this.point_array = new P_Sur_2D_Point[sur.n_lines];
-		int point_count = 0;
 		int i;
 		for (i = sur.n_lines - 1; i >= 0; --i)
 		{
@@ -426,7 +417,6 @@ public partial class P_Sur_2D
 			{
 				start_point = new P_Sur_2D_Point(start_point_num);
 				point_hash_array[start_point_num] = start_point;
-				point_array[point_count++] = start_point;
 			}
 			start_point.base_point.set(pop.points[start_point_num].base_point.k[td_k0],
 				pop.points[start_point_num].base_point.k[td_k1], 0.0f);
@@ -436,7 +426,6 @@ public partial class P_Sur_2D
 			{
 				end_point = new P_Sur_2D_Point(end_point_num);
 				point_hash_array[end_point_num] = end_point;
-				point_array[point_count++] = end_point;
 			}
 			end_point.base_point.set(pop.points[end_point_num].base_point.k[td_k0],
 				pop.points[end_point_num].base_point.k[td_k1], 0.0f);
@@ -444,7 +433,6 @@ public partial class P_Sur_2D
 			P_Sur_2D_Line td_line = new P_Sur_2D_Line(start_point, end_point);
 			start_point.line_ref = td_line;
 			this.lines.insert(td_line);
-			this.line_array[i] = td_line;
 		}
 
 		point_hash_array = null;
@@ -455,7 +443,6 @@ public partial class P_Sur_2D
 	public string calc_triangle_representation()
 	{
 		int having_islands = 0;
-		int triangle_count = 0;
 		int n_lines = this.orig_surface.n_lines;
 		int reached_points_counter = p_count_reachable(this.lines.first.start_point);
 
@@ -508,8 +495,7 @@ public partial class P_Sur_2D
 
 				P_Sur_2D_Point point_c = td_point_line.start_point;
 
-				int dist_flag;
-				if ((dist_flag = td_base_line.point_lies_to_the_left(in point_c.base_point)) == 0)
+				if (td_base_line.point_lies_to_the_left(in point_c.base_point) == 0)
 				{
 					continue;
 				}
@@ -579,7 +565,6 @@ public partial class P_Sur_2D
 					point_c.point_num,
 					point_b.point_num);
 				this.triangles.insert(triang);
-				triangle_count++;
 
 				this.lines.remove(td_base_line);
 
@@ -646,23 +631,14 @@ public partial class IVP_Object_Polygon_Tetra
 			this.points[i] = new IVP_Poly_Point();
 			ref IVP_U_Point p = ref i_temp_pop.points[i];
 			this.points[i].base_point.set(in p);
-			this.points[i].l_tetras = this;
 		}
 
-		this.n_surfaces = i_temp_pop.n_surfaces;
-		this.surfaces = new IVP_Poly_Surface[this.n_surfaces];
-		for (i = 0; i < this.n_surfaces; i++)
-		{
-			this.surfaces[i] = new IVP_Poly_Surface();
-			this.surfaces[i].set(i_temp_pop.surfaces[i], this);
-		}
 
 		template_polygon = null;
 	}
 
 	public string make_triangles()
 	{
-		int n_edges;
 		IVP_Template_Surface sur;
 		IVP_Poly_Point po, po2, po3;
 		IVP_Triangle tri;
@@ -670,7 +646,6 @@ public partial class IVP_Object_Polygon_Tetra
 		IVP_Template_Polygon templ = template_polygon;
 		int num_of_edges;
 
-		n_edges = 0;
 		num_of_edges = 6 * (templ.n_points - 2);
 		hash = new IVP_Hash(num_of_edges , 2 * sizeof(int) , 0 );
 		IVP_U_Vector<IVP_Tri_Edge> hash_edges = new IVP_U_Vector<IVP_Tri_Edge>();
@@ -721,19 +696,14 @@ public partial class IVP_Object_Polygon_Tetra
 
 					tri = new IVP_Triangle();
 					this.triangles.insert(tri);
-					tri.flags.is_terminal = 1;
-					int sur_index = sur.get_surface_index();
-					tri.ivp_surface = surfaces[sur_index];
 					tri.flags.is_hidden = 0;
 
 					edge = tri.three_edges[0];
-					n_edges += 3;
 
 					edge.start_point = po;
 					edge.triangle = tri;
 					edge.next = tri.three_edges[1];
 					edge.prev = tri.three_edges[2];
-					edge.behind = null;
 					ivp_check_for_opposite(hash, hash_edges, po, po2, edge);
 
 					edge = tri.three_edges[1];
@@ -741,7 +711,6 @@ public partial class IVP_Object_Polygon_Tetra
 					edge.triangle = tri;
 					edge.next = tri.three_edges[2];
 					edge.prev = tri.three_edges[0];
-					edge.behind = null;
 					ivp_check_for_opposite(hash, hash_edges, po2, po3, edge);
 
 					edge = tri.three_edges[2];
@@ -749,7 +718,6 @@ public partial class IVP_Object_Polygon_Tetra
 					edge.triangle = tri;
 					edge.next = tri.three_edges[0];
 					edge.prev = tri.three_edges[1];
-					edge.behind = null;
 					ivp_check_for_opposite(hash, hash_edges, po3, po, edge);
 				}
 				td_sur = null;
@@ -762,13 +730,10 @@ public partial class IVP_Object_Polygon_Tetra
 		{
 			tri = new IVP_Triangle();
 			this.triangles.insert(tri);
-			tri.flags.is_terminal = 1;
-			tri.ivp_surface = null;
 			tri.flags.is_hidden = 1;
 			tri.other_side = otri;
 			otri.other_side = tri;
 
-			n_edges += 3;
 
 			int i;
 			for (i = 2; i >= 0; i--)
@@ -778,14 +743,12 @@ public partial class IVP_Object_Polygon_Tetra
 				edge.triangle = tri;
 				edge.next = tri.three_edges[(i + 2) % 3];
 				edge.prev = tri.three_edges[(i + 1) % 3];
-				edge.behind = otri.three_edges[i].opposite;
 				IVP_Tri_Edge opp = edge.other_side().opposite.other_side();
 				if (opp != null)
 				{
 					edge.opposite = opp;
 					opp.opposite = edge;
 				}
-				otri.three_edges[i].opposite.behind = tri.three_edges[i];
 			}
 			for (i = 2; i >= 0; i--)
 			{
@@ -842,17 +805,6 @@ public partial class IVP_Object_Polygon_Tetra
 
 		tri_a.calc_hesse();
 		i_tri_a.calc_hesse();
-		int i;
-		IVP_Tri_Edge e;
-
-		for (i = 0, e = e0; i < 3; e = e.next, i++)
-		{
-			e.tmp.gen.tetra_point = e.start_point.tmp.tetra_point;
-		}
-		for (i = 0, e = i_e0; i < 3; e = e.next, i++)
-		{
-			e.tmp.gen.tetra_point = e.start_point.tmp.tetra_point;
-		}
 		return tri_a;
 	}
 
@@ -880,7 +832,7 @@ public partial class IVP_Object_Polygon_Tetra
 				for (tri2 = triangles.first; tri2 != null; tri2 = tri2.next)
 				{
 					if (tri2.flags.is_hidden != 0) continue;
-					IVP_DOUBLE scal_val = tri.tmp.gen.hesse.dot_product(in tri2.tmp.gen.hesse);
+					IVP_DOUBLE scal_val = tri.hesse.dot_product(in tri2.hesse);
 					if (scal_val < min_scal_val)
 					{
 						min_scal_val = scal_val;
@@ -892,14 +844,5 @@ public partial class IVP_Object_Polygon_Tetra
 				found_tri.pierced_triangle = tri;
 			}
 		}
-	}
-}
-
-public partial class IVP_Poly_Surface
-{
-	public void set(IVP_Template_Surface templ_sur,
-		IVP_Object_Polygon_Tetra i_tetras)
-	{
-		this.tetras = i_tetras;
 	}
 }

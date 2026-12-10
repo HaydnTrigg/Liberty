@@ -41,15 +41,9 @@ internal abstract class ScriptEntity
 
     public IGeoTransformControl? GeoControl { get; protected set; }
 
-    public IUserEventControl? UserEventControl { get; protected set; }
-
     public Vector InitialPosition { get; private set; }
 
     public Matrix3 InitialOrientation { get; private set; }
-
-    public ThornState State { get; private set; }
-
-    public bool Bound { get; protected set; }
 
     public SortedDictionary<string, string> UserStrings { get; } = new(Comparer<string>.Create(NoCaseOrder));
 
@@ -57,7 +51,7 @@ internal abstract class ScriptEntity
 
     public abstract void SetData(ThornEntity entity);
 
-    public abstract bool Bind(object component);
+    public abstract void Bind(object component);
 
     public abstract void Release();
 
@@ -141,13 +135,6 @@ internal abstract class ScriptEntity
 
         InitialPosition = data.Position;
         InitialOrientation = data.Orientation;
-    }
-
-    protected bool FinishBind(bool found)
-    {
-        Bound = found;
-        State = ThornState.Ready;
-        return found;
     }
 
     protected static T? Query<T>(object component) where T : class => component as T;

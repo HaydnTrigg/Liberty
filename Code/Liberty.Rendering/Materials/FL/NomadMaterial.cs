@@ -55,7 +55,7 @@ public sealed class NomadMaterial : MaterialBase
 
     public override string TypeName => "NomadMaterial";
 
-    public override uint Flags => MaterialFlags.Translucent | MaterialFlags.ApplyPerPrimitive | MaterialFlags.Unknown80;
+    public override uint Flags => MaterialFlags.Translucent | MaterialFlags.ApplyPerPrimitive;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -227,29 +227,29 @@ public sealed class NomadMaterial : MaterialBase
         }
     }
 
-    private static Vector ReadVector(in VertexItem item, int vertex, bool indexed, int sourceSize)
+    private static Vector ReadVector(in VertexItem stream, int vertex, bool indexed, int sourceSize)
     {
-        ReadOnlySpan<byte> source = SourceItem(item, vertex, indexed, sourceSize, 12);
+        ReadOnlySpan<byte> source = SourceItem(stream, vertex, indexed, sourceSize, 12);
         return source.IsEmpty ? default : MemoryMarshal.Read<Vector>(source);
     }
 
-    private static ReadOnlySpan<byte> SourceItem(in VertexItem item, int vertex, bool indexed, int sourceSize, int size)
+    private static ReadOnlySpan<byte> SourceItem(in VertexItem stream, int vertex, bool indexed, int sourceSize, int size)
     {
         long offset;
         if (indexed)
         {
-            ReadOnlySpan<uint> indices = item.Indices.Span;
+            ReadOnlySpan<uint> indices = stream.Indices.Span;
             if ((uint)vertex >= (uint)indices.Length)
             {
                 return default;
             }
-            offset = (long)item.Stride * indices[vertex];
+            offset = (long)stream.Stride * indices[vertex];
         }
         else
         {
             offset = (long)vertex * sourceSize;
         }
-        ReadOnlySpan<byte> data = item.Data.Span;
+        ReadOnlySpan<byte> data = stream.Data.Span;
         return offset >= 0 && offset + size <= data.Length ? data.Slice((int)offset, size) : default;
     }
 }

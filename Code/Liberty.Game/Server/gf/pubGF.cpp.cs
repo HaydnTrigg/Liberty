@@ -6,11 +6,6 @@ public static partial class Pub
 {
     public static partial class GF
     {
-        public static uint FindBase(string? nickname)
-        {
-            return CreateID(nickname);
-        }
-
         public static uint FindLocation(uint @base, string? nickname)
         {
             return MakeLocationID(@base, nickname);
@@ -21,23 +16,23 @@ public static partial class Pub
             return SpaceflightLocationID.id;
         }
 
-        public static int GetBasePosition(uint system, uint @base, ref Vector position)
+        public static void GetBasePosition(uint system, uint @base, ref Vector position)
         {
             if ((@base & 0x3FFFFFFF) == 0 || (system & 0x3FFFFFFF) == 0)
             {
-                return -2;
+                return;
             }
 
             if (@base == lastPosition.@base)
             {
                 position = lastPosition.position;
-                return 0;
+                return;
             }
 
             Universe.ISystem? info = Universe.get_system(system);
             if (info == null)
             {
-                return -2;
+                return;
             }
 
             int count = (int)info.get_object_count();
@@ -49,10 +44,9 @@ public static partial class Pub
                     lastPosition.@base = @base;
                     lastPosition.position = @object.position;
                     position = @object.position;
-                    return 0;
+                    return;
                 }
             }
-            return -2;
         }
 
         public static void GetCostumeByID(int id, ref Costume costume)
@@ -82,10 +76,9 @@ public static partial class Pub
             return (int)part.id;
         }
 
-        public static int GetCostumeSkeletonGender(in Costume costume, ref int gender)
+        public static void GetCostumeSkeletonGender(in Costume costume, ref int gender)
         {
             gender = GetCostumeDescriptions().get_costume_gender(in costume);
-            return 0;
         }
 
         public static uint CharacterCreate(CharacterDescription description)
@@ -157,27 +150,21 @@ public static partial class Pub
             }
         }
 
-        public static int GetMissionVendorOfferCount(uint @base, uint client)
-        {
-            return BaseDB.get().get_mission_count(@base, client);
-        }
-
         public static void MissionVendorAcceptance(uint mission, bool accepted, FmtStr text, uint client)
         {
             BaseDB.get().mission_acceptance(mission, accepted, text, client);
         }
 
-        public static int ReportWhyMissionVendorEmpty(uint client, MVEmptyReason reason)
+        public static void ReportWhyMissionVendorEmpty(uint client, MVEmptyReason reason)
         {
             pClient.Send_FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY(client, (uint)reason);
-            return 0;
         }
 
         public static uint NewsBroadcastCreate(NewsBroadcastDescription description)
         {
             NewsBroadcastProperties properties = new();
             properties.init(description);
-            return BaseDB.get().add_news(properties, description.client);
+            return BaseDB.get().add_news(properties, 0);
         }
 
         public static void NewsBroadcastDestroy(ref uint news)
@@ -213,71 +200,15 @@ public static partial class Pub
             return placement != null ? placement.name : "";
         }
 
-        public static uint GetCharacterPlacementOccupancy(uint location, int index)
-        {
-            CharPlaceInfo? placement = FindPlacement(location, index);
-            return placement != null ? placement.occupancy : 0;
-        }
-
-        public static int GetCharacterPlacementPosture(uint location, int index, ref uint posture)
+        public static void GetCharacterPlacementPosture(uint location, int index, ref uint posture)
         {
             CharPlaceInfo? placement = FindPlacement(location, index);
             if (placement == null)
             {
-                return -2;
+                return;
             }
 
             posture = (uint)placement.posture;
-            return 0;
-        }
-
-        public static bool GetCharacterPlacementProperties(uint location, int index, SetpointProperties? properties)
-        {
-            CharPlaceInfo? placement = FindPlacement(location, index);
-            if (placement == null || placement.name == null)
-            {
-                return false;
-            }
-
-            properties.extract_from_name(placement.name);
-            return properties.valid;
-        }
-
-        public static bool IsCharacterPlacementNormal(uint location, int index)
-        {
-            CharPlaceInfo? placement = FindPlacement(location, index);
-            return (placement != null ? placement.type : 0) == 0;
-        }
-
-        public static bool IsCharacterPlacementSpecial(uint location, int index)
-        {
-            CharPlaceInfo? placement = FindPlacement(location, index);
-            return (placement != null ? placement.type : 0) == 1;
-        }
-
-        public static uint GetCharacterOnPlacement(uint location, uint client, int index)
-        {
-            BaseRoom? room = BaseDB.get().get_room(location);
-            return room != null ? room.get_character_on_placement(client, index) : 0;
-        }
-
-        public static string? FormCharacterPlacementName(SetpointProperties? properties)
-        {
-            return properties.combine_to_name();
-        }
-
-        public static void EnumerateCharacterPlacementIni(uint location, global::System.Action<int, INI_Reader?, object?>? callback, object? context)
-        {
-            BaseRoom? room = BaseDB.get().get_room(location);
-            if (room != null)
-            {
-                room.enumerate_placements(callback, context);
-            }
-        }
-
-        public static float GetRtcPerformanceSlider()
-        {
-            return IsMPServer() ? 1.0f : RtcSlider.get_slider();
         }
     }
 }
@@ -286,118 +217,63 @@ public static partial class Pub
 {
     public static partial class Market
     {
-        public static int GetMinInventory(uint @base, uint good, ref int minimum)
+        public static void GetMinInventory(uint @base, uint good, ref int minimum)
         {
             BaseInfo? info = (good & 0x3FFFFFFF) != 0 ? FindMarket(@base) : null;
             if (info == null)
             {
-                return -4;
+                return;
             }
 
             minimum = info.get_min_inventory(good);
-            return 0;
         }
 
-        public static int GetPrice(uint @base, uint good, ref float price)
-        {
-            BaseInfo? info = (good & 0x3FFFFFFF) != 0 ? FindMarket(@base) : null;
-            if (info == null)
-            {
-                return -4;
-            }
-
-            price = info.get_price(good);
-            return 0;
-        }
-
-        public static int GetNominalPrice(uint good, ref float price)
-        {
-            GoodInfo? info = (good & 0x3FFFFFFF) != 0 ? GoodList.find_by_id(good) : null;
-            if (info == null)
-            {
-                return -4;
-            }
-
-            price = info.price;
-            return 0;
-        }
-
-        public static int GetGoodJumpDist(uint good, ref uint distance)
-        {
-            GoodInfo? info = GoodList.find_by_id(good);
-            if (info == null)
-            {
-                return -4;
-            }
-
-            distance = (uint)info.jumpDist;
-            return 0;
-        }
-
-        public static int IsGoodInDemand(uint @base, uint good, ref bool in_demand)
-        {
-            in_demand = false;
-
-            BaseInfo? info = (good & 0x3FFFFFFF) != 0 ? FindMarket(@base) : null;
-            if (info == null)
-            {
-                return -4;
-            }
-
-            in_demand = info.is_in_demand(good);
-            return 0;
-        }
-
-        public static int GetNumCommoditiesForSale(uint @base, ref int count)
+        public static void GetNumCommoditiesForSale(uint @base, ref int count)
         {
             count = 0;
 
             BaseInfo? info = FindMarket(@base);
             if (info == null)
             {
-                return -4;
+                return;
             }
 
             count = info.get_num_for_sale();
-            return 0;
         }
 
-        public static int GetCommoditiesForSale(uint @base, global::System.Span<uint> goods, ref int count)
+        public static void GetCommoditiesForSale(uint @base, global::System.Span<uint> goods, ref int count)
         {
             BaseInfo? info = FindMarket(@base);
             if (info == null)
             {
-                return -4;
+                return;
             }
 
             info.get_for_sale(goods, ref count);
-            return 0;
         }
 
-        public static int GetNumCommoditiesInDemand(uint @base, ref int count)
+        public static void GetNumCommoditiesInDemand(uint @base, ref int count)
         {
             count = 0;
 
             BaseInfo? info = FindMarket(@base);
             if (info == null)
             {
-                return -4;
+                return;
             }
 
             count = info.get_num_in_demand();
-            return 0;
         }
 
-        public static int GetCommoditiesInDemand(uint @base, global::System.Span<uint> goods, ref int count)
+        public static void GetCommoditiesInDemand(uint @base, global::System.Span<uint> goods, ref int count)
         {
             BaseInfo? info = FindMarket(@base);
             if (info == null)
             {
-                return -4;
+                return;
             }
 
             info.get_in_demand(goods, ref count);
-            return 0;
         }
     }
 }

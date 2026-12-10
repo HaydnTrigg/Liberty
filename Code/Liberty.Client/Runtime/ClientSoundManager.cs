@@ -57,9 +57,12 @@ public sealed class ClientSoundManager
         return contents;
     }
 
-    public bool SetMasterReverb(uint environment, float volume, float decay, float damping)
+    public void SetMasterReverb(uint environment, float volume, float decay, float damping)
     {
-        return running && audio.SetMasterReverb(environment, volume, decay, damping);
+        if (running)
+        {
+            audio.SetMasterReverb(environment, volume, decay, damping);
+        }
     }
 
     public void GetMasterReverb(out uint environment, out float volume, out float decay, out float damping)
@@ -138,9 +141,9 @@ public sealed class ClientSoundManager
         return audio.CreateArchetype(contents, options, name);
     }
 
-    public bool DestroyArchetype(int archetype)
+    public void DestroyArchetype(int archetype)
     {
-        return audio.DestroyArchetype(archetype);
+        audio.DestroyArchetype(archetype);
     }
 
     public global::Liberty.Audio.SoundArchetype? GetArchetype(int archetype)
@@ -172,7 +175,7 @@ public sealed class ClientSoundManager
         }
     }
 
-    public bool SetActiveSounds(ISoundSource?[] sounds, uint count)
+    public void SetActiveSounds(ISoundSource?[] sounds, uint count)
     {
         ClearActiveSounds();
         if (count == 0)
@@ -181,18 +184,17 @@ public sealed class ClientSoundManager
             {
                 audio.StopAll();
             }
-            return true;
+            return;
         }
         for (uint i = 0; i < count; i++)
         {
             if (sounds[i] == null)
             {
-                return false;
+                return;
             }
             activeSounds.push_back(sounds[i]);
             sounds[i]!.AddRef();
         }
-        return true;
     }
 
     public uint GetPlayingSoundCount()
@@ -234,7 +236,7 @@ public sealed class ClientSoundManager
         }
     }
 
-    public bool Startup(nint window, uint options)
+    public bool Startup(uint options)
     {
         if (options == 0)
         {
@@ -497,7 +499,6 @@ public sealed class ClientSoundManager
         ReadOptionBit(soundManager, "use2DHW", SM_USE_2D_HARDWARE, ref requested);
         ReadOptionBit(soundManager, "use3DHW", SM_USE_3D_HARDWARE, ref requested);
 
-        bool forceFrequencyControlToSoftware = GetUnsigned(soundManager, "FORCE_FREQ_CONTROL_TO_SW", 1) != 0;
         bool neverSetStartPosition = GetUnsigned(soundManager, "NEVER_SET_START_POS", 0) != 0;
         bool extraDebugInfo = GetUnsigned(soundManager, "DISPLAY_EXTRA_DEBUG_INFO", 0) != 0;
 
@@ -509,7 +510,6 @@ public sealed class ClientSoundManager
             RequestedOptions = (global::Liberty.Audio.DeviceOptions)requested,
             Algorithm = softwareAlgorithm,
             MaxChannels = maxChannels,
-            ForceFrequencyControlToSoftware = forceFrequencyControlToSoftware,
             NeverSetStartPosition = neverSetStartPosition,
             ExtraDebugInfo = extraDebugInfo,
             MaxPan = maxPan,

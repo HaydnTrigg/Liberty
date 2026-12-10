@@ -86,7 +86,7 @@ public sealed class DeformableSweep
             {
                 state[k] = PoseValue(bone, k);
             }
-            engine.SetJointState(child, JointStateType.Basic, state);
+            engine.SetJointState(child, state);
         }
         numbers.Add((uint)bone);
 
@@ -227,7 +227,6 @@ public sealed class DeformableSweep
 
             AimDesc chain = new()
             {
-                Name = "chain",
                 Root = grandparent,
                 EndEffector = end,
                 Flags = AimDesc.EndEffectorPosition | AimDesc.EndEffectorOrientation,
@@ -242,7 +241,6 @@ public sealed class DeformableSweep
 
             AimDesc single = new()
             {
-                Name = "single",
                 Root = parent,
                 EndEffector = end,
                 Flags = AimDesc.Point | AimDesc.AimK,

@@ -70,10 +70,8 @@ public partial class PreferenceKey : IClone<PreferenceKey>
 
     public void CopyFrom(PreferenceKey other)
     {
-        first.id = other.first.id;
         first.key = other.first.key;
         first.modifiers = other.first.modifiers;
-        second.id = other.second.id;
         second.key = other.second.key;
         second.modifiers = other.second.modifiers;
         ids = other.ids;
@@ -148,7 +146,6 @@ public partial class NN_Preferences : WinControl
     public int page;
     public int button;
     public StdVector<PreferenceKey>[] keyGroups = Arrays.New(3, () => new StdVector<PreferenceKey>(() => new PreferenceKey()));
-    public int[] groupNames = new int[3];
     public int group;
     public double slide;
     public bool pageChanged;
@@ -165,12 +162,10 @@ public partial class NN_Preferences : WinControl
     public int foundGroup;
     public int foundCommand;
     public double turn;
-    public double turnSpeed;
     public bool pageChosen;
     public bool turnedOver;
     public bool slidingOut;
     public double creditsScroll;
-    public double creditsSpeed;
     public uint displayWidth;
     public bool displayDeep;
     public double confirmTime;

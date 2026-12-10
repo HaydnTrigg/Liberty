@@ -64,9 +64,8 @@ public static partial class Globals
 
 public partial class BaseSupport
 {
-    public BaseSupport(uint id)
+    public BaseSupport()
     {
-        this.id = id;
 
         LoadGenericScripts("scripts\\gcs\\genericScripts.ini");
     }
@@ -147,8 +146,7 @@ public partial class BaseSupport
                 }
                 BaseInfo? @base = player.get_base();
                 StdList<Character>.Iterator character = default;
-                RoomInfo? room = null;
-                if (@base == null || !@base.find_character(ref character, ref room, args.id))
+                if (@base == null || !@base.find_character(ref character, args.id))
                 {
                     break;
                 }
@@ -207,7 +205,7 @@ public partial class BaseSupport
                         if (player.get_group_mission() == 0)
                         {
                             int reason = 0;
-                            accepted = offer.Value.info.mission!.accept(offer.Value.info.parms, text, ref reason);
+                            accepted = offer.Value.info.mission!.accept(text, ref reason);
                             if (accepted)
                             {
                                 uint controller = Pub.Controller.Create("content.dll", offer.Value.info.name,
@@ -227,7 +225,6 @@ public partial class BaseSupport
                         else
                         {
                             text.begin_mad_lib(MISSION_ALREADY_TAKEN_TEXT);
-                            text.end_mad_lib();
                         }
 
                         Pub.GF.MissionVendorAcceptance(offer.Value.handle, accepted, text, client);

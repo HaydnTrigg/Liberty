@@ -11,10 +11,9 @@ public partial class CSteering
         axisThrottle = new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public bool Activate(bool on)
+    public void Activate(bool on)
     {
         active = on;
-        return on;
     }
 
     public void SetOwner(CShip? ship)
@@ -22,9 +21,9 @@ public partial class CSteering
         owner = ship;
     }
 
-    public virtual bool EnableController()
+    public virtual void EnableController()
     {
-        return ((CPhysControllerEquip)this).ControlObject(owner);
+        ((CPhysControllerEquip)this).ControlObject(owner);
     }
 
     public float GetAxisSteeringTorque(uint axis, float throttle)

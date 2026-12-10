@@ -51,10 +51,6 @@ public partial class CAccount
         }
     }
 
-    public void AppendCharacterNames(StdList<string> arg0)
-    {
-    }
-
     public void DeleteCharacterFromID(ref string file_name)
     {
         for (var it = characters.begin(); it != characters.end(); ++it)

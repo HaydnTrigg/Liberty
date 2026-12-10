@@ -13,14 +13,10 @@ public partial class WinControl
         toolTip = 0;
         userData1 = 0;
         userData2 = 0;
-        attached = true;
-        mouseAreaUnrotated = true;
         mouseAreaOffset = new Vector(0.0f, 0.0f, 0.0f);
-        position = new Vector(0.0f, 0.0f, 10000.0f);
         hardpointFound = false;
         modelFile = "";
         hardpoint = "";
-        unknown2D2 = false;
     }
 
     protected override void Destruct()
@@ -76,18 +72,9 @@ public partial class WinControl
         update_hardpoint();
     }
 
-    public virtual void post_draw()
-    {
-    }
-
-    public virtual bool has_name(string? name)
-    {
-        return string.CompareOrdinal(this.name, name) == 0;
-    }
-
     public virtual void read_ini(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false) || !ini.find_header("BaseFrame") || !ini.is_header("BaseFrame"))
         {
             return;
@@ -140,14 +127,6 @@ public partial class WinControl
         }
     }
 
-    public virtual void write_ini(CFile? file)
-    {
-    }
-
-    public virtual void unknown78(uint unknown)
-    {
-    }
-
     public virtual void set_offset(in Vector offset)
     {
         Vector delta = offset - this.offset;
@@ -194,10 +173,7 @@ public partial class WinControl
             t.Translation = transform.Translation + offset;
         }
         t.Translation += mouseAreaOffset;
-        if (mouseAreaUnrotated)
-        {
-            t.Orientation = Matrix3.Identity;
-        }
+        t.Orientation = Matrix3.Identity;
         return t;
     }
 
@@ -270,10 +246,9 @@ public partial class WinControl
     {
         draw_model();
         base.draw();
-        post_draw();
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == WIN_COMMAND_SHOW)
         {
@@ -297,7 +272,7 @@ public partial class WinControl
         transform.Translation = position;
         if (@object.instance != -1)
         {
-            Vector at = attached ? transform.Translation + offset : transform.Translation;
+            Vector at = transform.Translation + offset;
             DALib.Engine.SetPosition(@object.instance, at);
             DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
@@ -395,71 +370,70 @@ public partial class WinControl
         }
     }
 
-    public ButtonControl? create_button_control(string? name, string? model, string? mesh2, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool actionButton, bool noColorChange, bool zEnable, int toolTip, int toolTip2, int @event)
+    public ButtonControl? create_button_control(string? name, string? model, string? mesh2, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, int toolTip, int toolTip2, int @event)
     {
         ButtonControl? control = (ButtonControl?)Win3D_CreateWindow(name, "ButtonControl", this, 0);
         if (control != null)
         {
-            control.init(model, mesh2, sound, eventName, offset, hardpoint, size, noMeshRender, actionButton,
-                noColorChange, zEnable, toolTip, toolTip2, @event);
+            control.init(model, mesh2, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, toolTip2, @event);
         }
         return control;
     }
 
-    public WireButtonControl? create_button(string? name, string? sound, in Vector position, in Vector size, bool white, bool zEnable, int toolTip, int command, int sides)
+    public WireButtonControl? create_button(string? name, string? sound, in Vector position, in Vector size, bool white, int toolTip, int command, int sides)
     {
         WireButtonControl? control =
             (WireButtonControl?)Win3D_CreateWindow(name, "WireButtonControl", this, 0);
         if (control != null)
         {
-            control.init(sound, position, size, white, zEnable, toolTip, command, sides);
+            control.init(sound, position, size, white, toolTip, command, sides);
         }
         return control;
     }
 
-    public WireStaticControl? create_wire_static(string? name, in Vector position, in Vector size, bool white, bool zEnable, int toolTip, int sides)
+    public WireStaticControl? create_wire_static(string? name, in Vector position, in Vector size, bool white, int toolTip, int sides)
     {
         WireStaticControl? control =
             (WireStaticControl?)Win3D_CreateWindow(name, "WireStaticControl", this, 0);
         if (control != null)
         {
-            control.init(position, size, white, zEnable, toolTip, sides);
+            control.init(position, size, white, toolTip, sides);
         }
         return control;
     }
 
-    public StaticControl? create_static(string? name, string? model, in Vector position, string? hardpoint, in Vector size, bool zEnable, bool zclear, bool noMeshRender, bool noWireRender, bool noColoring, bool renderToWindow, bool noClearRender, int forceRadius, int rotationSpeed, bool enableRotation, in Vector start)
+    public StaticControl? create_static(string? name, string? model, in Vector position, string? hardpoint, in Vector size, bool zEnable, bool zclear, bool noMeshRender, bool noWireRender, bool noColoring, bool renderToWindow, int forceRadius)
     {
         StaticControl? control = (StaticControl?)Win3D_CreateWindow(name, "StaticControl", this, 0);
         if (control != null)
         {
             control.init(model, position, hardpoint, size, zEnable, zclear, noMeshRender, noWireRender, noColoring,
-                renderToWindow, noClearRender, forceRadius, rotationSpeed, enableRotation, start);
+                renderToWindow, forceRadius);
         }
         return control;
     }
 
-    public TextControl? create_text(string? name, string? font, in Vector position, string? hardpoint, float width, float height, float unused, int ids, int justification, int toolTip, bool topLeft)
+    public TextControl? create_text(string? name, string? font, in Vector position, string? hardpoint, float width, float height, int ids, int justification, int toolTip, bool topLeft)
     {
         TextControl? control = (TextControl?)Win3D_CreateWindow(name, "TextControl", this, 0);
         if (control != null)
         {
-            control.init(font, position, hardpoint, width, height, unused, (uint)ids, justification, toolTip, topLeft);
+            control.init(font, position, hardpoint, width, height, (uint)ids, justification, toolTip, topLeft);
         }
         return control;
     }
 
-    public TextControl? create_edit(string? name, string? font, in Vector position, string? hardpoint, float width, float height, float unused, int ids, int justification, int toolTip)
+    public TextControl? create_edit(string? name, string? font, in Vector position, string? hardpoint, float width, float height, int ids, int justification, int toolTip)
     {
         TextControl? control = (TextControl?)Win3D_CreateWindow(name, "EditControl", this, 0);
         if (control != null)
         {
-            control.init(font, position, hardpoint, width, height, unused, (uint)ids, justification, toolTip, false);
+            control.init(font, position, hardpoint, width, height, (uint)ids, justification, toolTip, false);
         }
         return control;
     }
 
-    public ScrollControl? create_scroll_control(string? name, string? backMesh, in Vector backOffset, string? backHp, in Vector backMouse, bool backNoMeshRender, string? nextbMesh, in Vector nextbOffset, string? nextbHp, in Vector nextbMouse, bool nextbNoMeshRender, string? prevbMesh, in Vector prevbOffset, string? prevbHp, in Vector prevbMouse, bool prevbNoMeshRender, string? thumbMesh, in Vector thumbOffset0, in Vector thumbOffset1, string? thumbHp0, string? thumbHp1, in Vector thumbMouse, bool thumbNoMeshRender, int minRange, int maxRange, int pageSize, bool sliderBehavior, bool zEnable)
+    public ScrollControl? create_scroll_control(string? name, string? backMesh, in Vector backOffset, string? backHp, in Vector backMouse, bool backNoMeshRender, string? nextbMesh, in Vector nextbOffset, string? nextbHp, in Vector nextbMouse, bool nextbNoMeshRender, string? prevbMesh, in Vector prevbOffset, string? prevbHp, in Vector prevbMouse, bool prevbNoMeshRender, string? thumbMesh, in Vector thumbOffset0, in Vector thumbOffset1, string? thumbHp0, string? thumbHp1, in Vector thumbMouse, bool thumbNoMeshRender, int minRange, int maxRange, int pageSize, bool sliderBehavior)
     {
         ScrollControl? control = (ScrollControl?)Win3D_CreateWindow(name, "ScrollControl", this, 0);
         if (control != null)
@@ -467,39 +441,38 @@ public partial class WinControl
             control.init(backMesh, backOffset, backHp, backMouse, backNoMeshRender, nextbMesh, nextbOffset, nextbHp,
                 nextbMouse, nextbNoMeshRender, prevbMesh, prevbOffset, prevbHp, prevbMouse, prevbNoMeshRender,
                 thumbMesh, thumbOffset0, thumbOffset1, thumbHp0, thumbHp1, thumbMouse, thumbNoMeshRender, minRange,
-                maxRange, pageSize, sliderBehavior, zEnable);
+                maxRange, pageSize, sliderBehavior);
         }
         return control;
     }
 
-    public ToggleButtonControl? create_toggle_button(string? name, string? model, string? mesh2, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool actionButton, bool noColorChange, bool zEnable, int toolTip, int toolTip2)
+    public ToggleButtonControl? create_toggle_button(string? name, string? model, string? mesh2, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, int toolTip, int toolTip2)
     {
         ToggleButtonControl? control =
             (ToggleButtonControl?)Win3D_CreateWindow(name, "ToggleButtonControl", this, 0);
         if (control != null)
         {
-            control.init(model, mesh2, sound, eventName, offset, hardpoint, size, noMeshRender, actionButton,
-                noColorChange, zEnable, toolTip, toolTip2);
+            control.init(model, mesh2, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, toolTip2);
         }
         return control;
     }
 
-    public ShipViewControl? create_ship_view(string? name, in Vector rotSpeed, in Vector offset, in Vector ypr, in Vector viewSize, string? hardpoint, bool showRect, bool showWireframe, in RGBA rectColor, in RGBA wireColor)
+    public ShipViewControl? create_ship_view(string? name, in Vector rotSpeed, in Vector offset, in Vector ypr, in Vector viewSize, string? hardpoint, in RGBA rectColor, in RGBA wireColor)
     {
         ShipViewControl? control = (ShipViewControl?)Win3D_CreateWindow(name, "ShipViewControl", this, 0);
         if (control != null)
         {
-            control.init(rotSpeed, offset, ypr, viewSize, hardpoint, showRect, showWireframe, rectColor, wireColor);
+            control.init(rotSpeed, offset, ypr, viewSize, hardpoint, rectColor, wireColor);
         }
         return control;
     }
 
-    public CargoBarControl? create_cargobar(string? name, string? model, in Vector offset, string? hardpointName, in Vector mouseSize, bool horizontal, int labelIds, RGBA color, RGBA highlight)
+    public CargoBarControl? create_cargobar(string? name, string? model, in Vector offset, string? hardpointName, in Vector mouseSize, int labelIds, RGBA color)
     {
         CargoBarControl? control = (CargoBarControl?)Win3D_CreateWindow(name, "CargoBarControl", this, 0);
         if (control != null)
         {
-            control.init(model, offset, hardpointName, mouseSize, horizontal, labelIds, color, highlight);
+            control.init(model, offset, hardpointName, mouseSize, labelIds, color);
         }
         return control;
     }
@@ -521,12 +494,12 @@ public partial class WinControl
         hardpointTransform.Translation += delta;
     }
 
-    public virtual int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public virtual int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_HIDE:
-                if (arg1 == 1)
+                if (wParam == 1)
                 {
                     hide();
                 }
@@ -537,55 +510,39 @@ public partial class WinControl
                 return 1;
 
             case WIN_DISABLE:
-                active = arg1 == 0;
+                active = wParam == 0;
                 return 1;
 
             case WIN_SET_POSITION:
-                move_to((Vector)arg1.Ref!);
+                move_to((Vector)wParam.Ref!);
                 return 1;
 
             case WIN_SET_OFFSET:
-                offset = (Vector)arg1.Ref!;
+                offset = (Vector)wParam.Ref!;
                 if (@object.instance != -1)
                 {
-                    Vector at = attached ? offset + transform.Translation : transform.Translation;
+                    Vector at = offset + transform.Translation;
                     DALib.Engine.SetPosition(@object.instance, at);
                     DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
                 }
                 return 0;
 
             case WIN_GET_OFFSET:
-                arg1.AsObject<global::System.Runtime.CompilerServices.StrongBox<Vector>>()!.Value = offset;
+                wParam.AsObject<global::System.Runtime.CompilerServices.StrongBox<Vector>>()!.Value = offset;
                 return 0;
 
-            case WIN_SET_ORIENTATION:
-                if (@object.instance != -1)
-                {
-                    Transform t = new((Matrix3)arg1.Ref!, transform.Translation + offset);
-                    DALib.Engine.SetTransform(@object.instance, t);
-                    DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
-                }
-                return 1;
-
             case WIN_SET_TOOLTIP:
-                toolTip = arg1.AsInt();
-                return 1;
-
-            case WIN_SET_UNKNOWN2D2:
-                unknown2D2 = arg1 != 0;
+                toolTip = wParam.AsInt();
                 return 1;
 
             case WIN_SET_MODEL:
-                set_model(arg1.AsObject<string>(), arg2.AsObject<string>());
+                set_model(wParam.AsObject<string>(), lParam.AsObject<string>());
                 return 1;
 
             case WIN_GET_MODEL_FILE:
-                arg1.AsObject<global::System.Runtime.CompilerServices.StrongBox<string>>()!.Value =
-                    Text.Fit(modelFile, arg2.AsInt());
+                wParam.AsObject<global::System.Runtime.CompilerServices.StrongBox<string>>()!.Value =
+                    Text.Fit(modelFile, lParam.AsInt());
                 return 0;
-
-            case WIN_GET_INSTANCE:
-                return @object.instance;
         }
         return 0;
     }
@@ -664,23 +621,15 @@ public partial class WinControl
         return edit;
     }
 
-    public RichTextWireButtonControl? create_rich_text_button(string? name, string? sound, in Vector position, in Vector size, bool white, bool zEnable, int toolTip, uint infocard, int command, int sides)
+    public RichTextWireButtonControl? create_rich_text_button(string? name, string? sound, in Vector position, in Vector size, bool white, int toolTip, uint infocard, int command, int sides)
     {
         RichTextWireButtonControl? control = (RichTextWireButtonControl?)Win3D_CreateWindow(name,
             "RichTextWireButtonControl", this, 0);
         if (control != null)
         {
-            control.init(sound, position, size, white, zEnable, toolTip, infocard, command, sides);
+            control.init(sound, position, size, white, toolTip, infocard, command, sides);
         }
         return control;
-    }
-
-    public virtual void unknown00(uint unknown1, uint unknown2)
-    {
-    }
-
-    public virtual void unknown04(uint unknown)
-    {
     }
 }
 
@@ -735,22 +684,20 @@ public partial struct WinSize
         return false;
     }
 
-    public bool set(Object3D? model)
+    public void set(Object3D? model)
     {
         global::System.Span<float> box = stackalloc float[6];
         if (!model!.get_bounding_box(box))
         {
-            return false;
+            return;
         }
 
         x = box[0];
         y = box[2];
         z = 0.0f;
-        return true;
     }
 }
 
 internal static partial class WinControl_cpp
 {
-    internal static WINFACTORY<WinControl> factory;
 }

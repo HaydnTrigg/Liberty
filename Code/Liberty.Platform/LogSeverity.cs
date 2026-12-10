@@ -7,8 +7,6 @@ public enum LogSeverity
     Warning = 2,
     Notice = 3,
     Trace1 = 4,
-    Trace2 = 5,
-    Trace3 = 6,
     Trace4 = 7,
     Trace5 = 8,
 }

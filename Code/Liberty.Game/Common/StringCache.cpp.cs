@@ -52,7 +52,6 @@ public static partial class Globals
             }
             pool_top -= (uint)(length + 1);
             string copy = new string(text.ToCharArray());
-            unique_count++;
             return copy;
         }
 
@@ -73,7 +72,6 @@ public static partial class Globals
         string copy1 = new string(text.ToCharArray());
         strings[copy1] = copy1;
         pool_bottom += (uint)(length + 1);
-        cached_count++;
         return copy1;
     }
 
@@ -90,16 +88,6 @@ internal static partial class StringCache_cpp
 
     internal static uint pool_bottom = 1;
     internal static uint pool_top = pool_size;
-    internal static int cached_count = 1;
-    internal static int unique_count = 0;
-
-    public partial class StringLess
-    {
-        public bool Invoke(string? a, string? b)
-        {
-            return CRuntime.StrICmp(a, b) < 0;
-        }
-    }
 
     internal static StdMap<string?, string?>? strings;
 

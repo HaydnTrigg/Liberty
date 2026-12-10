@@ -46,7 +46,6 @@ public partial class CloudPuff
     public Vector flashUp;
     public float flashTime;
     public float flash;
-    public float flashRandom;
     public Vector drift;
     public bool placed;
     public bool hidden;
@@ -57,7 +56,7 @@ public partial class VertexStream
 {
     public VertexStream()
     {
-        data = default;
+        acquired = default;
         offset = 0;
         stride = 0;
     }
@@ -69,20 +68,20 @@ public partial class VertexStream
 
     public ref Vector vector()
     {
-        return ref global::System.Runtime.InteropServices.MemoryMarshal.AsRef<Vector>(data.Locked<byte>(offset + 3 * sizeof(float)).Slice(offset));
+        return ref global::System.Runtime.InteropServices.MemoryMarshal.AsRef<Vector>(acquired.Locked<byte>(offset + 3 * sizeof(float)).Slice(offset));
     }
 
-    public ref uint dword()
+    public ref uint word()
     {
-        return ref global::System.Runtime.InteropServices.MemoryMarshal.AsRef<uint>(data.Locked<byte>(offset + sizeof(uint)).Slice(offset));
+        return ref global::System.Runtime.InteropServices.MemoryMarshal.AsRef<uint>(acquired.Locked<byte>(offset + sizeof(uint)).Slice(offset));
     }
 
     public global::System.Span<float> floats()
     {
-        return global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(data.Locked<byte>(offset + 2 * sizeof(float)).Slice(offset));
+        return global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(acquired.Locked<byte>(offset + 2 * sizeof(float)).Slice(offset));
     }
 
-    public global::Liberty.Graphics.VertexAcquire data;
+    public global::Liberty.Graphics.VertexAcquire acquired;
     public int offset;
     public uint stride;
 }
@@ -96,13 +95,6 @@ public partial class VertexBatch
         buffers = null;
         reset();
     }
-
-    protected virtual void Destruct()
-    {
-        set_buffers(null, null);
-    }
-
-    public void Delete() => Destruct();
 
     public void reset()
     {
@@ -172,7 +164,7 @@ public partial class VertexBatch
         count++;
         positions.vector() = new Vector(x, y, z);
         positions.next();
-        colors.dword() = color;
+        colors.word() = color;
         colors.next();
         uvs.floats()[0] = u;
         uvs.floats()[1] = v;
@@ -346,9 +338,6 @@ public partial class PieceGroup
 
     public void build()
     {
-        if (cells != null)
-        {
-        }
         lit = false;
         unlitFrames = 0;
 
@@ -538,7 +527,7 @@ public partial class PieceGroup
         }
     }
 
-    public void draw_piece(in Vector camera, int piece)
+    public void draw_piece(int piece)
     {
         if (!lit)
         {
@@ -740,9 +729,6 @@ public partial class AsteroidBillboards
 
     public void build()
     {
-        if (rocks != null)
-        {
-        }
         if (!loaded)
         {
             return;
@@ -1180,7 +1166,6 @@ public partial class RingClouds
         center = new Vector(0.0f, 0.0f, 0.0f);
         owner = null;
         loaded = false;
-        disableBatcher = 0;
     }
 
     protected virtual void Destruct()
@@ -1193,15 +1178,10 @@ public partial class RingClouds
     public void load(INI_Reader ini, ShapeMap shapes)
     {
         unload();
-        zwriteClouds = 0;
-        noCloudBlend = 0;
         disableLightningFlash = 0;
-        disableLightningBolts = 0;
-        disableClouds = 0;
         upAxis = new Vector(1.0f, 1.0f, 0.0f);
         upAxis.Normalize();
 
-        lightningSize = 1.0f;
         lightningIntensity = 1.0f;
         puffRadius = 50.0f;
         puffMaxAlpha = 0.75f;
@@ -1219,7 +1199,6 @@ public partial class RingClouds
         fadeFull = 0.1f;
         fadeCount = 0.3f;
         fadeSpawn = 0.3f;
-        unknownF0 = 0;
 
         int colorCount = 0;
         while (ini.read_value())
@@ -1280,7 +1259,7 @@ public partial class RingClouds
             {
                 for (int i = 0; i < 4; i++)
                 {
-                    lightningShapes[i] = shapes.find_shape(ini.get_value_string((uint)i));
+                    shapes.find_shape(ini.get_value_string((uint)i));
                 }
             }
             else if (ini.is_value("lightning_color"))
@@ -1295,17 +1274,9 @@ public partial class RingClouds
             {
                 lightningDuration = (float)ini.value_num(0);
             }
-            else if (ini.is_value("lightning_size"))
-            {
-                lightningSize = (float)ini.value_num(0);
-            }
             else if (ini.is_value("llight_range"))
             {
                 lightRange = (float)ini.value_num(0);
-            }
-            else if (ini.is_value("llight_color"))
-            {
-                lightColor = ini.get_vector() / 255.0f;
             }
             else if (ini.is_value("lightning_intensity"))
             {
@@ -1326,33 +1297,9 @@ public partial class RingClouds
                     (nearFade[0], nearFade[1]) = (nearFade[1], nearFade[0]);
                 }
             }
-            else if (ini.is_value("no_cloud_blend"))
-            {
-                noCloudBlend = DoubleToInt(ini.value_num(0));
-            }
-            else if (ini.is_value("zwrite_clouds"))
-            {
-                zwriteClouds = DoubleToInt(ini.value_num(0));
-            }
-            else if (ini.is_value("disable_clouds"))
-            {
-                disableClouds = DoubleToInt(ini.value_num(0));
-            }
-            else if (ini.is_value("disable_wisps"))
-            {
-                disableWisps = DoubleToInt(ini.value_num(0));
-            }
             else if (ini.is_value("disable_lightning_flash"))
             {
                 disableLightningFlash = DoubleToInt(ini.value_num(0));
-            }
-            else if (ini.is_value("disable_lightning_bolts"))
-            {
-                disableLightningBolts = DoubleToInt(ini.value_num(0));
-            }
-            else if (ini.is_value("disable_batcher"))
-            {
-                disableBatcher = DoubleToInt(ini.value_num(0));
             }
         }
         loaded = true;
@@ -1551,7 +1498,7 @@ public partial class RingClouds
                     float angle = (float)(frand() * (2.0f * MathConstants.Pi));
                     puff.flashUp = look * new Vector(global::System.MathF.Cos(angle), global::System.MathF.Sin(angle), 0.0f);
                     puff.flashUp.Resize(5.0f);
-                    puff.flashRandom = (float)frand();
+                    frand();
                 }
                 if (puff.flashTime >= 0.0f)
                 {
@@ -1781,7 +1728,7 @@ public partial class RingClouds
                 uvs.next();
                 positions.vector() = corners[c];
                 positions.next();
-                colors.dword() = diffuse;
+                colors.word() = diffuse;
                 colors.next();
             }
             vertices += 6;
@@ -1823,7 +1770,6 @@ public partial class NebulaLightning
     public void load(INI_Reader ini)
     {
         stop();
-        zone = null;
         while (ini.read_value())
         {
             if (ini.is_value("gap"))
@@ -1838,16 +1784,7 @@ public partial class NebulaLightning
                 rgb.Z = ini.get_value_float(2);
                 color = rgb / 255.0f;
             }
-            else if (ini.is_value("size"))
-            {
-                size = ini.get_value_float(0);
-            }
-            else if (ini.is_value("duration"))
-            {
-                duration = ini.get_value_float(0);
-            }
         }
-        unknown018 = 0.0f;
         for (int i = 0; i < shapes.Length; i++)
         {
             shapes[i] = null;
@@ -1927,16 +1864,16 @@ public static partial class Globals
 
 internal static partial class SpaceTerrainRenderComp_cpp
 {
-    internal static void SetStreams(VertexStream positions, VertexStream colors, VertexStream uvs, global::Liberty.Graphics.VertexAcquire data, uint fvf)
+    internal static void SetStreams(VertexStream positions, VertexStream colors, VertexStream uvs, global::Liberty.Graphics.VertexAcquire acquired, uint fvf)
     {
         uint stride = fvf_sizeof(fvf);
-        positions.data = data;
+        positions.acquired = acquired;
         positions.offset = 0;
         positions.stride = stride;
-        colors.data = data;
+        colors.acquired = acquired;
         colors.offset = (int)(fvf_sizeof_position(fvf) + fvf_sizeof_normal(fvf));
         colors.stride = stride;
-        uvs.data = data;
+        uvs.acquired = acquired;
         uvs.offset = (int)(fvf_sizeof_position(fvf) + fvf_sizeof_normal(fvf) + fvf_sizeof_color(fvf));
         uvs.stride = stride;
     }

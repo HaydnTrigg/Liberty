@@ -57,7 +57,10 @@ public sealed class SphereMeshInstance : IMatHookUp
         return true;
     }
 
-    GraphicsResult IMatHookUp.HookUp() => HookUp() ? GraphicsResult.Ok : GraphicsResult.Failed;
+    void IMatHookUp.HookUp()
+    {
+        HookUp();
+    }
 
     internal bool Render(RenderPipeline pipeline, IEngineServices engine, IRenderCamera camera, IMaterial? material)
     {
@@ -109,7 +112,7 @@ public sealed class SphereMeshInstance : IMatHookUp
             WorldToView = worldToView,
             Vertices = vertices,
             Indices = patch.Indices,
-            VertexBuffer = new MaterialVertexBuffer(acquired.VertexBuffer, acquired.VertexFormat, acquired.Offset),
+            VertexBuffer = new MaterialVertexBuffer(acquired.VertexBuffer, acquired.Offset),
         };
 
         int side = 0;
@@ -147,7 +150,7 @@ public sealed class SphereMeshInstance : IMatHookUp
             {
                 MarkVisible(nearestFace, corners, toCamera, Horizon(inverseDistance, atmosphereRadius), visible);
             }
-            context.Extra = engine;
+            context.ComponentContext = engine;
             for (int face = 0; face < CubeFaces; face++)
             {
                 if (IsVisible(face, nearestFace, visible))

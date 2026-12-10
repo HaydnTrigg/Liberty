@@ -82,16 +82,6 @@ public partial class Thorn_Scene
         get_fog_mode(ref props.FogTable, ref props.FogMode);
     }
 
-    public virtual void set_ambient(global::Liberty.Engine.Thorn.LightRgb ambient)
-    {
-        this.ambient = ambient;
-    }
-
-    public virtual void get_ambient(ref global::Liberty.Engine.Thorn.LightRgb ambient)
-    {
-        ambient = this.ambient;
-    }
-
     public override void SetReverb(uint environment, float volume, float decay, float damping)
     {
         if (ClientDALib.Sound != null)

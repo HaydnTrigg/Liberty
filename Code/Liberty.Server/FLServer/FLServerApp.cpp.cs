@@ -160,10 +160,9 @@ public partial class FLServerApp
         return ParseResult.PARSE_RUN;
     }
 
-    private bool LoadIni(string? path)
+    private void LoadIni(string? path)
     {
-        using INI_Reader ini = new();
-        bool found_data = false;
+        INI_Reader ini = new();
 
         if (ini.open(path, false))
         {
@@ -176,14 +175,11 @@ public partial class FLServerApp
                         if (ini.is_value("Data path"))
                         {
                             DALib.OpenData(ini.get_value_string()!);
-                            found_data = true;
                         }
                     }
                 }
             }
         }
-
-        return found_data;
     }
 
     private bool ConfigureSession()
@@ -225,7 +221,7 @@ public partial class FLServerApp
         global::System.Threading.Interlocked.Exchange(ref s_running, 1);
         LogStatus("Starting logic thread...");
 
-        s_logicThread = new global::System.Threading.Thread(() => LogicThreadProc(null)) { IsBackground = true };
+        s_logicThread = new global::System.Threading.Thread(() => LogicThreadProc()) { IsBackground = true };
         s_logicThread.Start();
 
         SetRemoteClientSessionName(m_settings.m_serverName);
@@ -480,7 +476,6 @@ internal static partial class FLServerApp_cpp
     public const int LOAD_SAMPLES = 64;
     public const int INITIAL_LOAD = 33;
     public const int MAX_TRACKED_CLIENTS = 16;
-    internal static readonly global::System.Threading.Mutex s_coopMutex = new(false, "LibertyCoopMutex");
     internal static readonly object s_serverMutex = new();
     internal static readonly global::System.Threading.ManualResetEventSlim s_stopEvent = new(false);
     internal static int s_running = 0;
@@ -500,11 +495,6 @@ internal static partial class FLServerApp_cpp
     internal const string INI_HEADER_GAME = "Liberty";
     internal static NullLoadingScreen s_loadingScreen = new();
 
-    internal static bool ComInitialized(int result)
-    {
-        return result == 0 || result == 1;
-    }
-
     internal static void LogStatus(string? text)
     {
         lock (s_logMutex)
@@ -521,7 +511,7 @@ internal static partial class FLServerApp_cpp
         return CRuntime.AcpToWide(CRuntime.WideToAcp(text ?? ""));
     }
 
-    internal static uint LogicThreadProc(object? arg0)
+    internal static uint LogicThreadProc()
     {
 
         LoadMotd();

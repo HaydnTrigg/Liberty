@@ -24,11 +24,11 @@ public static partial class Globals
         string folder = "";
         string file = "";
 
-        global::Liberty.Files.FileSystems.FileSystem? data = Pub.GetDataPath();
+        global::Liberty.Files.FileSystems.FileSystem? table_file = Pub.GetDataPath();
         file = CRuntime._makepath(null, "Universe", SYSTEM_PATH_FILES[(int)CONNECTION_ANY], null);
-        if (data!.GetAttributes(file) != global::Liberty.Files.FileSystems.FileSystem.InvalidValue)
+        if (table_file!.GetAttributes(file) != global::Liberty.Files.FileSystems.FileSystem.InvalidValue)
         {
-            string directory = Text.Fit(data.GetFileName(), CRuntime.MAX_PATH - 1);
+            string directory = Text.Fit(table_file.GetFileName(), CRuntime.MAX_PATH - 1);
             folder = CRuntime._makepath(null, directory, "Universe", null);
             LoadSystemPaths(folder);
             return;
@@ -72,16 +72,15 @@ public static partial class Globals
         return FindJump(from, next, type);
     }
 
-    public static int GetJumpPosition(uint system, uint jump, ref Vector position)
+    public static void GetJumpPosition(uint system, uint jump, ref Vector position)
     {
         Pub.System.ConnectionEnumerator connections = new();
         int index = FindConnection(system, jump, connections);
         if (index < 0)
         {
-            return -2;
+            return;
         }
         position = connections.position[index];
-        return 0;
     }
 
     public static int GetJumpDestination(uint system, uint jump, ref uint destination)
@@ -141,7 +140,7 @@ internal static partial class SystemPaths_cpp
     internal static void ReadSystemPathFile(string? folder, string? file, StdMap<uint, StdMap<uint, StdList<uint>>> table)
     {
         string path = CRuntime._makepath(null, folder, file, null);
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         ini.open(path, false);
         while (ini.read_header())
         {

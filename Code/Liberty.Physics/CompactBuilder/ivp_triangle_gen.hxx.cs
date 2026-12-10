@@ -42,6 +42,4 @@ public partial class P_Sur_2D
 
 	public P_List<P_Sur_2D_Line> lines = new P_List<P_Sur_2D_Line>();
 	public P_List<P_Sur_2D_Triangle> triangles = new P_List<P_Sur_2D_Triangle>();
-	public P_Sur_2D_Line[] line_array;
-	public P_Sur_2D_Point[] point_array;
 }

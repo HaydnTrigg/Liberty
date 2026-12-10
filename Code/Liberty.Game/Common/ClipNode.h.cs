@@ -32,15 +32,5 @@ public partial class ClipNode : RDLNode
     {
     }
 
-    public global::Liberty.Platform.Interop.Rect get_rect()
-    {
-        return rect;
-    }
-
-    public override ClipNode? ToClipNode()
-    {
-        return this;
-    }
-
     private global::Liberty.Platform.Interop.Rect rect;
 }

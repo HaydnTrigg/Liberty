@@ -97,16 +97,13 @@ public sealed class FLAppearance : IMaterialInstances
         library.DefineGlobalOption(MaterialLibrary.HudAnimationOption, 1);
     }
 
-    public void DestroyInstance(nint instance) => Restore(instance);
-
-    public bool SetValue(nint instance, AppearanceValue value)
+    public void SetValue(nint instance, AppearanceValue value)
     {
         if (instance == -1)
         {
-            return false;
+            return;
         }
         values[instance] = value;
-        return true;
     }
 
     public bool GetValue(nint instance, out AppearanceValue value)
@@ -115,14 +112,13 @@ public sealed class FLAppearance : IMaterialInstances
         return instance != -1 && values.TryGetValue(instance, out value);
     }
 
-    public bool Restore(nint instance)
+    public void Restore(nint instance)
     {
         if (instance == -1)
         {
-            return false;
+            return;
         }
         values.Remove(instance);
-        return true;
     }
 
     public IMaterial? GetMaterial(AppearanceMaterial type) => (uint)type < (uint)materials.Length ? materials[(int)type] : null;
@@ -213,12 +209,12 @@ public sealed class FLAppearance : IMaterialInstances
             Span<float> box = stackalloc float[6];
             Span<Vector> corners = stackalloc Vector[4];
 
-            foreach (AppearanceInstance item in instances)
+            foreach (AppearanceInstance shadow in instances)
             {
-                Transform transform = engine.GetTransform(item.Instance);
+                Transform transform = engine.GetTransform(shadow.Instance);
                 Vector center = transform.Translation;
 
-                nint archetype = engine.GetArchetype(item.Instance);
+                nint archetype = engine.GetArchetype(shadow.Instance);
                 if (!useBounds || archetype == -1 || !renderer.GetBoundingBox(archetype, 1.0f, box))
                 {
                     box[0] = ShadowDefaultX;
@@ -230,7 +226,7 @@ public sealed class FLAppearance : IMaterialInstances
                     center += transform.Orientation.GetK() * ShadowDefaultOffset;
                 }
 
-                float height = item.FloorHeight;
+                float height = shadow.FloorHeight;
                 if (lift)
                 {
                     height += box[3];

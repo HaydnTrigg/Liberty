@@ -41,7 +41,6 @@ public partial class GameSupport
                 if (player != null)
                 {
                     player.set_ship(null);
-                    player.ship_destroyed = true;
                 }
                 break;
             }
@@ -172,12 +171,11 @@ public partial class GameSupport
             case (int)CONTROLLER_MSG_LOAD_GAME:
             {
                 INI_Reader ini = (INI_Reader)data!;
-                LoadBaseInfos(ini);
+                LoadBaseInfos();
                 ini.reset();
                 LoadLockedGates(ini);
                 ini.reset();
-                LoadSystemData(ini);
-                ini.reset();
+                LoadSystemData();
                 InitSystemPaths();
                 break;
             }
@@ -185,9 +183,7 @@ public partial class GameSupport
             case (int)CONTROLLER_MSG_SAVE_GAME:
             {
                 CFile? file = (CFile?)data;
-                SaveBaseInfos(file);
                 SaveLockedGates(file);
-                SaveSystemData(file);
                 break;
             }
         }
@@ -232,7 +228,6 @@ internal static partial class GameSupport_cpp
     internal static uint s_serial_number = 0;
 
     internal const int MAX_PATH_POINTS = 99;
-    internal const int MAX_WAYPOINTS = 25;
     internal const float PLAYER_PATH_RADIUS = 500.0f;
     internal const float PATH_RADIUS = 1.0f;
 
@@ -250,8 +245,7 @@ internal static partial class GameSupport_cpp
         system.load(false);
 
         StdList<GuideWaypoint> path = new();
-        bool found = FindPlayerPath(request.client, system, request.from, request.to, path, MAX_WAYPOINTS,
-            PLAYER_PATH_RADIUS, true);
+        bool found = FindPlayerPath(system, request.from, request.to, path, PLAYER_PATH_RADIUS);
 
         answer.failed = !found;
         Vector last = new Vector(0.0f, 0.0f, 0.0f);
@@ -341,7 +335,7 @@ internal static partial class GameSupport_cpp
             }
 
             StdList<GuideWaypoint> path = new();
-            if (!PlanWaypoints(system, from, to, path, MAX_WAYPOINTS, PATH_RADIUS, false))
+            if (!PlanWaypoints(system, from, to, path, PATH_RADIUS))
             {
                 system.unload();
                 failed = true;
@@ -430,13 +424,10 @@ internal static partial class GameSupport_cpp
         for (byte type = 0; type < RM_TYPE_COUNT; type++)
         {
             stats.missionsCompleted += player.get_rm_completed(type);
-            stats.missionsAborted += player.get_rm_aborted(type);
-            stats.missionsFailed += player.get_rm_failed(type);
         }
         stats.basesVisited = player.get_bases_visited();
         stats.holesVisited = player.get_holes_visited();
         stats.systemsVisited = player.get_systems_visited();
-        stats.cashEarned = (float)player.get_cash_earned();
         stats.timePlayed = (float)player.get_time_played();
 
         if (Pub.SinglePlayer())

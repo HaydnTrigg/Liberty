@@ -4,16 +4,7 @@ namespace Liberty.Physics;
 
 public enum IVP_CONTROLLER_PRIORITY
 {
-	IVP_CP_NONE = -1,
-
 	IVP_CP_STATIC_FRICTION = 0,
-
-	IVP_CP_CONSTRAINTS_MIN = 400,
-	IVP_CP_CONSTRAINTS = 405,
-	IVP_CP_CONSTRAINTS_MAX = 410,
-
-	IVP_CP_STIFF_SPRINGS = 460,
-	IVP_CP_FLOATING = 470,
 
 	IVP_CP_MOTION = 500,
 
@@ -21,9 +12,7 @@ public enum IVP_CONTROLLER_PRIORITY
 
 	IVP_CP_GRAVITY = 1000,
 
-	IVP_CP_SPRING = 1400,
 	IVP_CP_ACTUATOR = 1500,
-	IVP_CP_FORCEFIELDS = 1600,
 
 	IVP_CP_ENERGY_FRICTION = 2000,
 }
@@ -59,11 +48,7 @@ public interface IVP_Controller
 {
 	void core_is_going_to_be_deleted_event(IVP_Core core) { }
 
-	IVP_DOUBLE get_minimum_simulation_frequency() { return 1.0f; }
-
 	IVP_U_Vector<IVP_Core> get_associated_controlled_cores();
-
-	void reset_time(IVP_Time offset) { }
 
 	void do_simulation_controller(IVP_Event_Sim es, IVP_U_Vector<IVP_Core> core_list);
 

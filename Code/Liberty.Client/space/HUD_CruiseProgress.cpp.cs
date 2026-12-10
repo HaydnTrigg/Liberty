@@ -20,12 +20,11 @@ public partial class HUD_CruiseProgress : WinControl, HUDItem
 
 public partial class HUD_CruiseProgress
 {
-    public HUD_CruiseProgress(INI_Reader ini)
+    public HUD_CruiseProgress()
     {
         text = null;
         chargingText = "";
         disruptedText = "";
-        HUDItem_state.name = "HUD_CruiseProgress";
         setup(null, 0);
         name = "HUD_CruiseProgress";
         active = false;
@@ -36,7 +35,7 @@ public partial class HUD_CruiseProgress
     public override bool setup(Win3D? parent, MsgArg param)
     {
         text = create_text("CruiseProgressText", "SubHeader", new Vector(-0.243f, -0.263f, 0.0f), null, 0.485f, 0.04f,
-            0.9f, 0, 1, 0, true);
+            0, 1, 0, true);
         text!.block!.set_wrap(true);
         set_offset(new Vector(0.0f, 0.0f, -1.0f));
         string loaded = chargingText;
@@ -117,7 +116,6 @@ public partial class HUD_CruiseProgress
 
 internal static partial class HUD_CruiseProgress_cpp
 {
-    internal static HUDFACTORY<HUD_CruiseProgress> factory;
     internal const uint IDS_CRUISE_CHARGING = 1413;
     internal const uint IDS_CRUISE_DISRUPTED = 1615;
 }

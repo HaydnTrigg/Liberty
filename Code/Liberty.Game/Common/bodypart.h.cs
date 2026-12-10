@@ -18,11 +18,6 @@ public partial class bodypart
         return id;
     }
 
-    public StdList<string>? get_petal_anims()
-    {
-        return petalAnims;
-    }
-
     public DetailSwitchTable? get_switch_table()
     {
         return switchTable;
@@ -32,5 +27,4 @@ public partial class bodypart
     public string mesh = "";
     public int gender;
     public DetailSwitchTable? switchTable;
-    public StdList<string>? petalAnims;
 }

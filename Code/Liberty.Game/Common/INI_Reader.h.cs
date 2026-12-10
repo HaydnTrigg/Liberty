@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class INI_Reader : global::System.IDisposable
+public partial class INI_Reader
 {
     public partial class State
     {
@@ -41,8 +41,6 @@ public partial class INI_Reader : global::System.IDisposable
     {
         return get_value_bool(index);
     }
-
-    public void Dispose() => Delete();
 
     public global::Liberty.Files.Ini.IniReader? managed;
 }

@@ -14,12 +14,11 @@ public partial class ModelCache
                 entry.archetype = -1;
             }
             MaterialLib_Release(ref entry.model_materials);
-            MaterialLib_Release(ref entry.materials);
         }
         entries.clear();
     }
 
-    public bool load(string? file, string? materials)
+    public void load(string? file)
     {
         int archetype = DALib.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
         if (archetype != -1)
@@ -29,25 +28,23 @@ public partial class ModelCache
                 if (entry.Equal(archetype))
                 {
                     DALib.Engine.ReleaseArchetype(archetype);
-                    return true;
+                    return;
                 }
             }
             entries.push_back(new ModelCacheEntry(archetype));
-            return true;
+            return;
         }
 
         using ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
         var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
         if (DALib.Data!.CreateInstance(desc, out fs.Out()) != global::Liberty.Files.FileSystems.GenResult.Ok)
-            return false;
+            return;
 
         MaterialLibEntry? model_materials = MaterialLib_LoadFrom(fs.ptr, file, true, -1);
-        MaterialLibEntry? library = MaterialLib_Load(materials, true, -1);
-
         int loaded = -1;
         global::Liberty.Engine.Scene.Animation.ScriptSet? scripts = null;
         if (!Archetype.Load(fs.ptr, ref loaded, ref scripts))
-            return false;
+            return;
         archetype = loaded;
 
         add(archetype);
@@ -56,10 +53,8 @@ public partial class ModelCache
             if (entry.Equal(archetype))
             {
                 entry.model_materials = model_materials;
-                entry.materials = library;
             }
         }
-        return true;
     }
 }
 
@@ -107,11 +102,7 @@ public partial class Object3D
 
     public new void release()
     {
-        if (anim != null)
-        {
-            DALib.Anim.ReleaseScriptSetArchetype(anim);
-            anim = null;
-        }
+        anim = null;
         if (is_valid())
             base.release();
     }
@@ -168,21 +159,15 @@ public partial class WinObject
             return;
 
         base.draw();
-        if (!noMesh)
-        {
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
-            @object.draw(interfaceCamera, false, 1.0f, 0);
-        }
-        if (wire)
-            Wireframe_Draw(interfaceCamera, @object.get_instance(), true, wireColor, !noMesh, 1.0f, 0);
+        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+        @object.draw(interfaceCamera, false, 1.0f, 0);
     }
 
-    public bool create(Win3D? parent, string? file, string? materials)
+    public void create(Win3D? parent, string? file, string? materials)
     {
         if (@object.load(file, materials, false))
-            return setup(parent, 0);
-        return false;
+            setup(parent, 0);
     }
 }
 
@@ -243,8 +228,6 @@ public partial class WinButton
         if (visible)
         {
             @object.draw(interfaceCamera, false, 1.0f, 0);
-            if (wire)
-                Wireframe_Draw(interfaceCamera, @object.get_instance(), true, wireColor, true, 1.0f, 0);
         }
         if (child != null)
             draw_Own();
@@ -263,7 +246,6 @@ internal static partial class Object3D_cpp
         DALib.Engine.GetInstanceBoundingSphere(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
         center += DALib.Engine.GetPosition(@object.get_instance());
 
-        float depth = 0;
-        return get_projected_bounding_box(interfaceCamera, center, radius, ref rect, ref depth) != 0;
+        return get_projected_bounding_box(interfaceCamera, center, radius, ref rect) != 0;
     }
 }

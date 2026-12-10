@@ -153,13 +153,13 @@ public static partial class QuadCache
         }
     }
 
-    public static bool AddFlare(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector pos, global::System.ReadOnlySpan<float> color1, global::System.ReadOnlySpan<float> color2, float size1, float size2)
+    public static void AddFlare(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector pos, global::System.ReadOnlySpan<float> color1, global::System.ReadOnlySpan<float> color2, float size1, float size2)
     {
         Vector p = camera.InverseTransform.RotateTranslate(pos);
         p.Z = (float)(p.Z - p.Z * 0.001);
         if (p.Z - camera.ZNear >= 0.0f)
         {
-            return false;
+            return;
         }
 
         float rhw = -1.0f / p.Z;
@@ -172,7 +172,7 @@ public static partial class QuadCache
         float sy2 = global::System.MathF.Abs(py * rhw * size2);
         if (sx1 < 1.0f && sx2 < 1.0f)
         {
-            return false;
+            return;
         }
 
         global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
@@ -191,7 +191,6 @@ public static partial class QuadCache
         {
             AddFlareQuad(list, pane, color2, x, y, z, rhw, sx2, sy2);
         }
-        return true;
     }
 
     public static void Flush(global::Liberty.Graphics.RenderPipeline? rp, QuadGroup group)
@@ -351,7 +350,7 @@ public static partial class QuadCache
                     ib.UnlockIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId);
                     if (ib.SelectIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId, vb.Offset) >= global::Liberty.Graphics.GraphicsResult.Ok)
                     {
-                        draw.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, 0, count, start, num_indices);
+                        draw.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, start, num_indices);
                     }
                 }
             }

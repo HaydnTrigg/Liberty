@@ -5,9 +5,9 @@ namespace Liberty.Game.Runtime;
 
 public interface IRefCounted
 {
-    int AddRef();
+    void AddRef();
 
-    int Release();
+    void Release();
 }
 
 public sealed class ComPtr<T> : IDisposable where T : class
@@ -40,7 +40,7 @@ public sealed class ComPtr<T> : IDisposable where T : class
 
     public void Dispose() => free();
 
-    public T? Assign(T? pointer)
+    public void Assign(T? pointer)
     {
         if (!ReferenceEquals(ptr, pointer))
         {
@@ -48,7 +48,6 @@ public sealed class ComPtr<T> : IDisposable where T : class
             ptr = pointer;
             AddRef(ptr);
         }
-        return ptr;
     }
 
     public void CopyFrom(ComPtr<T> other)

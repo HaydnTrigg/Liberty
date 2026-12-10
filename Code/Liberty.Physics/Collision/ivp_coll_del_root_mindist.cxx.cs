@@ -8,11 +8,11 @@ public unsafe partial class IVP_Collision_Delegator_Root_Mindist
 		for (int i = ov.collision_fvector.len() - 1; i >= 0; i--)
 		{
 			IVP_Collision coll = ov.collision_fvector.element_at(i);
-			coll.delegator_is_going_to_be_deleted_event(this);
+			coll.delegator_is_going_to_be_deleted_event();
 		}
 	}
 
-	public void environment_is_going_to_be_deleted_event(IVP_Environment env)
+	public void environment_is_going_to_be_deleted_event()
 	{
 	}
 

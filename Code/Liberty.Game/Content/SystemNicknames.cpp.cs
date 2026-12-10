@@ -31,7 +31,7 @@ public partial class Dialog
         }
     }
 
-    public bool start(uint player)
+    public void start(uint player)
     {
         bool ok = true;
 
@@ -47,7 +47,7 @@ public partial class Dialog
 
         if (!ok || system == null)
         {
-            return ok;
+            return;
         }
 
         ObjDistance? speaker = null;
@@ -113,17 +113,18 @@ public partial class Dialog
 
             system.send_comm(speaker.get_id(), receiver, voice, 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), delay);
         }
-
-        return ok;
     }
 }
 
 public static partial class Globals
 {
-    public static bool StartDialog(uint dialog, uint player)
+    public static void StartDialog(uint dialog, uint player)
     {
         StdMap<uint, Dialog>.Iterator it = g_dialogs.find(dialog);
-        return it != g_dialogs.end() && it.Value.second.start(player);
+        if (it != g_dialogs.end())
+        {
+            it.Value.second.start(player);
+        }
     }
 }
 

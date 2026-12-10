@@ -13,7 +13,7 @@ public sealed class HUDAnimMaterial : StandardMaterial
 
     public override string TypeName => "HUDAnimMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Unknown08;
+    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     public override bool Update(float seconds)
     {

@@ -76,11 +76,6 @@ public static partial class Globals
         StoryStar_SetNewRank(0);
     }
 
-    public static void Player_SetBaseCostume(in Costume costume)
-    {
-        baseCostume = costume;
-    }
-
     public static void Player_SetCommCostume(in Costume costume)
     {
         commCostume = costume;
@@ -109,21 +104,6 @@ public static partial class Globals
     public static void Player_SetReputation(int value)
     {
         reputation = value;
-    }
-
-    public static void Player_SetNumKills(uint value)
-    {
-        numKills = value;
-    }
-
-    public static void Player_SetNumMissionSuccesses(uint value)
-    {
-        numMissionSuccesses = value;
-    }
-
-    public static void Player_SetNumMissionFailures(uint value)
-    {
-        numMissionFailures = value;
     }
 
     public static void Player_ReqShipArch(uint arch)
@@ -243,19 +223,18 @@ public static partial class Globals
         return equipmentVersion;
     }
 
-    public static void Player_AddItem(uint client, EquipDesc item)
+    public static void Player_AddItem(EquipDesc item)
     {
         equipmentVersion++;
         int added = equipment.add_equipment_item(item, arch_is_combinable(item.get_arch_id()));
         ShipObject? ship = ShipObject_GetPlayer();
         if (ship != null)
         {
-            ship.add_item(added, item.get_arch_id(), item.get_id(), item.get_hardpoint(), item.get_count(),
-                item.get_status());
+            ship.add_item(added, item.get_arch_id(), item.get_hardpoint());
         }
     }
 
-    public static bool Player_RemoveItem(uint client, ushort id, int count)
+    public static bool Player_RemoveItem(ushort id, int count)
     {
         EquipDesc? item = equipment.find_equipment_item(id);
         if (item == null)
@@ -269,15 +248,15 @@ public static partial class Globals
         ShipObject? ship = ShipObject_GetPlayer();
         if (ship != null)
         {
-            ship.remove_item(result, removed.archID, removed.id, removed.hardpoint, count);
+            ship.remove_item(result, removed.hardpoint);
         }
         return true;
     }
 
-    public static bool Player_ReqRemoveItem(ushort id, int count)
+    public static void Player_ReqRemoveItem(ushort id, int count)
     {
         Globals.g_pServer!.ReqRemoveItem(id, count, clientID);
-        return Player_RemoveItem(0, id, count);
+        Player_RemoveItem(id, count);
     }
 
     public static void Player_ReqMountItem(uint good, in CacheString hardpoint, float status)
@@ -295,12 +274,12 @@ public static partial class Globals
         Globals.g_pServer!.ReqAddItem(good, EquipDesc.CARGO_BAY_HP_NAME.value, count, status, false, clientID);
     }
 
-    public static bool Player_ModifyItem(ushort id, in CacheString hardpoint, int count, float status, bool equipped)
+    public static void Player_ModifyItem(ushort id, in CacheString hardpoint, int count, float status, bool equipped)
     {
         EquipDesc? item = equipment.find_equipment_item(id);
         if (item == null)
         {
-            return false;
+            return;
         }
 
         equipmentVersion++;
@@ -317,8 +296,8 @@ public static partial class Globals
             ShipObject? ship = ShipObject_GetPlayer();
             if (ship != null)
             {
-                ship.remove_item(removed, left.archID, left.id, left.hardpoint, left.count);
-                ship.add_item(added, moved.archID, moved.id, hardpoint, count, status);
+                ship.remove_item(removed, left.hardpoint);
+                ship.add_item(added, moved.archID, hardpoint);
             }
         }
         else
@@ -327,7 +306,6 @@ public static partial class Globals
             item.set_status(status);
             item.set_equipped(equipped);
         }
-        return true;
     }
 
     public static void Player_ReqModifyItem(ushort id, in CacheString hardpoint, int count, float status, bool equipped)
@@ -541,17 +519,17 @@ public static partial class Globals
         return number;
     }
 
-    public static bool Player_AddWaypoint(in Vector pos, uint system, uint @object)
+    public static void Player_AddWaypoint(in Vector pos, uint system, uint @object)
     {
         if (waypointCount >= PLAYER_MAX_WAYPOINTS)
         {
-            return false;
+            return;
         }
 
         int number = Player_GetLastWaypointNumber();
         if (number >= PLAYER_MAX_WAYPOINTS)
         {
-            return false;
+            return;
         }
 
         PlayerWaypoint waypoint = waypoints[waypointCount++];
@@ -559,7 +537,6 @@ public static partial class Globals
         waypoint.@object = @object;
         waypoint.number = number + 1;
         waypoint.system = system;
-        return true;
     }
 
     public static void Player_ReqBestPath(in Vector from, in Vector to, uint @object, uint system)
@@ -600,19 +577,6 @@ public static partial class Globals
             return objectives.objectives[index];
         }
         return null;
-    }
-
-    public static int Player_GetCurrentObjective()
-    {
-        int count = Player_GetObjectiveCount();
-        for (int i = 0; i < count; i++)
-        {
-            if (Player_GetObjective(i)!.state != OBJECTIVE_DONE)
-            {
-                return i;
-            }
-        }
-        return -1;
     }
 
     public static int Player_GetObjectiveHash(int index)
@@ -698,7 +662,6 @@ internal static partial class Player_cpp
     internal static EquipDescList equipment = new();
     internal static int equipmentVersion = 0;
     internal static int collisionGroupsVersion = 0;
-    internal static Costume baseCostume = new();
     internal static Costume commCostume = new();
     internal static uint systemID = 0;
     internal static uint baseID = 0;
@@ -708,9 +671,6 @@ internal static partial class Player_cpp
     internal static int reputation = -1;
     internal static uint shipArch = 0;
     internal static float hullStatus = 0.0f;
-    internal static uint numKills = 0;
-    internal static uint numMissionSuccesses = 0;
-    internal static uint numMissionFailures = 0;
     internal static uint rankLevel = 0;
     internal static StdVector<uint> formation = new();
     internal static uint objectiveBase = 0;

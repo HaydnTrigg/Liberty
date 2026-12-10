@@ -61,21 +61,21 @@ public sealed class PhysicsGolem : IVP_Controller_Golem
 			delta_position.subtract(in shift_cs_os_ws);
 		}
 		integrated_delta_position = integrated_delta_position * 0.9f + delta_position.quad_length();
-		beam_object_to_target_position(e);
+		beam_object_to_target_position();
 	}
 
-	public override IVP_RETURN_TYPE resolve_for_problem(IVP_Event_Sim e, IVP_GOLEM_PROBLEM problem)
+	public override IVP_RETURN_TYPE resolve_for_problem(IVP_GOLEM_PROBLEM problem)
 	{
 		if (!remote)
 		{
-			beam_object_to_target_position(e);
+			beam_object_to_target_position();
 			return IVP_FAULT;
 		}
 
 		l_environment.get_controller_manager().ensure_core_in_simulation(core);
 		if (problem == IVP_GP_FAR_DISTANCE || problem == IVP_GP_BIG_ANGLE)
 		{
-			beam_object_to_target_position(e);
+			beam_object_to_target_position();
 		}
 		return IVP_FAULT;
 	}

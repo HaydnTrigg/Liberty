@@ -9,14 +9,6 @@ public partial class WeaponGroups
         current = 0;
     }
 
-    protected virtual void Destruct()
-    {
-        delete_groups();
-        ship.Delete();
-    }
-
-    public void Delete() => Destruct();
-
     public void set_ship(IObjRW? @object)
     {
         ship.CopyFrom(@object);

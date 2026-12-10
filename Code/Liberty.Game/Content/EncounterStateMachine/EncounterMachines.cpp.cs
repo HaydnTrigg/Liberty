@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.EncounterMachines_cpp;
 
 public partial class EncounterObjectList
 {
@@ -61,11 +60,11 @@ public partial class EncounterSolarMachine
             return false;
         }
 
-        ObjectDestroyedMessage? data =
+        ObjectDestroyedMessage? destroyed_message =
             (ObjectDestroyedMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_OBJECT_DESTROYED);
-        if (data != null)
+        if (destroyed_message != null)
         {
-            EncounterObject? solar = find(data.@object);
+            EncounterObject? solar = find(destroyed_message.@object);
             if (solar != null)
             {
                 solar.state = OBJECT_DESTROYED;
@@ -153,21 +152,21 @@ public partial class EncounterLootMachine
             return true;
         }
 
-        ObjectDestroyedMessage? data =
+        ObjectDestroyedMessage? destroyed_message =
             (ObjectDestroyedMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_OBJECT_DESTROYED);
-        if (data != null)
+        if (destroyed_message != null)
         {
-            EncounterLoot? item = (EncounterLoot?)find(data.@object);
+            EncounterLoot? item = (EncounterLoot?)find(destroyed_message.@object);
             if (item != null)
             {
-                item.state = data.type == (uint)FUSE || data.type == (uint)VANISH ? OBJECT_DESTROYED : OBJECT_CARRIED;
+                item.state = destroyed_message.type == (uint)FUSE || destroyed_message.type == (uint)VANISH ? OBJECT_DESTROYED : OBJECT_CARRIED;
 
-                if (data.type == (uint)FUSE)
+                if (destroyed_message.type == (uint)FUSE)
                 {
                     LootStateMessage destroyed = new(MSG_LOOT_DESTROYED, item.@object, 0);
                     send_immediate_message(destroyed, owner);
                 }
-                else if (data.type == (uint)VANISH)
+                else if (destroyed_message.type == (uint)VANISH)
                 {
                     LootStateMessage vanished = new(MSG_LOOT_VANISHED, item.@object, 0);
                     send_immediate_message(vanished, owner);
@@ -175,31 +174,31 @@ public partial class EncounterLootMachine
 
                 if (item.kind == PART_CRITICAL_LOOT && find(0, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0).empty())
                 {
-                    LootStateMessage gone = new(MSG_LOOT_ALL_GONE, item.@object, data.killer);
+                    LootStateMessage gone = new(MSG_LOOT_ALL_GONE, item.@object, destroyed_message.killer);
                     send_immediate_message(gone, owner);
                 }
             }
             return true;
         }
 
-        TractoredMessage? data2 = (TractoredMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_TRACTORED);
-        if (data2 != null)
+        TractoredMessage? tractored_message = (TractoredMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_TRACTORED);
+        if (tractored_message != null)
         {
-            EncounterLoot? item = (EncounterLoot?)find(data2.loot);
+            EncounterLoot? item = (EncounterLoot?)find(tractored_message.loot);
             if (item != null)
             {
-                item.count -= (int)data2.count;
-                item.good = data2.good;
-                item.cargo = data2.id;
-                item.client = FindPlayerByShip(data2.ship)!.get_client();
+                item.count -= (int)tractored_message.count;
+                item.good = tractored_message.good;
+                item.cargo = tractored_message.id;
+                item.client = FindPlayerByShip(tractored_message.ship)!.get_client();
                 if (item.count == 0)
                 {
-                    LootStateMessage tractored = new(MSG_LOOT_TRACTORED, item.@object, data2.ship);
+                    LootStateMessage tractored = new(MSG_LOOT_TRACTORED, item.@object, tractored_message.ship);
                     send_immediate_message(tractored, owner);
 
                     if (item.kind == PART_CRITICAL_LOOT && find(0, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0).empty())
                     {
-                        LootStateMessage gone = new(MSG_LOOT_ALL_GONE, item.@object, data2.ship);
+                        LootStateMessage gone = new(MSG_LOOT_ALL_GONE, item.@object, tractored_message.ship);
                         send_immediate_message(gone, owner);
                     }
                 }
@@ -207,16 +206,16 @@ public partial class EncounterLootMachine
             return true;
         }
 
-        DockedMessage? data3 = (DockedMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_DOCKED);
-        if (data3 != null)
+        DockedMessage? docked_message = (DockedMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_DOCKED);
+        if (docked_message != null)
         {
-            MPlayer? player = FindPlayerByShip(data3.ship);
+            MPlayer? player = FindPlayerByShip(docked_message.ship);
             if (player != null)
             {
                 EncounterObjectList carried = find(0, PART_CRITICAL_LOOT, 0, OBJECT_CARRIED, player.client);
                 foreach (EncounterObject? item in carried)
                 {
-                    LootPlayerMessage docked = new(MSG_LOOT_DOCKED, item!.@object, data3.ship, data3.target);
+                    LootPlayerMessage docked = new(MSG_LOOT_DOCKED, item!.@object, docked_message.ship, docked_message.target);
                     send_immediate_message(docked, owner);
                 }
             }
@@ -276,16 +275,16 @@ public partial class EncounterShipMachine
             return false;
         }
 
-        ObjectDestroyedMessage? data =
+        ObjectDestroyedMessage? destroyed_message =
             (ObjectDestroyedMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_OBJECT_DESTROYED);
-        if (data != null)
+        if (destroyed_message != null)
         {
-            EncounterShip? ship = (EncounterShip?)find(data.@object);
+            EncounterShip? ship = (EncounterShip?)find(destroyed_message.@object);
             if (ship != null)
             {
                 ship.state = OBJECT_DESTROYED;
 
-                ShipStateMessage destroyed = new(MSG_SHIP_DESTROYED, ship.group, ship.@object);
+                ShipStateMessage destroyed = new(MSG_SHIP_DESTROYED, ship.@object);
                 send_immediate_message(destroyed, owner);
 
                 EncounterObjectList group = find_group(ship.group);
@@ -304,12 +303,12 @@ public partial class EncounterShipMachine
                 }
                 if (count == (uint)group.size())
                 {
-                    ShipStateMessage group_destroyed = new(MSG_SHIP_GROUP_DESTROYED, ship.group, ship.@object);
+                    ShipStateMessage group_destroyed = new(MSG_SHIP_GROUP_DESTROYED, ship.@object);
                     send_immediate_message(group_destroyed, owner);
                 }
                 if ((ship.flags & OBJECT_TARGET) != 0 && !targets_left)
                 {
-                    ShipStateMessage last = new(MSG_SHIP_LAST_DESTROYED, ship.group, ship.@object);
+                    ShipStateMessage last = new(MSG_SHIP_LAST_DESTROYED, ship.@object);
                     send_immediate_message(last, owner);
                 }
             }
@@ -351,11 +350,11 @@ public partial class EncounterShipMachine
 
 public partial class ShipCountTrigger
 {
-    public override bool on_wait(SMEventData? @event, int state)
+    public override void on_wait(SMEventData? @event, int state)
     {
         if (state != 1)
         {
-            return false;
+            return;
         }
 
         if (IsEnterEvent(@event) || GetControllerData(@event, (int)CONTROLLER_MSG_OBJECT_DESTROYED) != null)
@@ -364,9 +363,8 @@ public partial class ShipCountTrigger
             {
                 set_state(2);
             }
-            return true;
+            return;
         }
-        return false;
     }
 
     public int count_ships()
@@ -385,11 +383,11 @@ public partial class ShipCountTrigger
 
 public partial class ShipHealthTrigger
 {
-    public override bool on_wait(SMEventData? @event, int state)
+    public override void on_wait(SMEventData? @event, int state)
     {
         if (state != 1)
         {
-            return false;
+            return;
         }
 
         if (IsEnterEvent(@event))
@@ -399,7 +397,7 @@ public partial class ShipHealthTrigger
             {
                 set_state(2);
             }
-            return true;
+            return;
         }
 
         DamageMessage? hit = (DamageMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_DAMAGE);
@@ -424,10 +422,8 @@ public partial class ShipHealthTrigger
                     break;
                 }
             }
-            return true;
+            return;
         }
-
-        return false;
     }
 
     public int lowest_health()
@@ -450,8 +446,4 @@ public partial class ShipHealthTrigger
         }
         return lowest;
     }
-}
-
-internal static partial class EncounterMachines_cpp
-{
 }

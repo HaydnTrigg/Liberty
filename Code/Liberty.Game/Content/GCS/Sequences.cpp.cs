@@ -495,7 +495,6 @@ public partial class GcsLaunchSequence
         system = @event.system;
         station = @event.sender;
         ship = @event.receiver;
-        number = @event.number;
         dock_type = @event.dock_type;
 
         lines.reserve(2);

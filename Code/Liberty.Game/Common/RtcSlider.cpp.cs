@@ -6,7 +6,7 @@ public static partial class RtcSlider
 {
     public static void load(string? file_name)
     {
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file_name, false))
         {
             COMMON_ERROR("Common/RtcSlider.cpp", 45, "Cannot open rtc performance slider ini file %s\n", file_name);
@@ -65,19 +65,9 @@ public static partial class RtcSlider
         return setting.is_enabled(slider);
     }
 
-    public static bool validate_setting(string? arg0, string? arg1)
-    {
-        return true;
-    }
-
     public static void set_slider(float value)
     {
         slider = value;
-    }
-
-    public static float get_slider()
-    {
-        return slider;
     }
 
     public static float get_fps_cap()

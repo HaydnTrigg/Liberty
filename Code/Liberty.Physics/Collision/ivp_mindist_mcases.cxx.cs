@@ -76,10 +76,10 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 			mindist.contact_plane.set(in contact_plane);
 
 			IVP_DOUBLE dist_plus_radius = p_Fos.dot_product(in wHesse_vecF_os) - wHesse_vecF_os.dot_product(in *F_O_os);
-			m_cache_F.tmp.synapse.update_synapse(F, IVP_ST_TRIANGLE);
+			m_cache_F.synapse.update_synapse(F, IVP_ST_TRIANGLE);
 			if (dist_plus_radius < 0.0f)
 			{
-				m_cache_F.tmp.synapse.update_synapse(F, IVP_ST_BACKSIDE);
+				m_cache_F.synapse.update_synapse(F, IVP_ST_BACKSIDE);
 				this.pos_opposite_BacksideOs.set(in p_Fos);
 				return IVP_MRC_BACKSIDE;
 			}
@@ -180,13 +180,13 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 		if (min_edge == null)
 		{
 
-			m_cache_P.tmp.synapse.update_synapse(P, IVP_ST_POINT);
-			m_cache_F.tmp.synapse.update_synapse(F, IVP_ST_TRIANGLE);
+			m_cache_P.synapse.update_synapse(P, IVP_ST_POINT);
+			m_cache_F.synapse.update_synapse(F, IVP_ST_TRIANGLE);
 
 			if (mindist.len_numerator + mindist.sum_extra_radius < back_side_check_distance)
 			{
 				this.pos_opposite_BacksideOs.set(in P_Fos);
-				m_cache_F.tmp.synapse.update_synapse(F, IVP_ST_BACKSIDE);
+				m_cache_F.synapse.update_synapse(F, IVP_ST_BACKSIDE);
 				return IVP_MRC_BACKSIDE;
 			}
 			return IVP_MRC_OK;
@@ -265,7 +265,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 
 		if (kkr.is_outside_K() == IVP_FALSE)
 		{
-			sort_synapses(m_cache_L.tmp.synapse, m_cache_K.tmp.synapse);
+			sort_synapses(m_cache_L.synapse);
 
 			if (kkr.checks_L[0] < 0.0f)
 			{
@@ -316,7 +316,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 
 		if (sr_lK.is_outside() == IVP_FALSE)
 		{
-			sort_synapses(m_cache_L.tmp.synapse, m_cache_K.tmp.synapse);
+			sort_synapses(m_cache_L.synapse);
 			return p_minimize_PK(plp, K, m_cache_L, m_cache_K);
 		}
 
@@ -327,7 +327,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 
 		if (sr_lK.checks[0] * kkr.checks_K[0] < 0.0f)
 		{
-			sort_synapses(m_cache_L.tmp.synapse, m_cache_K.tmp.synapse);
+			sort_synapses(m_cache_L.synapse);
 			return p_minimize_PP(plp, pkm, m_cache_L, m_cache_K);
 		}
 
@@ -361,7 +361,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 
 			side = (int)(BitConverter.SingleToUInt32Bits(val) >> 31);
 
-			IVP_DOUBLE iHQ = IVP_Fast_Math.isqrt(HH, 3);
+			IVP_DOUBLE iHQ = IVP_Fast_Math.isqrt(HH);
 
 			H_Los.set(in kkin.cross_KL_Los);
 
@@ -464,37 +464,34 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 						min_plane_m_cache = cF.m_cache_F;
 						min_qr = qr;
 					}
-					else
-					{
-					}
 				}
 			}
 		}
 		if (min_edge == null)
 		{
-			m_cache_K.tmp.synapse.update_synapse(K, IVP_ST_EDGE);
-			m_cache_L.tmp.synapse.update_synapse(L, IVP_ST_EDGE);
+			m_cache_K.synapse.update_synapse(K, IVP_ST_EDGE);
+			m_cache_L.synapse.update_synapse(L, IVP_ST_EDGE);
 
 			if ((int)reverse_side_check[0] + (int)reverse_side_check[1] == (int)IVP_TRUE + (int)IVP_TRUE)
 			{
-				m_cache_K.tmp.synapse.update_synapse(K, IVP_ST_BACKSIDE);
-				m_cache_L.tmp.synapse.update_synapse(L, IVP_ST_TRIANGLE);
+				m_cache_K.synapse.update_synapse(K, IVP_ST_BACKSIDE);
+				m_cache_L.synapse.update_synapse(L, IVP_ST_TRIANGLE);
 				IVP_DOUBLE sl = kkr.checks_L[0] / (kkr.checks_L[0] + kkr.checks_L[1]);
 				this.pos_opposite_BacksideOs.set_interpolate(in L_Kos[0], in L_Kos[1], sl);
 				return IVP_MRC_BACKSIDE;
 			}
 			if ((int)reverse_side_check[2] + (int)reverse_side_check[3] == (int)IVP_TRUE + (int)IVP_TRUE)
 			{
-				m_cache_K.tmp.synapse.update_synapse(K, IVP_ST_TRIANGLE);
+				m_cache_K.synapse.update_synapse(K, IVP_ST_TRIANGLE);
 				IVP_DOUBLE sk = kkr.checks_K[0] / (kkr.checks_K[0] + kkr.checks_K[1]);
 				this.pos_opposite_BacksideOs.set_interpolate(in kkin.K_Los[0], in kkin.K_Los[1], sk);
-				m_cache_L.tmp.synapse.update_synapse(L, IVP_ST_BACKSIDE);
+				m_cache_L.synapse.update_synapse(L, IVP_ST_BACKSIDE);
 				return IVP_MRC_BACKSIDE;
 			}
 			return IVP_MRC_OK;
 		}
 
-		sort_synapses(min_edge_m_cache.tmp.synapse, min_plane_m_cache.tmp.synapse);
+		sort_synapses(min_edge_m_cache.synapse);
 
 		{
 			if (min_qr.is_outside() == IVP_FALSE)
@@ -591,14 +588,14 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 
 		if (Kmax == null)
 		{
-			m_cache_P.tmp.synapse.update_synapse(P, IVP_ST_POINT);
+			m_cache_P.synapse.update_synapse(P, IVP_ST_POINT);
 			return IVP_MRC_OK;
 		}
 		IVP_Unscaled_S_Result sr = default;
 		IVP_Compact_Ledge_Solver.calc_unscaled_s_val_K_space(m_cache_P.get_compact_ledge(), Kmax, in center_ball_Pmos, ref sr);
 		if (sr.checks[1] <= 0)
 		{
-			m_cache_P.tmp.synapse.update_synapse(P, IVP_ST_POINT);
+			m_cache_P.synapse.update_synapse(P, IVP_ST_POINT);
 			return IVP_MRC_OK;
 		}
 
@@ -637,7 +634,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 			IVP_DOUBLE qlen = points_ws[0].quad_distance_to(in points_ws[1]);
 			if (qlen > P_DOUBLE_RES)
 			{
-				IVP_DOUBLE inv_len = IVP_Fast_Math.isqrt(qlen, 3);
+				IVP_DOUBLE inv_len = IVP_Fast_Math.isqrt(qlen);
 				mindist.len_numerator = qlen * inv_len - mindist.sum_extra_radius;
 				mindist.contact_plane.inline_subtract_and_mult(in points_ws[0], in points_ws[1], inv_len);
 			}
@@ -701,8 +698,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 
 		if (Kmax == null)
 		{
-			m_cache_A.tmp.synapse.update_synapse(A, IVP_ST_POINT);
-			m_cache_B.tmp.synapse.update_synapse(B, IVP_ST_POINT);
+			m_cache_A.synapse.update_synapse(A, IVP_ST_POINT);
+			m_cache_B.synapse.update_synapse(B, IVP_ST_POINT);
 
 			return IVP_MRC_OK;
 		}
@@ -711,19 +708,19 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 		IVP_Compact_Ledge_Solver.calc_unscaled_s_val_K_space(m_cache_K_max.get_compact_ledge(), Kmax, in *P_Pmos_max, ref sr);
 		if (sr.checks[1] <= 0)
 		{
-			m_cache_A.tmp.synapse.update_synapse(A, IVP_ST_POINT);
-			m_cache_B.tmp.synapse.update_synapse(B, IVP_ST_POINT);
+			m_cache_A.synapse.update_synapse(A, IVP_ST_POINT);
+			m_cache_B.synapse.update_synapse(B, IVP_ST_POINT);
 
 			return IVP_MRC_OK;
 		}
 
 		if (sr.checks[0] < 0.0f)
 		{
-			sort_synapses(m_cache_K_max.tmp.synapse, m_cache_P_max.tmp.synapse);
+			sort_synapses(m_cache_K_max.synapse);
 			return p_minimize_PP(Kmax, Pmax, m_cache_K_max, m_cache_P_max);
 		}
 
-		sort_synapses(m_cache_P_max.tmp.synapse, m_cache_K_max.tmp.synapse);
+		sort_synapses(m_cache_P_max.synapse);
 		return p_minimize_Leave_PK(Pmax, Kmax, m_cache_P_max, m_cache_K_max);
 	}
 
@@ -811,7 +808,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 		if (vert[0] < -P_DOUBLE_EPS && vert[1] < -P_DOUBLE_EPS)
 		{
 			this.pos_opposite_BacksideOs.set(in p_ks);
-			m_cache_K.tmp.synapse.update_synapse(K, IVP_ST_BACKSIDE);
+			m_cache_K.synapse.update_synapse(K, IVP_ST_BACKSIDE);
 			return IVP_MRC_BACKSIDE;
 		}
 
@@ -833,7 +830,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 		diff_center.subtract(in m_cache_ball.cache_object.core_pos, in m_cache_K.get_object_cache().core_pos);
 		mindist.contact_dot_diff_center = diff_center.dot_product(in mindist.contact_plane);
 
-		m_cache_K.tmp.synapse.update_synapse(K, IVP_ST_EDGE);
+		m_cache_K.synapse.update_synapse(K, IVP_ST_EDGE);
 
 		return IVP_MRC_OK;
 	}
@@ -919,8 +916,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 
 		if (vert[0] < 0 && vert[1] < 0)
 		{
-			m_cache_P.tmp.synapse.update_synapse(P, IVP_ST_POINT);
-			m_cache_K.tmp.synapse.update_synapse(K, IVP_ST_BACKSIDE);
+			m_cache_P.synapse.update_synapse(P, IVP_ST_POINT);
+			m_cache_K.synapse.update_synapse(K, IVP_ST_BACKSIDE);
 			this.pos_opposite_BacksideOs.set(in p_ks);
 			return IVP_MRC_BACKSIDE;
 		}
@@ -996,8 +993,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 			return p_minimize_KK(NKmax, K, m_cache_P, m_cache_K);
 		}
 
-		m_cache_P.tmp.synapse.update_synapse(P, IVP_ST_POINT);
-		m_cache_K.tmp.synapse.update_synapse(K, IVP_ST_EDGE);
+		m_cache_P.synapse.update_synapse(P, IVP_ST_POINT);
+		m_cache_K.synapse.update_synapse(K, IVP_ST_EDGE);
 
 		return IVP_MRC_OK;
 	}

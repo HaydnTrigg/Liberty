@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.Characters_cpp;
 
 public partial class CharacterInfo
 {
@@ -15,7 +14,6 @@ public partial class Character
 {
     protected virtual void Destruct()
     {
-        --count;
         offer.Delete();
     }
 
@@ -172,7 +170,7 @@ public partial class BaseInfo
         return result;
     }
 
-    public void release_character(int arg0, StdList<Character>.Iterator character, StdVector<SceneActor>? keep)
+    public void release_character(StdList<Character>.Iterator character, StdVector<SceneActor>? keep)
     {
         if (--character.Value.refs != 0)
         {
@@ -202,7 +200,7 @@ public partial class BaseInfo
         room.Value.second.characters.erase(character);
     }
 
-    public bool find_character(ref StdList<Character>.Iterator character, ref RoomInfo? room, uint handle)
+    public bool find_character(ref StdList<Character>.Iterator character, uint handle)
     {
         foreach (ref StdPair<uint, RoomInfo> entry in rooms)
         {
@@ -212,7 +210,6 @@ public partial class BaseInfo
                 if (it.Value.handle == handle)
                 {
                     character = it;
-                    room = entry.second;
                     return true;
                 }
             }
@@ -278,7 +275,7 @@ public partial class BaseInfo
             {
                 if (it.Value.Value.client == client)
                 {
-                    release_character(-1, it.Value, null);
+                    release_character(it.Value, null);
                     it = characters.erase(it);
                 }
                 else
@@ -288,8 +285,4 @@ public partial class BaseInfo
             }
         }
     }
-}
-
-internal static partial class Characters_cpp
-{
 }

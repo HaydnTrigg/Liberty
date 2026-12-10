@@ -6,7 +6,9 @@ public partial class NN_Help
 {
     public override bool setup(Win3D? parent, MsgArg param)
     {
-        if (!hasTarget && !Player_InBase())
+        uint targetID = 0;
+        bool hasTarget = false;
+        if (!Player_InBase())
         {
             CShip? ship = CShip.cast(Space_GetPlayer());
             if (ship != null)
@@ -23,10 +25,8 @@ public partial class NN_Help
         set_model("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
         size.set(@object);
         closeButton = create_button_control("PlayerInfoCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
-            "ui_select_item", null, new Vector(0.397f, 0.238f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f), false, false,
-            false, false, (int)IDS_CLOSE, 0, 0);
-        title = create_text("PlayerInfoTitle", "PageHeader", new Vector(-0.418f, 0.256f, 0.0f), null, 0.836f, 0.03f, 1.65f,
-            0x389, 1, 0, true);
+            "ui_select_item", null, new Vector(0.397f, 0.238f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f), false, false, (int)IDS_CLOSE, 0, 0);
+        title = create_text("PlayerInfoTitle", "PageHeader", new Vector(-0.418f, 0.256f, 0.0f), null, 0.836f, 0.03f, 0x389, 1, 0, true);
         text = create_rich_text("PlayerInfoText", 0.795f, 0.455f, new Vector(-0.409f, 0.208f, 0.0f), true);
 
         if (hasTarget)
@@ -36,8 +36,6 @@ public partial class NN_Help
             {
                 show_object(target);
             }
-            targetID = 0;
-            hasTarget = false;
         }
         else
         {
@@ -78,9 +76,9 @@ public partial class NN_Help
                         InfocardMapEntry? entry = null;
                         if (InfocardMap_Find((int)ids, ref entry))
                         {
-                            bool goods = (visit & VISITED_COMMODITIES) != 0 && entry!.flag2 != 0;
-                            bool equipment = (visit & VISITED_EQUIPMENT) != 0 && entry!.flag1 != 0;
-                            bool ships = (visit & VISITED_SHIPS) != 0 && entry!.flag3 != 0;
+                            bool goods = (visit & VISITED_COMMODITIES) != 0 && entry!.tradesGoods != 0;
+                            bool equipment = (visit & VISITED_EQUIPMENT) != 0 && entry!.tradesEquipment != 0;
+                            bool ships = (visit & VISITED_SHIPS) != 0 && entry!.tradesShips != 0;
                             NN_Help_AppendBaseTrade(list, @base, goods, equipment, ships);
                             if ((visit & VISITED_INFO) != 0 && entry!.infocard != 0)
                             {
@@ -107,7 +105,7 @@ public partial class NN_Help
                     NeuroNet_Write(neuroNetBuffer, 0, neuroNetBufferSize, buffer);
                     NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text() + NeuroNet_Buffer());
                     AppendNeuroNetText(list);
-                    Universe.IZone? zone = NavMap_FindZone(system, player.get_position(), true, false, false);
+                    Universe.IZone? zone = NavMap_FindZone(system, player.get_position(), true, false);
                     if (zone != null)
                     {
                         AppendText(list, "\n\n");
@@ -127,9 +125,9 @@ public partial class NN_Help
         return base.setup(parent, param);
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
-        if (message == WIN_CLICKED && arg1 == MsgArg.Of(closeButton))
+        if (message == WIN_CLICKED && wParam == MsgArg.Of(closeButton))
         {
             NeuroNet_CloseWindow();
             return 1;
@@ -137,7 +135,7 @@ public partial class NN_Help
         return 0;
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == WIN_COMMAND_HIDE)
         {
@@ -145,7 +143,7 @@ public partial class NN_Help
             Win3D_Destroy(this);
             return true;
         }
-        return base.handle_command(command, arg1, arg2);
+        return base.handle_command(command, wParam, lParam);
     }
 
     public void show_object(GameObject? @object)
@@ -510,15 +508,11 @@ public static partial class Globals
 
 internal static partial class NN_Help_cpp
 {
-    internal static WINFACTORY<NN_Help> factory;
     internal const uint IDS_TRADE_DEAR = 0x667;
     internal const uint IDS_TRADE_CHEAP = 0x668;
     internal const uint IDS_TRADE_SHIPS = 0x669;
     internal const uint IDS_TRADE_EQUIPMENT = 0x66A;
     internal const uint IDS_TRADE_NONE = 0x67B;
-    internal static uint targetID = 0;
-    internal static bool hasTarget = false;
-
     public partial class MissionCreatedSolar
     {
         public uint @base;
@@ -539,7 +533,7 @@ internal static partial class NN_Help_cpp
 
         string path = "";
         GetFileSysPath(ref path, "Universe\\MissionCreatedSolars.ini", null);
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(path, false))
         {
             return;

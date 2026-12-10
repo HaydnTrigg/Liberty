@@ -1,18 +1,14 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.MissionBase_cpp;
 
 public partial class MissionBase
 {
-    public MissionBase(uint id, Pub.Controller.CreateParms? parms) : base(id, parms)
+    public MissionBase(uint id, Pub.Controller.CreateParms? parms) : base(id)
     {
         MissionCreateParms? create = (MissionCreateParms?)parms;
 
-        unknown2B0 = false;
-        story_cue = 0;
         state_num = 2;
         new_state_num = 2;
-        player_held = false;
         state_loaded = false;
         base.set_client(create!.client);
         story = create.owner;
@@ -78,7 +74,7 @@ public partial class MissionBase
         base.end_mission();
     }
 
-    public override int parse_state(string? state)
+    public int parse_state(string? state)
     {
         if (CRuntime.StrICmp(state, "FAIL") == 0)
         {
@@ -253,12 +249,12 @@ public partial class MissionBase
 
         case (int)CONTROLLER_MSG_POPUP_DIALOG:
         {
-            ControllerArgPair values = (ControllerArgPair)data!;
-            if (values.arg1 == owner_client)
+            PopUpDialogMessage values = (PopUpDialogMessage)data!;
+            if (values.client == owner_client)
             {
                 if (rep_request.offered)
                 {
-                    if ((values.arg2 & 1) != 0)
+                    if ((values.button & 1) != 0)
                     {
                         int rep = -1;
 
@@ -286,11 +282,6 @@ public partial class MissionBase
         {
             fire_event((int)CONTROLLER_MSG_TRACTORED, data);
 
-            MissionLoot? loot = find_loot(((TractoredMessage)data!).loot);
-            if (loot != null)
-            {
-                loot.cargo_id = ((TractoredMessage)data!).id;
-            }
             base.on_message(message, data);
             break;
         }
@@ -444,16 +435,13 @@ public partial class MissionBase
         {
             ShipTargetMessage target = (ShipTargetMessage)data!;
 
-            if (target.unknown04 == 0)
+            if (target.target == 1)
             {
-                if (target.target == 1)
-                {
-                    result_text = 21602;
-                }
-                else
-                {
-                    result_text = (int)target.target;
-                }
+                result_text = 21602;
+            }
+            else
+            {
+                result_text = (int)target.target;
             }
             base.on_message(message, data);
             break;
@@ -486,11 +474,8 @@ public partial class MissionBase
 
     public virtual void set_result(int state, int text)
     {
-        if (unknown2B0 != true || state != 0)
-        {
-            new_state_num = state;
-            result_text = text;
-        }
+        new_state_num = state;
+        result_text = text;
     }
 
     public override void succeed()
@@ -505,7 +490,6 @@ public partial class MissionBase
             FmtStr text = new();
 
             text.begin_mad_lib((uint)result_text);
-            text.end_mad_lib();
             Pub.Player.DisplayMissionMessage(owner_client, text, MISSION_MESSAGE_SUCCEEDED, true);
             owner_player!.add_rm_completed(7);
             reset_solars();
@@ -524,7 +508,6 @@ public partial class MissionBase
         FmtStr text = new();
 
         text.begin_mad_lib((uint)result_text);
-        text.end_mad_lib();
         Pub.Player.DisplayMissionMessage(owner_client, text, MISSION_MESSAGE_FAILED, true);
 
         foreach (ref StdPair<uint, NpcShip?> ship in npc_ships)
@@ -650,12 +633,11 @@ public partial class MissionBase
 
     public void on_abort_mission(object? data)
     {
-        if (FindPlayer(owner_client) != null && ((ControllerArgPair)data!).arg1 == owner_client && owner_player!.get_mission() == id)
+        if (FindPlayer(owner_client) != null && (uint)data! == owner_client && owner_player!.get_mission() == id)
         {
             FmtStr text = new();
 
             text.begin_mad_lib((uint)result_text);
-            text.end_mad_lib();
             Pub.Player.DisplayMissionMessage(owner_client, text, MISSION_MESSAGE_FAILED, true);
             ended = true;
         }
@@ -692,7 +674,7 @@ public partial class MissionBase
             if (!IsNullID(mission) && mission != id)
             {
                 Pub.Controller.Destroy(mission);
-                owner_player.end_mission(mission, MISSION_ABORTED, true);
+                owner_player.end_mission(MISSION_ABORTED, true);
             }
 
             rep_request.offered = false;
@@ -722,12 +704,10 @@ public partial class MissionBase
             FmtStr title = new();
 
             title.begin_mad_lib(21700);
-            title.end_mad_lib();
 
             FmtStr text = new();
 
             text.begin_mad_lib(21701);
-            text.end_mad_lib();
             Pub.Player.PopUpDialog(owner_client, title, text, 5);
             rep_request.offered = true;
         }
@@ -881,8 +861,6 @@ public partial class MissionBase
     {
         if (FindPlayer(owner_client) != null)
         {
-            player_held = true;
-
             uint ship = owner_player!.get_ship_id();
             if (!IsNullID(ship))
             {
@@ -906,7 +884,6 @@ public partial class MissionBase
             return;
         }
 
-        player_held = false;
         Pub.SpaceObj.SetInvincible(owner_player!.get_ship_id(), false, true, 0.0f);
         nags.quiet = false;
 
@@ -935,8 +912,4 @@ public partial class MissionBase
 
         SetGcsDisabled(false);
     }
-}
-
-internal static partial class MissionBase_cpp
-{
 }

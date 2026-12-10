@@ -77,18 +77,17 @@ internal sealed class TextureObject(uint id, string name)
         FrameTextures[index] = texture;
     }
 
-    public bool TryGetFrame(int frame, out TextureFrame result)
+    public void GetFrame(int frame, out TextureFrame result)
     {
         result = TextureFrame.None;
         if (frame < 0 || frame >= Frames.Count)
         {
-            return false;
+            return;
         }
         FrameRecord record = Frames[frame];
         uint texture = record.TextureIndex < (uint)FrameTextures.Count ? FrameTextures[(int)record.TextureIndex]?.PipelineTexture ?? TextureLibrary.NoTexture :
             TextureLibrary.NoTexture;
         result = new TextureFrame { Texture = texture, U0 = record.U0, V0 = record.V0, U1 = record.U1, V1 = record.V1 };
-        return true;
     }
 
     private void Grow(int frame)

@@ -6,13 +6,6 @@ public partial class HUDCamera
 {
     public HUDCamera()
     {
-        unknownFC = false;
-        unknownFE = true;
-    }
-
-    public override string? get_name()
-    {
-        return "HUDCamera";
     }
 
     public override void set_target(IObjRW? @object)
@@ -25,7 +18,7 @@ public partial class HUDCamera
     public override void set_view_pane(global::Liberty.Engine.Cameras.ViewPane? pane)
     {
         base.set_view_pane(pane);
-        HUD_SetPane(pane);
+        HUD_SetPane();
     }
 
     public override bool activate(global::Liberty.Engine.Cameras.ViewPane? pane)
@@ -200,26 +193,27 @@ public partial class HUDCamera
         return true;
     }
 
-    public override int filter_key_command(ShipKeyCommand? command)
+    public override void filter_key_command()
     {
-        if (!neuroNetDialogOpen && HUD_KeyCommand(command))
-            return 1;
-        return 0;
+        if (!neuroNetDialogOpen)
+        {
+            HUD_KeyCommand();
+        }
     }
 
     public override int handle_key_event(global::System.ReadOnlySpan<int> @event)
     {
         if (neuroNetDialogOpen)
             return 0;
-        return HUD_KeyEvent(@event) ? 1 : 0;
+        return HUD_KeyEvent() ? 1 : 0;
     }
 
-    public override void render(uint flags, uint unknown)
+    public override void render(uint flags)
     {
         if (target.get() != null && GetConfigOption((int)CONFIG_INTERFACE) != 0 && GetConfigOption((int)CONFIG_HUD) != 0)
         {
             glCamera(this);
-            HUD_Render(this, (float)Timing_GetDelta());
+            HUD_Render((float)Timing_GetDelta());
         }
     }
 

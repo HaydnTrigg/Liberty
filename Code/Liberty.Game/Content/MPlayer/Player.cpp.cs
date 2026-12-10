@@ -4,14 +4,13 @@ using static Liberty.Game.Content.Player_cpp;
 
 public partial class MPlayer
 {
-    public MPlayer(uint client) : base(client)
+    public MPlayer(uint client)
     {
         this.client = client;
         ship = null;
         location = 0;
         system = null;
         @base = null;
-        ship_destroyed = false;
         can_dock = true;
         can_tl = true;
         flags = 0;
@@ -25,9 +24,9 @@ public partial class MPlayer
         Pub.Player.GetRep(client, ref rep);
     }
 
-    public virtual int Release()
+    public virtual void Release()
     {
-        return --RefCounted_state.refCount;
+        --RefCounted_state.refCount;
     }
 
     public uint get_flags()
@@ -262,7 +261,7 @@ public partial class MPlayer
         return 0;
     }
 
-    public void start_mission(uint mission, uint @base, in ID_String npc, bool flag, uint save_strid)
+    public void start_mission(uint mission, uint @base, in ID_String npc, bool announce_save, uint save_strid)
     {
         if (@base != 0 && !npc.IsEmpty())
         {
@@ -278,12 +277,12 @@ public partial class MPlayer
             MPlayer? player = FindPlayer(member);
             if (player != null)
             {
-                player.set_mission(mission, client, flag, save_strid);
+                player.set_mission(mission, client, announce_save, save_strid);
             }
         }
     }
 
-    public void end_mission(uint mission, int result, bool group)
+    public void end_mission(int result, bool group)
     {
         foreach (VisitedNpc npc in vnpcs)
         {
@@ -309,7 +308,7 @@ public partial class MPlayer
         }
     }
 
-    public void set_mission(uint id, uint owner, bool flag, uint save_strid)
+    public void set_mission(uint id, uint owner, bool announce_save, uint save_strid)
     {
         mission = id;
 
@@ -317,7 +316,7 @@ public partial class MPlayer
         args.id = mission;
         args.client = client;
         SendContentMessage(ALL_OBJECTS, CONTENT_MSG_MISSION_STARTED, args);
-        Pub.Player.SetMsnID(client, mission, owner != 0 ? owner : client, flag, save_strid);
+        Pub.Player.SetMsnID(client, mission, owner != 0 ? owner : client, announce_save, save_strid);
     }
 
     public int get_maneuver()
@@ -529,7 +528,7 @@ public partial class MPlayer
             string name = Text.Fit(ini.get_value_string(0), 60 - 1);
 
             MissionCreateInfo info = new();
-            CreateMissionCreator(name, info);
+            CreateMissionCreator(info);
             Pub.Controller.CreateParms? parms = null;
             if (info.mission!.load(ini, ref parms, client))
             {

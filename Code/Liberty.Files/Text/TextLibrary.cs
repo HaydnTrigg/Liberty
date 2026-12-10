@@ -11,7 +11,7 @@ public static class TextLibrary
     private static readonly Lock Sync = new();
     private static readonly List<TextModule> Modules = [];
 
-    public static uint AddModule(string path)
+    public static void AddModule(string path)
     {
         TextModule module;
         try
@@ -26,7 +26,6 @@ public static class TextLibrary
         lock (Sync)
         {
             Modules.Add(module);
-            return (uint)(Modules.Count - 1) << 16;
         }
     }
 
@@ -45,10 +44,6 @@ public static class TextLibrary
         length = (uint)text.Length;
         return found;
     }
-
-    public static string? GetString(uint ids) => Module(ids)?.GetString((ushort)ids);
-
-    public static string? GetInfocard(uint ids) => Module(ids)?.GetInfocard((ushort)ids);
 
     private static TextModule? Module(uint ids)
     {

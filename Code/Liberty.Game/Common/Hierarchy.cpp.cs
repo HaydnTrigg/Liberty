@@ -71,19 +71,10 @@ public static partial class Globals
         return found;
     }
 
-    public static bool JointEnumCallback(int parent, int child, global::Liberty.Engine.Scene.JointInfo? joint, object? context)
+    public static bool JointEnumCallback(int child, object? context)
     {
         ArchetypeJoint record = new();
-        record.parent = parent;
         record.child = child;
-        if (joint != null)
-        {
-            record.joint = joint.Value;
-        }
-        else
-        {
-            record.joint = default;
-        }
         ((StdList<ArchetypeJoint>)context!).push_back(record);
         return true;
     }
@@ -132,7 +123,7 @@ public static partial class Globals
         if (DALib.Engine.IsArchetypeCompound(archetype))
         {
             StdList<ArchetypeJoint> joints = new();
-            DALib.Engine.EnumerateArchetypeParts(archetype, (parent, child) => JointEnumCallback(parent, child, null, joints));
+            DALib.Engine.EnumerateArchetypeParts(archetype, (parent, child) => JointEnumCallback(child, joints));
             foreach (ArchetypeJoint joint in joints)
             {
                 if (HardpointPositionA(joint.child, name, ref position, ref orientation))
@@ -180,37 +171,13 @@ public static partial class Globals
         }
         return true;
     }
-
-    public static int NumHardpoints(int instance, bool recurse)
-    {
-        int count = 0;
-        CountHardpoints(instance, ref count);
-        if (recurse)
-        {
-            for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, -1);
-                child != -1; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, child))
-            {
-                CountHardpoints(child, ref count);
-            }
-        }
-        return count;
-    }
 }
 
 internal static partial class Hierarchy_cpp
 {
     public partial class ArchetypeJoint
     {
-        public int parent;
         public int child;
-        public global::Liberty.Engine.Scene.JointInfo joint;
-
-        public void Zero()
-        {
-            parent = 0;
-            child = 0;
-            joint = default;
-        }
     }
 
     internal static bool FindHardpointBelow(int instance, string? name, ref int found, ref global::Liberty.Engine.Scene.HardpointInfo info)
@@ -242,19 +209,5 @@ internal static partial class Hierarchy_cpp
             }
         }
         return false;
-    }
-
-    internal static void CountHardpoint(string? arg0, ref int count)
-    {
-        ++count;
-    }
-
-    internal static void CountHardpoints(int instance, ref int count)
-    {
-        int archetype = DALib.Engine.GetInstanceArchetype(instance);
-        DALib.Engine.ReleaseArchetype(archetype);
-        int counted = count;
-        DALib.Hardpoint.EnumerateHardpoints(name => CountHardpoint(name, ref counted), archetype);
-        count = counted;
     }
 }

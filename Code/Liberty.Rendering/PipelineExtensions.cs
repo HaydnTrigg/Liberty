@@ -7,28 +7,27 @@ namespace Liberty.Rendering;
 
 public static class PipelineExtensions
 {
-    public static GraphicsResult SetModelView(this RenderPipeline pipeline, in Transform transform) =>
+    public static void SetModelView(this RenderPipeline pipeline, in Transform transform) =>
         SetTransform(pipeline, RenderPipeline.TransformKind.ModelView, transform);
 
-    public static GraphicsResult SetWorld(this RenderPipeline pipeline, in Transform transform) =>
+    public static void SetWorld(this RenderPipeline pipeline, in Transform transform) =>
         SetTransform(pipeline, RenderPipeline.TransformKind.World, transform);
 
-    public static GraphicsResult SetView(this RenderPipeline pipeline, in Transform transform) =>
+    public static void SetView(this RenderPipeline pipeline, in Transform transform) =>
         SetTransform(pipeline, RenderPipeline.TransformKind.View, transform);
 
-    public static GraphicsResult SetProjection(this RenderPipeline pipeline, in Matrix4 projection)
+    public static void SetProjection(this RenderPipeline pipeline, in Matrix4 projection)
     {
         Span<float> values = stackalloc float[16];
         projection.CopyTo(values);
-        return pipeline.SetProjection(values);
+        pipeline.SetProjection(values);
     }
 
-    public static GraphicsResult GetProjection(this RenderPipeline pipeline, out Matrix4 projection)
+    public static void GetProjection(this RenderPipeline pipeline, out Matrix4 projection)
     {
         Span<float> values = stackalloc float[16];
-        GraphicsResult result = pipeline.GetProjection(values);
+        pipeline.GetProjection(values);
         projection = Matrix4.From(values);
-        return result;
     }
 
     public static GraphicsResult SetLight(this RenderPipeline pipeline, nuint key, in D3DLight light)
@@ -52,14 +51,19 @@ public static class PipelineExtensions
         return pipeline.SetLight(key, values);
     }
 
-    public static GraphicsResult UpdateLight(this RenderPipeline pipeline, nuint key, in D3DLight light) =>
-        pipeline.GetLight(key, out _) != GraphicsResult.Ok ? GraphicsResult.Failed : pipeline.SetLight(key, light);
+    public static void UpdateLight(this RenderPipeline pipeline, nuint key, in D3DLight light)
+    {
+        if (pipeline.IsLight(key) == GraphicsResult.Ok)
+        {
+            pipeline.SetLight(key, light);
+        }
+    }
 
-    private static GraphicsResult SetTransform(RenderPipeline pipeline, RenderPipeline.TransformKind kind, in Transform transform)
+    private static void SetTransform(RenderPipeline pipeline, RenderPipeline.TransformKind kind, in Transform transform)
     {
         ref readonly Matrix3 m = ref transform.Orientation;
         ref readonly Vector p = ref transform.Translation;
         ReadOnlySpan<float> values = [m.M00, m.M01, m.M02, m.M10, m.M11, m.M12, m.M20, m.M21, m.M22, p.X, p.Y, p.Z];
-        return pipeline.SetTransform(kind, values);
+        pipeline.SetTransform(kind, values);
     }
 }

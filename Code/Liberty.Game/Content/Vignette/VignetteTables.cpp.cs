@@ -97,7 +97,7 @@ public static partial class Globals
             int size = sizes[rank];
             if (size >= 1)
             {
-                VignetteShipChoice ships = new(VignetteGenerator.rank_difficulty[rank][size - 1], rank, size);
+                VignetteShipChoice ships = new(rank, size);
                 float weight = Pub.SinglePlayer() ? SP_SIZE_WEIGHTS[size] : MP_SIZE_WEIGHTS[size];
                 choices.push_back(new StdPair<VignetteShipChoice, float>(ships, weight));
             }

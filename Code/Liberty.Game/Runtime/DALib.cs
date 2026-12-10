@@ -77,28 +77,31 @@ public static class DALib
 
         public bool Initialize(SceneEngine scene) => true;
 
-        public bool CreateArchetype(int archetype, FileSystem files) =>
-            files is UtfFileSystem utf && bounds.CreateArchetype(archetype, utf.CurrentEntry);
+        public void CreateArchetype(int archetype, FileSystem files)
+        {
+            if (files is UtfFileSystem utf)
+            {
+                bounds.CreateArchetype(archetype, utf.CurrentEntry);
+            }
+        }
 
         public void DestroyArchetype(int archetype) => bounds.DestroyArchetype(archetype);
 
         public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
 
-        public bool CreateInstance(int instance, int archetype) => bounds.CreateInstance(instance, archetype);
+        public void CreateInstance(int instance, int archetype) => bounds.CreateInstance(instance, archetype);
 
         public void DestroyInstance(int instance) => bounds.DestroyInstance(instance);
 
         public void UpdateInstance(int instance, float dt)
         {
         }
-
-        public object? QueryInstanceInterface(int instance, string interfaceName) => null;
     }
 
     public static void OpenData(string path)
     {
-        FileSystemFactory.Create(new OpenDescription(path, "DOS"), out FileSystem? data);
-        Data = data;
+        FileSystemFactory.Create(new OpenDescription(path, "DOS"), out FileSystem? file_system);
+        Data = file_system;
     }
 
     public static void CloseData()

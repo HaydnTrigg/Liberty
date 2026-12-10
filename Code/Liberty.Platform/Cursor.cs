@@ -19,8 +19,4 @@ public static class Cursor
             }
         }
     }
-
-    public static nint Set(nint cursor) => User32.SetCursor(cursor);
-
-    public static nint Get() => User32.GetCursor();
 }

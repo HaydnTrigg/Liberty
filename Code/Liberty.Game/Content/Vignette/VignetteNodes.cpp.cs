@@ -47,7 +47,6 @@ public partial class VignetteCommLine
     {
         FindNamedValue(g_comm_events, 17, ini.get_value_string(0), ref @event);
         FindNamedValue(g_comm_receivers, 12, ini.get_value_string(1), ref receiver);
-        unknown08 = ini.get_value_float(2);
         min_delay = ini.get_value_float(3);
         max_delay = ini.get_value_float(4);
 
@@ -123,11 +122,6 @@ public partial class VignetteOfferText
         }
     }
 
-    public bool is_empty()
-    {
-        return lines.empty();
-    }
-
     public void append(bool offer_singular, bool hostile_singular, FmtStr text, IEncounterTextParams @params)
     {
         foreach (VignetteOfferLine line in lines)
@@ -156,7 +150,6 @@ public partial class VignetteOfferText
             {
                 @params.append_param(param, part);
             }
-            part.end_mad_lib();
             text.append_fmt_str(part);
         }
     }
@@ -177,7 +170,7 @@ public partial class VignetteObjectiveTexts
 
 public partial class VignetteNodeData
 {
-    public bool read_value(INI_Reader ini)
+    public void read_value(INI_Reader ini)
     {
         if (ini.is_value("weight"))
         {
@@ -239,9 +232,8 @@ public partial class VignetteNodeData
         }
         else
         {
-            return false;
+            return;
         }
-        return true;
     }
 }
 
@@ -291,31 +283,6 @@ public partial class VignetteNode
 
 public partial class VignetteTreePath
 {
-    public virtual void save(CFile? file)
-    {
-        CFile.fputs("tree_path = ", file!);
-        for (StdVector<bool>.Iterator it = begin(); it != end(); ++it)
-        {
-            CFile.fputc(it.Value ? 'T' : 'F', file!);
-        }
-        CFile.fputc('\n', file!);
-    }
-
-    public virtual void read_value(INI_Reader ini)
-    {
-        if (!ini.is_value("tree_path"))
-        {
-            return;
-        }
-
-        clear();
-
-        string path = Text.Fit(ini.get_value_string(0), 1024 - 1);
-        for (uint i = 0; i < (uint)path.Length; i++)
-        {
-            push_back(CRuntime.CharAt(path, (int)i) == 'T');
-        }
-    }
 }
 
 internal static partial class VignetteNodes_cpp

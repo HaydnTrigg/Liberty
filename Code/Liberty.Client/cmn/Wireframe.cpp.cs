@@ -38,7 +38,7 @@ public partial struct DepthStates : global::System.IDisposable
 
 public static partial class Globals
 {
-    public static int Wireframe_DrawSolid(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, bool children, in RGBA color, bool depth_test, float scale, bool option10, int flags)
+    public static int Wireframe_DrawSolid(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, bool children, in RGBA color, bool depth_test, float scale, bool ownTexture, int flags)
     {
         if (instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
@@ -56,7 +56,7 @@ public static partial class Globals
 
         global::Liberty.Rendering.Materials.MaterialOptionValue option = default;
         option.Type = global::Liberty.Rendering.Materials.MaterialOptionType.UInt32;
-        option.UInt = option10 ? 1u : 0u;
+        option.UInt = ownTexture ? 1u : 0u;
         material!.SetOptionValue(10, option);
 
         flags |= (int)global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum;

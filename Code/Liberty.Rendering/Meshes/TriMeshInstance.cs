@@ -24,9 +24,9 @@ public sealed class TriMeshInstance : IMeshEdges, IMatHookUp
         this.instance = instance;
         if (archetype.Data.Animation != null)
         {
-            TriMeshItem item = archetype.Data.Uv0;
-            uv0Data = item.Data?.Clone() as byte[];
-            uv0 = new VertexItem(uv0Data, item.Size, item.Size, item.Indices, item.Count);
+            TriMeshItem animatedUv = archetype.Data.Uv0;
+            uv0Data = animatedUv.Data?.Clone() as byte[];
+            uv0 = new VertexItem(uv0Data, animatedUv.Size, animatedUv.Size, animatedUv.Indices, animatedUv.Count);
         }
     }
 
@@ -36,7 +36,10 @@ public sealed class TriMeshInstance : IMeshEdges, IMatHookUp
 
     public bool HookUp() => Archetype.HookUp();
 
-    GraphicsResult IMatHookUp.HookUp() => HookUp() ? GraphicsResult.Ok : GraphicsResult.Failed;
+    void IMatHookUp.HookUp()
+    {
+        HookUp();
+    }
 
     public bool TryGetEdges(int faceGroup, out MeshEdges? edges)
     {
@@ -50,7 +53,7 @@ public sealed class TriMeshInstance : IMeshEdges, IMatHookUp
         if (mesh.LockFaceGroupData(elements) != GraphicsResult.NotFound)
         {
             mesh.LockFaceGroupIndices(elements);
-            mesh.GetFaceGroupData(MeshElements.EdgeAngles, out Array? angles, out _, out _, out int angleCount);
+            mesh.GetFaceGroupData(MeshElements.EdgeAngles, out Array? angles, out int angleCount);
             mesh.GetFaceGroupIndices(MeshElements.EdgeAngles, out ushort[]? angleIndices, out int angleIndexCount);
             mesh.GetFaceGroupIndices(MeshElements.Edges, out ushort[]? pointIndices, out int pointIndexCount);
             edges = new MeshEdges(
@@ -143,7 +146,7 @@ public sealed class TriMeshInstance : IMeshEdges, IMatHookUp
             ObjectToWorld = objectToWorld,
             WorldToView = worldToView,
             Vertices = vertices,
-            VertexBuffer = new MaterialVertexBuffer(acquired.VertexBuffer, acquired.VertexFormat, acquired.Offset),
+            VertexBuffer = new MaterialVertexBuffer(acquired.VertexBuffer, acquired.Offset),
         };
         foreach (TriMeshFaceGroup group in archetype.FaceGroups)
         {

@@ -5,42 +5,26 @@ public partial class NewSolarInfo
 {
     public NewSolarInfo()
     {
-        unknownB4 = true;
-        flag = 0;
+        visit = true;
+        flaggedClient = 0;
     }
 
     public CSolarCreateInfo info = new();
-    public bool unknownB4;
+    public bool visit;
     public ID_String nickname = new();
-    public uint flag;
-
-    protected virtual void Destruct()
-    {
-        info.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public uint flaggedClient;
 }
 
 public partial class NewShipInfo
 {
     public NewShipInfo()
     {
-        data = null;
-        flag = 0;
+        flaggedClient = 0;
     }
 
     public CShipCreateInfo info = new();
     public SubObjectID.EquipIdMaker equipIdMaker = new();
-    public object? data;
-    public uint flag;
-
-    protected virtual void Destruct()
-    {
-        info.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public uint flaggedClient;
 }
 
 public partial class StarSystem : IObjDB
@@ -61,19 +45,12 @@ public partial class StarSystem : IObjDB
         public void Delete() => Destruct();
     }
 
-    public partial struct Unknown24
-    {
-        public uint unknown00;
-        public uint unknown04;
-        public uint unknown08;
-    }
-
     public override Universe.ISystem? get_system()
     {
         return system;
     }
 
-    public override ISpatialPartition? get_spatial(uint arg0)
+    public override ISpatialPartition? get_spatial(uint types)
     {
         return spatial;
     }
@@ -82,7 +59,6 @@ public partial class StarSystem : IObjDB
     public StdList<Observer> observers = new();
     public StdList<StarSystem.Pending> pending = new(() => new StarSystem.Pending());
     public ISpatialPartition? spatial;
-    public StdVector<StarSystem.Unknown24> unknown24 = new();
     public ObjectList ships = new();
     public ObjectList loot = new();
     public ObjectList solars = new();

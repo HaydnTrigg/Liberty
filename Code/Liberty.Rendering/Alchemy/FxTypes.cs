@@ -33,11 +33,7 @@ public enum FxPropertyType : ushort
 [Flags]
 public enum FxNodeFlags : uint
 {
-    None = 0,
-
     Expired = 0x00000001,
-
-    StaticTransform = 0x00000002,
 
     LocalSet = 0x00000004,
 
@@ -123,21 +119,4 @@ public struct FxBlendPair
         Source = source;
         Destination = destination;
     }
-}
-
-public struct FxDrawStatistics
-{
-    public uint Batches;
-
-    public uint BasicFills;
-
-    public uint RectFills;
-
-    public uint PerpFills;
-
-    public uint OrientedFills;
-
-    public uint BeamFills;
-
-    public uint DustFills;
 }

@@ -64,12 +64,12 @@ public partial class TLParams
         }
     }
 
-    public bool create_ships(in Transform spawn, int count, DirectiveList directives, StdList<VectorSet<uint>>? classes, StdList<string>? names)
+    public void create_ships(in Transform spawn, int count, DirectiveList directives, StdList<VectorSet<uint>>? classes, StdList<string>? names)
     {
         StdList<StdPair<RandomEncounterParams.ShipGroup, float>>.Iterator group = groups.Pick();
         if (group == groups.end())
         {
-            return false;
+            return;
         }
         if (count == -1)
         {
@@ -143,7 +143,7 @@ public partial class TLParams
             {
                 ship.Delete();
             }
-            return false;
+            return;
         }
         StdVector<StdPair<uint, uint>> segments = new();
         path.get_zone_segments(zone.zone, segments);
@@ -153,7 +153,7 @@ public partial class TLParams
             {
                 ship.Delete();
             }
-            return false;
+            return;
         }
         ref StdPair<uint, uint> segment = ref segments[RandomIndex(segments.size())];
 
@@ -176,7 +176,6 @@ public partial class TLParams
         {
             ship.Delete();
         }
-        return true;
     }
 
     public override void spawn(bool now)
@@ -522,14 +521,13 @@ public partial class TLPzr
         ini.set_state(state);
     }
 
-    public override RandomEncounterParams? reset(RandomEncounterParams? @params)
+    public override void reset(RandomEncounterParams? @params)
     {
         TLParams tl = (TLParams)@params!;
         spawned = false;
         @params.target = 0;
         tl.attack_chance = tl.attack_chance_read_in;
         tl.target_lane = 0;
-        return @params;
     }
 }
 

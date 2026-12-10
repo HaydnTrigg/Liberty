@@ -9,11 +9,7 @@ public partial interface StateMachineGroup : StateMachineMessageHandler
 
     ref StdList<StdList<StateMachineMessageHandler?>.Iterator> dying => ref StateMachineGroup_state.dying;
 
-    void add_state_machine(StateMachineMessageHandler? machine);
-
     void remove_state_machine(StateMachineMessageHandler? machine);
-
-    void remove_state_machine(uint id);
 
     void remove_dying_machines();
 }

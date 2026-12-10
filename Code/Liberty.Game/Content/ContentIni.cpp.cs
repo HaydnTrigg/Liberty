@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.ContentIni_cpp;
 
 public static partial class Globals
 {
@@ -56,8 +55,4 @@ public static partial class Globals
 
         placement.Orientation = new Matrix3(i.X, j.X, k.X, i.Y, j.Y, k.Y, i.Z, j.Z, k.Z);
     }
-}
-
-internal static partial class ContentIni_cpp
-{
 }

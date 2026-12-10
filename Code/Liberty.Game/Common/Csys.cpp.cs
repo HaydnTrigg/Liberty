@@ -1,4 +1,3 @@
-using static Liberty.Game.Common.Csys_cpp;
 
 namespace Liberty.Game.Common;
 
@@ -56,30 +55,11 @@ public static partial class Globals
         return a.trans_from_frame(b);
     }
 
-    public static Csys Csys_identity()
-    {
-        Csys csys = new Csys();
-        csys.set_identity();
-        return csys;
-    }
-
-    public static Csys Csys_init(in Vector position, in Matrix3 orientation)
-    {
-        Csys csys = new Csys();
-        csys.init(position, orientation);
-        return csys;
-    }
-
     public static Csys DALib_Engine_get_csys(int instance)
     {
         Csys csys = new Csys();
         csys.set_transform(DALib.Engine.GetTransform(instance));
         return csys;
-    }
-
-    public static void DALib_Engine_set_csys(int instance, Csys csys)
-    {
-        DALib.Engine.SetTransform(instance, csys.get_transform());
     }
 
     public static Csys Csys_interpolate(Csys a, Csys b, float t)
@@ -89,32 +69,5 @@ public static partial class Globals
         result.orient = new Matrix3(Quaternion.Slerp(new Quaternion(a.orient), new Quaternion(b.orient), t));
         return result;
     }
-
-    public static float Csys_error(Csys a, Csys b)
-    {
-        Vector[] differences =
-        {
-            a.pos - b.pos,
-            a.orient.GetI() - b.orient.GetI(),
-            a.orient.GetJ() - b.orient.GetJ(),
-            a.orient.GetK() - b.orient.GetK(),
-        };
-
-        float error = 0.0f;
-        foreach (Vector difference in differences)
-        {
-            foreach (float component in new float[] { difference.X, difference.Y, difference.Z })
-            {
-                if (global::System.Math.Abs(component) > error)
-                {
-                    error = global::System.Math.Abs(component);
-                }
-            }
-        }
-        return error;
-    }
 }
 
-internal static partial class Csys_cpp
-{
-}

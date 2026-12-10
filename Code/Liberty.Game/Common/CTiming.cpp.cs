@@ -99,12 +99,12 @@ public static partial class Timing
             }
         }
 
-        public double calc_dt()
+        public void calc_dt()
         {
             if (!started || !stopped)
             {
                 dt = 0.0;
-                return dt;
+                return;
             }
 
             dt = seconds(stopTicks - startTicks);
@@ -113,7 +113,6 @@ public static partial class Timing
             {
                 dt = elapsed * 0.001;
             }
-            return dt;
         }
 
         public double read_dt()

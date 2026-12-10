@@ -6,7 +6,6 @@ public partial class NN_Exit : WinControl, Event.Handler
 {
     public NN_Exit()
     {
-        quitAtOnce = false;
         mouseShown = false;
         text = null;
     }
@@ -20,13 +19,7 @@ public partial class NN_Exit : WinControl, Event.Handler
 
     public override void update()
     {
-        if (quitAtOnce)
-        {
-            quit();
-        }
     }
-
-    public bool quitAtOnce;
 
     private int find_button(MsgArg button)
     {
@@ -78,12 +71,10 @@ public partial class NN_Exit
         Vector lowered = new Vector(0.0f, 0.23f, 0.0f);
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         create_static("ExitFrame", "Interface\\NeuroNet\\Options\\alt-f4window.cmp", new Vector(0.0f, 0.23f, -1.0f) - lowered,
-            null, zero, false, false, false, true, true, false, true, 0, 0, false, zero);
+            null, zero, false, false, false, true, true, false, 0);
         create_static("ExitTextFrame", "Interface\\NeuroNet\\Options\\alt-f4textplain.3db",
-            new Vector(0.0f, 0.26f, -1.0f) - lowered, null, zero, false, false, true, false, true, false, true, 0, 0, false,
-            zero);
-        text = create_text("ExitText", "PageHeader", new Vector(0.0f, 0.264f, -1.0f) - lowered, null, 0.36f, 0.03f, 1.5f,
-            0, 1, 0, false);
+            new Vector(0.0f, 0.26f, -1.0f) - lowered, null, zero, false, false, true, false, true, false, 0);
+        text = create_text("ExitText", "PageHeader", new Vector(0.0f, 0.264f, -1.0f) - lowered, null, 0.36f, 0.03f, 0, 1, 0, false);
 
         string name;
         for (int i = 0; i < 2; i++)
@@ -91,10 +82,10 @@ public partial class NN_Exit
             float x = i * 0.2f - 0.22999999f;
             name = Text.Fit(CFormat.Sprintf("ExitButtonBox%d", i), 255);
             buttons[i] = create_button(name, "ui_select_item", new Vector(x + 0.13f, -0.075f, -1.0f),
-                new Vector(0.089f, 0.021f, 0.0f), false, false, 0, 0, 0);
+                new Vector(0.089f, 0.021f, 0.0f), false, 0, 0, 0);
             name = Text.Fit(CFormat.Sprintf("ExitButtonText%d", i), 255);
             buttonTexts[i] = create_text(name, "ButtonText", new Vector(x + 0.13000001f, -0.071f, -1.0f), null, 0.27f, 0.03f,
-                1.5f, 0, 1, 0, false);
+                0, 1, 0, false);
         }
 
         text!.set_text_ids(IDS_EXIT_QUESTION);
@@ -138,16 +129,16 @@ public partial class NN_Exit
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_VENDOR_SHOW_AT:
-                set_offset((Vector)arg1.Ref!);
+                set_offset((Vector)wParam.Ref!);
                 move_to(transform.Translation);
                 return 0;
             case WIN_CLICKED:
-                switch (find_button(arg1))
+                switch (find_button(wParam))
                 {
                     case 0:
                         quit();
@@ -168,11 +159,10 @@ public static partial class Globals
     {
         FmtStr text = new FmtStr();
         text.begin_mad_lib(IDS_YOU_ARE_DEAD);
-        text.end_mad_lib();
         StoryStar_SetMissionMessage(text, MISSION_MESSAGE_SHIP_LOST);
     }
 
-    public static void NN_Exit_Open(bool quitAtOnce)
+    public static void NN_Exit_Open()
     {
         if (Win3D_FindByType("NN_Exit") != null)
         {
@@ -184,7 +174,6 @@ public static partial class Globals
         {
             Vector position = new Vector(0.0f, 0.0f, 0.0f);
             window.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(position), 0);
-            window.quitAtOnce = quitAtOnce;
             window.capture_mouse();
         }
     }
@@ -196,5 +185,4 @@ internal static partial class NN_Exit_cpp
     internal const uint IDS_EXIT_YES = 0x727;
     internal const uint IDS_EXIT_NO = 0x728;
     internal const uint MISSION_MESSAGE_SHIP_LOST = 5;
-    internal static WINFACTORY<NN_Exit> factory;
 }

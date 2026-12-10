@@ -15,8 +15,6 @@ public abstract class FileSystem
 
     private int references = 1;
 
-    public uint LastError { get; protected set; }
-
     public void AddReference() => Interlocked.Increment(ref references);
 
     public void Release()
@@ -38,7 +36,6 @@ public abstract class FileSystem
     public virtual bool Write(nint handle, ReadOnlySpan<byte> buffer, out uint written)
     {
         written = 0;
-        LastError = Win32Error.AccessDenied;
         return false;
     }
 
@@ -50,32 +47,19 @@ public abstract class FileSystem
 
     public abstract bool FindNext(nint find, out FindData data);
 
-    public abstract bool FindClose(nint find);
+    public abstract void FindClose(nint find);
 
     public abstract uint GetAttributes(string name);
 
     public abstract bool SetCurrentDirectory(string path);
 
-    public virtual bool CreateDirectory(string path)
-    {
-        LastError = Win32Error.AccessDenied;
-        return false;
-    }
-
     public abstract string GetFileName();
-
-    public abstract bool GetAbsolutePath(string input, int size, out string output);
 
     public abstract nint MapView(nint handle, uint offset, uint count);
 
-    public bool UnmapView(nint address)
+    public void UnmapView(nint address)
     {
-        if (MappedViews.Remove(address))
-        {
-            return true;
-        }
-        LastError = Win32Error.InvalidAddress;
-        return false;
+        MappedViews.Remove(address);
     }
 
     public byte[]? MapViewBytes(nint handle, uint offset, uint count)
@@ -84,7 +68,7 @@ public abstract class FileSystem
         return address != 0 ? MappedViews.Get(address) : null;
     }
 
-    public bool UnmapView(byte[] view) => UnmapView(Marshal.UnsafeAddrOfPinnedArrayElement(view, 0));
+    public void UnmapView(byte[] view) => UnmapView(Marshal.UnsafeAddrOfPinnedArrayElement(view, 0));
 
     protected virtual void Close()
     {
@@ -94,7 +78,6 @@ public abstract class FileSystem
     {
         if (count == 0)
         {
-            LastError = Win32Error.FileInvalid;
             return 0;
         }
         byte[] view = GC.AllocateUninitializedArray<byte>(checked((int)count), pinned: true);
@@ -145,8 +128,6 @@ public enum GenResult
     Ok = 0,
     Generic = -1,
     InvalidParameters = -2,
-    InterfaceUnsupported = -3,
-    OutOfMemory = -4,
     FileError = -6,
 }
 
@@ -189,35 +170,11 @@ public sealed class OpenDescription(
         new(FileName, kind, DesiredAccess, ShareMode, CreationDistribution, FlagsAndAttributes, FindHandle);
 }
 
-public readonly struct FindData(uint attributes, ulong creationTime, ulong lastAccessTime, ulong lastWriteTime, ulong size, string name)
+public readonly struct FindData(uint attributes, string name)
 {
     public uint Attributes { get; } = attributes;
 
-    public ulong CreationTime { get; } = creationTime;
-
-    public ulong LastAccessTime { get; } = lastAccessTime;
-
-    public ulong LastWriteTime { get; } = lastWriteTime;
-
-    public ulong Size { get; } = size;
-
     public string Name { get; } = name;
-}
-
-public static class Win32Error
-{
-    public const uint None = 0;
-    public const uint FileNotFound = 2;
-    public const uint InvalidHandle = 6;
-    public const uint AccessDenied = 5;
-    public const uint OutOfStructures = 84;
-    public const uint InvalidParameter = 87;
-    public const uint NegativeSeek = 131;
-    public const uint BadPathName = 161;
-    public const uint NoMoreFiles = 18;
-    public const uint NotSupported = 50;
-    public const uint InvalidAddress = 487;
-    public const uint FileInvalid = 1006;
 }
 
 public static class FileAttribute

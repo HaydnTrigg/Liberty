@@ -202,7 +202,6 @@ public partial class Surroundings
     public float damage_fade;
     public StdList<Watcher<IObjRW>> missiles = new(() => new Watcher<IObjRW>());
     public Watcher<IObjRW> missile = new();
-    public float unknownF0;
     public float missile_time;
 
     protected virtual void Destruct()
@@ -257,7 +256,6 @@ public partial class WeaponInfo
         burst = 1.5f;
         cycle = 0.5f;
         timer = 0.0f;
-        unknown1C = false;
     }
 
     public void update(float dt)
@@ -296,7 +294,6 @@ public partial class WeaponInfo
     public float burst;
     public float cycle;
     public float timer;
-    public bool unknown1C;
 }
 
 public partial struct FireSlot
@@ -334,7 +331,6 @@ public partial struct FireSlot
 
 public partial class Maneuvers
 {
-    public int fire_guns_result;
     public PilotState? state;
     public Watcher<IObjRW> target = new();
     public uint target_type;
@@ -344,7 +340,6 @@ public partial class Maneuvers
     public RandomTimer turret_timer = new();
     public WeaponInfo[] guns = Arrays.New<WeaponInfo>(64);
     public int gun_count;
-    public int unknown834;
     public WeaponInfo[] mines = Arrays.New<WeaponInfo>(64);
     public int mine_count;
     public float gun_fire_interval_time;
@@ -360,14 +355,10 @@ public partial class Maneuvers
     public float missile_launch_interval_variance_percent;
     public float missile_launch_cone_angle;
     public float missile_launch_range;
-    public float missile_launch_allow_out_of_range;
-    public float mine_launch_interval;
     public float mine_launch_cone_angle;
-    public float unknown107C;
     public float gun_fire_accuracy_cone_angle;
     public float gun_range;
     public int fire_multiple;
-    public float unknown108C;
     public float unguided_cone_angle;
     public bool enabled;
     public FireSlot[] slots = Arrays.New<FireSlot>(16);
@@ -394,7 +385,6 @@ public partial class SpeedLimit
     public float speed;
     public float throttle;
     public float distance;
-    public float turn_throttle;
     public bool followers_in_place;
 }
 
@@ -404,14 +394,12 @@ public partial class FormationInfo
     public uint next_ring;
     public bool in_lane;
     public bool instant;
-    public float position;
 }
 
 public partial class Formation
 {
     public void reset()
     {
-        unknownBC = false;
         in_lane = false;
         leader_gone = false;
         leader_docking = false;
@@ -431,13 +419,8 @@ public partial class Formation
     public IObjRW?[] followers = new IObjRW?[32];
     public float free_turn_angle;
     public float slow_turn_angle;
-    public float unknownA4;
     public int lane_ring;
     public int lane_next_ring;
-    public int leader_gate;
-    public int leader_dock;
-    public float lane_position;
-    public bool unknownBC;
     public bool in_lane;
     public bool leader_gone;
     public bool leader_docking;
@@ -465,10 +448,6 @@ public partial class TractorManager
         tractor = SUBOBJ_ID_NONE;
     }
 
-    public void update(float arg0)
-    {
-    }
-
     public PilotState? state;
     public Watcher<IObjRW> loot = new();
     public ushort tractor;
@@ -494,12 +473,9 @@ public abstract partial class PotionHelper
         time = 0.0f;
     }
 
-    public abstract void init();
-
     public abstract float get_level(IObjInspect? ship);
 
     public int state;
-    public Archetype.AClassType type;
     public ushort id;
     public int count;
     public float pre_delay;
@@ -510,11 +486,6 @@ public abstract partial class PotionHelper
 
 public partial class HullHelper : PotionHelper
 {
-    public override void init()
-    {
-        type = Archetype.AClassType.REPAIR_KIT;
-    }
-
     public override float get_level(IObjInspect? ship)
     {
         float level = 1.0f;
@@ -525,16 +496,10 @@ public partial class HullHelper : PotionHelper
 
 public partial class ShieldHelper : PotionHelper
 {
-    public override void init()
-    {
-        type = Archetype.AClassType.SHIELD_BATTERY;
-    }
-
     public override float get_level(IObjInspect? ship)
     {
-        bool up = false;
         float level = 1.0f;
-        ship.get_shield_status(ref level, ref up);
+        ship.get_shield_status(ref level);
         return level;
     }
 }
@@ -549,7 +514,6 @@ public partial class RepairManager : IObjInspect.CargoEnumerator
 
 public partial class PilotState : SystemManager
 {
-    public uint id;
     public IBehaviorManager? manager;
     public Watcher<IObjRW> ship = new();
     public IObjDB? db;
@@ -579,17 +543,16 @@ public partial class PilotState : SystemManager
 
 public abstract partial class Behavior
 {
-    public virtual bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public virtual bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        if (o == null || s == null)
+        if (ship == null || pilotState == null)
         {
             return false;
         }
 
-        owner = o;
-        owner_id = o.get_id();
-        state = s;
-        mgr = m;
+        owner = ship;
+        state = pilotState;
+        mgr = manager;
         return true;
     }
 
@@ -598,7 +561,7 @@ public abstract partial class Behavior
         db = v;
     }
 
-    public abstract int evaluate(float arg0);
+    public abstract int evaluate();
 
     public abstract int update();
 
@@ -611,7 +574,7 @@ public abstract partial class Behavior
         return result;
     }
 
-    public virtual bool set_directive(Pub.AI.BaseOp? arg0)
+    public virtual bool set_directive(Pub.AI.BaseOp? op)
     {
         return true;
     }
@@ -621,57 +584,37 @@ public abstract partial class Behavior
         return false;
     }
 
-    public virtual void update_direction(in Vector arg0)
+    public virtual void update_direction(in Vector dir)
     {
     }
 
-    public virtual void update_throttle(float arg0)
+    public virtual void update_throttle(float throttle)
     {
     }
 
-    public virtual void update_cruise(bool arg0)
+    public virtual void update_cruise(bool cruise)
     {
     }
 
-    public virtual void update_engage_engine(bool arg0)
+    public virtual void update_engage_engine(bool engage)
     {
     }
 
-    public virtual void update_brake_reverse(bool arg0)
+    public virtual void update_brake_reverse(bool brake)
     {
     }
 
-    public virtual bool allow_head_tracking()
-    {
-        return true;
-    }
-
-    public virtual bool cancel(CancelRequestType arg0)
-    {
-        return true;
-    }
-
-    public virtual void object_destroyed(uint arg0)
+    public virtual void object_destroyed(uint id)
     {
     }
 
-    public virtual void notify(BehaviorEvent arg0)
+    public virtual void notify(BehaviorEvent @event)
     {
     }
 
     public virtual void clear_directed()
     {
         directed = false;
-    }
-
-    public virtual IObjRW? get_target()
-    {
-        return null;
-    }
-
-    public virtual bool unknown_vf25(int arg0)
-    {
-        return false;
     }
 
     public virtual IObjRW? get_target2()
@@ -684,18 +627,6 @@ public abstract partial class Behavior
         dt = t;
     }
 
-    public int set_status(int s)
-    {
-        if (unknown29)
-        {
-            return status = 3;
-        }
-        return status = s;
-    }
-
-    public int type;
-    public uint owner_id;
-    public int status;
     public int result;
     public IObjRW? owner;
     public IObjDB? db;
@@ -705,7 +636,6 @@ public abstract partial class Behavior
     private byte bitfield0;
     public bool finished { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
     public bool directed { get => ((bitfield0 >> 1) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
-    public bool unknown29;
 }
 
 public abstract partial class BaseIdea
@@ -717,33 +647,26 @@ public abstract partial class BaseIdea
         initialized = false;
     }
 
-    public virtual bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public virtual bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        if (o == null || s == null)
+        if (ship == null || pilotState == null)
         {
             return false;
         }
-        owner = o;
-        state = s;
-        mgr = m;
+        owner = ship;
+        state = pilotState;
+        mgr = manager;
         initialized = true;
         return true;
     }
 
     public abstract int update(float dt);
 
-    public virtual void update_cruise(float arg0)
+    public virtual void update_cruise()
     {
     }
-
-    public abstract ushort get_type();
 
     public abstract void stop();
-
-    public virtual bool unknown_vf5(int arg0, int arg1)
-    {
-        return false;
-    }
 
     public IObjRW? owner;
     public PilotState? state;
@@ -767,7 +690,6 @@ public partial class MoveIdea : BaseIdea
     public int cruise;
     public int target_type;
     public Vector approach;
-    public bool unknown58;
     public bool engine_kill_on_turn;
     public float max_speed;
     public float max_turn_speed;
@@ -797,7 +719,6 @@ public partial class MatchThrottle2Idea : BaseIdea
     public bool catching_up;
     public float overshoot_distance;
     public float overshoot_correction;
-    public float unknown48;
     public float cruise_correction_scale;
     public float engine_correction_scale;
     public float correction_dead_zone;
@@ -818,20 +739,13 @@ public partial class FaceIdea : BaseIdea
     public Vector direction;
     public Matrix3 orientation;
     public Vector turn_throttle;
-    public bool use_up;
-    public Matrix3 up_orientation;
     public float tolerance;
-    public float speed_limit;
     public float max_throttle;
     public float ease_angle;
-    public float unknown9C;
     public int face_mode;
-    public uint unknownA4;
     public float angle;
-    public bool unknownAC;
     public bool has_up;
     public Vector up;
-    public float unknownBC;
 
     protected virtual void Destruct()
     {
@@ -908,11 +822,6 @@ public partial class GotoBehavior : Behavior
         }
     }
 
-    public override IObjRW? get_target()
-    {
-        return target.get();
-    }
-
     public MoveIdea move = new();
     public FaceIdea face = new();
     public SplineMoveIdea spline = new();
@@ -921,23 +830,18 @@ public partial class GotoBehavior : Behavior
     public bool cruise;
     public bool engine_engaged;
     public bool turning;
-    public bool throttle_set;
     public bool brake_reverse;
-    public float unknown2F0;
     public int goto_mode;
     public Vector destination;
     public Vector target_position;
     public Watcher<IObjRW> target = new();
     public ICRSplineSegment path = new();
     public float arrive_distance;
-    public float speed;
     public float directive_throttle;
     public bool far_target;
     public bool first_update;
     public bool no_stop;
-    public bool unknown367;
     public bool cruise_engaged;
-    public bool unknown369;
     public bool force_cruise;
     public bool no_cruise;
     public bool wait_for_facing;
@@ -996,14 +900,10 @@ public partial class DockBehavior : Behavior, IObjAffect.RequestCB
     public int dock_state;
     public Watcher<IObjRW> target = new();
     public uint dock_flags;
-    public int port;
     public bool port_fixed;
-    public byte[] unknown335 = new byte[3];
     public float approach_distance;
-    public float arrive_distance;
     public float wait_time;
     public bool straight_in;
-    public byte[] unknown345 = new byte[3];
     public ICRSplineSegment path = new();
     public IObjRW? dock_object;
     public Vector dock_dir;
@@ -1077,16 +977,11 @@ public partial class DodgeIdea : BaseIdea, DirectionPicker
     public float timer;
     public float turn_throttle;
     public float throttle;
-    public bool use_axis;
-    public Vector axis_origin;
-    public Vector axis;
     public int style;
     public Vector slide_direction;
-    public float unknownC4;
     public float slide_throttle;
     public Vector corkscrew_throttle;
     public bool roll_flip;
-    public bool unknownD9;
     public bool afterburner;
     public float speed_factor;
 
@@ -1106,9 +1001,7 @@ public partial class BreakAwayIdea : BaseIdea, DirectionPicker
     public bool is_threat;
     public int style;
     public float break_distance;
-    public bool unknown3C;
     public float throttle;
-    public bool unknown44;
     public float reverse_time;
     public float attempt_reverse_time;
     public float reverse_timer;
@@ -1161,9 +1054,6 @@ public partial class BuzzBehavior : Behavior
     public AfterburnerIdea afterburner = new();
     public DodgeIdea dodge = new();
     public BreakAwayIdea break_away = new();
-    public Vector unknown2F4;
-    public float unknown300;
-    public bool unknown304;
     public float fly_along_timer;
     public float fly_along_time;
     public float aligned_timer;
@@ -1172,9 +1062,7 @@ public partial class BuzzBehavior : Behavior
     public int head_toward_style;
     public int pass_by_style;
     public float head_toward_distance;
-    public float unknown328;
     public float pass_by_distance;
-    public float unknown330;
     public float pass_by_time;
     public float pass_by_timer;
     public float head_away_time;
@@ -1196,12 +1084,10 @@ public partial class BuzzBehavior : Behavior
 
 public partial class FreeFlightBehavior : GotoBehavior
 {
-    public override int check(float arg0)
+    public override int check()
     {
         return 1;
     }
-
-    public bool unknown3FC;
 }
 
 public partial class FleeBehavior : Behavior
@@ -1239,16 +1125,10 @@ public partial class EvadeBehavior : Behavior
         }
     }
 
-    public override IObjRW? get_target()
-    {
-        return threat.get();
-    }
-
     public int mode;
     public DodgeIdea dodge = new();
     public BreakAwayIdea break_away = new();
     public DodgeMissileIdea dodge_missile = new();
-    public FaceIdea face = new();
     public AfterburnerIdea afterburner = new();
     public Watcher<IObjRW> threat = new();
     public float dodge_time;
@@ -1264,7 +1144,6 @@ public partial class EvadeBehavior : Behavior
     protected override void Destruct()
     {
         threat.Delete();
-        face.Delete();
         dodge_missile.Delete();
         break_away.Delete();
         dodge.Delete();
@@ -1280,14 +1159,12 @@ public partial class DrasticEvadeBehavior : Behavior
     }
 
     public float timer;
-    public float time;
-    public Vector nudge;
-    public int evade_type;
+    private const float time = 4.0f;
 }
 
 public partial class FaceBehavior : Behavior
 {
-    public override void update_afterburner(bool arg0)
+    public override void update_afterburner(bool on)
     {
     }
 
@@ -1299,16 +1176,10 @@ public partial class FaceBehavior : Behavior
         }
     }
 
-    public override IObjRW? get_target()
-    {
-        return target.get();
-    }
-
     public int face_type;
     public Watcher<IObjRW> target = new();
     public Matrix3 orientation;
     public Vector position;
-    public MoveIdea move = new();
     public FaceIdea face = new();
     public AfterburnerIdea afterburner = new();
     public bool turning;
@@ -1316,15 +1187,12 @@ public partial class FaceBehavior : Behavior
     public bool kill_engine;
     public bool engine_kill;
     public float engine_kill_timer;
-    public float turn_speed;
-    public float unknown1D0;
     public bool throttle_changed;
     public float afterburner_timer;
 
     protected override void Destruct()
     {
         face.Delete();
-        move.Delete();
         target.Delete();
         base.Destruct();
     }
@@ -1346,7 +1214,7 @@ public partial class TrailBehavior : Behavior
     public float break_timer;
     public float lock_timer;
     public float break_time;
-    public float unknown200;
+    public float break_roll_window;
     public float min_no_lock_time;
     public float break_roll_throttle;
     public bool break_afterburner;
@@ -1354,13 +1222,7 @@ public partial class TrailBehavior : Behavior
     public bool was_locked;
     public float sights_timer;
     public float sights_time;
-    public float unknown220;
-    public float unknown224;
-    public float unknown228;
-    public bool turning;
-    public Vector turn;
     public bool facing;
-    public float unknown240;
     public float catch_up_distance;
 
     protected override void Destruct()
@@ -1385,7 +1247,6 @@ public partial class LaunchBehavior : Behavior
     public int launch_state;
     public Watcher<IObjRW> @base = new();
     public uint system;
-    public uint dock_flags;
     public int port;
     public bool aligned;
     public float wait_time;
@@ -1413,11 +1274,10 @@ public partial class InstantTradeLaneBehavior : Behavior, IObjAffect.RequestCB
 {
     public void cancel_request()
     {
-        if (requested || granted)
+        if (granted)
         {
             uint id = ring.get_id();
             owner.request_cancel(2, id, 0);
-            requested = false;
             granted = false;
         }
     }
@@ -1425,17 +1285,13 @@ public partial class InstantTradeLaneBehavior : Behavior, IObjAffect.RequestCB
     public int itl_state;
     public IObjRW? ring;
     public IObjRW? next_ring;
-    public Vector lane_pos;
-    public Vector lane_dir;
     public bool in_lane;
-    public bool requested;
     public bool granted;
-    public float position;
 }
 
 public abstract partial class BaseFollowerBehavior : Behavior
 {
-    public abstract override int check(float arg0);
+    public abstract override int check();
 
     public abstract override bool set_directive(Pub.AI.BaseOp? op);
 
@@ -1457,10 +1313,8 @@ public abstract partial class BaseFollowerBehavior : Behavior
     public bool catch_up;
     public bool going;
     public new bool finished;
-    public int unknown288;
     public bool keep_throttle;
     public Vector offset;
-    public int unknown29C;
 
     protected override void Destruct()
     {
@@ -1483,13 +1337,11 @@ public partial class FormationBehavior : BaseFollowerBehavior
 
 public partial class LargeShipBehavior : Behavior
 {
-    public float weapon_range;
     public MoveIdea move = new();
     public FaceIdea face = new();
     public float move_timer;
     public float hold_timer;
     public Vector goal;
-    public byte[] unknown17C = new byte[4];
 
     protected override void Destruct()
     {
@@ -1527,7 +1379,6 @@ public partial class StrafeBehavior : Behavior
     }
 
     public float turn_distance;
-    public float unknown030;
     public float run_away_distance;
     public Vector run_away_dir;
     public float front;
@@ -1535,10 +1386,6 @@ public partial class StrafeBehavior : Behavior
     public Vector strafe_pos;
     public float attack_throttle;
     public float turn_throttle;
-    public int unknown060;
-    public bool unknown064;
-    public int unknown068;
-    public int unknown06C;
     public MoveIdea move = new();
     public FaceIdea face = new();
     public AfterburnerIdea afterburner = new();
@@ -1553,16 +1400,10 @@ public partial class StrafeBehavior : Behavior
 
 public partial class GuideBehavior : Behavior
 {
-    public override IObjRW? get_target()
-    {
-        return target.get();
-    }
-
     public Watcher<IObjRW> target = new();
     public float range;
     public bool lead;
     public float min_range;
-    public float max_range;
     public float follow_range;
     public Vector goal;
     public float arrive_range;
@@ -1576,7 +1417,6 @@ public partial class GuideBehavior : Behavior
     public float period;
     public float period_timer;
     public float last_distance;
-    public float unknown110;
     public float min_closing;
     public float max_closing;
     public float max_angle;
@@ -1597,11 +1437,9 @@ public partial class LootBehavior : Behavior
         public void clear()
         {
             @object.set(null);
-            directed = false;
         }
 
         public Watcher<IObjRW> @object = new();
-        public bool directed;
 
         protected virtual void Destruct()
         {
@@ -1627,8 +1465,6 @@ public partial class LootBehavior : Behavior
     public FaceIdea face = new();
     public bool has_tractor;
     public float tractor_range;
-    public bool unknown16C;
-    public float unknown170;
     public LootBehavior.Loot loot = new();
 
     protected override void Destruct()
@@ -1643,12 +1479,9 @@ public partial class LootBehavior : Behavior
 public partial class FollowBehavior : BaseFollowerBehavior
 {
     public float distance;
-    public bool in_range;
     public float offset_length;
-    public float unknown2AC;
     public float lead_time;
     public float max_range;
-    public float range_margin;
 }
 
 public partial class DelayBehavior : Behavior
@@ -1733,7 +1566,6 @@ public static partial class Globals
         to.range = from.range;
         to.thrust = from.thrust;
         to.keepMoving = from.keepMoving;
-        to.unknown59 = from.unknown59;
         to.forceCruise = from.forceCruise;
         to.noCruise = from.noCruise;
         to.paceObject = from.paceObject;

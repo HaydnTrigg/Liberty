@@ -4,7 +4,7 @@ using static Liberty.Game.Content.Mission_cpp;
 
 public partial class Mission
 {
-    public Mission(uint id, Pub.Controller.CreateParms? parms)
+    public Mission(uint id)
     {
         this.id = id;
         owner_player = null;
@@ -20,10 +20,6 @@ public partial class Mission
         mission_type = 7;
         destroyed = false;
         resend_timer = 0.0f;
-        unknown88 = 0;
-        jump_in_delay = 3;
-
-        _ = parms;
 
         Pub.Controller.SetHeartbeatInterval(this.id, HEARTBEAT_INTERVAL);
     }
@@ -207,7 +203,7 @@ public partial class Mission
         }
 
         case (int)CONTROLLER_MSG_ABORT_MISSION:
-            if (((ControllerArgPair)data!).arg1 == owner_client && FindPlayer(owner_client) != null &&
+            if ((uint)data! == owner_client && FindPlayer(owner_client) != null &&
                 owner_player!.get_mission() == id)
             {
                 fail();
@@ -230,10 +226,7 @@ public partial class Mission
             break;
 
         case CONTENT_MSG_SHIP_TARGET:
-            if (((ShipTargetMessage)data!).unknown04 == 0)
-            {
-                fail();
-            }
+            fail();
             break;
 
         case CONTENT_MSG_NPC_CREATED:
@@ -255,21 +248,8 @@ public partial class Mission
     {
         if (owner_client == client)
         {
-            if (fail_on_owner_left())
-            {
-                fail();
-                set_client(0);
-            }
-            else
-            {
-                MissionPlayer? player = first_player();
-                set_client(player != null ? player.id : 0);
-            }
-        }
-        else if (FindPlayer(owner_client) != null && owner_player!.is_group_member(client) && fail_on_member_left((int)client))
-        {
-            fail();
-            set_client(0);
+            MissionPlayer? player = first_player();
+            set_client(player != null ? player.id : 0);
         }
 
         if (owner_player == null)
@@ -339,7 +319,6 @@ public partial class Mission
         }
         else if (find_loot(message.@object) is MissionLoot loot)
         {
-            loot.state = 2;
             loot.id = 0;
         }
 
@@ -362,15 +341,7 @@ public partial class Mission
 
         uint own_ship = owner_player!.ship != null ? owner_player.ship.id : 0;
         bool own_ship_lost = owner_client == message.ownerPlayer && own_ship == message.@object;
-        if (own_ship_lost && fail_on_ship_lost())
-        {
-            fail();
-        }
-        else if (owner_player.is_group_member(message.ownerPlayer) && fail_on_member_ship_lost((int)message.ownerPlayer))
-        {
-            fail();
-        }
-        else if (own_ship_lost && owner_player.get_group_size() == 1 && fail_on_solo_ship_lost())
+        if (own_ship_lost && (fail_on_ship_lost() || owner_player.get_group_size() == 1))
         {
             fail();
         }
@@ -537,7 +508,7 @@ public partial class Mission
         }
 
         end_mission();
-        owner.end_mission(id, MISSION_SUCCEEDED, true);
+        owner.end_mission(MISSION_SUCCEEDED, true);
     }
 
     public virtual void fail()
@@ -552,7 +523,7 @@ public partial class Mission
         if (owner != null && owner.get_mission() == id)
         {
             end_mission();
-            owner.end_mission(id, MISSION_FAILED, true);
+            owner.end_mission(MISSION_FAILED, true);
         }
         else
         {
@@ -609,9 +580,8 @@ public partial class Mission
         player.Delete();
     }
 
-    public bool show_objective(in ID_String objective, bool show)
+    public void show_objective(in ID_String objective, bool show)
     {
-        bool found = false;
         for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
         {
             MissionPlayer? player = it.Value.second;
@@ -625,12 +595,10 @@ public partial class Mission
                 if (objective.id == shown!.id.id)
                 {
                     shown.hidden = !show;
-                    found = true;
                     break;
                 }
             }
         }
-        return found;
     }
 
     public void set_objective_state(in ID_String objective, int state)
@@ -647,7 +615,7 @@ public partial class Mission
             {
                 if (objective.id == shown!.id.id)
                 {
-                    shown.objective.unknown00 = (uint)state;
+                    shown.objective.state = (uint)state;
                     if (shown.index > -1)
                     {
                         Pub.Player.SetMissionObjectiveState(player.id, id, shown.index, (uint)state);
@@ -706,23 +674,23 @@ public partial class Mission
 
             if (index != 0)
             {
-                objective.objective.unknown00 = 10;
+                objective.objective.state = 10;
             }
             objective.index = index++;
         }
         player.send_objectives();
     }
 
-    public bool mark_obj(uint @object, int mark, string name)
+    public void mark_obj(uint @object, int mark, string name)
     {
         name = Text.Fit(name, 47);
 
         if (FindPlayer(owner_client) == null)
         {
-            return true;
+            return;
         }
 
-        bool result = Pub.Player.MarkObj(owner_player!.get_client(), @object, mark) == 0;
+        Pub.Player.MarkObj(owner_player!.get_client(), @object, mark);
 
         StdList<string>.Iterator it = Std.find(marked_objects.begin(), marked_objects.end(), name);
         if (mark == 0)
@@ -739,11 +707,6 @@ public partial class Mission
                 marked_objects.push_back(name);
             }
         }
-        else
-        {
-            return false;
-        }
-        return result;
     }
 
     public bool has_label(uint @object, uint label)

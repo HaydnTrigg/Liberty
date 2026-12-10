@@ -43,10 +43,7 @@ public partial interface ButtonMover
         foreach (Move move in moves)
         {
             Vector offset = move.from + (move.to - move.from) * t;
-            if (!ApplyMove(move.window, offset))
-            {
-                move.window!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
-            }
+            move.window!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
         }
 
         if (!moving)
@@ -71,10 +68,7 @@ public partial interface ButtonMover
         foreach (Move move in moves)
         {
             Vector offset = move.to;
-            if (!ApplyMove(move.window, offset))
-            {
-                move.window!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
-            }
+            move.window!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
         }
         MoveDone();
     }
@@ -121,7 +115,7 @@ public partial interface ButtonScaler
         foreach (Scale scale in scales)
         {
             float value = scale.from + (scale.to - scale.from) * t;
-            if (scale.window != null && !ApplyScale(scale.window, value))
+            if (scale.window != null)
             {
                 int instance = scale.window.@object.instance;
                 Transform transform = Transform.Identity;

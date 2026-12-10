@@ -4,12 +4,12 @@ namespace Liberty.Graphics.Resources;
 
 internal static unsafe class PixelConversion
 {
-    public static bool Convert(byte* destination, int destinationWidth, int destinationHeight, int destinationPitch, PixelLayout destinationLayout,
+    public static void Convert(byte* destination, int destinationWidth, int destinationHeight, int destinationPitch, PixelLayout destinationLayout,
         byte* source, int sourceWidth, int sourceHeight, int sourcePitch, PixelLayout sourceLayout, byte* palette, byte* alphaMap)
     {
         if (destinationWidth <= 0 || destinationHeight <= 0 || sourceWidth <= 0 || sourceHeight <= 0)
         {
-            return false;
+            return;
         }
 
         int destinationBytes = destinationLayout.Bytes;
@@ -21,13 +21,13 @@ internal static unsafe class PixelConversion
             {
                 Buffer.MemoryCopy(source + row * sourcePitch, destination + row * destinationPitch, destinationWidth * destinationBytes, destinationWidth * destinationBytes);
             }
-            return true;
+            return;
         }
 
         bool indexed = sourceLayout.Indexed;
         if (indexed && palette == null)
         {
-            return false;
+            return;
         }
 
         bool grey = !indexed && Width(sourceLayout.RedMask) == 8 && sourceLayout.GreenMask == 0 && sourceLayout.BlueMask == 0;
@@ -84,7 +84,6 @@ internal static unsafe class PixelConversion
                 }
             }
         }
-        return true;
     }
 
     private static bool SameLayout(PixelLayout left, PixelLayout right) =>

@@ -1,4 +1,3 @@
-global using static Liberty.Game.Content.ContentClasses_h;
 
 namespace Liberty.Game.Content;
 
@@ -30,8 +29,6 @@ public partial class DestroyMission : RandomMission
 
     public new RefPtr<DestroyMissionInfo> info = new();
     public SystemInfo? system;
-    public ObjectiveListEx objectives = new();
-    public bool unknown25C;
     public VectorSet<uint> pending_machines = new();
     public VectorSet<uint> starting_machines = new();
     public VectorSet<uint> running_machines = new();
@@ -40,8 +37,6 @@ public partial class DestroyMission : RandomMission
 public partial class SpacePop : IDLL
 {
     public const string NAME = "SpacePop";
-
-    public uint unknown04;
 }
 
 public partial class StoryLauncher : IDLL
@@ -68,11 +63,6 @@ public partial class Mission01a : MissionBase
     public const string NAME = "Mission_01a";
 
     public bool docked;
-    public int unknown330;
-    public int unknown334;
-    public int unknown3B8;
-    public bool unknown43C;
-    public bool unknown43D;
 }
 
 public partial class Mission01b : MissionBase
@@ -145,8 +135,4 @@ public partial class Mission12 : MissionBase
 public partial class GenericMission : MissionBase
 {
     public const string NAME = "GenericMission";
-}
-
-public static partial class ContentClasses_h
-{
 }

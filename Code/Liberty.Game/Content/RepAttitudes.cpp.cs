@@ -37,7 +37,7 @@ public partial class SpaceSupport
 
 public static partial class Globals
 {
-    public static void UpdateRepAttitudes(float interval)
+    public static void UpdateRepAttitudes()
     {
         bool multiplayer = !Pub.SinglePlayer();
         foreach (ref StdPair<uint, SystemInfo> entry in GetSystemInfos())
@@ -167,7 +167,6 @@ internal static partial class RepAttitudes_cpp
         if (attacker.ship != hit.@object)
         {
             attacker.ship = hit.@object;
-            attacker.first_time = (float)now;
             attacker.anger_time = (float)now;
             elapsed = 0.0f;
         }

@@ -25,7 +25,7 @@ public static partial class Globals
         pilots.clear();
     }
 
-    public static bool LoadPilots(INI_Reader ini)
+    public static void LoadPilots(INI_Reader ini)
     {
         while (ini.read_header())
         {
@@ -98,7 +98,6 @@ public static partial class Globals
                 ReadPilot(ini);
             }
         }
-        return true;
     }
 
     public static bool LoadPilotPersonality(uint pilot, Pub.AI.Personality personality)
@@ -141,13 +140,16 @@ public static partial class Globals
         return true;
     }
 
-    public static bool LoadPilot(in ID_String pilot, in ID_String job, Pub.AI.Personality personality)
+    public static void LoadPilot(in ID_String pilot, in ID_String job, Pub.AI.Personality personality)
     {
         if (!LoadPilotPersonality(pilot.id, personality))
         {
-            return false;
+            return;
         }
-        return job.IsEmpty() || ApplyJobBlock(job, personality);
+        if (!job.IsEmpty())
+        {
+            ApplyJobBlock(job, personality);
+        }
     }
 
     public static StdVector<uint> CensusPilotIds()
@@ -696,16 +698,16 @@ internal static partial class Pilots_cpp
         }
     }
 
-    internal static bool ApplyJobBlock(in ID_String job, Pub.AI.Personality personality)
+    internal static void ApplyJobBlock(in ID_String job, Pub.AI.Personality personality)
     {
         if (job.IsEmpty())
         {
-            return false;
+            return;
         }
         StdMap<uint, Pub.AI.Personality.JobStruct>.Iterator it = job_blocks.find(job.id);
         if (it == job_blocks.end())
         {
-            return false;
+            return;
         }
 
         Pub.AI.Personality.JobStruct block = it.Value.second;
@@ -713,6 +715,5 @@ internal static partial class Pilots_cpp
             : personality.job.force_attack_formation;
         personality.job.CopyFrom(block);
         personality.job.force_attack_formation = force;
-        return true;
     }
 }

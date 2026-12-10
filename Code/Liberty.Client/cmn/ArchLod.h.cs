@@ -6,7 +6,6 @@ public partial class LodRanges : IClone<LodRanges>
     public LodRanges()
     {
         crc = 0;
-        used = false;
         minSpecLod = 1;
         next = null;
         foreach (ref float range in new global::System.Span<float>(ranges))
@@ -17,7 +16,6 @@ public partial class LodRanges : IClone<LodRanges>
 
     public float[] ranges = new float[9];
     public uint crc;
-    public bool used;
     public int minSpecLod;
     public LodRanges? next;
 
@@ -32,7 +30,6 @@ public partial class LodRanges : IClone<LodRanges>
     {
         global::System.Array.Copy(other.ranges, ranges, ranges.Length);
         crc = other.crc;
-        used = other.used;
         minSpecLod = other.minSpecLod;
         next = other.next;
     }

@@ -30,7 +30,6 @@ public partial class EncounterText
             {
                 @params!.append_param(param, text);
             }
-            text.end_mad_lib();
         }
         return text;
     }
@@ -43,11 +42,6 @@ public partial class EncounterText
 
 public partial class EncounterObjectiveBase
 {
-    public virtual EncounterObjectiveBase? clone()
-    {
-        return Clone();
-    }
-
     public virtual MissionObjective? create(RandomMission? mission, EncounterGroup? group)
     {
         MissionObjective? objective = null;
@@ -69,12 +63,7 @@ public partial class EncounterObjective
         @params.CopyFrom(text.@params);
     }
 
-    public override EncounterObjectiveBase? clone()
-    {
-        return Clone();
-    }
-
-    public override bool get_system(ref uint system)
+    public bool get_system(ref uint system)
     {
         system = marker.system;
         return true;
@@ -87,13 +76,13 @@ public partial class EncounterObjective
         marker.pos = position;
     }
 
-    public override bool get_position(ref Vector position)
+    public virtual bool get_position(ref Vector position)
     {
         position = marker.pos;
         return true;
     }
 
-    public override void set_position(Vector position)
+    public void set_position(Vector position)
     {
         marker.pos = position;
     }
@@ -107,7 +96,6 @@ public partial class EncounterObjective
             {
                 @params!.append_param(param, text);
             }
-            text.end_mad_lib();
             text.append_nav_marker(marker);
         }
         return text;
@@ -133,11 +121,6 @@ public partial class EncounterObjectsObjective
             }
         }
         base.Destruct();
-    }
-
-    public override EncounterObjectiveBase? clone()
-    {
-        return Clone();
     }
 
     public override FmtStr? get_text(IEncounterTextParams? @params)
@@ -218,7 +201,6 @@ public partial class EncounterTimedObjective
             {
                 @params!.append_param(param, text);
             }
-            text.end_mad_lib();
             if (!IsNearOrigin(marker.pos))
             {
                 text.append_nav_marker(marker);

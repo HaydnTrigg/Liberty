@@ -35,17 +35,12 @@ public partial class IVP_Collision_Filter_Coll_Group_Ident
 		return (IVP_TRUE);
 	}
 
-	public IVP_Collision_Filter_Coll_Group_Ident(IVP_BOOL delete_on_env_delete_in)
+	public IVP_Collision_Filter_Coll_Group_Ident()
 	{
-		this.delete_on_env_delete = delete_on_env_delete_in;
-		return;
 	}
 
-	public virtual void environment_will_be_deleted(IVP_Environment environment)
+	public virtual void environment_will_be_deleted()
 	{
-		if (this.delete_on_env_delete != IVP_FALSE)
-		{
-		}
 		return;
 	}
 }

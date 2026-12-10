@@ -42,11 +42,6 @@ public partial class PlayerDB
         return false;
     }
 
-    public uint GetMaxPlayerCount()
-    {
-        return maxPlayers;
-    }
-
     public uint GetServerID()
     {
         return serverID;

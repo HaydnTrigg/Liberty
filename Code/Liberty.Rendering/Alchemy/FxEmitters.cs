@@ -20,13 +20,9 @@ internal abstract class FxEmitter : FxNode
 
     public override int ClassId => 300;
 
-    public FxAppearance? Appearance => appearance;
-
     private FxEmitterProperties EmitterProperties => (FxEmitterProperties)Properties;
 
     protected abstract void Emit(float particleAge, in Vector position, in Vector velocity);
-
-    internal (float LastTime, float Remainder) EmissionState => (lastTime, remainder);
 
     public void SetAppearance(FxAppearance? target)
     {

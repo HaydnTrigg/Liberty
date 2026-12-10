@@ -4,7 +4,7 @@ using static Liberty.Game.Server.ClientInterface_cpp;
 
 public static partial class Globals
 {
-    public static IClient? LoadClient(string? dll)
+    public static void LoadClient(string? dll)
     {
         clientModule = Modules.Load(dll);
         if (clientModule != null)
@@ -14,10 +14,9 @@ public static partial class Globals
             client = getClient != null ? getClient() : null;
             chatClient = getChatClient != null ? getChatClient() : null;
         }
-        return client;
     }
 
-    public static void FreeClient(IClient? arg0)
+    public static void FreeClient()
     {
         if (clientModule != null)
         {

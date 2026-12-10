@@ -46,12 +46,9 @@ public partial class TextRenderAttributes : IClone<TextRenderAttributes>
     public byte underline_ { get => (byte)((this.value >> 2) & 0x1); set => this.value = (this.value & ~0x4u) | (((uint)value & 0x1u) << 2); }
     public byte face { get => (byte)((this.value >> 3) & 0x1F); set => this.value = (this.value & ~0xF8u) | (((uint)value & 0x1Fu) << 3); }
 
-    public byte unused00 { get => (byte)this.value; set => this.value = (this.value & ~0xFFu) | value; }
     public byte r { get => (byte)(this.value >> 8); set => this.value = (this.value & ~0xFF00u) | ((uint)value << 8); }
     public byte g { get => (byte)(this.value >> 16); set => this.value = (this.value & ~0xFF0000u) | ((uint)value << 16); }
     public byte b { get => (byte)(this.value >> 24); set => this.value = (this.value & ~0xFF000000u) | ((uint)value << 24); }
-
-    public byte[] unknown05 = new byte[3];
 
     public TextRenderAttributes Clone()
     {

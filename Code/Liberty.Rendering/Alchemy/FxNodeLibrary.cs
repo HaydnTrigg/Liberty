@@ -67,8 +67,6 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
 
     public uint NameHash(string? name) => FxMath.Crc(name);
 
-    public FxNode? GetNode(uint hash) => nodes.GetValueOrDefault(hash);
-
     public FxNode? CreateNode(uint hash) => nodes.TryGetValue(hash, out FxNode? node) ? node.Clone() : null;
 
     public void ClearNodes()
@@ -97,14 +95,20 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
         return true;
     }
 
-    public bool Read(Liberty.Files.FileSystems.FileSystem? files) => files is UtfFileSystem utf && Read(utf.Archive, utf.CurrentEntry);
+    public void Read(Liberty.Files.FileSystems.FileSystem? files)
+    {
+        if (files is UtfFileSystem utf)
+        {
+            Read(utf.Archive, utf.CurrentEntry);
+        }
+    }
 
-    public bool Read(UtfArchive archive, UtfEntry directory)
+    public void Read(UtfArchive archive, UtfEntry directory)
     {
         FxFileReader? file = FxFileReader.Open(archive, directory, Section);
         if (file == null || !file.ReadSingle(out float version) || !file.ReadInt32(out int count))
         {
-            return false;
+            return;
         }
         bool result = true;
         for (int index = 0; index < count; index++)
@@ -142,7 +146,6 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
             }
             result = Add(name, node);
         }
-        return result;
     }
 
     private string MakeUniqueName(string name)
@@ -409,12 +412,12 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
         return -1;
     }
 
-    private static int ReadTransform(FxFileReader file, FxAnimatedTransform transform, float version)
+    private static void ReadTransform(FxFileReader file, FxAnimatedTransform transform, float version)
     {
         Span<byte> header = stackalloc byte[4];
         if (!file.Read(header))
         {
-            return -6;
+            return;
         }
         if ((header[3] & 0x80) != 0)
         {
@@ -422,11 +425,10 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
             {
                 if (ReadCurveRamp(file, transform.GetChannel(channel), version, () => new FxAnimatedSingle(), ReadAnimatedSingle) < 0)
                 {
-                    return -6;
+                    return;
                 }
             }
             transform.UpdateConstantMask();
         }
-        return 0;
     }
 }

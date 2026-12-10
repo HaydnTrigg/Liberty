@@ -4,7 +4,7 @@ using static Liberty.Game.Content.CombatLines_cpp;
 
 public partial class GcsCombatDeathSympathy
 {
-    public GcsCombatDeathSympathy(SystemInfo? sys, uint from, uint arg2) : base(sys, from, 0)
+    public GcsCombatDeathSympathy(SystemInfo? sys, uint from) : base(sys, from, 0)
     {
         AddSingleLine(this, VOICE_COMBAT_LEV_1, "gcs_combat_deathsympathy");
     }
@@ -82,7 +82,7 @@ public partial class GcsCombatHasInsights
 
 public partial class GcsCombatTakingLead
 {
-    public GcsCombatTakingLead(SystemInfo? sys, uint from, uint arg2) : base(sys, from, 0)
+    public GcsCombatTakingLead(SystemInfo? sys, uint from) : base(sys, from, 0)
     {
         NpcDirectives? npc = sys.find_ship(sender);
         if (npc == null || !UseSenderVoice(this, VOICE_COMBAT_LEV_2))

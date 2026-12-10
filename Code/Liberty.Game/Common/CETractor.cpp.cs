@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CETractor_cpp;
 
 public partial class TractorArm
 {
@@ -20,11 +19,6 @@ public partial class TractorArm
     }
 
     public void Delete() => Destruct();
-
-    public TractorArm.Mode GetMode()
-    {
-        return mode;
-    }
 
     public void Update(float delta)
     {
@@ -318,6 +312,3 @@ public partial class CETractor
     }
 }
 
-internal static partial class CETractor_cpp
-{
-}

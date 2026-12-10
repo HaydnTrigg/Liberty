@@ -4,41 +4,18 @@ using static Liberty.Game.Content.Manager_cpp;
 
 public partial class GcsManager
 {
-    public GcsManager()
-    {
-        enabled = true;
-    }
-
-    protected override void Destruct()
-    {
-        foreach (GcsSequence? sequence in sequences)
-        {
-            sequence.Delete();
-        }
-        base.Destruct();
-    }
-
     public virtual void add_record(uint system, uint sender, uint receiver, uint line, float time)
     {
         records.push_back(new GcsCommRecord(system, sender, receiver, line, time));
     }
 
-    public bool add_sequence(GcsCopyableSequence? sequence)
+    public void add_sequence(GcsCopyableSequence? sequence)
     {
-        if (!enabled)
-        {
-            return false;
-        }
-        return StartSequence(sequences, sequence.clone());
+        StartSequence(sequences, sequence.clone());
     }
 
     public void comm_done(CommCompleteMessage done)
     {
-        if (!enabled)
-        {
-            return;
-        }
-
         for (StdList<GcsSequence?>.Iterator it = sequences.begin(); it != sequences.end(); ++it)
         {
             if (it.Value.comm_done(done))
@@ -68,9 +45,9 @@ public partial class GcsManager
             if (it.Value.elapsed >= it.Value.time)
             {
                 CommCompleteMessage done = new();
-                done.arg2 = it.Value.receiver;
-                done.arg1 = it.Value.sender;
-                done.arg3 = it.Value.line;
+                done.receiver = it.Value.receiver;
+                done.sender = it.Value.sender;
+                done.line = it.Value.line;
                 done.system = it.Value.system;
                 ended.push_back(done);
                 it = records.erase(it);
@@ -89,11 +66,6 @@ public partial class GcsManager
 
     public float handle(GcsEvent? @event)
     {
-        if (!enabled)
-        {
-            return 0.0f;
-        }
-
         int kind = @event.get_type();
         switch (kind)
         {
@@ -106,7 +78,7 @@ public partial class GcsManager
                 {
                     return 0.0f;
                 }
-                AddGcsHistory(kind, comm.system, comm.sender, kind == 2 ? comm.receiver : 0);
+                AddGcsHistory(kind, comm.sender, kind == 2 ? comm.receiver : 0);
 
                 GcsSequence sequence;
                 if (kind == 1)

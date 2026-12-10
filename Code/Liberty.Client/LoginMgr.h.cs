@@ -10,19 +10,15 @@ public partial class ServerInfo : IClone<ServerInfo>
     public uint ip = 0xFFFFFFFF;
     public uint port = 0;
     public StdVector<uint> ports = new();
-    public int unknown28 = 0;
+    public bool valid = false;
     public uint ping = PING_NOT_ASKED;
     public uint enumTime = 0;
     public uint enumCount = 0;
-    public int answerCount = 0;
-    public bool unknown3C = false;
     public bool enumerating = false;
     public bool lan = false;
-    public int unknown40 = 0;
     public string name = "";
     public string description = "";
     public string key = "";
-    public string unknown74 = "";
     public uint players = 0;
     public uint maxPlayers = 0;
     public uint version = 0;
@@ -30,7 +26,6 @@ public partial class ServerInfo : IClone<ServerInfo>
     public bool password = false;
     public bool allowNewPlayers = true;
     public bool allowPvp = true;
-    public int unknown98 = 0;
 
     public ServerInfo Clone()
     {
@@ -45,19 +40,15 @@ public partial class ServerInfo : IClone<ServerInfo>
         ip = other.ip;
         port = other.port;
         ports.CopyFrom(other.ports);
-        unknown28 = other.unknown28;
+        valid = other.valid;
         ping = other.ping;
         enumTime = other.enumTime;
         enumCount = other.enumCount;
-        answerCount = other.answerCount;
-        unknown3C = other.unknown3C;
         enumerating = other.enumerating;
         lan = other.lan;
-        unknown40 = other.unknown40;
         name = other.name;
         description = other.description;
         key = other.key;
-        unknown74 = other.unknown74;
         players = other.players;
         maxPlayers = other.maxPlayers;
         version = other.version;
@@ -65,7 +56,6 @@ public partial class ServerInfo : IClone<ServerInfo>
         password = other.password;
         allowNewPlayers = other.allowNewPlayers;
         allowPvp = other.allowPvp;
-        unknown98 = other.unknown98;
     }
 }
 
@@ -92,22 +82,16 @@ public partial class CLoginMgr : global::Liberty.Client.DPClient
     public StdVector<ServerInfo> addressServers = new(() => new ServerInfo());
     public StdVector<ServerInfo> enumerations = new(() => new ServerInfo());
     public StdVector<ServerInfo> enumerationQueue = new(() => new ServerInfo());
-    public float unknown180 = 90.0f;
     public bool connected = false;
     public string accountName = "SinglePlayer";
-    public string password = "";
     public bool newPlayer = false;
-    public float unknown1AC = 50000.0f;
     public bool loginAnswered = false;
     public byte loginResponse = LOGIN_NONE;
     public OwnerList<CCharacterSet.CharacterInfo> characters = new();
-    public uint unknown1C8 = 0;
     public uint failedSaves = 0;
-    public float unknown1D0 = 3000.0f;
     public bool charactersAnswered = false;
     public StdVector<NewChar.Faction> newCharacters = new(() => new NewChar.Faction());
     public string characterName { get; set => field = Text.Fit(value, 23); } = "";
-    public float unknown218 = 3000.0f;
     public bool characterAnswered = false;
     public bool characterVerified = false;
     public bool listsChanged = false;

@@ -11,12 +11,10 @@ public partial class RoomObject
             buttons[i] = null;
         }
         button_count = 0;
-        unknown13A8 = 0;
     }
 
     public void create_buttons()
     {
-        unknown13A8 = 0;
         button_count = 0;
         for (int i = 0; i < room_data!.hotspots.count(); i++)
         {
@@ -82,7 +80,7 @@ public partial class RoomObject
         }
     }
 
-    public void activate_buttons(int unknown, int @event, uint location)
+    public void activate_buttons(int @event, uint location)
     {
         if (location == unchecked((uint)-1) || @event != 3)
         {

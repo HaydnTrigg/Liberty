@@ -11,7 +11,6 @@ public static class AudioStats
     private static int voiceFailures;
     private static int streamsOpened;
     private static int streamFailures;
-    private static int streamUnderruns;
 
     public static bool EngineRunning => Volatile.Read(ref engineRunning) != 0;
 
@@ -21,7 +20,6 @@ public static class AudioStats
     public static int VoiceFailures => Volatile.Read(ref voiceFailures);
     public static int StreamsOpened => Volatile.Read(ref streamsOpened);
     public static int StreamFailures => Volatile.Read(ref streamFailures);
-    public static int StreamUnderruns => Volatile.Read(ref streamUnderruns);
 
     internal static void EngineStarted() => Volatile.Write(ref engineRunning, 1);
     internal static void EngineStopped() => Volatile.Write(ref engineRunning, 0);
@@ -31,5 +29,4 @@ public static class AudioStats
     internal static void VoiceFailed() => Interlocked.Increment(ref voiceFailures);
     internal static void StreamOpened() => Interlocked.Increment(ref streamsOpened);
     internal static void StreamFailed() => Interlocked.Increment(ref streamFailures);
-    internal static void StreamUnderrun() => Interlocked.Increment(ref streamUnderruns);
 }

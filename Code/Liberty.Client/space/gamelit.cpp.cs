@@ -29,12 +29,6 @@ public static partial class Light
 
     public partial class AnimationArch
     {
-        protected virtual void Destruct()
-        {
-        }
-
-        public void Delete() => Destruct();
-
         public Light.AnimFrame[]? get_buffer()
         {
             if (!buffers.empty())
@@ -270,7 +264,6 @@ public partial class GameLightList
 {
     public GameLightList()
     {
-        count = 0;
         head = null;
         tail = null;
     }
@@ -288,7 +281,6 @@ public partial class GameLightList
         }
         tail = light;
         light.next = null;
-        count++;
     }
 
     public void remove(GameLight? light)
@@ -320,7 +312,6 @@ public partial class GameLightList
         }
         light.next = null;
         light.prev = null;
-        count--;
     }
 
     public bool traverse(ref GameLight? light)
@@ -532,9 +523,9 @@ public partial class GameLight
         enable();
     }
 
-    public int addref()
+    public void addref()
     {
-        return ++refs;
+        ++refs;
     }
 
     public int release()
@@ -552,7 +543,7 @@ public static partial class Light
 {
     public static void LoadAnimations(string? file)
     {
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file, false))
         {
             return;
@@ -631,10 +622,6 @@ public static partial class Globals
                 (double)range);
         }
         return light;
-    }
-
-    public static void GameLight_ShrinkHeap()
-    {
     }
 
     public static void GameLight_UpdateAll(float seconds)
@@ -759,7 +746,7 @@ public static partial class Globals
         int n = 0;
         for (int m = 0; m < count && n < max; m++)
         {
-            if (!all && entries[m]!.light!.flag)
+            if (!all && entries[m]!.light!.effectOwned)
             {
                 continue;
             }

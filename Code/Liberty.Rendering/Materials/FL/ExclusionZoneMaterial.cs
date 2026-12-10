@@ -7,7 +7,7 @@ public sealed class ExclusionZoneMaterial : StandardMaterial
 {
     public override string TypeName => "ExclusionZoneMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Unknown08 | MaterialFlags.ApplyPerPrimitive;
+    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass | MaterialFlags.ApplyPerPrimitive;
 
     public override bool Apply(MaterialContext? context)
     {

@@ -43,11 +43,6 @@ public unsafe partial class IVP_Real_Object
 	public virtual void set_new_m_object_f_core(in IVP_U_Matrix new_m_object_f_core)
 	{
 		IVP_U_Matrix new_m_core_f_object = default; new_m_core_f_object.set_transpose(in new_m_object_f_core);
-		IVP_Anchor a;
-		for (a = anchors; a != null; a = a.anchor_next_in_object)
-		{
-			new_m_core_f_object.vmult4(in a.object_pos, ref a.core_pos);
-		}
 		if (new_m_core_f_object.vv.quad_length() < P_RES_EPS * P_RES_EPS)
 		{
 			flags.shift_core_f_object_is_zero = IVP_TRUE;
@@ -73,14 +68,6 @@ public unsafe partial class IVP_Real_Object
 		{
 			IVP_Cache_Object_Manager.invalid_cache_object(this);
 		}
-	}
-
-	protected virtual void set_new_quat_object_f_core(in IVP_U_Quat new_quat_object_f_core, in IVP_U_Point trans_object_f_core)
-	{
-		IVP_U_Matrix m = default;
-		new_quat_object_f_core.set_matrix(ref m);
-		m.vv.set(in trans_object_f_core);
-		set_new_m_object_f_core(in m);
 	}
 
 	internal void update_exact_mindist_events_of_object()
@@ -147,7 +134,7 @@ public unsafe partial class IVP_Real_Object
 	}
 
 	protected IVP_Real_Object(IVP_Cluster cluster, IVP_SurfaceManager surface_manager_, IVP_Template_Real_Object templ_obj, in IVP_U_Quat q_world_f_object, in IVP_U_Point position)
-		: base(cluster, templ_obj)
+		: base(cluster)
 	{
 		ivp_serial = get_environment().get_next_serial();
 		IVP_U_Quat q_world_f_object_static = default;
@@ -162,7 +149,6 @@ public unsafe partial class IVP_Real_Object
 		invalid_synapses = null;
 		friction_synapses = null;
 		surface_manager = surface_manager_;
-		anchors = null;
 		ov_element = null;
 		flags = default;
 		q_core_f_object = null;
@@ -176,7 +162,7 @@ public unsafe partial class IVP_Real_Object
 			for (n = 0; n < IVP_NO_COLL_GROUP_STRING_LEN && src[n] != 0; n++) nocoll_group_ident[n] = src[n];
 			for (; n < IVP_NO_COLL_GROUP_STRING_LEN; n++) nocoll_group_ident[n] = 0;
 		}
-		physical_core = new IVP_Core(this, in q_world_f_object_p, in position, templ_obj.physical_unmoveable, templ_obj.enable_piling_optimization);
+		physical_core = new IVP_Core(this, in q_world_f_object_p, in position, templ_obj.physical_unmoveable);
 		this.friction_core = physical_core;
 		this.original_core = physical_core;
 
@@ -191,8 +177,6 @@ public unsafe partial class IVP_Real_Object
 
 		this.l_default_material = templ_obj.material;
 
-		physical_core.environment.get_cluster_manager().add_object(this);
-
 		this.client_data = templ_obj.client_data;
 	}
 
@@ -205,24 +189,8 @@ public unsafe partial class IVP_Real_Object
 		{
 			IVP_Event_Object event_deleted = new IVP_Event_Object();
 			event_deleted.real_object = this;
-			event_deleted.environment = environment;
 			environment.fire_event_object_deleted(event_deleted);
 		}
-
-		if (this.flags.collision_listener_exists != 0)
-		{
-			environment.get_cluster_manager().fire_event_collision_object_deleted(this);
-		}
-
-		if (this.flags.object_listener_exists != 0)
-		{
-			IVP_Event_Object event_deleted = new IVP_Event_Object();
-			event_deleted.real_object = this;
-			event_deleted.environment = environment;
-			environment.get_cluster_manager().fire_event_object_deleted(event_deleted);
-		}
-
-		physical_core.environment.get_cluster_manager().remove_object(this);
 
 		if (cache_object != null)
 		{
@@ -335,18 +303,6 @@ public unsafe partial class IVP_Real_Object
 
 	internal void clear_internal_references()
 	{
-		IVP_Anchor my_anchor;
-		IVP_Anchor last_anchor = null;
-		while ((my_anchor = this.get_first_anchor()) != null)
-		{
-			my_anchor.object_is_going_to_be_deleted_event(this);
-			if (my_anchor == last_anchor)
-			{
-				throw ivp_fatal_error();
-			}
-			last_anchor = my_anchor;
-		}
-
 		unlink_contact_points(IVP_TRUE);
 
 		IVP_Synapse_Real fr_synapse;
@@ -514,13 +470,6 @@ public unsafe partial class IVP_Real_Object
 		core.calc_next_PSI_matrix_zero_speed(es);
 	}
 
-	public int get_collision_check_reference_count()
-	{
-		IVP_OV_Element ov = get_ov_element();
-		if (ov == null) return -1;
-		return ov.collision_fvector.len();
-	}
-
 	public void get_geom_center_world_space(ref IVP_U_Point geom_center_out)
 	{
 		ref readonly IVP_U_Matrix m_world_f_core = ref get_core().get_m_world_f_core_PSI();
@@ -623,11 +572,10 @@ public unsafe partial class IVP_Real_Object
 
 public partial class IVP_Object
 {
-	protected IVP_Object(IVP_Cluster father, IVP_Template_Object templ)
+	protected IVP_Object(IVP_Cluster father)
 	{
 		this.init(father.environment);
 		father.add_object(this);
-		this.name = p_strdup(templ.get_name());
 	}
 
 	protected IVP_Object(IVP_Environment env)
@@ -639,7 +587,6 @@ public partial class IVP_Object
 	{
 		next_in_cluster = prev_in_cluster = null; father_cluster = null;
 		environment = env;
-		name = null;
 		this.set_type(IVP_NONE);
 	}
 
@@ -651,7 +598,6 @@ public partial class IVP_Object
 		{
 			this.father_cluster.remove_object(this);
 		}
-		this.name = null;
 		environment = null;
 	}
 }

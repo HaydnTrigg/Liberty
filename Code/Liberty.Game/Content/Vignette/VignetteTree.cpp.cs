@@ -24,11 +24,10 @@ public partial class VignetteDecisionTree
 {
     public VignetteDecisionTree()
     {
-        loaded = false;
         built = false;
         root = unchecked((uint)-1);
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
 
         if (OpenDataIni("RandomMissions\\NpcRankToDiff.ini", ini))
         {
@@ -73,16 +72,7 @@ public partial class VignetteDecisionTree
         }
     }
 
-    protected override void Destruct()
-    {
-        if (loaded)
-        {
-            reset();
-        }
-        base.Destruct();
-    }
-
-    public override void load(INI_Reader ini)
+    public void load(INI_Reader ini)
     {
         while (ini.read_header())
         {
@@ -95,16 +85,6 @@ public partial class VignetteDecisionTree
         }
 
         build();
-        loaded = true;
-    }
-
-    public override void reset()
-    {
-        loaded = false;
-        built = false;
-        root = unchecked((uint)-1);
-        leaves.clear();
-        nodes.clear();
     }
 
     public override bool create(VignetteParams @params, RefPtr<EncounterDesc> desc, VignetteTreePath path)
@@ -410,7 +390,6 @@ public partial class VignetteDecisionTree
         }
 
         add_rules(@params, desc, objectives);
-        title.end_mad_lib();
     }
 
     internal void add_comms(VignetteTreePath path, BattleEncounterDesc? battle)
@@ -525,8 +504,6 @@ public partial class VignetteDecisionTree
 
 internal static partial class VignetteTree_cpp
 {
-    internal static VignetteDecisionTree s_vignette_tree;
-
     internal static void ReadDiff2Money(INI_Reader ini)
     {
         while (ini.read_header())

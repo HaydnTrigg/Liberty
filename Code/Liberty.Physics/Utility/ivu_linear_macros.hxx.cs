@@ -30,11 +30,6 @@ public partial struct IVP_U_Float_Point
 	{
 		this.add_multiple(in this, in v2, f);
 	}
-
-	public void set_multiple(in IVP_U_Quat q_source, IVP_DOUBLE f)
-	{
-		this.set_multiple(in System.Runtime.CompilerServices.Unsafe.As<IVP_U_Quat, IVP_U_Float_Point>(ref System.Runtime.CompilerServices.Unsafe.AsRef(in q_source)), f);
-	}
 }
 
 public partial struct IVP_U_Float_Point3
@@ -49,30 +44,9 @@ public partial struct IVP_U_Float_Point3
 
 public static partial class IVP_Inline_Math
 {
-	public static IVP_FLOAT save_acosf(IVP_FLOAT angle)
-	{
-		return angle >= 1.0f ? 0.0f : IVP_Inline_Math.acosd(angle);
-	}
-
 	public static int int_div_2(int a)
 	{
 		return a / 2;
-	}
-
-	public static IVP_FLOAT fast_approx_asin(IVP_FLOAT angle)
-	{
-		IVP_FLOAT quad_angle = angle * angle;
-		IVP_FLOAT triple_angle = angle * quad_angle;
-		IVP_FLOAT quint_angle = triple_angle * quad_angle;
-		return angle + (1.0f / 6.0f) * triple_angle + (3.0f / 40.0f) * quint_angle;
-	}
-
-	public static IVP_FLOAT approx5_sin(IVP_FLOAT angle)
-	{
-		IVP_FLOAT quad_angle = angle * angle;
-		IVP_FLOAT triple_angle = angle * quad_angle;
-		IVP_FLOAT quint_angle = triple_angle * quad_angle;
-		return angle - (1.0f / 6.0f) * triple_angle + (1.0f / 120.0f) * quint_angle;
 	}
 
 	public static IVP_FLOAT approx5_cos(IVP_FLOAT angle)
@@ -87,22 +61,6 @@ public static partial class IVP_Inline_Math
 		IVP_FLOAT triple_angle = angle * quad_angle;
 		IVP_FLOAT quint_angle = triple_angle * quad_angle;
 		return angle + (1.0f / 6.0f) * triple_angle + 0.40414f * quint_angle;
-	}
-
-	public static IVP_FLOAT fast_asin(IVP_FLOAT angle)
-	{
-		IVP_FLOAT quad_angle = angle * angle;
-		IVP_FLOAT triple_angle = angle * quad_angle;
-		IVP_FLOAT quint_angle = triple_angle * quad_angle;
-		return angle + 0.12f * triple_angle + 0.29f * quint_angle;
-	}
-
-	public static IVP_FLOAT fast_anywhere_asin(IVP_FLOAT angle)
-	{
-		IVP_FLOAT quad_angle = angle * angle;
-		IVP_FLOAT triple_angle = angle * quad_angle;
-		IVP_FLOAT quint_angle = triple_angle * quad_angle;
-		return 1.1f * angle - 0.419f * triple_angle + 0.76f * quint_angle;
 	}
 
 	public static IVP_RETURN_TYPE invert_2x2_matrix(
@@ -129,27 +87,10 @@ public static partial class IVP_Inline_Math
 
 public partial struct IVP_U_Matrix
 {
-	public readonly void get_row(IVP_COORDINATE_INDEX row, ref IVP_U_Float_Point row_out)
-	{
-		row_out.set(in rows[(int)row]);
-	}
-
 	public readonly void get_col(IVP_COORDINATE_INDEX col, ref IVP_U_Float_Point col_out)
 	{
 		col_out.k[0] = get_elem(0, (int)col);
 		col_out.k[1] = get_elem(1, (int)col);
 		col_out.k[2] = get_elem(2, (int)col);
-	}
-
-	public void set_row(IVP_COORDINATE_INDEX row, in IVP_U_Float_Point row_in)
-	{
-		rows[(int)row].set(in row_in);
-	}
-
-	public void set_col(IVP_COORDINATE_INDEX col, in IVP_U_Float_Point col_in)
-	{
-		set_elem(0, (int)col, col_in.k[0]);
-		set_elem(1, (int)col, col_in.k[1]);
-		set_elem(2, (int)col, col_in.k[2]);
 	}
 }

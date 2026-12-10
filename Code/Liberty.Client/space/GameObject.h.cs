@@ -84,11 +84,6 @@ public abstract partial class GameObject : IObjInspectImpl
         return vanished_;
     }
 
-    public virtual bool unknown160()
-    {
-        return unknown44_1;
-    }
-
     public abstract bool find_cobject(uint id);
 
     public virtual INebula? get_zone(ref float immersion)
@@ -115,7 +110,6 @@ public abstract partial class GameObject : IObjInspectImpl
     public Archetype.Explosion? explosion;
     private byte bitfield0;
     public bool vanished_ { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-    public bool unknown44_1 { get => ((bitfield0 >> 1) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
     public bool fused { get => ((bitfield0 >> 2) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 2)) | ((value ? 1 : 0) << 2)); }
     public bool textLaidOut { get => ((bitfield0 >> 3) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 3)) | ((value ? 1 : 0) << 3)); }
     public TextBlock text = new();

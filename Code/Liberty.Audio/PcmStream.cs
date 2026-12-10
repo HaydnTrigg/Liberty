@@ -91,7 +91,7 @@ public sealed class PcmStream : IDisposable
                 short[] buffer = free.Count > 0 ? free.Pop() : GC.AllocateArray<short>(BufferSamples, pinned: true);
                 int count = Math.Min(samples.Length, BufferSamples);
                 samples[..count].CopyTo(buffer);
-                if (!voice.Submit(buffer, 0, count * sizeof(short)))
+                if (!voice.Submit(buffer, count * sizeof(short)))
                 {
                     free.Push(buffer);
                     return;

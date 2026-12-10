@@ -6,7 +6,6 @@ namespace Liberty.Audio;
 [Flags]
 public enum SourceFlags : uint
 {
-    None = 0,
     On = 1,
     ThreeD = 2,
     Looping = 4,

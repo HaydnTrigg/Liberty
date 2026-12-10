@@ -40,24 +40,16 @@ public partial class RoomData
     public int numScripts;
     public string? goodscartScript;
     public uint goodscartID;
-    public bool hasCutoffShadowZ;
-    public float cutoffShadowZ;
-    public float extraShadowHeightOffset;
     public ID_String music = new();
     public ID_String ambientSound = new();
     public bool musicLooped;
     public bool ambientSoundLooped;
     public Vector ambientColor;
     public bool hasShadowSource;
-    public bool shadowSourceDirectional;
-    public Vector shadowSourcePosition;
-    public Vector shadowSourceDirection;
-    public Vector shadowSourceColor;
     public bool hasGlareSource;
     public bool glareSourceDirectional;
     public Vector glareSourcePosition;
     public Vector glareSourceDirection;
-    public Vector glareSourceColor;
     public OwnerVector<RoomCameraInfo> cameras = new();
     public OwnerVector<RoomLightInfo> lights = new();
     public OwnerVector<RoomPropInfo> props = new();
@@ -73,13 +65,6 @@ public partial class RoomData
 
 public partial class OwnerVector<T>
 {
-    protected virtual void Destruct()
-    {
-        destroy();
-    }
-
-    public void Delete() => Destruct();
-
     public void destroy()
     {
         for (uint i = 0; i < (uint)items.size(); i++)

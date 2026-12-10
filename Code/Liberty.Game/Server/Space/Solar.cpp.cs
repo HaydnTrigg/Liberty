@@ -14,27 +14,22 @@ public partial class Solar
         base.Destruct();
     }
 
-    public bool attach_cobject(CSolar? solar)
+    public void attach_cobject(CSolar? solar)
     {
         CBase_state.cobj = solar;
         solar.AddRef();
-        ((CBase)this).advise(true);
-        return CBase_state.cobj != null;
     }
 
-    public override bool instantiate_cobject(Archetype.Root? archetype)
+    public override void instantiate_cobject(Archetype.Root? archetype)
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CSOLAR_OBJECT);
         archetype.create_instance(CBase_state.cobj);
         DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
-        ((CBase)this).advise(true);
-        return CBase_state.cobj != null;
     }
 
-    public override bool set_cobject(uint arg0)
+    public override void set_cobject(uint id)
     {
-        return false;
     }
 
     public override bool update(float delta)
@@ -88,7 +83,7 @@ public partial class Solar
         ReportHit(this, damage);
     }
 
-    public void get_arrival_point(GameObject? arg0, ref Vector position, ref Matrix3 orientation)
+    public void get_arrival_point(ref Vector position, ref Matrix3 orientation)
     {
         uint type = get_object_type();
         if ((type & OBJ_JUMP_GATE) != 0 || (type & OBJ_JUMP_HOLE) != 0)
@@ -130,8 +125,6 @@ internal static partial class Solar_cpp
         if (behavior != null)
         {
             DamageEvent notice = new DamageEvent();
-            notice.system = message.system;
-            notice.inflictor = message.inflictor;
             notice.ship = message.@object;
             notice.type = (int)message.cause;
 

@@ -4,34 +4,32 @@ using static Liberty.Game.Common.CAsteroidSystem_cpp;
 
 public static partial class CmnAsteroid
 {
-    public static int Load(uint system)
+    public static void Load(uint system)
     {
         StdMap<uint, CmnAsteroid.CAsteroidSystem>.Iterator it = asteroid_systems.find(system);
         if (it != asteroid_systems.end())
         {
             it.Value.second.AddRef();
-            return 2;
+            return;
         }
         CmnAsteroid.CAsteroidSystem added = asteroid_systems.try_emplace(system).first.Value.second;
         added.AddRef();
         added.set_sys_id(system);
-        return 1;
     }
 
-    public static int Unload(uint system)
+    public static void Unload(uint system)
     {
         StdMap<uint, CmnAsteroid.CAsteroidSystem>.Iterator it = asteroid_systems.find(system);
         if (it == asteroid_systems.end())
         {
-            return 0;
+            return;
         }
         if (it.Value.second.Release() == 0)
         {
             it.Value.second.Delete();
             asteroid_systems.erase(it);
-            return 1;
+            return;
         }
-        return 2;
     }
 
     public static void Update(IObjDB? database, float delta)
@@ -210,9 +208,9 @@ public static partial class CmnAsteroid
             }
         }
 
-        public int AddRef()
+        public void AddRef()
         {
-            return ++refCount;
+            ++refCount;
         }
 
         public int Release()
@@ -276,19 +274,18 @@ public static partial class CmnAsteroid
 
         public void Delete() => Destruct();
 
-        public int AddRef()
+        public void AddRef()
         {
-            return ++refCount;
+            ++refCount;
         }
 
-        public int Release()
+        public void Release()
         {
             uint count = (uint)--refCount;
             if (count == 0)
             {
                 Delete();
             }
-            return (int)count;
         }
 
         public void load(INI_Reader ini, int size)
@@ -331,7 +328,7 @@ public static partial class CmnAsteroid
                             arch.load();
                             if (arch.cliObj != null)
                             {
-                                arch.cliObj.load(false);
+                                arch.cliObj.load();
                             }
 
                             CmnAsteroid.CubeAsteroid asteroid = cubeArch.add_asteroid();
@@ -393,7 +390,7 @@ public static partial class CmnAsteroid
                         if (ini.is_value("exclusion"))
                         {
                             string? name = ini.get_value_string();
-                            Universe.IZone? excluded = Universe.get_zone(system, name);
+                            Universe.IZone? excluded = Universe.get_zone(name);
                             if (excluded == null)
                             {
                                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: AsteroidField linked to missing Exclusion Zone (%s) in file named (%s)",
@@ -464,7 +461,7 @@ public static partial class CmnAsteroid
                         }
                         else if (ini.is_value("zone"))
                         {
-                            loot_zone = Universe.get_non_const_zone(system, ini.get_value_string());
+                            loot_zone = Universe.get_non_const_zone(ini.get_value_string());
                         }
                         else if (ini.is_value("dynamic_loot_count"))
                         {
@@ -712,7 +709,6 @@ public static partial class CmnAsteroid
             {
                 CmnAsteroid.CAsteroidCube cube = cubes.insert(new StdPair<uint, CmnAsteroid.CAsteroidCube>(cube_id, new CmnAsteroid.CAsteroidCube(this))).first.Value.second;
                 cube.set_state(CubeState.CUBE_CREATED);
-                cube.set_size(cubeSize);
                 cube.set_system(system);
                 cube.init(cube_position, cube_id, cubeArch, rotations, frequency);
             }
@@ -779,7 +775,6 @@ public static partial class CmnAsteroid
         public void init(in Vector center, uint cube_id, CmnAsteroid.AsteroidCubeArch? arch, CmnAsteroid.AxisRotations rotations, float empty_freq)
         {
             id = cube_id;
-            pos = center;
             time = 0.0f;
             orient = Matrix3.Identity;
             empty = !compute_cube_orientation(id, ref orient, rotations, empty_freq);
@@ -799,7 +794,6 @@ public static partial class CmnAsteroid
                 }
                 string name = Text.Fit(CFormat.Sprintf("%i%i", (int)parms.cubeID, (int)parms.asteroidID), 32 - 1);
                 parms.id = maker!.CreateStaticID(name);
-                parms.ownerField = field;
                 parms.objectDB = null;
                 parms.ownerPlayer = 0;
                 parms.position = center + offset;
@@ -851,16 +845,6 @@ public static partial class CmnAsteroid
         public CmnAsteroid.CubeState get_state()
         {
             return state;
-        }
-
-        public uint get_id()
-        {
-            return id;
-        }
-
-        public void set_size(int cube_size)
-        {
-            size = cube_size;
         }
 
         public void set_state(CmnAsteroid.CubeState cube_state)

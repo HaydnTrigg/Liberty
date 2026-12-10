@@ -38,7 +38,6 @@ public partial class TractorArm
     }
 
     protected const float ACQUIRE_DELAY = 1.0f;
-    protected const float GRAB_TOLERANCE_SQUARED = 1.0f;
     public CETractor? tractor;
     public TractorArm.Mode mode;
     public Watcher<CLoot> target = new();

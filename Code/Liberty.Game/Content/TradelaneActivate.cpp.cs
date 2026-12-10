@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.TradelaneActivate_cpp;
 
 public partial class SpaceSupport
 {
@@ -41,8 +40,4 @@ public partial class SpaceSupport
             Pub.SpaceObj.Activate(request.target, true, (int)request.ship);
         }
     }
-}
-
-internal static partial class TradelaneActivate_cpp
-{
 }

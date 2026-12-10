@@ -136,13 +136,11 @@ public partial class DestroyMissionCreator
 
         description.text0.begin_mad_lib(IDS_OFFER_SYSTEM);
         description.text0.append_system(info.@object!.system);
-        description.text0.end_mad_lib();
 
         uint name = 0;
         description.text1.begin_mad_lib(IDS_OFFER_FACTION);
         Pub.Reputation.GetGroupName(offer.offer_group, ref name);
         description.text1.append_string(name);
-        description.text1.end_mad_lib();
 
         description.text2.CopyFrom(offer.text);
         description.reward = (uint)offer.reward;
@@ -177,7 +175,7 @@ public partial class DestroyMissionCreator
         return false;
     }
 
-    public override bool accept(Pub.Controller.CreateParms? parms, FmtStr text, ref int reason)
+    public override bool accept(FmtStr text, ref int reason)
     {
         uint system = 0;
         Pub.GetSystem(ref system, info.@object!.offer_base);
@@ -185,7 +183,6 @@ public partial class DestroyMissionCreator
         if (system != info.@object.system && is_blocked(system, info.@object.system, info.@object.player))
         {
             text.begin_mad_lib(IDS_UNREACHABLE);
-            text.end_mad_lib();
             reason = REASON_UNREACHABLE;
             return false;
         }

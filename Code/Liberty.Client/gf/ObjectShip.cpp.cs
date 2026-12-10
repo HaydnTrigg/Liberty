@@ -94,13 +94,6 @@ public partial class ShipDesc
         floor_height = 0.0f;
         equipment = null;
     }
-
-    protected virtual void Destruct()
-    {
-        malloc_strfree(ref launch_script);
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class EngineEffect
@@ -149,7 +142,7 @@ public partial class EngineEffect
 
         Transform transform = DALib.Engine.GetTransform(instance) * frame.get_transform();
         fx.SetTransform(global::Liberty.Rendering.Alchemy.FxTransformSelector.World, transform);
-        fx.UpdateTransforms(dt);
+        fx.UpdateTransforms();
         fx.Update(dt);
         if (!finishing)
         {
@@ -264,7 +257,7 @@ public partial class ShipObject
 
         Archetype_Client.CliRoot? root = (Archetype_Client.CliRoot?)ship.cliObj;
         int arch = -1;
-        instance = LoadModelInstance(ship.archName, DALib.Data, null, 0, root.materialLibs, materials, ref arch);
+        instance = LoadModelInstance(ship.archName, null, root.materialLibs, materials, ref arch);
         if (instance != -1)
         {
             ShipObject_ApplyDamage(instance);
@@ -348,7 +341,7 @@ public partial class ShipObject
         }
     }
 
-    public void add_item(int result, uint arch, ushort id, in CacheString hardpoint, int count, float status)
+    public void add_item(int result, uint arch, in CacheString hardpoint)
     {
         if (hardpoint.value == EquipDesc.CARGO_BAY_HP_NAME.value)
         {
@@ -367,7 +360,7 @@ public partial class ShipObject
         }
     }
 
-    public void remove_item(int result, uint arch, ushort id, in CacheString hardpoint, int count)
+    public void remove_item(int result, in CacheString hardpoint)
     {
         if (hardpoint.value == EquipDesc.CARGO_BAY_HP_NAME.value)
         {
@@ -606,7 +599,7 @@ public static partial class Globals
                     continue;
                 }
                 Archetype_Client.CliRoot? cli = (Archetype_Client.CliRoot?)root.cliObj;
-                int child = LoadModelInstance(root.archName, DALib.Data, null, 0, cli.materialLibs, null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+                int child = LoadModelInstance(root.archName, null, cli.materialLibs, null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
                 DALib.Hardpoint.Connect(hardpoints.find_name_instance(hardpoint), global::Liberty.Engine.Scene.PartName.Of(hardpoint), child, global::Liberty.Engine.Scene.PartName.Of("DpConnect"));
             }
         }

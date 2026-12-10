@@ -17,7 +17,7 @@ public sealed unsafe class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Obj
 	}
 
 
-	public void element_added(IVP_U_Set_Active<IVP_Real_Object> set, IVP_Real_Object elem)
+	public void element_added(IVP_Real_Object elem)
 	{
 		if (user != null && elem.client_data != null)
 		{
@@ -25,7 +25,7 @@ public sealed unsafe class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Obj
 		}
 	}
 
-	public void element_removed(IVP_U_Set_Active<IVP_Real_Object> set, IVP_Real_Object elem)
+	public void element_removed(IVP_Real_Object elem)
 	{
 		if (user != null && elem.client_data != null)
 		{
@@ -33,7 +33,7 @@ public sealed unsafe class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Obj
 		}
 	}
 
-	public void pset_is_going_to_be_deleted(IVP_U_Set_Active<IVP_Real_Object> set)
+	public void pset_is_going_to_be_deleted()
 	{
 		user = null;
 	}

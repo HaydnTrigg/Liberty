@@ -13,7 +13,7 @@ public static partial class Globals
         text.CopyTo(item.hardpoint, 0);
     }
 
-    public static PacketEquipItem? NewPacketEquipItem(EquipDesc desc)
+    public static PacketEquipItem NewPacketEquipItem(EquipDesc desc)
     {
         PacketEquipItem item = new PacketEquipItem();
 

@@ -9,19 +9,16 @@ public partial class CounterMeasure
         return OBJ_COUNTERMEASURE;
     }
 
-    public override bool instantiate_cobject(Archetype.Root? archetype)
+    public override void instantiate_cobject(Archetype.Root? archetype)
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CCOUNTERMEASURE_OBJECT);
         archetype.create_instance(CBase_state.cobj);
         DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
-        ((CBase)this).advise(true);
-        return get_index() != -1;
     }
 
-    public override bool set_cobject(uint arg0)
+    public override void set_cobject(uint id)
     {
-        return false;
     }
 
     public override bool update(float delta)
@@ -87,12 +84,12 @@ public partial class CounterMeasure
         return true;
     }
 
-    public override void process_damage_hit(in DamageHit arg0, DamageList damage)
+    public override void process_damage_hit(in DamageHit hit, DamageList damage)
     {
         damage.set_destroyed(true);
     }
 
-    public override void process_munition_impact(MunitionImpact arg0, DamageList damage)
+    public override void process_munition_impact(MunitionImpact impact, DamageList damage)
     {
         damage.set_destroyed(true);
     }

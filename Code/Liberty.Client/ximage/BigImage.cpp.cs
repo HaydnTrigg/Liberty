@@ -1,6 +1,5 @@
 
 namespace Liberty.Client.Ximage;
-using static Liberty.Client.Ximage.Globals;
 using static Liberty.Client.Ximage.BigImage_cpp;
 
 public partial class BigImage
@@ -52,15 +51,7 @@ public partial class BigImage
 
         texture_library.Assign(desc.TEXLIB);
 
-        bool created;
-        if (desc.SrcImage != null)
-        {
-            created = create_textures(desc.SrcImage, ref desc.DstFmt);
-        }
-        else
-        {
-            created = create_textures(ref desc.DstFmt, ref desc.SrcFmt, desc.pBits, desc.Width, desc.Height, desc.Stride);
-        }
+        bool created = create_textures(ref desc.DstFmt, ref desc.SrcFmt, desc.pBits, desc.Width, desc.Height, desc.Stride);
 
         return created ? global::Liberty.Files.FileSystems.GenResult.Ok : global::Liberty.Files.FileSystems.GenResult.Generic;
     }
@@ -88,39 +79,6 @@ public partial class BigImage
         tile.offset = (int)(column * max_width * byte_depth + row * max_height * (uint)stride);
 
         return tile;
-    }
-
-    protected bool create_textures(IImageSource? source, ref global::Liberty.Graphics.PixelFormat dst_format)
-    {
-        global::Liberty.Graphics.PixelFormat preferred_format = global::Liberty.Graphics.PixelFormat.Unknown;
-        if (source.GetPreferredFormat(ref preferred_format) != global::Liberty.Files.FileSystems.GenResult.Ok)
-        {
-            return false;
-        }
-
-        uint image_width = 0;
-        uint image_height = 0;
-        if (source.GetDimensions(ref image_width, ref image_height) != global::Liberty.Files.FileSystems.GenResult.Ok)
-        {
-            return false;
-        }
-
-        uint dst_byte_depth = (PixelFormatBits(dst_format) + 7) >> 3;
-        uint src_byte_depth = (PixelFormatBits(preferred_format) + 7) >> 3;
-
-        StdVector<byte> bits = new((int)(image_width * image_height * dst_byte_depth));
-        if (source.GetImage(dst_format, bits.data(), (int)(image_width * dst_byte_depth), null) == global::Liberty.Files.FileSystems.GenResult.Ok)
-        {
-            return create_textures(ref dst_format, ref dst_format, bits.data(), (int)image_width, (int)image_height, (int)(image_width * dst_byte_depth));
-        }
-
-        bits.resize((int)(image_width * image_height * src_byte_depth));
-        if (source.GetImage(preferred_format, bits.data(), (int)(image_width * src_byte_depth), null) != global::Liberty.Files.FileSystems.GenResult.Ok)
-        {
-            return false;
-        }
-
-        return create_textures(ref dst_format, ref preferred_format, bits.data(), (int)image_width, (int)image_height, (int)(image_width * src_byte_depth));
     }
 
     protected bool create_textures(ref global::Liberty.Graphics.PixelFormat dst_format, ref global::Liberty.Graphics.PixelFormat src_format, global::System.Span<byte> bits, int image_width, int image_height, int stride)
@@ -238,10 +196,6 @@ public partial class BigImage
         }
     }
 
-    public override void RenderSquare(global::Liberty.Platform.Interop.Rect? src, ref Vector pnts)
-    {
-    }
-
     public override void RenderRects(global::Liberty.Platform.Interop.Rect? src, global::Liberty.Platform.Interop.Rect? dst)
     {
         global::Liberty.Platform.Interop.Rect src_rect = new global::Liberty.Platform.Interop.Rect();
@@ -302,12 +256,6 @@ public partial class BigImage
         }
     }
 
-    public override void GetDimensions(ref uint out_width, ref uint out_height)
-    {
-        out_width = (uint)width;
-        out_height = (uint)height;
-    }
-
     public override void SetAlpha(float new_alpha)
     {
         alpha = (byte)FloatToInt(new_alpha * 255.0f);
@@ -317,23 +265,6 @@ public partial class BigImage
     {
         color = (((uint)FloatToLong(1.0f * 255.0f) & 0xff) << 24) | (((uint)FloatToLong(new_color.X * 255.0f) & 0xff) << 16) |
             (((uint)FloatToLong(new_color.Y * 255.0f) & 0xff) << 8) | ((uint)FloatToLong(new_color.Z * 255.0f) & 0xff);
-    }
-
-    public override uint GetNumTextures()
-    {
-        return (uint)textures.size();
-    }
-
-    public override global::Liberty.Files.FileSystems.GenResult GetTexture(int index, ref uint out_htexture, ref global::Liberty.Platform.Interop.Rect out_rect)
-    {
-        if (index < 0 || index >= textures.size())
-        {
-            return global::Liberty.Files.FileSystems.GenResult.Generic;
-        }
-
-        out_htexture = textures[index];
-        out_rect = new global::Liberty.Platform.Interop.Rect { Left = 0, Top = 0, Right = width, Bottom = height };
-        return global::Liberty.Files.FileSystems.GenResult.Ok;
     }
 
     public override global::Liberty.Files.FileSystems.GenResult UpdateTextures(global::System.Span<byte> bits, ref global::Liberty.Graphics.PixelFormat format, uint image_width, uint image_height, int stride)
@@ -368,10 +299,6 @@ public partial class BigImage
         return global::Liberty.Files.FileSystems.GenResult.Ok;
     }
 
-    public override global::Liberty.Files.FileSystems.GenResult Reserved(object? arg)
-    {
-        return (global::Liberty.Files.FileSystems.GenResult)(-7);
-    }
 }
 
 public partial class BigImage
@@ -385,17 +312,6 @@ public partial class BigImage
             return null;
         }
         return image;
-    }
-}
-
-public static partial class Globals
-{
-    public static void Register_BigImage()
-    {
-    }
-
-    public static void Shutdown_BigImage()
-    {
     }
 }
 

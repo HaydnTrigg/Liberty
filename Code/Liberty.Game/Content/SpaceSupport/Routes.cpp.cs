@@ -4,7 +4,7 @@ using static Liberty.Game.Content.Routes_cpp;
 
 public static partial class Globals
 {
-    public static bool PlanWaypoints(SystemInfo? system, in Vector from, in Vector to, StdList<GuideWaypoint> waypoints, int arg4, float radius, bool arg6)
+    public static bool PlanWaypoints(SystemInfo? system, in Vector from, in Vector to, StdList<GuideWaypoint> waypoints, float radius)
     {
         TradeLaneRing target = FindNearestLaneEnd(system, to);
         RoutePlanner planner = new(from, to);
@@ -61,9 +61,9 @@ public static partial class Globals
         return true;
     }
 
-    public static bool FindPlayerPath(uint arg0, SystemInfo? system, in Vector from, in Vector to, StdList<GuideWaypoint> path, int max, float radius, bool lanes)
+    public static bool FindPlayerPath(SystemInfo? system, in Vector from, in Vector to, StdList<GuideWaypoint> path, float radius)
     {
-        bool found = PlanWaypoints(system, from, to, path, max, radius, lanes);
+        bool found = PlanWaypoints(system, from, to, path, radius);
 
         if (!found)
         {
@@ -73,11 +73,11 @@ public static partial class Globals
         return found;
     }
 
-    public static int PlanRoute(SystemInfo? system, in Vector from, in Vector to, DirectiveList directives, int max, float radius)
+    public static void PlanRoute(SystemInfo? system, in Vector from, in Vector to, DirectiveList directives, float radius)
     {
         StdList<GuideWaypoint> waypoints = new(() => new GuideWaypoint());
 
-        PlanWaypoints(system, from, to, waypoints, max, radius, false);
+        PlanWaypoints(system, from, to, waypoints, radius);
         for (StdList<GuideWaypoint>.Iterator it = waypoints.begin(); it != waypoints.end(); ++it)
         {
             if (it.Value.kind == 0)
@@ -97,7 +97,6 @@ public static partial class Globals
                 directives.add(directive.ptr);
             }
         }
-        return waypoints.size();
     }
 }
 
@@ -229,7 +228,6 @@ internal static partial class Routes_cpp
             if (lane.empty())
             {
                 lane_end.position = new Vector(0.0f, 0.0f, 0.0f);
-                lane_end.reputation = unchecked((uint)(-1));
                 lane_end.ring = 0;
                 return false;
             }

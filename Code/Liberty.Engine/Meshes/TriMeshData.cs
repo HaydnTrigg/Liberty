@@ -131,13 +131,6 @@ public sealed class TriMeshData
         return data;
     }
 
-    public TriMeshData Clone()
-    {
-        TriMeshData copy = (TriMeshData)MemberwiseClone();
-        copy.Animation = null;
-        return copy;
-    }
-
     public void GetBoundingBox(Span<float> box)
     {
         if (!boxValid)

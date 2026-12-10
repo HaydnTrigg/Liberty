@@ -23,7 +23,7 @@ public partial class IVP_Hull_Manager
 		while (sorted_synapses.has_elements() != IVP_FALSE)
 		{
 			IVP_Listener_Hull syn = (IVP_Listener_Hull)sorted_synapses.find_min_elem();
-			syn.hull_manager_is_going_to_be_deleted_event((IVP_Hull_Manager)this);
+			syn.hull_manager_is_going_to_be_deleted_event();
 		}
 	}
 

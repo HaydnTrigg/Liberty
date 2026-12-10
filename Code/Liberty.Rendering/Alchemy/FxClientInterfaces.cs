@@ -16,7 +16,7 @@ public interface IFxMesh
 
 public interface IFxMeshFactory
 {
-    IFxMesh? Create(int id, string? name, Vector position);
+    IFxMesh? Create(string? name, Vector position);
 }
 
 public sealed class FxRuntime

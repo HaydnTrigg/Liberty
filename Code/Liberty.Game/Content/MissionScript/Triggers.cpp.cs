@@ -25,7 +25,6 @@ public partial class MissionTrigger
                             events.push_back(@event);
                         }
                     }
-                    condition.set_trigger(id);
                     known = true;
                     break;
                 }

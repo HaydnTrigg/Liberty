@@ -114,12 +114,9 @@ public partial class NN_Confirm : WinControl, Event.Handler
         Win3D_Destroy(this);
     }
 
-    private StaticControl? box;
     private TextControl? text;
     private WireButtonControl? yes;
     private WireButtonControl? no;
-    private TextControl? yesText;
-    private TextControl? noText;
 }
 
 public partial class NN_LoadSave
@@ -141,41 +138,37 @@ public partial class NN_LoadSave
         mode = (int)param.Ref!;
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         create_static("LoadSave_BlackPlane", "Interface\\NeuroNet\\MISC_bigblackplane.3db", new Vector(0.0f, 0.0f, -1.0f),
-            null, zero, false, false, false, true, true, false, true, 0, 0, false, zero);
+            null, zero, false, false, false, true, true, false, 0);
         Vector frame = new Vector(0.14f, 0.0f, -1.05f);
         create_static("LoadSave_Frame", "Interface\\LoadSave\\LS_background.cmp", frame, null, zero, false, false, false,
-            true, true, false, true, 0, 0, false, zero);
+            true, true, false, 0);
         title = create_text("LoadSave_Title", "PageHeader", frame + new Vector(0.005f, 0.25f, 0.0f), null, 0.27f, 0.03f,
-            1.0f, 0, 1, 0, false);
+            0, 1, 0, false);
         title!.handle_message(TEXT_SET_IDS, IDS_LOADSAVE_TITLE, 0);
 
         Vector position = frame + new Vector(-0.47f, 0.27f, 0.0f);
         Vector size = new Vector(0.089f, 0.021f, 0.0f);
         string model = "Interface\\LoadSave\\FRONT_button.cmp";
         buttons[(int)LoadSaveButton.BUTTON_SAVE] = create_button_control("LoadSave_SaveGame", model, null, null, null, position,
-            null, size, false, false, true, false, TIP_SAVE_GAME, 0, 0);
+            null, size, false, true, TIP_SAVE_GAME, 0, 0);
         buttons[(int)LoadSaveButton.BUTTON_LOAD] = create_button_control("LoadSave_LoadGame", model, null, null, null, position,
-            null, size, false, false, true, false, TIP_LOAD_GAME, 0, 0);
+            null, size, false, true, TIP_LOAD_GAME, 0, 0);
         buttons[(int)LoadSaveButton.BUTTON_DELETE] = create_button_control("LoadSave_Delete", model, null, null, null,
-            position - new Vector(0.0f, 0.0916f, 0.0f), null, size, false, false, true, false, TIP_DELETE, 0, 0);
+            position - new Vector(0.0f, 0.0916f, 0.0f), null, size, false, true, TIP_DELETE, 0, 0);
         buttons[(int)LoadSaveButton.BUTTON_MAIN_MENU] = create_button_control("LoadSave_MainMenu", model, null, null, null,
-            position - new Vector(0.0f, 0.1832f, 0.0f), null, size, false, false, true, false, TIP_MAIN_MENU, 0, 0);
+            position - new Vector(0.0f, 0.1832f, 0.0f), null, size, false, true, TIP_MAIN_MENU, 0, 0);
         buttons[(int)LoadSaveButton.BUTTON_RESUME] = create_button_control("LoadSave_ResumeGame", model, null, null, null,
-            position - new Vector(0.0f, 0.2748f, 0.0f), null, size, false, false, true, false, TIP_RESUME_GAME, 0, 0);
-        foreach (ButtonControl? button in buttons)
-        {
-            button!.set_unknown335(true);
-        }
+            position - new Vector(0.0f, 0.2748f, 0.0f), null, size, false, true, TIP_RESUME_GAME, 0, 0);
         buttonTexts[(int)LoadSaveButton.BUTTON_SAVE] = create_text("LoadSave_SaveGameText", "ButtonText",
-            position + new Vector(0.0f, 0.0018f, 0.0f), null, 0.27f, 0.03f, 1.0f, 0, 1, 0, false);
+            position + new Vector(0.0f, 0.0018f, 0.0f), null, 0.27f, 0.03f, 0, 1, 0, false);
         buttonTexts[(int)LoadSaveButton.BUTTON_LOAD] = create_text("LoadSave_LoadGameText", "ButtonText",
-            position + new Vector(0.0f, 0.0018f, 0.0f), null, 0.27f, 0.03f, 1.0f, 0, 1, 0, false);
+            position + new Vector(0.0f, 0.0018f, 0.0f), null, 0.27f, 0.03f, 0, 1, 0, false);
         buttonTexts[(int)LoadSaveButton.BUTTON_DELETE] = create_text("LoadSave_DeleteText", "ButtonText",
-            position - new Vector(0.0f, 0.0898f, 0.0f), null, 0.27f, 0.03f, 1.0f, 0, 1, 0, false);
+            position - new Vector(0.0f, 0.0898f, 0.0f), null, 0.27f, 0.03f, 0, 1, 0, false);
         buttonTexts[(int)LoadSaveButton.BUTTON_MAIN_MENU] = create_text("LoadSave_MainMenuText", "ButtonText",
-            position - new Vector(0.0f, 0.1814f, 0.0f), null, 0.27f, 0.03f, 1.0f, 0, 1, 0, false);
+            position - new Vector(0.0f, 0.1814f, 0.0f), null, 0.27f, 0.03f, 0, 1, 0, false);
         buttonTexts[(int)LoadSaveButton.BUTTON_RESUME] = create_text("LoadSave_ResumeGameText", "ButtonText",
-            position - new Vector(0.0f, 0.273f, 0.0f), null, 0.27f, 0.03f, 1.0f, 0, 1, 0, false);
+            position - new Vector(0.0f, 0.273f, 0.0f), null, 0.27f, 0.03f, 0, 1, 0, false);
         buttonTexts[(int)LoadSaveButton.BUTTON_SAVE]!.handle_message(TEXT_SET_IDS, IDS_SAVE_GAME, 0);
         buttonTexts[(int)LoadSaveButton.BUTTON_LOAD]!.handle_message(TEXT_SET_IDS, IDS_LOAD_GAME, 0);
         buttonTexts[(int)LoadSaveButton.BUTTON_DELETE]!.handle_message(TEXT_SET_IDS, IDS_DELETE, 0);
@@ -189,16 +182,15 @@ public partial class NN_LoadSave
         }
 
         create_static("LoadSave_InfoFrame", "Interface\\LoadSave\\FRONT_infowindow.cmp",
-            frame + new Vector(-0.47f, -0.2f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0, false,
-            zero);
+            frame + new Vector(-0.47f, -0.2f, 0.0f), null, zero, false, false, false, true, true, false, 0);
         Vector info = frame + new Vector(-0.46f, -0.125f, 0.0f);
         for (int i = 0; i < 4; i++)
         {
             float y = (float)i * 0.0425f;
             infoTitles[i] = create_text(setup_INFO_TITLES[i], "Normal", info - new Vector(0.0f, y, 0.0f), null, 0.25f, 0.02f,
-                1.0f, 0, 0, 0, false);
+                0, 0, 0, false);
             infoData[i] = create_text(setup_INFO_DATA[i], "Normal", info - new Vector(0.0f, y + 0.02f, 0.0f), null, 0.25f,
-                0.02f, 1.0f, 0, 0, 0, false);
+                0.02f, 0, 0, 0, false);
         }
         for (int i = 0; i < 4; i++)
         {
@@ -209,7 +201,6 @@ public partial class NN_LoadSave
         lineCount = mode == LOADSAVE_SAVE ? 16 : 20;
         float lines = (float)lineCount;
         float height = lines * 0.032538f;
-        float textSize = 0.01773f / lines;
         float listY = mode == LOADSAVE_SAVE ? 0.11f : 0.21f;
         descriptionList.setup(this, 0);
         descriptionList.height = height;
@@ -217,7 +208,6 @@ public partial class NN_LoadSave
         descriptionList.frame = false;
         descriptionList.grid = true;
         descriptionList.width = 0.4f;
-        descriptionList.textSize = textSize;
         descriptionListOffset = frame + new Vector(-0.282f, listY, 0.0f);
         timeList.setup(this, 0);
         timeList.height = height;
@@ -225,7 +215,6 @@ public partial class NN_LoadSave
         timeList.grid = true;
         timeList.width = 0.14f;
         timeList.lines = lineCount;
-        timeList.textSize = textSize;
         timeListOffset = frame + new Vector(0.118f, listY, 0.0f);
 
         if (mode == LOADSAVE_SAVE)
@@ -235,12 +224,10 @@ public partial class NN_LoadSave
             edit!.set_max_length(DESCRIPTION_LENGTH);
             edit.focus();
             descriptionButton = create_button_control("LoadSave_DescripButton", "Interface\\LoadSave\\LS_bottomframe.3db",
-                null, null, null, editPosition, null, new Vector(0.27f, 0.029f, 0.0f), false, false, true, false,
-                TIP_DESCRIPTION, 0, 0);
-            descriptionButton!.set_unknown335(true);
+                null, null, null, editPosition, null, new Vector(0.27f, 0.029f, 0.0f), false, true, TIP_DESCRIPTION, 0, 0);
             descriptionButton.handle_message(BUTTON_SET_NO_MESH_RENDER, 1, 0);
             descriptionTitle = create_text("LoadSave_DescripText", "ListText", new Vector(-0.009f, 0.204f, -1.05f), null,
-                0.27f, 0.03f, 1.0f, 0, 0, 0, false);
+                0.27f, 0.03f, 0, 0, 0, false);
             descriptionTitle!.handle_message(TEXT_SET_IDS, IDS_DESCRIPTION, 0);
         }
         else
@@ -264,9 +251,7 @@ public partial class NN_LoadSave
         }
         scroll = create_scroll("LoadSave_Scroll", scrollPosition, 0.02f, scrollHeight, 0, 100, lineCount, false);
         closeButton = create_button_control("LoadSave_Close", "Interface\\NeuroNet\\Inventory\\x.3db", null, null,
-            null, frame + new Vector(0.275f, 0.26f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, true, false, false,
-            (int)IDS_CLOSE, 0, 0);
-        closeButton!.set_unknown335(true);
+            null, frame + new Vector(0.275f, 0.26f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)IDS_CLOSE, 0, 0);
 
         string name = "";
         if (LoadResourceString(IDS_SAVE_GAME_NAME, ref name, 256) == 0)
@@ -348,7 +333,7 @@ public partial class NN_LoadSave
         }
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         switch (command)
         {
@@ -357,39 +342,39 @@ public partial class NN_LoadSave
             case CONFIRM_ANSWERED:
             case RICHTEXTEDIT_CANCEL:
             case RICHTEXTEDIT_ENTER:
-                handle_message((uint)command, arg1, arg2);
+                handle_message((uint)command, wParam, lParam);
                 break;
         }
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_VENDOR_SHOW_AT:
-                set_offset((Vector)arg1.Ref!);
+                set_offset((Vector)wParam.Ref!);
                 move_to(transform.Translation);
                 descriptionList.move_to(transform.Translation + descriptionListOffset);
                 timeList.move_to(transform.Translation + timeListOffset);
                 break;
 
             case WIN_CLICKED:
-                if (arg1 == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_SAVE]))
+                if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_SAVE]))
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_SAVE])
                     {
                         save();
                     }
                 }
-                else if (arg1 == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_LOAD]))
+                else if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_LOAD]))
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_LOAD] && descriptionList.selected != -1)
                     {
                         load(descriptionList.selected);
                     }
                 }
-                else if (arg1 == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_DELETE]))
+                else if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_DELETE]))
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_DELETE] && descriptionList.selected != -1)
                     {
@@ -402,7 +387,7 @@ public partial class NN_LoadSave
                         LoadSave_ConfirmDelete(this, name, null);
                     }
                 }
-                else if (arg1 == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_MAIN_MENU]))
+                else if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_MAIN_MENU]))
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_MAIN_MENU])
                     {
@@ -411,16 +396,16 @@ public partial class NN_LoadSave
                         ask(LoadSaveQuestion.QUESTION_MAIN_MENU, text, true);
                     }
                 }
-                else if (arg1 == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_RESUME]))
+                else if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_RESUME]))
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_RESUME])
                     {
                         close();
                     }
                 }
-                else if (arg1 != MsgArg.Of(descriptionButton))
+                else if (wParam != MsgArg.Of(descriptionButton))
                 {
-                    if (arg1 == MsgArg.Of(closeButton))
+                    if (wParam == MsgArg.Of(closeButton))
                     {
                         close();
                     }
@@ -434,7 +419,7 @@ public partial class NN_LoadSave
 
             case WIN_MOUSE_ENTER:
             {
-                TextControl? text = text_of(arg1);
+                TextControl? text = text_of(wParam);
                 if (text != null && text.active)
                 {
                     text.handle_message(WIN_SET_BLINK, 1, 0);
@@ -444,7 +429,7 @@ public partial class NN_LoadSave
 
             case WIN_MOUSE_LEAVE:
             {
-                TextControl? text = text_of(arg1);
+                TextControl? text = text_of(wParam);
                 if (text != null && text.active)
                 {
                     text.handle_message(WIN_SET_BLINK, 0, 0);
@@ -454,21 +439,21 @@ public partial class NN_LoadSave
             }
 
             case SCROLL_CHANGED:
-                descriptionList.top = arg2.AsInt();
-                timeList.top = arg2.AsInt();
+                descriptionList.top = lParam.AsInt();
+                timeList.top = lParam.AsInt();
                 break;
 
             case CONFIRM_ANSWERED:
                 switch (question)
                 {
                     case (int)LoadSaveQuestion.QUESTION_DELETE:
-                        if (arg1 == 1 && descriptionList.selected != -1)
+                        if (wParam == 1 && descriptionList.selected != -1)
                         {
                             delete_selected();
                         }
                         break;
                     case (int)LoadSaveQuestion.QUESTION_MAIN_MENU:
-                        if (arg1 == 1)
+                        if (wParam == 1)
                         {
                             exitRequested = true;
                         }
@@ -476,7 +461,7 @@ public partial class NN_LoadSave
                     case (int)LoadSaveQuestion.QUESTION_ERROR:
                         break;
                     case (int)LoadSaveQuestion.QUESTION_OVERWRITE:
-                        if (arg1 == 1)
+                        if (wParam == 1)
                         {
                             write();
                         }
@@ -497,7 +482,7 @@ public partial class NN_LoadSave
 
             case LISTBOX_CLICKED:
             {
-                descriptionList.set_selected(arg2.AsInt());
+                descriptionList.set_selected(lParam.AsInt());
                 int line = descriptionList.selected;
                 timeList.set_selected(line);
                 show_entry(line);
@@ -507,7 +492,7 @@ public partial class NN_LoadSave
             case LISTBOX_DOUBLECLICKED:
                 if (mode == LOADSAVE_LOAD || mode == LOADSAVE_STORY_SAVE)
                 {
-                    descriptionList.set_selected(arg2.AsInt());
+                    descriptionList.set_selected(lParam.AsInt());
                     int line = descriptionList.selected;
                     timeList.set_selected(line);
                     show_entry(line);
@@ -610,7 +595,7 @@ public partial class NN_LoadSave
             for (int i = 0; i < count; i++)
             {
                 CCharacterSet.CharacterInfo? character = loginMgr.GetCharacter(i);
-                if (!character!.unknown200)
+                if (!character!.isRestart)
                 {
                     entries.emplace_back(new LoadSaveEntry(character));
                 }
@@ -694,7 +679,7 @@ public partial class NN_LoadSave
         {
             CCharacterSet.CharacterInfo? character = entries[index].character;
             string text;
-            Universe.ISystem? system = Universe.get_system(character!.unknown260);
+            Universe.ISystem? system = Universe.get_system(character!.system);
             if (system != null)
             {
                 infoData[0]!.handle_message(TEXT_SET_IDS, system.get_name(), 0);
@@ -703,11 +688,11 @@ public partial class NN_LoadSave
             {
                 infoData[0]!.handle_message(TEXT_SET_TEXT, "", 0);
             }
-            text = Text.Fit(CFormat.Swprintf("%d", (int)character.unknown234), 1023);
+            text = Text.Fit(CFormat.Swprintf("%d", (int)character.money), 1023);
             infoData[1]!.handle_message(TEXT_SET_TEXT, text, 0);
-            text = Text.Fit(CFormat.Swprintf("%d", (int)character.unknown270), 1023);
+            text = Text.Fit(CFormat.Swprintf("%d", (int)character.rank), 1023);
             infoData[2]!.handle_message(TEXT_SET_TEXT, text, 0);
-            Archetype.Ship? ship = character.unknown230 != 0 ? Archetype.GetShip(character.unknown230) : null;
+            Archetype.Ship? ship = character.shipArch != 0 ? Archetype.GetShip(character.shipArch) : null;
             if (ship != null)
             {
                 infoData[3]!.handle_message(TEXT_SET_IDS, ship.idsName, 0);
@@ -720,7 +705,7 @@ public partial class NN_LoadSave
             {
                 edit.reset_text(LoadSave_GetDescription(character));
             }
-            bool special = character.unknown200 || character.unknown201;
+            bool special = character.isRestart || character.isAutoSave;
             enable((int)LoadSaveButton.BUTTON_SAVE, !special);
             enable((int)LoadSaveButton.BUTTON_LOAD, true);
             enable((int)LoadSaveButton.BUTTON_DELETE, !special);
@@ -737,7 +722,7 @@ public partial class NN_LoadSave
         if (index >= 0 && index < entries.size())
         {
             CCharacterSet.CharacterInfo? character = entries[index].character;
-            Main_SetCharacter(character!.id, character.unknown201);
+            Main_SetCharacter(character!.id, character.isAutoSave);
             close();
             FadeToBlack_FadeIn(true);
             return;
@@ -779,21 +764,20 @@ public partial class NN_Confirm
         ConfirmSetup? confirm = param.AsObject<ConfirmSetup>();
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         Vector position = new Vector(-0.018f, 0.0f, -1.0f);
-        box = create_static("Confirm_deleteBox", "Interface\\NeuroNet\\Options\\alt-f4window.cmp",
-            position + new Vector(0.02f, 0.015f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-            false, zero);
+        create_static("Confirm_deleteBox", "Interface\\NeuroNet\\Options\\alt-f4window.cmp",
+            position + new Vector(0.02f, 0.015f, 0.0f), null, zero, false, false, false, true, true, false, 0);
         text = create_text("Confirm_delTxt", confirm!.style, position + new Vector(0.025f, 0.05f, 0.0f), null, 0.4f, 0.12f,
-            1.0f, (int)IDS_CONFIRM_QUESTION, 1, 0, false);
+            (int)IDS_CONFIRM_QUESTION, 1, 0, false);
         text!.block!.set_wrap(true);
         text.handle_message(TEXT_SET_TEXT, confirm.text, 0);
         Vector yesPosition = position - new Vector(0.085f, 0.05f, 0.0f);
         Vector noPosition = position + new Vector(0.13f, -0.05f, 0.0f);
         Vector buttonSize = new Vector(0.09f, 0.021f, 0.0f);
-        yes = create_button("Confirm_delBtnYes", null, yesPosition, buttonSize, false, false, 0, 0, 0);
-        no = create_button("Confirm_delBtnNo", null, noPosition, buttonSize, false, false, 0, 0, 0);
-        yesText = create_text("Confirm_delBtnYesText", "ButtonText", yesPosition, null, 0.27f, 0.03f, 1.0f, (int)IDS_YES, 1,
+        yes = create_button("Confirm_delBtnYes", null, yesPosition, buttonSize, false, 0, 0, 0);
+        no = create_button("Confirm_delBtnNo", null, noPosition, buttonSize, false, 0, 0, 0);
+        create_text("Confirm_delBtnYesText", "ButtonText", yesPosition, null, 0.27f, 0.03f, (int)IDS_YES, 1,
             0, false);
-        noText = create_text("Confirm_delBtnNoText", "ButtonText", noPosition, null, 0.27f, 0.03f, 1.0f, (int)IDS_NO, 1, 0,
+        create_text("Confirm_delBtnNoText", "ButtonText", noPosition, null, 0.27f, 0.03f, (int)IDS_NO, 1, 0,
             false);
         zOrder = 110;
         layer = 7;
@@ -823,16 +807,16 @@ public partial class NN_Confirm
         return false;
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == RICHTEXTEDIT_CANCEL || command == RICHTEXTEDIT_ENTER)
         {
-            handle_message((uint)command, arg1, arg2);
+            handle_message((uint)command, wParam, lParam);
         }
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
@@ -841,16 +825,16 @@ public partial class NN_Confirm
                 break;
 
             case WIN_VENDOR_SHOW_AT:
-                set_offset((Vector)arg1.Ref!);
+                set_offset((Vector)wParam.Ref!);
                 move_to(transform.Translation);
                 break;
 
             case WIN_CLICKED:
-                if (arg1 == MsgArg.Of(yes))
+                if (wParam == MsgArg.Of(yes))
                 {
                     close(1);
                 }
-                else if (arg1 == MsgArg.Of(no))
+                else if (wParam == MsgArg.Of(no))
                 {
                     close(0);
                 }
@@ -888,25 +872,24 @@ public static partial class Globals
         }
     }
 
-    public static Win3D? LoadSave_Confirm(Win3D? parent, string? text, string? style)
+    public static void LoadSave_Confirm(Win3D? parent, string? text, string? style)
     {
         ConfirmSetup setup = new ConfirmSetup();
         setup.text = text;
         setup.style = style != null ? style : "ConfirmText";
         if (Win3D_FindByType("NN_Confirm") != null)
         {
-            return null;
+            return;
         }
         Win3D? dialog = Win3D_CreateWindow("NN_Confirm", "NN_Confirm", parent, MsgArg.Of(setup));
         if (dialog == null)
         {
-            return null;
+            return;
         }
         WinControl? control = dialog.as_control();
         Vector position = new Vector(0.0f, 0.0f, 0.0f);
         control!.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(position), 0);
         control.capture_mouse();
-        return dialog;
     }
 
     public static void LoadSave_ConfirmDelete(Win3D? parent, string? name, string? style)
@@ -920,15 +903,15 @@ public static partial class Globals
 
     public static string? LoadSave_GetDescription(CCharacterSet.CharacterInfo? character)
     {
-        if (character!.unknown224 != 0)
+        if (character!.descriptionIds != 0)
         {
             string text = descriptionText;
-            int found = LoadResourceString(character.unknown224, ref text, 256);
+            int found = LoadResourceString(character.descriptionIds, ref text, 256);
             descriptionText = text;
             if (found == 0)
             {
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to find string resource %d\n",
-                    "Lancer/nn/NN_LoadSave.cpp", 1041, character.unknown224);
+                    "Lancer/nn/NN_LoadSave.cpp", 1041, character.descriptionIds);
             }
             return descriptionText;
         }
@@ -993,7 +976,7 @@ internal static partial class NN_LoadSave_cpp
         {
             this.character = character;
             description = LoadSave_GetDescription(character);
-            time = filetime_to_wstring(new FILETIME(character!.unknown228, character.unknown22C));
+            time = filetime_to_wstring(new FILETIME(character!.fileTimeLow, character.fileTimeHigh));
         }
 
         public CCharacterSet.CharacterInfo? character;
@@ -1002,6 +985,4 @@ internal static partial class NN_LoadSave_cpp
     }
 
     internal static string descriptionText { get; set => field = Text.Fit(value, 255); } = "";
-    internal static WINFACTORY<NN_LoadSave> loadSaveFactory;
-    internal static WINFACTORY<NN_Confirm> confirmFactory;
 }

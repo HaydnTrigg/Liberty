@@ -7,13 +7,8 @@ public partial class InventoryItems
     public InventoryItems()
     {
         view = null;
-        name = null;
-        hull = null;
-        frame = null;
-        toggle = null;
         info = null;
         archID = 0;
-        damaged = false;
         reset();
     }
 
@@ -27,11 +22,9 @@ public partial class InventoryItems
     public void reset()
     {
         equipment.equip.clear();
-        damaged = false;
         if (view != null)
         {
-            view.set_type(0u, false);
-            view.select(-1, false, 0);
+            view.deselect();
         }
     }
 
@@ -46,7 +39,6 @@ public partial class InventoryItems
             return;
 
         reset();
-        this.damaged = damaged;
         if (view != null)
         {
             view.set_ship(ship.archID.get_id(), true, damaged);
@@ -60,13 +52,6 @@ public partial class InventoryItems
                 item.set_owner((int)ObjectSerial.Of(this));
         }
 
-        if (name != null)
-            name.set_text_resource(ship.idsName);
-        if (hull != null)
-        {
-            hull.handle_message(CARGOBAR_SET_AMOUNT, 100, FloatToInt(Player_GetHullStatus() * 100.0f));
-            hull.handle_message(WIN_SET_TOOLTIP, IDS_HULL_TOOLTIP, 0);
-        }
     }
 
     public void get_cargo(ref float capacity, ref float used)
@@ -80,7 +65,7 @@ public partial class InventoryItems
         }
     }
 
-    public bool remove(EquipDesc? item, int count)
+    public void remove(EquipDesc? item, int count)
     {
         if (count == 0)
             count = item!.count;
@@ -96,9 +81,8 @@ public partial class InventoryItems
                 item.set_count(item.count - count);
             if (view != null)
                 view.set_equipment(equipment);
-            return true;
+            return;
         }
-        return false;
     }
 
     public bool add(EquipDesc? item, int count, bool sound)
@@ -147,7 +131,7 @@ public partial class InventoryItems
             {
                 item.set_count(old);
                 if (sound)
-                    Messaging_Say(InsufficientCargoSpace(), false);
+                    Messaging_Say(InsufficientCargoSpace());
                 return false;
             }
             item.set_equipped(false);
@@ -165,7 +149,7 @@ public partial class InventoryItems
                 {
                     item.set_count(old);
                     if (sound)
-                        Messaging_Say(InsufficientCargoSpace(), false);
+                        Messaging_Say(InsufficientCargoSpace());
                     summary.Delete();
                     return false;
                 }
@@ -247,52 +231,14 @@ public partial class InventoryItems
         }
     }
 
-    public void mount(EquipDesc? item, string? hardpoint)
-    {
-        if (item == null || view == null)
-            return;
-        if (CRuntime.StrICmp(item.hardpoint, hardpoint) == 0)
-            return;
-
-        item.set_hardpoint(new CacheString(hardpoint));
-        if (hardpoint != EquipDesc.CARGO_BAY_HP_NAME.value)
-            item.set_equipped(true);
-        view.set_equipment(equipment);
-        if (item.is_internal())
-            InterfaceSound_PlayOrRestart(INTERFACE_SOUND_LOAD_CARGO);
-        else
-            play_sound(item.get_arch_id());
-    }
-
-    public bool show(EquipDesc? item, bool bought, int mode)
+    public void show(EquipDesc? item)
     {
         if (view == null)
-            return false;
+            return;
 
-        if (item == null)
-        {
-            view.set_type(0u, false);
-            view.select(-1, false, 0);
-        }
-        else if (item.is_internal() && (mode == INVENTORY_WEAPONS || mode == INVENTORY_EQUIPMENT))
-        {
-            Archetype.Gun? gun = null;
-            Archetype.ShieldGenerator? shield = null;
-            int type = GetEquipmentHardpointType(item, ref gun, ref shield);
-            view.set_type(type, gun, shield, bought);
-            view.select(-1, false, 0);
-        }
-        else if (item.is_internal())
-        {
-            view.set_type(0u, bought);
-            view.select(-1, false, 0);
-        }
-        else
-        {
-            view.set_type(item, bought);
-            view.select(view.find_instance(item.hardpoint), true, 0);
-        }
-        return true;
+        view.deselect();
+        if (item != null && !item.is_internal())
+            view.select(view.find_instance(item.hardpoint));
     }
 
     public void sort(EquipDescList? list)
@@ -348,7 +294,7 @@ public partial class InventoryItems
 
 public static partial class Globals
 {
-    public static int Inventory_GetShipValue(uint ship, bool damaged)
+    public static int Inventory_GetShipValue(uint ship)
     {
         if (ship == 0 || locationController.@base == 0)
             return 0;
@@ -360,8 +306,6 @@ public static partial class Globals
             return 0;
 
         int price = FloatToInt(market.get_price(good.goodID));
-        if (!damaged)
-            return price;
 
         float hull = Player_GetHullStatus();
         float total = 0.0f;
@@ -409,7 +353,6 @@ public static partial class Globals
 
 internal static partial class InventoryItems_cpp
 {
-    internal const int IDS_HULL_TOOLTIP = 0x408;
     internal const float USED_PRICE_FACTOR = 0.3f;
     internal const float SHIP_RESALE_FACTOR = 0.8f;
 

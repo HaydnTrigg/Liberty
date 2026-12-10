@@ -13,9 +13,7 @@ public enum DxgiFormat : uint
     R16G16B16A16Unorm = 11,
     R32G32Float = 16,
     R8G8B8A8Unorm = 28,
-    R8G8B8A8Uint = 30,
     R32Float = 41,
-    R32Uint = 42,
     D24UnormS8Uint = 45,
     R16Uint = 57,
     A8Unorm = 65,
@@ -94,8 +92,6 @@ public unsafe struct IDXGIAdapter : IComInterface
 
     public int EnumOutputs(uint index, IDXGIOutput** output) =>
         ((delegate* unmanaged[Stdcall]<void*, uint, IDXGIOutput**, int>)vtable[7])(Self, index, output);
-
-    public const int ErrorNotFound = unchecked((int)0x887A0002);
 }
 
 public unsafe struct IDXGIOutput : IComInterface
@@ -118,7 +114,7 @@ public unsafe struct IDXGIFactory2 : IComInterface
 
     private void* Self => Unsafe.AsPointer(ref this);
 
-    public int MakeWindowAssociation(nint window, uint flags) =>
+    public void MakeWindowAssociation(nint window, uint flags) =>
         ((delegate* unmanaged[Stdcall]<void*, nint, uint, int>)vtable[8])(Self, window, flags);
 
     public int CreateSwapChainForHwnd(void* device, nint window, SwapChainDescription* description, void* fullscreenDescription,
@@ -147,8 +143,6 @@ public unsafe struct IDXGISwapChain1 : IComInterface
 
     public int ResizeBuffers(uint count, uint width, uint height, DxgiFormat format, uint flags) =>
         ((delegate* unmanaged[Stdcall]<void*, uint, uint, uint, DxgiFormat, uint, int>)vtable[13])(Self, count, width, height, format, flags);
-
-    public const int StatusOccluded = 0x087A0001;
 
     public const int ErrorDeviceRemoved = unchecked((int)0x887A0005);
 

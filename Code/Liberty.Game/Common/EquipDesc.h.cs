@@ -48,26 +48,6 @@ public partial class EquipDesc : IClone<EquipDesc>
         temporary = isTemporary;
     }
 
-    public bool Equal(EquipDesc other)
-    {
-        return id == other.id;
-    }
-
-    public bool NotEqual(EquipDesc other)
-    {
-        return id != other.id;
-    }
-
-    public bool CompareTo(EquipDesc other)
-    {
-        return id < other.id;
-    }
-
-    public bool Greater(EquipDesc other)
-    {
-        return id > other.id;
-    }
-
     public static readonly CacheString CARGO_BAY_HP_NAME = new("BAY");
     public bool selected;
     public ushort id;

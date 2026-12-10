@@ -64,9 +64,8 @@ public partial class RichTextDC
 
 public partial class BaseRichTextWin : WinControl
 {
-    public virtual bool layout_lines()
+    public virtual void layout_lines()
     {
-        return true;
     }
 
     public float get_width()
@@ -91,7 +90,6 @@ public partial class BaseRichTextWin : WinControl
     public int pixelHeight;
     public int scrollX;
     public int scrollY;
-    public RenderDisplayList unknown368 = new();
     public RenderDisplayList lines = new();
     public int textHeight;
     public DeviceTRC trc = new();
@@ -99,7 +97,6 @@ public partial class BaseRichTextWin : WinControl
     public int pitch;
     public global::Liberty.Game.Runtime.ComPtr<global::Liberty.Client.Ximage.IBigImage2> image = new();
     public UIScroll? scrollV;
-    public UIScroll? scrollH;
     public float scrollSize;
     public float margin;
     public bool dirtyLayout;
@@ -112,7 +109,6 @@ public partial class BaseRichTextWin : WinControl
     public bool hasTip;
     public bool noHit;
     public bool frozen;
-    public float alpha;
     public bool followEnd;
     public Vector textOffset;
 }

@@ -203,7 +203,7 @@ public abstract unsafe partial class IVP_Ray_Solver
 			hit_sur_normal.set(1.0f, 0.0f, 0.0f);
 		}
 
-		add_hit_object(ball, null, null, hit_dist, ref hit_sur_normal);
+		add_hit_object(ball, null, hit_dist, ref hit_sur_normal);
 	}
 
 	public void check_ray_against_object(IVP_Real_Object @object)
@@ -299,7 +299,7 @@ public abstract unsafe partial class IVP_Ray_Solver
 
 public unsafe partial class IVP_Ray_Solver_Min_Hash
 {
-	public override void add_hit_object(IVP_Real_Object @object, IVP_Compact_Ledge* compact_ledge, IVP_Compact_Triangle* compact_triangle, IVP_DOUBLE hit_dist, ref IVP_U_Point hit_sur_vec_os)
+	public override void add_hit_object(IVP_Real_Object @object, IVP_Compact_Ledge* compact_ledge, IVP_DOUBLE hit_dist, ref IVP_U_Point hit_sur_vec_os)
 	{
 
 		if (this.output_min_hash.counter >= IVP_MAX_NUM_RAY_HITS)
@@ -310,7 +310,6 @@ public unsafe partial class IVP_Ray_Solver_Min_Hash
 		IVP_Ray_Hit ray_hit = this.hit_info[this.output_min_hash.counter] ??= new IVP_Ray_Hit();
 		ray_hit.hit_real_object = @object;
 		ray_hit.hit_compact_ledge = compact_ledge;
-		ray_hit.hit_compact_triangle = compact_triangle;
 		ray_hit.hit_surface_direction_os.set(in hit_sur_vec_os);
 		ray_hit.hit_distance = hit_dist;
 
@@ -388,7 +387,7 @@ public unsafe partial class IVP_Ray_Solver_Os
 
 			if (a < 0) hesse_vec_os.mult(-1);
 			hesse_vec_os.normize();
-			hit_listener.add_hit_object(@object, ledge_to_compare, tri1, hit_dist * ray_length, ref hesse_vec_os);
+			hit_listener.add_hit_object(@object, ledge_to_compare, hit_dist * ray_length, ref hesse_vec_os);
 			return IVP_TRUE;
 		}
 
@@ -475,7 +474,7 @@ public unsafe partial class IVP_Ray_Solver_Os
 
 				hit_dist *= ray_length;
 				hesse_vec_os.normize();
-				hit_listener.add_hit_object(@object, ledge_to_compare, edge->get_triangle(), hit_dist, ref hesse_vec_os);
+				hit_listener.add_hit_object(@object, ledge_to_compare, hit_dist, ref hesse_vec_os);
 				return IVP_TRUE;
 			continue_with_next_triangle:;
 			}

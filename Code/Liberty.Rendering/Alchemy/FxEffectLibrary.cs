@@ -12,19 +12,18 @@ public sealed class FxEffectLibrary(AlchemyRenderer renderer)
 
     public IReadOnlyDictionary<uint, FxEffectArchetype> Archetypes => archetypes;
 
-    public bool Add(FxEffectArchetype archetype, out uint id)
+    public void Add(FxEffectArchetype archetype)
     {
-        id = renderer.Nodes.NameHash(archetype.Name);
+        uint id = renderer.Nodes.NameHash(archetype.Name);
         if (archetypes.TryGetValue(id, out FxEffectArchetype? existing))
         {
             if (existing.Name != archetype.Name)
             {
                 Log.Error("Different name generates same Hash value!!\n");
             }
-            return false;
+            return;
         }
         archetypes.Add(id, archetype);
-        return true;
     }
 
     public FxEffectArchetype? Get(uint id) => archetypes.GetValueOrDefault(id);
@@ -41,7 +40,13 @@ public sealed class FxEffectLibrary(AlchemyRenderer renderer)
         return null;
     }
 
-    public bool Read(Liberty.Files.FileSystems.FileSystem? files) => files is UtfFileSystem utf && Read(utf.Archive, utf.CurrentEntry);
+    public void Read(Liberty.Files.FileSystems.FileSystem? files)
+    {
+        if (files is UtfFileSystem utf)
+        {
+            Read(utf.Archive, utf.CurrentEntry);
+        }
+    }
 
     public bool CreateEffect(FxNode? attachment, uint id, out FxEffect? effect)
     {
@@ -54,12 +59,12 @@ public sealed class FxEffectLibrary(AlchemyRenderer renderer)
         return effect.Initialize(attachment);
     }
 
-    public bool Read(UtfArchive archive, UtfEntry directory)
+    public void Read(UtfArchive archive, UtfEntry directory)
     {
         FxFileReader? file = FxFileReader.Open(archive, directory, Section);
         if (file == null)
         {
-            return false;
+            return;
         }
         bool result = file.ReadSingle(out float version) & file.ReadInt32(out int count);
         if (!result)
@@ -74,13 +79,10 @@ public sealed class FxEffectLibrary(AlchemyRenderer renderer)
             if (ok)
             {
                 archetype.Name = name;
-                FxSphere extra = default;
                 if (version >= 1.1f)
                 {
-                    ok = file.ReadSingle(out extra.Center.X) && file.ReadSingle(out extra.Center.Y) && file.ReadSingle(out extra.Center.Z) &&
-                        file.ReadSingle(out extra.Radius);
+                    ok = file.ReadSingle(out _) && file.ReadSingle(out _) && file.ReadSingle(out _) && file.ReadSingle(out _);
                 }
-                archetype.Extra = extra;
             }
             int entries = 0;
             ok = ok && file.ReadInt32(out entries);
@@ -106,13 +108,12 @@ public sealed class FxEffectLibrary(AlchemyRenderer renderer)
             }
             if (ok)
             {
-                Add(archetype, out _);
+                Add(archetype);
             }
             else
             {
                 result = false;
             }
         }
-        return result;
     }
 }

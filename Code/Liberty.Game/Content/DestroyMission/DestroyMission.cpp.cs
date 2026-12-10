@@ -8,7 +8,6 @@ public partial class DestroyMission
     {
         info = new RefPtr<DestroyMissionInfo>((DestroyMissionInfo?)parms);
         system = GetSystemInfo(info.@object!.system);
-        unknown25C = false;
 
         mission_type = info.@object.encounters.front().@object!.mission_type;
         start();
@@ -21,7 +20,6 @@ public partial class DestroyMission
             remove_state_machine(machine);
         }
         remove_dying_machines();
-        objectives.Delete();
         info.Delete();
         base.Destruct();
     }
@@ -53,7 +51,6 @@ public partial class DestroyMission
                     mission_title.clear();
                     mission_offer.clear();
                     mission_title.begin_mad_lib(IDS_MISSION_TITLE + info.@object!.encounters.front().@object!.mission_type);
-                    mission_title.end_mad_lib();
                     mission_offer.CopyFrom(info.@object.text);
 
                     StateMachineMessage timeout = new(SMM_TIMEOUT);
@@ -137,13 +134,6 @@ public partial class DestroyMission
             }
             starting_machines.remove(started.get_sender());
             running_machines.insert(started.get_sender());
-            return true;
-        }
-
-        if (GetStateMessage(@event, get_state(), MSG_UNKNOWN_1128) != null)
-        {
-            unknown25C = true;
-            refresh_objectives();
             return true;
         }
 

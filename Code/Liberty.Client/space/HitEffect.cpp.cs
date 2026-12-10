@@ -16,7 +16,7 @@ public static partial class Archetype_Client
             return effects[count * CRuntime.rand() / (CRuntime.RAND_MAX + 1)];
         }
 
-        public void Load(bool param)
+        public void Load()
         {
             if (!effects.empty())
             {
@@ -29,7 +29,7 @@ public static partial class Archetype_Client
                 EffectArch? effect = EffectArch_Find(id);
                 if (effect != null)
                 {
-                    effect.AddRef(param);
+                    effect.AddRef();
                     effects.push_back(effect);
                 }
             }

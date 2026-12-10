@@ -39,9 +39,7 @@ public static partial class Globals
         active = false;
         if (current != null)
         {
-            global::Liberty.Platform.Interop.Point point = default;
-            current.hot = false;
-            current.notify(Hotspot.MOUSE_LEAVE, point);
+            current.notify(Hotspot.MOUSE_LEAVE);
         }
         current = null;
     }
@@ -59,12 +57,12 @@ public static partial class Globals
         }
         if (message == WM_LBUTTONDOWN)
         {
-            current.notify(Hotspot.MOUSE_CLICK, point);
+            current.notify(Hotspot.MOUSE_CLICK);
         }
         return true;
     }
 
-    public static void SupportHandler_Update(float dt)
+    public static void SupportHandler_Update()
     {
         if (active)
         {
@@ -82,20 +80,6 @@ public static partial class Globals
         suspended = 0;
     }
 
-    public static bool SupportHandler_KeyDown(uint window, long wparam, long lparam)
-    {
-        return false;
-    }
-
-    public static bool SupportHandler_KeyUp(uint window, long wparam, long lparam)
-    {
-        return false;
-    }
-
-    public static bool SupportHandler_Unknown04(uint window, uint message, uint wparam)
-    {
-        return false;
-    }
 }
 
 internal static partial class SupportHandler_cpp
@@ -118,14 +102,12 @@ internal static partial class SupportHandler_cpp
 
         if (current != null)
         {
-            current.hot = false;
-            current.notify(Hotspot.MOUSE_LEAVE, point);
+            current.notify(Hotspot.MOUSE_LEAVE);
         }
         current = found;
         if (current != null)
         {
-            current.hot = true;
-            current.notify(Hotspot.MOUSE_ENTER, point);
+            current.notify(Hotspot.MOUSE_ENTER);
         }
     }
 
@@ -162,6 +144,4 @@ internal static partial class SupportHandler_cpp
             return false;
         }
     }
-
-    internal static LocalHandler handler;
 }

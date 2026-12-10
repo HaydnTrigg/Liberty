@@ -16,10 +16,8 @@ public sealed class TriMeshRenderer(MaterialServices services, IEngineServices e
     private readonly bool tristrips = (ProfileFile.Dacom?.Section("TriMesh")?.GetUnsigned("Tristrips", 1) ?? 1) != 0;
     private readonly Dictionary<nint, TriMeshInstance> instances = [];
 
-    public object? CreateArchetype(UtfArchive archive, UtfEntry directory) =>
+    public object? CreateArchetype(UtfEntry directory) =>
         TriMeshData.Load(directory, tristrips) is TriMeshData data ? new TriMeshArchetype(data, services.Library) : null;
-
-    public object? DuplicateArchetype(object archetype) => ((TriMeshArchetype)archetype).Clone();
 
     public void DestroyArchetype(object archetype)
     {
@@ -53,28 +51,28 @@ public sealed class TriMeshRenderer(MaterialServices services, IEngineServices e
         : type == typeof(IMesh) || type == typeof(IRenderableMesh) ? mesh.Archetype
         : type.IsInstanceOfType(mesh) ? mesh : null;
 
-    public bool GetBoundingBox(object archetype, float lod, Span<float> box)
+    public bool GetBoundingBox(object archetype, Span<float> box)
     {
         ((TriMeshArchetype)archetype).Data.GetBoundingBox(box);
         return true;
     }
 
-    public bool GetCentroid(object archetype, float lod, out Vector centroid)
+    public bool GetCentroid(object archetype, out Vector centroid)
     {
         centroid = ((TriMeshArchetype)archetype).Data.GetCentroid();
         return true;
     }
 
-    public bool RenderInstance(IRenderCamera camera, object archetype, nint instance, uint flags, Transform? modifier, IMaterial? material)
+    public void RenderInstance(IRenderCamera camera, nint instance, uint flags, Transform? modifier, IMaterial? material)
     {
         if (!instances.TryGetValue(instance, out TriMeshInstance? mesh))
         {
-            return false;
+            return;
         }
         uint renderFlags = (flags & RenderFlags.DontSort) == 0 ? MaterialRenderFlags.Sorted : 0;
         renderFlags |= (flags & RenderFlags.DontClip) != 0 ? MaterialRenderFlags.DontClip : 0;
         renderFlags |= (flags & RenderFlags.NoVertexBuffer) != 0 ? MaterialRenderFlags.NoVertexBuffer : 0;
-        return mesh.Render(services.Pipeline, engine, camera, renderFlags, modifier, material);
+        mesh.Render(services.Pipeline, engine, camera, renderFlags, modifier, material);
     }
 
     public bool SetInstanceArchetype(nint instance, object archetype)

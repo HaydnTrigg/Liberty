@@ -35,12 +35,6 @@ public partial class DamageList : IClone<DamageList>
         inflictorOwnerPlayer = 0;
     }
 
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
     public DamageCause get_cause()
     {
         return cause;

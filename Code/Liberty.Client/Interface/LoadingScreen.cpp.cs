@@ -19,7 +19,6 @@ public static partial class Globals
         loadingScreen.start = Timing.read_ticks();
         showProgress = false;
         loadingScreen.clear = false;
-        loadingScreen.showBar = true;
     }
 
     public static void LoadingScreen_Destroy()
@@ -30,10 +29,8 @@ public static partial class Globals
         loadingScreen.destroyed = true;
     }
 
-    public static bool LoadingScreen_SetImage(string? file)
+    public static void LoadingScreen_SetImage(string? file)
     {
-        bool loaded = false;
-
         if (loadingScreen.image != null)
         {
             loadingScreen.image.Delete();
@@ -42,9 +39,8 @@ public static partial class Globals
         loadingScreen.image = Intro_CreateImage();
         if (loadingScreen.image != null)
         {
-            loaded = loadingScreen.image.load(file);
+            loadingScreen.image.load(file);
         }
-        return loaded;
     }
 
     public static void LoadingScreen_ReleaseImage()
@@ -126,25 +122,14 @@ internal static partial class LoadingScreen_cpp
 
     public partial class LoadingScreen : ILoadingScreen
     {
-        protected virtual void Destruct()
-        {
-            image?.Delete();
-        }
-
-        public void Delete() => Destruct();
-
         public IImage? image;
         internal LoadingProgressBar? bar;
         public long start = 0;
         public long last = 0;
-        public bool ownFrames = true;
         public bool clear = true;
-        public bool showBar = true;
         public bool destroyed = false;
     }
 
-    internal static int updates = 0;
-    internal static int skipped = 0;
     internal static LoadingScreen loadingScreen = new();
 
     public partial class LoadingProgressBar
@@ -152,10 +137,9 @@ internal static partial class LoadingScreen_cpp
         public override bool setup(Win3D? parent, MsgArg param)
         {
             text = create_text("LoadingProgressText", "PageHeader", new Vector(-0.095f, 0.0192f, 0.0f), null, 0.2f, 0.04f,
-                2.0f, 0, TextBox.ALIGN_CENTER, 0, true);
+                0, TextBox.ALIGN_CENTER, 0, true);
             model = create_static("LoadingProgressBar", "Interface\\Intro\\objects\\FRONT_loadingbar.cmp",
-                new Vector(0.0f, 0.0f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, false,
-                0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+                new Vector(0.0f, 0.0f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
             set_offset(new Vector(0.0f, 0.0f, -1.0f));
             string buffer = label;
             LoadResourceString(IDS_LOADING, ref buffer, 32);
@@ -224,11 +208,6 @@ internal static partial class LoadingScreen_cpp
                     if (global::System.MathF.Abs(delta) > MIN_FRAME_TIME)
                     {
                         update(delta);
-                        updates++;
-                    }
-                    else
-                    {
-                        skipped++;
                     }
                 }
             }
@@ -249,7 +228,7 @@ internal static partial class LoadingScreen_cpp
 
             last = Timing.read_ticks();
             bool ready = RenderMgr_IsInScene();
-            if (ready && ownFrames)
+            if (ready)
             {
                 ready = RenderMgr_BeginScene();
             }
@@ -268,7 +247,7 @@ internal static partial class LoadingScreen_cpp
                 glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             }
 
-            if (bar != null && showBar && showProgress)
+            if (bar != null && showProgress)
             {
                 Win3D_BeginDraw();
                 bar.advance(delta);
@@ -276,12 +255,9 @@ internal static partial class LoadingScreen_cpp
                 Win3D_EndDraw();
             }
 
-            if (ownFrames)
-            {
-                Font_Flush();
-                RenderMgr_EndScene();
-                RenderMgr_SwapBuffers();
-            }
+            Font_Flush();
+            RenderMgr_EndScene();
+            RenderMgr_SwapBuffers();
         }
     }
 }

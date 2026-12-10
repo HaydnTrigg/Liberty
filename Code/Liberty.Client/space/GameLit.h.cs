@@ -3,7 +3,6 @@ namespace Liberty.Client;
 
 public partial class GameLightList
 {
-    public int count;
     public GameLight? head;
     public GameLight? tail;
 }

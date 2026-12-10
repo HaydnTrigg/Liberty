@@ -48,17 +48,7 @@ public abstract partial class RDLNode
         return null;
     }
 
-    public virtual ClipNode? ToClipNode()
-    {
-        return null;
-    }
-
     public virtual StyleNode? ToStyleNode()
-    {
-        return null;
-    }
-
-    public virtual NullNode? ToNullNode()
     {
         return null;
     }
@@ -69,16 +59,6 @@ public abstract partial class RDLNode
     }
 
     public virtual TextPtrNode? ToTextPtrNode()
-    {
-        return null;
-    }
-
-    public virtual ImageNode? ToImageNode()
-    {
-        return null;
-    }
-
-    public virtual AttribStackNode? ToAttribStackNode()
     {
         return null;
     }

@@ -7,7 +7,6 @@ public partial class LocationBaseState
     public MirrorDatabase<MissionVendorProperties> missions = new();
     public MirrorDatabase<NewsBroadcastProperties> news = new();
     public LocationMarket market = new();
-    public uint news_item = unchecked((uint)(-1));
     public uint start_room = 0;
 }
 
@@ -28,18 +27,10 @@ public partial class LocationController
         reset();
     }
 
-    protected virtual void Destruct()
-    {
-        shutdown();
-    }
-
-    public void Delete() => Destruct();
-
     public void reset()
     {
         @base = 0;
         room = 0;
-        current_base = null;
         current = null;
         pending_location = 0;
         pending_sounds = false;
@@ -59,7 +50,7 @@ public partial class LocationController
 
     public void force_release_room(LocationRoomEntry entry)
     {
-        uint location = entry.data!.roomID;
+        uint location = entry.roomData!.roomID;
         LocationRoomEntry? room_entry = find_room(location);
         if (room_entry!.refs > 0)
         {
@@ -86,7 +77,7 @@ public partial class LocationController
             {
                 force_release_room(room_entry);
             }
-            force_release_base(entry.data!.get_base_id());
+            force_release_base(entry.baseData!.get_base_id());
         }
         bases.clear();
         room_map.clear();
@@ -96,16 +87,16 @@ public partial class LocationController
 
     public void startup()
     {
-        foreach (BaseData? data in BaseDataList_get()!.baseDataList)
+        foreach (BaseData? baseData in BaseDataList_get()!.baseDataList)
         {
             LocationBaseEntry entry = new();
-            entry.data = data;
+            entry.baseData = baseData;
             entry.state = null;
             entry.refs = 0;
-            foreach (RoomData? room_data in data!.roomDataList)
+            foreach (RoomData? room_data in baseData!.roomDataList)
             {
                 LocationRoomEntry room_entry = new();
-                room_entry.data = room_data;
+                room_entry.roomData = room_data;
                 room_entry.state = null;
                 room_entry.control = null;
                 room_entry.refs = 0;
@@ -116,10 +107,10 @@ public partial class LocationController
 
         foreach (LocationBaseEntry entry in bases)
         {
-            base_map.insert(StdPair.make_pair<uint, LocationBaseEntry?>(entry.data!.get_base_id(), entry));
+            base_map.insert(StdPair.make_pair<uint, LocationBaseEntry?>(entry.baseData!.get_base_id(), entry));
             foreach (LocationRoomEntry room_entry in entry.rooms)
             {
-                room_map.insert(StdPair.make_pair<uint, LocationRoomEntry?>(room_entry.data!.roomID, room_entry));
+                room_map.insert(StdPair.make_pair<uint, LocationRoomEntry?>(room_entry.roomData!.roomID, room_entry));
             }
         }
     }
@@ -180,10 +171,10 @@ public partial class LocationController
 
     public LocationBaseEntry? find_location_base(uint location)
     {
-        RoomData? data = BaseDataList_get()!.get_unloaded_room_data(location);
-        if (data != null)
+        RoomData? roomData = BaseDataList_get()!.get_unloaded_room_data(location);
+        if (roomData != null)
         {
-            return find_base(data.baseID);
+            return find_base(roomData.baseID);
         }
         Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Could not find location %d\n", "Lancer/gf/LocationController.cpp", 297,
             location);
@@ -202,11 +193,11 @@ public partial class LocationController
     public void acquire_base(uint base_id)
     {
         LocationBaseEntry? entry = find_base(base_id);
-        BaseData? data = entry!.data;
+        BaseData? baseData = entry!.baseData;
         entry.state = new LocationBaseState();
         foreach (LocationRoomEntry room_entry in entry.rooms)
         {
-            room_entry.data!.load();
+            room_entry.roomData!.load();
         }
         if (offline)
         {
@@ -229,13 +220,9 @@ public partial class LocationController
         int count = state.news.count();
         if (count > 0)
         {
-            state.news_item = state.news.at(CRuntime.rand() * count / (CRuntime.RAND_MAX + 1))!.get_key();
+            state.news.at(CRuntime.rand() * count / (CRuntime.RAND_MAX + 1))!.get_key();
         }
-        else
-        {
-            state.news_item = unchecked((uint)-1);
-        }
-        state.market.init(data!.get_price_variance(), null);
+        state.market.init(baseData!.get_price_variance(), null);
 
         base_object = FindBaseObject(base_id);
         if (base_object != 0)
@@ -255,17 +242,13 @@ public partial class LocationController
         {
             Globals.g_pServer.BaseInfoRequest(base_id, clientID, false);
         }
-        foreach (LocationRoomEntry room_entry in entry!.rooms)
-        {
-            room_entry.data!.unload();
-        }
         entry.state = null;
     }
 
     public void acquire_room(uint location)
     {
         LocationRoomEntry? entry = find_room(location);
-        uint base_id = find_base(entry!.data!.baseID)!.data!.get_base_id();
+        uint base_id = find_base(entry!.roomData!.baseID)!.baseData!.get_base_id();
         entry.state = new LocationRoomState();
         entry.state.characters.reset();
         entry.state.behaviors.reset();
@@ -304,19 +287,19 @@ public partial class LocationController
     public BaseData? get_base_data(uint base_id)
     {
         LocationBaseEntry? entry = find_base(base_id);
-        return entry != null ? entry.data : null;
+        return entry != null ? entry.baseData : null;
     }
 
     public bool is_room_loaded(uint location)
     {
-        RoomData? data = get_room_data(location);
-        return data != null && data.loaded;
+        RoomData? roomData = get_room_data(location);
+        return roomData != null && roomData.loaded;
     }
 
     public RoomData? get_room_data(uint location)
     {
         LocationRoomEntry? entry = find_room(location);
-        return entry != null ? entry.data : null;
+        return entry != null ? entry.roomData : null;
     }
 
     public RoomObject? get_current_room()
@@ -437,10 +420,6 @@ public partial class LocationController
         }
     }
 
-    public void destroy_character(uint location, uint key)
-    {
-    }
-
     public void complete_character_list(uint location)
     {
         LocationRoomState? state = room_state(location);
@@ -532,7 +511,7 @@ public partial class LocationController
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/gf/LocationController.cpp", 645,
                     "Failed to get start location\n");
             }
-            start = entry.data!.get_start_location();
+            start = entry.baseData!.get_start_location();
         }
         play_room_sounds(start);
         go_to_location(start);
@@ -596,7 +575,7 @@ public partial class LocationController
             LocationBaseEntry? entry = find_location_base(location);
             if (entry != null)
             {
-                return entry.data!.get_base_id();
+                return entry.baseData!.get_base_id();
             }
         }
         return 0;
@@ -626,7 +605,7 @@ public partial class LocationController
         }
 
         room = location;
-        current_base = find_location_base(location);
+        find_location_base(location);
         current = entry;
         elapsed = 0.0f;
         delay = 0.0f;
@@ -652,7 +631,6 @@ public partial class LocationController
             Globals.g_pServer.LocationExit(location, clientID);
         }
         room = 0;
-        current_base = null;
         current = null;
         refresh_inventory();
     }
@@ -667,26 +645,26 @@ public partial class LocationController
 
     public void play_room_sounds(uint location)
     {
-        RoomData? data = get_room_data(location);
-        if (data == null)
+        RoomData? roomData = get_room_data(location);
+        if (roomData == null)
         {
             return;
         }
-        ID_String music = data.music;
-        ID_String ambience = data.ambientSound;
+        ID_String music = roomData.music;
+        ID_String ambience = roomData.ambientSound;
         if (!base_entered)
         {
-            if (!data.musicLooped)
+            if (!roomData.musicLooped)
             {
                 music.clear();
             }
-            if (!data.ambientSoundLooped)
+            if (!roomData.ambientSoundLooped)
             {
                 ambience.clear();
             }
         }
-        Sound_PlayMusic(music, data.musicLooped, -1.0f);
-        Sound_PlayAmbience(ambience, data.ambientSoundLooped, -1.0f);
+        Sound_PlayMusic(music, roomData.musicLooped, -1.0f);
+        Sound_PlayAmbience(ambience, roomData.ambientSoundLooped, -1.0f);
         base_entered = false;
         float fade = ScriptSequenceController.default_fade_time();
         scriptSequences.set_volume(-96.0f);
@@ -703,12 +681,12 @@ public partial class LocationController
 
     public uint get_base_name()
     {
-        BaseData? data = get_current_base_data();
-        if (data == null)
+        BaseData? baseData = get_current_base_data();
+        if (baseData == null)
         {
             return 0;
         }
-        Universe.IBase? universe_base = Universe.get_base(data.get_base_id());
+        Universe.IBase? universe_base = Universe.get_base(baseData.get_base_id());
         if (universe_base == null)
         {
             return 0;

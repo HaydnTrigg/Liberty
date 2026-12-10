@@ -45,11 +45,11 @@ public abstract partial class IMissionCreator : RefCounted
 
     public abstract bool load(INI_Reader ini, ref Pub.Controller.CreateParms? parms, uint player);
 
-    public abstract void destroy_parms(Pub.Controller.CreateParms? parms);
+    public abstract void destroy_parms();
 
     public abstract void describe(Pub.Controller.CreateParms? parms, MissionVendorOfferDescription description);
 
-    public abstract bool accept(Pub.Controller.CreateParms? parms, FmtStr text, ref int reason);
+    public abstract bool accept(FmtStr text, ref int reason);
 
     public RefCounted_State RefCounted_state { get; } = new();
 
@@ -72,7 +72,7 @@ public partial class MissionCreateInfo : IClone<MissionCreateInfo>
     {
         if (mission != null)
         {
-            mission.destroy_parms(parms);
+            mission.destroy_parms();
             ((IRefCounted)mission).Release();
             mission = null;
         }
@@ -189,13 +189,10 @@ public partial class Character : IClone<Character>
         gender = -1;
         voice = 0;
         talk_count = 0;
-        ++count;
     }
 
-    public static int count = 0;
     public int refs;
     public uint behavior;
-    public int unknown08;
     public uint handle;
     public uint location;
     public int affiliation;
@@ -219,7 +216,6 @@ public partial class Character : IClone<Character>
     {
         refs = other.refs;
         behavior = other.behavior;
-        unknown08 = other.unknown08;
         handle = other.handle;
         location = other.location;
         affiliation = other.affiliation;
@@ -330,12 +326,6 @@ public partial class BaseFaction : IClone<BaseFaction>
     public VectorSet<uint> npcs = new();
     public weighted_vector<NpcMission> missions = new();
 
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
     public BaseFaction Clone()
     {
         BaseFaction copy = new();
@@ -393,14 +383,8 @@ public partial class BaseInfo : CommReferrable
         return room.characters.begin();
     }
 
-    public void load_dyn(INI_Reader ini)
-    {
-    }
-
-    public static StdMap<int, BaseInfo?> scenes = new();
     public static int next_scene_id = 1;
     public uint @base;
-    public int difficulty;
     public int users;
     public uint local_faction;
     public weighted_vector<BaseFaction> factions = new();
@@ -428,10 +412,4 @@ public partial class BaseInfo : CommReferrable
     }
 
     public void Delete() => Destruct();
-}
-
-public static partial class Globals
-{
-    public static bool g_mission_offers_mp = true;
-    public static bool g_mission_offers_sp = true;
 }

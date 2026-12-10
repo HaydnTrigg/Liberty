@@ -40,28 +40,14 @@ public class IVP_U_Set<T> : IVP_VHash where T : class, IVP_Serial
 		base.remove_elem(elem, (uint)elem_to_index(elem));
 	}
 
-	public T find_element(T elem)
-	{
-		return (T)base.find_elem(elem, (uint)elem_to_index(elem));
-	}
-
-	public void install_element(T elem)
-	{
-		int index = elem_to_index(elem);
-		T hit = (T)base.find_elem(elem, (uint)index);
-		if (hit != null) return;
-
-		base.add_elem(elem, index);
-	}
-
 	public IVP_U_Set(int init_size) : base(init_size) { }
 }
 
 public interface IVP_Listener_Set_Active<T> where T : class, IVP_Serial
 {
-	void element_added(IVP_U_Set_Active<T> set, T elem);
-	void element_removed(IVP_U_Set_Active<T> set, T elem);
-	void pset_is_going_to_be_deleted(IVP_U_Set_Active<T> set);
+	void element_added(T elem);
+	void element_removed(T elem);
+	void pset_is_going_to_be_deleted();
 }
 
 public class IVP_U_Set_Active<T> : IVP_U_Set<T> where T : class, IVP_Serial
@@ -74,21 +60,7 @@ public class IVP_U_Set_Active<T> : IVP_U_Set<T> where T : class, IVP_Serial
 		for (int i = listeners.len() - 1; i >= 0; i--)
 		{
 			IVP_Listener_Set_Active<T> l = listeners.element_at(i);
-			l.element_added(this, elem);
-		}
-	}
-
-	public new void install_element(T elem)
-	{
-		int index = elem_to_index(elem);
-		T hit = (T)find_elem(elem, (uint)index);
-		if (hit != null) return;
-
-		base.add_element(elem);
-		for (int i = listeners.len() - 1; i >= 0; i--)
-		{
-			IVP_Listener_Set_Active<T> l = listeners.element_at(i);
-			l.element_added(this, elem);
+			l.element_added(elem);
 		}
 	}
 
@@ -98,7 +70,7 @@ public class IVP_U_Set_Active<T> : IVP_U_Set<T> where T : class, IVP_Serial
 		for (int i = listeners.len() - 1; i >= 0; i--)
 		{
 			IVP_Listener_Set_Active<T> l = listeners.element_at(i);
-			l.element_removed(this, elem);
+			l.element_removed(elem);
 		}
 	}
 
@@ -107,7 +79,7 @@ public class IVP_U_Set_Active<T> : IVP_U_Set<T> where T : class, IVP_Serial
 		for (int i = listeners.len() - 1; i >= 0; i--)
 		{
 			IVP_Listener_Set_Active<T> l = listeners.element_at(i);
-			l.pset_is_going_to_be_deleted(this);
+			l.pset_is_going_to_be_deleted();
 		}
 		base.Destruct();
 	}

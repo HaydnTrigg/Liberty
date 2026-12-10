@@ -34,7 +34,7 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
         return true;
     }
 
-    public DeformableObject? Create(DeformPartDesc[] parts, IDeformableEventHandler? handler = null, nint userData = 0)
+    public DeformableObject? Create(DeformPartDesc[] parts)
     {
         if (parts.Length == 0)
         {
@@ -42,7 +42,7 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
         }
 
         DeformableObject deformable = new(this, engine!, animation!);
-        if (deformable.Create(parts, handler, userData))
+        if (deformable.Create(parts))
         {
             return deformable;
         }
@@ -99,7 +99,9 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
 
     internal void RemoveMesh(uint id) => meshes.Remove(id);
 
-    public bool CreateArchetype(int archetype, FileSystem files) => false;
+    public void CreateArchetype(int archetype, FileSystem files)
+    {
+    }
 
     public void DestroyArchetype(int archetype)
     {
@@ -107,7 +109,10 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
 
     public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
 
-    public bool CreateInstance(int instance, int archetype) => CreateInstanceCallback?.Invoke(instance, archetype) ?? false;
+    public void CreateInstance(int instance, int archetype)
+    {
+        CreateInstanceCallback?.Invoke(instance, archetype);
+    }
 
     public void DestroyInstance(int instance)
     {
@@ -116,6 +121,4 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
     public void UpdateInstance(int instance, float dt)
     {
     }
-
-    public object? QueryInstanceInterface(int instance, string interfaceName) => null;
 }

@@ -36,13 +36,7 @@ public sealed unsafe class PhysicsSurface
 
 		IVP_SurfaceBuilder_Ledge_Soup builder = new();
 		builder.insert_ledge(IVP_SurfaceBuilder_Pointsoup.convert_pointsoup_to_compact_ledge(vector));
-		IVP_Template_Surbuild_LedgeSoup templ = new();
-		templ.build_root_convex_hull = IVP_FALSE;
-		templ.free_input_compact_ledges = IVP_TRUE;
-		templ.link_to_input_compact_ledges = IVP_FALSE;
-		templ.merge_points = IVP_SURBUILD_LEDGE_SOUP_MERGE_POINT_TYPES.IVP_SLMP_MERGE_AND_REALLOCATE;
-
-		return new PhysicsSurface(builder.compile(templ));
+		return new PhysicsSurface(builder.compile());
 	}
 
 	public static PhysicsSurface FromBytes(ReadOnlySpan<byte> bytes)
@@ -113,15 +107,9 @@ public sealed unsafe class PhysicsShape
 		}
 
 		public override void get_all_ledges_within_radius(in IVP_U_Point observer_os, IVP_DOUBLE radius, IVP_Compact_Ledge* root_ledge,
-			IVP_Real_Object other_object, IVP_Compact_Ledge* other_reference_ledge, IVP_U_BigVector_Ptr<IVP_Compact_Ledge> resulting_ledges)
+			IVP_Compact_Ledge* other_reference_ledge, IVP_U_BigVector_Ptr<IVP_Compact_Ledge> resulting_ledges)
 		{
-			base.get_all_ledges_within_radius(in observer_os, radius, root_ledge, other_object, other_reference_ledge, resulting_ledges);
-			shape.RemoveMissingParts(resulting_ledges);
-		}
-
-		public override void get_all_terminal_ledges(IVP_U_BigVector_Ptr<IVP_Compact_Ledge> resulting_ledges)
-		{
-			base.get_all_terminal_ledges(resulting_ledges);
+			base.get_all_ledges_within_radius(in observer_os, radius, root_ledge, other_reference_ledge, resulting_ledges);
 			shape.RemoveMissingParts(resulting_ledges);
 		}
 
