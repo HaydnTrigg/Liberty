@@ -10,28 +10,28 @@ public interface IMesh
 
     GraphicsResult LockFaceGroup(int faceGroup);
 
-    GraphicsResult UnlockFaceGroup();
+    void UnlockFaceGroup();
 
-    GraphicsResult GetFaceGroupPrimitiveType(out uint primitiveType);
+    void GetFaceGroupPrimitiveType(out uint primitiveType);
 
-    GraphicsResult GetFaceGroupMaterial(out IMaterial? material);
+    void GetFaceGroupMaterial(out IMaterial? material);
 
     GraphicsResult LockFaceGroupData(uint elements);
 
-    GraphicsResult LockFaceGroupIndices(uint elements);
+    void LockFaceGroupIndices(uint elements);
 
-    GraphicsResult GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint stride, out uint size, out uint count) where T : unmanaged;
+    void GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint count) where T : unmanaged;
 
-    GraphicsResult GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count);
+    void GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count);
 }
 
 public interface IRenderableMesh
 {
     int VertexCount { get; }
 
-    GraphicsResult CopyVertices(Span<byte> destination, uint vertexFormat, int start, int count);
+    void CopyVertices(Span<byte> destination, uint vertexFormat, int start, int count);
 
     int IndexCount { get; }
 
-    GraphicsResult CopyIndices(Span<ushort> destination, int count);
+    void CopyIndices(Span<ushort> destination, int count);
 }

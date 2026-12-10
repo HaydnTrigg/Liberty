@@ -45,7 +45,7 @@ public abstract partial class MissionObjective
 
     public void set_type(int type)
     {
-        objective.unknown00 = (uint)type;
+        objective.state = (uint)type;
     }
 
     public bool hidden;
@@ -346,15 +346,6 @@ public partial class ObjectiveList : StdList<MissionObjective?>
 
     public void Delete() => Destruct();
 
-    public virtual void vf04()
-    {
-    }
-
-    public new virtual StdList<MissionObjective?>.Iterator erase(StdList<MissionObjective?>.Iterator first, StdList<MissionObjective?>.Iterator last)
-    {
-        return base.erase(first, last);
-    }
-
     public new virtual StdList<MissionObjective?>.Iterator erase(StdList<MissionObjective?>.Iterator it)
     {
         return base.erase(it);
@@ -363,25 +354,6 @@ public partial class ObjectiveList : StdList<MissionObjective?>
     public new void insert(StdList<MissionObjective?>.Iterator where, MissionObjective? objective)
     {
         base.insert(where, objective);
-    }
-
-    public new bool contains(MissionObjective objective)
-    {
-        for (StdList<MissionObjective?>.Iterator it = begin(); it != end(); ++it)
-        {
-            if (it.Value!.equals(objective))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public new ObjectiveList Clone()
-    {
-        ObjectiveList copy = new();
-        copy.CopyFrom(this);
-        return copy;
     }
 
     public void CopyFrom(ObjectiveList other)
@@ -396,12 +368,6 @@ public partial class ObjectiveList : StdList<MissionObjective?>
 
 public partial class ObjectiveListEx : ObjectiveList
 {
-    public ObjectiveListEx()
-    {
-    }
-
-    public object? owner;
-
     public new ObjectiveListEx Clone()
     {
         ObjectiveListEx copy = new();
@@ -412,7 +378,6 @@ public partial class ObjectiveListEx : ObjectiveList
     public void CopyFrom(ObjectiveListEx other)
     {
         base.CopyFrom(other);
-        owner = other.owner;
     }
 }
 
@@ -425,7 +390,6 @@ public partial class MissionPlayer
         record = FindPlayer(id);
         in_trade_lane = false;
         resending = false;
-        objectives.owner = this;
     }
 
     public uint id;
@@ -434,7 +398,7 @@ public partial class MissionPlayer
     public MPlayer? record;
     public bool in_trade_lane;
     public bool resending;
-    public ObjectiveListEx objectives28 = new();
+    public ObjectiveListEx sent_objectives = new();
 }
 
 public partial class MissionShip : IClone<MissionShip>
@@ -544,7 +508,6 @@ public partial class MissionStoredEncounter
         leader = -1;
         num_ships = 0;
         behavior = null;
-        hit_pts = -1;
     }
 
     public ID_String owner = new();
@@ -556,7 +519,6 @@ public partial class MissionStoredEncounter
     public RefList objectives = new();
     public MetaBehavior? behavior;
     public int ol_priority;
-    public int hit_pts;
 
     protected virtual void Destruct()
     {
@@ -626,11 +588,9 @@ public partial class MissionSolar
         archetype = 0;
         system = 0;
         loadout = 0;
-        vibe = -1;
         faction = unchecked((uint)-1);
         @base = 0;
         voice = 0;
-        costume_id = 0;
         visit = 0;
     }
 
@@ -644,11 +604,9 @@ public partial class MissionSolar
     public uint archetype;
     public uint system;
     public uint loadout;
-    public int vibe;
     public uint faction;
     public uint @base;
     public uint voice;
-    public uint costume_id;
     public StdList<uint> labels = new();
     public Costume costume = new();
     public FmtStr text = new();
@@ -667,24 +625,18 @@ public partial class MissionLoot : IClone<MissionLoot>
     public MissionLoot()
     {
         id = 0;
-        state = 0;
         rel_offset = new Vector(0.0f, 0.0f, 0.0f);
         rel_pos = false;
-        unknownE8 = 0;
-        cargo_id = SUBOBJ_ID_NONE;
         mission_loot = false;
     }
 
     public string name { get; set => field = Text.Fit(value ?? "", 47); } = "";
     public uint id;
-    public int state;
     public Pub.SpaceObj.LootInfo loot = new();
     public string rel_object { get; set => field = Text.Fit(value ?? "", 47); } = "";
     public Vector rel_offset;
     public bool rel_pos;
-    public uint unknownE8;
     public StdList<uint> labels = new();
-    public ushort cargo_id;
     public bool mission_loot;
 
     public MissionLoot Clone()
@@ -698,25 +650,22 @@ public partial class MissionLoot : IClone<MissionLoot>
     {
         name = other.name;
         id = other.id;
-        state = other.state;
         loot.CopyFrom(other.loot);
         rel_object = other.rel_object;
         rel_offset = other.rel_offset;
         rel_pos = other.rel_pos;
-        unknownE8 = other.unknownE8;
         labels.CopyFrom(other.labels);
-        cargo_id = other.cargo_id;
         mission_loot = other.mission_loot;
     }
 }
 
 public partial class MissionInvulnerable : IClone<MissionInvulnerable>
 {
-    public MissionInvulnerable(string name, float value, bool flag)
+    public MissionInvulnerable(string name, float value, bool allow_player_damage)
     {
         this.name = name;
         max_hp_loss = value;
-        allow_player_damage = flag;
+        this.allow_player_damage = allow_player_damage;
     }
 
     public string name { get; set => field = Text.Fit(value ?? "", 47); } = "";
@@ -726,13 +675,6 @@ public partial class MissionInvulnerable : IClone<MissionInvulnerable>
     public MissionInvulnerable Clone()
     {
         return new MissionInvulnerable(name, max_hp_loss, allow_player_damage);
-    }
-
-    public void CopyFrom(MissionInvulnerable other)
-    {
-        name = other.name;
-        max_hp_loss = other.max_hp_loss;
-        allow_player_damage = other.allow_player_damage;
     }
 }
 
@@ -971,7 +913,7 @@ public abstract partial class MissionBaseObject
 
     public void Delete() => Destruct();
 
-    public abstract bool handle_event(int @event, object? data);
+    public abstract void handle_event(int @event, object? data);
 
     public bool wants(int @event)
     {
@@ -1024,11 +966,6 @@ public partial class ShipSystemEnterEvent
 
 public partial class Mission : IDLL
 {
-    public virtual int vf1C()
-    {
-        return 0;
-    }
-
     public virtual int get_mission_system()
     {
         return 0;
@@ -1039,56 +976,12 @@ public partial class Mission : IDLL
         return 0;
     }
 
-    public virtual int vf28()
-    {
-        return 0;
-    }
-
     public virtual bool fail_on_ship_lost()
     {
         return true;
     }
 
-    public virtual bool fail_on_member_ship_lost(int arg0)
-    {
-        return false;
-    }
-
-    public virtual bool fail_on_solo_ship_lost()
-    {
-        return true;
-    }
-
-    public virtual bool fail_on_owner_left()
-    {
-        return false;
-    }
-
-    public virtual bool fail_on_member_left(int arg0)
-    {
-        return false;
-    }
-
-    public virtual bool vf44()
-    {
-        return true;
-    }
-
-    public virtual void vf50(int arg0, int arg1)
-    {
-    }
-
-    public virtual int parse_state(string? arg0)
-    {
-        return -1;
-    }
-
-    public virtual string? vf6C(int arg0)
-    {
-        return "NOT_IMPLEMENTED";
-    }
-
-    public virtual void on_ship_system_enter(object? arg0)
+    public virtual void on_ship_system_enter(object? data)
     {
     }
 
@@ -1104,14 +997,12 @@ public partial class Mission : IDLL
     public uint jump_gate;
     public bool jumpers_waiting;
     public float jump_in_timer;
-    public ID_String unknown38 = new();
     public StdMap<uint, MissionPlayer?> players = new();
     public FmtStr mission_title = new();
     public FmtStr mission_offer = new();
     public byte mission_type;
     public bool destroyed;
     public float resend_timer;
-    public int unknown88;
     public StdList<MissionStoredEncounter> stored_encounters = new(() => new MissionStoredEncounter());
     public StdList<MissionRandomEncounter> random_encounters = new(() => new MissionRandomEncounter());
     public StdMap<uint, NpcShip?> npc_ships = new();
@@ -1131,7 +1022,7 @@ public partial class Mission : IDLL
     public VectorSet<int> vibe_groups = new();
     public StdMap<uint, SpaceNpc> npcs = new(() => new SpaceNpc());
     public StdMap<uint, NpcShipArch> npc_ship_archs = new(() => new NpcShipArch());
-    public int jump_in_delay;
+    public const int jump_in_delay = 3;
 }
 
 public partial class MissionNavPath
@@ -1247,13 +1138,8 @@ public partial class MissionBase : Mission
     public MissionOwner? story;
     public int state_num;
     public int new_state_num;
-    public bool unknown2B0;
-    public int unknown2B4;
     public int story_state;
-    public int story_cue;
-    public int unknown2C0;
     public int save_strid;
-    public bool player_held;
     public MissionRepChangeRequest rep_request = new();
     public ID_String save_trigger = new();
     public int result_text;
@@ -1276,7 +1162,6 @@ public abstract partial class RandomMission : Mission, StateMachineGroup
     public int players_left;
     public VectorSet<string> player_names = new();
     public float elapsed;
-    public int unknown238;
     public int failure_reason;
 
     public StateMachineGroup_State StateMachineGroup_state { get; } = new();
@@ -1288,18 +1173,12 @@ public abstract partial class RandomMission : Mission, StateMachineGroup
     public virtual void process(SMEventData? @event) => StateMachineGroup.process(this, @event);
     public virtual void handle_state_change() => StateMachine.handle_state_change(this);
     public int get_state() => StateMachine.get_state(this);
-    public int get_next_state() => StateMachine.get_next_state(this);
-    public void reset() => StateMachine.reset(this);
     public void start() => StateMachine.start(this);
     public void set_state(int state) => StateMachine.set_state(this, state);
-    public bool is_state_change_pending() => StateMachine.is_state_change_pending(this);
-    public void complete_state_change() => StateMachine.complete_state_change(this);
     public virtual void send_immediate_message(StateMachineMessage? message, uint receiver) =>
         MessageHandler.send_immediate_message(this, message, receiver);
     public virtual void send_delayed_message(StateMachineMessage? message, float delay, uint receiver) =>
         MessageHandler.send_delayed_message(this, message, delay, receiver);
-    public virtual void send_delayed_message_to_me(StateMachineMessage? message, float delay, int state) =>
-        MessageHandler.send_delayed_message_to_me(this, message, delay, state);
     public uint get_id() => MessageHandler.get_id(this);
     public virtual void receive_message(StateMachineMessage? message) =>
         StateMachineMessageHandler.receive_message(this, message);

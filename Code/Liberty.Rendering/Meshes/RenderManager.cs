@@ -39,8 +39,6 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
 {
     public const int BoxMaxZ = 4;
 
-    public const uint ArchetypeFlagUnknown0 = 1;
-
     private const string MultiLevelDirectory = "MultiLevel";
     private const string SwitchDistanceFile = "Switch2";
     private const string LevelDirectoryPrefix = "Level";
@@ -50,21 +48,18 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
 
     private readonly Dictionary<nint, RenderArchetype> archetypes = [];
 
-    public IReadOnlyList<IRenderComponent> Components => components;
-
-    public bool CreateArchetype(nint archetype, UtfArchive archive, UtfEntry directory)
+    public void CreateArchetype(nint archetype, UtfEntry directory)
     {
         RenderArchetype renderArchetype = new();
         if (!archetypes.TryAdd(archetype, renderArchetype))
         {
-            return false;
+            return;
         }
-        if (CreateMultiLevelArchetype(renderArchetype, archive, directory) || CreateSimpleArchetype(renderArchetype, archive, directory))
+        if (CreateMultiLevelArchetype(renderArchetype, directory) || CreateSimpleArchetype(renderArchetype, directory))
         {
-            return true;
+            return;
         }
         archetypes.Remove(archetype);
-        return false;
     }
 
     public void DestroyArchetype(nint archetype)
@@ -82,11 +77,11 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         Find(archetype) is RenderArchetype renderArchetype && renderArchetype.Current is RenderLevel level
             ? level.Component.QueryArchetype(level.Archetype, type) : null;
 
-    public bool CreateInstance(nint instance, nint archetype)
+    public void CreateInstance(nint instance, nint archetype)
     {
         if (Find(archetype) is not RenderArchetype renderArchetype)
         {
-            return false;
+            return;
         }
         RenderLevel[] levels = renderArchetype.Levels;
         for (int lod = 0; lod < levels.Length; lod++)
@@ -97,10 +92,9 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
                 {
                     levels[lod].Component.DestroyInstance(instance, levels[lod].Archetype);
                 }
-                return false;
+                return;
             }
         }
-        return true;
     }
 
     public void DestroyInstance(nint instance)
@@ -127,12 +121,12 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
             ? level.Component.QueryInstance(instance, level.Archetype, type) : null;
 
     public bool GetBoundingBox(nint archetype, float lodFraction, Span<float> box) =>
-        Find(archetype)?.AtDistance(lodFraction) is RenderLevel level && level.Component.GetBoundingBox(level.Archetype, lodFraction, box);
+        Find(archetype)?.AtDistance(lodFraction) is RenderLevel level && level.Component.GetBoundingBox(level.Archetype, box);
 
     public bool GetCentroid(nint archetype, float lodFraction, out Vector centroid)
     {
         centroid = default;
-        return Find(archetype)?.AtDistance(lodFraction) is RenderLevel level && level.Component.GetCentroid(level.Archetype, lodFraction, out centroid);
+        return Find(archetype)?.AtDistance(lodFraction) is RenderLevel level && level.Component.GetCentroid(level.Archetype, out centroid);
     }
 
     public Visibility RenderInstance(IRenderCamera camera, nint instance, float lodFraction, uint flags, Transform? modifier, IMaterial? material)
@@ -191,12 +185,6 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
             }
             else if ((flags & RenderFlags.RelativeLod) != 0)
             {
-                if (renderArchetype.Unknown0C)
-                {
-                    engine.GetRoot(instance);
-                }
-                _ = camera.FovX;
-
                 ViewPane pane = camera.Pane;
                 float halfWidth = (pane.X1 - pane.X0 + 1) / 2;
                 float hpc = camera.Hpc;
@@ -214,7 +202,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
                 RenderLevel level = renderArchetype.Levels[lod];
                 renderArchetype.CurrentLod = lod;
                 level.Component.SetInstanceArchetype(instance, level.Archetype);
-                level.Component.RenderInstance(camera, level.Archetype, instance, componentFlags, worldAdjust, material);
+                level.Component.RenderInstance(camera, instance, componentFlags, worldAdjust, material);
             }
             else
             {
@@ -238,7 +226,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         return visibility;
     }
 
-    public bool GetInstanceLodCount(nint instance, out int count) => GetArchetypeLodCount(engine.GetArchetype(instance), out count);
+    public void GetInstanceLodCount(nint instance, out int count) => GetArchetypeLodCount(engine.GetArchetype(instance), out count);
 
     public bool GetInstanceLod(nint instance, out int lod)
     {
@@ -251,11 +239,11 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         return true;
     }
 
-    public bool SetInstanceLod(nint instance, int lod)
+    public void SetInstanceLod(nint instance, int lod)
     {
         if (InstanceArchetype(instance) is not RenderArchetype renderArchetype)
         {
-            return false;
+            return;
         }
         bool result = false;
         if (lod >= 0 && lod < renderArchetype.Levels.Length)
@@ -271,49 +259,35 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         {
             renderArchetype.CurrentLod = lod;
         }
-        return result;
     }
 
-    public bool GetArchetypeLodCount(nint archetype, out int count)
+    public void GetArchetypeLodCount(nint archetype, out int count)
     {
         RenderArchetype? renderArchetype = Find(archetype);
         count = renderArchetype?.Levels.Length ?? 0;
-        return renderArchetype != null;
     }
 
-    public bool SetArchetypeLod(nint archetype, int lod)
+    public void SetArchetypeLod(nint archetype, int lod)
     {
         if (Find(archetype) is not RenderArchetype renderArchetype || lod > renderArchetype.Levels.Length)
         {
-            return false;
+            return;
         }
         renderArchetype.CurrentLod = lod;
-        return true;
     }
 
-    public bool SetArchetypeLodRange(nint archetype, int lod, float minimumDistance, float maximumDistance)
+    public void SetArchetypeLodRange(nint archetype, int lod, float minimumDistance, float maximumDistance)
     {
         if (!(minimumDistance <= maximumDistance) || Find(archetype) is not RenderArchetype renderArchetype ||
             lod < 0 || lod >= renderArchetype.Levels.Length)
         {
-            return false;
+            return;
         }
         renderArchetype.SwitchDistances[lod] = minimumDistance;
         renderArchetype.SwitchDistances[lod + 1] = maximumDistance;
-        return true;
     }
 
-    public bool SetArchetypeFlags(nint archetype, uint flags)
-    {
-        if (Find(archetype) is not RenderArchetype renderArchetype)
-        {
-            return false;
-        }
-        renderArchetype.Unknown0C = (flags & 1) != 0;
-        return true;
-    }
-
-    private bool CreateMultiLevelArchetype(RenderArchetype renderArchetype, UtfArchive archive, UtfEntry directory)
+    private bool CreateMultiLevelArchetype(RenderArchetype renderArchetype, UtfEntry directory)
     {
         if (MeshFile.Directory(directory, MultiLevelDirectory) is not UtfEntry lodDirectory)
         {
@@ -344,7 +318,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
             {
                 foreach (IRenderComponent component in components)
                 {
-                    if (component.CreateArchetype(archive, levelDirectory) is object created)
+                    if (component.CreateArchetype(levelDirectory) is object created)
                     {
                         levels[lod] = new RenderLevel(created, component);
                         succeeded = true;
@@ -364,11 +338,11 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         return true;
     }
 
-    private bool CreateSimpleArchetype(RenderArchetype renderArchetype, UtfArchive archive, UtfEntry directory)
+    private bool CreateSimpleArchetype(RenderArchetype renderArchetype, UtfEntry directory)
     {
         foreach (IRenderComponent component in components)
         {
-            if (component.CreateArchetype(archive, directory) is object created)
+            if (component.CreateArchetype(directory) is object created)
             {
                 renderArchetype.SetLevelCount(1);
                 renderArchetype.SwitchDistances[0] = SimpleNearDistance;
@@ -399,8 +373,6 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         public float[] SwitchDistances = [];
 
         public int CurrentLod;
-
-        public bool Unknown0C;
 
         public RenderLevel? Current => (uint)CurrentLod < (uint)Levels.Length ? Levels[CurrentLod] : null;
 

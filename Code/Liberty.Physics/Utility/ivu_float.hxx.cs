@@ -13,7 +13,7 @@ public static class ivu_float
 
 public static class IVP_Fast_Math
 {
-	public static IVP_DOUBLE isqrt(IVP_DOUBLE square, int resolution_steps)
+	public static IVP_DOUBLE isqrt(IVP_DOUBLE square)
 	{
 		return 1.0f / IVP_Inline_Math.ivp_sqrtf(square);
 	}

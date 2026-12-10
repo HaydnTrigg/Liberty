@@ -85,11 +85,11 @@ internal sealed unsafe class MovieReader : IDisposable
         }
     }
 
-    public MovieFrame Take()
+    public void Take()
     {
         lock (sync)
         {
-            return ready.Dequeue();
+            ready.Dequeue();
         }
     }
 

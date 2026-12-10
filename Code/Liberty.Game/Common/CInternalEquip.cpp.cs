@@ -19,15 +19,6 @@ public partial class CInternalEquip
         desc.make_internal();
         return result;
     }
-
-    public static CInternalEquip? cast(CEquip? equip)
-    {
-        if (equip != null && (equip.GetType() & INTERNAL_TYPES) != 0)
-        {
-            return (CInternalEquip)equip;
-        }
-        return null;
-    }
 }
 
 public partial class CEPower
@@ -217,24 +208,10 @@ public partial class CERepairDroid
             Activate(false);
         }
     }
-
-    public new static CERepairDroid? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == REPAIR_DROID_TYPE)
-        {
-            return (CERepairDroid)equip;
-        }
-        return null;
-    }
 }
 
 public partial class CETradeLaneEquip
 {
-    public Archetype.TradeLaneEquip? TradeLaneArch()
-    {
-        return (Archetype.TradeLaneEquip?)archetype;
-    }
-
     public new static CETradeLaneEquip? cast(CEquip? equip)
     {
         if (equip != null && equip.GetType() == TRADE_LANE_EQUIP_TYPE)
@@ -270,11 +247,6 @@ public partial class CEInternalFX
         base.Destruct();
     }
 
-    public Archetype.InternalFXEquip? InternalFXArch()
-    {
-        return (Archetype.InternalFXEquip?)archetype;
-    }
-
     public override void Destroy()
     {
         Destroy_Own();
@@ -290,15 +262,6 @@ public partial class CEInternalFX
             effect.handle = -1;
         }
         base.Destroy();
-    }
-
-    public new static CEInternalFX? cast(CEquip? equip)
-    {
-        if (equip != null && equip.GetType() == INTERNAL_FX_TYPE)
-        {
-            return (CEInternalFX)equip;
-        }
-        return null;
     }
 }
 

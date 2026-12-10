@@ -26,7 +26,7 @@ public abstract partial class Effect
 
     public abstract bool update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera);
 
-    public abstract bool draw(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    public abstract void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera);
 
     public void show()
     {
@@ -93,7 +93,6 @@ public partial class BeamEffect : Effect
     public VisBeamArch? beamArch;
     public bool shown;
     public bool hit;
-    public bool player;
     public bool playerShot;
     public float radius;
     public float elapsed;

@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.MissionScenes_cpp;
 
 public partial class MissionBase
 {
@@ -19,9 +18,6 @@ public partial class MissionBase
             scene.rtc = NextSerialNumber();
             rtc.scene = @base.start_scene(scene, owner_client, id);
             rtc.info = scene;
-        }
-        else
-        {
         }
     }
 
@@ -68,7 +64,6 @@ public partial class MissionBase
 
                 description.room = script.room;
                 description.name = script.script;
-                description.loop = false;
                 description.client = owner_client;
                 script.ambient = Pub.GF.AmbientScriptCreate(description);
             }
@@ -279,7 +274,7 @@ public partial class MissionBase
             if (player != null && !player.objectives.empty())
             {
                 MissionObjective? objective = player.objectives.front();
-                int type = (int)objective!.objective.unknown00;
+                int type = (int)objective!.objective.state;
 
                 objective.set_type(type | 0x30);
                 player.set_resending(true);
@@ -289,8 +284,4 @@ public partial class MissionBase
             }
         }
     }
-}
-
-internal static partial class MissionScenes_cpp
-{
 }

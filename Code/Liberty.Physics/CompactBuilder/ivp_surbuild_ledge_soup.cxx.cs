@@ -4,7 +4,6 @@ namespace Liberty.Physics;
 
 public class IVV_Sphere
 {
-	public int number;
 	public IVP_U_Point center;
 	public IVP_DOUBLE radius;
 	public IVP_Array3<byte> box_sizes;
@@ -19,7 +18,7 @@ public class IVV_Sphere
 
 public struct IVV_Sphere_Cluster
 {
-	public ushort previous, next;
+	public ushort next;
 	public IVV_Sphere sphere;
 }
 
@@ -40,31 +39,18 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 	{
 		if (c_ledge == null)
 		{
-			if (ivp_debugmanager.is_debug_enabled(IVP_DM_SURBUILD_LEDGESOUP) != IVP_FALSE)
-			{
-				ivp_debugmanager.dprint(IVP_DM_SURBUILD_LEDGESOUP, "warning: tried to add NULL ledge in IVP_SurfaceBuilder_Ledge_Soup::insert_ledge()\n");
-			}
 			return;
 		}
 		this.c_ledge_vec.add(c_ledge);
 	}
 
-	public IVP_Compact_Surface* compile(IVP_Template_Surbuild_LedgeSoup templ = null)
+	public IVP_Compact_Surface* compile()
 	{
-		IVP_Template_Surbuild_LedgeSoup t2 = new IVP_Template_Surbuild_LedgeSoup();
-		if (templ == null) templ = t2;
-		this.parameters = templ;
-
 		if (this.c_ledge_vec.len() == 0) return null;
 
 		this.ledges_to_boxes_and_spheres();
 
-		this.cluster_spheres_topdown_mediancut(1.0f);
-
-		if (templ.build_root_convex_hull != IVP_FALSE && c_ledge_vec.len() > 1)
-		{
-			this.build_root_convex_hull();
-		}
+		this.cluster_spheres_topdown_mediancut();
 
 		this.allocate_compact_surface();
 		this.create_compact_ledgetree();
@@ -74,43 +60,15 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 
 		IVP_Compact_Surface* res = compact_surface;
 
-		if (this.number_of_terminal_spheres > 1 && parameters.link_to_input_compact_ledges == IVP_FALSE)
+		if (this.number_of_terminal_spheres > 1)
 		{
-			if (parameters.merge_points == IVP_SLMP_MERGE_AND_REALLOCATE)
-			{
-				res = (IVP_Compact_Surface*)ivp_malloc_aligned(compact_surface->byte_size, 16);
-				NativeMemory.Copy(this.compact_surface, res, (nuint)compact_surface->byte_size);
-				ivp_free_aligned(compact_surface);
-			}
+			res = (IVP_Compact_Surface*)ivp_malloc_aligned(compact_surface->byte_size, 16);
+			NativeMemory.Copy(this.compact_surface, res, (nuint)compact_surface->byte_size);
+			ivp_free_aligned(compact_surface);
 		}
 		compact_surface = null;
 
 		return res;
-	}
-
-	protected void add_ledge_tree_to_convex_hull(IVP_Compact_Recursive cr, IVV_Sphere node)
-	{
-		if (node == null) return;
-		if (node.compact_ledge != null)
-		{
-			cr.add_compact_ledge(node.compact_ledge);
-			return;
-		}
-		if (node.child_1 != null) add_ledge_tree_to_convex_hull(cr, node.child_1);
-		if (node.child_2 != null) add_ledge_tree_to_convex_hull(cr, node.child_2);
-	}
-
-	protected void build_root_convex_hull()
-	{
-		IVV_Sphere node = this.spheres_cluster[this.spheres_cluster[0].next].sphere;
-
-		IVP_Compact_Recursive cr = new IVP_Compact_Recursive();
-		add_ledge_tree_to_convex_hull(cr, node);
-
-		IVP_Compact_Ledge* hull = cr.compile();
-		c_ledge_vec.add(hull);
-		node.compact_ledge = hull;
-		rec_spheres.add(node);
 	}
 
 	protected void cleanup()
@@ -166,9 +124,7 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 			sphere.compact_ledge = compact_ledge;
 			sphere.child_1 = null;
 			sphere.child_2 = null;
-			sphere.number = n;
 
-			this.spheres_cluster[n].previous = (ushort)(n - 1);
 			this.spheres_cluster[n].next = (ushort)(n + 1);
 			this.spheres_cluster[n].sphere = sphere;
 
@@ -191,7 +147,7 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 		return;
 	}
 
-	protected void cluster_spheres_topdown_mediancut(IVP_DOUBLE threshold_increase)
+	protected void cluster_spheres_topdown_mediancut()
 	{
 		IVP_U_Vector<IVV_Sphere> terminals = new IVP_U_Vector<IVV_Sphere>();
 
@@ -257,7 +213,6 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 
 		IVV_Sphere new_sphere = new IVV_Sphere();
 		this.all_spheres.add(new_sphere);
-		new_sphere.number = 0;
 		new_sphere.radius = new_radius;
 		new_sphere.center = new_center;
 		new_sphere.compact_ledge = null;
@@ -277,11 +232,6 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 
 			return (new_sphere);
 		}
-
-		IVP_Array3<IVP_DOUBLE> exts = default;
-		exts[0] = this.extents_max.k[0] - this.extents_min.k[0];
-		exts[1] = this.extents_max.k[1] - this.extents_min.k[1];
-		exts[2] = this.extents_max.k[2] - this.extents_min.k[2];
 
 		IVP_U_Vector<IVV_Sphere>[] lefthand_terminals = new IVP_U_Vector<IVV_Sphere>[3], righthand_terminals = new IVP_U_Vector<IVV_Sphere>[3];
 		lefthand_terminals[0] = new IVP_U_Vector<IVV_Sphere>(terminals.len());
@@ -413,22 +363,9 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 		int number_of_triangles_compiled = 0;
 		int number_of_ledges_compiled = 0;
 
-		if (parameters.link_to_input_compact_ledges == IVP_FALSE)
+		for (int i = 0; i < this.terminal_spheres.len(); i++)
 		{
-			for (int i = 0; i < this.terminal_spheres.len(); i++)
-			{
-				IVV_Sphere sphere = this.terminal_spheres.element_at(i);
-				IVP_Compact_Ledge* source = sphere.compact_ledge;
-				int ledge_size = source->get_size();
-				cs_estimated_ledglelist_size += ledge_size;
-				number_of_triangles_compiled += source->get_n_triangles();
-				number_of_ledges_compiled++;
-			}
-		}
-
-		for (int j = 0; j < this.rec_spheres.len(); j++)
-		{
-			IVV_Sphere sphere = this.rec_spheres.element_at(j);
+			IVV_Sphere sphere = this.terminal_spheres.element_at(i);
 			IVP_Compact_Ledge* source = sphere.compact_ledge;
 			int ledge_size = source->get_size();
 			cs_estimated_ledglelist_size += ledge_size;
@@ -446,17 +383,13 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 		{
 			return (null);
 		}
-		if (number_of_ledges_compiled > 1 && parameters.link_to_input_compact_ledges == IVP_FALSE)
+		if (number_of_ledges_compiled > 1)
 		{
-			if (parameters.merge_points == IVP_SLMP_MERGE_AND_REALLOCATE ||
-				parameters.merge_points == IVP_SLMP_MERGE_NO_REALLOCATE)
-			{
-				int a = number_of_triangles_compiled; int b = 2;
-				while (a != 0) { a = a >> 1; b = b << 1; }
-				this.point_hash = new IVP_I_FPoint_VHash(b);
-				this.first_poly_point = (IVP_Compact_Poly_Point*)((byte*)this.compact_surface + cs_header_size +
-					number_of_triangles_compiled * sizeof(IVP_Compact_Triangle) + number_of_ledges_compiled * sizeof(IVP_Compact_Ledge));
-			}
+			int a = number_of_triangles_compiled; int b = 2;
+			while (a != 0) { a = a >> 1; b = b << 1; }
+			this.point_hash = new IVP_I_FPoint_VHash(b);
+			this.first_poly_point = (IVP_Compact_Poly_Point*)((byte*)this.compact_surface + cs_header_size +
+				number_of_triangles_compiled * sizeof(IVP_Compact_Triangle) + number_of_ledges_compiled * sizeof(IVP_Compact_Ledge));
 		}
 		else
 		{
@@ -485,9 +418,6 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 		int cs_real_size = cs_header_size + cs_ledglelist_size + cs_ledgetree_size;
 		this.compact_surface->byte_size = cs_real_size;
 		this.compact_surface->offset_ledgetree_root = cs_header_size + cs_ledglelist_size;
-		this.compact_surface->dummy[0] = 0;
-		this.compact_surface->dummy[1] = 0;
-		this.compact_surface->dummy[2] = 0;
 
 		this.ledgetree_work =
 			(IVP_Compact_Ledgetree_Node*)((byte*)this.compact_surface + this.compact_surface->offset_ledgetree_root);
@@ -541,30 +471,12 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 	{
 		byte* dest = (byte*)this.first_compact_ledge;
 
-		if (parameters.link_to_input_compact_ledges == IVP_FALSE)
+		for (int i = 0; i < this.terminal_spheres.len(); i++)
 		{
-			for (int i = 0; i < this.terminal_spheres.len(); i++)
-			{
-				IVV_Sphere sphere = this.terminal_spheres.element_at(i);
-				IVP_Compact_Ledge* source = sphere.compact_ledge;
-
-				sphere.compact_ledge = (IVP_Compact_Ledge*)dest;
-				int ledge_size = recompile_point_indizes_of_compact_ledge(source, dest);
-				dest += ledge_size;
-
-				if (parameters.free_input_compact_ledges == IVP_TRUE)
-				{
-					ivp_free_aligned(source);
-				}
-			}
-		}
-		for (int j = 0; j < this.rec_spheres.len(); j++)
-		{
-			IVV_Sphere sphere = this.rec_spheres.element_at(j);
+			IVV_Sphere sphere = this.terminal_spheres.element_at(i);
 			IVP_Compact_Ledge* source = sphere.compact_ledge;
 
 			sphere.compact_ledge = (IVP_Compact_Ledge*)dest;
-
 			int ledge_size = recompile_point_indizes_of_compact_ledge(source, dest);
 			dest += ledge_size;
 
@@ -587,7 +499,6 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 		{
 			current_node->box_sizes[x] = node.box_sizes[x];
 		}
-		current_node->free_0 = 0;
 
 		if (node.child_1 != null)
 		{

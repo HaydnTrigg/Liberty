@@ -57,13 +57,13 @@ public partial class Cnd_CargoScanned
             return false;
         }
 
-        ControllerArgPair ids = (ControllerArgPair)data;
+        ScanCargoMessage ids = (ScanCargoMessage)data;
 
         if (!IsNullID(scanned_id))
         {
-            return scanner_id == ids.arg1 && scanned_id == ids.arg2;
+            return scanner_id == ids.scanner && scanned_id == ids.target;
         }
-        return scanner_id == ids.arg1;
+        return scanner_id == ids.scanner;
     }
 }
 
@@ -440,11 +440,11 @@ public partial class Cnd_CommComplete
 
         if (sender.Length == 0)
         {
-            return done.arg3 == comm;
+            return done.line == comm;
         }
 
         sender_id = mission.find_ship_id(sender);
-        return !IsNullID(sender_id) && done.arg3 == comm && done.arg1 == sender_id;
+        return !IsNullID(sender_id) && done.line == comm && done.sender == sender_id;
     }
 }
 
@@ -488,9 +488,9 @@ public partial class Cnd_PlayerManeuver
                 if (behavior == BEHAVIOR_FORMATION)
                 {
                     PlayerShip? player = mission.owner_player.ship;
-                    NpcShip? other = mission.find_ship(targeted);
+                    NpcShip? target_ship = mission.find_ship(targeted);
 
-                    if (other != null && player != null && other.leader == player.leader)
+                    if (target_ship != null && player != null && target_ship.leader == player.leader)
                     {
                         result = true;
                     }
@@ -761,7 +761,6 @@ public partial class Cnd_NPCSystemEnter
         start = 0.0f;
         elapsed = 0.0f;
         delay = 0.0f;
-        same_system = false;
     }
 
     public override void read(INI_Reader ini)
@@ -896,9 +895,6 @@ public partial class Cnd_NPCSystemEnter
 
     public override void load(INI_Reader ini)
     {
-        uint first = 0;
-
-        same_system = true;
         while (ini.read_value())
         {
             if (ini.is_value("Cnd_NPCSystemEnter"))
@@ -911,15 +907,6 @@ public partial class Cnd_NPCSystemEnter
 
                     entry.system = (uint)ini.get_value_int((uint)(i + 1));
                     tracked.push_back(entry);
-
-                    if (IsNullID(first))
-                    {
-                        first = (uint)ini.get_value_int((uint)(i + 1));
-                    }
-                    if (first != (uint)ini.get_value_int((uint)(i + 1)))
-                    {
-                        same_system = false;
-                    }
                 }
                 expected.CopyFromDeep(tracked);
             }

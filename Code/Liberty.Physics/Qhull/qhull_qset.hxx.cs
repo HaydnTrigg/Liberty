@@ -45,9 +45,7 @@ public static unsafe partial class qhull_qset
 	public static int SETreturnsize_(setT set)
 	{
 		int size;
-		return (((size) = (set.e[set.maxsize].i)) != 0) ? (--(size)) : ((size) = set.maxsize);
+		return ((size = set.e[set.maxsize].i) != 0) ? (--size) : (size = set.maxsize);
 	}
-
-	public static bool SETempty_(setT? set) => (set == null || (SETfirst_(set) != null ? false : true));
 
 }

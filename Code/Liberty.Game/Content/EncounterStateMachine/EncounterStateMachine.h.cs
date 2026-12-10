@@ -76,18 +76,16 @@ public partial class LootPlayerMessage : LootStateMessage
 
 public partial class ShipStateMessage : StateMachineMessage
 {
-    public ShipStateMessage(uint type, int group, uint @object) : base(type)
+    public ShipStateMessage(uint type, uint @object) : base(type)
     {
-        this.group = group;
         this.@object = @object;
     }
 
-    public int group;
     public uint @object;
 
     public new ShipStateMessage Clone()
     {
-        ShipStateMessage copy = new(message_type, group, @object);
+        ShipStateMessage copy = new(message_type, @object);
         copy.CopyFrom(this);
         return copy;
     }
@@ -95,7 +93,6 @@ public partial class ShipStateMessage : StateMachineMessage
     public void CopyFrom(ShipStateMessage other)
     {
         base.CopyFrom(other);
-        group = other.group;
         @object = other.@object;
     }
 }
@@ -149,25 +146,6 @@ public partial class EncounterObjectiveBase : EncounterText
         type = 0;
     }
 
-    public virtual int get_kind()
-    {
-        return 1;
-    }
-
-    public virtual bool get_position(ref Vector position)
-    {
-        return false;
-    }
-
-    public virtual void set_position(Vector position)
-    {
-    }
-
-    public virtual bool get_system(ref uint system)
-    {
-        return false;
-    }
-
     public int get_type()
     {
         return type;
@@ -175,20 +153,6 @@ public partial class EncounterObjectiveBase : EncounterText
 
     public int objective_state;
     public int type;
-
-    public new EncounterObjectiveBase Clone()
-    {
-        EncounterObjectiveBase copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(EncounterObjectiveBase other)
-    {
-        base.CopyFrom(other);
-        objective_state = other.objective_state;
-        type = other.type;
-    }
 }
 
 public partial class EncounterObjective : EncounterObjectiveBase
@@ -197,25 +161,12 @@ public partial class EncounterObjective : EncounterObjectiveBase
     {
     }
 
-    public override int get_kind()
+    public virtual int get_kind()
     {
         return 2;
     }
 
     public FmtStr.NavMarker marker = new();
-
-    public new EncounterObjective Clone()
-    {
-        EncounterObjective copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(EncounterObjective other)
-    {
-        base.CopyFrom(other);
-        marker.CopyFrom(other.marker);
-    }
 }
 
 public partial class EncounterObjectsObjective : EncounterObjective
@@ -227,20 +178,6 @@ public partial class EncounterObjectsObjective : EncounterObjective
 
     public StdVector<uint> ids = new();
     public StdVector<MPlayer?>? players;
-
-    public new EncounterObjectsObjective Clone()
-    {
-        EncounterObjectsObjective copy = new(this);
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(EncounterObjectsObjective other)
-    {
-        base.CopyFrom(other);
-        ids.CopyFrom(other.ids);
-        players = other.players;
-    }
 }
 
 public partial class EncounterTimedObjective : EncounterObjective
@@ -249,11 +186,6 @@ public partial class EncounterTimedObjective : EncounterObjective
     {
         time = 0;
         objective_state = 218;
-    }
-
-    public override EncounterObjectiveBase? clone()
-    {
-        return ((EncounterObjectiveBase)this).Clone();
     }
 
     public override int get_kind()
@@ -266,9 +198,6 @@ public partial class EncounterTimedObjective : EncounterObjective
 
 public partial class EncounterRuleTable : StdMap<int, EncounterObjective?>
 {
-    public EncounterRuleTable()
-    {
-    }
 }
 
 public partial class EncounterCommLine : GcsPlayerLine
@@ -418,8 +347,6 @@ public partial class EncounterShipGroup
     public Transform transform = Transform.Identity;
     public float attitude;
     public string launch_solar { get; set => field = Text.Fit(value ?? "", 47); } = "";
-    public uint queue;
-    public int dock_index;
     public ID_String formation = new();
     public StdVector<EncounterShipSpawn> ships = new(() => new EncounterShipSpawn());
     public int id;
@@ -452,24 +379,11 @@ public partial class EncounterSolarGroup : MissionSolar
         hit_points = -1;
     }
 
-    public partial struct Invincibility
-    {
-        public Invincibility()
-        {
-            health = 0.0f;
-            from_players = false;
-        }
-
-        public float health;
-        public bool from_players;
-    }
-
     public float attitude;
     public KillableSolar? solar;
     public int kind;
     public new uint system;
     public uint flags;
-    public EncounterSolarGroup.Invincibility invincible = new();
     public int hit_points;
     public StdVector<EncounterObjectPart> parts = new(() => new EncounterObjectPart());
 }
@@ -498,12 +412,8 @@ public partial class EncounterSpawner : MessageHandler
 
     public void Delete() => Destruct();
 
-    public virtual void send_immediate_message(StateMachineMessage? message, uint receiver) =>
-        MessageHandler.send_immediate_message(this, message, receiver);
     public virtual void send_delayed_message(StateMachineMessage? message, float delay, uint receiver) =>
         MessageHandler.send_delayed_message(this, message, delay, receiver);
-    public virtual void send_delayed_message_to_me(StateMachineMessage? message, float delay, int state) =>
-        MessageHandler.send_delayed_message_to_me(this, message, delay, state);
     public uint get_id() => MessageHandler.get_id(this);
 }
 
@@ -727,23 +637,12 @@ public abstract partial class EncounterObjectMachine : StateMachineMessageHandle
     public virtual void process(SMEventData? @event) => StateMachine.process(this, @event);
     public virtual void handle_state_change() => StateMachine.handle_state_change(this);
     public int get_state() => StateMachine.get_state(this);
-    public int get_next_state() => StateMachine.get_next_state(this);
-    public void reset() => StateMachine.reset(this);
     public void start() => StateMachine.start(this);
-    public void set_state(int state) => StateMachine.set_state(this, state);
-    public bool is_state_change_pending() => StateMachine.is_state_change_pending(this);
-    public void complete_state_change() => StateMachine.complete_state_change(this);
     public virtual void send_immediate_message(StateMachineMessage? message, uint receiver) =>
         MessageHandler.send_immediate_message(this, message, receiver);
-    public virtual void send_delayed_message(StateMachineMessage? message, float delay, uint receiver) =>
-        MessageHandler.send_delayed_message(this, message, delay, receiver);
-    public virtual void send_delayed_message_to_me(StateMachineMessage? message, float delay, int state) =>
-        MessageHandler.send_delayed_message_to_me(this, message, delay, state);
     public uint get_id() => MessageHandler.get_id(this);
     public virtual void receive_message(StateMachineMessage? message) =>
         StateMachineMessageHandler.receive_message(this, message);
-    public void send_delayed_message_to_me(StateMachineMessage? message, float delay, SM_MESSAGE_SCOPE scope, int state) =>
-        StateMachineMessageHandler.send_delayed_message_to_me(this, message, delay, scope, state);
 
     protected virtual void Destruct()
     {

@@ -5,13 +5,6 @@ namespace Liberty.Game.Common
 
     public partial class StateGraphList
     {
-        protected virtual void Destruct()
-        {
-            clear();
-        }
-
-        public void Delete() => Destruct();
-
         public void clear()
         {
             graphs = null;
@@ -77,12 +70,6 @@ namespace Liberty.Game.Server
                     }
                 }
                 return null;
-            }
-
-            public static void refresh_state_graph()
-            {
-                state_graphs.clear();
-                load_state_graphs(STATE_GRAPH_FILE);
             }
 
             public static void load_state_graphs(string? file)

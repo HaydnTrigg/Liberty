@@ -21,8 +21,6 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
     private uint updateTime;
     private uint loopTime;
 
-    public IUserEventStrings? UserEventStrings { get; set; }
-
     public uint Duration { get; set; }
 
     public uint CurrentTime { get; private set; }
@@ -106,88 +104,33 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
         }
     }
 
-    public bool Read(ThnTable globals)
-    {
-        if (State != ThornState.Invalid)
-        {
-            Reset();
-        }
-        return ReadScript(globals);
-    }
-
     public int GetEntityId(int index) => (uint)index < (uint)entities.Count ? index : ThornEntity.InvalidIndex;
 
     public ThornEntity? GetEntityData(int entityId) => FindEntity(entityId)?.Data;
 
     public ThornEntity? GetEntityDataByIndex(int index) => (uint)index < (uint)entities.Count ? entities[index].Data : null;
 
-    public bool GetEntityPosition(int entityId, out Vector position)
-    {
-        position = default;
-        if (FindEntity(entityId) is not ScriptEntity entity)
-        {
-            return false;
-        }
-        position = entity.InitialPosition;
-        if (entity.Scene != null)
-        {
-            position = entity.Scene.Transform * position;
-        }
-        return true;
-    }
-
-    public bool GetEntityOrientation(int entityId, out Matrix3 orientation)
-    {
-        orientation = default;
-        if (FindEntity(entityId) is not ScriptEntity entity)
-        {
-            return false;
-        }
-        orientation = entity.InitialOrientation;
-        if (entity.Scene != null)
-        {
-            orientation = entity.Scene.Transform.Orientation * orientation;
-        }
-        return true;
-    }
-
-    public bool SetEntityData(int entityId, ThornEntity entity)
+    public void SetEntityData(int entityId, ThornEntity entity)
     {
         if (FindEntity(entityId) is not ScriptEntity scriptEntity)
         {
-            return false;
+            return;
         }
         scriptEntity.SetData(entity);
-        return true;
     }
 
-    public bool Bind(int entityId, object component) => FindEntity(entityId)?.Bind(component) ?? false;
+    public void Bind(int entityId, object component)
+    {
+        FindEntity(entityId)?.Bind(component);
+    }
 
-    public bool Release(int entityId)
+    public void Release(int entityId)
     {
         if (FindEntity(entityId) is not ScriptEntity entity)
         {
-            return false;
+            return;
         }
         entity.Release();
-        return true;
-    }
-
-    public int GetEntityUserStringCount(int entityId) => FindEntity(entityId)?.UserStrings.Count ?? 0;
-
-    public string? GetEntityUserStringName(int entityId, int index)
-    {
-        if (FindEntity(entityId) is ScriptEntity entity && (uint)index < (uint)entity.UserStrings.Count)
-        {
-            foreach (string name in entity.UserStrings.Keys)
-            {
-                if (index-- == 0)
-                {
-                    return name;
-                }
-            }
-        }
-        return null;
     }
 
     public bool GetEntityUserString(int entityId, string? name, out string? text)
@@ -196,17 +139,16 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
         return name != null && FindEntity(entityId) is ScriptEntity entity && entity.UserStrings.TryGetValue(name, out text);
     }
 
-    public bool SetEntityUserString(int entityId, string? name, string? text)
+    public void SetEntityUserString(int entityId, string? name, string? text)
     {
         if (FindEntity(entityId) is not ScriptEntity entity || name == null || text == null)
         {
-            return false;
+            return;
         }
         entity.UserStrings[name] = text;
-        return true;
     }
 
-    public bool AddEntity(ThornEntity entity, out int entityId)
+    public void AddEntity(ThornEntity entity, out int entityId)
     {
         entityId = ThornEntity.InvalidIndex;
 
@@ -250,7 +192,7 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
                 updatedEntities.Add(scriptEntity);
                 break;
             default:
-                return false;
+                return;
         }
 
         scriptEntity.Scene = scene;
@@ -261,7 +203,6 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
         {
             State = ThornState.Ready;
         }
-        return true;
     }
 
     public ThornEvent? GetEventData(int eventId)
@@ -278,25 +219,23 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
 
     public ThornEvent? GetEventDataByIndex(int index) => (uint)index < (uint)events.Count ? events[index].Data : null;
 
-    public bool AddEvent(ThornEvent data, out int eventId)
+    public void AddEvent(ThornEvent data)
     {
-        eventId = ThornEvent.InvalidIndex;
-
         if (data.EntityIndex1 < 0 || FindEntity(data.EntityIndex1) == null)
         {
-            return false;
+            return;
         }
         if (data.EntityIndex2 >= 0)
         {
             if (FindEntity(data.EntityIndex2) == null)
             {
-                return false;
+                return;
             }
         }
         else if (data.EventType is ThornEventType.SetCamera or ThornEventType.StartPathAnimation or ThornEventType.AttachEntity or
             ThornEventType.ConnectHardpoints or ThornEventType.StartIK)
         {
-            return false;
+            return;
         }
 
         ScriptEvent? scriptEvent = ScriptEvent.Create(data.EventType, data);
@@ -310,9 +249,7 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
                 where++;
             }
             events.Insert(where, scriptEvent);
-            eventId = scriptEvent.Id;
         }
-        return true;
     }
 
     public void Start(uint startTime = 0)
@@ -328,10 +265,6 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
             case ThornState.Looping:
                 ResetPending();
                 break;
-            case ThornState.Paused:
-                State = ThornState.Playing;
-                Update((int)startTime);
-                return;
         }
 
         if (Looping)
@@ -358,18 +291,6 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
         State = ThornState.Stopped;
     }
 
-    public bool Pause()
-    {
-        if (State is >= ThornState.Playing and <= ThornState.Looping)
-        {
-            State = ThornState.Paused;
-            return true;
-        }
-        return false;
-    }
-
-    public void Resume(uint resumeTime) => Start(resumeTime);
-
     public void Update(int deltaTime)
     {
         int time = unchecked((int)(CurrentTime + (uint)deltaTime));
@@ -387,7 +308,7 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
 
         updateTime = (uint)time;
 
-        if ((uint)time >= CurrentTime && State is >= ThornState.Paused and <= ThornState.Looping)
+        if ((uint)time >= CurrentTime && State is >= ThornState.Playing and <= ThornState.Looping)
         {
             StartEvents(CurrentTime, (uint)time);
 
@@ -488,7 +409,7 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
 
     private bool ReadScript(ThnTable globals)
     {
-        if (!ThornReader.Read(globals, this, UserEventStrings, out uint duration))
+        if (!ThornReader.Read(globals, this, out uint duration))
         {
             return false;
         }
@@ -518,7 +439,7 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
         if (monitors == 1 && cameras == 1 && !events.Exists(scriptEvent => scriptEvent.Type == ThornEventType.SetCamera))
         {
             ThornEvent data = new() { EntityIndex1 = monitor, EntityIndex2 = camera };
-            AddEvent(ScriptEvent.Create(ThornEventType.SetCamera, data)!.Data, out _);
+            AddEvent(ScriptEvent.Create(ThornEventType.SetCamera, data)!.Data);
         }
         return true;
     }
@@ -626,9 +547,9 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
         SortEvents(group.Events, (a, b) => a.Type < b.Type);
         foreach (ScriptEvent scriptEvent in group.Events)
         {
-            if (scriptEvent.Entity2 != ThornEntity.InvalidIndex && groups.TryGetValue(scriptEvent.Entity2, out EventGroup? other))
+            if (scriptEvent.Entity2 != ThornEntity.InvalidIndex && groups.TryGetValue(scriptEvent.Entity2, out EventGroup? targetGroup))
             {
-                AddGroup(groups, other, list);
+                AddGroup(groups, targetGroup, list);
             }
             list.Add(scriptEvent);
         }

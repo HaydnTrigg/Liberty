@@ -65,8 +65,8 @@ public abstract partial class IVP_3D_Solver
 		}
 		else
 		{
-			ref IVP_U_Matrix A = ref mc_A.calc_matrix_at_now(t_now, 0);
-			ref IVP_U_Matrix B = ref mc_B.calc_matrix_at_now(t_now, 0);
+			ref IVP_U_Matrix A = ref mc_A.calc_matrix_at_now();
+			ref IVP_U_Matrix B = ref mc_B.calc_matrix_at_now();
 			v0 = get_value(ref A, ref B);
 		}
 
@@ -134,8 +134,8 @@ public abstract partial class IVP_3D_Solver
 
 		IVP_DOUBLE tnow_val;
 		{
-			ref IVP_U_Matrix A = ref mc_A.calc_matrix_at_now(t_now, 0);
-			ref IVP_U_Matrix B = ref mc_B.calc_matrix_at_now(t_now, 0);
+			ref IVP_U_Matrix A = ref mc_A.calc_matrix_at_now();
+			ref IVP_U_Matrix B = ref mc_B.calc_matrix_at_now();
 			if (Unsafe.IsNullRef(ref opt_val_at_t_now))
 			{
 				tnow_val = get_value(ref A, ref B);

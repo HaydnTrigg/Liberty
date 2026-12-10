@@ -4,10 +4,9 @@ using static Liberty.Client.HUD_Targetable_Objects_cpp;
 
 public partial class HUD_Targetable_Objects
 {
-    public HUD_Targetable_Objects(INI_Reader ini)
+    public HUD_Targetable_Objects()
     {
         targetableObjects = this;
-        HUDItem_state.name = "Targetable_Objects";
         setup(null, 0);
         name = "Targetable_Objects";
         type = "Targetable_Objects";
@@ -35,22 +34,20 @@ public partial class HUD_Targetable_Objects
         alarmSaid = false;
 
         rangeText = create_text("ReticleRangeText", "HudSmall", new Vector(0.003f, 0.0f, 0.0f), null, LABEL_WIDTH, 0.03f,
-            1.0f, (int)IDS_RANGE_TEXT, 1, 0, false);
+            (int)IDS_RANGE_TEXT, 1, 0, false);
         rangeText!.handle_message(WIN_HIDE, 1, 0);
         rangeText.handle_message(WIN_SET_COLOR, MsgArg.Of(colorWhite), 1);
 
         Vector alertSize = new Vector(0.018f, 0.018f, 0.0f);
         Vector noStart = new Vector(0.0f, 0.0f, 0.0f);
         missileAlarm = create_static("MissileAlert", "Interface\\hud\\HUD_missilealert.3db", new Vector(0.126f, 0.213f, -0.6f),
-            null, alertSize, false, false, false, true, false, false, true, 0, 0, false, noStart);
+            null, alertSize, false, false, false, true, false, false, 0);
         trailingIndicator = create_static("TrailAlert", "Interface\\hud\\HUD_trailalert.3db",
-            new Vector(-0.126f, 0.213f, -0.6f), null, alertSize, false, false, false, true, false, false, true, 0, 0, false,
-            noStart);
+            new Vector(-0.126f, 0.213f, -0.6f), null, alertSize, false, false, false, true, false, false, 0);
         radiationAlarm = create_static("RadiationAlert", "Interface\\hud\\HUD_radiationalert.3db",
-            new Vector(0.126f, 0.177f, -0.6f), null, alertSize, false, false, false, true, false, false, true, 0, 0, false,
-            noStart);
+            new Vector(0.126f, 0.177f, -0.6f), null, alertSize, false, false, false, true, false, false, 0);
         lagIndicator = create_static("LagAlert", "Interface\\multiplayer\\MULTI_lag.3db", new Vector(-0.126f, 0.177f, -0.6f),
-            null, alertSize, false, false, false, true, false, false, true, 0, 0, false, noStart);
+            null, alertSize, false, false, false, true, false, false, 0);
         (WinControl? window, uint toolTip)[] alerts =
         {
             (missileAlarm, IDS_MISSILE_ALERT),
@@ -102,7 +99,6 @@ public partial class HUD_Targetable_Objects
         nonSelectedWaypointModel.load("interface\\hud\\hud_nonselectedwaypoint.3db", null, true);
         waypointReticleModel.get_bounding_box(box);
         waypointReticleWidth = box[0] - box[1];
-        waypointReticleHeight = box[2] - box[3];
         reticleModel.get_bounding_box(box);
         reticleBox[0] = box[1];
         reticleBox[1] = box[3];
@@ -239,7 +235,7 @@ public partial class HUD_Targetable_Objects
         lagIndicator!.hide();
     }
 
-    public virtual void render(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
+    public virtual void render(float dt)
     {
         if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_HUD) == 0 || !Mouse_IsEnabled() || Space_GetPlayer() == null)
         {
@@ -2055,11 +2051,11 @@ public partial class HUD_Targetable_Objects
                             (Archetype.Munition?)@object.CBase_state.cobj!.get_archetype();
                         if (munition != null && munition.hpType == HP_TORPEDO)
                         {
-                            Messaging_Say(update_missile_alarm_incomingTorpedo, false);
+                            Messaging_Say(update_missile_alarm_incomingTorpedo);
                         }
                         else
                         {
-                            Messaging_Say(update_missile_alarm_incomingMissile, false);
+                            Messaging_Say(update_missile_alarm_incomingMissile);
                         }
                     }
                 }
@@ -2679,12 +2675,12 @@ internal static partial class HUD_Targetable_Objects_cpp
                     glVertex3f(x, y, 0.0f);
                 }
             }
-            void quad(global::System.ReadOnlySpan<float> bar, float share)
+            void quad(global::System.ReadOnlySpan<float> rect, float share)
             {
-                vertex(bar[0], bar[1]);
-                vertex(bar[0] + share * bar[2], bar[1]);
-                vertex(bar[0] + share * bar[2], bar[3]);
-                vertex(bar[0], bar[3]);
+                vertex(rect[0], rect[1]);
+                vertex(rect[0] + share * rect[2], rect[1]);
+                vertex(rect[0] + share * rect[2], rect[3]);
+                vertex(rect[0], rect[3]);
             }
 
             glBegin(GL_QUADS);
@@ -2784,6 +2780,4 @@ internal static partial class HUD_Targetable_Objects_cpp
             marks.emplace_back(new LeadMark(@object, lead, screen));
         }
     }
-
-    internal static HUDFACTORY<HUD_Targetable_Objects> factory;
 }

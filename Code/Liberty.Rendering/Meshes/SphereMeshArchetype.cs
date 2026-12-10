@@ -49,5 +49,8 @@ public sealed class SphereMeshArchetype : IMatHookUp
         return !missing;
     }
 
-    GraphicsResult IMatHookUp.HookUp() => HookUp() ? GraphicsResult.Ok : GraphicsResult.Failed;
+    void IMatHookUp.HookUp()
+    {
+        HookUp();
+    }
 }

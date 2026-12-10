@@ -112,7 +112,7 @@ public partial class MissionBaseObject
 
 public partial class MissionGreetNag
 {
-    public override bool handle_event(int @event, object? data)
+    public override void handle_event(int @event, object? data)
     {
         ShipEventMessage launch = (ShipEventMessage)data!;
         SystemInfo? info = GetSystemInfo(system);
@@ -134,7 +134,6 @@ public partial class MissionGreetNag
                 }
             }
         }
-        return true;
     }
 }
 
@@ -202,18 +201,18 @@ public partial class MissionDistNag
         return true;
     }
 
-    public override bool handle_event(int @event, object? data)
+    public override void handle_event(int @event, object? data)
     {
         SystemInfo? info = GetSystemInfo(system);
         if (info == null)
         {
-            return true;
+            return;
         }
 
         MPlayer? player = FindPlayer(client);
         if (player == null || IsNullID(player.get_ship_id()))
         {
-            return true;
+            return;
         }
 
         switch (@event)
@@ -238,11 +237,11 @@ public partial class MissionDistNag
         case (int)CONTROLLER_MSG_COMM_COMPLETE:
         {
             CommCompleteMessage comm = (CommCompleteMessage)data!;
-            if ((@object == comm.arg1 || IsNullID(comm.arg1)) && line == comm.arg3 && comm.result == 0)
+            if ((@object == comm.sender || IsNullID(comm.sender)) && line == comm.line && comm.result == 0)
             {
                 if (!count_nag())
                 {
-                    return false;
+                    return;
                 }
             }
             break;
@@ -364,7 +363,6 @@ public partial class MissionDistNag
             break;
         }
         }
-        return true;
     }
 }
 
@@ -373,8 +371,6 @@ public partial class Act_NagClamp
     public Act_NagClamp(MissionBase? mission) : base(mission)
     {
         clamp = false;
-        unknown0D = true;
-        unknown0E = true;
     }
 
     public override void read(INI_Reader ini)
@@ -382,14 +378,13 @@ public partial class Act_NagClamp
         clamp = ini.get_value_bool(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         for (StdMap<uint, NpcShip?>.Iterator it = mission!.npc_ships.begin(); it != mission.npc_ships.end(); ++it)
         {
             it.Value.second!.set_quiet(clamp);
         }
         mission.nags.quiet = clamp;
-        return true;
     }
 }
 
@@ -439,11 +434,11 @@ public partial class Act_NagDistLeaving
         ReadNagCombat(ini, index + 2, ref in_combat, ref out_of_combat);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission!.owner_client) == null)
         {
-            return true;
+            return;
         }
 
         SpaceNpc? npc = FindNagNpc(mission, @object);
@@ -475,7 +470,6 @@ public partial class Act_NagDistLeaving
         }
 
         mission.nags.add(nag.id, nag_object);
-        return true;
     }
 }
 
@@ -542,11 +536,11 @@ public partial class Act_NagDistTowards
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission!.owner_client) == null)
         {
-            return true;
+            return;
         }
 
         SpaceNpc? npc = FindNagNpc(mission, @object);
@@ -574,7 +568,6 @@ public partial class Act_NagDistTowards
         nag_object.distance = distance;
         nag_object.failure = failure;
         mission.nags.add(nag.id, nag_object);
-        return true;
     }
 }
 
@@ -590,11 +583,11 @@ public partial class Act_NagGreet
         @object = ini.get_value_string(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission!.owner_client) == null)
         {
-            return true;
+            return;
         }
 
         SpaceNpc? npc = FindNagNpc(mission, @object);
@@ -607,7 +600,6 @@ public partial class Act_NagGreet
         {
             greet.Delete();
         }
-        return true;
     }
 }
 
@@ -622,7 +614,7 @@ public partial class Act_NagOff
         nag.id = CreateID(ini.get_value_string(0));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         StdMap<uint, MissionBaseObject?>.Iterator it = mission!.nags.objects.find(nag.id);
         if (it != mission.nags.objects.end())
@@ -630,7 +622,6 @@ public partial class Act_NagOff
             it.Value.second?.Delete();
             mission.nags.objects.erase(it);
         }
-        return true;
     }
 }
 

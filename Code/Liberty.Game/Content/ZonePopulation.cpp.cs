@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.ZonePopulation_cpp;
 
 public partial class ZonePopulation
 {
@@ -8,18 +7,15 @@ public partial class ZonePopulation
     {
         density = 0;
         repop_time = 10.0f;
-        active = false;
         populated = false;
         tradelane_attack = 0.0f;
-        unknown1C = 3.0f;
-        unknown30 = -1.0f;
         population_additive = true;
         max_battle_size = 0;
         relief_time = 15.0f;
         system = null;
     }
 
-    public bool read(INI_Reader ini, SystemInfo? system, SystemZone? zone)
+    public void read(INI_Reader ini, SystemInfo? system, SystemZone? zone)
     {
         this.system = system;
 
@@ -89,11 +85,10 @@ public partial class ZonePopulation
         }
         else
         {
-            return false;
+            return;
         }
 
         populated = true;
-        return true;
     }
 
     public int spawn(SpawnLocation spawn, float time, float scale, uint density)
@@ -111,10 +106,6 @@ public partial class ZonePopulation
             else
             {
                 it = encounters.erase(it);
-                if (encounters.size() == 0)
-                {
-                    active = false;
-                }
             }
         }
 
@@ -143,11 +134,9 @@ public partial class ZonePopulation
 
     public bool check_spawn(in Transform position, float scale, uint density)
     {
-        g_spawn_chance = -0.01f;
-
         uint most = density == unchecked((uint)-1) ? this.density : density;
-        int count = CountShipsInView(system, position, Pub.SinglePlayer() ? g_density_range : g_density_range_mp,
-            g_density_range2, default);
+        int count = CountShipsInView(system, position, Pub.SinglePlayer() ? DENSITY_RANGE : DENSITY_RANGE_MP,
+            DENSITY_VIEW_RANGE, default);
         if ((uint)count >= most)
         {
             return false;
@@ -158,7 +147,6 @@ public partial class ZonePopulation
         chance = chance > 0.0f ? chance : 0.0f;
         chance = chance < 1.0f ? chance : 1.0f;
 
-        g_spawn_chance = chance;
         return RandomChance(chance);
     }
 
@@ -177,10 +165,6 @@ public partial class ZonePopulation
             else
             {
                 it = encounters.erase(it);
-                if (encounters.size() == 0)
-                {
-                    active = false;
-                }
             }
         }
 
@@ -219,22 +203,14 @@ public partial class ZonePopulation
         return density;
     }
 
-    public bool update_encounters()
+    public void update_encounters()
     {
         for (StdVector<StdPair<Encounter, float>>.Iterator it = encounters.begin(); it != encounters.end(); ++it)
         {
             if (!it.Value.first.update(0.0f))
             {
-                active = false;
-                return false;
+                return;
             }
         }
-
-        active = true;
-        return true;
     }
-}
-
-internal static partial class ZonePopulation_cpp
-{
 }

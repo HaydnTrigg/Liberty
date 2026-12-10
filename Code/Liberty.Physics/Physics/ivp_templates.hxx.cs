@@ -5,13 +5,6 @@ namespace Liberty.Physics;
 
 public partial class IVP_Template_Object
 {
-	internal string name;
-
-	public string get_name() { return name; }
-}
-
-public partial class IVP_Template_Cluster : IVP_Template_Object
-{
 }
 
 public unsafe partial class IVP_Template_Real_Object : IVP_Template_Object
@@ -19,8 +12,6 @@ public unsafe partial class IVP_Template_Real_Object : IVP_Template_Object
 	internal IVP_Array8<byte> nocoll_group_ident;
 
 	public IVP_BOOL physical_unmoveable;
-	public IVP_BOOL enable_piling_optimization;
-	public IVP_BOOL pinned;
 	public IVP_Material material;
 
 	public ReadOnlySpan<byte> get_nocoll_group_ident() { return MemoryMarshal.CreateReadOnlySpan(ref nocoll_group_ident[0], IVP_NO_COLL_GROUP_STRING_LEN); }

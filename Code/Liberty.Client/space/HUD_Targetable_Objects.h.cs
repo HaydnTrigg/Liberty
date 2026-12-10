@@ -107,7 +107,6 @@ public partial class HUD_Targetable_Objects : WinControl, HUDItem, Event.Handler
     public Object3D selectedWaypointModel = new();
     public Object3D nonSelectedWaypointModel = new();
     public float waypointReticleWidth;
-    public float waypointReticleHeight;
     public float[] reticleBox = new float[4];
     public float[] reticleHullBar = new float[4];
     public float[] reticleShieldBar = new float[4];

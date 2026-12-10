@@ -8,11 +8,6 @@ public partial class CArchGroupManager
         owner = null;
     }
 
-    public int Size()
-    {
-        return groups.size();
-    }
-
     protected const int MAX_GROUP_DEPTH = 0x7FFF;
     public CEqObj? owner;
     public StdMap<ushort, CArchGroup?> groups = new();

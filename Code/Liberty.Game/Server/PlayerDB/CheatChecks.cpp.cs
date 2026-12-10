@@ -12,7 +12,7 @@ public partial class PlayerData
         }
     }
 
-    public bool check_position(in Vector position, double arg1)
+    public bool check_position(in Vector position)
     {
         if (SinglePlayer())
         {

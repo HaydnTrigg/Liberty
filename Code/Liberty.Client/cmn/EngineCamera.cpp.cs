@@ -106,7 +106,7 @@ public partial class EngineCamera
         zfar = _zfar;
     }
 
-    public void set_pane(global::Liberty.Engine.Cameras.ViewPane _pane, bool arg1)
+    public void set_pane(global::Liberty.Engine.Cameras.ViewPane _pane)
     {
         set_viewport(_pane);
     }

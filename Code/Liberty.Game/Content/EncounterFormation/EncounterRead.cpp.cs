@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.EncounterRead_cpp;
 
 public partial class Encounter
 {
@@ -13,9 +12,8 @@ public partial class Encounter
         difficulty = -1;
     }
 
-    public Encounter(INI_Reader ini, in ID_String nickname, uint system)
+    public Encounter(INI_Reader ini, uint system)
     {
-        this.nickname = nickname;
         this.system = system;
         zone = 0;
         period = 0.0f;
@@ -47,7 +45,7 @@ public partial class Encounter
         }
     }
 
-    public bool read(INI_Reader ini)
+    public void read(INI_Reader ini)
     {
         while (ini.read_header())
         {
@@ -61,8 +59,6 @@ public partial class Encounter
             }
         }
 
-        bool ok = !formations.empty() && !formations[0].ships.empty();
-
         if (permutations.empty())
         {
             StdVector<EncounterFormationRef> all = new();
@@ -75,8 +71,6 @@ public partial class Encounter
             }
             permutations.push_back(new StdPair<StdVector<EncounterFormationRef>, float>(all, 1.0f));
         }
-
-        return ok;
     }
 
     public void read_creation(INI_Reader ini)
@@ -154,7 +148,6 @@ public partial class EncounterFormation
         feeling_type = 0;
         reroll = 2;
         feeling = 7;
-        unknown0C = -1;
         target = -1;
         faction = unchecked((uint)-1);
         behavior = 0;
@@ -220,7 +213,7 @@ public partial class EncounterFormation
         }
     }
 
-    public bool read(INI_Reader ini)
+    public void read(INI_Reader ini)
     {
         while (ini.read_value())
         {
@@ -329,8 +322,6 @@ public partial class EncounterFormation
                 read_feeling(ini);
             }
         }
-
-        return !ships.empty();
     }
 
     public void read_arrival(INI_Reader ini)
@@ -388,8 +379,4 @@ public partial class EncounterFormation
             }
         }
     }
-}
-
-internal static partial class EncounterRead_cpp
-{
 }

@@ -6,7 +6,6 @@ public partial class EncounterGroup
 {
     public EncounterGroup(EncounterDesc? desc) : base(g_message_router)
     {
-        objectives_changed = false;
         mission = desc!.mission;
         description = new EncounterDescRef(desc);
         position = new Vector(0.0f, 0.0f, 0.0f);
@@ -56,34 +55,31 @@ public partial class EncounterGroup
         return get_state() != ENCOUNTER_SUCCESS && get_state() != ENCOUNTER_FAILED && get_state() != ENCOUNTER_DONE;
     }
 
-    public virtual bool on_start(SMEventData? @event, int state)
+    public virtual void on_start(SMEventData? @event, int state)
     {
         if (state == ENCOUNTER_START && IsEnterEvent(@event))
         {
             set_state(ENCOUNTER_WAIT);
-            return true;
+            return;
         }
-        return false;
     }
 
-    public virtual bool on_wait(SMEventData? @event, int state)
+    public virtual void on_wait(SMEventData? @event, int state)
     {
         if (state == ENCOUNTER_WAIT && GetStateMessage(@event, get_state(), MSG_ENCOUNTER_START) != null)
         {
             set_state(ENCOUNTER_READY);
-            return true;
+            return;
         }
-        return false;
     }
 
-    public virtual bool on_ready(SMEventData? @event, int state)
+    public virtual void on_ready(SMEventData? @event, int state)
     {
         if (state == ENCOUNTER_READY && IsEnterEvent(@event))
         {
             set_state(ENCOUNTER_BEGIN);
-            return true;
+            return;
         }
-        return false;
     }
 
     public virtual uint get_system()
@@ -100,16 +96,6 @@ public partial class EncounterGroup
             }
         }
         return description.desc!.system!.get_id();
-    }
-
-    public virtual EncounterObject? find_solar(string name)
-    {
-        return solars!.solars.find(name);
-    }
-
-    public virtual EncounterObject? find_ship(string name)
-    {
-        return ships!.ships.find(name);
     }
 
     public StdVector<MPlayer?> get_players()
@@ -189,9 +175,9 @@ public partial class EncounterGroup
                 return true;
 
             case COMM_ALL_PLAYERS:
-                foreach (MPlayer? other in get_players())
+                foreach (MPlayer? other_player in get_players())
                 {
-                    rule.clients.push_back(other!.get_client());
+                    rule.clients.push_back(other_player!.get_client());
                 }
                 return true;
 
@@ -199,11 +185,11 @@ public partial class EncounterGroup
             case COMM_PLAYERS_OUT_OF_SYSTEM:
             {
                 bool in_system = rule.audience == COMM_PLAYERS_IN_SYSTEM;
-                foreach (MPlayer? other in get_players())
+                foreach (MPlayer? other_player in get_players())
                 {
-                    if (other!.has_ship() && (other.get_system()!.get_id() == get_system()) == in_system)
+                    if (other_player!.has_ship() && (other_player.get_system()!.get_id() == get_system()) == in_system)
                     {
-                        rule.clients.push_back(other.get_client());
+                        rule.clients.push_back(other_player.get_client());
                     }
                 }
                 return true;
@@ -214,14 +200,14 @@ public partial class EncounterGroup
             {
                 bool in_range = rule.audience == COMM_PLAYERS_IN_RANGE;
                 Vector center = player != null ? player.get_ship()!.get_position() : position;
-                foreach (MPlayer? other in get_players())
+                foreach (MPlayer? other_player in get_players())
                 {
-                    if (other!.has_ship())
+                    if (other_player!.has_ship())
                     {
-                        float distance = (other.get_ship()!.get_position() - center).MagnitudeSquared();
+                        float distance = (other_player.get_ship()!.get_position() - center).MagnitudeSquared();
                         if (in_range ? distance <= BATTLE_COMM_RANGE_SQUARED : distance > BATTLE_COMM_RANGE_SQUARED)
                         {
-                            rule.clients.push_back(other.get_client());
+                            rule.clients.push_back(other_player.get_client());
                         }
                     }
                 }
@@ -239,7 +225,6 @@ public partial class EncounterGroup
         task!.update_text();
         objectives.push_back(objective);
         tasks.push_back(task);
-        objectives_changed = true;
         update_objectives();
     }
 
@@ -253,16 +238,15 @@ public partial class EncounterGroup
         StdList<MissionObjective?>.Iterator at = FindTask(tasks, where - objectives.begin());
         objectives.insert(where, objective);
         tasks.insert(at, task);
-        objectives_changed = true;
         update_objectives();
     }
 
-    public bool restart_objective(int type)
+    public void restart_objective(int type)
     {
         StdVector<EncounterObjective?>.Iterator it = find_objective(type);
         if (it == objectives.end())
         {
-            return false;
+            return;
         }
 
         StdList<MissionObjective?>.Iterator at = FindTask(tasks, it - objectives.begin());
@@ -270,23 +254,20 @@ public partial class EncounterGroup
         it = objectives.erase(it);
         tasks.delete_range(at, Std.next(at));
         insert_objective(type, objective, it);
-        return true;
     }
 
-    public bool remove_objective(int type)
+    public void remove_objective(int type)
     {
         StdVector<EncounterObjective?>.Iterator it = find_objective(type);
         if (it == objectives.end())
         {
-            return false;
+            return;
         }
 
         StdList<MissionObjective?>.Iterator at = FindTask(tasks, it - objectives.begin());
         objectives.erase(it);
         tasks.delete_range(at, Std.next(at));
-        objectives_changed = true;
         update_objectives();
-        return true;
     }
 
     public StdVector<EncounterObjective?>.Iterator find_objective(int type)
@@ -327,7 +308,6 @@ public partial class EncounterGroup
                 update_player(player.get_client());
             }
         }
-        objectives_changed = false;
     }
 
     public virtual void send_temporary_objectives()
@@ -412,7 +392,7 @@ public partial class EncounterGroup
                 }
                 if (count == 1 && it != list.end())
                 {
-                    it.Value!.objective.unknown00 |= 0x50;
+                    it.Value!.objective.state |= 0x50;
                 }
             }
         }
@@ -428,7 +408,7 @@ public partial class EncounterGroup
         }
     }
 
-    public virtual bool update_path(MissionPlayer? player, ref bool changed)
+    public virtual void update_path(MissionPlayer? player, ref bool changed)
     {
         ObjectiveList list = player!.objectives;
 
@@ -439,7 +419,7 @@ public partial class EncounterGroup
             {
                 DropPathObjectives(list, ref changed);
             }
-            return changed;
+            return;
         }
 
         EncounterObjective? objective = objectives.front();
@@ -447,11 +427,11 @@ public partial class EncounterGroup
         MPlayer? owner = player.record;
         if (owner!.get_position().Equal(new Vector(0.0f, 0.0f, 0.0f), 1.0f))
         {
-            return changed;
+            return;
         }
 
         StdList<GuideWaypoint> waypoints = new(() => new GuideWaypoint());
-        PlanWaypoints(system, owner.get_position(), target, waypoints, 25, 0.1f, true);
+        PlanWaypoints(system, owner.get_position(), target, waypoints, 0.1f);
 
         int first_ids = 0;
         switch (description.desc!.kind)
@@ -485,7 +465,6 @@ public partial class EncounterGroup
 
         changed = mission!.set_route_objectives(system, waypoints, list, first_ids, 1, 1, nearest, (owner.has_ship() ? 0x50 : 0) | 0x0A, 9,
             10, after);
-        return changed;
     }
 
     public virtual void on_player(MPlayer? player)
@@ -638,12 +617,12 @@ public partial class EncounterGroup
         }
     }
 
-    public virtual bool spawn_loot(EncounterObjectPart? part)
+    public virtual void spawn_loot(EncounterObjectPart? part)
     {
         SystemInfo? system = description.desc!.system;
         if (system == null)
         {
-            return false;
+            return;
         }
 
         part!.loot.system = system.get_id();
@@ -690,10 +669,9 @@ public partial class EncounterGroup
             }
             loot!.add(record);
         }
-        return true;
     }
 
-    public virtual bool spawn_ships(EncounterShipGroup? group, bool main)
+    public virtual void spawn_ships(EncounterShipGroup? group, bool main)
     {
         group!.spawned = true;
 
@@ -757,7 +735,6 @@ public partial class EncounterGroup
             info.orientation = group.transform.Orientation;
             info.controller = mission!.id;
             info.labels.CopyFrom(spawn.Value.labels);
-            info.dock_index = group.dock_index;
             info.cargo.CopyFrom(spawn.Value.cargo);
             info.priority = (Pub.AI.DirectivePriority)spawn.Value.ol_priority;
             info.hit_points = spawn.Value.hit_points;
@@ -798,7 +775,7 @@ public partial class EncounterGroup
             FormUpShips(created, FindFormation(group.formation.id), new Transform(place));
         }
 
-        uint queue = group.queue;
+        uint queue = 0;
         if (group.launch_solar.Length != 0)
         {
             queue = solars!.solars.find(group.launch_solar)!.get_object();
@@ -813,7 +790,7 @@ public partial class EncounterGroup
             {
                 created_info.Delete();
             }
-            return false;
+            return;
         }
 
         StdList<NpcShip?>.Iterator npc2 = spawned.begin();
@@ -881,7 +858,6 @@ public partial class EncounterGroup
         {
             created_info.Delete();
         }
-        return true;
     }
 
     public virtual void spawn_solars(StdList<EncounterSolarGroup>? groups)
@@ -892,17 +868,16 @@ public partial class EncounterGroup
         }
     }
 
-    public virtual bool spawn_solar(EncounterSolarGroup? group)
+    public virtual void spawn_solar(EncounterSolarGroup? group)
     {
         if (description.desc!.system == null)
         {
-            return false;
+            return;
         }
 
         Pub.SpaceObj.SolarInfo info = new();
         SystemInfo? system = GetSystemInfo(group!.system);
         info.nickname = group.name;
-        info.unknown00 = mission!.id;
         info.archID = group.archetype;
         info.hitPts = group.hit_points;
         info.system = system != null ? system.get_id() : 0;
@@ -911,15 +886,10 @@ public partial class EncounterGroup
         info.loadout = group.loadout;
         info.@base = group.@base;
         info.voiceID = group.voice;
-        if (group.costume_id != 0)
-        {
-            Pub.GF.GetCostumeByID((int)group.costume_id, ref info.costume);
-        }
-        info.unknown80 = false;
+        info.visit = false;
 
         FmtStr name = new();
         name.begin_mad_lib((uint)(group.solar!.string_id + 329680));
-        name.end_mad_lib();
         Pub.Reputation.Alloc(ref info.vibe, name, new FmtStr());
 
         EncounterSolar solar = new();
@@ -935,7 +905,7 @@ public partial class EncounterGroup
 
         if (Pub.SpaceObj.CreateSolar(ref solar.@object, info) != 0)
         {
-            return false;
+            return;
         }
 
         Pub.AI.SetPersonalityParams @params = new();
@@ -951,7 +921,7 @@ public partial class EncounterGroup
 
         if ((group.flags & OBJECT_INVINCIBLE) != 0)
         {
-            Pub.SpaceObj.SetInvincible(solar.@object, true, group.invincible.from_players, group.invincible.health);
+            Pub.SpaceObj.SetInvincible(solar.@object, true, false, 0.0f);
         }
 
         if (solar.attitude != ENCOUNTER_NO_ATTITUDE)
@@ -964,7 +934,6 @@ public partial class EncounterGroup
 
         solars!.add(solar);
         system!.add_solar(solar.@object);
-        return true;
     }
 }
 

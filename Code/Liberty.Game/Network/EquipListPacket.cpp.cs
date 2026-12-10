@@ -1,19 +1,8 @@
-using static Liberty.Game.Network.EquipListPacket_cpp;
 
 namespace Liberty.Game.Network;
 
 public partial class PacketEquipList
 {
-    protected virtual void Destruct()
-    {
-        foreach (PacketEquipItem? item in items)
-        {
-            item!.Delete();
-        }
-    }
-
-    public void Delete() => Destruct();
-
     public void Copy(PacketEquipList other)
     {
         foreach (PacketEquipItem? source in other.items)
@@ -25,7 +14,7 @@ public partial class PacketEquipList
             item.count = source.count;
             item.id = source.id;
             item.equipped = source.equipped;
-            item.unknown0F = source.unknown0F;
+            item.temporary = source.temporary;
             if (item.hardpointLength > 0 && source.hardpoint != null)
             {
                 item.hardpoint = new byte[item.hardpointLength + 1];
@@ -61,16 +50,6 @@ public partial class CDAPEquipListPacket
             return stream.error;
         }
         return EndRead(ref read);
-    }
-
-    public void SetEquipment(PacketEquipList list)
-    {
-        equipment.Copy(list);
-    }
-
-    public void GetEquipment(PacketEquipList list)
-    {
-        list.Copy(equipment);
     }
 
     protected bool SerializeList()
@@ -119,7 +98,7 @@ public partial class CDAPacket
             Write<uint>(item.archID) &&
             Write<ushort>(item.id) &&
             Write<bool>(item.equipped) &&
-            Write<bool>(item.unknown0F) &&
+            Write<bool>(item.temporary) &&
             Write<ushort>(item.hardpointLength) &&
             WriteBytes(item.hardpoint, item.hardpointLength);
     }
@@ -131,12 +110,8 @@ public partial class CDAPacket
             Read<uint>(ref item.archID) &&
             Read<ushort>(ref item.id) &&
             Read<bool>(ref item.equipped) &&
-            Read<bool>(ref item.unknown0F) &&
+            Read<bool>(ref item.temporary) &&
             Read<ushort>(ref item.hardpointLength) &&
             ReadArray(ref item.hardpoint, item.hardpointLength);
     }
-}
-
-internal static partial class EquipListPacket_cpp
-{
 }

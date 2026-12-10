@@ -251,18 +251,6 @@ public struct Matrix3
         }
     }
 
-    public void ZRotateRight(float angle)
-    {
-        float cosine = (float)Math.Cos(angle);
-        float sine = (float)Math.Sin(angle);
-        for (int row = 0; row < 3; row++)
-        {
-            float column0 = this[row, 0];
-            this[row, 0] = this[row, 1] * sine + column0 * cosine;
-            this[row, 1] = this[row, 1] * cosine - column0 * sine;
-        }
-    }
-
     public void Scale(float s)
     {
         M00 *= s;

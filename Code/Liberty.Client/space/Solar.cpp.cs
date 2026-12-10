@@ -8,7 +8,6 @@ public partial class Solar
     {
         star = null;
         ringActive = true;
-        burnColor = new Vector(1.0f, 1.0f, 1.0f);
         jumpGateEffect = null;
     }
 
@@ -19,7 +18,7 @@ public partial class Solar
         if (CBase_state.cobj != null)
         {
             CEqObj.cast(CBase_state.cobj)!.disconnect(clientObjDB);
-            CEqObj.cast(CBase_state.cobj)!.disconnect((INotify)this);
+            CEqObj.cast(CBase_state.cobj)!.disconnect();
         }
 
         base.Destruct();
@@ -28,7 +27,6 @@ public partial class Solar
     public override bool find_cobject(uint id)
     {
         CBase_state.cobj = CObject.Find(id, CObject.Class.CSOLAR_OBJECT);
-        ((CBase)this).advise(true);
         GetCSolar(this)?.connect((INotify)this);
         return CBase_state.cobj != null;
     }
@@ -200,24 +198,24 @@ public partial class Solar
         return result;
     }
 
-    public void activate_object(bool activate, uint param)
+    public void activate_object(bool activate, uint shipId)
     {
         CSolar? solar = CSolar.cast(CBase_state.cobj);
         if ((solar!.type & OBJ_TRADELANE_RING) != 0)
         {
-            Tradelane_ActivateRing(this, param, (byte)(activate ? 1 : 0));
+            Tradelane_ActivateRing(this, shipId, (byte)(activate ? 1 : 0));
         }
         if (!global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            solar.activate(activate, param);
+            solar.activate(activate, shipId);
         }
     }
 
-    public override void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+    public override void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other)
     {
         if ((GetCSolar(this)!.type & UNHIT_TYPES) == 0)
         {
-            base.hit_by_object(info, sub_obj, other, other_sub_obj);
+            base.hit_by_object(info, sub_obj, other);
         }
     }
 
@@ -248,15 +246,6 @@ public partial class Solar
             }
             else if (ini.is_value("burn_color"))
             {
-                float z = (float)ini.value_num(2);
-                float y = (float)ini.value_num(1);
-                float x = (float)ini.value_num(0);
-                Vector color = new Vector(x, y, z);
-                burnColor = color * (1.0f / 255.0f);
-            }
-            else if (ini.is_value("dock_script"))
-            {
-                dockScript = ini.get_value_string() ?? "";
             }
             else if (ini.is_value("voice"))
             {
@@ -318,7 +307,7 @@ public static partial class Globals
         }
     }
 
-    public static bool Solar_Create(INI_Reader ini)
+    public static void Solar_Create(INI_Reader ini)
     {
         INI_Reader.State state = new();
         ini.get_state(state);
@@ -329,22 +318,21 @@ public static partial class Globals
         parms.objectDB = clientObjDB;
         if (arch == null)
         {
-            return false;
+            return;
         }
 
         arch.load();
         Solar solar = new Solar();
         solar.make_cobject(arch);
         CSolar.cast(solar)!.init(parms);
-        arch.cliObj!.load(true);
-        ShapeDB_LoadEquipment(parms.equipment, true);
+        arch.cliObj!.load();
+        ShapeDB_LoadEquipment(parms.equipment);
         ShapeDB_HookUpInstanceMaterials(solar.get_index());
 
         ini.set_state(state);
         solar.load(ini);
         ObjDB_Add(solar, false);
         arch.Release();
-        return true;
     }
 }
 

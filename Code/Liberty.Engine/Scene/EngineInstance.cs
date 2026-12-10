@@ -18,8 +18,6 @@ public sealed class EngineInstance
 
     public int Id { get; }
 
-    internal bool HasLocalHandler { get; set; }
-
     public IInstanceHandler? Handler { get; internal set; }
 
     public EngineArchetype Archetype { get; }
@@ -37,8 +35,6 @@ public sealed class EngineInstance
     public EngineInstance? FirstChild { get; private set; }
 
     public EngineInstance? LastChild { get; private set; }
-
-    public int ChildCount { get; private set; }
 
     public nint UserData { get; set; }
 
@@ -61,7 +57,6 @@ public sealed class EngineInstance
             LastChild.Next = child;
         }
         LastChild = child;
-        ChildCount++;
 
         child.Parent = this;
 
@@ -70,7 +65,7 @@ public sealed class EngineInstance
         return true;
     }
 
-    internal bool RemoveChild(EngineInstance child)
+    internal void RemoveChild(EngineInstance child)
     {
         if (child.Previous == null)
         {
@@ -88,13 +83,10 @@ public sealed class EngineInstance
         {
             child.Next.Previous = child.Previous;
         }
-        ChildCount--;
 
         child.Parent = null;
         child.Next = null;
         child.Previous = null;
-
-        return true;
     }
 
     internal void SetBoundingSphere(float radius, in Vector center, bool dontRecurse)
@@ -114,7 +106,7 @@ public sealed class EngineInstance
 
     internal void GetCenteredRadius(out float radius, out Vector center) => Handler!.GetCenteredRadius(Id, out radius, out center);
 
-    internal bool SetDirtyBoundingSphere(bool dirtySelfAlso)
+    internal void SetDirtyBoundingSphere(bool dirtySelfAlso)
     {
         EngineInstance? instance = dirtySelfAlso ? this : Parent;
 
@@ -123,22 +115,21 @@ public sealed class EngineInstance
             instance.boundingSphereRadius = DirtyRadius;
             instance = instance.Parent;
         }
-        return true;
     }
 
-    internal bool GetBoundingSphere(bool recursive, out float radius, out Vector center)
+    internal void GetBoundingSphere(bool recursive, out float radius, out Vector center)
     {
         if (!recursive)
         {
             GetCenteredRadius(out radius, out center);
-            return true;
+            return;
         }
 
         if (boundingSphereRadius > 0.0f)
         {
             radius = boundingSphereRadius;
             center = boundingSphereCenter;
-            return true;
+            return;
         }
 
         Transform rootTransform = Handler!.GetTransform(Id);
@@ -199,10 +190,9 @@ public sealed class EngineInstance
 
         radius = boundingSphereRadius = compoundRadius;
         center = boundingSphereCenter = compoundCenter;
-        return true;
     }
 
-    internal bool UpdateJoint()
+    internal void UpdateJoint()
     {
         if (Parent != null)
         {
@@ -222,7 +212,6 @@ public sealed class EngineInstance
                 }
             }
         }
-        return false;
     }
 
     private static void JointsChangedBelow(EngineInstance instance)

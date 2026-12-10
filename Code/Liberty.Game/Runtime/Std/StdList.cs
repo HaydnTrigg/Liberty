@@ -68,20 +68,6 @@ public class StdList<T> : IEnumerable<T>
         return new Iterator(node);
     }
 
-    public Iterator insert(Iterator position, int number, T value)
-    {
-        Iterator first = position;
-        for (int index = 0; index < number; index++)
-        {
-            Iterator inserted = insert(position, value);
-            if (index == 0)
-            {
-                first = inserted;
-            }
-        }
-        return first;
-    }
-
     public Iterator erase(Iterator position)
     {
         Node node = Own(position);
@@ -166,8 +152,6 @@ public class StdList<T> : IEnumerable<T>
         return removed;
     }
 
-    public void sort() => sort(StdLess.Predicate(StdLess<T>.Default));
-
     public void sort(Func<T, T, bool> less)
     {
         if (count < 2)
@@ -228,14 +212,6 @@ public class StdList<T> : IEnumerable<T>
         }
         modifications++;
         other.modifications++;
-    }
-
-    public void swap(StdList<T> other)
-    {
-        StdList<T> temporary = new(factory);
-        temporary.splice(temporary.end(), this);
-        splice(end(), other);
-        other.splice(other.end(), temporary);
     }
 
     public StdList<T> Clone()

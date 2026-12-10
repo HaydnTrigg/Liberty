@@ -1,12 +1,7 @@
 global using static Liberty.Game.Server.CommResult;
-global using static Liberty.Game.Server.EFLConnection;
 global using static Liberty.Game.Server.InvincibilityReason;
 
 namespace Liberty.Game.Server;
-
-public enum EFLConnection
-{
-}
 
 public enum InvincibilityReason
 {
@@ -58,55 +53,18 @@ public partial class SStartupInfo : IClone<SStartupInfo>
     }
 }
 
-public partial class ServerStats : IClone<ServerStats>
+public partial class ServerStats
 {
     public uint players;
-    public uint logins;
-    public uint logouts;
-    public uint failedLogins;
-    public uint deaths;
-    public uint unknown14;
-    public uint unknown18;
-    public uint abortedMissions;
-    public uint unknown20;
-    public uint unknown24;
-    public uint unknown28;
-
-    public ServerStats Clone()
-    {
-        ServerStats copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(ServerStats other)
     {
         players = other.players;
-        logins = other.logins;
-        logouts = other.logouts;
-        failedLogins = other.failedLogins;
-        deaths = other.deaths;
-        unknown14 = other.unknown14;
-        unknown18 = other.unknown18;
-        abortedMissions = other.abortedMissions;
-        unknown20 = other.unknown20;
-        unknown24 = other.unknown24;
-        unknown28 = other.unknown28;
     }
 
     public void Zero()
     {
         players = 0;
-        logins = 0;
-        logouts = 0;
-        failedLogins = 0;
-        deaths = 0;
-        unknown14 = 0;
-        unknown18 = 0;
-        abortedMissions = 0;
-        unknown20 = 0;
-        unknown24 = 0;
-        unknown28 = 0;
     }
 }
 
@@ -134,27 +92,21 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void Shutdown();
 
-    public abstract int Update();
+    public abstract void Update();
 
     public abstract void ElapseTime(float seconds);
 
-    public abstract void SetActiveConnection(EFLConnection connection);
-
-    public abstract bool SwapConnections(EFLConnection a, EFLConnection b);
-
     public abstract void Connect(string? address, ref string password);
 
-    public abstract void DisConnect(uint client, EFLConnection connection);
+    public abstract void DisConnect(uint client);
 
     public abstract void OnConnect(uint client);
 
     public abstract void Login(SLoginInfo info, uint client);
 
-    public abstract void CharacterInfoReq(uint client, bool arg1);
+    public abstract void CharacterInfoReq(uint client, bool noCharacters);
 
     public abstract void CharacterSelect(in CHARACTER_ID id, uint client);
-
-    public abstract void NewCharacterInfoReq(uint client);
 
     public abstract void CreateNewCharacter(in SCreateCharacterInfo info, uint client);
 
@@ -169,8 +121,6 @@ public abstract partial class IServer : IClone<IServer>
     public abstract void ReqCollisionGroups(StdList<CollisionGroupDesc> groups, uint client);
 
     public abstract void ReqEquipment(EquipDescList equipment, uint client);
-
-    public abstract void ReqCargo(EquipDescList cargo, uint client);
 
     public abstract void ReqAddItem(uint good_id, string? hardpoint, int count, float status, bool mounted, uint client);
 
@@ -190,19 +140,13 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void LocationExit(uint location_id, uint client);
 
-    public abstract void BaseInfoRequest(uint arg0, uint arg1, bool arg2);
+    public abstract void BaseInfoRequest(uint base_id, uint client, bool enter);
 
-    public abstract void LocationInfoRequest(uint arg0, uint arg1, bool arg2);
+    public abstract void LocationInfoRequest(uint location_id, uint client, bool enter);
 
-    public abstract void GFObjSelect(uint arg0, uint arg1);
+    public abstract void GFObjSelect(uint @object, uint client);
 
-    public abstract void GFGoodVaporized(in SGFGoodVaporizedInfo info, uint client);
-
-    public abstract void MissionResponse(uint arg0, uint arg1, bool arg2, uint client);
-
-    public abstract void GFGoodBuy(in SGFGoodBuyInfo info, uint client);
-
-    public abstract void GFGoodSell(in SGFGoodSellInfo info, uint client);
+    public abstract void MissionResponse(uint id, uint type, bool accepted, uint client);
 
     public abstract void SystemSwitchOutComplete(uint ship, uint client);
 
@@ -212,15 +156,15 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void JumpInComplete(uint system_id, uint ship);
 
-    public abstract void Hail(uint arg0, uint arg1, uint arg2);
+    public abstract void Hail(uint ship, uint target, uint system);
 
     public abstract void SPObjUpdate(SSPObjUpdateInfo info, uint client);
 
     public abstract void SPMunitionCollision(SSPMunitionCollisionInfo info, uint client);
 
-    public abstract void SPBadLandsObjCollision(in SSPBadLandsObjCollisionInfo info, uint client);
+    public abstract void SPBadLandsObjCollision(in SSPBadLandsObjCollisionInfo info);
 
-    public abstract void SPObjCollision(in SSPObjCollisionInfo info, uint client);
+    public abstract void SPObjCollision(in SSPObjCollisionInfo info);
 
     public abstract void SPRequestUseItem(in SSPUseItem info, uint client);
 
@@ -228,27 +172,25 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void SaveGame(in CHARACTER_ID id, string? description, uint client);
 
-    public abstract void MissionSaveB(uint client, uint arg1);
+    public abstract void MissionSaveB(uint client, uint slot);
 
-    public abstract void RequestEvent(int type, uint ship, uint target, uint arg3, uint arg4, uint client);
+    public abstract void RequestEvent(int type, uint ship, uint target, uint param, uint noTimeout);
 
-    public abstract void RequestCancel(int type, uint ship, uint arg2, uint arg3, uint client);
+    public abstract void RequestCancel(int type, uint ship, uint target, uint param);
 
-    public abstract void MineAsteroid(uint system_id, in Vector pos, uint crate_id, uint loot_id, uint count, uint client);
+    public abstract void MineAsteroid(uint system_id, in Vector pos, uint crate_id, uint loot_id, uint count);
 
-    public abstract void CommComplete(uint arg0, uint arg1, uint arg2, CommResult result);
+    public abstract void CommComplete(uint sender, uint receiver, uint line, CommResult result);
 
     public abstract void RequestCreateShip(uint client);
 
-    public abstract void SPScanCargo(uint arg0, uint arg1, uint client);
+    public abstract void SPScanCargo(uint scanner, uint target);
 
     public abstract void SetManeuver(uint client, in XSetManeuver info);
 
-    public abstract void InterfaceItemUsed(uint arg0, uint arg1);
+    public abstract void AbortMission(uint client);
 
-    public abstract void AbortMission(uint client, uint arg1);
-
-    public abstract void RTCDone(uint arg0, uint arg1);
+    public abstract void RTCDone(uint scene);
 
     public abstract void SetWeaponGroup(uint client, string groups);
 
@@ -290,33 +232,24 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract string? GetServerSig();
 
-    public abstract void DumpPacketStats(string? file_name);
-
-    public abstract void Dock(uint arg0, uint arg1);
+    public abstract void Dock(uint @base, uint client);
 
     public IServer Clone()
     {
         return (IServer)MemberwiseClone();
     }
-
-    public void CopyFrom(IServer other)
-    {
-    }
 }
 
 public partial interface IChatServer
 {
-    void SubmitChat(CHAT_ID from, uint size, object? rdl, CHAT_ID to, int arg4);
+    void SubmitChat(CHAT_ID from, uint size, object? rdl, CHAT_ID to, int system);
 }
 
 public partial class IServerImpl : IServer, IChatServer
 {
     public IServerImpl()
     {
-        factory = null;
     }
-
-    public CDAPacketFactory? factory;
 }
 
 public delegate IServer? GetServerInterfaceProc();

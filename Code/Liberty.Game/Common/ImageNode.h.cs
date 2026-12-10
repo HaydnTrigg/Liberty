@@ -19,10 +19,5 @@ public partial class ImageNode : RDLNode
     {
     }
 
-    public override ImageNode? ToImageNode()
-    {
-        return this;
-    }
-
     private TextRenderContext.Image? image;
 }

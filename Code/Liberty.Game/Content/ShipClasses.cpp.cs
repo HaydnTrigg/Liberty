@@ -19,7 +19,7 @@ public static partial class Globals
         return null;
     }
 
-    public static bool PickShipClass(ref ID_String ship_class, StdVector<uint> archs)
+    public static void PickShipClass(ref ID_String ship_class, StdVector<uint> archs)
     {
         for (StdMap<uint, VectorSet<uint>>.Iterator it = ship_classes.begin();
             it != ship_classes.end(); ++it)
@@ -27,10 +27,9 @@ public static partial class Globals
             if (global::System.MemoryExtensions.SequenceEqual(it.Value.second.data(), archs.data()))
             {
                 ship_class.id = it.Value.first;
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     public static void LoadShipClasses(INI_Reader ini)

@@ -18,7 +18,5 @@ public interface IEngineServices
 
     nint GetChildNext(nint parent, EngineFlags flags, nint previous);
 
-    uint GetFlags(nint instance);
-
     object? GetUserObject(nint instance);
 }

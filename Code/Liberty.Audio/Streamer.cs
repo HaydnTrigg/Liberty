@@ -98,13 +98,13 @@ public static class Streamer
         return true;
     }
 
-    public static bool Stop(int handle) => With(handle, stream => stream.Stop());
+    public static void Stop(int handle) => With(handle, stream => stream.Stop());
 
-    public static bool Restart(int handle) => With(handle, stream => stream.Restart());
+    public static void Restart(int handle) => With(handle, stream => stream.Restart());
 
-    public static bool SetVolume(int handle, int centibels) => With(handle, stream => stream.SetVolume(centibels));
+    public static void SetVolume(int handle, int centibels) => With(handle, stream => stream.SetVolume(centibels));
 
-    public static bool SetPan(int handle, int centibels) => With(handle, stream => stream.SetPan(centibels));
+    public static void SetPan(int handle, int centibels) => With(handle, stream => stream.SetPan(centibels));
 
     public static StreamStatus GetStatus(int handle)
     {
@@ -114,16 +114,15 @@ public static class Streamer
         }
     }
 
-    private static bool With(int handle, Action<AudioStream> action)
+    private static void With(int handle, Action<AudioStream> action)
     {
         lock (Sync)
         {
             if (!Streams.TryGetValue(handle, out AudioStream? stream))
             {
-                return false;
+                return;
             }
             action(stream);
-            return true;
         }
     }
 

@@ -31,7 +31,7 @@ public sealed class LightMapMaterial : MaterialBase
 
     public override string TypeName => "LightMap";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.Unknown08;
+    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 

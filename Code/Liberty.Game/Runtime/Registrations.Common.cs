@@ -5,142 +5,142 @@ public static partial class Registrations
 {
     public static void RunCommon()
     {
-        Common_Ai_BehaviorFactory_112();
-        Common_Ai_BehaviorFactory_113();
-        Common_Ai_BehaviorFactory_114();
-        Common_Ai_BehaviorFactory_115();
-        Common_Ai_BehaviorFactory_116();
-        Common_Ai_BehaviorFactory_117();
-        Common_Ai_BehaviorFactory_118();
-        Common_Ai_BehaviorFactory_119();
-        Common_Ai_BehaviorFactory_120();
-        Common_Ai_BehaviorFactory_121();
-        Common_Ai_BehaviorFactory_122();
-        Common_Ai_BehaviorFactory_123();
-        Common_Ai_BehaviorFactory_124();
-        Common_Ai_BehaviorFactory_125();
-        Common_Ai_BehaviorFactory_126();
-        Common_Ai_BehaviorFactory_127();
-        Common_Ai_BehaviorFactory_128();
-        Common_Ai_BehaviorFactory_129();
-        Common_Ai_BehaviorFactory_130();
-        Common_Ai_BehaviorFactory_131();
-        Common_Ai_BehaviorFactory_132();
-        Common_StateMachine_33();
-        Common_StateMachine_34();
+        RegisterNullFactory();
+        RegisterBuzzFactory();
+        RegisterGotoFactory();
+        RegisterTrailFactory();
+        RegisterFleeFactory();
+        RegisterEvadeFactory();
+        RegisterIdleFactory();
+        RegisterDockFactory();
+        RegisterLaunchFactory();
+        RegisterInstantTradeLaneFactory();
+        RegisterFormationFactory();
+        RegisterLargeShipFactory();
+        RegisterCruiseFactory();
+        RegisterStrafeFactory();
+        RegisterGuideFactory();
+        RegisterFaceFactory();
+        RegisterLootFactory();
+        RegisterFollowFactory();
+        RegisterDrasticEvadeFactory();
+        RegisterFreeFlightFactory();
+        RegisterDelayFactory();
+        MakeSmmChangeState();
+        MakeSmmTimeout();
     }
 
-    private static void Common_Ai_BehaviorFactory_112()
+    private static void RegisterNullFactory()
     {
-        BehaviorFactory_cpp.null_factory = new IBehaviorFactory<NullBehavior>(BEHAVIOR_NULL, "NULL", type => new NullBehavior(type));
+        new IBehaviorFactory<NullBehavior>(BEHAVIOR_NULL, "NULL", type => new NullBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_113()
+    private static void RegisterBuzzFactory()
     {
-        BehaviorFactory_cpp.buzz_factory = new IBehaviorFactory<BuzzBehavior>(BEHAVIOR_BUZZ, "Buzz", type => new BuzzBehavior(type));
+        new IBehaviorFactory<BuzzBehavior>(BEHAVIOR_BUZZ, "Buzz", type => new BuzzBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_114()
+    private static void RegisterGotoFactory()
     {
-        BehaviorFactory_cpp.goto_factory = new IBehaviorFactory<GotoBehavior>(BEHAVIOR_GOTO, "Goto", type => new GotoBehavior(type));
+        new IBehaviorFactory<GotoBehavior>(BEHAVIOR_GOTO, "Goto", type => new GotoBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_115()
+    private static void RegisterTrailFactory()
     {
-        BehaviorFactory_cpp.trail_factory = new IBehaviorFactory<TrailBehavior>(BEHAVIOR_TRAIL, "Trail", type => new TrailBehavior(type));
+        new IBehaviorFactory<TrailBehavior>(BEHAVIOR_TRAIL, "Trail", type => new TrailBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_116()
+    private static void RegisterFleeFactory()
     {
-        BehaviorFactory_cpp.flee_factory = new IBehaviorFactory<FleeBehavior>(BEHAVIOR_FLEE, "Flee", type => new FleeBehavior(type));
+        new IBehaviorFactory<FleeBehavior>(BEHAVIOR_FLEE, "Flee", type => new FleeBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_117()
+    private static void RegisterEvadeFactory()
     {
-        BehaviorFactory_cpp.evade_factory = new IBehaviorFactory<EvadeBehavior>(BEHAVIOR_EVADE, "Evade", type => new EvadeBehavior(type));
+        new IBehaviorFactory<EvadeBehavior>(BEHAVIOR_EVADE, "Evade", type => new EvadeBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_118()
+    private static void RegisterIdleFactory()
     {
-        BehaviorFactory_cpp.idle_factory = new IBehaviorFactory<IdleBehavior>(BEHAVIOR_IDLE, "Idle", type => new IdleBehavior(type));
+        new IBehaviorFactory<IdleBehavior>(BEHAVIOR_IDLE, "Idle", type => new IdleBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_119()
+    private static void RegisterDockFactory()
     {
-        BehaviorFactory_cpp.dock_factory = new IBehaviorFactory<DockBehavior>(BEHAVIOR_DOCK, "Dock", type => new DockBehavior(type));
+        new IBehaviorFactory<DockBehavior>(BEHAVIOR_DOCK, "Dock", type => new DockBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_120()
+    private static void RegisterLaunchFactory()
     {
-        BehaviorFactory_cpp.launch_factory = new IBehaviorFactory<LaunchBehavior>(BEHAVIOR_LAUNCH, "Launch", type => new LaunchBehavior(type));
+        new IBehaviorFactory<LaunchBehavior>(BEHAVIOR_LAUNCH, "Launch", type => new LaunchBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_121()
+    private static void RegisterInstantTradeLaneFactory()
     {
-        BehaviorFactory_cpp.instant_trade_lane_factory = new IBehaviorFactory<InstantTradeLaneBehavior>(BEHAVIOR_INSTANT_TRADE_LANE, "InstantTradeLane", type => new InstantTradeLaneBehavior(type));
+        new IBehaviorFactory<InstantTradeLaneBehavior>(BEHAVIOR_INSTANT_TRADE_LANE, "InstantTradeLane", type => new InstantTradeLaneBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_122()
+    private static void RegisterFormationFactory()
     {
-        BehaviorFactory_cpp.formation_factory = new IBehaviorFactory<FormationBehavior>(BEHAVIOR_FORMATION, "Formation", type => new FormationBehavior(type));
+        new IBehaviorFactory<FormationBehavior>(BEHAVIOR_FORMATION, "Formation", type => new FormationBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_123()
+    private static void RegisterLargeShipFactory()
     {
-        BehaviorFactory_cpp.large_ship_factory = new IBehaviorFactory<LargeShipBehavior>(BEHAVIOR_LARGE_SHIP, "Large Ship (move)", type => new LargeShipBehavior(type));
+        new IBehaviorFactory<LargeShipBehavior>(BEHAVIOR_LARGE_SHIP, "Large Ship (move)", type => new LargeShipBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_124()
+    private static void RegisterCruiseFactory()
     {
-        BehaviorFactory_cpp.cruise_factory = new IBehaviorFactory<CruiseBehavior>(BEHAVIOR_CRUISE, "Cruise", type => new CruiseBehavior(type));
+        new IBehaviorFactory<CruiseBehavior>(BEHAVIOR_CRUISE, "Cruise", type => new CruiseBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_125()
+    private static void RegisterStrafeFactory()
     {
-        BehaviorFactory_cpp.strafe_factory = new IBehaviorFactory<StrafeBehavior>(BEHAVIOR_STRAFE, "Strafe", type => new StrafeBehavior(type));
+        new IBehaviorFactory<StrafeBehavior>(BEHAVIOR_STRAFE, "Strafe", type => new StrafeBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_126()
+    private static void RegisterGuideFactory()
     {
-        BehaviorFactory_cpp.guide_factory = new IBehaviorFactory<Liberty.Game.Common.GuideBehavior>(BEHAVIOR_GUIDE, "Guide", type => new Liberty.Game.Common.GuideBehavior(type));
+        new IBehaviorFactory<Liberty.Game.Common.GuideBehavior>(BEHAVIOR_GUIDE, "Guide", type => new Liberty.Game.Common.GuideBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_127()
+    private static void RegisterFaceFactory()
     {
-        BehaviorFactory_cpp.face_factory = new IBehaviorFactory<FaceBehavior>(BEHAVIOR_FACE, "Face", type => new FaceBehavior(type));
+        new IBehaviorFactory<FaceBehavior>(BEHAVIOR_FACE, "Face", type => new FaceBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_128()
+    private static void RegisterLootFactory()
     {
-        BehaviorFactory_cpp.loot_factory = new IBehaviorFactory<LootBehavior>(BEHAVIOR_LOOT, "Loot", type => new LootBehavior(type));
+        new IBehaviorFactory<LootBehavior>(BEHAVIOR_LOOT, "Loot", type => new LootBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_129()
+    private static void RegisterFollowFactory()
     {
-        BehaviorFactory_cpp.follow_factory = new IBehaviorFactory<FollowBehavior>(BEHAVIOR_FOLLOW, "Follow", type => new FollowBehavior(type));
+        new IBehaviorFactory<FollowBehavior>(BEHAVIOR_FOLLOW, "Follow", type => new FollowBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_130()
+    private static void RegisterDrasticEvadeFactory()
     {
-        BehaviorFactory_cpp.drastic_evade_factory = new IBehaviorFactory<DrasticEvadeBehavior>(BEHAVIOR_DRASTIC_EVADE, "DrasticEvade", type => new DrasticEvadeBehavior(type));
+        new IBehaviorFactory<DrasticEvadeBehavior>(BEHAVIOR_DRASTIC_EVADE, "DrasticEvade", type => new DrasticEvadeBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_131()
+    private static void RegisterFreeFlightFactory()
     {
-        BehaviorFactory_cpp.free_flight_factory = new IBehaviorFactory<FreeFlightBehavior>(BEHAVIOR_FREE_FLIGHT, "FreeFlight", type => new FreeFlightBehavior(type));
+        new IBehaviorFactory<FreeFlightBehavior>(BEHAVIOR_FREE_FLIGHT, "FreeFlight", type => new FreeFlightBehavior());
     }
 
-    private static void Common_Ai_BehaviorFactory_132()
+    private static void RegisterDelayFactory()
     {
-        BehaviorFactory_cpp.delay_factory = new IBehaviorFactory<DelayBehavior>(BEHAVIOR_DELAY, "Delay", type => new DelayBehavior(type));
+        new IBehaviorFactory<DelayBehavior>(BEHAVIOR_DELAY, "Delay", type => new DelayBehavior());
     }
 
-    private static void Common_StateMachine_33()
+    private static void MakeSmmChangeState()
     {
-        Liberty.Game.Common.Globals.SMM_CHANGE_STATE = StateMachineMessage.GenerateUniqueMessageType();
+        StateMachineMessage.GenerateUniqueMessageType();
     }
 
-    private static void Common_StateMachine_34()
+    private static void MakeSmmTimeout()
     {
         Liberty.Game.Common.Globals.SMM_TIMEOUT = StateMachineMessage.GenerateUniqueMessageType();
     }

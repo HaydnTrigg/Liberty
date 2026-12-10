@@ -17,14 +17,11 @@ public static partial class StarEffects
         public float intensityFadeOut;
         public float occlusionFadeIn;
         public float occlusionFadeOut;
-        public float unknown30;
         public float alpha;
         public float glowHidden;
-        public byte[] unknown3C = new byte[36];
         public float frameTime;
         public float visibility;
         public Vector viewPosition;
-        public byte[] unknown74 = new byte[4];
         public float screenDepth;
         public Vector screenPoint;
         public float screenRadius;

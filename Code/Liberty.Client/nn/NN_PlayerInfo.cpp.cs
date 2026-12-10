@@ -45,20 +45,16 @@ public partial class NN_PlayerInfo
         set_model("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
         size.set(@object);
         closeButton = create_button_control("PlayerInfoCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
-            "ui_select_item", null, new Vector(0.405f, 0.239f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f), false, false,
-            false, false, (int)IDS_CLOSE, 0, 0);
-        create_text("PlayerInfoMainTitle", "PageHeader", new Vector(-0.418f, 0.257f, 0.0f), null, 0.839f, 0.03f, 1.65f,
-            (int)IDS_PLAYER_INFO_TITLE, TextBox.ALIGN_CENTER, 0, true);
-        create_text("PlayerInfoTitle", "SubHeader", new Vector(-0.405f, 0.21f, 0.0f), null, 0.35f, 0.03f, 1.65f,
-            (int)IDS_FACTIONS_TITLE, TextBox.ALIGN_CENTER, 0, true);
-        title = create_text("PlayerStatsTitle", "SubHeader", new Vector(0.009f, 0.21f, 0.0f), null, 0.355f, 0.03f, 1.65f,
-            (int)IDS_STATS_TITLE, TextBox.ALIGN_CENTER, 0, true);
+            "ui_select_item", null, new Vector(0.405f, 0.239f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f), false, false, (int)IDS_CLOSE, 0, 0);
+        create_text("PlayerInfoMainTitle", "PageHeader", new Vector(-0.418f, 0.257f, 0.0f), null, 0.839f, 0.03f, (int)IDS_PLAYER_INFO_TITLE, TextBox.ALIGN_CENTER, 0, true);
+        create_text("PlayerInfoTitle", "SubHeader", new Vector(-0.405f, 0.21f, 0.0f), null, 0.35f, 0.03f, (int)IDS_FACTIONS_TITLE, TextBox.ALIGN_CENTER, 0, true);
+        title = create_text("PlayerStatsTitle", "SubHeader", new Vector(0.009f, 0.21f, 0.0f), null, 0.355f, 0.03f, (int)IDS_STATS_TITLE, TextBox.ALIGN_CENTER, 0, true);
         infocard = create_rich_text("FactionInfoCard", 0.384f, 0.34f, new Vector(0.01f, 0.172f, 0.0f), true);
         infocard!.visible = false;
         closeInfocardButton = create_button("NavMapCloseInfocardButton", "ui_select_item", new Vector(0.2f, -0.21f, 0.0f),
-            new Vector(0.133f, 0.026f, 0.0f), false, false, (int)IDS_CLOSE_INFOCARD_TOOLTIP, 0, 0);
+            new Vector(0.133f, 0.026f, 0.0f), false, (int)IDS_CLOSE_INFOCARD_TOOLTIP, 0, 0);
         closeInfocardText = create_text("NavMapCloseInfocardText", "ButtonText", new Vector(0.07f, -0.19f, 0.0f), null,
-            0.262f, 0.03f, 1.9f, (int)IDS_CLOSE_INFOCARD, TextBox.ALIGN_CENTER, 0, true);
+            0.262f, 0.03f, (int)IDS_CLOSE_INFOCARD, TextBox.ALIGN_CENTER, 0, true);
         closeInfocardButton!.hide();
         closeInfocardText!.hide();
 
@@ -69,21 +65,20 @@ public partial class NN_PlayerInfo
             float row = -0.01f - i * 0.068f;
             name = CFormat.Sprintf("PlayerInfoFactionFrame%d", i);
             frames[i] = create_button(name, "ui_item_select", new Vector(-0.231f, 0.149f + row, 0.0f),
-                new Vector(0.173f, 0.034f, 0.0f), false, false, 0, 0, 0);
+                new Vector(0.173f, 0.034f, 0.0f), false, 0, 0, 0);
             name = CFormat.Sprintf("PlayerInfoFactionName%d", i);
-            names[i] = create_text(name, "ItemName", new Vector(-0.22500001f, 0.16f + row, 0.0f), null, 0.358f, 0.04f, 1.5f,
-                0, TextBox.ALIGN_CENTER, 0, false);
+            names[i] = create_text(name, "ItemName", new Vector(-0.22500001f, 0.16f + row, 0.0f), null, 0.358f, 0.04f, 0, TextBox.ALIGN_CENTER, 0, false);
 
             float barY = 0.134f + row;
             name = CFormat.Sprintf("PlayerInfoUnfriendlyBar%d", i);
             unfriendlyBars[i] = create_static(name, "Interface\\NeuroNet\\Inventory\\PSTAT_grandienthate.3db",
                 new Vector(-0.292f, barY, 0.0f), null, new Vector(0.061f, 0.014f, 0.0f), false, false, true, false, false, false,
-                true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+                0);
             unfriendlyBars[i]!.handle_message(STATIC_SET_COLORS, MsgArg.Of(barColor), MsgArg.Of(barColor));
             name = CFormat.Sprintf("PlayerInfofriendlyBar%d", i);
             friendlyBars[i] = create_static(name, "Interface\\NeuroNet\\Inventory\\PSTAT_grandientlove.3db",
                 new Vector(-0.17040001f, barY, 0.0f), null, new Vector(0.061f, 0.014f, 0.0f), false, false, true, false, false,
-                false, true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+                false, 0);
             friendlyBars[i]!.handle_message(STATIC_SET_COLORS, MsgArg.Of(barColor), MsgArg.Of(barColor));
         }
 
@@ -101,11 +96,10 @@ public partial class NN_PlayerInfo
 
             float top = 0.19f - y - 0.03f;
             name = CFormat.Sprintf("PlayerInfoHeading%d", line);
-            TextControl? heading = create_text(name, "ItemName", new Vector(0.19f, top, 0.0f), null, 0.358f, 0.04f, 1.5f,
-                (int)STAT_HEADINGS[j], TextBox.ALIGN_NEAR, 0, false);
+            TextControl? heading = create_text(name, "ItemName", new Vector(0.19f, top, 0.0f), null, 0.358f, 0.04f, (int)STAT_HEADINGS[j], TextBox.ALIGN_NEAR, 0, false);
             headings[line] = heading;
             name = CFormat.Sprintf("PlayerInfoStat%d", line);
-            values[line] = create_text(name, "ItemName", new Vector(0.38f, top, 0.0f), null, 0.188f, 0.04f, 1.5f, 0,
+            values[line] = create_text(name, "ItemName", new Vector(0.38f, top, 0.0f), null, 0.188f, 0.04f, 0,
                 TextBox.ALIGN_NEAR, 0, false);
             if (!global::Liberty.Game.Common.Globals.SinglePlayer() && (line == STAT_1 || line == STAT_2))
             {
@@ -127,7 +121,7 @@ public partial class NN_PlayerInfo
         return base.setup(parent, param);
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == WIN_COMMAND_HIDE)
         {
@@ -135,28 +129,28 @@ public partial class NN_PlayerInfo
             Win3D_Destroy(this);
             return true;
         }
-        return base.handle_command(command, arg1, arg2);
+        return base.handle_command(command, wParam, lParam);
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case SCROLL_CHANGED:
-                if (arg1 == MsgArg.Of(scrollBar))
+                if (wParam == MsgArg.Of(scrollBar))
                 {
-                    first = arg2.AsInt();
+                    first = lParam.AsInt();
                     return 1;
                 }
                 break;
 
             case WIN_CLICKED:
-                if (arg1 == MsgArg.Of(closeButton))
+                if (wParam == MsgArg.Of(closeButton))
                 {
                     NeuroNet_CloseWindow();
                     return 1;
                 }
-                if (arg1 == MsgArg.Of(closeInfocardButton))
+                if (wParam == MsgArg.Of(closeInfocardButton))
                 {
                     infocard!.visible = false;
                     closeInfocardButton!.hide();
@@ -174,7 +168,7 @@ public partial class NN_PlayerInfo
                 }
                 for (int i = 0; i < FACTION_ROWS; i++)
                 {
-                    if (arg1 == MsgArg.Of(frames[i]))
+                    if (wParam == MsgArg.Of(frames[i]))
                     {
                         show_infocard(first + i);
                         return 1;
@@ -471,8 +465,6 @@ internal static partial class NN_PlayerInfo_cpp
         ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
         ClientDALib.Renderer!.RenderInstance(interfaceCamera, bar.@object.get_instance(), 1.0f, 0, null, null);
     }
-
-    internal static WINFACTORY<NN_PlayerInfo> factory;
 
     internal static void SetNumber(TextControl? control, int value)
     {

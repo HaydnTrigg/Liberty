@@ -4,7 +4,7 @@ using static Liberty.Client.ServerConnect_cpp;
 
 public static partial class ServerConnect
 {
-    public static IServer? Connect(string? dll)
+    public static void Connect(string? dll)
     {
         serverDll = Modules.Load(dll);
         if (serverDll != null)
@@ -17,8 +17,6 @@ public static partial class ServerConnect
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Connect - failed to LoadLibrary(%s)\n",
                 "Lancer/network/ServerConnect.cpp", 37, dll);
         }
-
-        return server;
     }
 
     public static IServer? GetServer()
@@ -31,7 +29,7 @@ public static partial class ServerConnect
         return chatServer;
     }
 
-    public static void Disconnect(IServer? arg0)
+    public static void Disconnect()
     {
         if (serverDll != null)
         {

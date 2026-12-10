@@ -56,7 +56,6 @@ internal static partial class SpacePick_cpp
             result.@object = root;
             result.instance = instance;
             result.distance = (hit.position - camera.Position).Magnitude();
-            result.position = hit.position;
             break;
         }
         return result;

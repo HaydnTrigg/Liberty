@@ -6,7 +6,6 @@ public partial class ServerFuse : Fuse
 
     public ServerFuse(in ID_String name, float lifetime = -1.0f) : base(name, lifetime)
     {
-        owner = null;
         destroyRoot = false;
     }
 
@@ -21,7 +20,6 @@ public partial class ServerFuse : Fuse
 
     protected ServerFuse(ServerFuse other) : base(other)
     {
-        owner = other.owner;
         destroyRoot = other.destroyRoot;
     }
 
@@ -30,6 +28,5 @@ public partial class ServerFuse : Fuse
         return destroyRoot;
     }
 
-    public EqObj? owner;
     public bool destroyRoot;
 }

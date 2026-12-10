@@ -14,7 +14,7 @@ public partial class CliTractor
             operatingEffect = EffectArch_Find(cliarch()!.operatingEffect.id);
             if (operatingEffect != null)
             {
-                operatingEffect.AddRef(true);
+                operatingEffect.AddRef();
             }
         }
         if (!cliarch()!.tractorCompleteSnd.IsEmpty())
@@ -116,7 +116,7 @@ public partial class CliTractor
         }
     }
 
-    public bool start_beam()
+    public void start_beam()
     {
         TractorEffect effect = new TractorEffect();
         bool started = effect.init(this);
@@ -130,7 +130,6 @@ public partial class CliTractor
             temporary1.Delete();
         }
         effect.release();
-        return started;
     }
 }
 
@@ -144,14 +143,14 @@ internal static partial class CliTractor_cpp
         switch (code)
         {
             case TractorFailureCode.TRACTOR_OUT_OF_RANGE:
-                Messaging_Say(TARGET_OUT_OF_RANGE, false);
+                Messaging_Say(TARGET_OUT_OF_RANGE);
                 break;
 
             case TractorFailureCode.TRACTOR_NO_CARGO_ROOM:
             case TractorFailureCode.TRACTOR_NO_BATTERY_ROOM:
             case TractorFailureCode.TRACTOR_NO_REPAIR_KIT_ROOM:
             case TractorFailureCode.TRACTOR_NO_AMMO_ROOM:
-                Messaging_Say(NNV_TRACTOR_FAILURE, false);
+                Messaging_Say(NNV_TRACTOR_FAILURE);
                 break;
 
             default:

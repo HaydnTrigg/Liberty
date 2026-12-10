@@ -6,12 +6,9 @@ public partial class NN_MissionVendor
 {
     public NN_MissionVendor()
     {
-        callback = null;
-        user = null;
         closing = false;
         materials = -1;
         firstRow = 0;
-        unknown374 = 0;
         selected = 0;
         missions = null;
         missionCount = 0;
@@ -49,12 +46,12 @@ public partial class NN_MissionVendor
         position = new Vector(0.0f, -0.1f, -1.498f);
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         background = create_static("MissionVendorBackground", "Interface\\NeuroNet\\NewsVendor\\NEWS_background.cmp",
-            position, null, zero, false, false, false, true, true, false, true, 0, 0, false, zero);
+            position, null, zero, false, false, false, true, true, false, 0);
         closeButton = create_button_control("MissionVendorCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
             "ui_select_item", null, position + new Vector(0.584f, 0.455f, 0.0f), null, new Vector(0.025f, 0.025f, 0.0f),
-            false, false, false, false, (int)IDS_CLOSE_TIP, 0, 0);
-        title = create_text("MissionVendorTitle", "PageHeader", position + new Vector(-0.6f, 0.486f, 0.0f), null, 1.2f,
-            0.03f, 2.0f, (int)IDS_TITLE, 1, 0, true);
+            false, false, (int)IDS_CLOSE_TIP, 0, 0);
+        create_text("MissionVendorTitle", "PageHeader", position + new Vector(-0.6f, 0.486f, 0.0f), null, 1.2f,
+            0.03f, (int)IDS_TITLE, 1, 0, true);
 
         uint @base = locationController.get_current_room()!.@base;
         MirrorDatabase<MissionVendorProperties>? list = locationController.get_missions(@base);
@@ -86,28 +83,24 @@ public partial class NN_MissionVendor
                 }
             }
             create_text("MissionVendorNoMissions", "SubHeader", new Vector(-0.54f, -0.01f, position.Z), null, 1.055f,
-                0.03f, 2.0f, (int)ids, 1, 0, true);
-            ((Event.Handler)this).add_cancel(0);
+                0.03f, (int)ids, 1, 0, true);
+            ((Event.Handler)this).add_cancel();
             return base.setup(parent, param);
         }
 
         create_static("MissionVendorHeadlinesFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineframe.3db",
-            position + new Vector(-0.215f, 0.217f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-            false, zero);
+            position + new Vector(-0.215f, 0.217f, 0.0f), null, zero, false, false, false, true, true, false, 0);
         create_static("MissionVendorStoryFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_textframe.3db",
-            position + new Vector(-0.006f, -0.149f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-            false, zero);
+            position + new Vector(-0.006f, -0.149f, 0.0f), null, zero, false, false, false, true, true, false, 0);
         create_static("MissionVendorVideoFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_videowindow.3db",
-            position + new Vector(0.364f, 0.288f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-            false, zero);
+            position + new Vector(0.364f, 0.288f, 0.0f), null, zero, false, false, false, true, true, false, 0);
         materials = LoadMaterialLibrary("Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db");
         create_static("MissionVendorVideoScreen", "Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db",
-            position + new Vector(0.364f, 0.288f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-            false, zero);
+            position + new Vector(0.364f, 0.288f, 0.0f), null, zero, false, false, false, true, true, false, 0);
         create_text("MissionVendorAcceptText", "ButtonText", position + new Vector(0.237f, 0.105f, 0.0f), null, 0.277f,
-            0.03f, 2.0f, (int)IDS_ACCEPT, 1, 0, true);
+            0.03f, (int)IDS_ACCEPT, 1, 0, true);
         acceptButton = create_button("MissionVendorAcceptButton", "ui_execute_transaction",
-            position + new Vector(0.37f, 0.078f, 0.0f), new Vector(0.133f, 0.026f, 0.0f), false, false, (int)IDS_ACCEPT_TIP, 0, 0);
+            position + new Vector(0.37f, 0.078f, 0.0f), new Vector(0.133f, 0.026f, 0.0f), false, (int)IDS_ACCEPT_TIP, 0, 0);
 
         Vector top = position + new Vector(-0.39f, 0.36f, 0.0f);
         for (int i = 0; i < ROW_COUNT; i++)
@@ -115,52 +108,51 @@ public partial class NN_MissionVendor
             Vector row = top - new Vector(0.0f, i * 0.0615f, 0.0f);
             name = CFormat.Sprintf("MissionVendorSummaryIcon%d", i);
             rowIcons[i] = create_static(name, "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
-                row + new Vector(-0.125f, 0.0f, 0.0f), null, zero, false, false, false, true, false, false, true, 0, 0,
-                false, zero);
+                row + new Vector(-0.125f, 0.0f, 0.0f), null, zero, false, false, false, true, false, false, 0);
             name = CFormat.Sprintf("MissionVendorIconFrame%d", i);
             rowIconFrames[i] = create_button(name, "ui_select_item", row + new Vector(-0.125f, 0.0f, 0.0f),
-                new Vector(0.03f, 0.03f, 0.0f), false, false, (int)IDS_ROW_TIP, 0, 0);
+                new Vector(0.03f, 0.03f, 0.0f), false, (int)IDS_ROW_TIP, 0, 0);
             name = CFormat.Sprintf("MissionVendorSummaryBox%d", i);
             rowBoxes[i] = create_button(name, null, row + new Vector(0.185f, 0.0f, 0.0f), new Vector(0.245f, 0.031f, 0.0f),
-                false, false, (int)IDS_ROW_TIP, 0, 0);
+                false, (int)IDS_ROW_TIP, 0, 0);
             name = CFormat.Sprintf("MissionVendorSummaryDest%d", i);
             rowDests[i] = create_text(name, "NewsMission", row + new Vector(0.19500001f, 0.017f, 0.0f), null, 0.49f, 0.03f,
-                1.5f, 0, 0, 0, false);
+                0, 0, 0, false);
             name = CFormat.Sprintf("MissionVendorSummaryTitle%d", i);
             rowTitles[i] = create_text(name, "NewsMission", row + new Vector(0.19500001f, -0.009f, 0.0f), null, 0.49f, 0.03f,
-                1.5f, 0, 0, 0, false);
+                0, 0, 0, false);
             name = CFormat.Sprintf("MissionVendorSummaryReward%d", i);
             rowRewards[i] = create_text(name, "NewsMission", row + new Vector(0.293f, 0.004f, 0.0f), null, 0.27f, 0.03f,
-                1.5f, 0, 2, 0, false);
+                0, 2, 0, false);
         }
 
         scroll = create_scroll("MissionVendorSummaryScroll", position + new Vector(0.09f, 0.39699998f, 0.0f), 0.019f, 0.317f, 0,
             5, 5, false);
 
         reject = create_text("MissionVendorMissionReject", "Normal", position + new Vector(-0.493f, 0.0085f, 0.0f), null,
-            0.7f, 0.03f, 1.8f, (int)IDS_NO_MISSION_CHOSEN, 0, 0, true);
+            0.7f, 0.03f, (int)IDS_NO_MISSION_CHOSEN, 0, 0, true);
         missionDest = create_text("MissionVendorMissionDest", "NewsMission", position + new Vector(-0.494f, 0.022f, 0.0f),
-            null, 0.7f, 0.03f, 1.5f, 0, 0, 0, true);
+            null, 0.7f, 0.03f, 0, 0, 0, true);
         missionTitle = create_text("MissionVendorMissionTitle", "NewsMission", position + new Vector(-0.494f, -0.006f, 0.0f),
-            null, 0.7f, 0.03f, 1.5f, 0, 0, 0, true);
+            null, 0.7f, 0.03f, 0, 0, 0, true);
         missionReward = create_text("MissionVendorMissionReward", "NewsMission", position + new Vector(0.348f, 0.009f, 0.0f),
-            null, 0.2f, 0.03f, 1.5f, 0, 2, 0, true);
+            null, 0.2f, 0.03f, 0, 2, 0, true);
         missionText = create_rich_text("MissionVendorMissionFullText", 1.08f, 0.27f,
             position + new Vector(-0.556f, -0.051f, 0.0f), true);
         icon = create_static("MissionVendorIcon", "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
             new Vector(-0.535f, -0.111f, position.Z), null, new Vector(0.03f, 0.03f, 0.0f), false, false, false, true, false,
-            false, true, 0, 0, false, zero);
+            false, 0);
         zOrder = ORDER_CONTROLS;
 
         icons.assign(MISSION_ICONS);
 
         build_list();
         select_mission();
-        ((Event.Handler)this).add_cancel(0);
+        ((Event.Handler)this).add_cancel();
         return base.setup(parent, param);
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
@@ -169,9 +161,9 @@ public partial class NN_MissionVendor
                 return 0;
 
             case SCROLL_CHANGED:
-                if (arg1 == MsgArg.Of(scroll) && arg2.AsInt() != firstRow)
+                if (wParam == MsgArg.Of(scroll) && lParam.AsInt() != firstRow)
                 {
-                    firstRow = arg2.AsInt();
+                    firstRow = lParam.AsInt();
                     refresh();
                 }
                 return 0;
@@ -188,14 +180,14 @@ public partial class NN_MissionVendor
                     {
                         hoverRow = -1;
                     }
-                    if (arg1 == MsgArg.Of(rowIconFrames[i])
-                        || arg1 == MsgArg.Of(rowBoxes[i]))
+                    if (wParam == MsgArg.Of(rowIconFrames[i])
+                        || wParam == MsgArg.Of(rowBoxes[i]))
                     {
-                        if (arg1 != MsgArg.Of(rowIconFrames[i]))
+                        if (wParam != MsgArg.Of(rowIconFrames[i]))
                         {
                             rowIconFrames[i]!.handle_message(message, 0, 0);
                         }
-                        if (arg1 != MsgArg.Of(rowBoxes[i]))
+                        if (wParam != MsgArg.Of(rowBoxes[i]))
                         {
                             rowBoxes[i]!.handle_message(message, 0, 0);
                         }
@@ -205,23 +197,15 @@ public partial class NN_MissionVendor
                 return 0;
 
             case WIN_CLICKED:
-                if (arg1 == MsgArg.Of(closeButton))
+                if (wParam == MsgArg.Of(closeButton))
                 {
-                    if (callback != null)
-                    {
-                        callback(user, 0);
-                    }
                     close();
                     return 0;
                 }
-                if (arg1 == MsgArg.Of(acceptButton))
+                if (wParam == MsgArg.Of(acceptButton))
                 {
                     if (selected >= 0)
                     {
-                        if (callback != null)
-                        {
-                            callback(user, 1);
-                        }
                         MissionVendorProperties mission = missions![selected];
                         Globals.g_pServer!.MissionResponse(mission.offerID, mission.responseType, true, clientID);
                     }
@@ -231,8 +215,8 @@ public partial class NN_MissionVendor
                 selectedRow = -1;
                 for (int i = 0; i < ROW_COUNT; i++)
                 {
-                    if (arg1 == MsgArg.Of(rowIconFrames[i])
-                        || arg1 == MsgArg.Of(rowBoxes[i]))
+                    if (wParam == MsgArg.Of(rowIconFrames[i])
+                        || wParam == MsgArg.Of(rowBoxes[i]))
                     {
                         selectedRow = i;
                         break;
@@ -262,7 +246,6 @@ public partial class NN_MissionVendor
             missions[i].CopyFrom(list.at(i)!);
         }
         firstRow = 0;
-        unknown374 = 0;
         selected = 0;
         scroll!.handle_message(SCROLL_SET_RANGE, 0, missionCount - 1);
     }
@@ -368,12 +351,6 @@ public partial class NN_MissionVendor
 
     public void show_video()
     {
-        if (selected < 0)
-        {
-            icon!.handle_message(WIN_HIDE, 1, 0);
-            return;
-        }
-
         MissionVendorProperties mission = missions![selected];
         string? texture = mission.get_icon_texture();
         release_video();
@@ -461,10 +438,6 @@ public partial class NN_MissionVendor
     {
         if (@event == USER_STACKABLE_CANCEL)
         {
-            if (callback != null)
-            {
-                callback(user, 0);
-            }
             close();
             return true;
         }
@@ -516,7 +489,6 @@ internal static partial class NN_MissionVendor_cpp
     internal const uint ORDER_HOVER = 101;
     internal const uint ORDER_SELECTED = 102;
     internal const uint ORDER_TEXT = 103;
-    internal static WINFACTORY<NN_MissionVendor> factory;
 
     internal static void FormatReward(MissionVendorProperties mission, ref string buffer, int count)
     {
@@ -530,7 +502,6 @@ internal static partial class NN_MissionVendor_cpp
         {
             reward.begin_mad_lib(IDS_NO_REWARD);
         }
-        reward.end_mad_lib();
         reward.sprintf(ref buffer, count);
     }
 

@@ -254,8 +254,6 @@ internal static partial class mouse_cpp
         }
     }
 
-    internal static PerfOptions.Registrar mouseSpeedOption;
-
     public partial class Cursor
     {
         public void set_color(int r, int g, int b, int a)
@@ -389,7 +387,7 @@ internal static partial class mouse_cpp
             path = Text.Fit(file, CRuntime.MAX_PATH - 1);
         }
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(path, false))
         {
             return;
@@ -475,7 +473,7 @@ internal static partial class mouse_cpp
         }
         else if (@event.key != 0 && !KeyMap_MouseEvent(@event) && @event.button == 0 && @event.down)
         {
-            NeuroNet_OnClick(WM_LBUTTONDOWN, 0, 0);
+            NeuroNet_OnClick(WM_LBUTTONDOWN);
         }
     }
 

@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.DockWings_cpp;
 
 public static partial class Globals
 {
@@ -118,7 +117,7 @@ public static partial class Globals
         {
             DockReservation reservation = new();
             reservation.system = system;
-            reservation.unknown20 = false;
+            reservation.scripted = false;
             reservation.ship = it.Value.get_id();
             reservation.index = index;
             reservation.target = target;
@@ -226,14 +225,10 @@ public static partial class Globals
                 Pub.SpaceObj.GetTerminalInfo(reservation.target, reservation.index, terminal);
                 if (terminal.type == (int)TERMINAL_JUMP || terminal.type == (int)TERMINAL_AIRLOCK)
                 {
-                    CancelDock(ship.get_id(), reservation.target, false);
+                    CancelDock(ship.get_id(), false);
                 }
                 return;
             }
         }
     }
-}
-
-internal static partial class DockWings_cpp
-{
 }

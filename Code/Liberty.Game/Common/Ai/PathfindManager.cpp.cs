@@ -10,32 +10,19 @@ public partial class PathfindManager
         obstacle = 0;
         avoiding = false;
         owner = mgr;
-        unknown1F0 = 0;
         enabled = true;
         dock_id = -1;
         give_way = true;
-        unknown250 = 0x7F0000;
         avoid_obstacles = true;
         target = 0;
-        unknown1C8.CopyFrom((IObjRW?)null);
-        unknown1D0 = new Vector(0.0f, 0.0f, 0.0f);
-        unknown1DC = 0;
-        flags = 0;
-        top_speed = 80.0f;
-        stop_distance = 0.0f;
         stop_distance_300 = 0.0f;
         owner.owner.get().get_type(ref ship_type);
         rays.init(owner);
         rays.system = 0;
         goal_position = new Vector(0.0f, 0.0f, 0.0f);
-        properties_timer.set(1.0f);
         rays_timer.set(0.5f);
         goal_timer.set(0.1f);
         ramp_nudge = false;
-        properties = 0;
-        dock_found = false;
-        dock_object = 0;
-        steering = 0;
         avoid_time = 0.0f;
         path_valid = false;
         measure_speeds();
@@ -46,15 +33,12 @@ public partial class PathfindManager
     {
         IObjRW? ship = owner.owner.get();
         float speed = ship.get_speed(1.0f, IObject.ThrustEquipType.ThrustEquipType_Normal);
-        top_speed = speed;
         if (speed == -1.0f)
         {
-            stop_distance = 0.0f;
             stop_distance_300 = 0.0f;
         }
         else
         {
-            stop_distance = ship.get_distance_travelled(0.0f, speed, STOP_TIME, IObject.ThrustEquipType.ThrustEquipType_Normal);
             stop_distance_300 = ship.get_distance_travelled(0.0f, 300.0f, STOP_TIME, IObject.ThrustEquipType.ThrustEquipType_Normal);
         }
     }
@@ -75,7 +59,7 @@ public partial class PathfindManager
         has_user_zone = false;
     }
 
-    public bool in_user_zone(in Vector position, float arg1)
+    public bool in_user_zone(in Vector position)
     {
         if (!has_user_zone)
         {
@@ -115,7 +99,7 @@ public partial class PathfindManager
         return user_zone.exclude != 0 ? !inside : inside;
     }
 
-    public bool get_obstacle_capsule(IObjRW? obj, PathfindManager.Capsule capsule)
+    public void get_obstacle_capsule(IObjRW? obj, PathfindManager.Capsule capsule)
     {
         ref readonly Transform xform = ref obj.get_transform();
         Vector mn = default;
@@ -135,7 +119,7 @@ public partial class PathfindManager
             {
                 capsule.radius = atmosphere;
             }
-            return true;
+            return;
         }
 
         Vector center2 = (mn + mx) * 0.5f;
@@ -162,7 +146,6 @@ public partial class PathfindManager
         }
         capsule.axis.start = xform.RotateTranslate(capsule.axis.start);
         capsule.axis.delta = xform.Rotate(capsule.axis.delta);
-        return true;
     }
 
     public int get_way_round(PathfindManager.Capsule capsule, in Vector goal, in Transform xform, ref Vector way, bool facing)
@@ -247,7 +230,6 @@ public partial class PathfindManager
             Vector dir = destination - xform.Translation;
             dir.Normalize();
             float t = (AVOID_TIME - avoid_time) * (1.0f / AVOID_TIME);
-            avoidance.@object = 0;
             avoidance.sharp_turn = false;
             avoidance.state = 2;
             avoidance.direction = turn_toward(avoid_direction, dir, t);
@@ -390,9 +372,7 @@ public partial class PathfindManager
                     }
                     else
                     {
-                        avoidance.capsule.CopyFrom(best_capsule);
                         avoidance.state = 1;
-                        avoidance.@object = best_obj.get_id();
                         avoidance.sharp_turn = true;
                         Vector away = best_capsule.get_center() - xform.Translation;
                         away.Normalize();
@@ -446,9 +426,7 @@ public partial class PathfindManager
             }
         }
 
-        avoidance.capsule.CopyFrom(best_capsule);
         avoidance.state = 0;
-        avoidance.@object = best_obj.get_id();
         avoidance.sharp_turn = false;
         avoidance.direction = way - xform.Translation;
         avoidance.direction.Normalize();
@@ -479,7 +457,6 @@ public partial class PathfindManager
             goal.@object.set(null);
             goal.nudge = new Vector(0.0f, 0.0f, 0.0f);
             goal.point = new Vector(0.0f, 0.0f, 0.0f);
-            goal.blocked = false;
             goal.throttle = 1.0f;
             goal.kind = 0;
         }
@@ -497,7 +474,6 @@ public partial class PathfindManager
         int kind = 0;
         if (get_steering(ref goal.point, ref goal.throttle, ref kind) == 0)
         {
-            goal.blocked = rays.blocker.blocked;
             goal.@object.CopyFrom((IObjRW?)null);
             goal.type = 2;
             goal.kind = kind;
@@ -537,21 +513,6 @@ public partial class PathfindManager
         }
 
         int behavior = owner.behaviorID;
-        if (properties_timer.update(interval))
-        {
-            Universe.ISystem? system = owner.db.get_system();
-            properties = system.get_zone_properties(new Geometry.Sphere(owner.owner.get().get_position(), 20.0f));
-            flags = 0;
-            if ((properties & 0x7000) != 0)
-            {
-                flags = 1;
-            }
-            if (rays.blocker.blocked)
-            {
-                flags |= 8;
-            }
-        }
-
         if (without_pathfinding(behavior))
         {
             rays.blocker.reset();
@@ -599,7 +560,6 @@ public partial class PathfindManager
         if (get_user_zone_direction(ref dir) == 0)
         {
             kind = 2;
-            steering = 2;
             position = dir * 100.0f + ship.get_transform().Translation;
             return 0;
         }
@@ -615,7 +575,6 @@ public partial class PathfindManager
                 throttle = 0.0f;
             }
             kind = 3;
-            steering = 3;
             if (position.MagnitudeSquared() > 1.0f)
             {
                 return 0;
@@ -630,11 +589,9 @@ public partial class PathfindManager
                 position = escape;
                 throttle = rays.get_throttle();
                 kind = 1;
-                steering = 1;
                 return 0;
             }
             kind = 0;
-            steering = 0;
         }
         return 2;
     }
@@ -716,14 +673,11 @@ public partial class PathfindManager
 
         PilotState? state = GetPilotState(owner);
         position = new Vector(0.0f, 0.0f, 0.0f);
-        dock_found = false;
         IObjRW? obj = state.surroundings.find_obstacle(id, (uint)dock_id);
         if (obj != null)
         {
             position = TurnHelper.get_away_direction(state.info, obj);
             dock = obj;
-            dock_found = true;
-            dock_object = obj.get_id();
             return 0;
         }
 
@@ -731,8 +685,6 @@ public partial class PathfindManager
         if (rays.get_direction(ref position, ref blocker))
         {
             dock = owner.db.find_object(blocker);
-            dock_found = true;
-            dock_object = blocker;
             return 0;
         }
         return 2;

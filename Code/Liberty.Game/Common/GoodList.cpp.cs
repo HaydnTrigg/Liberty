@@ -15,7 +15,6 @@ public partial class GoodInfo
         badBuyPrice = 0.0f;
         goodSellPrice = 0.0f;
         badSellPrice = 0.0f;
-        jumpDist = 50;
         multiCount = false;
         idsName = 0;
         idsInfo = 0;
@@ -42,13 +41,6 @@ public partial class GoodInfoList
     public GoodInfoList()
     {
     }
-
-    protected virtual void Destruct()
-    {
-        destroy();
-    }
-
-    public void Delete() => Destruct();
 
     public void destroy()
     {
@@ -150,10 +142,6 @@ public partial class GoodInfoList
             else if (ini.is_value("bad_sell_price"))
             {
                 good.badSellPrice = ini.get_value_float(0) * good.price;
-            }
-            else if (ini.is_value("jump_dist"))
-            {
-                good.jumpDist = ini.get_value_int(0);
             }
             else if (ini.is_value("shop_archetype"))
             {
@@ -293,7 +281,7 @@ public partial class GoodInfoList
         string path = "";
         GetFileSysPath(ref path, file, DALib.Data);
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (ini.open(path, false))
         {
             while (ini.read_header())

@@ -12,7 +12,6 @@ public partial class TextControl
         justification = 0;
         color = colorLightBlue;
         color.a = 255;
-        lineCount = 0;
         cutLeft = 0.0f;
         cutRight = 0.0f;
         toolTipIds = 0;
@@ -69,7 +68,7 @@ public partial class TextControl
     {
         INI_Reader? ini = param.AsObject<INI_Reader>();
 
-        setup_Own(parent, param);
+        setup_Own(parent);
 
         if (ini != null)
         {
@@ -117,7 +116,7 @@ public partial class TextControl
         return true;
     }
 
-    public void init(string? font, in Vector position, string? hardpoint, float width, float height, float unused, uint ids, int justification, int toolTip, bool topLeft)
+    public void init(string? font, in Vector position, string? hardpoint, float width, float height, uint ids, int justification, int toolTip, bool topLeft)
     {
         this.topLeft = topLeft;
         if (font != null)
@@ -327,7 +326,7 @@ public partial class TextControl
                 }
             }
 
-            lineCount = block.get_line_count();
+            block.get_line_count();
 
             ScreenPoint extent = Font.SizeToScreen(width, height, pos.Z);
             TextBox box = new();
@@ -384,7 +383,6 @@ public partial class TextControl
 
     public override void move_to(in Vector position)
     {
-        this.position = position;
         hardpointFound = true;
         Vector at = get_hardpoint_position();
         if (!topLeft)
@@ -392,7 +390,7 @@ public partial class TextControl
             at.X -= width * 0.5f;
             at.Y += height * 0.5f;
         }
-        base.move_to(attached ? at + position : position);
+        base.move_to(at + position);
         if (width > 0.0f)
         {
             block!.set_size(width, get_position().Z);
@@ -463,12 +461,12 @@ public partial class TextControl
         }
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_SET_BLINK:
-                blinking = arg1 != 0;
+                blinking = wParam != 0;
                 if (blinking)
                 {
                     customColor = true;
@@ -481,20 +479,20 @@ public partial class TextControl
                 typedChars = 1;
                 typeTime = 0.0f;
                 fullText.clear();
-                if (arg1 == 1)
+                if (wParam == 1)
                 {
                     typing = true;
-                    typeInterval = arg2.AsUInt() * 0.001f;
+                    typeInterval = lParam.AsUInt() * 0.001f;
                 }
                 return 0;
 
             case WIN_SET_COLOR:
-                customRGBA = (RGBA)arg1.Ref!;
-                customColor = arg2 == 1;
+                customRGBA = (RGBA)wParam.Ref!;
+                customColor = lParam == 1;
                 return 0;
 
             case WIN_SET_OFFSET:
-                offset = (Vector)arg1.Ref!;
+                offset = (Vector)wParam.Ref!;
                 if (@object.instance != -1)
                 {
                     Vector at = get_hardpoint_position();
@@ -503,40 +501,34 @@ public partial class TextControl
                         at.X -= width * 0.5f;
                         at.Y += height * 0.5f;
                     }
-                    base.move_to(attached ? at + offset : offset);
+                    base.move_to(at + offset);
                 }
                 return 0;
 
             case TEXT_SET_CLICKABLE:
-                clickable = arg1 != 0;
+                clickable = wParam != 0;
                 return 0;
 
             case TEXT_SET_IDS:
-                set_text_ids(arg1.AsUInt());
+                set_text_ids(wParam.AsUInt());
                 fullText.clear();
                 return 0;
 
             case TEXT_SET_TEXT:
-                set_text(arg1.AsObject<string>());
+                set_text(wParam.AsObject<string>());
                 fullText.clear();
                 return 0;
 
-            case TEXT_GET_LENGTH:
-                return (int)block!.text.length();
-
             case WIN_SET_SELECTED:
-                highlight = arg1 != 0;
+                highlight = wParam != 0;
                 return 0;
-
-            case TEXT_GET_LINES:
-                return lineCount;
 
             case TEXT_SET_CUT:
-                cutLeft = global::System.BitConverter.UInt32BitsToSingle(arg1.AsUInt());
-                cutRight = global::System.BitConverter.UInt32BitsToSingle(arg2.AsUInt());
+                cutLeft = global::System.BitConverter.UInt32BitsToSingle(wParam.AsUInt());
+                cutRight = global::System.BitConverter.UInt32BitsToSingle(lParam.AsUInt());
                 return 0;
         }
-        return base.handle_message(message, arg1, arg2);
+        return base.handle_message(message, wParam, lParam);
     }
 
     public void set_width(float width)
@@ -587,8 +579,6 @@ internal static partial class TextControl_cpp
         public bool digitsOnly = false;
     }
 
-    internal static WINFACTORY<TextControl> textFactory;
-    internal static WINFACTORY<EditControl> editFactory;
 
     public partial class EditControl
     {
@@ -720,16 +710,16 @@ internal static partial class TextControl_cpp
             base.update();
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             switch (message)
             {
                 case EDIT_SET_DIGITS:
-                    digitsOnly = (arg1.Value & 1) != 0;
+                    digitsOnly = (wParam.Value & 1) != 0;
                     return 1;
 
                 case EDIT_SET_ACTIVE:
-                    if (arg1 == 0)
+                    if (wParam == 0)
                     {
                         editing = false;
                         hide_cursor();
@@ -737,9 +727,9 @@ internal static partial class TextControl_cpp
                     else
                     {
                         editing = true;
-                        if (arg2.Value != 0)
+                        if (lParam.Value != 0)
                         {
-                            maxLength = arg2.AsInt();
+                            maxLength = lParam.AsInt();
                         }
                     }
                     return 1;
@@ -748,7 +738,7 @@ internal static partial class TextControl_cpp
                     cursorShown = false;
                     break;
             }
-            return base.handle_message(message, arg1, arg2);
+            return base.handle_message(message, wParam, lParam);
         }
     }
 }

@@ -15,15 +15,11 @@ public static partial class Archetype_Client
 
         public abstract global::Liberty.Files.FileSystems.FileSystem? open();
 
-        public abstract uint get_id();
-
         public abstract string? get_name();
 
         public abstract Archetype_Client.ISound? find_line(uint msg);
 
         public abstract StdList<string>? get_scripts();
-
-        public abstract string? unknown1C(uint msg);
     }
 }
 

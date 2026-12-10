@@ -515,10 +515,8 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		IVP_U_Matrix_Cache cache_P = new IVP_U_Matrix_Cache(m_cache_P.clp_cache_object);
 		IVP_U_Matrix_Cache cache_P2 = new IVP_U_Matrix_Cache(m_cache_P2.clp_cache_object);
 
-		IVP_DOUBLE sum_abs_omega;
 		IVP_Core solver_P = m_cache_P.get_core();
 		IVP_Core solver_P2 = m_cache_P2.get_core();
-		sum_abs_omega = solver_P.abs_omega + solver_P2.abs_omega;
 
 		event_time_out = t_max;
 		IVP_U_Float_Point** points_object = stackalloc IVP_U_Float_Point*[2];
@@ -615,10 +613,8 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		IVP_U_Matrix_Cache cache_P = new IVP_U_Matrix_Cache(m_cache_B);
 		IVP_U_Matrix_Cache cache_P2 = new IVP_U_Matrix_Cache(m_cache_P2.clp_cache_object);
 
-		IVP_DOUBLE sum_abs_omega;
 		IVP_Core solver_P = ball.get_core();
 		IVP_Core solver_P2 = m_cache_P2.get_core();
-		sum_abs_omega = solver_P.abs_omega + solver_P2.abs_omega;
 
 		event_time_out = t_max;
 
@@ -870,17 +866,13 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		}
 	}
 
-	protected void calc_next_event_BK(IVP_Ball ball, IVP_Compact_Edge* K,
+	protected void calc_next_event_BK(IVP_Compact_Edge* K,
 		IVP_Cache_Object m_cache_B,
 		IVP_Cache_Ledge_Point m_cache_K)
 	{
 		IVP_U_Matrix_Cache cache_P = new IVP_U_Matrix_Cache(m_cache_B);
 		IVP_U_Matrix_Cache cache_K = new IVP_U_Matrix_Cache(m_cache_K.clp_cache_object);
 
-		IVP_DOUBLE sum_abs_omega;
-		IVP_Core solver_P = ball.get_core();
-		IVP_Core solver_K = m_cache_K.get_core();
-		sum_abs_omega = solver_P.abs_omega + solver_K.abs_omega;
 
 		event_time_out = t_max;
 
@@ -985,7 +977,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 				mim.calc_next_event_BP(ball, e1, m_cache_0, m_cache_1);
 				break;
 			case IVP_ST_EDGE:
-				mim.calc_next_event_BK(ball, e1, m_cache_0, m_cache_1);
+				mim.calc_next_event_BK(e1, m_cache_0, m_cache_1);
 				break;
 			case IVP_ST_TRIANGLE:
 				mim.calc_next_event_BF(e1, m_cache_0, m_cache_1);

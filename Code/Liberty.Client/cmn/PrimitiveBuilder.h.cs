@@ -4,7 +4,6 @@ namespace Liberty.Client;
 
 public enum PBenum
 {
-    PB_NONE = 0,
     PB_POINTS = 0,
     PB_LINES = 1,
     PB_LINE_LOOP = 2,

@@ -10,7 +10,6 @@ public partial class SubObjectFlash
         time = 0;
         duration = 0.6f;
         baseSize = 16.0f;
-        unknown10 = 32.0f;
         cornerSize = 2.5f / 11.0f;
         triangleWidth = 3.0f / 11.0f;
         triangleDepth = 4.0f / 11.0f;

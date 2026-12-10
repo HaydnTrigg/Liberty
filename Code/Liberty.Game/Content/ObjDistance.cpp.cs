@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.ObjDistance_cpp;
 
 public partial class NpcObjectInfo
 {
@@ -25,7 +24,6 @@ public partial class ObjDistance
     {
         id = 0;
         rep = info!.rep.ptr;
-        @base = info.@base;
         system = info.system;
         nickname = info.nickname;
     }
@@ -36,7 +34,7 @@ public partial class ObjDistance
 
     public void Delete() => Destruct();
 
-    public void cancel_comm(uint arg0, uint comm, bool arg2)
+    public void cancel_comm(uint comm)
     {
         for (StdVector<ObjDistance.Comm>.Iterator it = comms.begin(); it != comms.end(); ++it)
         {
@@ -141,8 +139,4 @@ public partial class ObjDistance
         attacker.clear();
         return true;
     }
-}
-
-internal static partial class ObjDistance_cpp
-{
 }

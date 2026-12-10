@@ -27,12 +27,10 @@ internal sealed unsafe class Voice : IDisposable
 
     public int Channels { get; }
 
-    public ReadOnlySpan<float> OutputMatrix => matrix.AsSpan(0, Channels * engine.OutputChannels);
-
-    public bool Submit<T>(T[] data, int offset, int bytes, bool endOfStream = false, uint playBegin = 0,
+    public bool Submit<T>(T[] data, int bytes, bool endOfStream = false, uint playBegin = 0,
         uint loopBegin = 0, uint loopLength = 0, uint loopCount = 0) where T : unmanaged
     {
-        if (voice == null || offset < 0 || bytes < 0 || (long)offset + bytes > (long)data.Length * sizeof(T))
+        if (voice == null || bytes < 0 || bytes > (long)data.Length * sizeof(T))
         {
             return false;
         }
@@ -40,7 +38,7 @@ internal sealed unsafe class Voice : IDisposable
         {
             Flags = endOfStream ? XAudio2Library.EndOfStream : 0,
             AudioBytes = (uint)bytes,
-            AudioData = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(data)) + offset,
+            AudioData = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(data)),
             PlayBegin = playBegin,
             LoopBegin = loopBegin,
             LoopLength = loopLength,
@@ -117,7 +115,7 @@ internal sealed unsafe class Voice : IDisposable
         }
     }
 
-    public void SetPan(int panCentibels, float reverbSend)
+    public void SetPan(int panCentibels)
     {
         if (voice == null)
         {
@@ -133,7 +131,7 @@ internal sealed unsafe class Voice : IDisposable
         int rightDestination = destinations > 1 ? 1 : 0;
         matrix[0 * sources + 0] = leftGain;
         matrix[rightDestination * sources + (sources - 1)] = rightGain;
-        SetMatrices(reverbSend);
+        SetMatrices(0.0f);
     }
 
     public void Apply3D(in SoundListener listener, in SoundEmitter emitter, float frequencyRatio, float reverbSend)
@@ -143,8 +141,6 @@ internal sealed unsafe class Voice : IDisposable
             return;
         }
 
-        float metersPerUnit = listener.DistanceFactor > 0.0f ? listener.DistanceFactor : 1.0f;
-
         X3DAudio.Listener x3dListener = new() { OrientFront = Vector3.UnitZ, OrientTop = Vector3.UnitY };
         if (!emitter.HeadRelative)
         {
@@ -152,7 +148,7 @@ internal sealed unsafe class Voice : IDisposable
             x3dListener.OrientTop = listener.Top;
             Positional.Orthonormalize(ref x3dListener.OrientFront, ref x3dListener.OrientTop);
             x3dListener.Position = listener.Position;
-            x3dListener.Velocity = listener.Velocity * metersPerUnit;
+            x3dListener.Velocity = listener.Velocity;
         }
 
         X3DAudio.Emitter x3dEmitter = new()
@@ -162,7 +158,7 @@ internal sealed unsafe class Voice : IDisposable
             OrientFront = Vector3.UnitZ,
             OrientTop = Vector3.UnitY,
             Position = emitter.Position,
-            Velocity = emitter.Velocity * metersPerUnit,
+            Velocity = emitter.Velocity,
             VolumeCurve = FlatCurve,
             CurveDistanceScaler = emitter.MaxDistance > 0.0f ? emitter.MaxDistance : 1.0f,
             DopplerScaler = Math.Clamp(listener.DopplerFactor, 0.0f, 10.0f),

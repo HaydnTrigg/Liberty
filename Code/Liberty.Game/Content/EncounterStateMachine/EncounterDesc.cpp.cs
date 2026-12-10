@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.EncounterDesc_cpp;
 
 public partial class EncounterDesc
 {
@@ -126,7 +125,7 @@ public partial class BattleEncounterDesc
 
         int letter = 0;
         int number = 0;
-        GetCallSign(npc.name, npc.call_sign, ref letter, ref number);
+        GetCallSign(npc.call_sign, ref letter, ref number);
         if (letter != 0 && number != 0)
         {
             names!.release_name(letter, number, true);
@@ -134,7 +133,7 @@ public partial class BattleEncounterDesc
         else
         {
             int ship_name = 0;
-            GetLargeShipName(npc.name, npc.call_sign, ref ship_name);
+            GetLargeShipName(npc.call_sign, ref ship_name);
             if (ship_name != 0)
             {
                 names!.release_large_ship_name((uint)ship_name, true);
@@ -142,9 +141,9 @@ public partial class BattleEncounterDesc
         }
 
         int first = 0;
-        GetFirstName(npc.name, npc.call_sign, ref first);
+        GetFirstName(npc.name, ref first);
         int last = -1;
-        GetLastName(npc.name, npc.call_sign, ref last);
+        GetLastName(npc.name, ref last);
         names!.release_formation(first, last, true);
     }
 
@@ -253,7 +252,7 @@ public partial class BattleEncounterDesc
             {
                 int letter = 0;
                 int number = 0;
-                GetCallSign(npc.name, npc.call_sign, ref letter, ref number);
+                GetCallSign(npc.call_sign, ref letter, ref number);
                 if (letter != 0 && number != 0)
                 {
                     text!.append_string((uint)letter);
@@ -262,7 +261,7 @@ public partial class BattleEncounterDesc
                 }
 
                 int ship_name = 0;
-                GetLargeShipName(npc.name, npc.call_sign, ref ship_name);
+                GetLargeShipName(npc.call_sign, ref ship_name);
                 if (ship_name == 0)
                 {
                     break;
@@ -287,7 +286,7 @@ public partial class BattleEncounterDesc
 
 public static partial class Globals
 {
-    public static bool CreateEncounter(EncounterDesc? desc, ref EncounterGroup? group)
+    public static void CreateEncounter(EncounterDesc? desc, ref EncounterGroup? group)
     {
         EncounterGroup? encounter = null;
         if (desc!.kind > 0 && desc.kind <= 3)
@@ -295,7 +294,6 @@ public static partial class Globals
             encounter = new BattleEncounter(desc);
         }
         group = encounter;
-        return encounter != null;
     }
 }
 
@@ -312,8 +310,6 @@ public partial class EncounterShipGroup
         spawn_value = -1;
         system = null;
         attitude = ENCOUNTER_NO_ATTITUDE;
-        queue = 0;
-        dock_index = -1;
         formation = new ID_String("transport_liberty");
         id = ++ctor_last_id;
     }
@@ -449,16 +445,16 @@ public partial class BattleShipSpawner
         rule.clients.reserve(players.size());
 
         Vector position = player.get_ship()!.get_position();
-        foreach (MPlayer? other in players)
+        foreach (MPlayer? other_player in players)
         {
-            if (other!.get_ship() == null)
+            if (other_player!.get_ship() == null)
             {
                 continue;
             }
-            float distance = (other.get_ship()!.get_position() - position).MagnitudeSquared();
+            float distance = (other_player.get_ship()!.get_position() - position).MagnitudeSquared();
             if (in_range ? distance < BATTLE_COMM_RANGE_SQUARED : distance > BATTLE_COMM_RANGE_SQUARED)
             {
-                rule.clients.push_back(other.get_client());
+                rule.clients.push_back(other_player.get_client());
             }
         }
         return true;
@@ -487,22 +483,18 @@ public partial class MainBattleSolarSpawner
         rule.clients.reserve(players.size());
 
         Vector position = player.get_ship()!.get_position();
-        foreach (MPlayer? other in players)
+        foreach (MPlayer? other_player in players)
         {
-            if (other!.get_ship() == null)
+            if (other_player!.get_ship() == null)
             {
                 continue;
             }
-            float distance = (other.get_ship()!.get_position() - position).MagnitudeSquared();
+            float distance = (other_player.get_ship()!.get_position() - position).MagnitudeSquared();
             if (in_range ? distance <= BATTLE_COMM_RANGE_SQUARED : distance > BATTLE_COMM_RANGE_SQUARED)
             {
-                rule.clients.push_back(other.get_client());
+                rule.clients.push_back(other_player.get_client());
             }
         }
         return true;
     }
-}
-
-internal static partial class EncounterDesc_cpp
-{
 }

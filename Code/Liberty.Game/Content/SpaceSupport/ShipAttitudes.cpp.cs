@@ -142,10 +142,8 @@ public static partial class Globals
     {
         int rep1 = 0;
         int rep2 = 0;
-        int result1 = Pub.SpaceObj.GetRep(ship1, ref rep1);
-        int result2 = Pub.SpaceObj.GetRep(ship2, ref rep2);
 
-        if (result1 != 0 || result2 != 0)
+        if (Pub.SpaceObj.GetRep(ship1, ref rep1) != 0 || Pub.SpaceObj.GetRep(ship2, ref rep2) != 0)
         {
             return -2.0f;
         }
@@ -170,7 +168,7 @@ public static partial class Globals
         return Pub.Reputation.GetAttitude(rep1, rep2, ref attitude) == 0;
     }
 
-    public static bool IsSolar(uint @object, SystemInfo? arg1)
+    public static bool IsSolar(uint @object)
     {
         uint type = 0;
 

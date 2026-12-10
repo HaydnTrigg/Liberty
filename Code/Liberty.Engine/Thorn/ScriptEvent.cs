@@ -33,7 +33,6 @@ internal abstract class ScriptEvent
     {
         ScriptEvent? created = type switch
         {
-            ThornEventType.UserEvent => new UserEvent(),
             ThornEventType.SetCamera => new SetCameraEvent(),
             ThornEventType.StartSound => new SoundEvent(),
             ThornEventType.StartLightPropertyAnimation => new LightPropertyAnimEvent(),
@@ -66,7 +65,9 @@ internal abstract class ScriptEvent
 
     public abstract bool Start(List<ScriptEntity> entities, uint now);
 
-    public virtual bool Stop(List<ScriptEntity> entities) => false;
+    public virtual void Stop(List<ScriptEntity> entities)
+    {
+    }
 
     public abstract bool Update(uint now, List<ScriptEntity> entities);
 
@@ -191,7 +192,11 @@ internal abstract class TypedEvent<TData> : ScriptEvent where TData : ThornEvent
         Entity2 = data.EntityIndex2;
     }
 
-    protected abstract void SetProperties(TData source);
+    protected virtual void SetProperties(TData source)
+    {
+    }
 
-    protected abstract void ClearProperties();
+    protected virtual void ClearProperties()
+    {
+    }
 }

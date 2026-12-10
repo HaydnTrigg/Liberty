@@ -4,8 +4,6 @@ namespace Liberty.Rendering.Materials;
 
 public enum MaterialOptionType : uint
 {
-    None = 0,
-
     UInt32 = 1,
 
     Float = 2,
@@ -15,8 +13,6 @@ public enum MaterialOptionType : uint
     Float4 = 4,
 
     String = 5,
-
-    Component = 6,
 
     TextureName = 7,
 
@@ -36,8 +32,6 @@ public struct MaterialOptionValue
     public Vector4 Floats;
 
     public string? Text;
-
-    public object? Component;
 }
 
 public static class MaterialOptionFlags

@@ -1,28 +1,27 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.CreateInstance_cpp;
 
 public static partial class Globals
 {
     public static IDLL? CreateInstance(uint id, string? name, Pub.Controller.CreateParms? parms)
     {
-        if (CRuntime.StrICmp(name, "GameSupport") == 0)
+        if (CRuntime.StrICmp(name, GameSupport.NAME) == 0)
         {
             return new GameSupport(id);
         }
-        if (CRuntime.StrICmp(name, "SpaceSupport") == 0)
+        if (CRuntime.StrICmp(name, SpaceSupport.NAME) == 0)
         {
             return new SpaceSupport(id);
         }
         if (CRuntime.StrICmp(name, BaseSupport.NAME) == 0)
         {
-            return new BaseSupport(id);
+            return new BaseSupport();
         }
-        if (CRuntime.StrICmp(name, "DestroyMission") == 0)
+        if (CRuntime.StrICmp(name, DestroyMission.NAME) == 0)
         {
             return new DestroyMission(id, parms);
         }
-        if (CRuntime.StrICmp(name, "SpacePop") == 0)
+        if (CRuntime.StrICmp(name, SpacePop.NAME) == 0)
         {
             return new SpacePop(id);
         }
@@ -32,7 +31,7 @@ public static partial class Globals
         }
         if (CRuntime.StrICmp(name, StoryLauncher.NAME) == 0)
         {
-            return new StoryLauncher(id, parms);
+            return new StoryLauncher(id);
         }
         if (CRuntime.StrICmp(name, Story.NAME) == 0)
         {
@@ -105,8 +104,4 @@ public static partial class Globals
     {
         instance?.Delete();
     }
-}
-
-internal static partial class CreateInstance_cpp
-{
 }

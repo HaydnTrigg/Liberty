@@ -17,17 +17,16 @@ public partial class Thorn_Compound : Thorn_Component
         return -1;
     }
 
-    public global::Liberty.Files.FileSystems.GenResult get_root_transform(ref Transform transform)
+    public void get_root_transform(ref Transform transform)
     {
         if (instance == -1)
         {
-            return global::Liberty.Files.FileSystems.GenResult.Generic;
+            return;
         }
         Vector pos = DALib.Engine.GetPosition(instance);
         Matrix3 orient = DALib.Engine.GetOrientation(instance);
         transform.Translation = pos;
         transform.Orientation = orient;
-        return global::Liberty.Files.FileSystems.GenResult.Ok;
     }
 
     public void remove_motion(int slot)
@@ -47,7 +46,6 @@ public partial class Thorn_Compound : Thorn_Component
     public SupportObject? @object;
     public int instance;
     public Liberty.Engine.Scene.Animation.ScriptSet? scripts;
-    public int category;
     public bool owned;
     public Csys origin = new();
     public Csys frame = new();

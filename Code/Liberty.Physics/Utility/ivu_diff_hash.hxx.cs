@@ -17,7 +17,6 @@ public ref struct IVP_Diff_Hash<TCmp, TBase, TSearch>
 {
 	public Span<short> hash_to_vector_index;
 	public int buffersize_minus_one;
-	public IVP_BOOL private_buffer;
 	public IVP_U_FVector<TBase> base_vector;
 	public int n_found_objects;
 
@@ -25,7 +24,6 @@ public ref struct IVP_Diff_Hash<TCmp, TBase, TSearch>
 	{
 		if (buffer_size <= @base.len())
 		{
-			private_buffer = IVP_TRUE;
 			int x = buffer_size;
 			while (x <= (@base.len() << 1)) x <<= 1;
 			buffersize_minus_one = x - 1;
@@ -33,7 +31,6 @@ public ref struct IVP_Diff_Hash<TCmp, TBase, TSearch>
 		}
 		else
 		{
-			private_buffer = IVP_FALSE;
 			buffersize_minus_one = buffer_size - 1;
 			hash_to_vector_index = buffer;
 		}

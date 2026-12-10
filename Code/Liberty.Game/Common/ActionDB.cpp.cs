@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.ActionDB_cpp;
 
 public partial class IAction
 {
@@ -53,7 +52,7 @@ public partial class ActionDB
         }
     }
 
-    public bool remove(IAction? action)
+    public void remove(IAction? action)
     {
         IAction? previous = null;
         IAction? current;
@@ -79,9 +78,7 @@ public partial class ActionDB
             previous = current;
         }
 
-        bool found = current == action;
         action?.Delete();
-        return found;
     }
 
     public IAction? find(string? id)
@@ -120,6 +117,3 @@ public partial class ActionDB
     }
 }
 
-internal static partial class ActionDB_cpp
-{
-}

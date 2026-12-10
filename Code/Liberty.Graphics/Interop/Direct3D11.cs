@@ -39,7 +39,6 @@ public enum Usage : uint
 [Flags]
 public enum BindFlags : uint
 {
-    None = 0,
     VertexBuffer = 0x1,
     IndexBuffer = 0x2,
     ConstantBuffer = 0x4,
@@ -59,20 +58,13 @@ public enum CpuAccessFlags : uint
 public enum MapType : uint
 {
     Read = 1,
-    Write = 2,
-    ReadWrite = 3,
     WriteDiscard = 4,
     WriteNoOverwrite = 5,
 }
 
 public enum PrimitiveTopology : uint
 {
-    Undefined = 0,
-    PointList = 1,
-    LineList = 2,
-    LineStrip = 3,
     TriangleList = 4,
-    TriangleStrip = 5,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -133,8 +125,8 @@ public struct ShaderResourceViewDescription
     public uint ViewDimension;
     public uint MostDetailedMip;
     public uint MipLevels;
-    private uint unused0;
-    private uint unused1;
+    private uint FirstArraySlice;
+    private uint ArraySize;
 
     public const uint Texture2D = 4;
 
@@ -304,9 +296,6 @@ public unsafe struct ID3D11Device : IComInterface
     public int CheckFormatSupport(DxgiFormat format, uint* support) =>
         ((delegate* unmanaged[Stdcall]<void*, DxgiFormat, uint*, int>)vtable[29])(Self, format, support);
 
-    public int GetFeatureLevel() =>
-        ((delegate* unmanaged[Stdcall]<void*, int>)vtable[37])(Self);
-
     public int GetDeviceRemovedReason() =>
         ((delegate* unmanaged[Stdcall]<void*, int>)vtable[39])(Self);
 
@@ -365,9 +354,6 @@ public unsafe struct ID3D11DeviceContext : IComInterface
     public void IASetPrimitiveTopology(PrimitiveTopology topology) =>
         ((delegate* unmanaged[Stdcall]<void*, PrimitiveTopology, void>)vtable[24])(Self, topology);
 
-    public void VSSetShaderResources(uint start, uint count, ID3D11ShaderResourceView** views) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, ID3D11ShaderResourceView**, void>)vtable[25])(Self, start, count, views);
-
     public void OMSetRenderTargets(uint count, ID3D11RenderTargetView** views, ID3D11DepthStencilView* depthStencil) =>
         ((delegate* unmanaged[Stdcall]<void*, uint, ID3D11RenderTargetView**, ID3D11DepthStencilView*, void>)vtable[33])(Self, count, views, depthStencil);
 
@@ -409,16 +395,9 @@ public unsafe struct ID3D11DeviceContext : IComInterface
     public const uint ClearStencil = 0x2;
 }
 
-public unsafe struct ID3D11Texture2D : IComInterface
+public struct ID3D11Texture2D : IComInterface
 {
     public static Guid Iid { get; } = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
-
-    private readonly void** vtable;
-
-    private void* Self => Unsafe.AsPointer(ref this);
-
-    public void GetDesc(Texture2DDescription* description) =>
-        ((delegate* unmanaged[Stdcall]<void*, Texture2DDescription*, void>)vtable[10])(Self, description);
 }
 
 public struct ID3D11Buffer : IComInterface

@@ -23,8 +23,6 @@ internal sealed class SoundInstance : IDisposable
 
     public Voice Voice { get; }
 
-    public int SubmittedIndex { get; set; }
-
     public bool Playing { get; set; }
 
     public bool HasFrequencyControl { get; }

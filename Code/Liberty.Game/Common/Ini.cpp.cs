@@ -1,4 +1,3 @@
-using static Liberty.Game.Common.Ini_cpp;
 
 namespace Liberty.Game.Common;
 
@@ -8,15 +7,6 @@ public partial class INI_Reader
     {
         managed = null;
     }
-
-    protected virtual void Destruct()
-    {
-        if (managed != null)
-        {
-        }
-    }
-
-    public void Delete() => Destruct();
 
     public bool open(string? path, bool fatal)
     {
@@ -34,7 +24,7 @@ public partial class INI_Reader
         return opened != null;
     }
 
-    public bool open_memory(global::System.ReadOnlySpan<byte> memory, uint size)
+    public void open_memory(global::System.ReadOnlySpan<byte> memory, uint size)
     {
         global::Liberty.Files.Ini.IniReader? opened = global::Liberty.Files.Ini.IniReader.FromText(memory[..(int)size]);
         if (opened != null)
@@ -42,7 +32,6 @@ public partial class INI_Reader
             close();
             managed = opened;
         }
-        return opened != null;
     }
 
     public void close()
@@ -64,11 +53,6 @@ public partial class INI_Reader
     public string? get_file_name()
     {
         return managed != null ? managed.FileName : "";
-    }
-
-    public int get_line_num()
-    {
-        return managed != null ? managed.LineNumber : 0;
     }
 
     public bool read_header()
@@ -186,12 +170,5 @@ public partial class INI_Reader
             managed.SetState(state.managed);
         }
     }
-
-    public void log_link(string? arg0)
-    {
-    }
 }
 
-internal static partial class Ini_cpp
-{
-}

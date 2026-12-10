@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.TimerMessages_cpp;
 
 public partial class TimerMessageRouter
 {
@@ -31,7 +30,6 @@ public partial class TimerMessageRouter
             MessageHandler? handler = find_handler(message.get_receiver());
             if (handler != null)
             {
-                message.set_delivered(true);
                 handler.receive_message(message);
             }
             return;
@@ -63,7 +61,6 @@ public partial class TimerMessageRouter
         MessageHandler? handler = find_handler(message!.get_receiver());
         if (handler != null)
         {
-            message.set_delivered(true);
             handler.receive_message(message);
         }
 
@@ -97,8 +94,4 @@ public partial class TimerMessageRouter
         }
         return null;
     }
-}
-
-internal static partial class TimerMessages_cpp
-{
 }

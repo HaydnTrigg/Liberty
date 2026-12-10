@@ -29,7 +29,7 @@ public static partial class Globals
     {
         if (Letterbox_Moved(camera, dt))
         {
-            camera.set_pane(Rect_to_ViewRect(Letterbox_Rect()), false);
+            camera.set_pane(Rect_to_ViewRect(Letterbox_Rect()));
         }
     }
 
@@ -99,8 +99,8 @@ internal static partial class Letterbox_cpp
         float width = (float)screenWidth;
         float height = (float)screenHeight;
         float aspect = width / height;
-        int bar = DoubleToInt(global::System.Math.Floor((height - width / ((1.85f - aspect) * letterboxAmount + aspect)) * 0.5 + 0.5));
-        return new Rect(0, bar, screenWidth, screenHeight - 2 * bar);
+        int barHeight = DoubleToInt(global::System.Math.Floor((height - width / ((1.85f - aspect) * letterboxAmount + aspect)) * 0.5 + 0.5));
+        return new Rect(0, barHeight, screenWidth, screenHeight - 2 * barHeight);
     }
 
     internal static bool Letterbox_Moved(object? camera, float dt)

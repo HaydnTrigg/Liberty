@@ -9,7 +9,6 @@ public enum ObjActivateResult
 public abstract partial class CEqObj : CSimple
 {
     public const uint EXCLUDE_BEHAVIOR = 0x1;
-    public const uint EXCLUDE_UNKNOWN2 = 0x2;
     public const uint EXCLUDE_PLAYER = 0x4;
     public const uint EXCLUDE_ALL = 7;
 
@@ -28,13 +27,6 @@ public abstract partial class CEqObj : CSimple
         public uint voiceID;
         public EquipDescVector equipment = new();
         public StdList<CollisionGroupDesc> collisionGroups = new();
-
-        protected virtual void Destruct()
-        {
-            equipment.Delete();
-        }
-
-        public void Delete() => Destruct();
     }
 
     public int is_cloaked()
@@ -59,13 +51,11 @@ public abstract partial class CEqObj : CSimple
             active = false;
             index = -1;
             time = 0.0f;
-            dockPoint = null;
         }
 
         public bool active;
         public int index;
         public float time;
-        public Archetype.DockHardpointInfo? dockPoint;
 
         public DockAnimInfo Clone()
         {
@@ -101,11 +91,6 @@ public abstract partial class CEqObj : CSimple
     public bool is_base()
     {
         return @base != 0;
-    }
-
-    public bool is_dock()
-    {
-        return dockTarget != 0;
     }
 
     public uint get_base()

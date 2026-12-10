@@ -134,11 +134,6 @@ public static partial class Globals
                 {
                     loot.name = ini.get_value_int(0);
                 }
-                else if (ini.is_value("why_desired"))
-                {
-                    loot.why_desired = ini.get_value_int(0);
-                    loot.why_desired2 = ini.get_value_int(1);
-                }
                 else if (ini.is_value("type"))
                 {
                     for (uint i = 0; !ini.is_value_empty(i); i++)

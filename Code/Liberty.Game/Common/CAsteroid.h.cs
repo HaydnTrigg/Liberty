@@ -11,14 +11,12 @@ public partial class CAsteroid : CSimple
             cubeID = 0;
             mine = false;
             instantKill = false;
-            ownerField = null;
         }
 
         public uint asteroidID;
         public uint cubeID;
         public bool mine;
         public bool instantKill;
-        public CmnAsteroid.CAsteroidField? ownerField;
     }
 
     public uint get_asteroid_id()
@@ -36,31 +34,13 @@ public partial class CAsteroid : CSimple
         return instantKill;
     }
 
-    public CmnAsteroid.CAsteroidField? get_owner_field()
-    {
-        return ownerField;
-    }
-
     public void set_system(uint sys)
     {
         asteroidSystem = sys;
     }
 
-    public new static CAsteroid? cast(CObject? @object)
-    {
-        return @object != null && (@object.objectClass & CObject.Class.CASTEROID_OBJECT) == CObject.Class.CASTEROID_OBJECT ? (CAsteroid)@object : null;
-    }
-
-    public new static CAsteroid? cast(CBase? @base)
-    {
-        return @base != null ? cast(@base.cobj) : null;
-    }
-
-    public uint unknownE4;
     public uint asteroidID;
-    public uint cubeID;
     public bool mine;
     public bool instantKill;
     public uint asteroidSystem;
-    public CmnAsteroid.CAsteroidField? ownerField;
 }

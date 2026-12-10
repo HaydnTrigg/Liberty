@@ -64,14 +64,12 @@ public partial class CharacterHotspot : Hotspot
     public CharacterHotspot()
     {
         target = null;
-        offscreen = false;
     }
 
-    public void set_owner(SupportObject? @object, int hotspot_id)
+    public void set_owner(SupportObject? @object)
     {
         enabled = true;
         owner = @object;
-        id = hotspot_id;
     }
 }
 

@@ -88,10 +88,10 @@ public partial class CSolar
         {
             init_continual_anim(animation.get_string());
         }
-        update_zones(0.0f, 0);
+        update_zones();
     }
 
-    public override void init_physics(in Vector arg0, in Vector angular_velocity)
+    public override void init_physics(in Vector velocity, in Vector angular_velocity)
     {
         PhySys.CreateParms parms = new();
         parms.collisionGroup = CRuntime._itoa((int)id, 24);
@@ -355,7 +355,7 @@ public partial class CSolar
         base.flush_animations();
     }
 
-    public static bool ReadObj(INI_Reader ini, ref Archetype.Solar? arch, CSolar.CreateParms parms)
+    public static void ReadObj(INI_Reader ini, ref Archetype.Solar? arch, CSolar.CreateParms parms)
     {
         arch = null;
         ID_String loadout = new();
@@ -372,7 +372,7 @@ public partial class CSolar
                 {
                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Archetype \"%s\" not found while reading Solar object \"%s\"\n",
                         "Common/CSolar.cpp", 545, archetype_name.get_string(), parms.nickname.get_string());
-                    return false;
+                    return;
                 }
                 arch.get_undamaged_collision_group_list(parms.collisionGroups);
             }
@@ -527,20 +527,20 @@ public partial class CSolar
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Solar with Nickname(%s) missing archetype in INI File(%s)!",
                 "Common/CSolar.cpp", 700, parms.nickname.get_string(), ini.get_file_name());
-            return false;
+            return;
         }
         if (parms.nickname.IsEmpty())
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Solar with Archetype(%s) missing nickname in INI File(%s)!",
                 "Common/CSolar.cpp", 706, arch.archID.get_string(), ini.get_file_name());
-            return false;
+            return;
         }
         parms.vibe = SolarReps.FindSolarRep(parms.nickname);
         if (parms.vibe == -1)
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to read reputation information for solar(%s)!",
                 "Common/CSolar.cpp", 713, parms.nickname.get_string());
-            return false;
+            return;
         }
         if (loadout.IsEmpty())
         {
@@ -563,7 +563,6 @@ public partial class CSolar
         {
             parms.destructible = arch.destructible;
         }
-        return true;
     }
 
     public byte GetVisitValue()
@@ -633,7 +632,7 @@ internal static partial class CSolar_cpp
     internal const int BODY_PART = 0;
     internal const int HEAD_PART = 1;
 
-    internal static int CreateSolarVibe(in ID_String nickname, uint ids_name, string group, uint infocard, Archetype.Solar? arch)
+    internal static void CreateSolarVibe(in ID_String nickname, uint ids_name, string group, uint infocard, Archetype.Solar? arch)
     {
         int vibe = (int)nickname.get_id();
         Reputation.Vibe.Alloc(vibe);
@@ -641,17 +640,15 @@ internal static partial class CSolar_cpp
         FmtStr name = new();
         FmtStr short_name = new();
         name.begin_mad_lib(ids_name);
-        name.end_mad_lib();
         Reputation.Vibe.SetName(vibe, name, short_name, null);
         Reputation.Vibe.SetInfocard(vibe, infocard);
         if (arch != null)
         {
             Reputation.Vibe.SetRank(vibe, (uint)arch.toughness);
         }
-        return vibe;
     }
 
-    internal static int ReadSolarReputation(INI_Reader ini)
+    internal static void ReadSolarReputation(INI_Reader ini)
     {
         ID_String nickname = new();
         string group = "";
@@ -687,8 +684,8 @@ internal static partial class CSolar_cpp
         }
         if (!nickname.IsEmpty())
         {
-            return CreateSolarVibe(nickname, ids_name, group, infocard, arch);
+            CreateSolarVibe(nickname, ids_name, group, infocard, arch);
+            return;
         }
-        return -1;
     }
 }

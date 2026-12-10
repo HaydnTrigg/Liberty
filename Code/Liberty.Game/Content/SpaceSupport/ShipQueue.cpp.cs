@@ -156,7 +156,6 @@ public static partial class Globals
                     @event.dock_type = terminal.type;
                     @event.sender = reservation.target;
                     @event.receiver = ship.id;
-                    @event.number = reservation.index;
                     GcsManager.instance.handle(@event);
 
                     if ((type & OBJ_STATION) == 0)

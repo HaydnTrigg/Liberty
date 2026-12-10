@@ -16,12 +16,9 @@ public partial class PagePilotSelect
         titleText.Delete();
         packageText.Delete();
         moneyHeading.Delete();
-        loadoutHeading.Delete();
         shipHeading.Delete();
         baseHeading.Delete();
         nameLabelText.Delete();
-        unknown120.Delete();
-        selectText.Delete();
         backText.Delete();
         loader.Delete();
         base.Destruct();
@@ -73,11 +70,9 @@ public partial class PagePilotSelect
         selectShip.Arrow()!.get_tool_tip()!.ids = IDS_SELECT_TIP;
 
         ReadText(IDS_BACK, backText);
-        ReadText(IDS_SELECT, selectText);
         ReadText(IDS_NAME_LABEL, nameLabelText);
         ReadText(IDS_BASE_HEADING, baseHeading);
         ReadText(IDS_SHIP_HEADING, shipHeading);
-        ReadText(IDS_LOADOUT_HEADING, loadoutHeading);
         ReadText(IDS_MONEY_HEADING, moneyHeading);
         ReadText(IDS_TITLE, titleText);
 
@@ -102,7 +97,7 @@ public partial class PagePilotSelect
         back.Arrow()!.rebuild();
 
         startingDesc.Arrow()!.set_auto_scroll_bar(true);
-        update_text(true);
+        update_text();
 
         characterName.Arrow()!.focus();
         characterName.Arrow()!.set_max_length(24 - 1);
@@ -131,7 +126,7 @@ public partial class PagePilotSelect
         return true;
     }
 
-    public void update_text(bool costume)
+    public void update_text()
     {
         characterName.Arrow()!.reset_text(CharacterName(ref info));
 
@@ -176,19 +171,16 @@ public partial class PagePilotSelect
             }
         }
 
-        if (costume)
+        NewChar.Pilot? pilot = NewChar.TheDB!.find_pilot(info.pilot);
+        if (pilot != null)
         {
-            NewChar.Pilot? pilot = NewChar.TheDB!.find_pilot(info.pilot);
-            if (pilot != null)
-            {
-                baseCostume.Arrow()!.set_costume(pilot.baseCostume);
-                RestartAnimations(baseCostume.Arrow()!.character, pilot.bodyAnims);
-            }
-            else
-            {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s",
-                    "Lancer/Interface/CharCreate.cpp", 288, "Failed to retrieve pilot information.\n");
-            }
+            baseCostume.Arrow()!.set_costume(pilot.baseCostume);
+            RestartAnimations(baseCostume.Arrow()!.character, pilot.bodyAnims);
+        }
+        else
+        {
+            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s",
+                "Lancer/Interface/CharCreate.cpp", 288, "Failed to retrieve pilot information.\n");
         }
     }
 
@@ -209,7 +201,7 @@ public partial class PagePilotSelect
                 break;
 
             case CREATE_NAME_TAKEN:
-                NN_GeneralDialogs_ShowError(IDS_NAME_IN_USE, false, null);
+                NN_GeneralDialogs_ShowError(IDS_NAME_IN_USE, false);
                 break;
 
             default:
@@ -220,13 +212,13 @@ public partial class PagePilotSelect
         }
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
             ReadName(characterName.ToT(), ref info);
-            switch (arg1.Value)
+            switch (wParam.Value)
             {
                 case TEXTMSGBUTTON_BACK:
                     choice = -1;
@@ -340,9 +332,6 @@ public partial class PagePilotSelect
                         nextState = INTRO_SERVERS;
                         break;
 
-                    case 3:
-                        NN_GeneralDialogs_ShowError(IDS_NAME_IN_USE, false, null);
-                        goto case -1;
                     case -1:
                     case 1:
                         nextState = INTRO_CHARACTER_MADE;
@@ -382,11 +371,9 @@ internal static partial class CharCreate_cpp
     internal const uint IDS_SELECT_TIP = 0xADD;
     internal const uint IDS_NAME_IN_USE = 0x738;
     internal const uint IDS_BACK = 0x60029;
-    internal const uint IDS_SELECT = 0x60028;
     internal const uint IDS_NAME_LABEL = 0x6006C;
     internal const uint IDS_BASE_HEADING = 0x6006B;
     internal const uint IDS_SHIP_HEADING = 0x6006E;
-    internal const uint IDS_LOADOUT_HEADING = 0x6006A;
     internal const uint IDS_MONEY_HEADING = 0x60063;
     internal const uint IDS_TITLE = 0x60034;
     internal static string invalidChars { get; set => field = Text.Fit(value, 4); } = " \t\r\n";

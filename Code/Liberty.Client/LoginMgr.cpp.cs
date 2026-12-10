@@ -25,23 +25,17 @@ public partial class CLoginMgr
         characterVerified = false;
     }
 
-    public bool SaveLogin()
+    public void SaveLogin()
     {
-        logins.Get(server.id);
         logins.current = server.id;
         logins.SetAccount(accountName);
         logins.SetTime((int)global::System.DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        return logins.Save();
+        logins.Save();
     }
 
     public string GetAccountName()
     {
         return accountName;
-    }
-
-    public string GetPassword()
-    {
-        return password;
     }
 
     public bool HasLogin(ServerInfo? info)
@@ -117,33 +111,30 @@ public partial class CLoginMgr
         return true;
     }
 
-    public bool SetLocalServer()
+    public void SetLocalServer()
     {
         if (connected)
         {
-            return false;
+            return;
         }
 
         server.address = "localpass";
         server.ip = 0xFFFFFFFF;
-        server.unknown28 = 1;
+        server.valid = true;
         server.ping = 0;
         server.players = 0;
         server.maxPlayers = 1;
-        server.unknown98 = 2;
         server.version = clientVersion;
         server.name = "";
         server.description = "";
-        server.unknown74 = "";
         ResetServerLists();
-        return true;
     }
 
-    public bool Logout()
+    public void Logout()
     {
         if (clientID != 0)
         {
-            Globals.g_pServer!.DisConnect(clientID, (EFLConnection)0);
+            Globals.g_pServer!.DisConnect(clientID);
             serverConnectionLost = false;
             serverConnected = false;
             connected = false;
@@ -153,7 +144,6 @@ public partial class CLoginMgr
             characterAnswered = false;
             characterVerified = false;
         }
-        return true;
     }
 
     public int Login()
@@ -165,17 +155,12 @@ public partial class CLoginMgr
 
         SLoginInfo info = new SLoginInfo();
         loginAnswered = false;
-        info.unknownC0 = newPlayer;
+        info.newAccount = newPlayer;
         for (int i = 0; i < 40; i++)
         {
             info.account[i] = CRuntime.CharAt(accountName, i);
         }
-        for (int i = 0; i < 16; i++)
-        {
-            info.unknownA0[i] = CRuntime.CharAt(password, i);
-        }
         info.account[39] = 0;
-        info.unknownA0[15] = 0;
         Globals.g_pServer!.Login(info, clientID);
 
         int result = WaitForAnswer(ref loginAnswered, ANSWER_NOTICE_TIME, ANSWER_TIMEOUT);
@@ -206,9 +191,9 @@ public partial class CLoginMgr
         return result;
     }
 
-    public void OnLoginResponse(uint arg0, FLPACKET_LOGINRESPONSE info)
+    public void OnLoginResponse(FLPACKET_LOGINRESPONSE info)
     {
-        loginResponse = info.unknown00;
+        loginResponse = info.result;
         loginAnswered = true;
     }
 
@@ -273,7 +258,7 @@ public partial class CLoginMgr
             characters.append(character);
         }
 
-        failedSaves = info.unknown14;
+        failedSaves = info.failedSaves;
     }
 
     public CCharacterSet.CharacterInfo? GetCharacter(int index)
@@ -320,7 +305,7 @@ public partial class CLoginMgr
         MetaNode<CCharacterSet.CharacterInfo>? node = null;
         while (characters.traverse(ref node))
         {
-            if (node!.data!.unknown200)
+            if (node!.data!.isRestart)
             {
                 return node.data;
             }
@@ -333,7 +318,7 @@ public partial class CLoginMgr
         MetaNode<CCharacterSet.CharacterInfo>? node = null;
         while (characters.traverse(ref node))
         {
-            if (node!.data!.unknown201)
+            if (node!.data!.isAutoSave)
             {
                 return node.data;
             }
@@ -341,11 +326,10 @@ public partial class CLoginMgr
         return null;
     }
 
-    public bool LoadNewCharacters()
+    public void LoadNewCharacters()
     {
         newCharacters.clear();
         NewChar.TheDB!.enumerate_factions(AddFaction, newCharacters);
-        return true;
     }
 
     public StdVector<NewChar.Faction> GetNewCharacters()
@@ -371,7 +355,7 @@ public partial class CLoginMgr
             }
             else if (CRuntime.WcsICmp(characterName, "AutoSave") == 0)
             {
-                if (character.unknown201)
+                if (character.isAutoSave)
                 {
                     found = character;
                     break;
@@ -379,7 +363,7 @@ public partial class CLoginMgr
             }
             else if (CRuntime.WcsICmp(name, characterName) == 0)
             {
-                if (found == null || (found.unknown201 && !character.unknown201))
+                if (found == null || (found.isAutoSave && !character.isAutoSave))
                 {
                     found = character;
                 }
@@ -414,25 +398,24 @@ public partial class CLoginMgr
             return false;
         }
 
-        Player_SetVoice(character.unknown26C);
-        Player_SetHullStatus(character.unknown244);
-        Player_SetShipArch(character.unknown230);
+        Player_SetVoice(character.voice);
+        Player_SetHullStatus(character.hullStatus);
+        Player_SetShipArch(character.shipArch);
         Player_SetCollisionGroups(character.collisionGroups);
         Player_SetEquipment(character.equipment);
-        Player_SetCash((int)character.unknown234, true);
-        Player_SetBaseCostume(character.commCostume);
+        Player_SetCash((int)character.money, true);
         Player_SetCommCostume(character.costume);
-        if (!IsNullID(character.unknown264))
+        if (!IsNullID(character.@base))
         {
             Player_SetSystem(0);
-            Player_SetBase(character.unknown264);
+            Player_SetBase(character.@base);
         }
         else
         {
             Player_SetBase(0);
-            Player_SetSystem(character.unknown260);
+            Player_SetSystem(character.system);
         }
-        Player_SetLocation(character.unknown268);
+        Player_SetLocation(character.room);
         for (int i = 0; i < 24; i++)
         {
             playerName[i] = CRuntime.CharAt(character.name, i);
@@ -449,12 +432,11 @@ public partial class CLoginMgr
             return;
         }
         characterVerified = true;
-        Player_SetReputation((int)info.unknown00);
+        Player_SetReputation((int)info.vibe);
         if (!SinglePlayer())
         {
-            Reputation.Vibe.SetClientID((int)info.unknown00, clientID);
+            Reputation.Vibe.SetClientID((int)info.vibe, clientID);
         }
-        gameTime = info.unknown08;
     }
 
     public void SetCharacterName(string? name)
@@ -649,11 +631,11 @@ public partial class CLoginMgr
         }
     }
 
-    public bool AddServerAddress(string? address)
+    public void AddServerAddress(string? address)
     {
         if (address == null)
         {
-            return false;
+            return;
         }
 
         string host = address;
@@ -671,7 +653,6 @@ public partial class CLoginMgr
             info.ports.push_back((uint)port);
             addressServers.push_back(info);
         }
-        return true;
     }
 
     public bool UpdateServerLists()
@@ -688,32 +669,28 @@ public partial class CLoginMgr
         return false;
     }
 
-    public void GetServerList(StdVector<ServerInfo?> list, global::System.Func<ServerInfo?, ServerInfo?, bool>? compare, IServerFilter? filter)
+    public void GetServerList(StdVector<ServerInfo?> list, global::System.Func<ServerInfo?, ServerInfo?, bool> compare, IServerFilter filter)
     {
         list.clear();
         list.reserve(servers.size());
         foreach (ServerInfo info in servers)
         {
-            if (filter == null || filter.matches(info))
+            if (filter.matches(info))
             {
                 list.push_back(info);
             }
         }
 
-        if (compare != null)
-        {
-            Std.sort(list.begin(), list.end(), compare);
-        }
+        Std.sort(list.begin(), list.end(), compare);
     }
 
     public override void OnAddHost(global::Liberty.Network.HostAnswer host)
     {
         ServerInfo info = new ServerInfo();
-        info.unknown28 = 1;
+        info.valid = true;
         info.ping = host.RoundTrip;
         info.players = host.Players;
         info.maxPlayers = host.MaxPlayers;
-        info.unknown98 = 2;
         info.enumTime = CRuntime.GetTickCount();
         info.version = 0;
         info.lan = host.Lan;
@@ -733,44 +710,44 @@ public partial class CLoginMgr
         {
             byte[] response = new byte[host.Response.Length + 2 + 1];
             host.Response.CopyTo(response, 0);
-            string? data = global::System.Text.Encoding.Latin1.GetString(response);
+            string? answer = global::System.Text.Encoding.Latin1.GetString(response);
 
-            string? flag96 = NextField(ref data);
-            if (flag96 == null)
+            string? pvpField = NextField(ref answer);
+            if (pvpField == null)
             {
                 return;
             }
-            info.allowPvp = CRuntime.atoi(flag96) != 0;
+            info.allowPvp = CRuntime.atoi(pvpField) != 0;
 
-            string? flag95 = NextField(ref data);
-            if (flag95 == null)
+            string? newPlayersField = NextField(ref answer);
+            if (newPlayersField == null)
             {
                 return;
             }
-            info.allowNewPlayers = CRuntime.atoi(flag95) != 0;
+            info.allowNewPlayers = CRuntime.atoi(newPlayersField) != 0;
 
-            string? version = NextField(ref data);
+            string? version = NextField(ref answer);
             if (version == null)
             {
                 return;
             }
             info.version = (uint)CRuntime.atoi(version);
 
-            string? id = NextField(ref data);
+            string? id = NextField(ref answer);
             if (id == null)
             {
                 return;
             }
             info.id = (uint)CRuntime.LegacyAtoi(id);
 
-            string? key = NextField(ref data);
+            string? key = NextField(ref answer);
             if (key == null)
             {
                 return;
             }
             info.key = key;
             info.description = Text.FromWide(global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(
-                global::System.Text.Encoding.Latin1.GetBytes(data!)));
+                global::System.Text.Encoding.Latin1.GetBytes(answer!)));
         }
 
         if (info.id == 0xFFFFFFFF)
@@ -795,9 +772,7 @@ public partial class CLoginMgr
         known.name = info.name;
         known.players = info.players;
         known.maxPlayers = info.maxPlayers;
-        known.answerCount++;
         known.ping = info.ping < known.ping ? info.ping : known.ping;
-        known.unknown40 = 0;
         known.enumTime = info.enumTime;
         known.version = info.version;
         known.lan = info.lan;
@@ -810,7 +785,6 @@ public static partial class Globals
 {
     public static int WaitForAnswer(ref bool answered, float noticeTime, float timeout)
     {
-        waitingForAnswer = true;
         int result = ANSWER_RECEIVED;
         connectErrorCode = 0;
         double start = Timing.read();
@@ -890,13 +864,12 @@ public static partial class Globals
             Intro_SetReturnMode(INTRO_RETURN_SERVER_LIST);
             KeyMap_SendEvent(USER_EXIT_GAME, false);
         }
-        waitingForAnswer = false;
         return result;
     }
 
     public static bool IsServerValid(ServerInfo? server)
     {
-        return server!.unknown28 != 0 && server.unknown98 != 0;
+        return server!.valid;
     }
 }
 
@@ -904,7 +877,6 @@ internal static partial class LoginMgr_cpp
 {
     internal const uint MAX_ENUMERATIONS = 5;
     internal const uint MAX_ENUMERATION_TRIES = 5;
-    internal static bool waitingForAnswer = false;
     internal static uint lastListChange = 0;
 
     internal static string? NextField(ref string? text)
@@ -915,9 +887,9 @@ internal static partial class LoginMgr_cpp
         {
             return null;
         }
-        string field = text.Substring(0, end);
+        string fieldText = text.Substring(0, end);
         text = text.Substring(end + 1);
-        return field;
+        return fieldText;
     }
 
     internal static bool SameServer(ServerInfo a, ServerInfo b)

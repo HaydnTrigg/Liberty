@@ -4,14 +4,6 @@ namespace Liberty.Game.Network;
 
 public partial class CDAPCreateObjectPacket
 {
-    protected override void Destruct()
-    {
-        damage.Delete();
-        equipment.Delete();
-        costume.Delete();
-        base.Destruct();
-    }
-
     protected bool SerializeObject()
     {
         float hits = (float)hitPoints;
@@ -21,7 +13,7 @@ public partial class CDAPCreateObjectPacket
         byte accessories = (byte)costume.accessories;
         if (!Write<uint>(id) ||
             !Write<ushort>(Archetype.LargeIDToSmallID(archID)) ||
-            !Write<uint>(unknown28) ||
+            !Write<uint>(@base) ||
             !Write<int>(rep) ||
             !Write<uint>(costume.body) ||
             !Write<uint>(costume.head) ||
@@ -38,11 +30,6 @@ public partial class CDAPCreateObjectPacket
             return false;
         }
 
-        if (SinglePlayer() && !Write<uint>(unknown6C))
-        {
-            return false;
-        }
-
         StdList<PacketEquipItem?> items = equipment.GetItems();
         if (!Write<ushort>((ushort)items.size()))
         {
@@ -55,10 +42,6 @@ public partial class CDAPCreateObjectPacket
             if (item!.equipped)
             {
                 flags |= EQUIP_ITEM_EQUIPPED;
-            }
-            if (item.unknown0F)
-            {
-                flags |= EQUIP_ITEM_UNKNOWN0F;
             }
             if (item.count > 255)
             {
@@ -147,23 +130,6 @@ public partial class CDAPCreateObjectPacket
                 return false;
             }
         }
-
-        if (SinglePlayer())
-        {
-            if (!Write<uint>((uint)damage.damageEntries.size()))
-            {
-                return false;
-            }
-            foreach (DamageEntry entry in damage.damageEntries)
-            {
-                if (!Write<ushort>(entry.subObj) ||
-                    !Write<uint>((uint)entry.fate) ||
-                    !Write<float>(entry.health))
-                {
-                    return false;
-                }
-            }
-        }
         return true;
     }
 
@@ -180,7 +146,7 @@ public partial class CDAPCreateObjectPacket
 
         costume.leftHand = 0;
         costume.rightHand = 0;
-        if (!Read<uint>(ref unknown28) ||
+        if (!Read<uint>(ref @base) ||
             !Read<int>(ref rep) ||
             !Read<uint>(ref costume.body) ||
             !Read<uint>(ref costume.head) ||
@@ -215,11 +181,6 @@ public partial class CDAPCreateObjectPacket
         dir.w = UnpackUnit(w);
         hitPoints = (int)PacketTruncate(Archetype.GetArchMaxHitPts(archID) * UnpackFraction(health));
 
-        if (SinglePlayer() && !Read<uint>(ref unknown6C))
-        {
-            return false;
-        }
-
         ushort count = 0;
         if (!Read<ushort>(ref count))
         {
@@ -234,7 +195,6 @@ public partial class CDAPCreateObjectPacket
             {
                 return false;
             }
-            item.unknown0F = (flags & EQUIP_ITEM_UNKNOWN0F) != 0;
             item.equipped = (flags & EQUIP_ITEM_EQUIPPED) != 0;
 
             if ((flags & EQUIP_ITEM_ONE) != 0)
@@ -335,28 +295,6 @@ public partial class CDAPCreateObjectPacket
             group.health = (float)UnpackFraction(groupHealth);
             groups.push_back(group);
         }
-
-        if (SinglePlayer())
-        {
-            uint entries = 0;
-            if (!Read<uint>(ref entries))
-            {
-                return false;
-            }
-            for (uint i = 0; i < entries; i++)
-            {
-                DamageEntry entry = new DamageEntry();
-                int fate = 0;
-                if (!Read<ushort>(ref entry.subObj) ||
-                    !Read<int>(ref fate) ||
-                    !Read<float>(ref entry.health))
-                {
-                    return false;
-                }
-                entry.fate = (DamageEntry.SubObjFate)fate;
-                damage.damageEntries.push_back(entry);
-            }
-        }
         return true;
     }
 }
@@ -364,7 +302,6 @@ public partial class CDAPCreateObjectPacket
 internal static partial class CreateObjectPacket_cpp
 {
     public const int EQUIP_ITEM_EQUIPPED = 0x01;
-    public const int EQUIP_ITEM_UNKNOWN0F = 0x02;
     public const int EQUIP_ITEM_COUNT_INT = 0x04;
     public const int EQUIP_ITEM_ID_SHORT = 0x08;
     public const int EQUIP_ITEM_HARDPOINT_NAME = 0x10;

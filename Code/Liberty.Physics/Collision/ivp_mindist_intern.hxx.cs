@@ -11,10 +11,6 @@ public static partial class ivp_mindist_intern
 {
 	public const int IVP_MAX_MINIMIZE_BEFORE_HASH_CHECK = 20;
 	public const int IVP_MAX_PIERCINGS = 2;
-	public const int IVP_LOOP_HASH_SIZE = 20;
-	public const int IVP_MAX_PIERCE_CNT = 0xFFFE;
-	public const float IVP_MIN_TERMINATION_QDLEN = 1E-3f;
-	public const float IVP_MIN_TERMINATION_QDLEN_EPS = 1E-6f;
 	public const int IVP_MAX_STEPS_FOR_COLLDIST_DECREASE = 64;
 
 	public static IVP_Mindist_Settings ivp_mindist_settings = new IVP_Mindist_Settings();
@@ -88,7 +84,6 @@ public unsafe partial class IVP_Synapse_Real : IVP_Synapse
 	public IVP_Core get_core() { return l_obj.physical_core; }
 	public IVP_Hull_Manager get_hull_manager() { return get_object().get_hull_manager(); }
 	public IVP_Synapse_Real get_next() { return (IVP_Synapse_Real)next; }
-	public IVP_Synapse_Real get_prev() { return (IVP_Synapse_Real)prev; }
 	public IVP_Mindist get_mindist() { return (IVP_Mindist)get_synapse_mindist(); }
 }
 
@@ -99,7 +94,6 @@ public enum IVP_MRC_TYPE
 	IVP_MRC_ENDLESS_LOOP = 2,
 	IVP_MRC_BACKSIDE = 3,
 	IVP_MRC_ALREADY_CALCULATED = 4,
-	IVP_MRC_ILLEGAL = 5,
 }
 
 public enum IVP_MINDIST_EVENT_HINT
@@ -115,7 +109,6 @@ public unsafe partial class IVP_Mindist : IVP_Mindist_Base
 
 	public IVP_Mindist next;
 	public IVP_Mindist prev;
-	public IVP_Compact_Edge* last_visited_triangle;
 
 	public IVP_Synapse_Real get_synapse(int i) { return (IVP_Synapse_Real)synapse[i]; }
 	public IVP_Synapse_Real get_sorted_synapse(int i) { return (IVP_Synapse_Real)synapse[synapse_sort_flag ^ i]; }
@@ -145,11 +138,8 @@ public partial class IVP_Mindist_Recursive : IVP_Mindist, IVP_Collision_Delegato
 
 public partial class IVP_Mindist_Manager
 {
-	internal IVP_BOOL scanning_universe;
-
 	public IVP_Environment environment;
 	public IVP_Mindist exact_mindists;
-	public IVP_U_Vector<IVP_Mindist> wheel_look_ahead_mindists = new IVP_U_Vector<IVP_Mindist>();
 	public IVP_Mindist invalid_mindists;
 
 	public void Delete() => Destruct();

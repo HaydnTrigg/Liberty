@@ -20,5 +20,4 @@ public static partial class FmtStrIds
     public const uint DESCRIPTION_COUNT = 100;
     public const uint IDS_NONE = 2;
     public const int IDS_NUMBER_PREFIX = 31;
-    public const int NUMBER_LENGTH = 255 + 16;
 }

@@ -6,22 +6,22 @@ public static partial class Pub
 {
     public static partial class AI
     {
-        public static Pub.AI.OP_RTYPE SubmitState(uint ship, Pub.AI.BaseOp? op)
+        public static void SubmitState(uint ship, Pub.AI.BaseOp? op)
         {
             if ((ship & 0x3FFFFFFF) == 0)
             {
-                return OP_NO_SHIP;
+                return;
             }
             IObjRW? @object = GetObjRW(ship);
             if (@object == null)
             {
-                return OP_NO_SHIP;
+                return;
             }
 
             IBehaviorManager? manager = GetBehaviorManager(@object);
             if (manager == null)
             {
-                return OP_NO_SHIP;
+                return;
             }
 
             switch (op.type)
@@ -42,7 +42,7 @@ public static partial class Pub
                     {
                         manager.set_personality(@params.personality);
                     }
-                    return OP_STATE_SET;
+                    return;
                 }
 
                 case OP_TYPE.OP_SET_ZONE_BEHAVIOR:
@@ -63,7 +63,7 @@ public static partial class Pub
 
                         case 2:
                             pathfind.clear_user_zone();
-                            return OP_STATE_SET;
+                            return;
                     }
 
                     switch (@params.zoneType)
@@ -116,7 +116,6 @@ public static partial class Pub
                     break;
             }
 
-            return OP_NO_SHIP;
         }
 
         public static Pub.AI.OP_RTYPE SubmitDirective(uint ship, Pub.AI.BaseOp? op)
@@ -197,12 +196,12 @@ public static partial class Pub
             return manager.set_current_directive(info, op) ? OP_ACCEPTED : OP_FAILED;
         }
 
-        public static FORMATION_RTYPE update_formation_state(uint ship, uint leader, in Vector offset)
+        public static void update_formation_state(uint ship, uint leader, in Vector offset)
         {
             IObjRW? @object = GetObjRW(ship);
             if (@object == null)
             {
-                return (FORMATION_RTYPE)(-3);
+                return;
             }
 
             IObjRW? oldLeader = null;
@@ -213,7 +212,7 @@ public static partial class Pub
             {
                 if (newLeader == oldLeader)
                 {
-                    return (FORMATION_RTYPE)0;
+                    return;
                 }
 
                 if (oldLeader != null)
@@ -239,10 +238,9 @@ public static partial class Pub
                 SendFormation(newLeader, null);
             }
 
-            return (FORMATION_RTYPE)0;
         }
 
-        public static void refresh_state_graph(uint ship)
+        public static void set_directive_priority(uint ship, Pub.AI.DirectivePriority priority)
         {
             IObjRW? @object = GetObjRW(ship);
             if (@object == null)
@@ -250,25 +248,11 @@ public static partial class Pub
                 return;
             }
             IBehaviorManager? manager = GetBehaviorManager(@object);
-            if (manager != null)
-            {
-                manager.refresh_state_graph();
-            }
-        }
-
-        public static Pub.AI.OP_RTYPE set_directive_priority(uint ship, Pub.AI.DirectivePriority priority)
-        {
-            IObjRW? @object = GetObjRW(ship);
-            if (@object == null)
-            {
-                return OP_FAILED;
-            }
-            IBehaviorManager? manager = GetBehaviorManager(@object);
             if (manager == null)
             {
-                return OP_FAILED;
+                return;
             }
-            return manager.set_directive_priority(priority);
+            manager.set_directive_priority(priority);
         }
 
         public static int get_behavior_id(uint ship)
@@ -333,21 +317,6 @@ public static partial class Pub
             return true;
         }
 
-        public static bool enable_all_maneuvers(uint ship)
-        {
-            IObjRW? @object = GetObjRW(ship);
-            if (@object == null)
-            {
-                return false;
-            }
-            IBehaviorManager? manager = GetBehaviorManager(@object);
-            if (manager == null)
-            {
-                return false;
-            }
-            return manager.enable_all_maneuvers();
-        }
-
         public static bool lock_maneuvers(uint ship, bool @lock)
         {
             IObjRW? @object = GetObjRW(ship);
@@ -364,7 +333,7 @@ public static partial class Pub
             return true;
         }
 
-        public static Pub.AI.ScanResponse get_scan_response(uint scanner, uint ship, uint unknown)
+        public static Pub.AI.ScanResponse get_scan_response(uint scanner, uint ship, uint good)
         {
             IObjRW? @object = GetObjRW(ship);
             if (@object == null)
@@ -376,7 +345,7 @@ public static partial class Pub
             uint client = simple != null ? simple.GetOwnerPlayer() : 0;
             if (Players.is_valid_ship_owner(client, ship))
             {
-                pClient.Send_FLPACKET_SERVER_SCANNOTIFY(client, scanner, unknown);
+                pClient.Send_FLPACKET_SERVER_SCANNOTIFY(client, scanner, good);
                 return (Pub.AI.ScanResponse)3;
             }
 
@@ -385,60 +354,43 @@ public static partial class Pub
             {
                 return (Pub.AI.ScanResponse)0;
             }
-            return manager.get_scan_response(scanner);
+            return manager.get_scan_response();
         }
 
-        public static int submit_forced_target(uint ship, uint target)
+        public static void submit_forced_target(uint ship, uint target)
         {
             IObjRW? @object = GetObjRW(ship);
             if (@object == null)
             {
-                return 0;
+                return;
             }
             IBehaviorManager? manager = GetBehaviorManager(@object);
             if (manager == null || manager.sys == null)
             {
-                return 0;
+                return;
             }
-            return manager.sys.get_target_manager().submit_forced_target(target);
+            manager.sys.get_target_manager().submit_forced_target(target);
         }
 
-        public static int remove_forced_target(uint ship, uint target)
+        public static void set_player_enemy_clamp(uint ship, int min, int max)
         {
             IObjRW? @object = GetObjRW(ship);
             if (@object == null)
             {
-                return 0;
+                return;
             }
             IBehaviorManager? manager = GetBehaviorManager(@object);
             if (manager == null || manager.sys == null)
             {
-                return 0;
-            }
-            return manager.sys.get_target_manager().remove_forced_target(target);
-        }
-
-        public static bool set_player_enemy_clamp(uint ship, int min, int max)
-        {
-            IObjRW? @object = GetObjRW(ship);
-            if (@object == null)
-            {
-                return false;
-            }
-            IBehaviorManager? manager = GetBehaviorManager(@object);
-            if (manager == null || manager.sys == null)
-            {
-                return false;
+                return;
             }
             manager.sys.get_target_manager().set_player_enemy_clamp(min, max);
-            return true;
         }
     }
 }
 
 internal static partial class pubAI_cpp
 {
-    internal const Pub.AI.OP_RTYPE OP_STATE_SET = (Pub.AI.OP_RTYPE)0;
     internal const Pub.AI.OP_RTYPE OP_ACCEPTED = (Pub.AI.OP_RTYPE)1;
     internal const Pub.AI.OP_RTYPE OP_BUSY = (Pub.AI.OP_RTYPE)2;
     internal const Pub.AI.OP_RTYPE OP_NO_SHIP = (Pub.AI.OP_RTYPE)4;
@@ -463,8 +415,6 @@ internal static partial class pubAI_cpp
             case 5: return 3;
             case 7: return 15;
             case 9: return 16;
-            case 10: return 5;
-            case 11: return 18;
             case 12: return 20;
             case 13: return 7;
             case 14: return 8;
@@ -509,13 +459,13 @@ internal static partial class pubAI_cpp
             CShip? ship = PlayerShip(followers[i]);
             if (ship != null)
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_8(ship.GetOwnerPlayer(), formation);
+                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(ship.GetOwnerPlayer(), formation);
             }
         }
         CShip? ship2 = PlayerShip(leader);
         if (ship2 != null)
         {
-            pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_8(ship2.GetOwnerPlayer(), formation);
+            pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(ship2.GetOwnerPlayer(), formation);
         }
     }
 
@@ -533,7 +483,7 @@ internal static partial class pubAI_cpp
             {
                 Pub.AI.DirectiveDelayOp delay = (Pub.AI.DirectiveDelayOp)op;
                 directive.kind = (uint)DirectiveKind.DIRECTIVE_DELAY;
-                directive.unknown0C = delay.time;
+                directive.delayTime = delay.time;
                 break;
             }
 
@@ -541,13 +491,13 @@ internal static partial class pubAI_cpp
             {
                 Pub.AI.DirectiveDockOp dock = (Pub.AI.DirectiveDockOp)op;
                 directive.kind = (uint)DirectiveKind.DIRECTIVE_DOCK;
-                directive.unknown10 = dock.target;
-                directive.unknown14 = dock.directionRing;
-                directive.unknown08 = (byte)(dock.useIndex ? 1 : 0);
-                directive.unknown18 = dock.index;
-                directive.unknown1C = dock.paceObject;
-                directive.unknown20 = dock.paceNearDistance;
-                directive.unknown24 = dock.paceFarDistance;
+                directive.dockTarget = dock.target;
+                directive.dockDirectionRing = dock.directionRing;
+                directive.dockUseIndex = (byte)(dock.useIndex ? 1 : 0);
+                directive.dockIndex = dock.index;
+                directive.paceObject = dock.paceObject;
+                directive.paceNearDistance = dock.paceNearDistance;
+                directive.paceFarDistance = dock.paceFarDistance;
                 break;
             }
 
@@ -555,10 +505,10 @@ internal static partial class pubAI_cpp
             {
                 Pub.AI.DirectiveFollowOp follow = (Pub.AI.DirectiveFollowOp)op;
                 directive.kind = (uint)DirectiveKind.DIRECTIVE_FOLLOW;
-                directive.unknown28 = follow.target;
-                directive.unknown2C = follow.distance;
-                directive.unknown30 = follow.offset;
-                directive.unknown3C = follow.maxRange;
+                directive.followTarget = follow.target;
+                directive.followDistance = follow.distance;
+                directive.followOffset = follow.offset;
+                directive.followMaxRange = follow.maxRange;
                 break;
             }
 
@@ -570,23 +520,22 @@ internal static partial class pubAI_cpp
             {
                 Pub.AI.DirectiveGotoOp go = (Pub.AI.DirectiveGotoOp)op;
                 directive.kind = (uint)DirectiveKind.DIRECTIVE_GOTO;
-                directive.unknown40 = (uint)go.gotoType;
-                directive.unknown44 = go.position;
-                directive.unknown50 = go.target;
-                directive.unknown54 = go.spline.points[0];
-                directive.unknown60 = go.spline.points[1];
-                directive.unknown6C = go.spline.points[2];
-                directive.unknown78 = go.spline.points[3];
-                directive.unknown84 = go.range;
-                directive.unknown88 = go.thrust;
-                directive.unknown8C = (byte)(go.keepMoving ? 1 : 0);
-                directive.unknown8D = (byte)(go.unknown59 ? 1 : 0);
-                directive.unknown8E = (byte)(go.forceCruise ? 1 : 0);
-                directive.unknown8F = (byte)(go.noCruise ? 1 : 0);
-                directive.unknown1C = go.paceObject;
-                directive.unknown20 = go.paceNearDistance;
-                directive.unknown24 = go.paceFarDistance;
-                directive.unknown90 = (byte)(go.noAvoidance ? 1 : 0);
+                directive.gotoType = (uint)go.gotoType;
+                directive.gotoPosition = go.position;
+                directive.gotoTarget = go.target;
+                directive.gotoSpline0 = go.spline.points[0];
+                directive.gotoSpline1 = go.spline.points[1];
+                directive.gotoSpline2 = go.spline.points[2];
+                directive.gotoSpline3 = go.spline.points[3];
+                directive.gotoRange = go.range;
+                directive.gotoThrust = go.thrust;
+                directive.gotoKeepMoving = (byte)(go.keepMoving ? 1 : 0);
+                directive.gotoForceCruise = (byte)(go.forceCruise ? 1 : 0);
+                directive.gotoNoCruise = (byte)(go.noCruise ? 1 : 0);
+                directive.paceObject = go.paceObject;
+                directive.paceNearDistance = go.paceNearDistance;
+                directive.paceFarDistance = go.paceFarDistance;
+                directive.gotoNoAvoidance = (byte)(go.noAvoidance ? 1 : 0);
                 break;
             }
 

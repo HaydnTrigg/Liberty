@@ -16,5 +16,4 @@ public partial class ThrustManager
     public bool engine_on;
     public bool auto_level;
     public bool auto_avoidance;
-    public byte[] unknown19 = new byte[3];
 }

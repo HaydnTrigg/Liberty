@@ -53,34 +53,14 @@ public partial class CSolar : CEqObj
         return (type & 0x80) != 0;
     }
 
-    public bool is_destructible()
-    {
-        return destructible;
-    }
-
-    public bool is_dynamic()
-    {
-        return dynamic;
-    }
-
     public Archetype.Solar? solararch()
     {
         return (Archetype.Solar?)archetype;
     }
 
-    public ref readonly ID_String get_loadout()
-    {
-        return ref loadout;
-    }
-
     public uint get_dest_system()
     {
         return jumpSystem;
-    }
-
-    public ref readonly ID_String get_dest_gate()
-    {
-        return ref global::System.Runtime.CompilerServices.Unsafe.As<uint, ID_String>(ref jumpObject);
     }
 
     public float get_atmosphere_range()
@@ -112,7 +92,6 @@ public partial class CSolar : CEqObj
     public bool destructible;
     public bool dynamic;
     public float atmosphereRange;
-    public ID_String loadout = new();
     public uint jumpSystem;
     public uint jumpObject;
     public bool activated;

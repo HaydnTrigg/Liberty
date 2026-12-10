@@ -6,9 +6,7 @@ public partial class BaseInfo
 {
     public BaseInfo(uint @base)
     {
-        CommReferrable.Construct(this);
         this.@base = @base;
-        difficulty = 10;
         users = 0;
         local_faction = unchecked((uint)-1);
     }
@@ -33,7 +31,6 @@ public partial class BaseInfo
             }
             else if (ini.is_value("diff"))
             {
-                difficulty = ini.get_value_int(0);
             }
             else
             {
@@ -66,10 +63,7 @@ public partial class BaseInfo
                         mission.max_difficulty = ini.get_value_float(2);
 
                         float mission_weight = !ini.is_value_empty(3) ? ini.get_value_float(3) : DEFAULT_MISSION_WEIGHT;
-                        if (AreMissionOffersOn())
-                        {
-                            faction.missions.push_back(new StdPair<NpcMission, float>(mission, mission_weight));
-                        }
+                        faction.missions.push_back(new StdPair<NpcMission, float>(mission, mission_weight));
                     }
                     else if (ini.is_value("npc"))
                     {
@@ -93,7 +87,7 @@ public partial class BaseInfo
             return;
         }
 
-        using INI_Reader reader = new();
+        INI_Reader reader = new();
         if (ini == null)
         {
             FindMBase(reader, @base);
@@ -283,37 +277,10 @@ public static partial class Globals
         s_base_infos.clear();
     }
 
-    public static void LoadBaseInfos(INI_Reader ini)
+    public static void LoadBaseInfos()
     {
         ClearBaseInfos();
         CreateBaseInfos();
-
-        while (ini.read_header())
-        {
-            if (!ini.is_header("DynBaseInfo"))
-            {
-                continue;
-            }
-
-            while (ini.read_value())
-            {
-                if (ini.is_value("nickname"))
-                {
-                    uint @base = 0;
-                    Pub.GetBaseID(ref @base, ini.get_value_string());
-                    BaseInfo? info = FindBaseInfo(@base);
-                    if (info != null)
-                    {
-                        info.load_dyn(ini);
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
-    public static void SaveBaseInfos(CFile? file)
-    {
     }
 
     public static BaseInfo? FindBaseInfo(uint @base)
@@ -329,11 +296,11 @@ internal static partial class BaseInfo_cpp
     internal const float DEFAULT_FACTION_WEIGHT = -1.0f;
     internal const float DEFAULT_MISSION_WEIGHT = 1.0f;
 
-    internal static bool FindMBase(INI_Reader ini, uint @base)
+    internal static void FindMBase(INI_Reader ini, uint @base)
     {
         if (!OpenDataIni("missions\\mBases.ini", ini))
         {
-            return false;
+            return;
         }
 
         string nickname = "";
@@ -349,11 +316,10 @@ internal static partial class BaseInfo_cpp
             {
                 if (ini.is_value("nickname") && CRuntime.StrICmp(nickname, ini.get_value_string()) == 0)
                 {
-                    return true;
+                    return;
                 }
             }
         }
-        return false;
     }
 
     internal static void CreateBaseInfos()
@@ -364,7 +330,7 @@ internal static partial class BaseInfo_cpp
             s_base_infos.try_emplace(@base, new BaseInfo(@base));
         }
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (OpenDataIni("missions\\mBases.ini", ini))
         {
             ini.read_header();

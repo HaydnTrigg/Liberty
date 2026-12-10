@@ -4,7 +4,7 @@ using static Liberty.Client.LoginList_cpp;
 
 public partial class LoginList
 {
-    public bool Load()
+    public void Load()
     {
         logins.clear();
 
@@ -35,11 +35,9 @@ public partial class LoginList
             keys.close_top();
         }
         keys.close();
-
-        return true;
     }
 
-    public bool Save()
+    public void Save()
     {
         RegKeyStack keys = new RegKeyStack();
         keys.set_root(global::Microsoft.Win32.Registry.CurrentUser);
@@ -68,13 +66,6 @@ public partial class LoginList
             keys.close_top();
         }
         keys.close();
-
-        return true;
-    }
-
-    public LoginInfo Get(uint id)
-    {
-        return logins[id];
     }
 
     public bool Has(uint id)
@@ -96,24 +87,23 @@ public partial class LoginList
 
 internal static partial class LoginList_cpp
 {
-    internal static bool ReadHexString(RegKeyStack keys, ref string value, string? name)
+    internal static void ReadHexString(RegKeyStack keys, ref string value, string? name)
     {
         int size = keys.get_string_size(name);
         if (size == -1)
         {
-            return false;
+            return;
         }
 
         string text = "";
         if (keys.get_string(name, ref text, (uint)size) != size)
         {
-            return false;
+            return;
         }
 
         string wide = "";
         HexToWide(text, ref wide);
         value = Text.FromWide(wide);
-        return true;
     }
 
     internal static void WriteHexString(RegKeyStack keys, string value, string? name)

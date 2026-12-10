@@ -6,7 +6,6 @@ public partial class VisEffectArch
     public VisEffectArch()
     {
         effect_crc = 0;
-        flags = 0;
         references = 0;
         library = -1;
     }
@@ -32,9 +31,6 @@ public partial class VisEffectArch
     public UniqueCacheString alchemy = new();
     public StdVector<UniqueCacheString> textures = new();
 
-    private byte bitfield0;
-    public bool has_alpha { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-    public uint flags;
     public int references;
     public int library;
     public StdVector<MaterialLibEntry?> materials = new();
@@ -61,5 +57,4 @@ public partial class VisBeamArch
     public float sec_core_width;
     public float head_width;
     public float flash_size;
-    public float unknown7C;
 }

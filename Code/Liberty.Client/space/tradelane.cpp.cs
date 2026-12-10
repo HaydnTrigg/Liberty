@@ -61,7 +61,6 @@ public partial class TradeLane
         if (ship == Space_GetPlayer())
         {
             ship.laneState.tunnel.stop();
-            ship.laneState.flags.tunnelKept = false;
         }
         if (ship.laneState.effect.alive())
         {
@@ -237,7 +236,6 @@ public partial class TradeLane
                 }
             }
             ship.laneState.tunnel.stop();
-            ship.laneState.flags.tunnelKept = false;
         }
         if (ship.laneState.effect.alive())
         {
@@ -264,7 +262,6 @@ public partial class TradeLane
         Archetype_Client.CliEQTradeLane? arch = get_lane_arch(ring.get());
         if (ship == Space_GetPlayer())
         {
-            ship.laneState.flags.tunnelKept = false;
             ship.laneState.tunnel.stop();
         }
         if (ship.laneState.effect.alive())
@@ -368,10 +365,6 @@ public partial class TradeLane
                 if (nextRing != null)
                 {
                     TradeLane? lane = find_lane(nextRing, side, true);
-                    if (ship.laneState.flags.travelStarted && ship == Space_GetPlayer())
-                    {
-                        ship.laneState.flags.tunnelKept = true;
-                    }
                     lane.add(ship);
                 }
                 else
@@ -524,14 +517,14 @@ public partial class CliTradeLaneEquip
         public override void Update(float dt)
         {
             float angle = equip.angle * MathConstants.DegreesToRadians;
-            DALib.Engine.SetJointState(GetInstance(), global::Liberty.Engine.Scene.JointStateType.Basic, new global::System.ReadOnlySpan<float>(in angle));
+            DALib.Engine.SetJointState(GetInstance(), new global::System.ReadOnlySpan<float>(in angle));
         }
     }
 }
 
 public static partial class Globals
 {
-    public static void Tradelane_Update(float dt, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void Tradelane_Update(float dt)
     {
         GameObject? player = Space_GetPlayer();
         if (player != null)
@@ -567,7 +560,7 @@ public static partial class Globals
         }
     }
 
-    public static bool Tradelane_StartTravel(GameObject? ring1, GameObject? ring2, GameObject? @object, bool entered)
+    public static void Tradelane_StartTravel(GameObject? ring1, GameObject? ring2, GameObject? @object, bool entered)
     {
         bool forward = true;
         uint next = 0;
@@ -580,7 +573,7 @@ public static partial class Globals
             {
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/tradelane.cpp", 810,
                     "server passed non-contigious ring information.... start tradlane command ignored");
-                return false;
+                return;
             }
         }
 
@@ -602,7 +595,6 @@ public static partial class Globals
             ship.laneState.flags.entered = true;
         }
         lane.add(ship);
-        return true;
     }
 
     public static void Tradelane_StopTravel(GameObject? ship)

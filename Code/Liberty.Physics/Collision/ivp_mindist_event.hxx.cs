@@ -9,7 +9,6 @@ public unsafe partial class IVP_Mindist_Event_Solver
 	public IVP_DOUBLE max_coll_speed;
 	public IVP_DOUBLE worst_case_speed;
 	public IVP_Mindist mindist;
-	public IVP_Environment environment;
 	public IVP_Time t_now;
 	public IVP_Time t_max;
 

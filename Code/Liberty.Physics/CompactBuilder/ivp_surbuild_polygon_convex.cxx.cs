@@ -46,10 +46,7 @@ public unsafe partial class IVP_SurfaceBuilder_Polygon_Convex
 			double_tri.pierced_triangle = double_tri.other_side;
 			double_tri.other_side.pierced_triangle = double_tri;
 			IVP_Poly_Surface ivp_sur = new IVP_Poly_Surface();
-			ivp_sur.tetras = null;
 
-			double_tri.ivp_surface = ivp_sur;
-			double_tri.other_side.ivp_surface = ivp_sur;
 
 			tri_vec.add(double_tri);
 			tri_vec.add(double_tri.other_side);

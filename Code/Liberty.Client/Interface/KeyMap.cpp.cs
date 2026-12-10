@@ -59,29 +59,25 @@ public static partial class Event
             }
         }
 
-        void remove_cancel(int keep)
+        void remove_cancel()
         {
             StdList<Event.Handler?> cancelStack = Registry().cancelStack;
             for (var it = cancelStack.begin(); it != cancelStack.end();)
             {
-                if (it.Value == this && keep == 0)
+                if (it.Value == this)
                 {
                     it = cancelStack.erase(it);
                 }
                 else
                 {
-                    if (it.Value == this)
-                    {
-                        keep--;
-                    }
                     ++it;
                 }
             }
         }
 
-        void add_cancel(int keep)
+        void add_cancel()
         {
-            remove_cancel(keep);
+            remove_cancel();
             Registry().cancelStack.push_back(this);
         }
     }
@@ -286,7 +282,7 @@ public static partial class Globals
         string path = "";
         GetFileSysPath(ref path, name, null);
 
-        using INI_Reader reader = new INI_Reader();
+        INI_Reader reader = new INI_Reader();
         if (!reader.open(path, false))
         {
             return 0;
@@ -329,12 +325,12 @@ public static partial class Globals
         return count;
     }
 
-    public static bool KeyMap_SaveUser(string? path)
+    public static void KeyMap_SaveUser(string? path)
     {
         CFile? file = CFile.fopen(path, "w");
         if (file == null)
         {
-            return false;
+            return;
         }
 
         CFile.fputs(PRODUCT_KEYMAP_HEADER, file);
@@ -367,27 +363,25 @@ public static partial class Globals
             }
         }
         CFile.fclose(file);
-        return true;
     }
 
-    public static bool KeyMap_ActivateMap(string? name)
+    public static void KeyMap_ActivateMap(string? name)
     {
         KeySet? set = GetSet(name);
         if (set == null)
         {
             global::Liberty.Platform.Interop.User32.MessageBoxW(0, "Invalid accelerator", "Error:", MB_OK);
-            return false;
+            return;
         }
 
         foreach (KeySet? active in activeSets)
         {
             if (active == set)
             {
-                return true;
+                return;
             }
         }
         activeSets.push_front(set);
-        return true;
     }
 
     public static void KeyMap_DeactivateMap(string? name)
@@ -451,7 +445,6 @@ public static partial class Globals
         state.CopyFrom(@event);
         state.message = 0;
         state.wParam = 0;
-        state.lParam = 0;
         state.modifiers = KeyMap_GetModifiers();
         if (KeyMap_Dispatch(id, 2))
         {
@@ -491,7 +484,6 @@ public static partial class Globals
 
         state.message = message;
         state.wParam = wParam;
-        state.lParam = lParam;
         state.modifiers = KeyMap_GetModifiers();
         if (KeyMap_Dispatch(@event, 1))
         {
@@ -716,12 +708,12 @@ public static partial class Globals
         }
     }
 
-    public static bool KeyMap_SetKey(int id, int key, int modifiers, int oldKey, int oldModifiers)
+    public static void KeyMap_SetKey(int id, int key, int modifiers, int oldKey, int oldModifiers)
     {
         KeyCmd? cmd = KeyMap_FindCmd(id);
         if (cmd == null)
         {
-            return false;
+            return;
         }
 
         Key old = new Key(oldKey, oldModifiers);
@@ -737,7 +729,7 @@ public static partial class Globals
                 {
                     it.Value.CopyFrom(new Key(key, modifiers));
                 }
-                return true;
+                return;
             }
         }
 
@@ -745,7 +737,6 @@ public static partial class Globals
         {
             cmd.keys.push_back(new Key(key, modifiers));
         }
-        return false;
     }
 
     public static bool KeyMap_IsCmdKeyDown(int id)
@@ -898,8 +889,6 @@ internal static partial class KeyMap_cpp
             return false;
         }
 
-        state.@event = @event;
-
         StdVector<Event.Handler?> found = new();
         var range = registry.handlers.equal_range(@event);
         for (var it = range.first; it != range.second; ++it)
@@ -966,14 +955,14 @@ internal static partial class KeyMap_cpp
         return null;
     }
 
-    internal static int LoadFile(string? name, bool throwError)
+    internal static int LoadFile(string? name)
     {
         int count = 0;
         string path = "";
         GetFileSysPath(ref path, name, null);
 
-        using INI_Reader reader = new INI_Reader();
-        if (reader.open(path, throwError))
+        INI_Reader reader = new INI_Reader();
+        if (reader.open(path, true))
         {
             if (!ReadVersion(reader))
             {
@@ -1007,7 +996,7 @@ internal static partial class KeyMap_cpp
         if (!loaded)
         {
             loaded = true;
-            if (LoadFile(defaultFile, true) != 0)
+            if (LoadFile(defaultFile) != 0)
             {
                 KeyMap_LoadUser(KeyMap_GetUserPath());
             }
@@ -1042,7 +1031,6 @@ internal static partial class KeyMap_cpp
 
     internal static bool GetBinding(KeyCmd cmd, KeyBinding? binding, uint index)
     {
-        binding!.id = cmd.id;
         if (index >= (uint)cmd.keys.size())
         {
             return false;

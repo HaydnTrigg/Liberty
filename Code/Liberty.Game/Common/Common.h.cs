@@ -25,7 +25,6 @@ public static partial class Globals
     public static float FIRE_FAILED_DELAY = 1.0f;
     public static ID_String FIRE_FAILED_SOUND = new("fire_dry");
     public static ID_String SND_CARGO_JETTISONED = new("cargo_jettison");
-    public static double DaysPerSecond = 1.0 / 60.0;
 
     public static float CHATTER_MAX_DIST = 2000.0f;
     public static float CHATTER_MAX_DIST_ATTEN = -20.0f;
@@ -42,7 +41,6 @@ public static partial class Globals
     public static ID_String DEATH_COMM_FUSE = new("death_comm");
     public static ID_String SpaceflightLocationID = new("Spaceflight");
 
-    public static uint SMM_CHANGE_STATE;
     public static uint SMM_TIMEOUT;
 
 }

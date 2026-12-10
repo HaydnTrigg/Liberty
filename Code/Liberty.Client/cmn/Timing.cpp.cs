@@ -9,11 +9,6 @@ public static partial class Globals
         return totalTime;
     }
 
-    public static uint Timing_GetFrameTime()
-    {
-        return frameTime;
-    }
-
     public static double Timing_GetDelta()
     {
         if (pauseCount != 0)
@@ -22,16 +17,6 @@ public static partial class Globals
         }
 
         return clampedDelta;
-    }
-
-    public static double Timing_GetRawDelta()
-    {
-        if (pauseCount != 0)
-        {
-            return 0.0;
-        }
-
-        return rawDelta;
     }
 
     public static void Timing_Pause()
@@ -88,7 +73,6 @@ public static partial class Globals
     {
         double dt = global::Liberty.Platform.FrameClock.WaitFrame(1.0 / minFrameRateCap);
 
-        rawDelta = dt;
         if (dt >= 1.0 / MAX_FRAME_RATE)
         {
             dt = 1.0 / MAX_FRAME_RATE;
@@ -98,32 +82,15 @@ public static partial class Globals
 
         totalTime += dt;
         frameCount++;
-        framesInPeriod++;
-
-        periodTime += dt;
-        if (periodTime > AVERAGE_PERIOD)
-        {
-            averageFrameTime = periodTime / framesInPeriod;
-            framesInPeriod = 0;
-            periodTime = 0.0;
-        }
-
-        frameTime = CRuntime.GetTickCount();
     }
 }
 
 internal static partial class Timing_cpp
 {
     internal const double MAX_FRAME_RATE = 1.0;
-    internal const double AVERAGE_PERIOD = 2.0;
-    internal static uint frameTime = CRuntime.GetTickCount();
     internal static double totalTime;
     internal static double clampedDelta;
-    internal static double rawDelta;
     internal static int frameCount;
     internal static int pauseCount = 0;
     internal static int suspendCount;
-    internal static double averageFrameTime = 0.0;
-    internal static int framesInPeriod = 0;
-    internal static double periodTime = 10.0;
 }

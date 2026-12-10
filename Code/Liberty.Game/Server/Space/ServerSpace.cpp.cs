@@ -4,10 +4,9 @@ using static Liberty.Game.Server.ServerSpace_cpp;
 
 public static partial class Pub
 {
-    public static int ReportFreeTerminal(uint arg0, int terminal)
+    public static void ReportFreeTerminal(int terminal)
     {
         freeTerminal = terminal;
-        return 0;
     }
 }
 
@@ -37,10 +36,10 @@ public static partial class Phantom
 
 public static partial class Globals
 {
-    public static void StartupSpace(uint max_players, bool allow_pvp)
+    public static void StartupSpace(bool allow_pvp)
     {
         allowPvP = allow_pvp;
-        SysDB.Startup(max_players);
+        SysDB.Startup();
         ServerFuseDB.Load();
     }
 
@@ -48,7 +47,6 @@ public static partial class Globals
     {
         ServerFuseDB.Shutdown();
         SysDB.Shutdown();
-        foundSystem = null;
     }
 
     public static void RemoveClientFromSpace(uint client)
@@ -97,7 +95,7 @@ public static partial class Globals
         return it != SysDB.SysMap.end() ? it.Value.second : null;
     }
 
-    public static bool TakeHomelessObject(GameObject? @object, PhySys.CreateParms parms)
+    public static void TakeHomelessObject(GameObject? @object, PhySys.CreateParms parms)
     {
         for (StdList<HomelessObject>.Iterator it = homelessObjects.begin(); it != homelessObjects.end(); ++it)
         {
@@ -106,13 +104,12 @@ public static partial class Globals
                 parms.CopyFrom(it.Value.parms);
                 homelessObjects.erase(it);
                 ForgetFound(@object);
-                return true;
+                return;
             }
         }
-        return false;
     }
 
-    public static bool DestroyHomelessObject(GameObject? @object)
+    public static void DestroyHomelessObject(GameObject? @object)
     {
         for (StdList<HomelessObject>.Iterator it = homelessObjects.begin(); it != homelessObjects.end(); ++it)
         {
@@ -126,10 +123,9 @@ public static partial class Globals
                 SendControllerMessage((int)CONTROLLER_MSG_OBJECT_DESTROYED, message);
 
                 @object.Delete();
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     public static void AddHomelessObject(GameObject? @object, PhySys.CreateParms parms)
@@ -146,7 +142,6 @@ public static partial class Globals
         if (@object != null && CObjectCast<CSimple>(@object).get_id() == id)
         {
             lastFound.CopyFrom((GameObject?)null);
-            foundSystem = null;
         }
     }
 
@@ -216,12 +211,12 @@ public static partial class Globals
         StarSystem? system = FindStarSystem(player.system);
         bool docked = false;
 
-        if ((player.unknown410 & ID_MASK) != 0)
+        if ((player.launchBase & ID_MASK) != 0)
         {
             StdList<IObjRW?> docks = new();
             if (system != null)
             {
-                system.find_docking(docks, player.unknown410);
+                system.find_docking(docks, player.launchBase);
             }
 
             if (!docks.empty())
@@ -249,9 +244,9 @@ public static partial class Globals
             }
             else
             {
-                SERVER_WARNING("Server/Space/ServerSpace.cpp", 333, "No docking rings for base %X", player.unknown410);
+                SERVER_WARNING("Server/Space/ServerSpace.cpp", 333, "No docking rings for base %X", player.launchBase);
 
-                CSimple? @base = system != null ? CObjectCast<CSimple>(system.find(player.unknown410)) : null;
+                CSimple? @base = system != null ? CObjectCast<CSimple>(system.find(player.launchBase)) : null;
                 if (@base != null)
                 {
                     Vector direction = -@base.get_position();
@@ -264,11 +259,11 @@ public static partial class Globals
                 }
             }
 
-            player.unknown410 = 0;
+            player.launchBase = 0;
         }
-        else if (!player.unknown414.IsEmpty() && system != null)
+        else if (!player.startingRing.IsEmpty() && system != null)
         {
-            CSolar? solar = CObjectCast<CSolar>(system.find_solar(player.unknown414.id));
+            CSolar? solar = CObjectCast<CSolar>(system.find_solar(player.startingRing.id));
             if (solar != null)
             {
                 dock_object = solar.get_id();
@@ -294,7 +289,6 @@ internal static partial class ServerSpace_cpp
     internal static int freeTerminal;
 
     internal static Watcher<GameObject> lastFound = new();
-    internal static StarSystem? foundSystem;
 
     internal static StdList<Ship?> jumpedShips = new();
 

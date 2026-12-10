@@ -62,7 +62,6 @@ public static partial class ivu_types
 	public const float P_FLOAT_MAX = 1e20f;
 
 	public const float IVP_PI = 3.14159265358979323846f;
-	public const float IVP_PI_2 = 1.57079632679489661923f;
 	public const float P_DOUBLE_MAX = P_FLOAT_MAX;
 	public const float P_DOUBLE_RES = P_FLOAT_RES;
 	public const float IVP_3D_SOLVER_NULLSTELLE_EPS = 3e-3f;

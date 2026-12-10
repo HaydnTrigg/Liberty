@@ -4,7 +4,7 @@ using static Liberty.Game.Common.Systems_cpp;
 
 public static partial class Universe
 {
-    public static bool Startup(string? file_name)
+    public static void Startup(string? file_name)
     {
         if (StartupCount == 0)
         {
@@ -32,7 +32,6 @@ public static partial class Universe
             }
         }
         StartupCount++;
-        return UniverseFileSystem != null;
     }
 
     public static void Shutdown()
@@ -125,17 +124,6 @@ public static partial class Universe
         return @base;
     }
 
-    public static uint get_gate_system(uint gate)
-    {
-        StdMap<uint, uint>.Iterator it = TheUniverse.gates.find(gate);
-        if (it == TheUniverse.gates.end())
-        {
-            COMMON_WARNING("Common/Systems.cpp", 2605, "get_gate_system(%d) failed", gate);
-            return 0;
-        }
-        return it.Value.second;
-    }
-
     public static Universe.IZone? get_zone(uint id)
     {
         StdMap<uint, ZONE>.Iterator it = TheUniverse.zones.find(id);
@@ -147,7 +135,7 @@ public static partial class Universe
         return it.Value.second;
     }
 
-    public static Universe.IZone? get_zone(uint arg0, string? nickname)
+    public static Universe.IZone? get_zone(string? nickname)
     {
         StdMap<uint, ZONE>.Iterator it = TheUniverse.zones.find(CreateID(nickname));
         if (it == TheUniverse.zones.end())
@@ -158,18 +146,7 @@ public static partial class Universe
         return it.Value.second;
     }
 
-    public static Universe.IZone? get_non_const_zone(uint arg0, uint id)
-    {
-        StdMap<uint, ZONE>.Iterator it = TheUniverse.zones.find(id);
-        if (it == TheUniverse.zones.end())
-        {
-            COMMON_WARNING("Common/Systems.cpp", 2639, "get_non_const_zone(%d) failed", id);
-            return null;
-        }
-        return it.Value.second;
-    }
-
-    public static Universe.IZone? get_non_const_zone(uint arg0, string? nickname)
+    public static Universe.IZone? get_non_const_zone(string? nickname)
     {
         StdMap<uint, ZONE>.Iterator it = TheUniverse.zones.find(CreateID(nickname));
         if (it == TheUniverse.zones.end())
@@ -178,40 +155,6 @@ public static partial class Universe
             return null;
         }
         return it.Value.second;
-    }
-
-    public static Universe.IZone? first_zone(uint system)
-    {
-        StdMap<uint, SYSTEM>.Iterator it = TheUniverse.systems.find(system);
-        if (it == TheUniverse.systems.end() || it.Value.second.zones.empty())
-        {
-            return null;
-        }
-        return it.Value.second.zones.front().zone;
-    }
-
-    public static Universe.IZone? next_zone(Universe.IZone? zone)
-    {
-        if (zone == null)
-        {
-            return null;
-        }
-        StdMap<uint, SYSTEM>.Iterator it = TheUniverse.systems.find(zone.get_system());
-        if (it == TheUniverse.systems.end())
-        {
-            return null;
-        }
-
-        StdList<ISystem.Zone> zones = it.Value.second.zones;
-        for (StdList<ISystem.Zone>.Iterator entry = zones.begin(); entry != zones.end(); ++entry)
-        {
-            if (entry.Value.zone != null && entry.Value.zone.get_id() == zone.get_id())
-            {
-                ++entry;
-                return entry != zones.end() ? entry.Value.zone : null;
-            }
-        }
-        return null;
     }
 }
 
@@ -988,13 +931,6 @@ internal static partial class Systems_cpp
 
     public partial class UNIVERSE
     {
-        protected virtual void Destruct()
-        {
-            clear();
-        }
-
-        public void Delete() => Destruct();
-
         public void clear()
         {
             foreach (ref StdPair<uint, SYSTEM> entry in systems)
@@ -1123,17 +1059,17 @@ internal static partial class Systems_cpp
         }
     }
 
-    internal static bool LoadObjects(string? file)
+    internal static void LoadObjects(string? file)
     {
         Objects.clear();
 
         string path = "";
         Universe.get_filename(ref path, file);
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(path, false))
         {
-            return false;
+            return;
         }
         Objects.reserve(300);
         while (ini.read_header())
@@ -1144,7 +1080,6 @@ internal static partial class Systems_cpp
                 ReadObject(Objects.back(), ini);
             }
         }
-        return true;
     }
 
     internal static int GetConnectionType(in ID_String archetype)
@@ -1348,11 +1283,6 @@ internal static partial class Systems_cpp
         public override Vector get_size()
         {
             return size;
-        }
-
-        public override int get_mesh()
-        {
-            return mesh;
         }
 
         public override float get_radius()
@@ -1950,14 +1880,6 @@ internal static partial class Systems_cpp
             return best;
         }
 
-        public override Universe.IZone? find_zone(in Vector position)
-        {
-            return SmallestZone(position, 0.1f, (Universe.IZone? _) =>
-            {
-                return true;
-            });
-        }
-
         public override Universe.IZone? find_flight_zone(in Vector position)
         {
             return SmallestZone(position, 0.1f, (Universe.IZone? zone) =>
@@ -1979,13 +1901,12 @@ internal static partial class Systems_cpp
             return connections.size();
         }
 
-        public override bool get_connection(int index, Universe.ISystem.Connection connection)
+        public override void get_connection(int index, Universe.ISystem.Connection connection)
         {
             if ((uint)index < (uint)connections.size())
             {
                 connection.CopyFrom(connections[index]);
             }
-            return false;
         }
 
         public override uint get_object_count()
@@ -2016,11 +1937,6 @@ internal static partial class Systems_cpp
         public override byte get_visit()
         {
             return visit;
-        }
-
-        public override void set_visit(byte systemVisit)
-        {
-            visit = systemVisit;
         }
 
         public override float get_nav_map_scale()
@@ -2178,24 +2094,12 @@ internal static partial class Systems_cpp
         {
             clear();
 
-            using INI_Reader ini = new();
+            INI_Reader ini = new();
             if (ini.open(file, false))
             {
                 Reputation.BeginStaticVibes();
                 while (ini.read_header())
                 {
-                    if (ini.is_header("Time"))
-                    {
-                        while (ini.read_value())
-                        {
-                            if (ini.is_value("seconds_per_day"))
-                            {
-                                DaysPerSecond = 1.0 / ini.value_num(0);
-                                break;
-                            }
-                        }
-                    }
-
                     if (ini.is_header("System"))
                     {
                         read_system(ini);
@@ -2295,7 +2199,7 @@ internal static partial class Systems_cpp
 
         public void read_system_file(SYSTEM system, string? path)
         {
-            using INI_Reader ini = new();
+            INI_Reader ini = new();
             if (!ini.open(path, false))
             {
                 return;

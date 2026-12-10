@@ -26,14 +26,13 @@ public partial class EqObj
         return is_fuse_burning();
     }
 
-    public override int fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
+    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
     {
         if (starSystem == null || is_dead())
         {
-            return -5;
+            return;
         }
 
-        int result = 0;
         StdVector<ushort> fired = new();
         CSimple? gunTarget = null;
         ushort gunSubTarget = SUBOBJ_ID_NONE;
@@ -43,7 +42,6 @@ public partial class EqObj
             ServerEquip? server = find_server_equip(guns[(int)i]);
             if (server == null)
             {
-                result = -2;
                 continue;
             }
 
@@ -90,7 +88,6 @@ public partial class EqObj
             }
             get_system().guns_fired(get_id(), fired, position, (uint)client);
         }
-        return result;
     }
 
     public override int tractor_single(ushort tractor, IObjRW? @object, int client)
@@ -127,18 +124,18 @@ public partial class EqObj
         {
             XTractorObjects info = new();
             info.ship = get_id();
-            info.unknown04 = tractor;
+            info.tractor = tractor;
             info.objects.push_back(@object.get_id());
             starSystem.tractor_objects(client, info);
         }
         return result;
     }
 
-    public override int tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
+    public override void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
     {
         if (starSystem == null || is_dead())
         {
-            return -5;
+            return;
         }
 
         int result = 0;
@@ -175,21 +172,20 @@ public partial class EqObj
         {
             XTractorObjects info = new();
             info.ship = get_id();
-            info.unknown04 = tractor;
+            info.tractor = tractor;
             foreach (var @object in objects)
             {
                 info.objects.push_back(@object.get_id());
             }
             starSystem.tractor_objects(client, info);
         }
-        return result;
     }
 
-    public override int set_gun_target(ushort gun, IObjRW? target, ushort sub_obj, int client)
+    public override void set_gun_target(ushort gun, IObjRW? target, ushort sub_obj, int client)
     {
         if (starSystem == null || is_dead())
         {
-            return -5;
+            return;
         }
 
         int result = 0;
@@ -225,14 +221,13 @@ public partial class EqObj
         {
             starSystem.set_gun_target(get_id(), gun, target, sub_obj, client);
         }
-        return result;
     }
 
-    public override int toggle_item(ushort id, bool on, int client)
+    public override void toggle_item(ushort id, bool on, int client)
     {
         if (starSystem == null || is_dead())
         {
-            return -5;
+            return;
         }
 
         int result = 0;
@@ -264,10 +259,9 @@ public partial class EqObj
         {
             starSystem.activate_equip(get_id(), id, on, client);
         }
-        return result;
     }
 
-    public override int use_item(ushort id, uint count, int arg2)
+    public override int use_item(ushort id, uint count, int client)
     {
         if (starSystem == null || is_dead())
         {
@@ -290,11 +284,11 @@ public partial class EqObj
         switch (cargo.EquipArch().get_class_type())
         {
             case Archetype.AClassType.REPAIR_KIT:
-                used = use_repair_kits(id, cargo.EquipArch(), (int)count);
+                used = use_repair_kits(cargo.EquipArch(), (int)count);
                 break;
 
             case Archetype.AClassType.SHIELD_BATTERY:
-                used = use_shield_batteries(id, cargo.EquipArch(), (int)count);
+                used = use_shield_batteries(cargo.EquipArch(), (int)count);
                 break;
 
             default:
@@ -311,7 +305,7 @@ public partial class EqObj
         return 0;
     }
 
-    public int use_repair_kits(ushort arg0, Archetype.Equipment? kit, int count)
+    public int use_repair_kits(Archetype.Equipment? kit, int count)
     {
         if (ceqobj().get_relative_health() >= 1.0f)
         {
@@ -346,7 +340,7 @@ public partial class EqObj
         return used;
     }
 
-    public int use_shield_batteries(ushort arg0, Archetype.Equipment? battery, int count)
+    public int use_shield_batteries(Archetype.Equipment? battery, int count)
     {
         float lowest = 1.0f;
         CEquip? shield = null;
@@ -409,7 +403,7 @@ public partial class EqObj
         starSystem.add_active(this);
     }
 
-    public bool remove_docking(int dock, uint @object)
+    public void remove_docking(int dock, uint @object)
     {
         for (StdList<EqObj.Docking>.Iterator it = dockings.begin(); it != dockings.end(); ++it)
         {
@@ -417,13 +411,12 @@ public partial class EqObj
             {
                 dockings.erase(it);
                 starSystem.remove_active(this);
-                return true;
+                return;
             }
         }
-        return false;
     }
 
-    public void update_docking(float arg0)
+    public void update_docking()
     {
         CEqObj? eqobj = ceqobj();
         StdList<EqObj.Docking>.Iterator it = dockings.begin();
@@ -561,7 +554,7 @@ public partial class EqObj
             }
         }
 
-        update_docking(delta);
+        update_docking();
 
         foreach (var server in equipment)
         {
@@ -595,7 +588,6 @@ public partial class EqObj
                     DeathFuseMessage fuse = new();
                     fuse.system = starSystem.get_id();
                     fuse.@object = get_id();
-                    get_type(ref fuse.type);
                     fuse.time = 0.0f;
                     SendControllerMessage((int)CONTROLLER_MSG_DEATH_FUSE, fuse);
 
@@ -624,7 +616,6 @@ public partial class EqObj
             else if (!SinglePlayer() && type == FUSE && is_player())
             {
                 SendGroupMessageToAll((BaseGroupMessage.Type)20, get_owner_player());
-                serverStats.deaths++;
             }
         }
 
@@ -794,23 +785,22 @@ public partial class EqObj
         }
     }
 
-    public bool destroy_group(string? group, DamageEntry.SubObjFate fate, DamageList damage)
+    public void destroy_group(string? group, DamageEntry.SubObjFate fate, DamageList damage)
     {
         CArchGroup? archGroup = ceqobj().archGroupManager.FindByName(group);
         if (archGroup == null)
         {
-            return false;
+            return;
         }
         destroy_collision_group(archGroup, fate, damage, true);
-        return true;
     }
 
-    public bool damage_group(string? group, float hit_pts, bool relative, DamageList damage)
+    public void damage_group(string? group, float hit_pts, bool relative, DamageList damage)
     {
         CArchGroup? archGroup = ceqobj().archGroupManager.FindByName(group);
         if (archGroup == null)
         {
-            return false;
+            return;
         }
 
         if (relative)
@@ -828,26 +818,24 @@ public partial class EqObj
                 damage_collision_group(archGroup, loss, damage);
             }
         }
-        return true;
     }
 
-    public bool destroy_hp_attachment(string? hardpoint, DamageEntry.SubObjFate fate, DamageList damage)
+    public void destroy_hp_attachment(string? hardpoint, DamageEntry.SubObjFate fate, DamageList damage)
     {
         CExternalEquip? equip = ceqobj().equipManager.FindByHardpoint(hardpoint);
         if (equip == null)
         {
-            return false;
+            return;
         }
         destroy_equipment(equip, fate, damage);
-        return true;
     }
 
-    public bool damage_hp_attachment(string? hardpoint, float hit_pts, bool relative, DamageList damage)
+    public void damage_hp_attachment(string? hardpoint, float hit_pts, bool relative, DamageList damage)
     {
         CExternalEquip? equip = ceqobj().equipManager.FindByHardpoint(hardpoint);
         if (equip == null)
         {
-            return false;
+            return;
         }
 
         if (relative)
@@ -862,12 +850,10 @@ public partial class EqObj
                 damage_equipment(equip, loss, damage);
             }
         }
-        return true;
     }
 
-    public bool dump_cargo(string? hardpoint, DamageList damage)
+    public void dump_cargo(string? hardpoint, DamageList damage)
     {
-        bool dumped = false;
         CEquipTraverser traverser = new((int)EQUIP_CARGO);
         for (CECargo? cargo = (CECargo?)ceqobj().equipManager.Traverse(traverser); cargo != null;
             cargo = (CECargo?)ceqobj().equipManager.Traverse(traverser))
@@ -889,7 +875,6 @@ public partial class EqObj
                 continue;
             }
 
-            dumped = true;
             if (hardpoint != null)
             {
                 item.set_hardpoint(hardpoint);
@@ -904,10 +889,9 @@ public partial class EqObj
             damage.add_damage_entry(cargo.GetID(), 0.0f, DamageEntry.SubObjFate.SOF_DESTROYED);
             NoteLootVisit(CBase_state.cobj, damage.get_inflictor_owner_player());
         }
-        return dumped;
     }
 
-    public bool destroy_shields(DamageList damage)
+    public void destroy_shields(DamageList damage)
     {
         CEquipTraverser traverser = new((int)EQUIP_SHIELD);
         for (CEquip? shield = ceqobj().equipManager.Traverse(traverser); shield != null;
@@ -915,7 +899,6 @@ public partial class EqObj
         {
             damage_shield(shield, -1.0f, damage);
         }
-        return true;
     }
 
     public override void process_damage_hit(in DamageHit hit, DamageList damage)
@@ -1130,7 +1113,6 @@ public partial class EqObj
                         message.system = starSystem.get_id();
                         message.@object = get_id();
                         message.inflictor = damage.get_inflictor_id();
-                        message.cause = (uint)damage.get_cause();
                         cargo.GetEquipDesc(message.item);
                         SendControllerMessage((int)CONTROLLER_MSG_EQUIPMENT_LOOT, message);
                         item.CopyFrom(message.item);
@@ -1199,7 +1181,6 @@ public partial class EqObj
                     message.system = starSystem.get_id();
                     message.@object = get_id();
                     message.inflictor = damage.get_inflictor_id();
-                    message.cause = (uint)damage.get_cause();
                     equip.GetEquipDesc(message.item);
                     SendControllerMessage((int)CONTROLLER_MSG_EQUIPMENT_LOOT, message);
                     item.CopyFrom(message.item);
@@ -1255,11 +1236,11 @@ public partial class EqObj
         return base.damage_hull(damage, damage_list);
     }
 
-    public bool damage_equipment(CEquip? equip, float damage, DamageList damage_list)
+    public void damage_equipment(CEquip? equip, float damage, DamageList damage_list)
     {
         if (damage == 0.0f || equip.IsDestroyed())
         {
-            return false;
+            return;
         }
 
         float hitPts = damage_list.get_hit_pts_left(equip.GetID());
@@ -1298,13 +1279,13 @@ public partial class EqObj
 
         if (newHitPts == hitPts)
         {
-            return false;
+            return;
         }
 
         if (newHitPts > 0.0f)
         {
             damage_list.add_damage_entry(equip.GetID(), newHitPts, DamageEntry.SubObjFate.SOF_ALIVE);
-            return false;
+            return;
         }
 
         DamageEntry.SubObjFate fate = DamageEntry.SubObjFate.SOF_DEBRIS;
@@ -1313,14 +1294,13 @@ public partial class EqObj
             fate = DamageEntry.SubObjFate.SOF_ALIVE;
         }
         destroy_equipment(equip, fate, damage_list);
-        return true;
     }
 
-    public bool damage_shield(CEquip? shield, float damage, DamageList damage_list)
+    public void damage_shield(CEquip? shield, float damage, DamageList damage_list)
     {
         if (damage == 0.0f || shield.IsDestroyed())
         {
-            return false;
+            return;
         }
 
         float hitPts = damage_list.get_hit_pts_left(shield.GetID());
@@ -1360,24 +1340,10 @@ public partial class EqObj
             }
         }
 
-        bool crossed = false;
         if (newHitPts != hitPts)
         {
             damage_list.add_damage_entry(shield.GetID(), newHitPts, DamageEntry.SubObjFate.SOF_ALIVE);
-
-            float maxHitPts = shield.GetMaxHitPoints();
-            float newRelative = maxHitPts != 0.0f ? newHitPts / maxHitPts : 0.0f;
-            float threshold = ((CEShield)shield).offlineThreshold;
-            if (shield.GetRelativeHealth() > threshold)
-            {
-                crossed = newRelative < threshold;
-            }
-            else
-            {
-                crossed = newRelative > threshold;
-            }
         }
-        return crossed;
     }
 
     public void destroy_collision_group(CArchGroup? group, DamageEntry.SubObjFate fate, DamageList damage, bool contents)
@@ -1520,17 +1486,17 @@ public partial class EqObj
         }
     }
 
-    public bool damage_energy(float damage, DamageList damage_list)
+    public void damage_energy(float damage, DamageList damage_list)
     {
         if (damage == 0.0f)
         {
-            return false;
+            return;
         }
 
         CEqObj? eqobj = ceqobj();
         if (eqobj.get_max_power() <= 0.0f)
         {
-            return false;
+            return;
         }
 
         float power = damage_list.get_hit_pts_left(SUBOBJ_ID_POWER);
@@ -1567,10 +1533,9 @@ public partial class EqObj
 
         if (newPower == power)
         {
-            return false;
+            return;
         }
         damage_list.add_damage_entry(SUBOBJ_ID_POWER, newPower, DamageEntry.SubObjFate.SOF_ALIVE);
-        return newPower <= 0.0f;
     }
 
     public override void limit_damage(DamageList damage, float relative_health)
@@ -1607,7 +1572,7 @@ public partial class EqObj
         if (in_damage_callback())
         {
             SERVER_ERROR("Server/Space/EqObj.cpp", 1808, "ID(0x%X) Arch(%s): Tried to apply damage of type %s within another damage callback.", get_id(),
-                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString(damage.get_cause()));
+                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString());
         }
 
         set_damage_callback(true);
@@ -1941,7 +1906,6 @@ public partial class EqObj
                     DeathFuseMessage message = new();
                     message.system = starSystem.get_id();
                     message.@object = get_id();
-                    get_type(ref message.type);
                     message.time = 0.0f;
                     SendControllerMessage((int)CONTROLLER_MSG_DEATH_FUSE, message);
 
@@ -1963,19 +1927,19 @@ public partial class EqObj
         if (starSystem != null && burning)
         {
             FLPACKET_BURNFUSE info = new();
-            info.unknown00 = inflictor;
-            info.unknown04 = get_id();
-            info.unknown08 = fuse.id;
-            info.unknown0C = sub_obj;
-            info.unknown10 = fuse_t;
-            info.unknown14 = lifetime;
-            info.unknown18 = 1;
+            info.inflictor = inflictor;
+            info.@object = get_id();
+            info.fuseId = fuse.id;
+            info.subObj = sub_obj;
+            info.time = fuse_t;
+            info.lifetime = lifetime;
+            info.ignite = 1;
             starSystem.burn_fuse(info);
         }
         return lit;
     }
 
-    public bool unlight_fuse(in ID_String fuse, ushort sub_obj, float fuse_t)
+    public void unlight_fuse(in ID_String fuse, ushort sub_obj, float fuse_t)
     {
         foreach (var lighted in fuses)
         {
@@ -1984,17 +1948,16 @@ public partial class EqObj
                 if (lighted.UnBurn(sub_obj, fuse_t) && starSystem != null)
                 {
                     FLPACKET_BURNFUSE info = new();
-                    info.unknown04 = get_id();
-                    info.unknown08 = fuse.id;
-                    info.unknown0C = sub_obj;
-                    info.unknown10 = fuse_t;
-                    info.unknown18 = 0;
+                    info.@object = get_id();
+                    info.fuseId = fuse.id;
+                    info.subObj = sub_obj;
+                    info.time = fuse_t;
+                    info.ignite = 0;
                     starSystem.burn_fuse(info);
                 }
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     public bool is_fuse_burning()
@@ -2102,22 +2065,12 @@ internal static partial class EqObj_cpp
         if (behavior != null)
         {
             DamageNotice notice = new();
-            notice.system = message.system;
-            notice.inflictor = message.inflictor;
             notice.@object = message.@object;
-            notice.equipType = message.equipType;
-            notice.groupType = message.groupType;
             notice.cause = message.cause;
             notice.damage = message.damage;
-            notice.relativeDamage = message.relativeDamage;
-            notice.relativeHealth = message.relativeHealth;
 
             DamageEvent @event = new();
-            @event.system = notice.system;
-            @event.inflictor = notice.inflictor;
             @event.ship = notice.@object;
-            @event.equipType = notice.equipType;
-            @event.groupType = notice.groupType;
             @event.type = (int)notice.cause;
             @event.amount = notice.damage;
 

@@ -10,7 +10,7 @@ public static partial class Globals
         voice = Voice_Find(voiceID);
     }
 
-    public static void Messaging_Update(float delta)
+    public static void Messaging_Update()
     {
         StdList<Message> messages = Messages();
         if (messages.empty() || messages.front().playing())
@@ -26,14 +26,14 @@ public static partial class Globals
         }
     }
 
-    public static void Messaging_Say(uint line, bool streamed)
+    public static void Messaging_Say(uint line)
     {
-        Say(line, streamed);
+        Say(line);
     }
 
     public static void Messaging_SayByName(string? line)
     {
-        Say(CreateID(line), false);
+        Say(CreateID(line));
     }
 }
 
@@ -45,10 +45,9 @@ internal static partial class NN_Messaging_cpp
 
     public partial class Message
     {
-        public Message(uint line, bool streamed)
+        public Message(uint line)
         {
             this.line = line;
-            this.streamed = streamed;
             instance = null;
         }
 
@@ -84,7 +83,6 @@ internal static partial class NN_Messaging_cpp
             if (sound != null)
             {
                 SoundParams @params = new();
-                @params.streamed = (byte)(streamed ? 1 : 0);
                 Sound_PlayOnce(sound, @params, ref instance);
                 if (instance != null)
                 {
@@ -99,7 +97,6 @@ internal static partial class NN_Messaging_cpp
         }
 
         public uint line;
-        public bool streamed;
         public Sound.Source? instance;
     }
 
@@ -111,7 +108,7 @@ internal static partial class NN_Messaging_cpp
         return Messages_messages;
     }
 
-    internal static void Say(uint line, bool streamed)
+    internal static void Say(uint line)
     {
         StdList<Message> messages = Messages();
         int count = messages.size();
@@ -128,7 +125,7 @@ internal static partial class NN_Messaging_cpp
                 return;
             }
         }
-        messages.emplace_back(new Message(line, streamed));
+        messages.emplace_back(new Message(line));
         if (count == 0)
         {
             messages.front().play();

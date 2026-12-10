@@ -6,7 +6,6 @@ public abstract partial class IVP_VHash
 	{
 		size_mm = size_i - 1;
 		nelems = 0;
-		dont_free = IVP_FALSE;
 		elems = new IVP_VHash_Elem[size_i];
 	}
 
@@ -29,8 +28,6 @@ public abstract partial class IVP_VHash
 			e++;
 		}
 		nelems = old_nelems;
-
-		dont_free = IVP_FALSE;
 	}
 
 	public void add_elem(object elem, int hash_index)
@@ -104,9 +101,6 @@ public abstract partial class IVP_VHash
 					if (ideal_pos <= pos)
 					{
 						if (ideal_pos > last_pos) continue;
-					}
-					else
-					{
 					}
 				}
 			}
@@ -263,9 +257,6 @@ public partial class IVP_VHash_Store<TValue>
 					if (ideal_pos <= pos)
 					{
 						if (ideal_pos > last_pos) continue;
-					}
-					else
-					{
 					}
 				}
 			}

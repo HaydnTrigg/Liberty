@@ -82,19 +82,14 @@ public sealed class CFile
 
     public static int ferror(CFile file) => file.error ? 1 : 0;
 
-    public static int fprintf(CFile file, string format, params object?[] args)
-    {
-        byte[] bytes = CRuntime.Ansi(CFormat.Sprintf(format, args));
-        return file.Write(bytes) ? bytes.Length : EOF;
-    }
+    public static void fprintf(CFile file, string format, params object?[] args) =>
+        file.Write(CRuntime.Ansi(CFormat.Sprintf(format, args)));
 
-    public static int vfprintf(CFile file, string format, params object?[] args) => fprintf(file, format, args);
+    public static void vfprintf(CFile file, string format, params object?[] args) => fprintf(file, format, args);
 
-    public static int fputs(string text, CFile file) => file.Write(CRuntime.Ansi(text)) ? 0 : EOF;
+    public static void fputs(string text, CFile file) => file.Write(CRuntime.Ansi(text));
 
-    public static int fputc(int c, CFile file) => file.Write([unchecked((byte)c)]) ? c & 0xFF : EOF;
-
-    public static int fgetc(CFile file) => file.ReadByte();
+    public static void fputc(int c, CFile file) => file.Write([unchecked((byte)c)]);
 
     public static int fread(Span<byte> buffer, int size, int count, CFile file)
     {
@@ -125,7 +120,7 @@ public sealed class CFile
         return file.Write(buffer[..Math.Min(size * count, buffer.Length)]) ? count : 0;
     }
 
-    public static int fseek(CFile file, int offset, int origin)
+    public static void fseek(CFile file, int offset, int origin)
     {
         try
         {
@@ -137,11 +132,9 @@ public sealed class CFile
                 _ => throw new ArgumentException(null, nameof(origin)),
             };
             file.stream.Seek(offset, seekOrigin);
-            return 0;
         }
         catch (Exception exception) when (exception is IOException or ArgumentException)
         {
-            return -1;
         }
     }
 

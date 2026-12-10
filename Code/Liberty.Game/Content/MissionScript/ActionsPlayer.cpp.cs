@@ -14,13 +14,12 @@ public partial class Act_AdjAcct
         amount = ini.get_value_int(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission.owner_client) != null)
         {
             mission.owner_player.adjust_cash(amount);
         }
-        return true;
     }
 }
 
@@ -40,12 +39,12 @@ public partial class Act_RemoveCargo
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         MissionLoot? loot = mission.find_loot(mission.find_loot_id(cargo));
         if (loot == null)
         {
-            return true;
+            return;
         }
 
         uint good = 0;
@@ -57,7 +56,6 @@ public partial class Act_RemoveCargo
         {
             Pub.Player.RemoveCargo(mission.owner_client, finder.id, count);
         }
-        return true;
     }
 }
 
@@ -72,7 +70,6 @@ public partial class Act_SetShipAndLoadout
     {
         if (!ini.is_value_empty(0))
         {
-            ship_name = ini.get_value_string(0);
             if (CRuntime.StrICmp(ini.get_value_string(0), "none") != 0)
             {
                 Pub.GetShipID(ref ship, ini.get_value_string(0));
@@ -81,7 +78,6 @@ public partial class Act_SetShipAndLoadout
 
         if (!ini.is_value_empty(1))
         {
-            loadout_name = ini.get_value_string(1);
             if (CRuntime.StrICmp(ini.get_value_string(1), "none") != 0)
             {
                 uint id = 0;
@@ -93,10 +89,9 @@ public partial class Act_SetShipAndLoadout
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         Pub.Player.SetShipAndLoadout(mission.owner_client, ship, loadout);
-        return true;
     }
 }
 
@@ -114,10 +109,9 @@ public partial class Act_MovePlayer
         range = ini.get_value_float(3) * ini.get_value_float(3);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         mission.move_player(position, range);
-        return true;
     }
 }
 
@@ -136,12 +130,12 @@ public partial class Act_SetOrient
         orientation.Z = ini.get_value_float(4);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = mission.find_object_id(@object);
         if (IsNullID(id))
         {
-            return false;
+            return;
         }
 
         Vector position = default;
@@ -156,7 +150,6 @@ public partial class Act_SetOrient
                 RelocateShip(id, system.get_id(), position, new Matrix3(orientation));
             }
         }
-        return true;
     }
 }
 
@@ -179,13 +172,12 @@ public partial class Act_SetInitialPlayerPos
         transform.Orientation = new Matrix3(new Quaternion(qw, qx, qy, qz));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (Pub.Player.SetInitialPos(mission.owner_client, transform.Translation) == 0)
         {
             Pub.Player.SetInitialOrnt(mission.owner_client, transform.Orientation);
         }
-        return true;
     }
 }
 
@@ -202,10 +194,9 @@ public partial class Act_ForceLand
         Pub.GetBaseID(ref @base, name);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         Pub.Player.ForceLand(mission.owner_client, @base);
-        return true;
     }
 }
 
@@ -221,12 +212,12 @@ public partial class Act_DockRequest
         target = Pub.GetNicknameId(ini.get_value_string(0));
     }
 
-    public override bool execute()
+    public override void execute()
     {
         MPlayer? player = GetFirstPlayer();
         if (player == null)
         {
-            return false;
+            return;
         }
 
         uint ship = player.get_ship_id();
@@ -234,7 +225,6 @@ public partial class Act_DockRequest
         {
             Pub.SpaceObj.DockRequest(ship, target);
         }
-        return true;
     }
 }
 
@@ -262,7 +252,7 @@ public partial class Act_LockDock
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         uint id = Pub.GetNicknameId(gate);
         uint client = mission.owner_client;
@@ -293,7 +283,6 @@ public partial class Act_LockDock
                 UnlockGate(ALL_OBJECTS, id);
             }
         }
-        return true;
     }
 }
 
@@ -313,13 +302,12 @@ public partial class Act_PlayerCanDock
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission.owner_client) != null)
         {
             mission.owner_player.set_dock(can_dock, exceptions);
         }
-        return true;
     }
 }
 
@@ -343,13 +331,12 @@ public partial class Act_PlayerCanTradelane
         }
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission.owner_client) != null)
         {
             mission.owner_player.set_trade_lanes(can_tl, exceptions);
         }
-        return true;
     }
 }
 
@@ -367,9 +354,9 @@ public partial class Act_EnableManeuver
         enable = ini.get_value_bool(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
-        return Pub.AI.enable_maneuver(mission.owner_player.get_ship_id(), maneuver, enable);
+        Pub.AI.enable_maneuver(mission.owner_player.get_ship_id(), maneuver, enable);
     }
 }
 
@@ -385,9 +372,9 @@ public partial class Act_LockManeuvers
         @lock = ini.get_value_bool(0);
     }
 
-    public override bool execute()
+    public override void execute()
     {
-        return Pub.AI.lock_maneuvers(mission.owner_player.get_ship_id(), @lock);
+        Pub.AI.lock_maneuvers(mission.owner_player.get_ship_id(), @lock);
     }
 }
 
@@ -397,14 +384,13 @@ public partial class Act_PobjIdle
     {
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission.owner_client) != null && mission.owner_player.get_ship_id() != 0)
         {
             Pub.AI.DirectiveIdleOp idle = new();
             Pub.AI.SubmitDirective(mission.owner_player.get_ship_id(), idle);
         }
-        return true;
     }
 }
 
@@ -421,7 +407,7 @@ public partial class Act_PlayerForm
         ship = ini.get_value_string(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission.owner_client) != null)
         {
@@ -430,7 +416,6 @@ public partial class Act_PlayerForm
             ships.push_back(mission.find_ship(ship));
             FormShips(ships, formation, false);
         }
-        return true;
     }
 }
 
@@ -448,13 +433,12 @@ public partial class Act_PlayerEnemyClamp
         max_enemies = ini.get_value_int(1);
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (FindPlayer(mission.owner_client) != null && !IsNullID(mission.owner_player.get_ship_id()))
         {
             Pub.AI.set_player_enemy_clamp(mission.owner_player.ship.get_id(), min_enemies, max_enemies);
         }
-        return true;
     }
 }
 
@@ -462,8 +446,6 @@ public partial class Act_StaticCam
 {
     public Act_StaticCam(MissionBase? mission) : base(mission)
     {
-        unknown3C = 0.0f;
-        unknown40 = 0.0f;
     }
 
     public override void read(INI_Reader ini)
@@ -479,24 +461,14 @@ public partial class Act_StaticCam
         Quaternion q = new(w, x, y, z);
         q.Normalize();
         transform.Orientation = new Matrix3(q);
-
-        if (!ini.is_value_empty(7))
-        {
-            unknown3C = ini.get_value_float(7);
-        }
-        if (!ini.is_value_empty(8))
-        {
-            unknown40 = ini.get_value_float(8);
-        }
     }
 
-    public override bool execute()
+    public override void execute()
     {
-        if (Pub.Player.SetCamera(mission.owner_client, transform, unknown3C, unknown40) == 0)
+        if (Pub.Player.SetCamera(mission.owner_client, transform) == 0)
         {
             mission.hold_player();
         }
-        return true;
     }
 }
 
@@ -506,13 +478,12 @@ public partial class Act_RevertCam
     {
     }
 
-    public override bool execute()
+    public override void execute()
     {
         if (Pub.Player.RevertCamera(mission.owner_client) == 0)
         {
             mission.release_player();
         }
-        return true;
     }
 }
 
@@ -527,7 +498,7 @@ internal static partial class ActionsPlayer_cpp
             id = SUBOBJ_ID_NONE;
         }
 
-        public override void cargo(uint item_good, int count, ushort item_id)
+        public override void cargo(uint item_good, ushort item_id)
         {
             if (item_good == good && !found)
             {

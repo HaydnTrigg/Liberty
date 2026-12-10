@@ -56,13 +56,13 @@ public partial class LocalClient
         }
     }
 
-    public override int DispatchMsgs()
+    public override void DispatchMsgs()
     {
         if (!started)
         {
             if (!connected)
             {
-                return 1;
+                return;
             }
 
             queue = GetConnection();
@@ -72,7 +72,7 @@ public partial class LocalClient
             {
                 if (NewPacket<CDAPConnectResponse>(factory, FLPACKET_SERVER_CONNECTRESPONSE) is CDAPConnectResponse packet)
                 {
-                    packet.unknown20 = 1;
+                    packet.value = 1;
                     SendPacket(1, packet);
                 }
             }
@@ -91,10 +91,9 @@ public partial class LocalClient
             }
         }
 
-        return 1;
     }
 
-    public override void SendPacket(uint arg0, CDAPacket? packet)
+    public override void SendPacket(uint client, CDAPacket? packet)
     {
         if (packet == null)
         {
@@ -105,30 +104,15 @@ public partial class LocalClient
         {
             queue.PushToClient(packet);
         }
-        else
-        {
-            packet.Release();
-        }
     }
 
-    public override bool CDPClientProxy__Disconnect(uint arg0)
+    public override void CDPClientProxy__Disconnect(uint client)
     {
         started = false;
         connected = false;
-        return false;
     }
 
-    public override uint CDPClientProxy__GetSendQSize(uint arg0)
-    {
-        return 0;
-    }
-
-    public override uint CDPClientProxy__GetSendQBytes(uint arg0)
-    {
-        return 0;
-    }
-
-    public override double CDPClientProxy__GetLinkSaturation(uint arg0)
+    public override double CDPClientProxy__GetLinkSaturation(uint client)
     {
         return 0.0;
     }

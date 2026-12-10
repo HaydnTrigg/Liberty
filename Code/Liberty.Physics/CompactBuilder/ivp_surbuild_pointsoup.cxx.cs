@@ -169,7 +169,6 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 
 			plane = planes.element_at(x);
 
-			templ.surfaces[x].templ_poly = templ;
 			templ.surfaces[x].normal.set(in plane.base_point);
 			templ.surfaces[x].lines = new ushort[templ.surfaces[x].n_lines];
 			templ.surfaces[x].revert_line = new sbyte[templ.surfaces[x].n_lines];
@@ -214,7 +213,7 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 		{
 			IVP_SurMan_PS_Plane plane = new IVP_SurMan_PS_Plane();
 			planes.add(plane);
-			for (int k = 0; k < qh.hull_dim; k++)
+			for (int k = 0; k < qh_DIM; k++)
 			{
 				plane.base_point.k[k] = (float)(facet.normal[k]);
 			}
@@ -330,35 +329,22 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 		sbyte[] skip_list = new sbyte[numpoints];
 		sbyte[] use_list = new sbyte[numpoints];
 
-		FILE outfile = null;
-		FILE errfile = null;
-		boolT ismalloc = False;
-
-		string flags;
-
 		IVP_Compact_Ledge* res = null;
 		IVP_BOOL try_unjumbled = IVP_TRUE;
 		IVP_BOOL qhull_free_flag = IVP_FALSE;
 		for (IVP_DOUBLE random_eps = 1e-12f; random_eps < 0.02f;)
 		{
-			flags = "qhull Qs Pp C-0 W1e-14 E1.0e-18";
 			int exitcode = 0;
 			if (try_unjumbled != IVP_FALSE)
 			{
 				if (qhull_free_flag != IVP_FALSE) qh_freeqhull(False);
-				exitcode = qh_new_qhull(dim, numpoints, points2, ismalloc, flags, outfile, errfile);
+				exitcode = qh_new_qhull(numpoints, points2, REALmax);
 				qhull_free_flag = IVP_TRUE;
 			}
 			if (exitcode != 0 || try_unjumbled == IVP_FALSE)
 			{
-				if (ivp_debugmanager.is_debug_enabled(IVP_DM_SURBUILD_POINTSOUP) != IVP_FALSE)
-				{
-					ivp_debugmanager.dprint(IVP_DM_SURBUILD_POINTSOUP, "*** Qhull failed. Retrying with different parameters.\n");
-				}
-
-				flags = "qhull Qs QJ" + qh_printf_g(random_eps, 0, -1, true) + " C-0 Pp W1e-14 E1.0e-18";
 				if (qhull_free_flag != IVP_FALSE) qh_freeqhull(False);
-				exitcode = qh_new_qhull(dim, numpoints, points2, ismalloc, flags, outfile, errfile);
+				exitcode = qh_new_qhull(numpoints, points2, qh_joggle(random_eps));
 				qhull_free_flag = IVP_TRUE;
 				if (exitcode != 0)
 				{
@@ -436,23 +422,11 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 
 		{
 			qh_freeqhull(False);
-			int curlong = 0, totlong = 0;
-			qh_memfreeshort(ref curlong, ref totlong);
+			qh_memfreeshort();
 
 			p_free(points2);
 			skip_list = null;
 			use_list = null;
-		}
-		if (res == null)
-		{
-			if (ivp_debugmanager.is_debug_enabled(IVP_DM_SURBUILD_POINTSOUP) != IVP_FALSE)
-			{
-				ivp_debugmanager.dprint(IVP_DM_SURBUILD_POINTSOUP, "*** IVP_SurfaceBuilder_Pointsoup::convert_pointsoup_to_template_polygon - couldn't build convex hull! Skipping object...\n");
-			}
-		}
-		if (ivp_debugmanager.is_debug_enabled(IVP_DM_SURBUILD_POINTSOUP) != IVP_FALSE)
-		{
-			ivp_debugmanager.dprint(IVP_DM_SURBUILD_POINTSOUP, "*** Done with convex pointsoup.\n\n");
 		}
 		return res;
 	}
@@ -477,8 +451,6 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 			templ_tri[0].tri_points[1].set(0, 1, 0);
 			templ_tri[0].tri_points[2].set(0, 0, -1);
 
-			ledge_templ.ledge_is_open = IVP_FALSE;
-			ledge_templ.n_templ_triangles = 2;
 			ledge_templ.templ_triangles_array = templ_tri;
 			single_tri_ledge = IVP_SurfaceBuilder_Polygon_Convex.convert_templateledgepolygonsoup_to_ledge(ledge_templ);
 		}

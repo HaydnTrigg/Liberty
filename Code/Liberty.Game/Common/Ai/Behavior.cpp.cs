@@ -1,20 +1,15 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.Behavior_cpp;
 
 public partial class Behavior
 {
-    public Behavior(int type)
+    public Behavior()
     {
-        this.type = type;
-        status = 2;
         result = 1;
-        owner_id = 0;
         owner = null;
         state = null;
         db = null;
         dt = 0.0f;
-        unknown29 = false;
         finished = false;
         directed = false;
     }
@@ -32,7 +27,6 @@ public partial class Behavior
 
     protected void activate_Own()
     {
-        status = 1;
         result = 1;
         finished = false;
         dt = 0.0f;
@@ -49,7 +43,6 @@ public partial class Behavior
         {
             pathfind.target = 0;
         }
-        unknown29 = false;
     }
 
     public virtual void update_afterburner(bool on)
@@ -72,7 +65,7 @@ public partial class Behavior
         }
     }
 
-    public virtual int check(float arg0)
+    public virtual int check()
     {
         return 2;
     }
@@ -94,6 +87,3 @@ public partial class Behavior
     }
 }
 
-internal static partial class Behavior_cpp
-{
-}

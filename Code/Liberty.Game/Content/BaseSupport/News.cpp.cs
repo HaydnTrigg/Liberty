@@ -60,7 +60,6 @@ public static partial class Globals
             CensusFmtStr(census, "desc.text", item.desc.text);
             census.text("desc.logo", item.desc.logo);
             census.text("desc.audio", item.desc.audio);
-            census.integer("desc.client", item.desc.client);
         }
         using CensusScope scope2 = new(census, "news");
         census.integer("count", (long)s_news.size());
@@ -104,7 +103,6 @@ internal static partial class News_cpp
     internal static void ReadMadLib(INI_Reader ini, FmtStr text)
     {
         text.begin_mad_lib((uint)ini.get_value_int(0));
-        text.end_mad_lib();
     }
 
     internal static void ReadNewsItem(INI_Reader ini, NewsItem item)
@@ -149,7 +147,6 @@ internal static partial class News_cpp
                 {
                     item.desc.text.append_string((uint)ini.get_value_int(i));
                 }
-                item.desc.text.end_mad_lib();
             }
             else if (ini.is_value("logo"))
             {

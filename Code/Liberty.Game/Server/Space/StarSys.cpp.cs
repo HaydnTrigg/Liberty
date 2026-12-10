@@ -48,7 +48,7 @@ public partial class StarSystem
             CmnAsteroid.Load(id);
             SrvAsteroid.Load(id, file);
 
-            using INI_Reader ini = new();
+            INI_Reader ini = new();
             if (ini.open(file, false))
             {
                 while (ini.read_header())
@@ -134,8 +134,6 @@ public partial class StarSystem
 
         free_solars();
         free_asteroids();
-
-        unknown24.clear();
 
         PhySys.Shutdown(system!.get_id());
     }
@@ -297,7 +295,7 @@ public partial class StarSystem
 
             FLPACKET_CREATELOOT info = new();
             info.ownerID = 0;
-            info.unknown04 = 5;
+            info.kind = 5;
             info.items = items;
             info.count = (byte)count;
             observer.create_loot(info, objects);
@@ -392,19 +390,6 @@ public partial class StarSystem
         }
     }
 
-    public uint count_players(uint client)
-    {
-        uint count = 0;
-        foreach (var observer in observers)
-        {
-            if (observer.client != client)
-            {
-                count++;
-            }
-        }
-        return count;
-    }
-
     public void ship_group_changed(uint ship)
     {
         foreach (var observer in observers)
@@ -413,7 +398,7 @@ public partial class StarSystem
         }
     }
 
-    public bool remove_solar(GameObject? solar)
+    public void remove_solar(GameObject? solar)
     {
         ForgetObject(solar!.get_id());
 
@@ -431,10 +416,9 @@ public partial class StarSystem
                 }
 
                 dead.append(solar);
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     public void create_loot(uint owner, uint kind, global::System.ReadOnlySpan<LootLaunch> launches, uint count)
@@ -469,9 +453,9 @@ public partial class StarSystem
             parms.temporary = launch.temporary;
             cloot!.init(parms);
 
-            if ((launch.flag & ID_MASK) != 0)
+            if ((launch.flaggedClient & ID_MASK) != 0)
             {
-                @object.set_flag(launch.flag, 1);
+                @object.set_flag(launch.flaggedClient, 1);
             }
 
             @object.connect(this, null);
@@ -482,7 +466,6 @@ public partial class StarSystem
             message.id = parms.id;
             message.owner = owner;
             message.good = Arch2Good(launch.contents!.get_id());
-            message.units = launch.units;
             SendControllerMessage((int)CONTROLLER_MSG_LOOT_CREATED, message);
 
             FillLootInfo(items[i], cloot);
@@ -490,7 +473,7 @@ public partial class StarSystem
 
         FLPACKET_CREATELOOT info = new();
         info.ownerID = owner;
-        info.unknown04 = kind;
+        info.kind = kind;
         info.items = items;
         info.count = (byte)count;
         foreach (var observer in observers)
@@ -660,7 +643,6 @@ public partial class StarSystem
         info.archID = launch.munition!.get_id();
         info.id = parms.id;
         info.position = parms.position;
-        info.unknown2C = 0;
         info.orientation = new Quaternion(parms.orientation);
         info.ownerID = launch.ownerID;
         info.targetSubObj = launch.targetSubObj;
@@ -678,7 +660,6 @@ public partial class StarSystem
             if (behavior != null)
             {
                 MissileEvent data = new();
-                data.owner = launch.ownerID;
                 data.missile = id;
 
                 BehaviorEvent message = new();
@@ -729,7 +710,7 @@ public partial class StarSystem
         return mine;
     }
 
-    public Solar? read_solar(INI_Reader ini)
+    public void read_solar(INI_Reader ini)
     {
         CSolar.CreateParms parms = new();
         Archetype.Solar? archetype = null;
@@ -737,7 +718,7 @@ public partial class StarSystem
         parms.objectDB = this;
         if (archetype == null)
         {
-            return null;
+            return;
         }
 
         archetype.load();
@@ -748,7 +729,6 @@ public partial class StarSystem
         archetype.Release();
         solar.connect(this, null);
         solar.init_equipment();
-        return solar;
     }
 
     public Solar? create_solar(NewSolarInfo info)
@@ -767,15 +747,15 @@ public partial class StarSystem
         parms.position = info.info.pos;
         parms.ownerPlayer = 0;
         parms.orientation = new Matrix3(info.info.orientation);
-        parms.visit = (byte)(info.unknownB4 ? 1 : 0);
+        parms.visit = (byte)(info.visit ? 1 : 0);
         parms.@base = info.info.@base;
         parms.dockBase = info.info.@base;
         parms.vibe = info.info.vibe;
         parms.voiceID = info.info.voiceID;
         parms.costume = info.info.costume;
-        if (info.info.unknown6C != 0)
+        if (info.info.loadout != 0)
         {
-            parms.equipment.CopyFrom(Loadout.Get(info.info.unknown6C)!.equipment);
+            parms.equipment.CopyFrom(Loadout.Get(info.info.loadout)!.equipment);
         }
         parms.equipment.append(info.info.equipment);
         parms.collisionGroups.CopyFrom(info.info.collisionGroups);
@@ -784,9 +764,9 @@ public partial class StarSystem
         parms.dynamic = info.info.dynamic;
         csolar!.init(parms);
 
-        if ((info.flag & ID_MASK) != 0)
+        if ((info.flaggedClient & ID_MASK) != 0)
         {
-            solar.set_flag(info.flag, 1);
+            solar.set_flag(info.flaggedClient, 1);
         }
 
         solar.connect(this, null);
@@ -804,7 +784,7 @@ public partial class StarSystem
         foreach (var observer in observers)
         {
             info.info.flagged = solar.has_flag(observer.client);
-            info.info.unknownB0 = Players[observer.client].reputation;
+            info.info.observerReputation = Players[observer.client].reputation;
             observer.create_solar(info.info, solar);
         }
         return solar;
@@ -843,13 +823,12 @@ public partial class StarSystem
             parms.rank = info.rank;
             parms.voiceID = info.voiceID;
             parms.costume = info.costume;
-            if (info.unknown6C != 0)
+            if (info.loadout != 0)
             {
-                parms.equipment.CopyFrom(Loadout.Get(info.unknown6C)!.equipment);
+                parms.equipment.CopyFrom(Loadout.Get(info.loadout)!.equipment);
             }
             parms.equipment.append(info.equipment);
             parms.collisionGroups.CopyFrom(info.collisionGroups);
-            parms.groupName = info.groupName;
             parms.@base = info.@base;
             cship!.init(parms);
 
@@ -859,13 +838,13 @@ public partial class StarSystem
             }
         }
 
-        if ((@in.flag & ID_MASK) != 0)
+        if ((@in.flaggedClient & ID_MASK) != 0)
         {
-            ship.set_flag(@in.flag, 1);
+            ship.set_flag(@in.flaggedClient, 1);
         }
 
         ship.connect(this, null);
-        ship.init_equip_ids(@in.equipIdMaker, @in.data);
+        ship.init_equip_ids(@in.equipIdMaker);
         ships.add(ship);
 
         if (!SinglePlayer() || info.ownerPlayer != 0)
@@ -1024,7 +1003,7 @@ public partial class StarSystem
                         CEquip? equip = eqobj.equipManager.FindByID(entry.subObj);
                         if (equip != null && equip.GetEquipDesc(item))
                         {
-                            player.modify_item(item.id, item.hardpoint, item.count, item.status, item.equipped, false);
+                            player.modify_item(item.id, item.hardpoint, item.count, item.status, item.equipped);
                         }
                     }
                     else
@@ -1296,13 +1275,13 @@ public partial class StarSystem
                 {
                     if (observer.knows(@object))
                     {
-                        pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_2(observer.client, ship, affiliation);
+                        pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(observer.client, ship, affiliation);
                     }
                 }
             }
             else
             {
-                pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_2(client, 0, affiliation);
+                pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(client, 0, affiliation);
             }
         }
         changed.clear();
@@ -1513,10 +1492,10 @@ public partial class StarSystem
         }
 
         FLPACKET_SYSTEM_SWITCH_IN info = new();
-        info.unknown00 = ship.get_id();
-        info.unknown04 = type;
-        info.unknown08 = position;
-        info.unknown14 = new Quaternion(orientation);
+        info.ship = ship.get_id();
+        info.gateType = type;
+        info.position = position;
+        info.orientation = new Quaternion(orientation);
         foreach (var observer in observers)
         {
             if (observer.knows(ship))
@@ -1682,8 +1661,8 @@ public partial class StarSystem
 
     public void munition_collision(SSPMunitionCollisionInfo info)
     {
-        GameObject? target = find(info.unknown08);
-        GameObject? attacker = find(info.unknown04);
+        GameObject? target = find(info.target);
+        GameObject? attacker = find(info.attacker);
         if (!allowPvP && attacker != null && attacker.is_player() && (target == null || target.is_player()))
         {
             return;
@@ -1693,7 +1672,7 @@ public partial class StarSystem
             return;
         }
 
-        Archetype.Equipment? munition = Archetype.GetEquipment(info.unknown00);
+        Archetype.Equipment? munition = Archetype.GetEquipment(info.munition);
         if (munition == null || munition.get_class_type() != Archetype.AClassType.MUNITION)
         {
             return;
@@ -1701,9 +1680,8 @@ public partial class StarSystem
 
         MunitionImpact impact = new();
         impact.munition = (Archetype.Munition)munition;
-        impact.attackerID = info.unknown04;
-        impact.subObj = (ushort)info.unknown0C;
-        impact.position = info.pos;
+        impact.attackerID = info.attacker;
+        impact.subObj = (ushort)info.targetSubObj;
 
         DamageList damage = new();
         uint type = impact.munition.type;
@@ -1715,7 +1693,7 @@ public partial class StarSystem
         {
             damage.set_cause(type == OBJ_GUIDED ? (DamageCause)3 : DC_COLLISION);
         }
-        damage.set_inflictor_id(info.unknown04);
+        damage.set_inflictor_id(info.attacker);
         if (attacker != null)
         {
             damage.set_inflictor_owner_player(attacker.csimple()!.GetOwnerPlayer());
@@ -1727,16 +1705,16 @@ public partial class StarSystem
 
     public void badlands_collision(in SSPBadLandsObjCollisionInfo info)
     {
-        GameObject? @object = find(info.unknown04);
+        GameObject? @object = find(info.@object);
         if (@object != null && !@object.is_dead() && !@object.is_invulnerable())
         {
-            @object.object_destroyed(FUSE, info.unknown00);
+            @object.object_destroyed(FUSE, info.mine);
         }
     }
 
     public void object_collision(in SSPObjCollisionInfo info, GameObject? @object)
     {
-        GameObject? other = find(info.unknown00);
+        GameObject? other = find(info.attacker);
         if (!allowPvP && other != null && other.is_player() && (@object == null || @object.is_player()))
         {
             return;
@@ -1747,9 +1725,9 @@ public partial class StarSystem
         }
 
         DamageHit hit = default;
-        hit.subObj = (ushort)info.unknown0C;
-        hit.damage = info.unknown10;
-        hit.attackerID = info.unknown00;
+        hit.subObj = (ushort)info.targetSubObj;
+        hit.damage = info.damage;
+        hit.attackerID = info.attacker;
 
         DamageList damage = new();
         damage.set_cause(DC_COLLISION);
@@ -1850,21 +1828,13 @@ public partial class StarSystem
             }
 
             ObjCollision collision = new();
-            collision.subObj = subA;
             collision.other = b;
             collision.otherSubObj = subB;
-            collision.position = @event.position;
-            collision.normal = @event.normal;
-            collision.impulse = @event.impulse;
             a.process_collision(collision);
 
             ObjCollision reverse = new();
-            reverse.subObj = subB;
             reverse.other = a;
             reverse.otherSubObj = subA;
-            reverse.position = @event.position;
-            reverse.normal = -@event.normal;
-            reverse.impulse = -@event.impulse;
             b.process_collision(reverse);
         }
     }
@@ -2007,7 +1977,7 @@ public partial class StarSystem
         }
     }
 
-    public void go_tradelane(uint ship, uint ring1, uint ring2, bool instant, float position)
+    public void go_tradelane(uint ship, uint ring1, uint ring2, bool instant)
     {
         uint client = 0;
         MetaNode<GameObject>? node = null;
@@ -2040,8 +2010,6 @@ public partial class StarSystem
                     @event.enter = true;
                     @event.exitLane = false;
                     @event.instant = instant;
-                    @event.position = position;
-                    @event.unknown08 = 0;
                     @event.ship = ship;
                     @event.target = ring1;
                     @event.nextRing = (int)ring2;
@@ -2101,8 +2069,6 @@ public partial class StarSystem
                     @event.enter = false;
                     @event.exitLane = false;
                     @event.instant = false;
-                    @event.position = 0.0f;
-                    @event.unknown08 = 0;
                     @event.ship = ship;
                     @event.target = ring1;
                     @event.nextRing = 0;
@@ -2118,7 +2084,7 @@ public partial class StarSystem
         {
             if (observer.client != client && observer.knows(ship))
             {
-                pClient!.Send_FLPACKET_COMMON_STOPTRADELANE(observer.client, ship, ring1, ring2);
+                pClient!.Send_FLPACKET_COMMON_STOPTRADELANE(observer.client, ship, ring1);
             }
         }
     }
@@ -2162,7 +2128,7 @@ public partial class StarSystem
                 XActivateCruise info = new();
                 info.ship = ship;
                 info.activate = activate;
-                info.unknown05 = disrupted;
+                info.disrupted = disrupted;
                 pClient!.Send_FLPACKET_COMMON_ACTIVATECRUISE(observer.client, info);
             }
         }
@@ -2215,7 +2181,7 @@ public partial class StarSystem
     {
         foreach (var observer in observers)
         {
-            if (observer.knows(info.unknown04))
+            if (observer.knows(info.@object))
             {
                 pClient!.Send_FLPACKET_SERVER_BURNFUSE(observer.client, info);
             }
@@ -2233,7 +2199,7 @@ public partial class StarSystem
 
             XTractorObjects packet = new();
             packet.ship = info.ship;
-            packet.unknown04 = info.unknown04;
+            packet.tractor = info.tractor;
             foreach (uint @object in info.objects)
             {
                 if (observer.knows(@object))
@@ -2430,12 +2396,12 @@ public partial class StarSystem
         }
 
         FLPACKET_USEITEM info = new();
-        info.unknown00 = ship.get_id();
-        info.unknown04 = id;
-        info.unknown06 = (ushort)count;
+        info.ship = ship.get_id();
+        info.id = id;
+        info.count = (ushort)count;
         foreach (var observer in observers)
         {
-            if (observer.knows(info.unknown00))
+            if (observer.knows(info.ship))
             {
                 pClient!.Send_FLPACKET_SERVER_USE_ITEM(observer.client, info);
             }
@@ -2477,14 +2443,12 @@ public static partial class Globals
         info.velocity = ship.get_velocity();
         info.angularVelocity = ship.get_angular_velocity();
         info.id = ship.get_id();
-        info.unknown6C = 0;
+        info.loadout = 0;
         ship.get_equip_desc_list(info.equipment);
         ship.get_collision_group_description(info.collisionGroups);
-        info.throttle = ship.throttle;
         info.vibe = ship.vibe;
         info.costume = ship.commCostume;
         info.voiceID = ship.voiceID;
-        info.groupName = ship.groupName;
         info.ownerPlayer = ship.GetOwnerPlayer();
         info.@base = ship.@base;
         info.groupID = ship.groupID;
@@ -2493,7 +2457,6 @@ public static partial class Globals
         uint rank = 0;
         Reputation.Vibe.GetRank(ship.vibe, ref rank);
         info.rank = rank;
-
     }
 
     public static void FillSolarInfo(CSolarCreateInfo info, CSolar? solar)
@@ -2502,14 +2465,13 @@ public static partial class Globals
         info.pos = solar.get_position();
         info.orientation = new Quaternion(solar.get_orientation());
         info.id = solar.get_id();
-        info.unknown6C = 0;
+        info.loadout = 0;
         solar.get_equip_desc_list(info.equipment);
         solar.get_collision_group_description(info.collisionGroups);
         info.vibe = solar.vibe;
         info.costume = solar.commCostume;
         info.voiceID = solar.voiceID;
         info.@base = solar.@base;
-        info.destructible = solar.destructible;
         info.dynamic = solar.dynamic;
         info.hitPts = FloatToInt(solar.get_hit_pts());
     }
@@ -2543,14 +2505,12 @@ public static partial class Globals
         info.orientation = new Quaternion(projectile.get_orientation());
         info.ownerID = projectile.get_owner();
         info.position = projectile.get_position();
-        info.unknown44 = 0;
         info.velocity = projectile.get_velocity();
     }
 
     public static void FillGuidedInfo(FLPACKET_CREATEGUIDED info, CGuided? guided)
     {
         info.archID = guided!.get_archetype()!.get_id();
-        info.unknown2C = 0;
         info.id = guided.get_id();
         info.position = guided.get_position();
         info.orientation = new Quaternion(guided.get_orientation());
@@ -2567,18 +2527,6 @@ internal static partial class StarSys_cpp
     internal const float NO_JUMP_TIME = 0.0f;
     internal const float MAX_STEP = 0.2f;
     internal static float activeRange = 10000.0f;
-
-    public partial class TradelaneEvent
-    {
-        public bool enter;
-        public bool exitLane;
-        public bool instant;
-        public float position;
-        public int unknown08;
-        public uint ship;
-        public uint ring1;
-        public uint ring2;
-    }
 
     internal static void DestructObserver(Observer observer)
     {

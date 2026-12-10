@@ -13,9 +13,4 @@ public partial class ObjectList : MetaList<GameObject>
         copy.use_heap = false;
         return copy;
     }
-
-    public void CopyFrom(ObjectList other)
-    {
-        base.CopyFrom(other);
-    }
 }

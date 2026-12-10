@@ -55,13 +55,7 @@ internal static partial class FLFxMesh_cpp
     public partial class FLFxMeshFactory : global::Liberty.Rendering.Alchemy.IFxMeshFactory
     {
 
-        protected virtual void Destruct()
-        {
-        }
-
-        public void Delete() => Destruct();
-
-        public virtual global::Liberty.Rendering.Alchemy.IFxMesh? Create(int id, string? name, Vector position)
+        public virtual global::Liberty.Rendering.Alchemy.IFxMesh? Create(string? name, Vector position)
         {
             string file = Text.Fit(CFormat.Sprintf("fx\\misc\\%s.3db", name), 31);
 

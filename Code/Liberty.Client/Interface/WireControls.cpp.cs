@@ -11,18 +11,14 @@ public partial class WireStaticControl
         down = false;
         white = false;
         selected = false;
-        yellowDown = true;
         blinkOver = true;
         showDisabled = false;
         sound = 0;
         hasColor = false;
         flush = false;
-        blink = false;
-        blinkOff = false;
-        blinkTime = 0.0f;
     }
 
-    public void init(in Vector position, in Vector size, bool white, bool zEnable, int toolTip, int sides)
+    public void init(in Vector position, in Vector size, bool white, int toolTip, int sides)
     {
         if (sides == 0)
         {
@@ -33,7 +29,6 @@ public partial class WireStaticControl
         center.Translation = offset + transform.Translation;
         this.size = size;
         this.white = white;
-        this.zEnable = zEnable;
         this.toolTip = toolTip;
     }
 
@@ -51,11 +46,6 @@ public partial class WireStaticControl
         {
             return;
         }
-        if (blink && blinkOff)
-        {
-            return;
-        }
-
         draw_Own();
 
         bool wasSelected = selected;
@@ -66,7 +56,7 @@ public partial class WireStaticControl
             selected = false;
             lineColor = new RGBA(128, 128, 128, 255);
         }
-        else if (wasSelected || (yellowDown && down))
+        else if (wasSelected || down)
         {
             lineColor = new RGBA(255, 255, 0, 255);
         }
@@ -114,7 +104,6 @@ public partial class WireStaticControl
         }
 
         selected = wasSelected;
-        post_draw();
         if (flush)
         {
             WireControls_Flush();
@@ -124,10 +113,9 @@ public partial class WireStaticControl
 
     public override void move_to(in Vector position)
     {
-        this.position = position;
         hardpointFound = true;
-        base.move_to(attached ? position + get_hardpoint_position() : position);
-        center.Translation = attached ? offset + transform.Translation : transform.Translation;
+        base.move_to(position + get_hardpoint_position());
+        center.Translation = offset + transform.Translation;
     }
 
     public override void turn_to(in Matrix3 orientation)
@@ -138,39 +126,21 @@ public partial class WireStaticControl
         center.Orientation = m;
     }
 
-    public override void update()
-    {
-        base.update();
-        if (blink)
-        {
-            blinkTime = (float)(blinkTime + Timing_GetDelta());
-            while (blinkTime > 1.0f)
-            {
-                blinkTime -= 1.0f;
-                blinkOff = !blinkOff;
-            }
-        }
-    }
-
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
-            case WIN_SET_BLINK:
-                blink = arg1 != 0;
-                return 0;
-
             case WIN_SET_DRAW_DISABLED:
-                showDisabled = arg1 != 0;
+                showDisabled = wParam != 0;
                 return 0;
 
             case WIN_SET_COLOR:
-                color = (RGBA)arg1.Ref!;
-                hasColor = arg2 == 1;
+                color = (RGBA)wParam.Ref!;
+                hasColor = lParam == 1;
                 return 0;
 
             case WIN_SET_SELECTED:
-                selected = arg1 != 0;
+                selected = wParam != 0;
                 return 0;
 
             case WIN_MOUSE_ENTER:
@@ -181,14 +151,13 @@ public partial class WireStaticControl
                 highlight = false;
                 return 0;
         }
-        return base.handle_message(message, arg1, arg2);
+        return base.handle_message(message, wParam, lParam);
     }
 
     public override void show_tool_tip()
     {
         using ToolTipInfo tip = new();
         tip.ids = (uint)(tip.id = toolTip);
-        tip.command = tipCommand;
         tip.pos = center.Translation;
         tip.offset = size;
         tip.hasPos = true;
@@ -234,9 +203,9 @@ public partial class WireButtonControl
         notify_parent(WIN_CLICKED, 0);
     }
 
-    public void init(string? sound, in Vector position, in Vector size, bool white, bool zEnable, int toolTip, int command, int sides)
+    public void init(string? sound, in Vector position, in Vector size, bool white, int toolTip, int command, int sides)
     {
-        base.init(position, size, white, zEnable, toolTip, sides);
+        base.init(position, size, white, toolTip, sides);
         this.command = command;
         if (sound != null && sound.Length != 0)
         {
@@ -274,14 +243,12 @@ public partial class WireButtonControl
             if (!down)
             {
                 down = true;
-                notify_parent(WIN_DRAGGED_IN, 0);
                 notify_enter();
             }
         }
         else if (down)
         {
             down = false;
-            notify_parent(WIN_DRAGGED_OUT, 0);
             notify_leave();
         }
     }
@@ -377,7 +344,6 @@ public partial class WireButtonControl
         if (@event!.key == KEY_BUTTON0 && (@event.type == WINEVENT_PRESSED || @event.type == WINEVENT_DOUBLE_CLICKED))
         {
             doubleClick = @event.type == WINEVENT_DOUBLE_CLICKED;
-            notify_parent(WIN_PRESSED, 0);
             down = true;
             pressed = true;
             notify_enter();
@@ -385,16 +351,6 @@ public partial class WireButtonControl
             return true;
         }
         return false;
-    }
-
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
-    {
-        if (message == WIN_GET_COMMAND)
-        {
-            arg1.AsObject<global::System.Runtime.CompilerServices.StrongBox<int>>()!.Value = command;
-            return 0;
-        }
-        return base.handle_message(message, arg1, arg2);
     }
 
     public override void show_tool_tip()
@@ -411,9 +367,9 @@ public partial class WireButtonControl
 
 public partial class RichTextWireButtonControl
 {
-    public void init(string? sound, in Vector position, in Vector size, bool white, bool zEnable, int toolTip, uint infocard, int command, int sides)
+    public void init(string? sound, in Vector position, in Vector size, bool white, int toolTip, uint infocard, int command, int sides)
     {
-        base.init(sound, position, size, white, zEnable, toolTip, command, sides);
+        base.init(sound, position, size, white, toolTip, command, sides);
 
         string text = name;
         text += "Text";
@@ -524,9 +480,6 @@ public static partial class Globals
 
 internal static partial class WireControls_cpp
 {
-    internal static WINFACTORY<WireStaticControl> wireStaticControlFactory;
-    internal static WINFACTORY<WireButtonControl> wireButtonControlFactory;
-    internal static WINFACTORY<RichTextWireButtonControl> richTextWireButtonControlFactory;
     internal const double HALF_PI = 1.57079632675;
     internal const float FRAME_LINE_WIDTH = 0.003f;
 
@@ -710,8 +663,7 @@ internal static partial class WireControls_cpp
                     indexBuffer.SelectIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId, firstVertex) ==
                         global::Liberty.Graphics.GraphicsResult.Ok)
                 {
-                    draw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, 0, (uint)numVertices, firstIndex,
-                        (uint)numIndices);
+                    draw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, firstIndex, (uint)numIndices);
                 }
 
                 set_render_states(ClientDALib.Pipeline, no_vertex_color_states);

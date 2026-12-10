@@ -92,8 +92,6 @@ public static class Modules
         }
     }
 
-    public static T? Find<T>(string? name) where T : class => Find(name) as T;
-
     public static T? GetProcAddress<T>(object? module, string name) where T : Delegate =>
         (module as ModuleExports)?.Get<T>(name);
 

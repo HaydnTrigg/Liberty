@@ -6,7 +6,6 @@ using Liberty.Engine.Scene;
 using Liberty.Files.FileSystems;
 using Liberty.Platform;
 using Liberty.Rendering.Materials;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Characters;
 
@@ -28,8 +27,6 @@ public sealed class DfmUVBone
 {
     public int Bone { get; init; }
 
-    public int NumVertices { get; init; }
-
     public required UVBone Projection { get; init; }
 }
 
@@ -45,16 +42,15 @@ public sealed class DfmFaceGroup
 
     public int UVBone { get; set; } = -1;
 
-    internal int Render(IDeformableGraphics? graphics, DeformablePart part, MaterialContext context, int startIndex, UVBoneContext? uv)
+    internal void Render(IDeformableGraphics? graphics, DeformablePart part, MaterialContext context, int startIndex, UVBoneContext? uv)
     {
         int result = 0;
         if (Indices.Length != 0)
         {
             result = MaxVertex - MinVertex + 1;
-            context.Extra = uv;
+            context.ComponentContext = uv;
             graphics?.DrawFaceGroup(part, Material!, context, MinVertex, result, startIndex, Indices.Length);
         }
-        return result;
     }
 }
 
@@ -86,8 +82,6 @@ public sealed class DeformablePartArchetype : DeformableMesh
     public List<DfmUVBone> UVBones { get; } = [];
 
     public bool Dynamic { get; internal set; }
-
-    public int NumRendered { get; private set; }
 
     private static ushort[] StripToList(ushort[] strip)
     {
@@ -160,7 +154,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
                 else if (SceneFiles.ReadArray(groupFile, "Material_name", out byte[] materialName) && materialName.Length != 0)
                 {
                     string name = SceneFiles.CString(materialName);
-                    IMaterial? material = Component.Graphics?.FindMaterial(name, PartName.Of(name).Crc);
+                    IMaterial? material = Component.Graphics?.FindMaterial(PartName.Of(name).Crc);
                     if (material == null)
                     {
                         Log.Warning($"couldnt find material {name} for {Name}");
@@ -258,7 +252,6 @@ public sealed class DeformablePartArchetype : DeformableMesh
         }
 
         SceneFiles.ReadArray(file, "UV_bone_id", out int[] ids);
-        SceneFiles.ReadArray(file, "UV_vertex_count", out int[] counts);
         SceneFiles.ReadArray(file, "UV_plane_distance", out float[] distances);
         SceneFiles.ReadArray(file, "Bone_X_to_U_scale", out float[] xScales);
         SceneFiles.ReadArray(file, "Bone_Y_to_V_scale", out float[] yScales);
@@ -275,7 +268,6 @@ public sealed class DeformablePartArchetype : DeformableMesh
             UVBones.Add(new DfmUVBone
             {
                 Bone = ids[i],
-                NumVertices = At(counts, i),
                 Projection = new UVBone
                 {
                     PlaneDistance = At(distances, i),
@@ -593,7 +585,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
         return part.UnlockIndices(NumIndices);
     }
 
-    internal override bool Render(IRenderCamera camera, DeformablePart part)
+    internal override void Render(IRenderCamera camera, DeformablePart part)
     {
         IDeformableGraphics? graphics = Component.Graphics;
         SkeletonInstance skeleton = part.Skeleton!;
@@ -638,8 +630,5 @@ public sealed class DeformablePartArchetype : DeformableMesh
             group.Render(graphics, part, context, startIndex, driven ? uv : null);
             startIndex += group.Indices.Length;
         }
-
-        NumRendered = (int)uv.RenderedCount;
-        return true;
     }
 }

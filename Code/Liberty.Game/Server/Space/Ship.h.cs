@@ -15,7 +15,6 @@ public partial class Ship : EqObj
     public StdList<EquipDesc> jettisoned = new(() => new EquipDesc());
     public float jettisonTimer;
     public int openBays;
-    public object? data;
     public bool launchInvulnerable;
     public float pendingZoneDamage;
     public float zoneTime;

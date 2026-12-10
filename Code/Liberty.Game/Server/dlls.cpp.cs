@@ -101,24 +101,20 @@ public static partial class Pub
                 if (it.Value.id == controller)
                 {
                     destroyed.push_back(it);
-
-                    uint id = it.Value.id;
-                    SendControllerMessage((int)ControllerMessage.CONTROLLER_MSG_DESTROYED, id);
                 }
             }
         }
 
-        public static int SetHeartbeatInterval(uint controller, float interval)
+        public static void SetHeartbeatInterval(uint controller, float interval)
         {
             ControllerEntry? entry = FindController(controller);
             if (entry == null)
             {
-                return -2;
+                return;
             }
 
             entry.interval = interval;
             entry.elapsed = interval * ((float)CRuntime.rand() / 32768.0f);
-            return 0;
         }
 
         public static int _SendMessage(uint controller, int message, object? data)
@@ -149,10 +145,10 @@ public static partial class Pub
 
 public static partial class Globals
 {
-    public static int SendControllerMessage(int message, object? data)
+    public static void SendControllerMessage(int message, object? data)
     {
         const uint all = 0;
-        return Pub.Controller._SendMessage(all, message, data);
+        Pub.Controller._SendMessage(all, message, data);
     }
 
     public static void UpdateControllers(float delta)
@@ -191,7 +187,7 @@ public static partial class Globals
 
     public static void LoadControllers(string? ini_file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(ini_file, false))
         {
             return;

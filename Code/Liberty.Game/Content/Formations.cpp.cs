@@ -4,32 +4,6 @@ using static Liberty.Game.Content.Formations_cpp;
 
 public partial class Formation
 {
-    public int count_player_positions()
-    {
-        int count = 0;
-        foreach (FormationPos position in positions)
-        {
-            if (position.player)
-            {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    public int count_npc_positions()
-    {
-        int count = 0;
-        foreach (FormationPos position in positions)
-        {
-            if (!position.player)
-            {
-                count++;
-            }
-        }
-        return count;
-    }
-
     public Vector get_position(uint index)
     {
         if (index < (uint)positions.size())
@@ -39,15 +13,14 @@ public partial class Formation
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public bool get_placement(uint index, ref Vector position, ref Matrix3 orientation)
+    public void get_placement(uint index, ref Vector position, ref Matrix3 orientation)
     {
         if (index >= (uint)positions.size())
         {
-            return false;
+            return;
         }
         position = orient * positions[(int)index].pos + pos;
         orientation = orient * positions[(int)index].orient;
-        return true;
     }
 
     public bool is_player_position(uint index)

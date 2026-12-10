@@ -23,7 +23,7 @@ public static partial class Archetype
             innardsDebrisRadius = 0;
         }
 
-        public bool read(INI_Reader ini)
+        public void read(INI_Reader ini)
         {
             if (ini.is_value("radius"))
             {
@@ -99,7 +99,6 @@ public static partial class Archetype
             {
                 innardsDebrisNum = (float)ini.value_num(0);
             }
-            return true;
         }
 
         public void reset()
@@ -131,7 +130,7 @@ public static partial class Archetype
         return it != explosions.end() ? it.Value.second : null;
     }
 
-    public static bool LoadExplosion(INI_Reader ini, bool reset)
+    public static void LoadExplosion(INI_Reader ini, bool reset)
     {
         Explosion? explosion = null;
 
@@ -156,7 +155,6 @@ public static partial class Archetype
                 explosion.read(ini);
             }
         }
-        return explosion != null;
     }
 
     public static void FreeExplosions()

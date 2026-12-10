@@ -13,13 +13,11 @@ public sealed class FxEffectArchetype
 
     public string Name { get; set; } = "";
 
-    public FxSphere Extra { get; set; }
-
     public IReadOnlyList<FxNodeReference> Nodes => nodes;
 
     public IReadOnlyList<FxAssociation> Associations => associations;
 
-    public bool AddNode(FxNodeReference node, uint id)
+    public void AddNode(FxNodeReference node, uint id)
     {
         if (id != 0)
         {
@@ -27,7 +25,7 @@ public sealed class FxEffectArchetype
             {
                 if (node.Id == entry.Id && node.NameHash == entry.NameHash && node.ParentId == entry.ParentId && node.DacomNode == entry.DacomNode)
                 {
-                    return false;
+                    return;
                 }
             }
         }
@@ -41,20 +39,18 @@ public sealed class FxEffectArchetype
         {
             highestId = (int)id;
         }
-        return true;
     }
 
-    public bool AddAssociation(FxAssociation association)
+    public void AddAssociation(FxAssociation association)
     {
         foreach (FxAssociation entry in associations)
         {
             if (entry.SourceId == association.SourceId && entry.TargetId == association.TargetId)
             {
-                return false;
+                return;
             }
         }
         associations.Add(association);
-        return true;
     }
 }
 
@@ -78,17 +74,6 @@ public sealed class FxEffect
     }
 
     public FxEffectArchetype Archetype { get; }
-
-    public IEnumerable<(uint Id, FxNode Node)> Nodes
-    {
-        get
-        {
-            foreach (Entry entry in nodes)
-            {
-                yield return (entry.Id, entry.Node);
-            }
-        }
-    }
 
     private FxNode? Find(uint id)
     {
@@ -201,7 +186,7 @@ public sealed class FxEffect
         {
             if (entry.DacomNode == 1)
             {
-                entry.Node.LifeSpan = BranchLifeSpan(entry.Node.firstChild);
+                entry.Node.lifeSpan = BranchLifeSpan(entry.Node.firstChild);
             }
         }
         return true;
@@ -246,25 +231,14 @@ public sealed class FxEffect
         }
     }
 
-    public bool GetTransform(FxTransformSelector selector, out Transform transform)
-    {
-        if (attachment < 0 && nodes.Count == 0)
-        {
-            transform = Transform.Identity;
-            return false;
-        }
-        transform = nodes[attachment >= 0 ? attachment : 0].Node.GetTransform(selector);
-        return true;
-    }
-
-    public void UpdateTransforms(float seconds)
+    public void UpdateTransforms()
     {
         for (int index = 0; index < rootCount; index++)
         {
             FxNode node = nodes[index].Node;
             if (!node.IsDetached)
             {
-                renderer.UpdateTransforms(seconds, node);
+                renderer.UpdateTransforms(node);
             }
         }
     }
@@ -290,14 +264,6 @@ public sealed class FxEffect
             {
                 renderer.Draw(camera, node);
             }
-        }
-    }
-
-    public void SetAge(float seconds)
-    {
-        foreach (Entry entry in nodes)
-        {
-            entry.Node.Age = seconds;
         }
     }
 
@@ -330,16 +296,14 @@ public sealed class FxEffect
                     found = 1;
                 }
             }
-            else if (entry.Node.GetBoundingSphere(out FxSphere other))
+            else if (entry.Node.GetBoundingSphere(out FxSphere nodeBounds))
             {
                 found++;
-                FxMath.GrowSphere(ref bounds, other);
+                FxMath.GrowSphere(ref bounds, nodeBounds);
             }
         }
         return found != 0;
     }
-
-    public FxNode? GetNode(uint id) => Find(id);
 
     public bool LacksNodes(FxNodeKinds kinds)
     {

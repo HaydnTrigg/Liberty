@@ -196,7 +196,7 @@ internal sealed class PoseNode : MotionNode
                 if (engine.GetJointInfo(target.Instance) is JointInfo info)
                 {
                     DataSize = info.StateVectorSize;
-                    engine.GetJointState(target.Instance, JointStateType.Basic, Data);
+                    engine.GetJointState(target.Instance, Data);
                 }
                 break;
             case TargetType.Object:

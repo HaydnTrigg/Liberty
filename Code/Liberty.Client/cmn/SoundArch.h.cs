@@ -45,10 +45,5 @@ public static partial class Archetype_Client
         }
 
         public ID_String nickname = new();
-
-        public void Zero()
-        {
-            nickname = default;
-        }
     }
 }

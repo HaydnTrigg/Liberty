@@ -2,11 +2,6 @@ namespace Liberty.Physics;
 
 public unsafe partial struct IVP_Compact_Edge
 {
-	public IVP_Compact_Edge()
-	{
-		set_start_point_index(0);
-		set_opposite_index(0);
-	}
 }
 
 public unsafe partial struct IVP_Compact_Triangle

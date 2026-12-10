@@ -4,25 +4,25 @@ namespace Liberty.Game.Network;
 
 public partial class CDAPValuePacket : CDAPacket
 {
-    public uint unknown20 = 0;
+    public uint value = 0;
 }
 
 public partial class CDAPValuePairPacket : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
+    public uint first = 0;
+    public uint second = 0;
 }
 
 public partial class CDAPValueTripletPacket : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
+    public uint first = 0;
+    public uint second = 0;
+    public uint third = 0;
 }
 
 public partial class CDAPFloatPacket : CDAPacket
 {
-    public float unknown20 = 0.0f;
+    public float value = 0.0f;
 }
 
 public partial class CDAPCollisionGroupList : CDAPacket
@@ -40,19 +40,18 @@ public partial class CDAPCollisionGroupList : CDAPacket
     public StdList<CollisionGroupDesc> groups = new();
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 44)]
 public partial struct UpdateObjectData
 {
     public UpdateObjectData()
     {
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public sbyte state = 0;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public uint objID = 0;
-    [global::System.Runtime.InteropServices.FieldOffset(8)] public PacketVector pos;
-    [global::System.Runtime.InteropServices.FieldOffset(20)] public PacketQuaternion dir = new();
-    [global::System.Runtime.InteropServices.FieldOffset(36)] public float timestamp = 0.0f;
-    [global::System.Runtime.InteropServices.FieldOffset(40)] public float throttle = 0.0f;
+    public sbyte state = 0;
+    public uint objID = 0;
+    public PacketVector pos;
+    public PacketQuaternion dir = new();
+    public float timestamp = 0.0f;
+    public float throttle = 0.0f;
 }
 
 public partial class CDAPUpdateObject : CDAPacket
@@ -94,7 +93,7 @@ public partial class CDAPActivateCruise : CDAPacket
 {
     public uint ship = 0;
     public bool activate = false;
-    public bool unknown25 = false;
+    public bool disrupted = false;
 }
 
 public partial class CDAPActivateThrusters : CDAPacket
@@ -120,15 +119,15 @@ public partial class CDAPStopTradelane : CDAPacket
 
 public partial class CDAPPlayerTrade : CDAPacket
 {
-    public uint unknown20 = 0;
-    public uint unknown24 = 0;
-    public uint unknown28 = 0;
-    public uint unknown2C = 0;
-    public bool unknown30 = false;
-    public uint unknown34 = 0xFFFFFFFF;
-    public uint unknown38 = 0;
-    public float unknown3C = 0.0f;
-    public ushort unknown40 = 0;
+    public uint kind = 0;
+    public uint reason = 0;
+    public uint target = 0;
+    public uint money = 0;
+    public bool accept = false;
+    public uint archID = 0xFFFFFFFF;
+    public uint count = 0;
+    public float status = 0.0f;
+    public ushort id = 0;
 }
 
 public partial class CDAPJettisonCargo : CDAPacket
@@ -141,7 +140,7 @@ public partial class CDAPJettisonCargo : CDAPacket
 public partial class CDAPTractorObjects : CDAPacket
 {
     public uint ship = 0;
-    public ushort unknown24 = 0;
+    public ushort tractor = 0;
     public StdVector<uint> objects = new();
 }
 
@@ -151,12 +150,6 @@ public partial class CDAPPopUpDialog : CDAPacket
     public FmtStr text = new();
     public uint button = 0;
 
-    protected override void Destruct()
-    {
-        text.Delete();
-        title.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class CDAPSetWeaponGroup : CDAPacket

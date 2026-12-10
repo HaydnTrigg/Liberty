@@ -140,8 +140,6 @@ internal static partial class NN_Repair_cpp
         }
     }
 
-    internal static WINFACTORY<NN_Repair> factory;
-
     public partial class NN_Repair
     {
         public override bool setup(Win3D? parent, MsgArg param)
@@ -153,14 +151,12 @@ internal static partial class NN_Repair_cpp
             size.set(@object);
 
             okButton = create_button("RepairOkButton", "ui_execute_transaction", new Vector(0.0f, -0.204f, 0.0f),
-                new Vector(0.133f, 0.026f, 0.0f), false, false, (int)IDS_REPAIR_TIP, 0, 0);
+                new Vector(0.133f, 0.026f, 0.0f), false, (int)IDS_REPAIR_TIP, 0, 0);
             okButton!.handle_message(WIN_HIDE, 1, 0);
-            okText = create_text("RepairText", "ButtonText", new Vector(0.0f, -0.216f, 0.0f), null, 0.265f, 0.06f, 1.5f,
-                (int)IDS_REPAIR, 1, 0, false);
+            okText = create_text("RepairText", "ButtonText", new Vector(0.0f, -0.216f, 0.0f), null, 0.265f, 0.06f, (int)IDS_REPAIR, 1, 0, false);
             okText!.handle_message(WIN_HIDE, 1, 0);
             cancelButton = create_button_control("RepairCancelButton", "Interface\\NeuroNet\\Inventory\\X.3db", null,
-                "ui_select_item", null, new Vector(0.22f, 0.231f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false,
-                false, false, (int)IDS_CANCEL, 0, 0);
+                "ui_select_item", null, new Vector(0.22f, 0.231f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)IDS_CANCEL, 0, 0);
 
             for (int i = 0; i < ROW_COUNT; i++)
             {
@@ -169,56 +165,51 @@ internal static partial class NN_Repair_cpp
                 name = Text.Fit(CFormat.Sprintf("RepairCheckBox%d", i), 255);
                 checkBoxes[i] = create_toggle_button(name, "Interface\\NeuroNet\\Inventory\\check.3db", BLACK_BOX,
                     "ui_select_item", null, new Vector(-0.215f, checkY, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false,
-                    false, true, false, (int)IDS_CHECK_TIP, 0);
+                    true, (int)IDS_CHECK_TIP, 0);
                 name = Text.Fit(CFormat.Sprintf("RepairCheckBoxFrame%d", i), 255);
                 frames[i] = create_button(name, "ui_select_item", new Vector(-0.215f, checkY, 0.0f),
-                    new Vector(0.014f, 0.014f, 0.0f), false, false, 0, 0, 0);
+                    new Vector(0.014f, 0.014f, 0.0f), false, 0, 0, 0);
 
                 name = Text.Fit(CFormat.Sprintf("RepairIconFrames%d", i), 255);
                 iconFrames[i] = create_button(name, "ui_select_item", new Vector(-0.176f, y, 0.0f),
-                    new Vector(0.014f, 0.014f, 0.0f), false, false, 0, 0, 0);
+                    new Vector(0.014f, 0.014f, 0.0f), false, 0, 0, 0);
                 name = Text.Fit(CFormat.Sprintf("RepairSmallIcons%d", i), 255);
                 smallIcons[i] = create_static(name, BLACK_BOX, new Vector(-0.176f, y, -1.1f), null,
-                    new Vector(0.014f, 0.014f, 0.0f), false, false, false, true, false, true, true, 110, 0, false, zero);
+                    new Vector(0.014f, 0.014f, 0.0f), false, false, false, true, false, true, 110);
                 smallIcons[i]!.pickable = false;
                 name = Text.Fit(CFormat.Sprintf("RepairTextArea%d", i), 255);
                 textAreas[i] = create_button(name, "ui_select_item", new Vector(0.02f, y, 0.0f), new Vector(0.171f, 0.014f, 0.0f),
-                    false, false, 0, 0, 0);
+                    false, 0, 0, 0);
 
                 name = Text.Fit(CFormat.Sprintf("RepairItemName%d", i), 255);
-                itemNames[i] = create_text(name, "ItemName", new Vector(-0.01f, y, 0.0f), null, 0.27f, 0.03f, 1.2f,
-                    (int)IDS_ITEM_NAME, 0, 0, false);
+                itemNames[i] = create_text(name, "ItemName", new Vector(-0.01f, y, 0.0f), null, 0.27f, 0.03f, (int)IDS_ITEM_NAME, 0, 0, false);
                 name = Text.Fit(CFormat.Sprintf("RepairItemPrice%d", i), 255);
-                itemPrices[i] = create_text(name, "ItemName", new Vector(0.136f, y, 0.0f), null, 0.105f, 0.03f, 1.2f,
-                    (int)IDS_ITEM_PRICE, 2, 0, false);
+                itemPrices[i] = create_text(name, "ItemName", new Vector(0.136f, y, 0.0f), null, 0.105f, 0.03f, (int)IDS_ITEM_PRICE, 2, 0, false);
                 name = Text.Fit(CFormat.Sprintf("RepairItemDamage%d", i), 255);
                 damageBars[i] = create_cargobar(name, "", new Vector(-0.176f, 0.13f - i * 0.0282f, 0.001f), null,
-                    new Vector(0.014f, 0.002f, 0.0f), true, (int)IDS_HEALTH_TIP, colorGreen, colorGreen);
+                    new Vector(0.014f, 0.002f, 0.0f), (int)IDS_HEALTH_TIP, colorGreen);
                 damageBars[i]!.handle_message(WIN_SET_RENDER_FLAGS, 0x10000, 0);
             }
 
             scroll = create_scroll("RepairScroll", new Vector(0.19f, 0.14f, -1.0f), 0.018f, 0.23f, 0, 5, ROW_COUNT, false);
-            create_text("RepairList", "PageHeader", new Vector(0.01f, 0.233f, 0.0f), null, 0.483f, 0.03f, 1.7f,
-                (int)IDS_LIST_TITLE, 1, 0, false);
+            create_text("RepairList", "PageHeader", new Vector(0.01f, 0.233f, 0.0f), null, 0.483f, 0.03f, (int)IDS_LIST_TITLE, 1, 0, false);
             toggleChecks = create_button_control("RepairToggleChecks", "Interface\\NeuroNet\\Inventory\\checktoggle.3db",
                 null, "ui_select_item", null, new Vector(-0.215f, -0.13f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f),
-                false, false, false, false, (int)IDS_TOGGLE_TIP, 0, 0);
+                false, false, (int)IDS_TOGGLE_TIP, 0, 0);
             playerCash = create_text("RepairPlayerCash", "Normal", new Vector(0.005f, 0.192f, 0.0f), null, 0.488f, 0.03f,
-                1.4f, 0, 1, 0, false);
-            create_text("RepairTotalCostText", "Normal", new Vector(-0.067f, -0.13f, 0.0f), null, 0.15f, 0.03f, 1.2f,
-                (int)IDS_TOTAL_COST, 0, 0, false);
-            totalCost = create_text("RepairTotalCost", "Normal", new Vector(0.12f, -0.13f, 0.0f), null, 0.15f, 0.03f, 1.2f,
-                0, 2, 0, false);
+                0, 1, 0, false);
+            create_text("RepairTotalCostText", "Normal", new Vector(-0.067f, -0.13f, 0.0f), null, 0.15f, 0.03f, (int)IDS_TOTAL_COST, 0, 0, false);
+            totalCost = create_text("RepairTotalCost", "Normal", new Vector(0.12f, -0.13f, 0.0f), null, 0.15f, 0.03f, 0, 2, 0, false);
             notEnoughCash = create_text("RepairNotEnoughCash", "Normal", new Vector(0.005f, -0.195f, 0.0f), null, 0.488f,
-                0.03f, 1.2f, (int)IDS_NOT_ENOUGH_CASH, 1, 0, false);
+                0.03f, (int)IDS_NOT_ENOUGH_CASH, 1, 0, false);
             notEnoughCash!.handle_message(WIN_HIDE, 1, 0);
 
             update_cash();
-            ((Event.Handler)this).add_cancel(0);
+            ((Event.Handler)this).add_cancel();
             return base.setup(parent, param);
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             switch (message)
             {
@@ -226,22 +217,22 @@ internal static partial class NN_Repair_cpp
                 case WIN_MOUSE_LEAVE:
                     for (int row = 0; row < ROW_COUNT; row++)
                     {
-                        if (arg1 == MsgArg.Of(frames[row])
-                            || arg1 == MsgArg.Of(iconFrames[row])
-                            || arg1 == MsgArg.Of(textAreas[row])
-                            || arg1 == MsgArg.Of(checkBoxes[row]))
+                        if (wParam == MsgArg.Of(frames[row])
+                            || wParam == MsgArg.Of(iconFrames[row])
+                            || wParam == MsgArg.Of(textAreas[row])
+                            || wParam == MsgArg.Of(checkBoxes[row]))
                         {
                             if (message == WIN_MOUSE_ENTER)
                                 selected = row;
                             else if (selected == row)
                                 selected = -1;
-                            if (arg1 != MsgArg.Of(frames[row]))
+                            if (wParam != MsgArg.Of(frames[row]))
                                 frames[row]!.handle_message(message, 0, 0);
-                            if (arg1 != MsgArg.Of(checkBoxes[row]))
+                            if (wParam != MsgArg.Of(checkBoxes[row]))
                                 checkBoxes[row]!.handle_message(message, 0, 0);
-                            if (arg1 != MsgArg.Of(iconFrames[row]))
+                            if (wParam != MsgArg.Of(iconFrames[row]))
                                 iconFrames[row]!.handle_message(message, 0, 0);
-                            if (arg1 != MsgArg.Of(textAreas[row]))
+                            if (wParam != MsgArg.Of(textAreas[row]))
                                 textAreas[row]!.handle_message(message, 0, 0);
                             break;
                         }
@@ -256,26 +247,26 @@ internal static partial class NN_Repair_cpp
                 case TOGGLE_CHANGED:
                     for (int row = 0; row < ROW_COUNT; row++)
                     {
-                        if (arg1 == MsgArg.Of(checkBoxes[row]))
+                        if (wParam == MsgArg.Of(checkBoxes[row]))
                         {
                             uint index = (uint)(scrollPos + row);
                             if (index < (uint)items.size())
-                                items[(int)index].@checked = arg2 == 0;
+                                items[(int)index].@checked = lParam == 0;
                         }
                     }
                     update_total();
                     break;
 
                 case SCROLL_CHANGED:
-                    if (arg1 == MsgArg.Of(scroll))
+                    if (wParam == MsgArg.Of(scroll))
                     {
-                        scrollPos = arg2.AsInt();
+                        scrollPos = lParam.AsInt();
                         refresh();
                     }
                     break;
 
                 case WIN_VENDOR_SHOW_AT:
-                    set_offset((Vector)arg1.Ref!);
+                    set_offset((Vector)wParam.Ref!);
                     move_to(transform.Translation);
                     InterfaceSound_PlayOrRestart(INTERFACE_SOUND_WINDOW_OPEN);
                     return 0;
@@ -283,8 +274,8 @@ internal static partial class NN_Repair_cpp
                 case WIN_CLICKED:
                     for (int row = 0; row < ROW_COUNT; row++)
                     {
-                        if (arg1 == MsgArg.Of(iconFrames[row])
-                            || arg1 == MsgArg.Of(textAreas[row]))
+                        if (wParam == MsgArg.Of(iconFrames[row])
+                            || wParam == MsgArg.Of(textAreas[row]))
                         {
                             global::System.Runtime.CompilerServices.StrongBox<int> state = new global::System.Runtime.CompilerServices.StrongBox<int>();
                             checkBoxes[row]!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
@@ -293,18 +284,18 @@ internal static partial class NN_Repair_cpp
                             return 0;
                         }
                     }
-                    if (arg1 == MsgArg.Of(okButton))
+                    if (wParam == MsgArg.Of(okButton))
                     {
                         repair();
-                        Messaging_Say(CreateID("repair_complete"), false);
+                        Messaging_Say(CreateID("repair_complete"));
                         return 0;
                     }
-                    if (arg1 == MsgArg.Of(cancelButton))
+                    if (wParam == MsgArg.Of(cancelButton))
                     {
                         close();
                         return 0;
                     }
-                    if (arg1 == MsgArg.Of(toggleChecks))
+                    if (wParam == MsgArg.Of(toggleChecks))
                     {
                         foreach (RepairItem item in items)
                             item.@checked = !item.@checked;

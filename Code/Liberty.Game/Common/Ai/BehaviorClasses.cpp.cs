@@ -4,7 +4,7 @@ using static Liberty.Game.Common.BehaviorClasses_cpp;
 
 public partial class BuzzBehavior
 {
-    public BuzzBehavior(int type) : base(type)
+    public BuzzBehavior() : base()
     {
         afterburner_delay = 1.5f;
         buzz_state = HEAD_TOWARD;
@@ -15,30 +15,26 @@ public partial class BuzzBehavior
         roll_throttle = 0.0f;
         engine_throttle = 1.0f;
         turn_throttle = 1.0f;
-        unknown328 = 1.5f;
         head_toward_distance = 500.0f;
         pass_by_distance = 100.0f;
-        unknown330 = 5.0f;
         pass_by_time = 3.0f;
         head_away_time = 6.0f;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            unknown300 = 300.0f;
-            unknown304 = false;
-            move.init(owner, state, m);
+            move.init(owner, state, manager);
             move.set_cruise(2);
             move.set_turn_rate(MathConstants.Pi);
             move.set_mode(0);
             move.set_arrive_distance(0.0f);
-            face.init(owner, state, m);
-            afterburner.init(owner, state, m);
-            dodge.init(owner, state, m);
-            break_away.init(owner, state, m);
+            face.init(owner, state, manager);
+            afterburner.init(owner, state, manager);
+            dodge.init(owner, state, manager);
+            break_away.init(owner, state, manager);
         }
         return ok;
     }
@@ -49,8 +45,7 @@ public partial class BuzzBehavior
         set_avoidance(true, 3);
         fly_along_distance = 300.0f;
         fly_along_timer = 0.0f;
-        unknown304 = false;
-        unknown2F4 = RandomVector(1.0f);
+        RandomVector(1.0f);
         fly_along_time = 5.0f;
         aligned_timer = 0.0f;
         buzz_state = HEAD_TOWARD;
@@ -130,7 +125,7 @@ public partial class BuzzBehavior
         base.deactivate();
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = 2;
         if (head_away_timer >= head_away_time)
@@ -145,7 +140,7 @@ public partial class BuzzBehavior
                 s = 1;
             }
         }
-        return set_status(s);
+        return s;
     }
 
     protected void head_away()
@@ -425,9 +420,8 @@ public partial class BuzzBehavior
 
 public partial class FreeFlightBehavior
 {
-    public FreeFlightBehavior(int type) : base(type)
+    public FreeFlightBehavior() : base()
     {
-        throttle_set = true;
     }
 
     public override void activate()
@@ -435,11 +429,9 @@ public partial class FreeFlightBehavior
         activate_Own();
         directed = true;
         first_update = true;
-        unknown3FC = false;
         move.set_turn_rate(MathConstants.Pi);
         arrive_distance = 0.0f;
         move.set_arrive_distance(0.0f);
-        move.set_unknown58(false);
         move.set_cruise(2);
         set_avoidance(state.thrust.get_auto_avoidance(), 3);
         goto_mode = 1;
@@ -464,7 +456,7 @@ public partial class FreeFlightBehavior
         deactivate_Own();
     }
 
-    public override bool set_directive(Pub.AI.BaseOp? arg0)
+    public override bool set_directive(Pub.AI.BaseOp? op)
     {
         finished = false;
         directed = true;
@@ -483,7 +475,7 @@ public partial class FreeFlightBehavior
 
 public partial class FleeBehavior
 {
-    public FleeBehavior(int type) : base(type)
+    public FleeBehavior() : base()
     {
         started = false;
         with_leader = false;
@@ -491,7 +483,7 @@ public partial class FleeBehavior
         reason = 4;
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         with_leader = false;
         int s = 2;
@@ -507,7 +499,7 @@ public partial class FleeBehavior
         }
         if (started)
         {
-            return set_status(0);
+            return 0;
         }
 
         go = (GotoBehavior?)mgr.behaviors[2];
@@ -516,8 +508,7 @@ public partial class FleeBehavior
 
         float shield = 0.0f;
         float max_shield = 0.0f;
-        bool shield_up = false;
-        state.ship.get().get_shield_status(ref shield, ref max_shield, ref shield_up);
+        state.ship.get().get_shield_status(ref shield, ref max_shield);
         bool flee = (state.info.get_hit_points() + shield) / (state.info.get_max_hit_points() + max_shield) <
             state.personality.job.flee_when_hull_damaged_percent;
         if (flee)
@@ -538,7 +529,7 @@ public partial class FleeBehavior
         {
             s = 0;
         }
-        return set_status(s);
+        return s;
     }
 
     public override int update()
@@ -550,7 +541,7 @@ public partial class FleeBehavior
             int type = 0;
             uint obj = 0;
             Vector pos = default;
-            if (!mgr.request_flee_destination(state.info.get_id(), reason, ref type, ref pos, ref obj, ref range))
+            if (!mgr.request_flee_destination(reason, ref type, ref pos, ref obj, ref range))
             {
                 type = 3;
                 ref readonly Vector center = ref state.info.get_center();
@@ -636,7 +627,7 @@ public partial class FleeBehavior
             if (r == 2 || r == 3)
             {
                 started = false;
-                mgr.set_behavior_result(4, 0);
+                mgr.set_behavior_result(4);
                 return result = 2;
             }
         }
@@ -744,7 +735,7 @@ public partial class FleeBehavior
 
 public partial class EvadeBehavior
 {
-    public EvadeBehavior(int type) : base(type)
+    public EvadeBehavior() : base()
     {
         threat.set(null);
         forced = false;
@@ -757,26 +748,25 @@ public partial class EvadeBehavior
         threat_ahead_cos = 0.707f;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            dodge.init(owner, state, m);
+            dodge.init(owner, state, manager);
             dodge.set_cone_angle(MathConstants.Pi / 2);
             dodge.set_distance(50.0f);
             dodge.set_interval_time(6.0f);
-            break_away.init(owner, state, m);
-            dodge_missile.init(owner, state, m);
-            face.init(owner, state, m);
-            afterburner.init(owner, state, m);
+            break_away.init(owner, state, manager);
+            dodge_missile.init(owner, state, manager);
+            afterburner.init(owner, state, manager);
             dodge_time = 10.0f;
             timer = 0.0f;
         }
         return ok;
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = 2;
         if (state.personality.job.force_attack_formation && state.surroundings.evade_break_active())
@@ -787,11 +777,11 @@ public partial class EvadeBehavior
         }
         if (state.surroundings.is_missile_near())
         {
-            return set_status(0);
+            return 0;
         }
         if (state.formation.is_following())
         {
-            return set_status(2);
+            return 2;
         }
 
         threat.set(state.surroundings.find_threat(state.personality.evade_dodge.evade_activate_range));
@@ -805,7 +795,7 @@ public partial class EvadeBehavior
                     TurnHelper.is_clear(threat.get().get_position(), owner, threat_ahead_cos) &&
                     target.get_id() == state.info.get_id())
                 {
-                    return set_status(1);
+                    return 1;
                 }
                 IObjRW?[] followers = new IObjRW?[16];
                 int count = owner.get_formation_followers(followers, 16);
@@ -814,12 +804,12 @@ public partial class EvadeBehavior
                     if (followers[i] != null && TurnHelper.is_clear(threat.get().get_position(), followers[i], threat_ahead_cos) &&
                         target.get_id() == followers[i].get_id())
                     {
-                        return set_status(1);
+                        return 1;
                     }
                 }
             }
         }
-        return set_status(s);
+        return s;
     }
 
     public override void frame_update()
@@ -1053,20 +1043,6 @@ public partial class EvadeBehavior
         base.deactivate();
     }
 
-    public override bool set_directive(Pub.AI.BaseOp? op)
-    {
-        if (op != null)
-        {
-            threat.set(state.surroundings.find(((Pub.AI.DirectiveEvadeOp)op).target));
-        }
-        else
-        {
-            threat.set(state.surroundings.find_threat(state.personality.evade_dodge.evade_activate_range));
-        }
-        directed = true;
-        return true;
-    }
-
     protected int pick_dodge_style()
     {
         float[] weight = state.personality.evade_dodge.evade_dodge_style_weight;
@@ -1096,16 +1072,9 @@ public partial class EvadeBehavior
 
 public partial class DrasticEvadeBehavior
 {
-    public DrasticEvadeBehavior(int type) : base(type)
+    public override int evaluate()
     {
-        evade_type = 0;
-        time = 4.0f;
-        nudge = new Vector(0.0f, 0.0f, 0.0f);
-    }
-
-    public override int evaluate(float arg0)
-    {
-        return set_status(directed ? 0 : 2);
+        return directed ? 0 : 2;
     }
 
     public override void activate()
@@ -1120,72 +1089,36 @@ public partial class DrasticEvadeBehavior
         directed = true;
     }
 
-    public override bool set_directive(Pub.AI.BaseOp? op)
-    {
-        Pub.AI.DirectiveDrasticEvadeOp evade = (Pub.AI.DirectiveDrasticEvadeOp)op;
-        evade_type = evade.evadeType;
-        if (evade_type == 0)
-        {
-            nudge = evade.nudge;
-        }
-        time = evade.time;
-        directed = true;
-        return true;
-    }
-
     public override int update()
     {
-        switch (evade_type)
-        {
-            case 0:
-                timer += dt;
-                if (timer < time)
-                {
-                    owner.set_nudge_vec(new Vector(nudge.X, nudge.Y, 0.0f));
-                    return result = 1;
-                }
-                owner.set_nudge_vec(new Vector(0.0f, 0.0f, 0.0f));
-                return result = 2;
-
-            case 1:
-                timer += dt;
-                if (timer < time)
-                {
-                    state.thrust.set_throttle(-1.0f, 0);
-                    return result = 1;
-                }
-                state.thrust.set_throttle(0.0f, 0);
-                return result = 2;
-        }
-        return result = 3;
+        timer += dt;
+        owner.set_nudge_vec(new Vector(0.0f, 0.0f, 0.0f));
+        return result = timer < time ? 1 : 2;
     }
 }
 
 public partial class FaceBehavior
 {
-    public FaceBehavior(int type) : base(type)
+    public FaceBehavior() : base()
     {
         face_type = 0;
         target.set(null);
         engine_kill = false;
         engine_kill_timer = 0.0f;
-        turn_speed = 0.0f;
         turning = false;
         kill_engine = true;
-        unknown1D0 = 0.9f;
         turn = new Vector(0.0f, 0.0f, 0.0f);
         throttle_changed = false;
         afterburner_timer = 0.0f;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            face.init(o, s, m);
-            afterburner.init(o, s, m);
-            turn_speed = TurnHelper.get_turn_speed(owner, 0.0f, 1.0f);
+            face.init(ship, pilotState, manager);
+            afterburner.init(ship, pilotState, manager);
         }
         return ok;
     }
@@ -1227,17 +1160,16 @@ public partial class FaceBehavior
         return false;
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = 2;
         if (directed && face_type == 1 && target.get() != null)
         {
-            return set_status(1);
+            return 1;
         }
-        uint obstacle = 0;
-        if (state.formation.is_following() || mgr.pathfindManager.get_obstacle(ref obstacle))
+        if (state.formation.is_following() || mgr.pathfindManager.get_obstacle())
         {
-            return set_status(s);
+            return s;
         }
         target.set(state.surroundings.find_threat(state.personality.engine_kill.engine_kill_max_target_distance));
         if (target.get() != null)
@@ -1252,10 +1184,10 @@ public partial class FaceBehavior
                 }
             }
         }
-        return set_status(s);
+        return s;
     }
 
-    public override int check(float arg0)
+    public override int check()
     {
         if (PlayerTrailAvailable)
         {
@@ -1422,7 +1354,7 @@ public partial class FaceBehavior
         }
     }
 
-    public override void update_throttle(float arg0)
+    public override void update_throttle(float throttle)
     {
         throttle_changed = true;
     }
@@ -1430,25 +1362,20 @@ public partial class FaceBehavior
 
 public partial class StrafeBehavior
 {
-    public StrafeBehavior(int type) : base(type)
+    public StrafeBehavior() : base()
     {
-        unknown060 = 2;
         strafe_state = 2;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            face.init(o, s, m);
-            move.init(o, s, m);
-            afterburner.init(o, s, m);
-            unknown060 = 2;
+            face.init(ship, pilotState, manager);
+            move.init(ship, pilotState, manager);
+            afterburner.init(ship, pilotState, manager);
             strafe_state = 2;
-            unknown064 = false;
-            unknown06C = 0;
-            unknown068 = 999;
         }
         return ok;
     }
@@ -1464,20 +1391,19 @@ public partial class StrafeBehavior
         return false;
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = 2;
         if (state.formation.is_following())
         {
-            return set_status(s);
+            return s;
         }
         IObjRW? target = state.targets.get_target();
         if (target != null && can_strafe(target))
         {
             s = 1;
-            unknown060 = 1;
         }
-        return set_status(s);
+        return s;
     }
 
     protected void set_strafe_state(int new_state, IObjRW? target)
@@ -1623,7 +1549,6 @@ public partial class StrafeBehavior
         state.ship.get().get_archetype_extents(ref lo, ref hi);
         front = lo.Z;
         run_away_dir = -state.info.get_orientation().GetK();
-        unknown064 = false;
         run_away_distance = state.personality.strafe.strafe_run_away_distance;
         attack_throttle = state.personality.strafe.strafe_attack_throttle;
         turn_throttle = state.personality.strafe.strafe_turn_throttle;
@@ -1642,18 +1567,14 @@ public partial class StrafeBehavior
 
 public partial class TrailBehavior
 {
-    public TrailBehavior(int type) : base(type)
+    public TrailBehavior() : base()
     {
         trail_offset = 0.0f;
         trail_distance = 50.0f;
-        unknown224 = (MathConstants.Pi / 16) * (MathConstants.Pi / 16);
-        unknown228 = 400.0f;
         sights_time = 4.0f;
-        turning = false;
-        turn = new Vector(0.0f, 0.0f, 0.0f);
         break_time = 2.5f;
         min_no_lock_time = 3.0f;
-        unknown200 = 5.0f;
+        break_roll_window = 5.0f;
         break_roll_throttle = 0.0f;
         break_afterburner = false;
         max_turn_throttle = 1.0f;
@@ -1662,27 +1583,26 @@ public partial class TrailBehavior
         target.set(null);
         was_locked = false;
         facing = false;
-        unknown240 = 20.0f;
         catch_up_distance = 1500.0f;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
             has_directive = false;
-            face.init(owner, state, m);
-            match.init(owner, state, m);
+            face.init(owner, state, manager);
+            match.init(owner, state, manager);
             match.set_angle(MathConstants.Pi);
             match.set_catch_up_distance(catch_up_distance);
             if (!owner.is_player())
             {
                 match.set_use_afterburner(true);
             }
-            move.init(owner, state, m);
+            move.init(owner, state, manager);
             move.set_mode(1);
-            afterburner.init(owner, state, m);
+            afterburner.init(owner, state, manager);
         }
         return ok;
     }
@@ -1705,8 +1625,6 @@ public partial class TrailBehavior
             owner.is_cruise_active(ref cruise);
             match.set_match_cruise(cruise);
         }
-        turning = false;
-        turn = new Vector(0.0f, 0.0f, 0.0f);
         sights_timer = 0.0f;
         if (t != null)
         {
@@ -1743,7 +1661,7 @@ public partial class TrailBehavior
         base.deactivate();
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = 2;
         if (!state.formation.is_following())
@@ -1755,7 +1673,7 @@ public partial class TrailBehavior
                 t.get_type(ref type);
                 if ((type & (OBJ_CRUISER | OBJ_TRANSPORT | OBJ_CAPITAL)) != 0)
                 {
-                    return set_status(s);
+                    return s;
                 }
                 if ((state.info.get_type() & OBJ_SHIPS) != 0)
                 {
@@ -1763,7 +1681,7 @@ public partial class TrailBehavior
                 }
                 if (TurnHelper.get_angle(t, owner) < MathConstants.Pi / 2)
                 {
-                    return set_status(2);
+                    return 2;
                 }
             }
             if (has_directive)
@@ -1771,10 +1689,10 @@ public partial class TrailBehavior
                 s = 1;
             }
         }
-        return set_status(s);
+        return s;
     }
 
-    public override int check(float arg0)
+    public override int check()
     {
         if (PlayerTrailAvailable)
         {
@@ -1802,7 +1720,7 @@ public partial class TrailBehavior
     {
         if (facing)
         {
-            match.update_cruise(dt);
+            match.update_cruise();
         }
     }
 
@@ -1850,7 +1768,7 @@ public partial class TrailBehavior
         {
             Vector dir = normalized(TurnHelper.get_center(t) - state.info.get_center());
             float dot = TurnHelper.clamped_dot(dir, -state.info.get_orientation().GetK());
-            if (was_locked && !locked && lock_timer < unknown200 + min_no_lock_time)
+            if (was_locked && !locked && lock_timer < break_roll_window + min_no_lock_time)
             {
                 if (lock_timer > min_no_lock_time)
                 {
@@ -1911,7 +1829,6 @@ public partial class TrailBehavior
             trail_distance = state.personality.trail.trail_distance;
         }
         trail_offset = TurnHelper.get_radius(t) + trail_distance;
-        unknown220 = TurnHelper.get_radius(t) + trail_offset;
         Matrix3 orient = TurnHelper.get_orientation(t);
         Vector pos = orient * new Vector(0.0f, 0.0f, trail_offset) + TurnHelper.get_center(t);
         facing = TurnHelper.is_facing(state.info, t, 0.0f);
@@ -1958,8 +1875,6 @@ public partial class TrailBehavior
 
     public override void update_direction(in Vector dir)
     {
-        turning = true;
-        turn_input(mgr, dir, ref turn);
         if (dir.Z > 0.0f)
         {
             trail_distance = dir.Z;
@@ -1974,7 +1889,7 @@ public partial class TrailBehavior
 
 public partial class BaseFollowerBehavior
 {
-    public BaseFollowerBehavior(int type) : base(type)
+    public BaseFollowerBehavior() : base()
     {
         in_lane = false;
         left_lane = false;
@@ -1987,19 +1902,19 @@ public partial class BaseFollowerBehavior
         catch_up = false;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
             leader.set(null);
-            face.init(owner, state, m);
-            match.init(owner, state, m);
+            face.init(owner, state, manager);
+            match.init(owner, state, manager);
             match.set_match_nudge(true);
             match.set_use_afterburner(true);
-            move.init(owner, state, m);
-            break_away.init(owner, state, m);
-            afterburner.init(owner, state, m);
+            move.init(owner, state, manager);
+            break_away.init(owner, state, manager);
+            afterburner.init(owner, state, manager);
         }
         return ok;
     }
@@ -2008,7 +1923,6 @@ public partial class BaseFollowerBehavior
     {
         base.activate();
         finished = false;
-        unknown288 = 0;
         in_lane = false;
         left_lane = false;
         state.thrust.set_strafe_dir((StrafeDir)0);
@@ -2026,7 +1940,6 @@ public partial class BaseFollowerBehavior
 
     public override void deactivate()
     {
-        unknown29C = 0;
         if (in_lane && owner.is_player())
         {
             if (CShip.cast(owner.cobject()) is CShip ship)
@@ -2059,7 +1972,7 @@ public partial class BaseFollowerBehavior
     {
         if (!docking && !in_lane)
         {
-            match.update_cruise(dt);
+            match.update_cruise();
         }
     }
 
@@ -2079,8 +1992,7 @@ public partial class BaseFollowerBehavior
             return result = 3;
         }
 
-        int dock_target = 0;
-        if (state.formation.get_leader_dock(ref dock_target))
+        if (state.formation.leader_docking)
         {
             match.stop();
             face.stop();
@@ -2156,7 +2068,7 @@ public partial class BaseFollowerBehavior
             if (lane.instant || (state.info.get_center() - pos).Magnitude() < radius)
             {
                 IObjRW? next_ring = state.surroundings.find(lane.next_ring);
-                if (owner.go_tradelane(ring, next_ring, lane.instant, lane.position) == 0)
+                if (owner.go_tradelane(ring, next_ring, lane.instant) == 0)
                 {
                     in_lane = true;
                     return result = 0;
@@ -2175,10 +2087,9 @@ public partial class BaseFollowerBehavior
             return result = 1;
         }
 
-        int request = 0;
-        if (state.formation.get_leader_gate(ref request))
+        if (state.formation.leader_gone)
         {
-            state.formation.set_leader_gate(0);
+            state.formation.leader_gone = false;
             finished = true;
             return result = 0;
         }
@@ -2258,18 +2169,13 @@ public partial class BaseFollowerBehavior
         }
     }
 
-    public override void update_afterburner(bool arg0)
+    public override void update_afterburner(bool on)
     {
     }
 
-    public override void update_slide_strafe_burst(StrafeDir arg0)
+    public override void update_slide_strafe_burst(StrafeDir dir)
     {
         state.thrust.set_strafe_dir((StrafeDir)0);
-    }
-
-    public override bool allow_head_tracking()
-    {
-        return false;
     }
 
     public override void object_destroyed(uint id)
@@ -2283,7 +2189,7 @@ public partial class BaseFollowerBehavior
 
 public partial class FormationBehavior
 {
-    public FormationBehavior(int type) : base(type)
+    public FormationBehavior() : base()
     {
         left_lane = false;
         in_lane = false;
@@ -2292,7 +2198,7 @@ public partial class FormationBehavior
         cruise_distance = 500.0f;
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = 2;
         if (finished)
@@ -2311,10 +2217,10 @@ public partial class FormationBehavior
         {
             s = 1;
         }
-        return set_status(s);
+        return s;
     }
 
-    public override int check(float arg0)
+    public override int check()
     {
         IObjRW? t = null;
         owner.get_target(ref t);
@@ -2369,7 +2275,7 @@ public partial class FormationBehavior
         }
     }
 
-    public override bool set_directive(Pub.AI.BaseOp? arg0)
+    public override bool set_directive(Pub.AI.BaseOp? op)
     {
         directed = true;
         return true;
@@ -2444,30 +2350,27 @@ public partial class FormationBehavior
 
 public partial class FollowBehavior
 {
-    public FollowBehavior(int type) : base(type)
+    public FollowBehavior() : base()
     {
         in_lane = false;
         left_lane = false;
         distance = 150.0f;
         offset = new Vector(0.0f, 0.0f, 0.0f);
         finished = false;
-        unknown2AC = 150.0f;
         lead_time = 2.0f;
         max_range = 400.0f;
-        range_margin = 100.0f;
-        in_range = true;
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         if (directed && leader.get() != null)
         {
-            return set_status(TurnHelper.is_reachable(state.info, leader.get(), max_range) ? 1 : 0);
+            return TurnHelper.is_reachable(state.info, leader.get(), max_range) ? 1 : 0;
         }
-        return set_status(2);
+        return 2;
     }
 
-    public override int check(float arg0)
+    public override int check()
     {
         IObjRW? t = null;
         owner.get_target(ref t);
@@ -2532,20 +2435,6 @@ public partial class FollowBehavior
         else
         {
             pos = orient * offset + center;
-        }
-
-        if (TurnHelper.is_reachable(state.info, leader.get(), range_margin + distance))
-        {
-            if (!in_range)
-            {
-                in_range = true;
-                mgr.follow_event(state.info.get_id(), leader.get().get_id(), 1, range_margin + distance);
-            }
-        }
-        else if (in_range)
-        {
-            in_range = false;
-            mgr.follow_event(state.info.get_id(), leader.get().get_id(), 2, distance);
         }
 
         bool update_match = true;
@@ -2614,16 +2503,16 @@ public partial class FollowBehavior
 
 public partial class IdleBehavior
 {
-    public IdleBehavior(int type) : base(type)
+    public IdleBehavior() : base()
     {
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            idle.init(owner, state, m);
+            idle.init(owner, state, manager);
         }
         return ok;
     }
@@ -2639,9 +2528,9 @@ public partial class IdleBehavior
         base.deactivate();
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
-        return set_status(1);
+        return 1;
     }
 
     public override int update()
@@ -2654,7 +2543,7 @@ public partial class IdleBehavior
         return result = 1;
     }
 
-    public override bool set_directive(Pub.AI.BaseOp? arg0)
+    public override bool set_directive(Pub.AI.BaseOp? op)
     {
         directed = true;
         return true;
@@ -2663,7 +2552,7 @@ public partial class IdleBehavior
 
 public partial class LaunchBehavior
 {
-    public LaunchBehavior(int type) : base(type)
+    public LaunchBehavior() : base()
     {
         launch_state = 0;
         throttle_out = false;
@@ -2674,14 +2563,14 @@ public partial class LaunchBehavior
         speed_limit = 15.0f;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            move.init(owner, state, m);
+            move.init(owner, state, manager);
             move.set_mode(0);
-            face.init(owner, state, m);
+            face.init(owner, state, manager);
             max_time = state.info.is_player() ? 15.0f : 60.0f;
         }
         return ok;
@@ -2691,7 +2580,6 @@ public partial class LaunchBehavior
     {
         base.activate();
         system = db.get_system().get_id();
-        dock_flags = TurnHelper.get_dock_flags(@base.get());
         state.maneuvers.enable_avoidance(false);
         launch_state = 1;
         aligned = false;
@@ -2709,17 +2597,17 @@ public partial class LaunchBehavior
         set_avoidance(true, 3);
         finished = true;
         directed = false;
-        mgr.set_behavior_result(8, 0);
+        mgr.set_behavior_result(8);
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = directed ? 0 : 2;
         if (result == 2 || result == 3)
         {
             s = 2;
         }
-        return set_status(s);
+        return s;
     }
 
     public override int update()
@@ -2870,11 +2758,11 @@ public partial class LaunchBehavior
         return false;
     }
 
-    public bool read_dock_path()
+    public void read_dock_path()
     {
         if (@base.get() == null)
         {
-            return false;
+            return;
         }
 
         TERMINAL_TYPE type = TERMINAL_NONE;
@@ -2920,13 +2808,12 @@ public partial class LaunchBehavior
             default:
                 break;
         }
-        return true;
     }
 }
 
 public partial class CruiseBehavior
 {
-    public CruiseBehavior(int type) : base(type)
+    public CruiseBehavior() : base()
     {
     }
 
@@ -2942,12 +2829,12 @@ public partial class CruiseBehavior
         base.deactivate();
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
-        return set_status(1);
+        return 1;
     }
 
-    public override int check(float arg0)
+    public override int check()
     {
         return 1;
     }
@@ -2964,20 +2851,18 @@ public partial class CruiseBehavior
 
 public partial class LootBehavior
 {
-    public LootBehavior(int type) : base(type)
+    public LootBehavior() : base()
     {
-        unknown170 = 13.0f;
-        unknown16C = true;
         loot.clear();
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            move.init(owner, state, m);
-            face.init(owner, state, m);
+            move.init(owner, state, manager);
+            face.init(owner, state, manager);
         }
         loot.clear();
         has_tractor = false;
@@ -3010,7 +2895,7 @@ public partial class LootBehavior
         base.deactivate();
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         if (has_tractor && state.targets.mode == 2)
         {
@@ -3020,10 +2905,10 @@ public partial class LootBehavior
             }
             if (loot.@object.get() != null)
             {
-                return set_status(0);
+                return 0;
             }
         }
-        return set_status(2);
+        return 2;
     }
 
     public bool is_free(IObjRW? obj)
@@ -3075,15 +2960,15 @@ public partial class LootBehavior
         return room > 0.2;
     }
 
-    public bool find_loot(LootBehavior.Loot found)
+    public void find_loot(LootBehavior.Loot found)
     {
         if (state.personality.job.loot_preference == 0)
         {
-            return false;
+            return;
         }
         if (!has_room())
         {
-            return false;
+            return;
         }
 
         ref readonly Vector pos = ref state.info.get_transform().Translation;
@@ -3093,7 +2978,7 @@ public partial class LootBehavior
         state.surroundings.get_scanlist(ref list, OBJ_LOOT);
         if (list == null)
         {
-            return false;
+            return;
         }
 
         for (int i = 0; i < list.count; i++)
@@ -3152,8 +3037,6 @@ public partial class LootBehavior
             }
         }
         found.@object.set(nearest);
-        found.directed = false;
-        return nearest != null;
     }
 
     public override int update()
@@ -3196,7 +3079,6 @@ public partial class LootBehavior
         else
         {
             move.set_target(obj);
-            move.set_unknown58(true);
             move.set_arrive_distance(tractor_range);
             if (move.update(dt) == 1)
             {
@@ -3223,11 +3105,9 @@ public partial class LootBehavior
         loot.@object.set(state.surroundings.find(tractor.target));
         if (loot.@object.get() != null)
         {
-            loot.directed = true;
             directed = true;
             return true;
         }
-        unknown16C = tractor.unknown10;
         directed = false;
         return false;
     }
@@ -3235,26 +3115,24 @@ public partial class LootBehavior
 
 public partial class InstantTradeLaneBehavior
 {
-    public InstantTradeLaneBehavior(int type) : base(type)
+    public InstantTradeLaneBehavior() : base()
     {
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            requested = false;
             granted = false;
             in_lane = false;
             ring = null;
             next_ring = null;
-            position = 0.0f;
         }
         return ok;
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = 2;
         if (owner != null)
@@ -3273,7 +3151,7 @@ public partial class InstantTradeLaneBehavior
                 }
             }
         }
-        return set_status(s);
+        return s;
     }
 
     public override void activate()
@@ -3291,7 +3169,6 @@ public partial class InstantTradeLaneBehavior
     {
         if (owner != null)
         {
-            requested = false;
             granted = false;
             finished = true;
             if (in_lane)
@@ -3323,6 +3200,7 @@ public partial class InstantTradeLaneBehavior
                 if (next_ring == null)
                 {
                     IObjInspect? start = null;
+                    Vector lane_pos = default, lane_dir = default;
                     if (owner.get_lane_start(ring, ref start, ref lane_pos, ref lane_dir) != 0)
                     {
                         return result = 3;
@@ -3331,11 +3209,10 @@ public partial class InstantTradeLaneBehavior
                 }
                 itl_state = 3;
                 granted = true;
-                requested = false;
                 break;
 
             case 3:
-                if (owner.go_tradelane(ring, next_ring, true, position) == 0)
+                if (owner.go_tradelane(ring, next_ring, true) == 0)
                 {
                     mgr.notify_followers(owner, 0, 0.0f);
                     r = 0;
@@ -3351,14 +3228,14 @@ public partial class InstantTradeLaneBehavior
             case 6:
                 finished = true;
                 deactivate();
-                mgr.set_behavior_result(9, 2);
+                mgr.set_behavior_result(9);
                 r = 2;
                 break;
 
             case 5:
                 finished = true;
                 deactivate();
-                mgr.set_behavior_result(9, 0);
+                mgr.set_behavior_result(9);
                 r = 2;
                 break;
         }
@@ -3371,7 +3248,6 @@ public partial class InstantTradeLaneBehavior
         finished = false;
         ring = state.surroundings.find(lane.target);
         next_ring = state.surroundings.find(lane.nextRing);
-        position = lane.position;
         if (ring != null)
         {
             directed = true;
@@ -3381,9 +3257,8 @@ public partial class InstantTradeLaneBehavior
         return false;
     }
 
-    public virtual bool response(uint arg0, uint arg1, uint param)
+    public virtual bool response(uint type, uint response, uint param)
     {
-        requested = false;
         if (param != unchecked((uint)-1))
         {
             granted = true;
@@ -3420,7 +3295,7 @@ public partial class InstantTradeLaneBehavior
 
 public partial class GuideBehavior
 {
-    public GuideBehavior(int type) : base(type)
+    public GuideBehavior() : base()
     {
         max_angle = MathConstants.Pi / 8.0f;
         min_closing = -10.0f;
@@ -3441,9 +3316,9 @@ public partial class GuideBehavior
         }
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        return base.init(o, m, s);
+        return base.init(ship, manager, pilotState);
     }
 
     public override void activate()
@@ -3483,18 +3358,18 @@ public partial class GuideBehavior
         base.deactivate();
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         if (!directed)
         {
-            return set_status(2);
+            return 2;
         }
         if (target.get() == null)
         {
-            mgr.set_behavior_result(14, 1);
-            return set_status(2);
+            mgr.set_behavior_result(14);
+            return 2;
         }
-        return set_status(TurnHelper.is_reachable(state.info, target.get(), range) ? 1 : 0);
+        return TurnHelper.is_reachable(state.info, target.get(), range) ? 1 : 0;
     }
 
     public override int update()
@@ -3512,7 +3387,7 @@ public partial class GuideBehavior
         if (goto_op.gotoType == 0 && goal_object.get() == null)
         {
             directed = false;
-            mgr.set_behavior_result(14, 1);
+            mgr.set_behavior_result(14);
             return result = 2;
         }
         if (goto_op.gotoType == 0)
@@ -3573,7 +3448,7 @@ public partial class GuideBehavior
                 {
                     if (!ahead)
                     {
-                        mgr.lead_object_event(ship, guided, 8, distance, goal);
+                        mgr.lead_object_event(guided, 8, distance, goal);
                     }
                     leading = false;
                 }
@@ -3583,20 +3458,20 @@ public partial class GuideBehavior
                     {
                         if (!ahead)
                         {
-                            mgr.lead_object_event(ship, guided, 6, distance, goal);
+                            mgr.lead_object_event(guided, 6, distance, goal);
                         }
                         leading = false;
                     }
                     else
                     {
-                        mgr.lead_object_event(ship, guided, 5, distance, goal);
+                        mgr.lead_object_event(guided, 5, distance, goal);
                     }
                 }
                 else if (distance < follow_range)
                 {
                     if (!ahead)
                     {
-                        mgr.lead_object_event(ship, guided, 7, distance, goal);
+                        mgr.lead_object_event(guided, 7, distance, goal);
                     }
                     leading = false;
                 }
@@ -3619,11 +3494,11 @@ public partial class GuideBehavior
             {
                 if (leads_me)
                 {
-                    mgr.lead_object_event(ship, guided, 4, distance, goal);
+                    mgr.lead_object_event(guided, 4, distance, goal);
                 }
                 else if (closing < min_closing && !ahead)
                 {
-                    mgr.lead_object_event(ship, guided, 3, distance, goal);
+                    mgr.lead_object_event(guided, 3, distance, goal);
                 }
                 else if (closing > max_closing)
                 {
@@ -3631,18 +3506,18 @@ public partial class GuideBehavior
                     {
                         if (angle <= max_angle)
                         {
-                            mgr.lead_object_event(ship, guided, 1, distance, goal);
+                            mgr.lead_object_event(guided, 1, distance, goal);
                             leading = true;
                         }
                     }
                     else if (ahead)
                     {
-                        mgr.lead_object_event(ship, guided, 4, distance, goal);
+                        mgr.lead_object_event(guided, 4, distance, goal);
                     }
                 }
                 else if (distance >= min_range && !ahead)
                 {
-                    mgr.lead_object_event(ship, guided, 2, distance, goal);
+                    mgr.lead_object_event(guided, 2, distance, goal);
                     leading = true;
                 }
             }
@@ -3664,7 +3539,7 @@ public partial class GuideBehavior
             if (TurnHelper.get_distance(state.info, target.get()) <= goto_op.paceNearDistance)
             {
                 directed = false;
-                mgr.set_behavior_result(14, 0);
+                mgr.set_behavior_result(14);
                 return result = 2;
             }
         }
@@ -3682,7 +3557,6 @@ public partial class GuideBehavior
         goal_object.set(state.surroundings.find(goto_op.target));
         period = guide.period;
         max_angle = guide.maxAngle;
-        unknown110 = (float)guide.unknownAC;
         max_closing = guide.maxClosing;
         min_closing = guide.minClosing;
         if (guide.gotoOp.paceObject != 0)
@@ -3691,7 +3565,6 @@ public partial class GuideBehavior
             if (target.get() != null)
             {
                 min_range = guide.gotoOp.paceNearDistance;
-                max_range = guide.gotoOp.paceFarDistance;
                 float offset = guide.followOp.offset.Magnitude();
                 follow_range = offset > 0.0f ? offset + 100.0f : guide.followOp.distance;
                 if (!go.set_directive(goto_op))
@@ -3717,19 +3590,17 @@ public partial class GuideBehavior
 
 public partial class LargeShipBehavior
 {
-    public LargeShipBehavior(int type) : base(type)
+    public LargeShipBehavior() : base()
     {
-        weapon_range = 1500.0f;
         move_timer = 0.0f;
         hold_timer = 0.0f;
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
-        move.init(owner, state, m);
-        move.set_unknown58(true);
-        face.init(owner, state, m);
+        bool ok = base.init(ship, manager, pilotState);
+        move.init(owner, state, manager);
+        face.init(owner, state, manager);
         return ok;
     }
 
@@ -3738,14 +3609,9 @@ public partial class LargeShipBehavior
         base.activate();
         move.set_turn_rate(MathConstants.Pi);
         set_avoidance(false, 3);
-        float average = 0.0f, longest = 0.0f;
-        if (state.maneuvers.get_gun_range(ref average, ref longest))
-        {
-            weapon_range = average;
-        }
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
         int s = 2;
         uint type = 0;
@@ -3754,7 +3620,7 @@ public partial class LargeShipBehavior
         {
             s = 1;
         }
-        return set_status(s);
+        return s;
     }
 
     public override int update()
@@ -3908,16 +3774,16 @@ public partial class LargeShipBehavior
 
 public partial class DelayBehavior
 {
-    public DelayBehavior(int type) : base(type)
+    public DelayBehavior() : base()
     {
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
-            idle.init(owner, state, m);
+            idle.init(owner, state, manager);
             delay = 0.0f;
             elapsed = 0.0f;
         }
@@ -3936,9 +3802,9 @@ public partial class DelayBehavior
         base.deactivate();
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
-        return set_status(1);
+        return 1;
     }
 
     public override int update()
@@ -3952,7 +3818,7 @@ public partial class DelayBehavior
         if (elapsed > delay)
         {
             elapsed = -100000000.0f;
-            mgr.set_behavior_result(20, 0);
+            mgr.set_behavior_result(20);
         }
         return result = 1;
     }

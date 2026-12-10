@@ -23,7 +23,6 @@ internal sealed class Connection
     private bool writing;
     private bool closing;
     private int isClosed;
-    private long queuedMessages;
     private long queuedBytes;
     private long bytesSent;
     private long bytesReceived;
@@ -112,7 +111,7 @@ internal sealed class Connection
         {
             return new ConnectionStats(Interlocked.Read(ref bytesSent), Interlocked.Read(ref bytesReceived),
                 Interlocked.Read(ref messagesSent), Interlocked.Read(ref messagesReceived), throughput,
-                queuedMessages, queuedBytes);
+                queuedBytes);
         }
     }
 
@@ -156,7 +155,6 @@ internal sealed class Connection
             queue.Add(entry);
             if (entry.IsMessage)
             {
-                queuedMessages++;
                 queuedBytes += entry.Bytes.Length;
             }
             if (writing)
@@ -214,13 +212,6 @@ internal sealed class Connection
 
                 lock (sync)
                 {
-                    foreach (Outgoing entry in entries)
-                    {
-                        if (entry.IsMessage)
-                        {
-                            queuedMessages--;
-                        }
-                    }
                     queuedBytes -= messageBytes;
                 }
                 if (goodbye)

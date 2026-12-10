@@ -15,19 +15,8 @@ public sealed unsafe class qhmemT
 	public int* indextable;
 	public byte* shortblocks;
 	public setT? tempstack;
-	public FILE? ferr;
-	public int IStracing;
-	public int cntquick;
-	public int cntshort;
-	public int cntlong;
-	public int curlong;
-	public int freeshort;
-	public int freelong;
-	public int totshort;
 	public int totlong;
 	public int maxlong;
-	public int cntlarger;
-	public int totlarger;
 }
 
 public static partial class qhull_mem

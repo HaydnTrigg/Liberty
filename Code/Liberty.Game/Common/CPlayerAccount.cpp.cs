@@ -10,27 +10,19 @@ public partial class CPlayerAccount
         accountNameSig = null;
     }
 
-    protected virtual void Destruct()
-    {
-        TossHashes();
-    }
-
-    public void Delete() => Destruct();
-
     protected void TossHashes()
     {
         accountName = null;
         accountNameSig = null;
     }
 
-    public bool LoadAccountFromStrings(string? name, string? sig)
+    public void LoadAccountFromStrings(string? name, string? sig)
     {
         TossHashes();
         accountName = new MD5Hash();
         accountNameSig = new MD5Hash();
         accountName.FromString(name);
         accountNameSig.FromString(sig);
-        return true;
     }
 
     public bool LoadAccount()
@@ -45,19 +37,19 @@ public partial class CPlayerAccount
             return false;
         }
 
-        if (QueryString(key, "MPAccountName", 0x400) is string data)
+        if (QueryString(key, "MPAccountName", 0x400) is string nameText)
         {
-            accountName.FromString(data);
+            accountName.FromString(nameText);
         }
-        if (QueryString(key, "MPAccountNameSig", 0x400) is string data1)
+        if (QueryString(key, "MPAccountNameSig", 0x400) is string signatureText)
         {
-            accountNameSig.FromString(data1);
+            accountNameSig.FromString(signatureText);
         }
         key.Dispose();
         return true;
     }
 
-    public void GenerateAccount(string? data)
+    public void GenerateAccount(string? salt)
     {
         TossHashes();
         accountName = new MD5Hash();
@@ -67,9 +59,9 @@ public partial class CPlayerAccount
             TossHashes();
             return;
         }
-        if (data != null)
+        if (salt != null)
         {
-            AddString(accountName, data);
+            AddString(accountName, salt);
         }
         accountName.CalcValue();
         AddString(accountNameSig, accountName.AsString());
@@ -97,16 +89,6 @@ public partial class CPlayerAccount
     public string? GetAccountNameSigChar()
     {
         return accountNameSig != null ? accountNameSig.AsString() : "";
-    }
-
-    public string GetAccountName()
-    {
-        return MakeWideString(accountName != null ? accountName.AsString() : "");
-    }
-
-    public string GetAccountNameSig()
-    {
-        return MakeWideString(accountNameSig != null ? accountNameSig.AsString() : "");
     }
 
     public string GetServerSignature(string? server)
@@ -188,27 +170,6 @@ public partial class CPlayerAccount
 
         regKey.Dispose();
         return true;
-    }
-
-    public static bool GetTextKey(ref string key)
-    {
-        global::Microsoft.Win32.RegistryKey? regKey = global::Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ACCOUNT_KEY);
-        bool result = false;
-        if (regKey != null)
-        {
-            if (QueryString(regKey, "InstallKey", KEY_TEXT_LENGTH + 1 + KEY_CHECK_LENGTH + 2) is string value &&
-                IsKeyValid(value))
-            {
-                key = value;
-                result = true;
-            }
-            regKey.Dispose();
-        }
-        return result;
-    }
-
-    public static void SetAcctIndex(uint arg0)
-    {
     }
 }
 

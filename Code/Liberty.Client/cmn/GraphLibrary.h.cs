@@ -82,21 +82,13 @@ public abstract partial class IGraph
 
     public abstract string? get_name();
 
-    public abstract IGraph.ElemType get_type();
-
-    public abstract uint get_count();
-
-    public abstract IGraph.Range? get_range();
-
-    public abstract IGraph.Desc get_desc();
-
     public abstract void set_desc(IGraph.Desc desc);
 
     public abstract float get_value(float t, IGraph.Range? range);
 
     public abstract uint get_packed(float t, IGraph.Range? range);
 
-    public abstract int AddRef();
+    public abstract void AddRef();
 
-    public abstract int Release();
+    public abstract void Release();
 }

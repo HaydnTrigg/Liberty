@@ -6,14 +6,12 @@ public partial class NpcShipInfo
 {
     public NpcShipInfo()
     {
-        unknown78 = false;
         loadout = 0;
         position = new Vector(0.0f, 0.0f, 0.0f);
         state_graph = -1;
         voice = 0;
         despawn_time = NO_TIME;
         despawn_timer = NPC_IN_WING;
-        unknown10C = 500.0f;
         dock_index = -1;
         spawn_object = 0;
         creation_type = 2;
@@ -33,10 +31,7 @@ public partial class NpcShip
         creation_type = info.creation_type;
         report_countdown = 5;
         despawn_time = info.despawn_time;
-        unknown1C0 = info.unknown10C;
-        loadout = info.loadout;
         despawn_timer = info.despawn_timer;
-        unknown5A8 = info.unknown78;
 
         ((IRefCounted)info.rep.ptr).AddRef();
 
@@ -140,11 +135,11 @@ public partial class NpcShip
         flee_distance = distance;
     }
 
-    public void set_flee_object(uint @object, float distance, bool unknown)
+    public void set_flee_object(uint @object, float distance, bool dock)
     {
         flee_object = @object;
         flee_distance = distance;
-        flee_mode = unknown ? 3 : 2;
+        flee_mode = dock ? 3 : 2;
     }
 
     public void set_hailed_by(MPlayer? player)
@@ -166,12 +161,12 @@ public partial class NpcShip
         return (NpcRep?)rep;
     }
 
-    public override void directive_event(uint a, uint b)
+    public override void directive_event()
     {
-        base.directive_event(a, b);
+        base.directive_event();
         if (directives_done() && behavior.ptr != null)
         {
-            behavior.ptr.directive_event(a, b);
+            behavior.ptr.directive_event();
         }
     }
 
@@ -226,8 +221,6 @@ public partial class NpcShip
         }
 
         ShipTargetMessage message = new();
-        message.ship = id;
-        message.unknown04 = 0;
         message.target = 1;
         if (!directives.empty())
         {
@@ -256,11 +249,6 @@ public partial class NpcShip
         SendContentMessage(get_controller(), CONTENT_MSG_SHIP_TARGET, message);
     }
 
-    public virtual int get_faction_list(global::System.Span<uint> list, int max)
-    {
-        return get_faction_list_Own(list, max);
-    }
-
     private int get_faction_list_Own(global::System.Span<uint> list, int max)
     {
         FactionProps? props = FindFactionProps(rep.get_affiliation());
@@ -278,10 +266,6 @@ public partial class NpcShip
             list[count++] = entry.Value.archetype;
         }
         return count;
-    }
-
-    public virtual void follow_event(uint arg0, uint arg1, Pub.AI.ContentCallback.FollowStatusType arg2, float arg3)
-    {
     }
 
     public virtual void tether_object_event(uint ship, uint @object, Pub.AI.ContentCallback.TetherStatusType status, in Vector position)
@@ -326,12 +310,10 @@ public partial class NpcShip
         ShipTetherMessage message = new();
         message.ship = ship;
         message.@object = @object;
-        message.unknown08 = 0;
-        message.broken = false;
         SendContentMessage(get_controller(), CONTENT_MSG_SHIP_TETHER, message);
     }
 
-    public virtual void lead_object_event(uint ship, uint @object, Pub.AI.ContentCallback.LeadProgressType status, float value, in Vector position)
+    public virtual void lead_object_event(uint @object, Pub.AI.ContentCallback.LeadProgressType status, float distance, in Vector position)
     {
         SystemInfo? sys = get_system();
         if (!quiet && NpcShipEvents.instance.last_lead != status && sys != null)
@@ -385,7 +367,7 @@ public partial class NpcShip
             {
                 line = GetBehaviorLine(queued, voice);
                 NpcShipEvents.instance.set_report_line(this, (int)line);
-                NpcShipEvents.instance.delay_lead(this, @object, status, value, in position);
+                NpcShipEvents.instance.delay_lead(this, @object, status, distance, in position);
             }
 
             if (!IsNullID(line))
@@ -393,14 +375,6 @@ public partial class NpcShip
                 sys.send_comm(id, @object, line, 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), 0.5f);
             }
         }
-
-        ShipLeadMessage message = new();
-        message.ship = ship;
-        message.@object = @object;
-        message.status = (int)status;
-        message.distance = value;
-        message.position = position;
-        SendContentMessage(get_controller(), CONTENT_MSG_SHIP_LEAD, message);
     }
 
     public void destroy()
@@ -544,7 +518,7 @@ public partial class NpcShip
         }
     }
 
-    public virtual bool request_flee_destination(uint arg0, Pub.AI.ContentCallback.FleeReason reason, ref int type, ref Vector position, ref uint @object, ref float distance)
+    public virtual bool request_flee_destination(Pub.AI.ContentCallback.FleeReason reason, ref int type, ref Vector position, ref uint @object, ref float distance)
     {
         bool result = false;
 
@@ -626,7 +600,7 @@ public partial class NpcDirectives
 
 public static partial class Globals
 {
-    public static void ApplyNpcShipArch(NpcShipInfo info, NpcShipArch? arch, in ID_String pilot, in ID_String extra)
+    public static void ApplyNpcShipArch(NpcShipInfo info, NpcShipArch? arch, in ID_String pilot, in ID_String job_block)
     {
         if (arch == null)
         {
@@ -644,9 +618,9 @@ public static partial class Globals
         info.members.insert(arch.npc_class.begin(), arch.npc_class.end());
 
         ID_String job = new();
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in extra))
+        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in job_block))
         {
-            job = extra;
+            job = job_block;
         }
 
         if (!arch.pilot.IsEmpty())
@@ -663,23 +637,22 @@ public static partial class Globals
         }
     }
 
-    public static bool SetNpcShipArch(NpcShipInfo info, uint arch, in ID_String pilot, in ID_String extra)
+    public static bool SetNpcShipArch(NpcShipInfo info, uint arch, in ID_String pilot, in ID_String job_block)
     {
         NpcShipArch? record = FindNpcShipArch(arch, g_npc_ship_archs);
-        ApplyNpcShipArch(info, record, in pilot, in extra);
+        ApplyNpcShipArch(info, record, in pilot, in job_block);
         return record != null;
     }
 
-    public static bool PickNpcLooks(uint faction, int gender, NpcShipInfo info)
+    public static void PickNpcLooks(uint faction, int gender, NpcShipInfo info)
     {
         FactionProps? props = FindFactionProps(faction);
         if (props == null)
         {
-            return false;
+            return;
         }
         props.pick_costume(gender, ref info.costume);
         props.pick_voice(gender != 1 ? VOICE_FEMALE : VOICE_MALE, ref info.voice);
-        return true;
     }
 }
 

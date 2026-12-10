@@ -33,9 +33,9 @@ public partial class PlayerShip
             player.stats.visit_hole(target);
 
             uint system = 0;
-            uint other = 0;
-            Pub.SpaceObj.GetJumpTarget(target, ref system, ref other);
-            player.stats.visit_hole(other);
+            uint target_hole = 0;
+            Pub.SpaceObj.GetJumpTarget(target, ref system, ref target_hole);
+            player.stats.visit_hole(target_hole);
         }
     }
 
@@ -73,7 +73,6 @@ public partial class PlayerShip
                         continue;
                     }
                 }
-                it.Value.time += time;
                 it.Value.unseen = 0.0f;
             }
             else
@@ -81,7 +80,7 @@ public partial class PlayerShip
                 Pub.Reputation.GetAttitude(npc.rep!.get_rep(), rep!.get_rep(), ref attitude);
                 if (attitude <= REP_HOSTILE)
                 {
-                    near_threats.push_back(new PlayerThreat(npc, time));
+                    near_threats.push_back(new PlayerThreat(npc));
                     threat_count++;
                 }
             }

@@ -3,7 +3,7 @@ namespace Liberty.Client;
 
 public partial class LocationRoomEntry
 {
-    public RoomData? data;
+    public RoomData? roomData;
     public LocationRoomState? state;
     public RoomObject? control;
     public int refs;
@@ -11,7 +11,7 @@ public partial class LocationRoomEntry
 
 public partial class LocationBaseEntry
 {
-    public BaseData? data;
+    public BaseData? baseData;
     public LocationBaseState? state;
     public int refs;
     public StdList<LocationRoomEntry> rooms = new(() => new LocationRoomEntry());
@@ -24,7 +24,6 @@ public partial class LocationController
     public StdMap<uint, LocationBaseEntry?> base_map = new();
     public uint @base;
     public uint room;
-    public LocationBaseEntry? current_base;
     public LocationRoomEntry? current;
     public uint pending_location;
     public bool pending_sounds;

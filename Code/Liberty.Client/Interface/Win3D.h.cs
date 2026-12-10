@@ -70,16 +70,10 @@ public partial struct WinKey
     {
         up = false;
         down = false;
-        shift = false;
-        control = false;
-        alt = false;
     }
 
     public bool up;
     public bool down;
-    public bool shift;
-    public bool control;
-    public bool alt;
 }
 
 public partial class Win3D : LinkTree<Win3D>
@@ -95,21 +89,14 @@ public partial class Win3D : LinkTree<Win3D>
         zOrder = 0;
         pickOrder = 0;
         layer = 0;
-        win3DCount++;
     }
 
     protected virtual void Destruct()
     {
-        win3DCount--;
         on_close_Own();
     }
 
     public void Delete() => Destruct();
-
-    public virtual bool unknown04(uint unknown1, uint unknown2)
-    {
-        return false;
-    }
 
     public virtual WinControl? as_control()
     {
@@ -144,11 +131,6 @@ public partial class Win3D : LinkTree<Win3D>
         transform.Translation = position;
     }
 
-    public virtual bool can_place_at(in Vector position)
-    {
-        return true;
-    }
-
     public virtual void turn_to(in Matrix3 orientation)
     {
         transform.Orientation = orientation;
@@ -162,10 +144,10 @@ public partial class Win3D : LinkTree<Win3D>
 
     public virtual bool setup(Win3D? parent, MsgArg param)
     {
-        return setup_Own(parent, param);
+        return setup_Own(parent);
     }
 
-    public bool setup_Own(Win3D? parent, MsgArg param)
+    public bool setup_Own(Win3D? parent)
     {
         Win3D_SetParent(this, parent);
         Win3D_Open(this);
@@ -237,11 +219,7 @@ public partial class Win3D : LinkTree<Win3D>
     {
     }
 
-    public virtual void unknown44()
-    {
-    }
-
-    public virtual bool on_mouse_wheel(int delta)
+    public virtual bool on_mouse_wheel()
     {
         return false;
     }
@@ -260,37 +238,14 @@ public partial class Win3D : LinkTree<Win3D>
         return false;
     }
 
-    public virtual bool unknown54(uint unknown1, uint unknown2, uint unknown3, uint unknown4)
+    public virtual bool on_char()
     {
         return false;
     }
 
-    public virtual bool on_char(uint wParam, int lParam)
+    public virtual bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         return false;
-    }
-
-    public virtual bool handle_command(int command, MsgArg arg1, MsgArg arg2)
-    {
-        return false;
-    }
-
-    public virtual void unknown60(uint unknown)
-    {
-        for (Win3D? window = child; window != null; window = window.next)
-        {
-            window.unknown60(unknown);
-        }
-    }
-
-    public virtual float unknown64()
-    {
-        return 1.0f;
-    }
-
-    public virtual float unknown68()
-    {
-        return 1.0f;
     }
 
     public virtual int get_pick_order()
@@ -325,7 +280,6 @@ public partial class Win3D : LinkTree<Win3D>
 
 public static partial class Globals
 {
-    public static int win3DCount = 0;
     public static int win3DModalCount = 0;
     public static bool neuroNetDialogOpen = false;
     public static EngineCamera interfaceCamera = new();

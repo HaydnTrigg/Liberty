@@ -106,24 +106,6 @@ public partial class LocationMarket
         return entry.info.rank;
     }
 
-    public void buy(uint @base, uint good, uint count)
-    {
-        SGFGoodBuyInfo info = new();
-        info.unknown00 = @base;
-        info.unknown04 = 0;
-        info.unknown08 = good;
-        info.unknown0C = count;
-        Globals.g_pServer!.GFGoodBuy(info, clientID);
-    }
-
-    public void sell(uint @base, uint good, uint count)
-    {
-        SGFGoodSellInfo info = new();
-        info.unknown00 = @base;
-        info.unknown04 = good;
-        info.unknown08 = count;
-        Globals.g_pServer!.GFGoodSell(info, clientID);
-    }
 }
 
 internal static partial class LocationMarket_cpp
@@ -133,9 +115,9 @@ internal static partial class LocationMarket_cpp
 
     internal static MarketGoodInfo? GetMarketGood(BaseData? @base, uint good)
     {
-        BaseData? data = @base != null ? @base : locationController.get_current_base_data();
-        var it = data!.market.find(good);
-        if (it == data.market.end())
+        BaseData? baseData = @base != null ? @base : locationController.get_current_base_data();
+        var it = baseData!.market.find(good);
+        if (it == baseData.market.end())
         {
             return null;
         }

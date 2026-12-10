@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.NpcDirectives_cpp;
 
 public partial class NpcDirectives
 {
@@ -142,7 +141,7 @@ public partial class NpcDirectives
         directives.add(directive);
     }
 
-    public virtual void directive_event(uint arg0, uint arg1)
+    public virtual void directive_event()
     {
         if (!directives.empty())
         {
@@ -223,11 +222,6 @@ public partial class NpcDirectives
         return current;
     }
 
-    public virtual void release_current()
-    {
-        current.free();
-    }
-
     public bool submit_directive(Pub.AI.BaseOp? op)
     {
         return (int)Pub.AI.SubmitDirective(id, op) == 1;
@@ -243,8 +237,4 @@ public partial class NpcDirectives
         this.priority = priority;
         Pub.AI.set_directive_priority(id, priority);
     }
-}
-
-internal static partial class NpcDirectives_cpp
-{
 }

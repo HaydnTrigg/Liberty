@@ -18,34 +18,26 @@ public static partial class Globals
         return AttitudeOf(reputation);
     }
 
-    public static void GetHostileShares(weighted_vector<uint> factions, uint group, ref float hostile, ref float hostile_back)
+    public static float GetHostileToShare(weighted_vector<uint> factions, uint group)
     {
         if (factions.empty())
         {
-            hostile = 0.0f;
-            hostile_back = 0.0f;
-            return;
+            return 0.0f;
         }
 
         float hostile_weight = 0.0f;
-        float hostile_back_weight = 0.0f;
         float total = 0.0f;
         foreach (ref StdPair<uint, float> faction in factions)
         {
-            if ((GetAttitude(group, faction.first) & ATTITUDE_FLAG_HOSTILE) != 0)
-            {
-                hostile_weight += faction.second;
-            }
             if ((GetAttitude(faction.first, group) & ATTITUDE_FLAG_HOSTILE) != 0)
             {
-                hostile_back_weight += faction.second;
+                hostile_weight += faction.second;
             }
             total += faction.second;
         }
 
         float scale = 1.0f / total;
-        hostile = hostile_weight * scale;
-        hostile_back = scale * hostile_back_weight;
+        return scale * hostile_weight;
     }
 
     public static void GetFactionsWithShips(VectorSet<uint> ships, VectorSet<uint> factions)
@@ -290,8 +282,7 @@ public static partial class Globals
             if (it2.Value.first.second > 0)
             {
                 float volume = 0.0f;
-                float price = 0;
-                Pub.GetGoodProperties(it2.Value.first.first, ref volume, ref price);
+                Pub.GetGoodProperties(it2.Value.first.first, ref volume);
 
                 uint used = (uint)FloatToLong(it2.Value.first.second * volume);
                 space = used >= space ? 0 : space - used;
@@ -305,8 +296,7 @@ public static partial class Globals
             {
                 float share = it.Value.second / total * space;
                 float volume = 0.0f;
-                float price = 0;
-                Pub.GetGoodProperties(it.Value.first.first, ref volume, ref price);
+                Pub.GetGoodProperties(it.Value.first.first, ref volume);
                 if (volume > 0.0f && volume <= share)
                 {
                     it.Value.first.second = (uint)FloatToLong(share / volume);
@@ -342,7 +332,7 @@ public static partial class Globals
         }
     }
 
-    public static void PickCargo(SystemInfo? system, NpcShipInfo info, weighted_vector<StdPair<uint, uint>> cargo)
+    public static void PickCargo(NpcShipInfo info, weighted_vector<StdPair<uint, uint>> cargo)
     {
         cargo.clear();
 

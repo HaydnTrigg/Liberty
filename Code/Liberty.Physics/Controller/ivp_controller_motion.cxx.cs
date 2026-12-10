@@ -132,9 +132,6 @@ public partial class IVP_Template_Controller_Golem
 	{
 		max_delta_position = 10.0f;
 		max_delta_orientation = (IVP_FLOAT)(0.5f * IVP_PI);
-		max_integrated_delta_position = 10.0f;
-		max_golem_force = P_FLOAT_MAX;
-		filter_dtime = 5.0f;
 	}
 }
 
@@ -147,9 +144,6 @@ public abstract partial class IVP_Controller_Golem
 
 		max_delta_position = t.max_delta_position;
 		max_delta_orientation = t.max_delta_orientation;
-		max_integrated_delta_position = t.max_integrated_delta_position;
-		max_golem_force = t.max_golem_force;
-		filter_dtime = t.filter_dtime;
 
 		angular_velocity_set = IVP_FALSE;
 		i_delta_prime_orientation_time = 1.0f;
@@ -160,7 +154,7 @@ public abstract partial class IVP_Controller_Golem
 
 	}
 
-	protected void beam_object_to_target_position(IVP_Event_Sim es)
+	protected void beam_object_to_target_position()
 	{
 		real_object.beam_object_to_new_position(in target_q_world_f_core, in target_pos_ws, IVP_TRUE);
 	}
@@ -204,7 +198,7 @@ public abstract partial class IVP_Controller_Golem
 
 		if (qdist > max_delta_position * max_delta_position)
 		{
-			resolve_for_problem(es, IVP_GP_FAR_DISTANCE);
+			resolve_for_problem(IVP_GP_FAR_DISTANCE);
 			return;
 		}
 
@@ -242,7 +236,7 @@ public abstract partial class IVP_Controller_Golem
 
 			if (delta_angles_now_cs.quad_length() > max_delta_orientation * max_delta_orientation)
 			{
-				resolve_for_problem(es, IVP_GP_BIG_ANGLE);
+				resolve_for_problem(IVP_GP_BIG_ANGLE);
 				return;
 			}
 
@@ -284,11 +278,6 @@ public abstract partial class IVP_Controller_Golem
 		prime_position_ws.set(in position);
 		velocity_ws.set(in velocity);
 		l_environment.get_controller_manager().ensure_core_in_simulation(core);
-	}
-
-	public override void reset_time(IVP_Time offset)
-	{
-		time_of_prime_position -= offset;
 	}
 
 	public void set_prime_orientation(in IVP_U_Quat orientation0, in IVP_Time time0, in IVP_U_Quat orientation1, IVP_FLOAT dt)

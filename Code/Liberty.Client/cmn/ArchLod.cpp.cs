@@ -6,14 +6,13 @@ public partial class LodCallbackData
 {
     public LodRanges? lods;
     public float maxRange;
-    public uint flags;
     public int topLod;
     public float scale;
 }
 
 public partial class LodRanges
 {
-    public float Apply(int arch, LodRanges? src, bool flag)
+    public float Apply(int arch, LodRanges? src)
     {
         if (src != null && src != this)
         {
@@ -33,22 +32,21 @@ public partial class LodRanges
             return -1.0f;
         }
 
-        LodCallbackData data = new();
-        data.lods = this;
-        data.maxRange = -1.0f;
-        data.flags = flag ? global::Liberty.Rendering.Meshes.RenderManager.ArchetypeFlagUnknown0 : 0;
-        data.topLod = useMinSpecLod ? minSpecLod : 0;
-        data.scale = lodScale;
+        LodCallbackData lodData = new();
+        lodData.lods = this;
+        lodData.maxRange = -1.0f;
+        lodData.topLod = useMinSpecLod ? minSpecLod : 0;
+        lodData.scale = lodScale;
 
         if (DALib.Engine.IsArchetypeCompound(arch))
         {
-            DALib.Engine.EnumerateArchetypeParts(arch, (parent, part) => LodCallback(parent, part, null, data));
+            DALib.Engine.EnumerateArchetypeParts(arch, (parent, part) => LodCallback(parent, part, lodData));
         }
         else
         {
-            LodCallback(global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, arch, null, data);
+            LodCallback(global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, arch, lodData);
         }
-        return data.maxRange;
+        return lodData.maxRange;
     }
 }
 
@@ -60,18 +58,17 @@ public static partial class Globals
         lodScale = scale;
     }
 
-    public static bool ArchLod_GetOptions(ref float scale)
+    public static void ArchLod_GetOptions(ref float scale)
     {
         if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref scale))
         {
             scale = lodScale;
         }
-        return useMinSpecLod;
     }
 
-    public static float ArchLod_Apply(int arch, LodRanges? lods, LodRanges? src, bool flag)
+    public static float ArchLod_Apply(int arch, LodRanges? lods, LodRanges? src)
     {
-        return lods.Apply(arch, src, flag);
+        return lods.Apply(arch, src);
     }
 
     public static bool ArchLod_ReadValue(INI_Reader ini, ref LodRanges? lod)
@@ -130,10 +127,7 @@ public static partial class Globals
 
         if (lod != null)
         {
-            if (lod.ranges[0] < 0.0f)
-            {
-            }
-            else
+            if (!(lod.ranges[0] < 0.0f))
             {
                 lod.next = list;
                 list = lod;
@@ -160,7 +154,7 @@ public static partial class Globals
         }
     }
 
-    public static int ArchLod_SetInstanceLod(int inst, int lod, StdMap<int, int>? saved)
+    public static void ArchLod_SetInstanceLod(int inst, int lod, StdMap<int, int>? saved)
     {
         int maxLod = 0;
 
@@ -178,11 +172,9 @@ public static partial class Globals
                 }
             }
         }
-
-        return maxLod;
     }
 
-    public static void ArchLod_RestoreInstanceLods(int arg0, StdMap<int, int> saved)
+    public static void ArchLod_RestoreInstanceLods(StdMap<int, int> saved)
     {
         foreach (ref StdPair<int, int> e in saved)
         {
@@ -205,7 +197,7 @@ internal static partial class ArchLod_cpp
 
     internal static bool LodCallback_reported = false;
 
-    internal static bool LodCallback(int parent, int part, global::Liberty.Engine.Scene.JointInfo? arg2, object? user)
+    internal static bool LodCallback(int parent, int part, object? user)
     {
         int count = 0;
         ClientDALib.Renderer.GetArchetypeLodCount(part, out count);
@@ -232,9 +224,9 @@ internal static partial class ArchLod_cpp
         }
 
         uint crc = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi(name));
-        LodCallbackData data = (LodCallbackData)user;
+        LodCallbackData lodData = (LodCallbackData)user;
         LodRanges? lod;
-        for (lod = data.lods; lod != null; lod = lod.next)
+        for (lod = lodData.lods; lod != null; lod = lod.next)
         {
             if (lod.crc == 0 || crc == lod.crc)
             {
@@ -246,11 +238,8 @@ internal static partial class ArchLod_cpp
             return true;
         }
 
-        data.lods.used = true;
-        lod.used = true;
-
-        float nearRange = (float)(lod.ranges[0] * data.scale * TAN_35_DEGREES);
-        int top = data.topLod;
+        float nearRange = (float)(lod.ranges[0] * lodData.scale * TAN_35_DEGREES);
+        int top = lodData.topLod;
         if (top > count)
         {
             top = count;
@@ -272,25 +261,24 @@ internal static partial class ArchLod_cpp
 
         if (i < count)
         {
-            if (lod.ranges[i] > data.maxRange)
+            if (lod.ranges[i] > lodData.maxRange)
             {
-                data.maxRange = lod.ranges[i];
+                lodData.maxRange = lod.ranges[i];
             }
 
             for (; i < count && lod.ranges[i + 1] >= 0.0f; i++)
             {
                 float range = lod.ranges[i + 1];
-                if (limit && range * data.scale > FAR_RANGE_LIMIT)
+                if (limit && range * lodData.scale > FAR_RANGE_LIMIT)
                 {
                     range = i + FAR_RANGE_LIMIT;
                 }
                 float farRange = (float)(TAN_35_DEGREES * range);
-                if (range > data.maxRange)
+                if (range > lodData.maxRange)
                 {
-                    data.maxRange = range;
+                    lodData.maxRange = range;
                 }
                 ClientDALib.Renderer.SetArchetypeLodRange(part, i, nearRange, farRange);
-                ClientDALib.Renderer.SetArchetypeFlags(part, data.flags);
                 nearRange = farRange;
             }
         }
@@ -298,7 +286,7 @@ internal static partial class ArchLod_cpp
         return true;
     }
 
-    internal static int SetLod(int inst, int lod, int extra, StdMap<int, int>? saved)
+    internal static int SetLod(int inst, int lod, int extraLevels, StdMap<int, int>? saved)
     {
         int current;
         if (saved != null && ClientDALib.Renderer.GetInstanceLod(inst, out current))
@@ -309,7 +297,7 @@ internal static partial class ArchLod_cpp
         int count = 0;
         ClientDALib.Renderer.GetInstanceLodCount(inst, out count);
         int last = count > 0 ? count - 1 : 0;
-        ClientDALib.Renderer.SetInstanceLod(inst, lod > last + extra ? last + extra : lod);
+        ClientDALib.Renderer.SetInstanceLod(inst, lod > last + extraLevels ? last + extraLevels : lod);
         return last;
     }
 }

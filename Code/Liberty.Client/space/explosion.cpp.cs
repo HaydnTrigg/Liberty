@@ -4,10 +4,10 @@ using static Liberty.Client.explosion_cpp;
 
 public partial class Action_Explode : IAction
 {
-    public Action_Explode(Archetype.Explosion? arch, GameObject? obj, in Vector pos)
+    public Action_Explode(Archetype.Explosion? arch, GameObject? @object, in Vector pos)
     {
         explosion = arch;
-        @object = obj;
+        this.@object = @object;
         position = pos;
         lifetime = 0.0f;
         elapsed = -1.0f;
@@ -74,7 +74,7 @@ public partial class Action_Explode
                 float reach = radius + explosion.radius;
                 if ((position - center).MagnitudeSquared() < reach * reach && damageIndicator != null)
                 {
-                    damageIndicator.add_explosion(position, explosion.radius);
+                    damageIndicator.add_explosion(position);
                 }
             }
         }
@@ -309,7 +309,7 @@ public static partial class Globals
             EffectArch? arch = EffectArch_Find(effect.effect.id);
             if (arch != null)
             {
-                arch.AddRef(true);
+                arch.AddRef();
             }
         }
         foreach (ref var name in explosion.innardsDebrisObjects)

@@ -20,7 +20,7 @@ public sealed class EnvMapMaterial : MaterialBase
 
     public override string TypeName => "EnvMapMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Unknown08;
+    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     public override bool Apply(MaterialContext? context)
     {

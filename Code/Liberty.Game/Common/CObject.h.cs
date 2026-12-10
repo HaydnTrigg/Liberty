@@ -170,6 +170,5 @@ public partial class CObject : EngineObject
     public StdList<object?> phantoms = new();
     public PhySys.PhyCollisionStateManager? collisionStateManager;
     public Archetype.Root? archetype;
-    public StdList<CBase?> advised = new();
     public uint refCount;
 }

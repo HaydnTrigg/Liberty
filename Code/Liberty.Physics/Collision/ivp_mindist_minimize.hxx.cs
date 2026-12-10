@@ -20,7 +20,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 
 	protected void swap_synapses() { mindist.synapse_sort_flag ^= 1; }
 
-	protected void sort_synapses(IVP_Synapse a, IVP_Synapse b)
+	protected void sort_synapses(IVP_Synapse a)
 	{
 		if (a != mindist.get_sorted_synapse(0)) swap_synapses();
 	}

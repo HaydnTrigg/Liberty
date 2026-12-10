@@ -2,33 +2,9 @@ global using static Liberty.Game.Network.DAPacket_h;
 
 namespace Liberty.Game.Network;
 
-public partial class CDARefCount
-{
-    public CDARefCount()
-    {
-        refCount = 1;
-    }
-
-    public uint refCount;
-}
-
-public partial class PacketStats
-{
-    public uint outCount = 0;
-    public uint inCount = 0;
-    public uint outAvgSize = 0;
-    public uint inAvgSize = 0;
-    public uint outMaxSize = 0;
-    public uint inMaxSize = 0;
-    public uint outTotalBytes = 0;
-    public uint inTotalBytes = 0;
-    public double execTimeTotal = 0.0;
-    public double execTimeAvg = 0.0;
-}
-
 public delegate int PACKET_CREATE_PROC(ref CDAPacket? packet);
 
-public partial class CDAPacket : CDARefCount
+public partial class CDAPacket
 {
     public CDAPacket()
     {
@@ -196,6 +172,5 @@ public static partial class DAPacket_h
     public const int PACKET_E_WRITE = 22;
     public const int PACKET_E_READ = 23;
     public const int PACKET_E_UNKNOWN_TYPE = 25;
-    public const int PACKET_E_ALREADY_REGISTERED = 66;
     public const int PACKET_E_TOO_LONG = 74;
 }

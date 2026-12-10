@@ -35,7 +35,6 @@ public partial class CEEngine
             {
                 ExhaustNozzleInfo nozzle = new ExhaustNozzleInfo();
                 nozzle.subObjID = ship.inst_to_subobj_id(hardpoint);
-                nozzle.number = i;
                 nozzle.hardpoint = hardpoint;
                 nozzle.orientation = info.Orientation;
                 nozzle.position = info.Point;
@@ -165,18 +164,18 @@ public partial class CEEngine
         }
     }
 
-    public override bool EnableController()
+    public override void EnableController()
     {
         if (IsActive())
         {
-            return ((CPhysControllerEquip)this).ControlObject(owner);
+            ((CPhysControllerEquip)this).ControlObject(owner);
+            return;
         }
-        return false;
     }
 
-    public override bool DisableController()
+    public override void DisableController()
     {
-        return CPhysControllerEquip.DisableController(this);
+        CPhysControllerEquip.DisableController(this);
     }
 
     public override bool IsControllerEnabled()
@@ -222,11 +221,11 @@ public partial class CEEngine
         return EngineArch()!.cruisePowerUsage;
     }
 
-    public bool EngageCruise(bool on, bool instant)
+    public void EngageCruise(bool on, bool instant)
     {
         if (!IsActive() || cruiseEngaged == on)
         {
-            return cruiseEngaged;
+            return;
         }
         cruiseEngaged = on;
         if (on)
@@ -238,7 +237,7 @@ public partial class CEEngine
                 int state = (int)CruiseState.CRUISE_CHARGED;
                 Notify(INotify.Event.CRUISE_STATE, state);
                 ((PhySys.Controller)this).wakeup();
-                return cruiseEngaged;
+                return;
             }
 
             float thrust = GetThrust(1.0f);
@@ -249,7 +248,7 @@ public partial class CEEngine
                 int state = (int)CruiseState.CRUISE_CHARGING;
                 Notify(INotify.Event.CRUISE_STATE, state);
                 ((PhySys.Controller)this).wakeup();
-                return cruiseEngaged;
+                return;
             }
         }
         else
@@ -273,7 +272,6 @@ public partial class CEEngine
             cruiseAccelTimeElapsed = 0.0f;
         }
         ((PhySys.Controller)this).wakeup();
-        return cruiseEngaged;
     }
 
     public virtual void simulate(float delta)

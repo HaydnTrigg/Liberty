@@ -8,7 +8,7 @@ public static partial class Globals
     {
     }
 
-    public static bool DllMain(object? hinstDLL, uint fdwReason, object? lpvReserved)
+    public static bool DllMain(uint fdwReason)
     {
         switch (fdwReason)
         {

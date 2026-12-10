@@ -11,18 +11,6 @@ public static partial class Std
 
     public static void make_heap<T>(Span<T> items, Func<T, T, bool> less) => MakeHeapUnchecked(items, 0, items.Length, less);
 
-    public static void push_heap<T>(Span<T> items, Func<T, T, bool> less)
-    {
-        int count = items.Length;
-        if (2 <= count)
-        {
-            T value = items[--count];
-            PushHeapByIndex(items, 0, count, 0, value, less);
-        }
-    }
-
-    public static void pop_heap<T>(Span<T> items, Func<T, T, bool> less) => PopHeapUnchecked(items, 0, items.Length, less);
-
     public static void sort_heap<T>(Span<T> items, Func<T, T, bool> less) => SortHeapUnchecked(items, 0, items.Length, less);
 
     private static void InsertionSortUnchecked<T>(Span<T> items, int first, int last, Func<T, T, bool> less)

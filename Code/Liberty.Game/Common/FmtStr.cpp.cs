@@ -14,12 +14,6 @@ public partial class FmtStr
             flags = index;
         }
 
-        public Val(global::System.ReadOnlySpan<byte> flattened)
-        {
-            next = null;
-            InitFromVoid(flattened);
-        }
-
         public Val(global::System.ReadOnlySpan<byte> flattened, ref int size)
         {
             next = null;
@@ -128,27 +122,6 @@ public partial class FmtStr
 
 public partial class FmtStr
 {
-    public FmtStr(uint string_id, FmtStr.Val? first)
-    {
-        vals = null;
-        strid = string_id;
-        nav_markers = 0;
-        systems = 0;
-        bases = 0;
-        strings = 0;
-        goods = 0;
-        unknown0D = 0;
-        ints = 0;
-        rep_instances = 0;
-        rep_groups = 0;
-        zones = 0;
-        spaceobjs = 0;
-        fmt_strs = 0;
-        installations = 0;
-        loots = 0;
-        copy_values(first);
-    }
-
     protected virtual void Destruct()
     {
         destroy();
@@ -193,13 +166,6 @@ public partial class FmtStr
             link = link.next;
         }
         link.next = value;
-    }
-
-    public int append_void(global::System.ReadOnlySpan<byte> data)
-    {
-        int size = 0;
-        append(new Val(data, ref size));
-        return size;
     }
 
     public void append_nav_marker(FmtStr.NavMarker marker)
@@ -247,11 +213,6 @@ public partial class FmtStr
         append(new Val('Z', AsValue(zone), zones++));
     }
 
-    public void append_spaceobj_id(uint @object)
-    {
-        append(new Val('O', AsValue(@object), spaceobjs++));
-    }
-
     public void append_fmt_str(FmtStr text)
     {
         append(new Val('!', text.Clone(), fmt_strs++));
@@ -270,10 +231,6 @@ public partial class FmtStr
     public void begin_mad_lib(uint string_id)
     {
         strid = string_id;
-    }
-
-    public void end_mad_lib()
-    {
     }
 
     public void destroy()

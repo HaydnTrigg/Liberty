@@ -4,7 +4,7 @@ using static Liberty.Game.Server.SysDB_cpp;
 
 public static partial class SysDB
 {
-    public static void Startup(uint arg0)
+    public static void Startup()
     {
         for (Universe.ISystem? system = Universe.GetFirstSystem(); system != null; system = Universe.GetNextSystem())
         {

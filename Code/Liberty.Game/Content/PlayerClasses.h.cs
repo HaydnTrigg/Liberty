@@ -6,7 +6,6 @@ public partial class MPlayerStats
 {
     public MPlayerStats()
     {
-        total_cash_earned = 0;
         total_time_played = 0;
     }
 
@@ -22,9 +21,6 @@ public partial class MPlayerStats
 
     public StdMap<uint, int> ship_types_killed = new();
     public StdMap<byte, int> rm_completed = new();
-    public StdMap<byte, int> rm_aborted = new();
-    public StdMap<byte, int> rm_failed = new();
-    public float total_cash_earned;
     public float total_time_played;
     public VectorSet<uint> systems_visited = new();
     public VectorSet<uint> bases_visited = new();
@@ -85,7 +81,6 @@ public partial class MPlayer : RepInstance, RefCounted
     public uint location;
     public SystemInfo? system;
     public BaseInfo? @base;
-    public bool ship_destroyed;
     public bool can_dock;
     public StdVector<uint> dock_exceptions = new();
     public bool can_tl;
@@ -104,29 +99,20 @@ public partial class MPlayer : RepInstance, RefCounted
 
 public partial class PlayerThreat : IClone<PlayerThreat>
 {
-    public PlayerThreat(ObjDistance? npc, float time)
+    public PlayerThreat(ObjDistance? npc)
     {
         this.npc = npc;
-        this.time = time;
         unseen = 0.0f;
     }
 
     public ObjDistance? npc;
-    public float time;
     public float unseen;
 
     public PlayerThreat Clone()
     {
-        PlayerThreat copy = new(npc, time);
+        PlayerThreat copy = new(npc);
         copy.unseen = unseen;
         return copy;
-    }
-
-    public void CopyFrom(PlayerThreat other)
-    {
-        npc = other.npc;
-        time = other.time;
-        unseen = other.unseen;
     }
 }
 

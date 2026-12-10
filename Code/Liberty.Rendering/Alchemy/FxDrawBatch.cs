@@ -148,7 +148,7 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
         RenderPipeline pipeline = renderer.Pipeline;
         if (pipeline.SelectVertexBuffer(vertexBuffer) >= 0 && pipeline.SelectIndexBuffer(RenderPipeline.SpecialId, vertexBase) >= 0)
         {
-            pipeline.DrawSelected(primitiveType, 0, vertexCount, indexBase, indexCount);
+            pipeline.DrawSelected(primitiveType, indexBase, indexCount);
         }
     }
 }

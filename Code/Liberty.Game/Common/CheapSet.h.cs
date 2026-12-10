@@ -3,19 +3,9 @@ namespace Liberty.Game.Common;
 
 public partial class CheapSet<T, Compare>
 {
-    public StdVector<T>.Iterator begin()
-    {
-        return elems.begin();
-    }
-
     public StdVector<T>.Iterator end()
     {
         return elems.end();
-    }
-
-    public int size()
-    {
-        return elems.size();
     }
 
     public StdVector<T>.Iterator find(T value)
@@ -40,15 +30,12 @@ public partial class CheapSet<T, Compare>
         elems.clear();
     }
 
-    public StdPair<StdVector<T>.Iterator, bool> insert(T value)
+    public void insert(T value)
     {
-        StdVector<T>.Iterator it = find(value);
-        if (it == elems.end())
+        if (find(value) == elems.end())
         {
             elems.push_back(value);
-            return new StdPair<StdVector<T>.Iterator, bool>(find(value), true);
         }
-        return new StdPair<StdVector<T>.Iterator, bool>(it, false);
     }
 
     public StdVector<T> elems = new();

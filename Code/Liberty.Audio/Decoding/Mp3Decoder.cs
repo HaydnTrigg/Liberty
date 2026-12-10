@@ -41,12 +41,9 @@ internal sealed class Mp3Decoder
     {
         public int FrameBytes;
 
-        public int FrameOffset;
-
         public int Channels;
         public int SampleRate;
         public int Layer;
-        public int BitrateKbps;
     }
 
     public void Reset()
@@ -120,11 +117,9 @@ internal sealed class Mp3Decoder
         ReadOnlySpan<byte> frameHeader = mp3.Slice(offset, HeaderSize);
         frameHeader.CopyTo(header);
         info.FrameBytes = offset + frameSize;
-        info.FrameOffset = offset;
         info.Channels = Header.IsMono(header) ? 1 : 2;
         info.SampleRate = Header.SampleRate(header);
         info.Layer = 4 - Header.Layer(header);
-        info.BitrateKbps = Header.BitrateKbps(header);
         if (info.Layer != 3)
         {
             return 0;

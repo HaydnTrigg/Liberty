@@ -18,14 +18,8 @@ public partial class CEEngine : CInternalEquip, CPhysControllerEquip
         return cruiseChargeTimeElapsed;
     }
 
-    public StdVector<ExhaustNozzleInfo> NozzleInfos()
-    {
-        return nozzles;
-    }
-
     public StdVector<ExhaustNozzleInfo> nozzles = new(() => new ExhaustNozzleInfo());
     public float lastThrottle;
-    public float unknown48;
     public float cruiseAccelTimeElapsed;
     public float cruiseChargeTimeElapsed;
     public bool cruiseEngaged;

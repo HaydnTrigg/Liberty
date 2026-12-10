@@ -96,12 +96,12 @@ public partial class IObjInspectImpl
         return CBase_state.cobj.get_mass();
     }
 
-    public override int get_status(ref float hit_pts)
+    public override void get_status(ref float hit_pts)
     {
         CSimple? simple = CSimple.cast(CBase_state.cobj);
         if (simple == null)
         {
-            return -3;
+            return;
         }
         if (simple.get_type() != LANE_RING_TYPE)
         {
@@ -110,15 +110,13 @@ public partial class IObjInspectImpl
             {
                 hit_pts = 0.0f;
             }
-            return 0;
+            return;
         }
 
-        int result = -3;
         CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
         CEquipTraverser traverser = new((int)CEquip.SHIELD_TYPE);
         for (CEquip? shield = eqobj.equipManager.Traverse(traverser); shield != null; shield = eqobj.equipManager.Traverse(traverser))
         {
-            result = 0;
             if (!shield.IsFunctioning())
             {
                 hit_pts = 0.0f;
@@ -126,34 +124,31 @@ public partial class IObjInspectImpl
             }
             hit_pts = 1.0f;
         }
-        return result;
     }
 
-    public override int get_status(ref float hit_pts, ref float max_hit_pts)
+    public override void get_status(ref float hit_pts, ref float max_hit_pts)
     {
         CSimple? simple = CSimple.cast(CBase_state.cobj);
         if (simple != null)
         {
             hit_pts = simple.get_hit_pts();
             max_hit_pts = simple.get_max_hit_pts();
-            return 0;
+            return;
         }
-        return -3;
     }
 
-    public override int get_shield_status(ref float health, ref bool online)
+    public override void get_shield_status(ref float health)
     {
         float shield = 0.0f;
         float max_shield = 0.0f;
-        int result = get_shield_status(ref shield, ref max_shield, ref online);
+        int result = get_shield_status(ref shield, ref max_shield);
         if (result == 0)
         {
             health = max_shield > 0.0f ? shield / max_shield : 0.0f;
         }
-        return result;
     }
 
-    public override int get_shield_status(ref float health, ref float max_health, ref bool online)
+    public override int get_shield_status(ref float health, ref float max_health)
     {
         CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
         if (eqobj == null)
@@ -163,21 +158,13 @@ public partial class IObjInspectImpl
 
         health = 0.0f;
         max_health = 0.0f;
-        online = false;
         CEquipTraverser traverser = new((int)CEquip.SHIELD_TYPE);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null; equip = eqobj.equipManager.Traverse(traverser))
         {
             health += equip.GetHitPoints();
             max_health += equip.GetMaxHitPoints();
-            online = equip.IsFunctioning();
         }
         return 0;
-    }
-
-    public override int get_data(ref object? data)
-    {
-        data = null;
-        return -3;
     }
 
     public override float get_time_to_accelerate(float from, float to, float drag, IObject.ThrustEquipType thrust)
@@ -222,12 +209,6 @@ public partial class IObjInspectImpl
         return ship != null ? ship.get_angular_distance_travelled(a, b, c, d) : -1.0f;
     }
 
-    public override float get_time_to_accelerate_angularly(float a, float b, float c)
-    {
-        CShip? ship = CShip.cast(CBase_state.cobj);
-        return ship != null ? ship.get_time_to_accelerate_angularly(a, b, c) : -1.0f;
-    }
-
     public override float get_angular_distance_travelled(float a, float b, float c)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
@@ -238,12 +219,6 @@ public partial class IObjInspectImpl
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         return ship != null ? ship.get_projected_axis_throttle_XY(a) : -1.0f;
-    }
-
-    public override float get_projected_axis_throttle_Z(float a)
-    {
-        CShip? ship = CShip.cast(CBase_state.cobj);
-        return ship != null ? ship.get_projected_axis_throttle_Z(a) : -1.0f;
     }
 
     public override float get_angular_speed_XY(float a, float b)
@@ -264,15 +239,14 @@ public partial class IObjInspectImpl
         return ship != null ? ship.get_max_bank_angle() : 0.0f;
     }
 
-    public override int get_throttle(ref float throttle)
+    public override void get_throttle(ref float throttle)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         if (ship != null)
         {
             throttle = ship.get_throttle();
-            return 0;
+            return;
         }
-        return -3;
     }
 
     public override int get_axis_throttle(ref Vector throttle)
@@ -319,34 +293,32 @@ public partial class IObjInspectImpl
         return -3;
     }
 
-    public override int is_cruise_active(ref bool active, ref bool charging)
+    public override void is_cruise_active(ref bool active, ref bool charging)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         if (ship == null)
         {
-            return -3;
+            return;
         }
 
         CEEngine? engine = CEEngine.cast(ship.equipManager.FindFirst(CEquip.ENGINE_TYPE));
         if (engine == null)
         {
-            return -3;
+            return;
         }
 
         active = engine.IsCruiseEngaged();
         charging = active ? engine.GetCruiseChargeTimeElapsed() < engine.GetCruiseChargeTime() : false;
-        return 0;
     }
 
-    public override int are_thrusters_active(ref bool active)
+    public override void are_thrusters_active(ref bool active)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         if (ship != null)
         {
             active = ship.any_thrusters_on();
-            return 0;
+            return;
         }
-        return -3;
     }
 
     public override int get_attitude_towards(ref float attitude, IObjInspect? other)
@@ -383,16 +355,6 @@ public partial class IObjInspectImpl
         return -3;
     }
 
-    public override int get_reputation(ref float feeling, uint group)
-    {
-        CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
-        if (eqobj != null)
-        {
-            return Reputation.Vibe.GetGroupFeelingsTowards(eqobj.vibe, group, ref feeling) != 0 ? -4 : 0;
-        }
-        return -3;
-    }
-
     public override int get_target(ref IObjRW? target)
     {
         switch (CBase_state.cobj.objectClass)
@@ -408,40 +370,6 @@ public partial class IObjInspectImpl
         }
     }
 
-    public override int get_rank(ref uint rank)
-    {
-        CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
-        if (eqobj == null)
-        {
-            return -3;
-        }
-
-        uint value = 0;
-        if (Reputation.Vibe.GetRank(eqobj.get_vibe(), ref value) != 0)
-        {
-            return -2;
-        }
-        rank = value;
-        return 0;
-    }
-
-    public override int get_affiliation(ref uint group)
-    {
-        CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
-        if (eqobj == null)
-        {
-            return -3;
-        }
-
-        uint value = 0;
-        if (Reputation.Vibe.GetAffiliation(eqobj.get_vibe(), ref value, false) != 0)
-        {
-            return -2;
-        }
-        group = value;
-        return 0;
-    }
-
     public override int get_type(ref uint type)
     {
         type = 0;
@@ -454,61 +382,30 @@ public partial class IObjInspectImpl
         return -3;
     }
 
-    public override int get_base(ref uint @base)
+    public override void get_base(ref uint @base)
     {
         CSolar? solar = CSolar.cast(CBase_state.cobj);
         if (solar != null)
         {
             @base = solar.get_base();
-            return 0;
+            return;
         }
-        return -3;
     }
 
-    public override int get_dock_target(ref uint target)
+    public override void get_dock_target(ref uint target)
     {
         CSolar? solar = CSolar.cast(CBase_state.cobj);
         if (solar != null)
         {
             target = solar.get_dock_target();
-            return 0;
+            return;
         }
-        return -3;
-    }
-
-    public override int get_zone_props(ref uint properties)
-    {
-        CSimple? simple = CSimple.cast(CBase_state.cobj);
-        if (simple == null)
-        {
-            return -3;
-        }
-
-        Universe.IZone? zone = simple.currentDamageZone;
-        if (zone != null)
-        {
-            properties = zone.get_properties();
-            return 0;
-        }
-        properties = 0;
-        return -2;
     }
 
     public override float get_scanner_interference()
     {
         CSimple? simple = CSimple.cast(CBase_state.cobj);
         return simple != null ? simple.get_scanner_interference() : 0.0f;
-    }
-
-    public override int get_power(ref float power)
-    {
-        CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
-        if (eqobj != null)
-        {
-            power = eqobj.get_power();
-            return 0;
-        }
-        return -3;
     }
 
     public override bool is_dying()
@@ -572,116 +469,84 @@ public partial class IObjInspectImpl
         return result;
     }
 
-    public override int get_tgt_lead_fire_pos(ushort gun, ref Vector position)
+    public override void get_tgt_lead_fire_pos(ushort gun, ref Vector position)
     {
         CEquip? equip = null;
         int result = find_equipment(ref equip, gun);
         if (result != 0)
         {
-            return result;
+            return;
         }
         if (equip.GetType() != CEquip.GUN_TYPE)
         {
-            return -3;
+            return;
         }
-        return ((CEGun)equip).ComputeTgtLeadPosition(ref position) ? 0 : -1;
+        ((CEGun)equip).ComputeTgtLeadPosition(ref position);
     }
 
-    public override int is_pointing_at(ref bool pointing, ushort gun, float tolerance)
+    public override void is_pointing_at(ref bool pointing, ushort gun, float tolerance)
     {
         CEquip? equip = null;
         int result = find_equipment(ref equip, gun);
         if (result != 0)
         {
-            return result;
+            return;
         }
         if (equip.GetType() != CEquip.GUN_TYPE)
         {
-            return -3;
+            return;
         }
         pointing = ((CEGun)equip).CanSeeTargetObject(tolerance);
-        return 0;
     }
 
-    public override int can_point_at(ref bool can, ushort gun, in Vector position, float tolerance)
+    public override void can_point_at(ref bool can, ushort gun, in Vector position, float tolerance)
     {
         CEquip? equip = null;
         int result = find_equipment(ref equip, gun);
         if (result != 0)
         {
-            return result;
+            return;
         }
         if (equip.GetType() != CEquip.GUN_TYPE)
         {
-            return -3;
+            return;
         }
         can = ((CEGun)equip).CanPointAt(position, tolerance);
-        return 0;
     }
 
-    public override int get_subtarget(ref ushort sub_obj)
+    public override void get_subtarget(ref ushort sub_obj)
     {
         switch (CBase_state.cobj.objectClass)
         {
             case CObject.Class.CGUIDED_OBJECT:
                 sub_obj = ((CGuided)CBase_state.cobj).get_sub_target();
-                return 0;
+                return;
             case CObject.Class.CSHIP_OBJECT:
                 sub_obj = ((CShip)CBase_state.cobj).get_sub_target();
-                return 0;
+                return;
             default:
-                return -3;
+                return;
         }
     }
 
-    public override int get_subtarget_center_of_mass(ref Vector center)
-    {
-        CShip? ship = CShip.cast(CBase_state.cobj);
-        ushort sub_obj = 0;
-        if (ship == null || get_subtarget(ref sub_obj) != 0)
-        {
-            return -3;
-        }
-        if (sub_obj == SUBOBJ_ID_NONE)
-        {
-            return -1;
-        }
-
-        IObjRW? target = ship.get_target();
-        return target != null ? target.get_sub_obj_center_of_mass(sub_obj, ref center) : -5;
-    }
-
-    public override int get_formation_offset(ref Vector offset)
+    public override void get_formation_offset(ref Vector offset)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         if (ship != null)
         {
             offset = ship.formationOffset;
-            return 0;
+            return;
         }
-        return -3;
     }
 
-    public override int get_formation_leader(ref IObjRW? leader)
+    public override void get_formation_leader(ref IObjRW? leader)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         if (ship != null)
         {
             leader = (IObjRW?)ship.formationLeader.watched;
-            return 0;
+            return;
         }
-        return -3;
-    }
-
-    public override int get_hold_left(ref float volume)
-    {
-        CShip? ship = CShip.cast(CBase_state.cobj);
-        if (ship != null)
-        {
-            volume = ship.get_cargo_hold_remaining();
-            return 0;
-        }
-        return -3;
     }
 
     public override Vector get_center_of_mass()
@@ -877,18 +742,18 @@ public partial class IObjInspectImpl
         return false;
     }
 
-    public override int get_dock_hardpoints(int index, ref TERMINAL_TYPE type, ref Transform dock, ref Transform approach1, ref Transform approach2, ref float radius)
+    public override void get_dock_hardpoints(int index, ref TERMINAL_TYPE type, ref Transform dock, ref Transform approach1, ref Transform approach2, ref float radius)
     {
         CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
         if (eqobj == null)
         {
-            return -5;
+            return;
         }
 
         Archetype.EqObj? arch = eqobj.eqobjarch();
         if (!arch.dock_terminal_valid(index))
         {
-            return -4;
+            return;
         }
 
         Archetype.DockHardpointInfo info = arch.dockInfo[index];
@@ -907,63 +772,31 @@ public partial class IObjInspectImpl
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Common/IObjImpl.cpp", 982,
                 "station hardpoint in file must be misnamed");
-            return -5;
+            return;
         }
 
-        int result = 0;
         char letter = CRuntime.CharAt(hardpoint, hardpoint.Length - 1);
         string name;
 
         name = Text.Fit(CFormat.Sprintf("%s%c01", "hpdockpoint", letter), 64 - 1);
         if (get_hardpoint(name, ref approach1.Translation, ref approach1.Orientation) != 0)
         {
-            result = -2;
             approach1 = dock;
         }
 
         name = Text.Fit(CFormat.Sprintf("%s%c02", "hpdockpoint", letter), 64 - 1);
         if (get_hardpoint(name, ref approach2.Translation, ref approach2.Orientation) != 0)
         {
-            result = -2;
             approach2 = dock;
         }
-        return result;
     }
 
-    public override int enumerate_subtargets(IObjInspect.SubtargetEnumerator? enumerator)
+    public override void enumerate_cargo(IObjInspect.CargoEnumerator? enumerator)
     {
         CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
         if (eqobj == null)
         {
-            return -3;
-        }
-
-        CEquipTraverser traverser = new((int)CEquip.ATTACHED_TYPES);
-        for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null; equip = eqobj.equipManager.Traverse(traverser))
-        {
-            if (!enumerator.equipment(equip.GetID(), equip.GetType()))
-            {
-                break;
-            }
-        }
-
-        CArchGrpTraverser groups = new();
-        for (CArchGroup? group = eqobj.archGroupManager.Traverse(groups); group != null; group = eqobj.archGroupManager.Traverse(groups))
-        {
-            if (!enumerator.collision_group(group.group.id, group.GetCollisionGroupType()))
-            {
-                break;
-            }
-        }
-        return 0;
-    }
-
-    public override int enumerate_cargo(IObjInspect.CargoEnumerator? enumerator)
-    {
-        CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
-        if (eqobj == null)
-        {
-            return -3;
+            return;
         }
 
         CEquipTraverser traverser = new((int)CEquip.CARGO_TYPE);
@@ -974,7 +807,6 @@ public partial class IObjInspectImpl
                 break;
             }
         }
-        return 0;
     }
 
     public override int scan_cargo(IObjRW? scanner_target, EquipDescVector cargo)
@@ -1013,17 +845,16 @@ public partial class IObjInspectImpl
         return 0;
     }
 
-    public override int get_ring_side(in Transform transform, ref bool side)
+    public override void get_ring_side(in Transform transform, ref bool side)
     {
         CSolar? solar = CSolar.cast(CBase_state.cobj);
         if (solar == null || !solar.is_lane_ring())
         {
-            return -4;
+            return;
         }
 
         Vector axis = get_orientation().GetK();
         side = Vector.Dot(transform.Translation - get_position(), axis) > 0.0f;
-        return 0;
     }
 
     public override int traverse_rings(ref uint ring, bool forward)
@@ -1038,11 +869,10 @@ public partial class IObjInspectImpl
         return (ring & 0x3FFFFFFF) != 0 ? 0 : -2;
     }
 
-    public override int is_using_tradelane(ref bool using_lane)
+    public override void is_using_tradelane(ref bool using_lane)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         using_lane = ship != null ? ship.is_using_tradelane() : false;
-        return 0;
     }
 
     public override int get_lane_start(IObjInspect? lane, ref IObjInspect? start, ref Vector position, ref Vector direction)
@@ -1055,24 +885,22 @@ public partial class IObjInspectImpl
         return Globals.get_lane_start(this, lane, ref start, ref position, ref direction, simple.objectDB);
     }
 
-    public override int get_follow_offset(ref Vector offset)
+    public override void get_follow_offset(ref Vector offset)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         if (ship != null)
         {
             offset = ship.get_follow_offset();
         }
-        return 0;
     }
 
-    public override int get_follow_leader(ref IObjRW? leader)
+    public override void get_follow_leader(ref IObjRW? leader)
     {
         CShip? ship = CShip.cast(CBase_state.cobj);
         if (ship != null)
         {
             leader = ship.get_follow_leader();
         }
-        return 0;
     }
 
     public override bool generate_follow_offset(IObjInspect? leader, ref Transform offset)
@@ -1103,15 +931,14 @@ public partial class IObjInspectImpl
         return ship != null ? ship.get_formation_followers(followers, max_followers) : 0;
     }
 
-    public override int get_atmosphere_range(ref float range)
+    public override void get_atmosphere_range(ref float range)
     {
         CSolar? solar = CSolar.cast(CBase_state.cobj);
         if (solar != null)
         {
             range = solar.get_atmosphere_range();
-            return 0;
+            return;
         }
-        return -3;
     }
 }
 

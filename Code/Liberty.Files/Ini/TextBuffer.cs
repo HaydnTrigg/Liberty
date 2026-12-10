@@ -11,11 +11,7 @@ internal sealed class TextBuffer
         bytes = new byte[capacity];
     }
 
-    public ReadOnlySpan<byte> Bytes => bytes.AsSpan(0, Length);
-
     public CText Text => new(bytes, 0);
-
-    public int Length { get; private set; }
 
     public void Set(ReadOnlySpan<byte> text)
     {
@@ -25,7 +21,6 @@ internal sealed class TextBuffer
         }
         text.CopyTo(bytes);
         bytes[text.Length] = 0;
-        Length = text.Length;
     }
 
     public void Clear() => Set([]);

@@ -25,9 +25,8 @@ public partial class HUD_Core : WinControl, HUDItem, Event.Handler
 
 public partial class HUD_Core
 {
-    public HUD_Core(INI_Reader ini)
+    public HUD_Core()
     {
-        HUDItem_state.name = "Core";
         setup(null, 0);
         name = "HUD_Core";
         type = "HUD_Core";
@@ -42,19 +41,19 @@ public partial class HUD_Core
 
         set_model("Interface\\hud\\HUD_guagewindow.cmp", null);
         background = create_static("Background2", "Interface\\hud\\HUD_numberboxes.cmp", new Vector(0.005f, -0.365f, -1.0f),
-            null, none, false, false, false, true, false, false, true, 0, 0, false, none);
+            null, none, false, false, false, true, false, false, 0);
         healthBar = create_static("HealthBar", "Interface\\hud\\HUD_hullgauge.3db", new Vector(0.005f, -0.376f, -1.0f), null,
-            barSize, false, false, false, true, false, false, true, 0, 0, false, none);
+            barSize, false, false, false, true, false, false, 0);
         healthBar!.handle_message(WIN_SET_TOOLTIP, IDS_HULL_GAUGE, 0);
         shieldBar = create_static("ShieldBar", "Interface\\hud\\HUD_shieldgauge.3db", new Vector(0.005f, -0.366f, -1.0f),
-            null, barSize, false, false, false, true, false, false, true, 0, 0, false, none);
+            null, barSize, false, false, false, true, false, false, 0);
         shieldBar!.handle_message(WIN_SET_TOOLTIP, IDS_SHIELD_GAUGE, 0);
         powerBar = create_static("PowerBar", "Interface\\hud\\HUD_energygauge.3db", new Vector(0.005f, -0.355f, -1.0f), null,
-            barSize, false, false, false, true, false, false, true, 0, 0, false, none);
+            barSize, false, false, false, true, false, false, 0);
         powerBar!.handle_message(WIN_SET_TOOLTIP, IDS_POWER_GAUGE, 0);
-        velocityText = create_text("VelocityText", "Normal", new Vector(0.108f, 0.008f, 0.0f), null, 0.056f, 0.03f, 1.0f, 0,
+        velocityText = create_text("VelocityText", "Normal", new Vector(0.108f, 0.008f, 0.0f), null, 0.056f, 0.03f, 0,
             1, 0, true);
-        thrustText = create_text("ThrustText", "Normal", new Vector(-0.16f, 0.008f, 0.0f), null, 0.056f, 0.03f, 1.0f, 0, 1,
+        thrustText = create_text("ThrustText", "Normal", new Vector(-0.16f, 0.008f, 0.0f), null, 0.056f, 0.03f, 0, 1,
             0, true);
         size = new Vector(0.1f, 0.02f, 0.0f);
         mouseAreaOffset = new Vector(0.005f, 0.0f, 0.0f);
@@ -197,7 +196,6 @@ public partial class HUD_Core
 
         velocityText!.draw();
         thrustText!.draw();
-        post_draw();
     }
 }
 
@@ -294,7 +292,6 @@ public static partial class Globals
 
 internal static partial class HUD_Core_cpp
 {
-    internal static HUDFACTORY<HUD_Core> factory;
     internal const uint POWER_BAR_COLOR = 0xFFA7A15E;
     internal const uint SHIELD_BAR_COLOR = 0xFF3E3DB5;
     internal const uint HULL_BAR_COLOR = 0xFF782A33;

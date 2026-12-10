@@ -421,7 +421,6 @@ public partial class GcsLaunchSequence : GcsSequence
     public SystemInfo? system;
     public uint station;
     public uint ship;
-    public int number;
     public int dock_type;
 }
 

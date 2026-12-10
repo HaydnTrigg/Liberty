@@ -52,8 +52,4 @@ public partial class ScrollControl : WinControl
 
 public static partial class ScrollControl_h
 {
-    public const int SCROLLCONTROL_GET_MAX = 0x39;
-    public const int SCROLLCONTROL_GET_MIN = 0x3A;
-    public const int SCROLLCONTROL_SET_PAGE_SIZE = 0x3C;
-    public const int SCROLLCONTROL_GET_PAGE_SIZE = 0x3D;
 }

@@ -31,7 +31,6 @@ public partial class ScrollControl
         scrollPosition = 0;
         lineSize = 1;
         sliderBehavior = false;
-        zEnable = false;
         thumbVisible = false;
         dragging = false;
         paging = false;
@@ -216,7 +215,7 @@ public partial class ScrollControl
     {
         INI_Reader? ini = param.AsObject<INI_Reader>();
 
-        setup_Own(parent, param);
+        setup_Own(parent);
 
         if (ini != null)
         {
@@ -338,7 +337,6 @@ public partial class ScrollControl
                 }
                 else if (ini.is_value("no_z_enable"))
                 {
-                    zEnable = ini.value_num(0) != 0;
                 }
             }
         }
@@ -350,7 +348,7 @@ public partial class ScrollControl
         return true;
     }
 
-    public void init(string? backMesh, in Vector backOffset, string? backHp, in Vector backMouse, bool backNoMeshRender, string? nextbMesh, in Vector nextbOffset, string? nextbHp, in Vector nextbMouse, bool nextbNoMeshRender, string? prevbMesh, in Vector prevbOffset, string? prevbHp, in Vector prevbMouse, bool prevbNoMeshRender, string? thumbMesh, in Vector thumbOffset0, in Vector thumbOffset1, string? thumbHp0, string? thumbHp1, in Vector thumbMouse, bool thumbNoMeshRender, int minRange, int maxRange, int pageSize, bool sliderBehavior, bool zEnable)
+    public void init(string? backMesh, in Vector backOffset, string? backHp, in Vector backMouse, bool backNoMeshRender, string? nextbMesh, in Vector nextbOffset, string? nextbHp, in Vector nextbMouse, bool nextbNoMeshRender, string? prevbMesh, in Vector prevbOffset, string? prevbHp, in Vector prevbMouse, bool prevbNoMeshRender, string? thumbMesh, in Vector thumbOffset0, in Vector thumbOffset1, string? thumbHp0, string? thumbHp1, in Vector thumbMouse, bool thumbNoMeshRender, int minRange, int maxRange, int pageSize, bool sliderBehavior)
     {
         if (backMesh != null)
         {
@@ -418,7 +416,6 @@ public partial class ScrollControl
         this.maxRange = maxRange;
         this.pageSize = pageSize;
         this.sliderBehavior = sliderBehavior;
-        this.zEnable = zEnable;
     }
 
     public override void draw()
@@ -664,22 +661,22 @@ public partial class ScrollControl
             prevbMouse.hit(prevbTransform, mouse) || (thumbVisible && thumbMouse.hit(thumbTransform, mouse));
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_SET_OFFSET:
-                offset = (Vector)arg1.Ref!;
+                offset = (Vector)wParam.Ref!;
                 place_parts();
                 return 0;
 
             case SCROLL_SET_RANGE:
-                minRange = arg1.AsInt();
-                maxRange = arg2.AsInt();
-                if (arg1.AsInt() > arg2.AsInt())
+                minRange = wParam.AsInt();
+                maxRange = lParam.AsInt();
+                if (wParam.AsInt() > lParam.AsInt())
                 {
-                    maxRange = arg1.AsInt();
-                    minRange = arg2.AsInt();
+                    maxRange = wParam.AsInt();
+                    minRange = lParam.AsInt();
                 }
                 if (scrollPosition > maxRange)
                 {
@@ -694,7 +691,7 @@ public partial class ScrollControl
                 return 0;
 
             case SCROLL_SET_POS:
-                scrollPosition = arg1.AsInt();
+                scrollPosition = wParam.AsInt();
                 if (scrollPosition < minRange)
                 {
                     scrollPosition = minRange;
@@ -706,25 +703,11 @@ public partial class ScrollControl
                 update_thumb();
                 return 0;
 
-            case SCROLLCONTROL_GET_MAX:
-                return maxRange;
-
-            case SCROLLCONTROL_GET_MIN:
-                return minRange;
-
             case SCROLL_GET_POS:
                 return scrollPosition;
 
-            case SCROLLCONTROL_SET_PAGE_SIZE:
-                pageSize = arg1.AsInt();
-                lineSize = arg2 != 0 ? arg2.AsInt() : 1;
-                return 0;
-
-            case SCROLLCONTROL_GET_PAGE_SIZE:
-                return pageSize;
-
             default:
-                return base.handle_message(message, arg1, arg2);
+                return base.handle_message(message, wParam, lParam);
         }
     }
 
@@ -744,7 +727,6 @@ public partial class ScrollControl
 
 internal static partial class ScrollControl_cpp
 {
-    internal static WINFACTORY<ScrollControl> factory;
     internal const double REPEAT_TIME = 0.3;
 
     internal static void PlaceModel(Object3D mesh, in Transform transform)

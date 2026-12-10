@@ -2,15 +2,6 @@ namespace Liberty.Physics;
 
 internal unsafe struct IVP_SurfaceManager_Polygon_Solver
 {
-	public IVP_DOUBLE visitor_bb_min_x;
-	public IVP_DOUBLE visitor_bb_min_y;
-	public IVP_DOUBLE visitor_bb_min_z;
-	public IVP_DOUBLE visitor_bb_max_x;
-	public IVP_DOUBLE visitor_bb_max_y;
-	public IVP_DOUBLE visitor_bb_max_z;
-	public int traversion_depth;
-	public int max_traversion_depth;
-
 	public void traverse_cluster(IVP_Compact_Ledgetree_Node* node,
 		in IVP_U_Point visitor_position_object_space,
 		IVP_DOUBLE radius,
@@ -83,18 +74,10 @@ public unsafe partial class IVP_SurfaceManager_Polygon
 	}
 
 	public override void get_all_ledges_within_radius(in IVP_U_Point visitor_position_object_space, IVP_DOUBLE radius,
-		IVP_Compact_Ledge* root_ledge, IVP_Real_Object other_object, IVP_Compact_Ledge* other_reference_ledge,
+		IVP_Compact_Ledge* root_ledge, IVP_Compact_Ledge* other_reference_ledge,
 		IVP_U_BigVector_Ptr<IVP_Compact_Ledge> resulting_ledges)
 	{
 		IVP_SurfaceManager_Polygon_Solver sps = default;
-		sps.visitor_bb_max_x = visitor_position_object_space.k[0] + radius;
-		sps.visitor_bb_max_y = visitor_position_object_space.k[1] + radius;
-		sps.visitor_bb_max_z = visitor_position_object_space.k[2] + radius;
-		sps.visitor_bb_min_x = visitor_position_object_space.k[0] - radius;
-		sps.visitor_bb_min_y = visitor_position_object_space.k[1] - radius;
-		sps.visitor_bb_min_z = visitor_position_object_space.k[2] - radius;
-		sps.traversion_depth = 0;
-		sps.max_traversion_depth = 0;
 		if (root_ledge == null)
 		{
 			IVP_Compact_Ledgetree_Node* root_node = compact_surface->get_compact_ledge_tree_root();
@@ -107,11 +90,6 @@ public unsafe partial class IVP_SurfaceManager_Polygon
 			sps.traverse_cluster(root_node->right_son(), in visitor_position_object_space, radius, resulting_ledges);
 		}
 		return;
-	}
-
-	public override void get_all_terminal_ledges(IVP_U_BigVector_Ptr<IVP_Compact_Ledge> resulting_ledges)
-	{
-		IVP_Compact_Ledge_Solver.get_all_ledges(compact_surface, resulting_ledges);
 	}
 
 	public override void get_mass_center(ref IVP_U_Float_Point mass_center_out)
@@ -143,17 +121,12 @@ public unsafe partial class IVP_SurfaceManager_Polygon
 		return root->get_compact_hull();
 	}
 
-	public override IVP_SURMAN_TYPE get_type()
-	{
-		return IVP_SURMAN_POLYGON;
-	}
-
-	public override void add_reference_to_ledge(IVP_Compact_Ledge* ledge)
+	public override void add_reference_to_ledge()
 	{
 		return;
 	}
 
-	public override void remove_reference_to_ledge(IVP_Compact_Ledge* ledge)
+	public override void remove_reference_to_ledge()
 	{
 		return;
 	}

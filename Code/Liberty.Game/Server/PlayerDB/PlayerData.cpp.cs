@@ -9,9 +9,6 @@ public partial class CharacterData
         descripStrID = 0;
         shipArchetype = 0;
         money = 0;
-        numKills = 0;
-        numMissionSuccesses = 0;
-        numMissionFailures = 0;
         hullStatus = 1.0f;
         baseHullStatus = 1.0f;
         @base = 0;
@@ -27,12 +24,6 @@ public partial class CharacterData
         position = default;
         orientation = Matrix3.Identity;
     }
-
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class PlayerData
@@ -47,9 +38,6 @@ public partial class PlayerData
         money = 0;
         worth = 0;
         shipArchetypeWhenLanding = 0;
-        numKills = 0;
-        numMissionSuccesses = 0;
-        numMissionFailures = 0;
         skipAutosave = false;
         saveCount = 0;
         client = 0;
@@ -62,15 +50,14 @@ public partial class PlayerData
         ship = 0;
         createdShip = 0;
         @base = 0;
-        unknown3F0 = 0;
+        lastBase = 0;
         enteredBase = 0;
         location = 0;
-        unknown3FC = 0;
         account = null;
         group = null;
         missionID = 0;
         missionSetBy = 0;
-        unknown410 = 0;
+        launchBase = 0;
         accountName = "";
         position = default;
         orientation = Matrix3.Identity;
@@ -117,9 +104,6 @@ public partial class PlayerData
         position = default;
         orientation = Matrix3.Identity;
         money = 666;
-        numKills = 0;
-        numMissionSuccesses = 0;
-        numMissionFailures = 0;
         skipAutosave = false;
         saveCount = 0;
         if (account != null)
@@ -136,11 +120,10 @@ public partial class PlayerData
         createdShip = 0;
         @base = 0;
         enteredBase = 0;
-        unknown3F0 = 0;
+        lastBase = 0;
         location = 0;
-        unknown3FC = 0;
-        unknown410 = 0;
-        unknown414 = new ID_String("NO WHERE");
+        launchBase = 0;
+        startingRing = new ID_String("NO WHERE");
         charFile.invalidate();
         group = null;
         missionSetBy = 0;
@@ -213,11 +196,10 @@ public partial class PlayerData
         createdShip = 0;
         @base = 0;
         enteredBase = 0;
-        unknown3F0 = 0;
+        lastBase = 0;
         location = 0;
-        unknown3FC = 0;
         account = Players.FindAccountFromName(ref accountID);
-        unknown410 = 0;
+        launchBase = 0;
         return result;
     }
 
@@ -274,32 +256,29 @@ public partial class PlayerData
             CCharacterSet.CharacterInfo character = new CCharacterSet.CharacterInfo();
 
             character.id = entry.first;
-            character.unknown200 = IsSaveFile(data.fileName, RESTART_NAME);
-            character.unknown201 = IsSaveFile(data.fileName, AUTOSAVE_NAME);
+            character.isRestart = IsSaveFile(data.fileName, RESTART_NAME);
+            character.isAutoSave = IsSaveFile(data.fileName, AUTOSAVE_NAME);
             character.inUse = played_by_other_client(entry.first);
             character.name = data.name;
             character.description = data.description;
-            character.unknown224 = data.descripStrID;
-            character.unknown228 = data.timeStamp.dwLowDateTime;
-            character.unknown22C = data.timeStamp.dwHighDateTime;
-            if (character.unknown201)
+            character.descriptionIds = data.descripStrID;
+            character.fileTimeLow = data.timeStamp.dwLowDateTime;
+            character.fileTimeHigh = data.timeStamp.dwHighDateTime;
+            if (character.isAutoSave)
             {
                 character.description = "";
-                character.unknown224 = AUTOSAVE_STRID;
+                character.descriptionIds = AUTOSAVE_STRID;
             }
-            character.unknown230 = data.shipArchetype;
-            character.unknown234 = (uint)data.money;
-            character.unknown238 = (uint)data.numKills;
-            character.unknown23C = (uint)data.numMissionSuccesses;
-            character.unknown240 = (uint)data.numMissionFailures;
-            character.unknown244 = data.hullStatus;
+            character.shipArch = data.shipArchetype;
+            character.money = (uint)data.money;
+            character.hullStatus = data.hullStatus;
             character.equipment.CopyFrom(data.equipment);
             character.collisionGroups.CopyFrom(data.collisionGroups);
-            character.unknown260 = data.system;
-            character.unknown264 = data.@base;
-            character.unknown268 = data.room;
-            character.unknown26C = CreateID(data.voice);
-            character.unknown270 = (uint)data.rank;
+            character.system = data.system;
+            character.@base = data.@base;
+            character.room = data.room;
+            character.voice = CreateID(data.voice);
+            character.rank = (uint)data.rank;
             character.costume = data.commCostume;
             character.commCostume = data.baseCostume;
 
@@ -323,7 +302,7 @@ public partial class PlayerData
             }
         }
 
-        info.unknown14 = saveCount;
+        info.failedSaves = saveCount;
         saveCount = 0;
     }
 
@@ -343,11 +322,11 @@ public partial class PlayerData
         return false;
     }
 
-    public bool destroy_character(in CHARACTER_ID id, uint client_id)
+    public void destroy_character(in CHARACTER_ID id, uint client_id)
     {
         if (played_by_other_client(id))
         {
-            return false;
+            return;
         }
 
         if (charFile == id)
@@ -358,13 +337,13 @@ public partial class PlayerData
         var it = characters.find(id);
         if (it == characters.end())
         {
-            return false;
+            return;
         }
 
         string file = it.Value.second.fileName;
         if (IsSaveFile(file, RESTART_NAME))
         {
-            return false;
+            return;
         }
 
         string path = "";
@@ -382,7 +361,6 @@ public partial class PlayerData
         {
             SERVER_LOG("Delete character on account %S (\"%s\")\n", accountName, path);
         }
-        return true;
     }
 
     public void deselect_character(uint client_id)
@@ -447,7 +425,6 @@ public partial class PlayerData
             }
 
             charFile = id;
-            pClient.Send_FLPACKET_SERVER_PLAYERLIST_2(client_id);
 
             string name = data.name;
             uint maxPlayers = Players.maxPlayers;
@@ -469,14 +446,14 @@ public partial class PlayerData
                 if (i != client_id)
                 {
                     pClient.Send_FLPACKET_SERVER_PLAYERLIST(client_id, other.get_character_name(), i, 1);
-                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_4(client_id, i, otherGroupID);
-                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_3(client_id, i, otherRank);
-                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_5(client_id, i, other.system);
+                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(client_id, i, otherGroupID);
+                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(client_id, i, otherRank);
+                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(client_id, i, other.system);
                 }
                 pClient.Send_FLPACKET_SERVER_PLAYERLIST(i, name, client_id, 0);
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_4(i, client_id, groupID);
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_3(i, client_id, (uint)data.rank);
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_5(i, client_id, data.system);
+                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(i, client_id, groupID);
+                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(i, client_id, (uint)data.rank);
+                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(i, client_id, data.system);
             }
         }
 
@@ -485,7 +462,7 @@ public partial class PlayerData
         MakePath(ref path, path, data.fileName, null);
         SaveGameReader file = new SaveGameReader();
         file.open(path);
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         ini.open_memory(CRuntime.Ansi(file.text()), file.size());
         if (SinglePlayer())
         {
@@ -493,11 +470,11 @@ public partial class PlayerData
         }
 
         @base = data.@base;
-        unknown3F0 = data.lastBase;
+        lastBase = data.lastBase;
         location = data.room;
         if ((@base & ID_MASK) != 0)
         {
-            unknown3F0 = @base;
+            lastBase = @base;
             Universe.IBase? baseInfo = Universe.get_base(@base);
             system = baseInfo != null ? baseInfo.get_system() : data.system;
         }
@@ -529,17 +506,13 @@ public partial class PlayerData
         collisionGroups.CopyFrom(data.collisionGroups);
         money = data.money;
         equipIdMaker.CopyFrom(data.equipIdMaker);
-        numKills = data.numKills;
-        numMissionSuccesses = data.numMissionSuccesses;
-        numMissionFailures = data.numMissionFailures;
         saveCount = 0;
         location = 0;
-        unknown3FC = 0;
         ship = 0;
         createdShip = 0;
-        unknown410 = 0;
+        launchBase = 0;
         skipAutosave = false;
-        unknown414 = data.startingRing;
+        startingRing = data.startingRing;
         rank = data.rank;
         weaponGroups = data.weaponGroups;
         visits.CopyFrom(data.visits);
@@ -586,7 +559,7 @@ public partial class PlayerData
             exe = Text.Fit(CRuntime._makepath(drive, dir, SinglePlayer() ? "NewCharacter.fl" : "MPNewCharacter.fl", null), CRuntime.MAX_PATH - 1);
 
             SaveGameReader templ = new SaveGameReader();
-            using INI_Reader ini = new INI_Reader();
+            INI_Reader ini = new INI_Reader();
             if (templ.open(exe))
             {
                 ini.open_memory(CRuntime.Ansi(templ.text()), templ.size());
@@ -717,7 +690,7 @@ public partial class PlayerData
             SERVER_ERROR("Server/PlayerDB/PlayerData.cpp", 780, "reload_ship_data() is not valid in singleplayer\n");
         }
 
-        @base = unknown3F0;
+        @base = lastBase;
         CharacterData data = characters[charFile];
         relativeHealth = data.baseHullStatus;
         collisionGroups.CopyFrom(data.baseCollisionGroups);
@@ -896,7 +869,7 @@ public partial class PlayerData
         return id;
     }
 
-    public void modify_item(ushort id, in CacheString hardpoint, int count, float status, bool equipped, bool arg5)
+    public void modify_item(ushort id, in CacheString hardpoint, int count, float status, bool equipped)
     {
         if (!has_character())
         {
@@ -1145,16 +1118,16 @@ internal static partial class PlayerData_cpp
 
     internal static bool CompareCharacters(CCharacterSet.CharacterInfo? a, CCharacterSet.CharacterInfo? b)
     {
-        if (a.unknown200 != b.unknown200)
+        if (a.isRestart != b.isRestart)
         {
-            return a.unknown200;
+            return a.isRestart;
         }
-        if (a.unknown201 != b.unknown201)
+        if (a.isAutoSave != b.isAutoSave)
         {
-            return a.unknown201;
+            return a.isAutoSave;
         }
-        FILETIME timeA = new FILETIME(a.unknown228, a.unknown22C);
-        FILETIME timeB = new FILETIME(b.unknown228, b.unknown22C);
+        FILETIME timeA = new FILETIME(a.fileTimeLow, a.fileTimeHigh);
+        FILETIME timeB = new FILETIME(b.fileTimeLow, b.fileTimeHigh);
         return CRuntime.CompareFileTime(timeA, timeB) == 1;
     }
 

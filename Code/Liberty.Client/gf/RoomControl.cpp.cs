@@ -8,7 +8,6 @@ public partial class RoomObject
     {
         @base = 0;
         room = 0;
-        base_data = null;
         room_data = null;
         for (int i = 0; i < scripts.Length; i++)
         {
@@ -132,7 +131,6 @@ public partial class RoomObject
     {
         @base = base_id;
         room = room_id;
-        base_data = locationController.get_base_data(base_id);
         room_data = locationController.get_room_data(room);
         instance = -1;
         script_set = null;
@@ -651,26 +649,6 @@ public partial class RoomObject
 
         global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = null;
         bool has_appearance = GetAppearance(ref appearance);
-        if (RtcSlider.is_enabled("shadow_glare") && room_data!.hasGlareSource)
-        {
-            Vector direction;
-            if (room_data.glareSourceDirectional)
-            {
-                direction = room_data.glareSourceDirection;
-            }
-            else
-            {
-                direction = DALib.Engine.GetPosition(object_instance) - room_data.glareSourcePosition;
-                direction.Normalize();
-            }
-            if (has_appearance)
-            {
-            }
-        }
-        else if (has_appearance)
-        {
-        }
-
         switch (@object.get_render_type())
         {
             case 0:
@@ -701,10 +679,6 @@ public partial class RoomObject
                     @object.get_render_type());
                 break;
         }
-
-        if (has_appearance)
-        {
-        }
     }
 
     public void draw_shadow(int shadow_instance, float floor_height, bool character)
@@ -729,7 +703,7 @@ public partial class RoomObject
         }
     }
 
-    public void setup_lights(BaseCamera? camera)
+    public void setup_lights()
     {
         if (GetConfigOption((int)CONFIG_LIGHTING) == 0)
         {
@@ -767,10 +741,10 @@ public partial class RoomObject
     public void draw_room()
     {
         BatcherEvents_Enable();
-        glViewportCamera(camera, "Lancer/gf/RoomControl.cpp", 982);
+        glViewportCamera(camera);
         glCamera(camera);
         SetDefaultStates();
-        setup_lights(camera);
+        setup_lights();
         SceneFog_Apply();
 
         StdList<SupportObject?>? all = SupportObject.all();
@@ -832,7 +806,7 @@ public partial class RoomObject
         dither.Delete();
     }
 
-    public bool move_camera(string? name, RoomCameraCallback? function, MsgArg value1, MsgArg value2)
+    public bool move_camera(string? name, RoomCameraCallback? function, MsgArg user1, MsgArg user2)
     {
         if (moving)
         {
@@ -852,8 +826,8 @@ public partial class RoomObject
         target = GetCameraState(info);
         start = GetCameraState(camera);
         callback = function;
-        user1 = value1;
-        user2 = value2;
+        this.user1 = user1;
+        this.user2 = user2;
 
         if (IsSameCameraState(start, target))
         {
@@ -875,7 +849,7 @@ public partial class RoomObject
         return IsSameCameraState(a, b);
     }
 
-    public bool next_camera_track(bool forward, RoomCameraCallback? function, MsgArg value1, MsgArg value2, bool skip)
+    public bool next_camera_track(bool forward, RoomCameraCallback? function, MsgArg user1, MsgArg user2, bool skip)
     {
         string name;
         if (track == 0)
@@ -888,9 +862,9 @@ public partial class RoomObject
             name = Text.Fit(CFormat.Sprintf("Camera_Track_%d", track), 255);
             if (skip && is_camera_at(name))
             {
-                return next_camera_track(forward, function, value1, value2, false);
+                return next_camera_track(forward, function, user1, user2, false);
             }
-            if (move_camera(name, function, value1, value2))
+            if (move_camera(name, function, user1, user2))
             {
                 return true;
             }
@@ -914,25 +888,24 @@ public partial class RoomObject
         name = Text.Fit(CFormat.Sprintf("Camera_Track_%d", track), 255);
         if (skip && is_camera_at(name))
         {
-            return next_camera_track(forward, function, value1, value2, false);
+            return next_camera_track(forward, function, user1, user2, false);
         }
-        return move_camera(name, function, value1, value2);
+        return move_camera(name, function, user1, user2);
     }
 
-    public bool set_camera(string? name)
+    public void set_camera(string? name)
     {
         moving = false;
         interfaceMoving = false;
         RoomCameraInfo? info = find_camera(name);
         if (info == null)
         {
-            return false;
+            return;
         }
 
         target = GetCameraState(info);
         start = GetCameraState(camera);
         SetCameraState(camera, target);
-        return true;
     }
 
     public void stop_camera()

@@ -1,12 +1,11 @@
 
 namespace Liberty.Game.Network;
 
-public partial class CDAPacketFactory : CDARefCount
+public partial class CDAPacketFactory
 {
     public partial class PacketClass
     {
         public PACKET_CREATE_PROC? create;
-        public string name;
     }
 
     private StdMap<uint, CDAPacketFactory.PacketClass> classes = new(() => new CDAPacketFactory.PacketClass());

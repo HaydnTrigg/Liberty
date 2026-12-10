@@ -28,7 +28,7 @@ public partial class UIFastTable : BaseRichTextWin
             count++;
         }
 
-        public uint release()
+        public void release()
         {
             if (count > 0)
                 count--;
@@ -36,9 +36,8 @@ public partial class UIFastTable : BaseRichTextWin
             {
                 count = 1;
                 Delete();
-                return 0;
+                return;
             }
-            return count;
         }
 
         public uint count;
@@ -67,7 +66,7 @@ public partial class UIFastTable : BaseRichTextWin
             }
         }
 
-        public UIFastTable.RefCounter? CopyFrom(UIFastTable.RefCounter? p)
+        public void CopyFrom(UIFastTable.RefCounter? p)
         {
             if (ptr != p)
             {
@@ -75,7 +74,6 @@ public partial class UIFastTable : BaseRichTextWin
                 if ((ptr = p) != null)
                     ptr.add_ref();
             }
-            return ptr;
         }
 
         public UIFastTable.RefCounter? ptr;
@@ -116,16 +114,6 @@ public partial class UIFastTable : BaseRichTextWin
             return copy;
         }
 
-        public void CopyFrom(Row other)
-        {
-            highlight = other.highlight;
-            selectable = other.selectable;
-            line = other.line;
-            group = other.group;
-            data.clear();
-            if ((data.ptr = other.data.ptr) != null)
-                data.ptr.add_ref();
-        }
     }
 
     public partial class Cell
@@ -153,7 +141,6 @@ public partial class UIFastTable : BaseRichTextWin
     }
 
     public const int TIP_TABLE = 0;
-    public const int TIP_COLUMN = 1;
     public const int TIP_ROW = 2;
     public const int TIP_CELL = 3;
 
@@ -217,7 +204,6 @@ public partial class UIFastTable : BaseRichTextWin
     public StdVector<float> rows = new();
     public StdVector<float> columns = new();
     public StdVector<UIFastTable.Row> rowInfo = new(() => new UIFastTable.Row());
-    public int[] unknown4D0 = new int[2];
     public bool selected;
     public uint selectedRow;
     public uint mouseColumn;
@@ -227,20 +213,14 @@ public partial class UIFastTable : BaseRichTextWin
     public byte[] lineColor = new byte[4];
     public byte[] selectColor = new byte[4];
     public byte[] highlightColor = new byte[4];
-    public float grabDistance;
     public bool resizeColumns;
-    public bool resizeRows;
     public Transform inverse = Transform.Identity;
-    public Vector unknown534;
     public bool overEdge;
     public bool dragging;
-    public bool dragColumn;
     public uint dragIndex;
     public float dragOffset;
     public bool singleLine;
-    public bool rowLines;
     public bool columnLines;
-    public bool border;
     public bool borderTop;
     public bool borderBottom;
     public bool borderLeft;
@@ -258,7 +238,6 @@ public partial class UIScrollTable : UIFastTable
     public delegate void Callback(object? data, int pos, int count);
 
     public UIScrollTable.Callback? callback;
-    public int total;
     public int @fixed;
     public object? callbackData;
     public UIScroll? scroll;

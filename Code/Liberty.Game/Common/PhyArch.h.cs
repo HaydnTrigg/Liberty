@@ -25,22 +25,5 @@ public static partial class PhyArch
             }
             return copy;
         }
-
-        public void CopyFrom(Part other)
-        {
-            if (other.surface != null)
-            {
-                other.surface.AddRef();
-            }
-            if (surface != null)
-            {
-                surface.Release();
-            }
-            surface = other.surface;
-            @fixed = other.@fixed;
-            extentsMin = other.extentsMin;
-            extentsMax = other.extentsMax;
-            hardpoints.elems.CopyFrom(other.hardpoints.elems);
-        }
     }
 }

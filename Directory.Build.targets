@@ -24,6 +24,7 @@
   </Target>
 
   <PropertyGroup Condition="'$(LibertyStaticsNamespace)' != ''">
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
     <LibertyStaticsFile>$(BaseIntermediateOutputPath)$(MSBuildProjectName).Statics.g.cs</LibertyStaticsFile>
   </PropertyGroup>
   <ItemGroup Condition="'$(LibertyStaticsNamespace)' != ''">

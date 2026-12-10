@@ -30,7 +30,6 @@ public static partial class Globals
             return;
         }
 
-        census.flag("loaded", tree.loaded);
         census.flag("built", tree.built);
         census.hex("root", tree.root);
         {
@@ -94,7 +93,6 @@ public static partial class Globals
                     census.real("high", range.high);
                 }
             }
-            census.real("first_chance", node.first_chance);
 
             VignetteNodeData data = node.data;
             using CensusScope dataScope = new(census, "data");
@@ -163,7 +161,6 @@ public static partial class Globals
                     using CensusScope item = new(census, "[%u]", (uint)i);
                     census.integer("event", comm.@event);
                     census.integer("receiver", comm.receiver);
-                    census.real("unknown08", comm.unknown08);
                     census.real("min_delay", comm.min_delay);
                     census.real("max_delay", comm.max_delay);
                     census.integer("lines", comm.lines.size());
@@ -321,7 +318,6 @@ internal static partial class Census_cpp
             census.real("buzz_pass_by_time", s.buzz_pass_by_time);
             census.flag("buzz_drop_bomb_on_pass_by", s.buzz_drop_bomb_on_pass_by);
             WriteReals(census, "buzz_break_direction_weight", s.buzz_break_direction_weight, 4);
-            census.real("buzz_break_direction_cone_angle", s.buzz_break_direction_cone_angle);
             census.real("buzz_break_turn_throttle", s.buzz_break_turn_throttle);
             census.real("buzz_pass_by_roll_throttle", s.buzz_pass_by_roll_throttle);
         }
@@ -385,7 +381,6 @@ internal static partial class Census_cpp
         {
             Pub.AI.Personality.MineUseStruct s = p.mine;
             using CensusScope scope = new(census, "mine");
-            census.real("mine_launch_interval", s.mine_launch_interval);
             census.real("mine_launch_cone_angle", s.mine_launch_cone_angle);
             census.real("mine_launch_range", s.mine_launch_range);
         }
@@ -393,7 +388,6 @@ internal static partial class Census_cpp
             Pub.AI.Personality.MissileUseStruct s = p.missile;
             using CensusScope scope = new(census, "missile");
             census.real("missile_launch_range", s.missile_launch_range);
-            census.flag("missile_launch_allow_out_of_range", s.missile_launch_allow_out_of_range);
             census.real("missile_launch_interval_time", s.missile_launch_interval_time);
             census.real("missile_launch_interval_variance_percent", s.missile_launch_interval_variance_percent);
             census.real("missile_launch_cone_angle", s.missile_launch_cone_angle);
@@ -469,7 +463,6 @@ internal static partial class Census_cpp
             using CensusScope scope = new(census, "job");
             census.integer("range_threshold", s.range_threshold);
             census.integer("scene_toughness_threshold", (long)s.scene_toughness_threshold);
-            census.integer("target_toughness_preference", (long)s.target_toughness_preference);
             census.real("combat_drift_distance", s.combat_drift_distance);
             for (int i = 0; i < 13; i++)
             {
@@ -651,7 +644,6 @@ internal static partial class Census_cpp
                     census.flag("announce", props.scan.announce);
                 }
                 WriteIdList(census, "good", props.goods);
-                WriteIdList(census, "assassinate_target", props.assassinate_targets);
                 census.integer("legality", props.legality);
                 census.flag("singular", props.singular);
                 {
@@ -845,7 +837,6 @@ internal static partial class Census_cpp
             using CensusScope scope = new(census, "mbase 0x%08x", universeBase.get_id());
             census.hex("base", @base.@base);
             census.text("msg_id_prefix", @base.CommReferrable_state.msgIdPrefix);
-            census.integer("difficulty", @base.difficulty);
             census.integer("users", @base.users);
             census.hex("local_faction", @base.local_faction);
             census.integer("min_offers", @base.offers.min_offers);

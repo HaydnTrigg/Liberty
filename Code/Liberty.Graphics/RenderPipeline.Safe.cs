@@ -7,45 +7,45 @@ namespace Liberty.Graphics;
 
 public sealed unsafe partial class RenderPipeline
 {
-    public GraphicsResult SetTransform(TransformKind which, ReadOnlySpan<float> transform)
+    public void SetTransform(TransformKind which, ReadOnlySpan<float> transform)
     {
         fixed (float* values = Checked(transform, 12))
         {
-            return SetTransform(which, values);
+            SetTransform(which, values);
         }
     }
 
-    public GraphicsResult SetProjection(ReadOnlySpan<float> matrix)
+    public void SetProjection(ReadOnlySpan<float> matrix)
     {
         fixed (float* values = Checked(matrix, 16))
         {
-            return SetProjection(values);
+            SetProjection(values);
         }
     }
 
-    public GraphicsResult GetProjection(Span<float> matrix)
+    public void GetProjection(Span<float> matrix)
     {
         fixed (float* values = Checked(matrix, 16))
         {
-            return GetProjection(values);
+            GetProjection(values);
         }
     }
 
-    public GraphicsResult Draw<T>(uint type, uint vertexFormat, ReadOnlySpan<T> vertices, uint vertexCount) where T : unmanaged
+    public void Draw<T>(uint type, uint vertexFormat, ReadOnlySpan<T> vertices, uint vertexCount) where T : unmanaged
     {
         fixed (T* first = vertices)
         {
-            return Draw(type, vertexFormat, first, vertexCount);
+            Draw(type, vertexFormat, first, vertexCount);
         }
     }
 
-    public GraphicsResult DrawIndexed<T>(uint type, uint vertexFormat, ReadOnlySpan<T> vertices, uint vertexCount, ReadOnlySpan<ushort> indices,
+    public void DrawIndexed<T>(uint type, uint vertexFormat, ReadOnlySpan<T> vertices, uint vertexCount, ReadOnlySpan<ushort> indices,
         uint indexCount) where T : unmanaged
     {
         fixed (T* first = vertices)
         fixed (ushort* firstIndex = Checked(indices, (int)indexCount))
         {
-            return DrawIndexed(type, vertexFormat, first, vertexCount, firstIndex, indexCount);
+            DrawIndexed(type, vertexFormat, first, vertexCount, firstIndex, indexCount);
         }
     }
 
@@ -90,7 +90,7 @@ public sealed unsafe partial class RenderPipeline
         {
             return GraphicsResult.Failed;
         }
-        if (GetVertexBuffer(vertexBuffer, out uint vertexFormat, out _, out void* locked) != GraphicsResult.Ok)
+        if (GetVertexBuffer(vertexBuffer, out uint vertexFormat, out void* locked) != GraphicsResult.Ok)
         {
             return GraphicsResult.Invalid;
         }

@@ -6,7 +6,6 @@ public partial class EquippedObj
 {
     public EquippedObj(uint kind) : base(kind)
     {
-        unknownB0 = false;
         cloaked = false;
     }
 
@@ -44,6 +43,10 @@ public partial class EquippedObj
     public ClientEquip? get_client_equip(ushort sub_obj)
     {
         CEquip? equip = GetCEqObj(this)!.equipManager.FindByID(sub_obj);
+        if (equip == null)
+        {
+            return null;
+        }
         foreach (ClientEquip? client in equipment)
         {
             if (client!.equip == equip)
@@ -325,18 +328,18 @@ public partial class EquippedObj
         }
     }
 
-    public override void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+    public override void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other)
     {
         if (SubObjectID.IsShieldEquipID(sub_obj))
         {
             ClientEquip? shield = get_client_equip(sub_obj);
             if (shield != null && shield.equip!.GetType() == CEquip.SHIELD_TYPE)
             {
-                ((CliShield)shield).hit(info, other, other_sub_obj);
+                ((CliShield)shield).hit(info, other);
                 return;
             }
         }
-        base.hit_by_object(info, sub_obj, other, other_sub_obj);
+        base.hit_by_object(info, sub_obj, other);
     }
 
     public override void hit_by_munition(CollisionInfo info, ushort sub_obj, GameObject? munition)
@@ -384,17 +387,16 @@ public partial class EquippedObj
         return true;
     }
 
-    public virtual bool unlight_fuse(in ID_String fuse, ushort sub_obj, float fuse_t)
+    public virtual void unlight_fuse(in ID_String fuse, ushort sub_obj, float fuse_t)
     {
         foreach (ClientFuse burning in fuses)
         {
             if (burning.Name().id == fuse.id)
             {
                 burning.UnBurn(sub_obj, fuse_t);
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     public virtual bool is_fuse_burning()
@@ -548,7 +550,7 @@ public partial class EquippedObj
         return is_fuse_burning();
     }
 
-    public override int fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
+    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
     {
         CliLauncher?[] fired = new CliLauncher?[MAX_VOLLEY];
         uint firedCount = 0;
@@ -685,7 +687,6 @@ public partial class EquippedObj
             position *= 1.0f / (float)launchers;
             launcher.play_one_shot(position, projectiles);
         }
-        return 0;
     }
 
     public override int tractor_single(ushort tractor, IObjRW? @object, int client)
@@ -716,7 +717,7 @@ public partial class EquippedObj
             {
                 XTractorObjects info = new();
                 info.ship = get_id();
-                info.unknown04 = tractor;
+                info.tractor = tractor;
                 info.objects.push_back(@object.get_id());
                 Globals.g_pServer!.TractorObjects(clientID, info);
             }
@@ -724,18 +725,18 @@ public partial class EquippedObj
         return result;
     }
 
-    public override int tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
+    public override void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
     {
         bool local = IsLocal(client);
         if (global::Liberty.Game.Common.Globals.SinglePlayer() && !local)
         {
-            return -5;
+            return;
         }
 
         CEquip? equip = GetCEqObj(this)!.equipManager.FindByID(tractor);
         if (equip == null)
         {
-            return -2;
+            return;
         }
 
         int count = 0;
@@ -750,26 +751,24 @@ public partial class EquippedObj
         }
         if (count == 0)
         {
-            return -4;
+            return;
         }
 
         if (local)
         {
             XTractorObjects info = new();
             info.ship = get_id();
-            info.unknown04 = tractor;
+            info.tractor = tractor;
             foreach (IObjRW? @object in objects)
             {
                 info.objects.push_back(@object!.get_id());
             }
             Globals.g_pServer!.TractorObjects(clientID, info);
         }
-        return 0;
     }
 
-    public override int set_gun_target(ushort gun, IObjRW? target, ushort sub_obj, int client)
+    public override void set_gun_target(ushort gun, IObjRW? target, ushort sub_obj, int client)
     {
-        int result = 0;
         bool local = IsLocal(client);
         bool set = false;
         if (!global::Liberty.Game.Common.Globals.SinglePlayer() || local)
@@ -783,14 +782,6 @@ public partial class EquippedObj
                     set = cegun.SetTarget(target != null ? CSimple.cast(target.cobject()) : null,
                         sub_obj);
                 }
-                else
-                {
-                    result = -3;
-                }
-            }
-            else
-            {
-                result = -2;
             }
         }
 
@@ -803,33 +794,32 @@ public partial class EquippedObj
             info.subObjID = sub_obj;
             Globals.g_pServer!.SetTarget(clientID, info);
         }
-        return result;
     }
 
-    public override int toggle_item(ushort id, bool on, int client)
+    public override void toggle_item(ushort id, bool on, int client)
     {
         bool local = IsLocal(client);
         if (global::Liberty.Game.Common.Globals.SinglePlayer() && !local)
         {
-            return 0;
+            return;
         }
 
         CEquip? equip = GetCEqObj(this)!.equipManager.FindByID(id);
         if (equip == null || equip.IsDestroyed())
         {
-            return 0;
+            return;
         }
         if (!on && equip.GetType() == CEquip.ENGINE_TYPE)
         {
             CShip? ship = CShip.cast(CBase_state.cobj);
             if (ship!.get_strafe_dir() != 0 || ship.any_thrusters_on())
             {
-                return 0;
+                return;
             }
         }
         if (equip.IsActive() == on)
         {
-            return 0;
+            return;
         }
 
         equip.Activate(on);
@@ -841,7 +831,6 @@ public partial class EquippedObj
             info.activate = on;
             Globals.g_pServer!.ActivateEquip(clientID, info);
         }
-        return 0;
     }
 
     public override int use_item(ushort id, uint count, int client)
@@ -890,9 +879,9 @@ public partial class EquippedObj
         if (use)
         {
             SSPUseItem info = default;
-            info.unknown00 = get_id();
-            info.unknown04 = id;
-            info.unknown06 = (ushort)used;
+            info.ship = get_id();
+            info.id = id;
+            info.count = (ushort)used;
             Globals.g_pServer!.SPRequestUseItem(info, clientID);
         }
         return 0;
@@ -903,7 +892,7 @@ public partial class EquippedObj
         int result = base.scan_cargo(scanner, cargo);
         if (Space_IsPlayerShip(get_id()))
         {
-            Globals.g_pServer!.SPScanCargo(get_id(), scanner!.get_id(), clientID);
+            Globals.g_pServer!.SPScanCargo(get_id(), scanner!.get_id());
         }
         return result;
     }
@@ -965,14 +954,13 @@ public partial class EquippedObj
 
 public static partial class Globals
 {
-    public static bool Appearance_SetValue(int instance, global::Liberty.Rendering.Materials.Appearance.AppearanceValue value)
+    public static void Appearance_SetValue(int instance, global::Liberty.Rendering.Materials.Appearance.AppearanceValue value)
     {
         global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = ClientDALib.Appearance;
         if (appearance != null)
         {
-            return appearance.SetValue(instance, value);
+            appearance.SetValue(instance, value);
         }
-        return false;
     }
 
     public static bool Appearance_GetMaterial(int type, ref global::Liberty.Rendering.Materials.IMaterial? material)

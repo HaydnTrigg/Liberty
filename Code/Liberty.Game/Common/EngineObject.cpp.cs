@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.EngineObject_cpp;
 
 public partial class EngineObject
 {
@@ -18,98 +17,70 @@ public partial class EngineObject
         index = instance;
     }
 
-    protected virtual void create_instance(int arg0)
+    protected virtual void create_instance()
     {
-
     }
 
-    protected virtual void destroy_instance(int arg0)
+    protected virtual void destroy_instance()
     {
         index = -1;
     }
 
-    protected virtual void set_position(int arg0, in Vector position)
+    public virtual void set_position(in Vector position)
     {
         transform.Translation = position;
     }
 
-    protected virtual ref readonly Vector get_position(int arg0)
+    public virtual ref readonly Vector get_position()
     {
         return ref transform.Translation;
     }
 
-    protected virtual void set_orientation(int arg0, in Matrix3 orientation)
+    public virtual void set_orientation(in Matrix3 orientation)
     {
         transform.Orientation = orientation;
     }
 
-    protected virtual ref readonly Matrix3 get_orientation(int arg0)
+    public virtual ref readonly Matrix3 get_orientation()
     {
         return ref transform.Orientation;
     }
 
-    protected virtual void set_transform(int arg0, in Transform new_transform)
+    public virtual void set_transform(in Transform new_transform)
     {
         transform = new_transform;
     }
 
-    protected virtual ref readonly Transform get_transform(int arg0)
+    public virtual ref readonly Transform get_transform()
     {
         return ref transform;
     }
 
-    protected virtual void get_centered_radius(int arg0, ref float radius_out, ref Vector center_out)
+    protected virtual void get_centered_radius(ref float radius_out, ref Vector center_out)
     {
         radius_out = radius;
         center_out = center;
     }
 
-    protected virtual void set_centered_radius(int arg0, float new_radius, in Vector new_center)
+    protected virtual void set_centered_radius(float new_radius, in Vector new_center)
     {
         radius = new_radius;
         center = new_center;
     }
 
-    protected virtual void set_instance_flags(int arg0, uint new_flags)
+    protected virtual void set_instance_flags(uint new_flags)
     {
         flags = new_flags;
     }
 
-    protected virtual uint get_instance_flags(int arg0)
+    protected virtual uint get_instance_flags()
     {
         return flags;
     }
 
-    protected virtual bool joint_changed(int arg0)
+    protected virtual bool joint_changed()
     {
         return false;
     }
-
-    private static Vector get_velocity_velocity = new(0.0f, 0.0f, 0.0f);
-
-    protected virtual ref readonly Vector get_velocity(int arg0)
-    {
-        return ref get_velocity_velocity;
-    }
-
-    private static Vector get_angular_velocity_angular_velocity = new(0.0f, 0.0f, 0.0f);
-
-    protected virtual ref readonly Vector get_angular_velocity(int arg0)
-    {
-        return ref get_angular_velocity_angular_velocity;
-    }
-
-    protected virtual void set_velocity(int arg0, in Vector arg1)
-    {
-
-    }
-
-    protected virtual void set_angular_velocity(int arg0, in Vector arg1)
-    {
-
-    }
 }
 
-internal static partial class EngineObject_cpp
-{
-}

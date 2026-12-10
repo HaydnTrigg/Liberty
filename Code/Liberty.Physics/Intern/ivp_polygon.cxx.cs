@@ -9,12 +9,5 @@ public partial class IVP_Polygon
 		this.set_type(IVP_POLYGON);
 		this.extra_radius = templ.extra_radius;
 		this.init_object_core(cluster.get_environment(), templ);
-
-		{
-			IVP_Event_Object event_created = new IVP_Event_Object();
-			event_created.real_object = this;
-			event_created.environment = physical_core.environment;
-			physical_core.environment.fire_event_object_created(event_created);
-		}
 	}
 }

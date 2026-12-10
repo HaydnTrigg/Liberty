@@ -23,7 +23,7 @@ public partial class EngineLight
     public Transform transform = Transform.Identity;
     public Vector color;
     public int type;
-    public bool flag = false;
+    public bool effectOwned = false;
     public bool animated = false;
     public bool added = false;
     public bool on = false;

@@ -78,7 +78,6 @@ public readonly struct ConnectionStats(
     long messagesSent,
     long messagesReceived,
     long throughput,
-    long queuedMessages,
     long queuedBytes)
 {
     public long BytesSent { get; } = bytesSent;
@@ -90,8 +89,6 @@ public readonly struct ConnectionStats(
     public long MessagesReceived { get; } = messagesReceived;
 
     public long Throughput { get; } = throughput;
-
-    public long QueuedMessages { get; } = queuedMessages;
 
     public long QueuedBytes { get; } = queuedBytes;
 }

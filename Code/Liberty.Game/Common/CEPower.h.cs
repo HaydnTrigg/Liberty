@@ -18,11 +18,6 @@ public partial class CEPower : CInternalEquip
         return IsDestroyed() ? 0.0f : PowerArch()!.thrustChargeRate;
     }
 
-    public float GetThrustCapacity()
-    {
-        return IsDestroyed() ? 0.0f : PowerArch()!.thrustCapacity;
-    }
-
     protected Archetype.Power? PowerArch()
     {
         return (Archetype.Power?)archetype;

@@ -20,14 +20,9 @@ public partial class WireStaticControl : WinControl
     public bool down;
     public bool white;
     public bool selected;
-    public bool yellowDown;
     public bool blinkOver;
     public bool showDisabled;
     public bool flush;
-    public bool blink;
-    public bool blinkOff;
-    public float blinkTime;
-    public int tipCommand;
     public string soundName = "";
     public RGBA color = new();
     public bool hasColor;

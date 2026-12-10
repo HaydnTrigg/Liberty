@@ -50,11 +50,6 @@ public partial class TextRenderContext
         currentAttributes.CopyFrom(attributes);
     }
 
-    public void set_default_attributes(TextRenderAttributes attributes)
-    {
-        defaultAttributes.CopyFrom(attributes);
-    }
-
     public void push_default_attributes()
     {
         defaultStack.push_front(currentAttributes.Clone());
@@ -93,19 +88,9 @@ public partial class TextRenderContext
         posH = h;
     }
 
-    public int get_origin_v()
-    {
-        return originV;
-    }
-
     public void set_origin_v(int v)
     {
         originV = v;
-    }
-
-    public int get_origin_h()
-    {
-        return originH;
     }
 
     public void set_origin_h(int h)
@@ -146,17 +131,6 @@ public partial class DeviceTRC
             font = 0;
             logfont = default;
         }
-
-        protected virtual void Destruct()
-        {
-            if (font != 0)
-            {
-                global::Liberty.Platform.Gdi.DeleteObject(font);
-                font = 0;
-            }
-        }
-
-        public void Delete() => Destruct();
 
         public void set(TextRenderContext.FontDesc desc)
         {
@@ -246,12 +220,6 @@ public partial class DeviceTRC
         clip = default;
     }
 
-    public DeviceTRC(nint new_dc)
-    {
-        clip = default;
-        bind_to_dc(new_dc);
-    }
-
     protected override void Destruct()
     {
     }
@@ -321,11 +289,6 @@ public partial class DeviceTRC
         mDropShadowY = y;
     }
 
-    public override int get_cell_width()
-    {
-        return mFont[currentAttributes.flags].metrics.tmMaxCharWidth;
-    }
-
     public override int get_cell_height()
     {
         return mFont[currentAttributes.flags].metrics.tmHeight;
@@ -374,7 +337,7 @@ public partial class DeviceTRC
         }
     }
 
-    public override void get_text_fit(string? text, int width, ref int fit, ref int arg3, VisualSize arg4, int length)
+    public override void get_text_fit(string? text, int width, ref int fit, int length)
     {
         if (text == null || length == 0)
         {
@@ -389,8 +352,7 @@ public partial class DeviceTRC
             {
                 length = text.Length;
             }
-            global::Liberty.Platform.Gdi.SIZE extent;
-            if (!global::Liberty.Platform.Gdi.GetTextExtentExPoint(dc, text, length, width, out fit, out extent))
+            if (!global::Liberty.Platform.Gdi.GetTextExtentExPoint(dc, text, length, width, out fit))
             {
                 fit = 0;
             }
@@ -513,18 +475,6 @@ public partial class DeviceTRC
     }
 }
 
-public partial class NullNode
-{
-    public NullNode()
-    {
-    }
-
-    public override RDLNode? Clone()
-    {
-        return new NullNode();
-    }
-}
-
 public partial class TRANode
 {
     public TRANode()
@@ -550,7 +500,7 @@ public partial class TRANode
         attributes.value = new_attributes.value & new_mask;
     }
 
-    public override void Execute(TextRenderContext context, bool arg1)
+    public override void Execute(TextRenderContext context, bool render)
     {
         TextRenderAttributes current = context.get_current_attributes().Clone();
         TextRenderAttributes defaults = context.get_default_attributes();
@@ -564,12 +514,12 @@ public partial class TRANode
         size = 0;
     }
 
-    public override void GetElementPos(int arg0, TextRenderContext arg1, ref int pos)
+    public override void GetElementPos(int element, TextRenderContext context, ref int pos)
     {
         pos = 0;
     }
 
-    public override void GetVisualSize(TextRenderContext arg0, VisualSize size)
+    public override void GetVisualSize(TextRenderContext context, VisualSize size)
     {
         size.width = 0;
         size.height = 0;
@@ -577,7 +527,7 @@ public partial class TRANode
         size.descent = 0;
     }
 
-    public override bool SplitAtSize(TextRenderContext arg0, int arg1, uint arg2, ref RDLNode? first, ref RDLNode? second)
+    public override bool SplitAtSize(TextRenderContext context, int size, uint flags, ref RDLNode? first, ref RDLNode? second)
     {
         second = null;
         first = null;
@@ -594,28 +544,8 @@ public partial class TRANode
         return this;
     }
 
-    public override void Update(float arg0)
+    public override void Update(float delta)
     {
-    }
-
-    public TextRenderAttributes get_attributes()
-    {
-        return attributes;
-    }
-
-    public uint get_default_mask()
-    {
-        return defaultMask;
-    }
-
-    public uint get_mask()
-    {
-        return mask;
-    }
-
-    public void set_mask(uint new_mask)
-    {
-        mask = new_mask;
     }
 
     public void set_default_mask(uint new_default_mask)
@@ -659,17 +589,12 @@ public partial class TextNode
         text += more_text.Substring(0, count);
     }
 
-    public string get_text()
-    {
-        return text;
-    }
-
     public override TextNode? ToTextNode()
     {
         return this;
     }
 
-    public override void Update(float arg0)
+    public override void Update(float delta)
     {
     }
 
@@ -792,7 +717,7 @@ public partial class AttribStackNode
         op = new_op;
     }
 
-    public override void Execute(TextRenderContext context, bool arg1)
+    public override void Execute(TextRenderContext context, bool render)
     {
         switch ((int)op)
         {
@@ -811,16 +736,6 @@ public partial class AttribStackNode
     public override RDLNode? Clone()
     {
         return new AttribStackNode(op);
-    }
-
-    public AttribStackNode.Op get_operation()
-    {
-        return op;
-    }
-
-    public void set_operation(AttribStackNode.Op new_op)
-    {
-        op = new_op;
     }
 }
 
@@ -846,7 +761,7 @@ public partial class ImageNode
         context.execute_image(image, render);
     }
 
-    public override void GetVisualSize(TextRenderContext arg0, VisualSize size)
+    public override void GetVisualSize(TextRenderContext context, VisualSize size)
     {
         if (image != null)
         {
@@ -872,16 +787,6 @@ public partial class ImageNode
     public override RDLNode? Clone()
     {
         return new ImageNode(image);
-    }
-
-    public TextRenderContext.Image? get_image()
-    {
-        return image;
-    }
-
-    public void set_image(TextRenderContext.Image? new_image)
-    {
-        image = new_image;
     }
 }
 
@@ -921,7 +826,7 @@ public partial class PositionNode
         rel_v = relative;
     }
 
-    public override void Execute(TextRenderContext context, bool arg1)
+    public override void Execute(TextRenderContext context, bool render)
     {
         float x = h;
         if (rel_h)
@@ -936,7 +841,7 @@ public partial class PositionNode
         context.set_pos(FloatToInt(x), FloatToInt(y));
     }
 
-    public override void GetVisualSize(TextRenderContext arg0, VisualSize size)
+    public override void GetVisualSize(TextRenderContext context, VisualSize size)
     {
         size.width = rel_h ? FloatToInt(h) : 0;
         size.height = rel_v ? FloatToInt(v) : 0;
@@ -1004,12 +909,7 @@ public partial class ClipNode
         rect = new_rect;
     }
 
-    public void set_rect(global::Liberty.Platform.Interop.Rect new_rect)
-    {
-        rect = new_rect;
-    }
-
-    public override void Execute(TextRenderContext context, bool arg1)
+    public override void Execute(TextRenderContext context, bool render)
     {
         context.set_clip_rect(rect);
     }
@@ -1109,38 +1009,6 @@ public partial class RenderDisplayList
         }
     }
 
-    public void get_dimensions(TextRenderContext context, ref float width, ref float height, ref float ascent)
-    {
-        float max_x = 0.0f;
-        float min_x = 100000.0f;
-        float max_y = 0.0f;
-        float min_y = 100000.0f;
-        float max_ascent = 0.0f;
-
-        context.push_state();
-        context.reset_to_default();
-        context.set_pos(0, 0);
-        foreach (RDLNodePtr entry in nodes)
-        {
-            VisualSize size = new();
-            entry.node!.GetVisualSize(context, size);
-            entry.node.Execute(context, false);
-
-            float x = context.get_pos_h();
-            float y = context.get_pos_v();
-            max_x = max_x < x ? x : max_x;
-            min_x = x < min_x ? x : min_x;
-            max_y = max_y < y ? y : max_y;
-            min_y = y < min_y ? y : min_y;
-            max_ascent = max_ascent < size.ascent ? size.ascent : max_ascent;
-        }
-        context.pop_state();
-
-        width = max_x - min_x;
-        height = max_y - min_y;
-        ascent = max_ascent;
-    }
-
     public int get_element_count()
     {
         int count = 0;
@@ -1172,10 +1040,6 @@ public partial class RenderDisplayList
         y = context.get_pos_v();
         height = context.get_cell_height();
         return true;
-    }
-
-    public void optimize()
-    {
     }
 }
 
@@ -1214,10 +1078,6 @@ public partial struct StyleCollection
             return it.Value.second;
         }
         return get_style_empty;
-    }
-
-    public static void remove_style(ushort arg0)
-    {
     }
 }
 
@@ -1317,10 +1177,9 @@ public partial class BinaryRDLReader
         return result;
     }
 
-    public override bool extract_text_from_buffer(ref string text, uint max_length, ref uint arg2, global::System.ReadOnlySpan<byte> buffer, uint size)
+    public override void extract_text_from_buffer(ref string text, uint max_length, global::System.ReadOnlySpan<byte> buffer, uint size)
     {
         const uint ChunkSize = 8;
-        bool result = true;
         uint count = 0;
         char[] output = new char[max_length];
         int chunk = 0;
@@ -1329,7 +1188,6 @@ public partial class BinaryRDLReader
             RDLChunk header = read_unaligned<RDLChunk>(buffer, chunk);
             if (header.length > size - ChunkSize)
             {
-                result = false;
                 break;
             }
             if (header.length != 0)
@@ -1358,7 +1216,6 @@ public partial class BinaryRDLReader
                         break;
 
                     default:
-                        result = false;
                         break;
                 }
             }
@@ -1367,12 +1224,6 @@ public partial class BinaryRDLReader
             size -= skip;
         }
         text = new string(output, 0, (int)count);
-        return result;
-    }
-
-    public override bool read_file(RenderDisplayList arg0, string? arg1)
-    {
-        return false;
     }
 }
 
@@ -1475,16 +1326,11 @@ public partial class BinaryRDLWriter
         written = offset;
         return true;
     }
-
-    public override bool write_file(RenderDisplayList arg0, string? arg1)
-    {
-        return false;
-    }
 }
 
 public static partial class Globals
 {
-    public static bool InitializeRichText(int height)
+    public static void InitializeRichText(int height)
     {
         if (initialized)
         {
@@ -1496,7 +1342,6 @@ public static partial class Globals
         int shadow = FloatToInt(text_scale + text_scale);
         DeviceTRC.set_drop_shadow_offset(shadow, shadow);
         initialized = true;
-        return true;
     }
 
     public static void ReinitializeRichTextFonts()
@@ -1528,9 +1373,8 @@ public static partial class Globals
         initialized = false;
     }
 
-    public static bool LayoutRichText(TextRenderContext context, RenderDisplayList source, int width, RenderDisplayList dest, int x, int y, bool single_line, ref int height, bool wrap)
+    public static void LayoutRichText(TextRenderContext context, RenderDisplayList source, int width, RenderDisplayList dest, int x, int y, bool single_line, ref int height, bool wrap)
     {
-        bool broken = false;
         StdVector<RDLNode?> pieces = new();
         context.push_state();
 
@@ -1653,7 +1497,6 @@ public static partial class Globals
                         node = null;
                     }
                     line_full = true;
-                    broken = true;
                 }
             }
 
@@ -1734,7 +1577,6 @@ public static partial class Globals
         {
             height = line_y - y;
         }
-        return broken;
     }
 
     public static int lex_compare(RenderDisplayList first, RenderDisplayList second, bool case_sensitive)
@@ -1905,8 +1747,7 @@ internal static partial class RichDisplayList_cpp
     internal static bool split_text(string? text, int length, TextRenderContext context, int width, uint flags, ref RDLNode? first, ref RDLNode? second)
     {
         int fit = 0;
-        VisualSize size = new();
-        context.get_text_fit(text, width, ref fit, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>(), size, length);
+        context.get_text_fit(text, width, ref fit, length);
         if (fit < length)
         {
             if ((flags & 1) == 0)

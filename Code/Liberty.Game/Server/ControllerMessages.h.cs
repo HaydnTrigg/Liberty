@@ -16,7 +16,6 @@ public enum ControllerMessage
     CONTROLLER_MSG_GROUP_MEMBER_REMOVED = 0x09,
     CONTROLLER_MSG_GROUP_MEMBER_ADDED = 0x0A,
     CONTROLLER_MSG_COMM_COMPLETE = 0x0B,
-    CONTROLLER_MSG_DESTROYED = 0x0C,
     CONTROLLER_MSG_DAMAGE = 0x0D,
     CONTROLLER_MSG_DOCK_CANCEL = 0x10,
     CONTROLLER_MSG_JUMP_OUT = 0x11,
@@ -30,12 +29,8 @@ public enum ControllerMessage
     CONTROLLER_MSG_FORMATION_REQUEST = 0x19,
     CONTROLLER_MSG_FORMATION_CANCEL = 0x1A,
     CONTROLLER_MSG_GF_OBJ_SELECTED = 0x1B,
-    CONTROLLER_MSG_GF_GOOD_BUY = 0x1C,
-    CONTROLLER_MSG_GF_GOOD_SELL = 0x1D,
-    CONTROLLER_MSG_GF_GOOD_VAPORIZED = 0x1E,
     CONTROLLER_MSG_HAIL = 0x1F,
     CONTROLLER_MSG_HEARTBEAT = 0x20,
-    CONTROLLER_MSG_INTERFACE_ITEM_USED = 0x21,
     CONTROLLER_MSG_RTC_DONE = 0x22,
     CONTROLLER_MSG_JETTISON = 0x23,
     CONTROLLER_MSG_ABORT_MISSION = 0x24,
@@ -65,7 +60,6 @@ public enum ControllerMessage
     CONTROLLER_MSG_SYSTEM_LOADED = 0x3C,
     CONTROLLER_MSG_SYSTEM_UNLOADED = 0x3D,
     CONTROLLER_MSG_TIMER_EXPIRED = 0x3E,
-    CONTROLLER_MSG_TRADE_RESPONSE = 0x3F,
     CONTROLLER_MSG_LOAD_GAME = 0x40,
     CONTROLLER_MSG_SAVE_GAME = 0x41,
 }
@@ -82,7 +76,7 @@ public partial class DockRequestMessage
     public uint ship;
     public uint target;
     public uint system;
-    public bool unknown0C;
+    public bool noTimeout;
 }
 
 public partial class LaneRequestMessage
@@ -91,18 +85,6 @@ public partial class LaneRequestMessage
     public uint target;
     public uint param;
     public uint system;
-}
-
-public partial class WriteSaveMessage
-{
-    public uint client;
-    public CFile? file;
-}
-
-public partial class CharacterLoadedMessage
-{
-    public uint client;
-    public INI_Reader? ini;
 }
 
 public partial class BestPathMessage
@@ -118,7 +100,6 @@ public partial class BestPathMessage
 public partial class JettisonMessage
 {
     public uint ship;
-    public ushort id;
     public uint good;
     public uint count;
 }
@@ -126,7 +107,6 @@ public partial class JettisonMessage
 public partial struct PlayerLaunchMessage
 {
     public uint client;
-    public uint @base;
 }
 
 public partial class PlayerLaunchedMessage
@@ -152,10 +132,10 @@ public partial class FreeTerminalMessage
 
 public partial class CommCompleteMessage
 {
-    public uint arg2;
+    public uint sender;
+    public uint receiver;
     public uint system;
-    public uint arg1;
-    public uint arg3;
+    public uint line;
     public int result;
 }
 
@@ -177,7 +157,6 @@ public partial class DeathFuseMessage
 {
     public uint system;
     public uint @object;
-    public uint type;
     public float time;
 }
 
@@ -185,8 +164,6 @@ public partial class ShipDestroyedMessage
 {
     public uint system;
     public uint client;
-    public uint unknown08;
-    public uint unknown0C;
 }
 
 public partial class DockedMessage
@@ -209,7 +186,6 @@ public partial class LootCreatedMessage
     public uint id;
     public uint owner;
     public uint good;
-    public uint units;
 }
 
 public partial class TradelaneMessage
@@ -235,10 +211,16 @@ public partial class ControllerArgs
     public uint client;
 }
 
-public partial struct ControllerArgPair
+public partial struct PopUpDialogMessage
 {
-    public uint arg1;
-    public uint arg2;
+    public uint client;
+    public uint button;
+}
+
+public partial struct ScanCargoMessage
+{
+    public uint scanner;
+    public uint target;
 }
 
 public partial class MissionResponseMessage

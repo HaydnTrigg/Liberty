@@ -60,7 +60,6 @@ public partial class VignetteStage
         uint id = node.nickname.id;
         if (id == select_RANDOM_MISSION)
         {
-            random_mission = true;
         }
         else if (id == select_DESTROY_SOLARS)
         {
@@ -107,23 +106,6 @@ public partial class VignetteStage
         desc.release();
         return false;
     }
-
-    public virtual bool has_objective(int type)
-    {
-        switch (type)
-        {
-            case OBJECTIVE_GUIDE_TO_PRE_BATTLE:
-            case OBJECTIVE_GUIDE_TO_MAIN_BATTLE:
-            case OBJECTIVE_GUIDE_TO_MAIN_FROM_PRE:
-            case OBJECTIVE_RETURN_TO_BATTLE:
-            case OBJECTIVE_DESTROY_LOOT:
-            case OBJECTIVE_TRACTOR_LOOT:
-            case OBJECTIVE_RETURN_LOOT:
-            case OBJECTIVE_JETTISON_LOOT:
-                return true;
-        }
-        return false;
-    }
 }
 
 public partial class VignetteDestroySolarsStage
@@ -135,18 +117,15 @@ public partial class VignetteDestroySolarsStage
         defensive_solars = false;
         pk_defensive_solars = false;
         cavalry = false;
-        hostile_ships = false;
         pk_hostile_ships = false;
         hostile_ships_at_installation = false;
         hostile_ships_after_30_s = false;
         hostile_waves = false;
-        friendly_ships = false;
         friendly_ships_at_installation = false;
         friendly_ships_after_30_s = false;
-        friendly_waves = false;
     }
 
-    private static StdPair<uint, global::System.Action<VignetteDestroySolarsStage>>[] select_DECISIONS;
+    private static StdPair<uint, global::System.Action<VignetteDestroySolarsStage>?>[] select_DECISIONS;
     private static bool select_DECISIONS_guard;
 
     public override bool select(VignetteNode node, bool branch)
@@ -160,15 +139,15 @@ public partial class VignetteDestroySolarsStage
                 new(CreateID("defensive_solars"), stage => stage.defensive_solars = true),
                 new(CreateID("pk_defensive_solars"), stage => stage.pk_defensive_solars = true),
                 new(CreateID("cavalry"), stage => stage.cavalry = true),
-                new(CreateID("hostile_ships"), stage => stage.hostile_ships = true),
+                new(CreateID("hostile_ships"), null),
                 new(CreateID("pk_hostile_ships"), stage => stage.pk_hostile_ships = true),
                 new(CreateID("hostile_ships_at_installation"), stage => stage.hostile_ships_at_installation = true),
                 new(CreateID("hostile_ships_after_30_s"), stage => stage.hostile_ships_after_30_s = true),
                 new(CreateID("hostile_waves"), stage => stage.hostile_waves = true),
-                new(CreateID("friendly_ships"), stage => stage.friendly_ships = true),
+                new(CreateID("friendly_ships"), null),
                 new(CreateID("friendly_ships_at_installation"), stage => stage.friendly_ships_at_installation = true),
                 new(CreateID("friendly_ships_after_30_s"), stage => stage.friendly_ships_after_30_s = true),
-                new(CreateID("friendly_waves"), stage => stage.friendly_waves = true),
+                new(CreateID("friendly_waves"), null),
             ];
             select_DECISIONS_guard = true;
         }
@@ -178,11 +157,11 @@ public partial class VignetteDestroySolarsStage
             return false;
         }
 
-        foreach (StdPair<uint, global::System.Action<VignetteDestroySolarsStage>> decision in select_DECISIONS)
+        foreach (StdPair<uint, global::System.Action<VignetteDestroySolarsStage>?> decision in select_DECISIONS)
         {
             if (node.nickname.id == decision.first)
             {
-                decision.second(this);
+                decision.second?.Invoke(this);
                 return true;
             }
         }
@@ -284,24 +263,6 @@ public partial class VignetteDestroySolarsStage
         return ok;
     }
 
-    public override bool has_objective(int type)
-    {
-        switch (type)
-        {
-            case OBJECTIVE_GUIDE_TO_PRE_BATTLE:
-                return false;
-            case OBJECTIVE_KILL_BIG_SOLAR:
-                return pk_big_solar;
-            case OBJECTIVE_KILL_OTHER_SOLARS:
-                return pk_defensive_solars;
-            case OBJECTIVE_MB_KILL_SHIPS:
-                return pk_hostile_ships;
-            case OBJECTIVE_MB_DONT_KILL_SHIPS:
-                return !pk_hostile_ships;
-        }
-        return base.has_objective(type);
-    }
-
     public bool create_solars(VignetteParams @params, MainBattleSolarSpawner spawner)
     {
         spawner.position = @params.position;
@@ -373,26 +334,20 @@ public partial class VignetteAssassinateStage
     public void clear()
     {
         assassinate_ship = false;
-        assassinate_solar = false;
         target_drops_critical_loot = false;
         bring_back_loot = false;
         tractor_in_loot = false;
         destroy_loot = false;
-        target_spawns_with_wave = false;
         pre_battle = false;
         target_spawns_at_pre_battle = false;
         pre_battle_non_target_wave = false;
         pre_battle_wave_runs = false;
-        pk_pre_battle_wave = false;
-        target_runs_to_main_battle = false;
-        main_battle = false;
         defensive_solars_at_main_battle = false;
         target_spawns_at_main_battle = false;
         main_battle_non_target_wave = false;
         wave_just_after_main_battle_starts = false;
         continuous_reenforcements = false;
         pk_all_ships = false;
-        pre_battle_wave_1 = false;
         pre_battle_wave_2 = false;
         main_battle_wave_1 = false;
         main_battle_wave_2 = false;
@@ -401,7 +356,7 @@ public partial class VignetteAssassinateStage
         friendly_ships_come_in_to_whoop_up = false;
     }
 
-    private static StdPair<uint, global::System.Action<VignetteAssassinateStage>>[] select_DECISIONS;
+    private static StdPair<uint, global::System.Action<VignetteAssassinateStage>?>[] select_DECISIONS;
     private static bool select_DECISIONS_guard;
 
     public override bool select(VignetteNode node, bool branch)
@@ -411,19 +366,19 @@ public partial class VignetteAssassinateStage
             select_DECISIONS =
             [
                 new(CreateID("assassinate_ship"), stage => stage.assassinate_ship = true),
-                new(CreateID("assassinate_solar"), stage => stage.assassinate_solar = true),
+                new(CreateID("assassinate_solar"), null),
                 new(CreateID("target_drops_critical_loot"), stage => stage.target_drops_critical_loot = true),
                 new(CreateID("bring_back_loot"), stage => stage.bring_back_loot = true),
                 new(CreateID("tractor_in_loot"), stage => stage.tractor_in_loot = true),
                 new(CreateID("destroy_loot"), stage => stage.destroy_loot = true),
-                new(CreateID("target_spawns_with_wave"), stage => stage.target_spawns_with_wave = true),
+                new(CreateID("target_spawns_with_wave"), null),
                 new(CreateID("pre_battle"), stage => stage.pre_battle = true),
                 new(CreateID("target_spawns_at_pre_battle"), stage => stage.target_spawns_at_pre_battle = true),
                 new(CreateID("pre_battle_non_target_wave"), stage => stage.pre_battle_non_target_wave = true),
                 new(CreateID("pre_battle_wave_runs"), stage => stage.pre_battle_wave_runs = true),
-                new(CreateID("pk_pre_battle_wave"), stage => stage.pk_pre_battle_wave = true),
-                new(CreateID("target_runs_to_main_battle"), stage => stage.target_runs_to_main_battle = true),
-                new(CreateID("main_battle"), stage => stage.main_battle = true),
+                new(CreateID("pk_pre_battle_wave"), null),
+                new(CreateID("target_runs_to_main_battle"), null),
+                new(CreateID("main_battle"), null),
                 new(CreateID("defensive_solars_at_main_battle"), stage => stage.defensive_solars_at_main_battle = true),
                 new(CreateID("target_spawns_at_main_battle"), stage => stage.target_spawns_at_main_battle = true),
                 new(CreateID("main_battle_non_target_wave"), stage => stage.main_battle_non_target_wave = true),
@@ -431,7 +386,7 @@ public partial class VignetteAssassinateStage
                     stage => stage.wave_just_after_main_battle_starts = true),
                 new(CreateID("continuous_reenforcements"), stage => stage.continuous_reenforcements = true),
                 new(CreateID("pk_all_ships"), stage => stage.pk_all_ships = true),
-                new(CreateID("pre_battle_wave_1"), stage => stage.pre_battle_wave_1 = true),
+                new(CreateID("pre_battle_wave_1"), null),
                 new(CreateID("pre_battle_wave_2"), stage => stage.pre_battle_wave_2 = true),
                 new(CreateID("main_battle_wave_1"), stage => stage.main_battle_wave_1 = true),
                 new(CreateID("main_battle_wave_2"), stage => stage.main_battle_wave_2 = true),
@@ -448,11 +403,11 @@ public partial class VignetteAssassinateStage
             return false;
         }
 
-        foreach (StdPair<uint, global::System.Action<VignetteAssassinateStage>> decision in select_DECISIONS)
+        foreach (StdPair<uint, global::System.Action<VignetteAssassinateStage>?> decision in select_DECISIONS)
         {
             if (node.nickname.id == decision.first)
             {
-                decision.second(this);
+                decision.second?.Invoke(this);
                 return true;
             }
         }
@@ -489,22 +444,22 @@ public partial class VignetteAssassinateStage
             battle.@object.mission_type = 0;
         }
 
-        VignetteParams local = @params.Clone();
+        VignetteParams params_copy = @params.Clone();
         if (target_drops_critical_loot && bring_back_loot)
         {
-            local.difficulty *= 0.9f;
+            params_copy.difficulty *= 0.9f;
         }
 
         if (assassinate_ship)
         {
-            FactionNames? names = FindFactionNames(local.enemy_group);
+            FactionNames? names = FindFactionNames(params_copy.enemy_group);
             if (names == null || names.male_names.empty())
             {
                 battle.Delete();
                 return false;
             }
             battle.@object.npc.gender = 1;
-            if (!CreateNpcName(local.enemy_group, new NpcNameInfo(), battle.@object.npc, true))
+            if (!CreateNpcName(params_copy.enemy_group, new NpcNameInfo(), battle.@object.npc, true))
             {
                 battle.Delete();
                 return false;
@@ -539,42 +494,19 @@ public partial class VignetteAssassinateStage
         float difficulty = 0.0f;
         if (waves != 0)
         {
-            difficulty = local.difficulty / ((waves + 1.0f) * 0.5f);
+            difficulty = params_copy.difficulty / ((waves + 1.0f) * 0.5f);
         }
 
         bool ok = true;
         if (pre_battle)
         {
-            ok &= create_pre_battle(local, battle.@object.pre_battle, difficulty, battle.@object.npc);
+            ok &= create_pre_battle(params_copy, battle.@object.pre_battle, difficulty, battle.@object.npc);
         }
-        ok &= create_main_battle(local, battle.@object.main_battle, difficulty, battle.@object.main_solars, battle.@object.npc);
+        ok &= create_main_battle(params_copy, battle.@object.main_battle, difficulty, battle.@object.main_solars, battle.@object.npc);
 
         desc.CopyFrom(battle);
         battle.Delete();
         return ok;
-    }
-
-    public override bool has_objective(int type)
-    {
-        switch (type)
-        {
-            case OBJECTIVE_GUIDE_TO_PRE_BATTLE:
-            case OBJECTIVE_GUIDE_TO_MAIN_FROM_PRE:
-            case OBJECTIVE_PB_KILL_SHIPS:
-                return pre_battle;
-            case OBJECTIVE_KILL_BIG_SOLAR:
-            case OBJECTIVE_KILL_OTHER_SOLARS:
-            case OBJECTIVE_PB_DONT_KILL_SHIPS:
-            case OBJECTIVE_MB_DONT_KILL_SHIPS:
-                return false;
-            case OBJECTIVE_PB_KILL_BIG_SHIPS:
-                return target_spawns_at_pre_battle;
-            case OBJECTIVE_MB_KILL_SHIPS:
-                return target_spawns_at_main_battle && main_battle_non_target_wave;
-            case OBJECTIVE_MB_KILL_BIG_SHIPS:
-                return target_spawns_at_main_battle;
-        }
-        return base.has_objective(type);
     }
 
     public bool add_defensive_solars(VignetteParams @params, MainBattleSolarSpawner spawner)

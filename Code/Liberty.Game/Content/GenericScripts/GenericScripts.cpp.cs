@@ -20,7 +20,7 @@ public static partial class Globals
 
     public static void LoadGenericScripts(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!OpenDataIni(file, ini))
         {
             return;
@@ -97,7 +97,7 @@ public static partial class Globals
     {
         s_gcs_exclusions.clear();
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!OpenDataIni(file, ini))
         {
             return;

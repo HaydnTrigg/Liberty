@@ -129,12 +129,11 @@ public partial class UIScroll
         last = maximum;
     }
 
-    public bool set_pos(float pos)
+    public void set_pos(float pos)
     {
         scrollPosition = pos;
         clamp();
         layout();
-        return true;
     }
 
     public float get_pos()
@@ -142,20 +141,18 @@ public partial class UIScroll
         return scrollPosition;
     }
 
-    public bool set_page(float size)
+    public void set_page(float size)
     {
         savedPage = page = size;
         clamp();
         layout();
-        return true;
     }
 
-    public bool set_step(float size)
+    public void set_step(float size)
     {
         step = size;
         clamp();
         layout();
-        return true;
     }
 
     public void set_size(float w, float h)
@@ -215,8 +212,7 @@ public partial class UIScroll
     {
         base.move_to(position + offset + origin);
 
-        float w;
-        inverse = transform.GeneralInverse(out w);
+        inverse = transform.GeneralInverse();
     }
 
     public override void update()
@@ -583,23 +579,22 @@ public partial class UIScroll
         base.move_to(transform.Translation - old + origin);
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_SET_OFFSET:
             {
-                set_origin((Vector)arg1.Ref!);
+                set_origin((Vector)wParam.Ref!);
 
-                float w;
-                inverse = transform.GeneralInverse(out w);
+                inverse = transform.GeneralInverse();
                 return 1;
             }
 
             case SCROLL_SET_RANGE:
             {
-                int first = arg1.AsInt();
-                int last = arg2.AsInt();
+                int first = wParam.AsInt();
+                int last = lParam.AsInt();
                 page = savedPage;
                 if (last - first < page)
                 {
@@ -615,13 +610,13 @@ public partial class UIScroll
             }
 
             case SCROLL_SET_POS:
-                set_pos((float)arg1.AsInt());
+                set_pos((float)wParam.AsInt());
                 return 1;
 
             case SCROLL_GET_POS:
                 return FloatToInt(get_pos());
         }
-        return base.handle_message(message, arg1, arg2);
+        return base.handle_message(message, wParam, lParam);
     }
 
     public void set_horizontal(bool value)
@@ -732,8 +727,6 @@ public static partial class Globals
 
 internal static partial class UIScroll_cpp
 {
-    internal static WINFACTORY<UIScroll> scrollFactory;
-    internal static WINFACTORY<UICycle> cycleFactory;
     internal const float REPEAT_DELAY = 0.3f;
     internal const float REPEAT_INTERVAL = 0.1f;
     internal const float THUMB_END = 0.002f;

@@ -86,21 +86,17 @@ public static unsafe partial class Kernel32
         private ushort element;
     }
 
-    [LibraryImport("kernel32.dll", EntryPoint = "FindFirstFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [LibraryImport("kernel32.dll", EntryPoint = "FindFirstFileW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint FindFirstFile(string fileName, out FindData data);
 
-    [LibraryImport("kernel32.dll", EntryPoint = "FindNextFileW", SetLastError = true)]
+    [LibraryImport("kernel32.dll", EntryPoint = "FindNextFileW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool FindNextFile(nint find, out FindData data);
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool FindClose(nint find);
 
-    [LibraryImport("kernel32.dll", EntryPoint = "GetFileAttributesW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [LibraryImport("kernel32.dll", EntryPoint = "GetFileAttributesW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint GetFileAttributes(string fileName);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateDirectoryW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool CreateDirectory(string pathName, nint securityAttributes = 0);
 }

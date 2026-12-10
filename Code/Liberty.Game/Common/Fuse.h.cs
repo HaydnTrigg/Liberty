@@ -1,15 +1,6 @@
 
 namespace Liberty.Game.Common;
 
-public partial struct FuseBurn
-{
-    public uint unknown00;
-    public ushort id;
-    public float time;
-    public float unknown0C;
-    public float unknown10;
-}
-
 public partial class Fuse : IClone<Fuse>
 {
     public partial class Burning : IClone<Burning>
@@ -47,11 +38,6 @@ public partial class Fuse : IClone<Fuse>
 
     public Fuse() : this(new ID_String(""), -1.0f)
     {
-    }
-
-    public int ActionCount()
-    {
-        return actions.size();
     }
 
     public bool IsBurning()
@@ -96,15 +82,5 @@ public partial class Fuse : IClone<Fuse>
         {
             actions.insert(new StdPair<float, FuseAction?>(it.Value.first, it.Value.second!.Clone()));
         }
-    }
-
-    public void CopyFrom(Fuse other)
-    {
-        name = other.name;
-        lifetime = other.lifetime;
-        deathFuse = other.deathFuse;
-        actions.CopyFrom(other.actions);
-        randomize = other.randomize;
-        burnings.CopyFromDeep(other.burnings);
     }
 }

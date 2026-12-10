@@ -14,22 +14,9 @@ internal static partial class Gameflow_cpp
 {
     public partial class GF : IEnvironment
     {
-        public override bool mouse_wheel(uint window, uint wParam, uint lParam)
-        {
-            return true;
-        }
-
-        public override void unknown18(uint unknown)
-        {
-        }
-
         public override int get_type()
         {
             return 1;
-        }
-
-        public override void unknown28()
-        {
         }
 
         public bool enter_pending = false;
@@ -41,55 +28,9 @@ internal static partial class Gameflow_cpp
 
     public partial class GF
     {
-        public override bool key_message(uint window, uint message, uint wParam, uint lParam)
-        {
-            if (Chat_IsInputOpen())
-            {
-                return true;
-            }
-
-            switch (message)
-            {
-                case WM_KEYDOWN:
-                case WM_SYSKEYDOWN:
-                    SupportHandler_KeyDown(window, wParam, lParam);
-                    break;
-                case WM_KEYUP:
-                case WM_SYSKEYUP:
-                    SupportHandler_KeyUp(window, wParam, lParam);
-                    break;
-            }
-            return true;
-        }
-
-        public override bool unknown04(uint window, uint message, uint wParam)
-        {
-            return SupportHandler_Unknown04(window, message, wParam);
-        }
-
-        public override bool mouse_move(uint window, uint wParam, uint lParam)
-        {
-            MousePoint point = new();
-            point.set(lParam);
-            SupportHandler_MouseMove(point);
-            return true;
-        }
-
-        public override bool mouse_button(uint window, uint message, uint wParam, uint lParam)
-        {
-            MousePoint point = new();
-            point.set(lParam);
-            return SupportHandler_MouseButton(message, point);
-        }
-
-        public override void mouse_leave()
-        {
-            SupportHandler_MouseLeave();
-        }
-
         public override void init()
         {
-            Support_Startup(mainWindow);
+            Support_Startup();
             enter_pending = false;
             entered = false;
         }
@@ -168,7 +109,7 @@ internal static partial class Gameflow_cpp
 
         public override void refresh_view(uint width, uint height)
         {
-            Support_RefreshView((int)width, (int)height);
+            Support_RefreshView();
         }
     }
 }

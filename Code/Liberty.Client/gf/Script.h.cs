@@ -5,23 +5,14 @@ public partial class ScriptSoundInfo
 {
     public Archetype_Client.ISound? arch;
     public Thorn_Sound? entity;
-    public uint start;
     public uint end;
     public bool loop = false;
     public bool spatial = false;
-
-    public ScriptSoundInfo Clone()
-    {
-        ScriptSoundInfo copy = new ScriptSoundInfo();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(ScriptSoundInfo other)
     {
         arch = other.arch;
         entity = other.entity;
-        start = other.start;
         end = other.end;
         loop = other.loop;
         spatial = other.spatial;

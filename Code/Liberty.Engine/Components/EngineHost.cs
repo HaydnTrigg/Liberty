@@ -7,8 +7,6 @@ public static class EngineHost
 {
     private static bool started;
 
-    public static bool IsServer { get; private set; }
-
     public static IEngineServices? Engine { get; set; }
 
     public static void Start(bool server)
@@ -18,7 +16,6 @@ public static class EngineHost
             return;
         }
         started = true;
-        IsServer = server;
         Log.Trace(server ? "Engine: started for the server" : "Engine: started for the client");
     }
 

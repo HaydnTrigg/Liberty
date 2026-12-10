@@ -8,7 +8,6 @@ public static class Program
     public static int Run()
     {
         global::Liberty.Game.Runtime.Registrations.RunCommon();
-        global::Liberty.Game.Common.Globals.DllMain(0, DLL_PROCESS_ATTACH, null);
         Registrations.RunLancer();
 
         ModuleExports lancer = new ModuleExports()
@@ -19,34 +18,33 @@ public static class Program
         Modules.Register(GAME_CLIENT_MODULE, lancer);
         Modules.Register(global::System.Environment.ProcessPath!, lancer);
 
-        Modules.RegisterLoader("RPCLocal.dll", () => RPCLocal.Globals.DllMain(null, DLL_PROCESS_ATTACH, null), () =>
+        Modules.RegisterLoader("RPCLocal.dll", () => RPCLocal.Globals.DllMain(DLL_PROCESS_ATTACH), () =>
         {
-            RPCLocal.Globals.DllMain(null, DLL_PROCESS_DETACH, null);
+            RPCLocal.Globals.DllMain(DLL_PROCESS_DETACH);
             ModuleStatics.ResetRPCLocal();
             global::Liberty.Game.Runtime.ModuleStatics.ResetNetwork();
         });
         Modules.RegisterLoader("RemoteServer.dll", () =>
         {
             Registrations.RunRemoteServer();
-            RemoteServer.Globals.DllMain(null, DLL_PROCESS_ATTACH, null);
+            RemoteServer.Globals.DllMain(DLL_PROCESS_ATTACH);
         }, () =>
         {
-            RemoteServer.Globals.DllMain(null, DLL_PROCESS_DETACH, null);
+            RemoteServer.Globals.DllMain(DLL_PROCESS_DETACH);
             ModuleStatics.ResetRemoteServer();
             global::Liberty.Game.Runtime.ModuleStatics.ResetNetwork();
         });
-        Modules.RegisterLoader("Server.dll", () => global::Liberty.Game.Server.Globals.DllMain(null, DLL_PROCESS_ATTACH, null), () =>
+        Modules.RegisterLoader("Server.dll", () => global::Liberty.Game.Server.Globals.DllMain(DLL_PROCESS_ATTACH), () =>
         {
-            global::Liberty.Game.Server.Globals.DllMain(null, DLL_PROCESS_DETACH, null);
+            global::Liberty.Game.Server.Globals.DllMain(DLL_PROCESS_DETACH);
             global::Liberty.Game.Runtime.ModuleStatics.ResetServer();
         });
         Modules.RegisterLoader("Content.dll", () =>
         {
             global::Liberty.Game.Runtime.Registrations.RunContent();
-            global::Liberty.Game.Content.Globals.DllMain("Content.dll", DLL_PROCESS_ATTACH, null);
+            global::Liberty.Game.Content.Globals.DllMain();
         }, () =>
         {
-            global::Liberty.Game.Content.Globals.DllMain("Content.dll", DLL_PROCESS_DETACH, null);
             global::Liberty.Game.Runtime.ModuleStatics.ResetContent();
         });
 

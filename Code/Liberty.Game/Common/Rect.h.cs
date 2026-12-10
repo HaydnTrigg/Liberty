@@ -3,11 +3,6 @@ namespace Liberty.Game.Common;
 
 public partial struct Rect
 {
-    public void clear()
-    {
-        x = y = w = h = 0;
-    }
-
     public Rect()
     {
         x = y = w = h = 0;
@@ -27,14 +22,6 @@ public partial struct Rect
         y = top;
         w = width;
         h = height;
-    }
-
-    public void init_from_ltrb(int left, int top, int right, int bottom)
-    {
-        x = left;
-        y = top;
-        w = right - left + 1;
-        h = bottom - top + 1;
     }
 
     public readonly int leftmost()
@@ -65,11 +52,6 @@ public partial struct Rect
     public readonly int bottommost()
     {
         return y + h - 1;
-    }
-
-    public readonly int area()
-    {
-        return w * h;
     }
 
     public readonly bool @null()

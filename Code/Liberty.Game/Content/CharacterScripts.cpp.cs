@@ -196,19 +196,16 @@ internal static partial class CharacterScripts_cpp
         {
             text.append_rep_group(bribe.faction_names[i]);
         }
-        text.end_mad_lib();
     }
 
     internal static void DescribeKnowledge(CharacterBehaviorDescription desc, KnowRecord? know)
     {
         desc.text2.begin_mad_lib(0x3EFE);
         desc.text2.append_string(know.knowledge);
-        desc.text2.end_mad_lib();
 
         desc.text1.begin_mad_lib((uint)(CRuntime.rand() / 0x8000 + 0x3EFD));
         desc.text1.append_string((uint)know.text);
         desc.text1.append_int(know.cost);
-        desc.text1.end_mad_lib();
     }
 
     internal static void AddBribeScripts(Character character, CharacterBehaviorDescription desc, uint posture)
@@ -281,7 +278,6 @@ internal static partial class CharacterScripts_cpp
         {
             desc.text2.append_string(rumor.texts[text]);
         }
-        desc.text2.end_mad_lib();
     }
 
     internal static void AddOfferScripts(Character character, CharacterBehaviorDescription desc, uint posture, MPlayer? player, bool met, int offer)

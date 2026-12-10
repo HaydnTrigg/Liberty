@@ -119,7 +119,7 @@ public partial class Cnd_DistShip
     {
         ReadSide(ini, ref inside);
         @object = ini.get_value_string(1);
-        other = ini.get_value_string(2);
+        other_object = ini.get_value_string(2);
 
         distance = ini.get_value_float(3);
         if (distance > 0.0f)
@@ -141,9 +141,9 @@ public partial class Cnd_DistShip
         {
             object_id = mission.find_object_id(@object);
         }
-        if (other.Length != 0)
+        if (other_object.Length != 0)
         {
-            other_id = mission.find_object_id(other);
+            other_object_id = mission.find_object_id(other_object);
         }
         time_left = duration;
         last = 0.0f;
@@ -166,11 +166,11 @@ public partial class Cnd_DistShip
             return false;
         }
 
-        other_id = mission.find_object_id(other);
+        other_object_id = mission.find_object_id(other_object);
 
         Vector other_location = default;
 
-        if (IsNullID(other_id) || Pub.SpaceObj.GetLocation(other_id, ref other_location, ref orientation) != 0)
+        if (IsNullID(other_object_id) || Pub.SpaceObj.GetLocation(other_object_id, ref other_location, ref orientation) != 0)
         {
             return false;
         }
@@ -179,7 +179,7 @@ public partial class Cnd_DistShip
         uint other_system = 0;
 
         Pub.SpaceObj.GetSystem(object_id, ref system);
-        Pub.SpaceObj.GetSystem(other_id, ref other_system);
+        Pub.SpaceObj.GetSystem(other_object_id, ref other_system);
         if (system != other_system)
         {
             return false;
@@ -404,7 +404,7 @@ public partial class Cnd_TetherBroke
     public override void read(INI_Reader ini)
     {
         ship = ini.get_value_string(0);
-        other = ini.get_value_string(1);
+        other_ship = ini.get_value_string(1);
 
         distance = ini.get_value_float(2);
         if (distance > 0.0f)
@@ -430,7 +430,7 @@ public partial class Cnd_TetherBroke
         last_distance = 0.0f;
         last_time = 0.0f;
         ship_id = mission.find_ship_id(ship);
-        other_id = mission.find_ship_id(other);
+        other_ship_id = mission.find_ship_id(other_ship);
     }
 
     public override bool test(int @event, object? data)
@@ -443,16 +443,16 @@ public partial class Cnd_TetherBroke
         }
 
         ship_id = mission.find_ship_id(ship);
-        other_id = mission.find_ship_id(other);
+        other_ship_id = mission.find_ship_id(other_ship);
 
-        if (!IsNullID(ship_id) && !IsNullID(other_id))
+        if (!IsNullID(ship_id) && !IsNullID(other_ship_id))
         {
-            float dist = GetDistanceSquared(ship_id, other_id);
+            float dist = GetDistanceSquared(ship_id, other_ship_id);
             ShipTetherMessage? tether = (ShipTetherMessage?)data;
 
-            if (tether != null && ship_id == tether.ship && other_id == tether.@object)
+            if (tether != null && ship_id == tether.ship && other_ship_id == tether.@object)
             {
-                tethered = !tether.broken;
+                tethered = true;
             }
 
             if (tethered && distance <= dist)

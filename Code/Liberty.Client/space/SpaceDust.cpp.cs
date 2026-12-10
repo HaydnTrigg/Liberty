@@ -178,6 +178,4 @@ internal static partial class SpaceDust_cpp
             detail = v;
         }
     }
-
-    internal static PerfOptions.Registrar spaceDustOption;
 }

@@ -22,9 +22,6 @@ public partial class ToolTip
         wasShown = false;
         dismissed = false;
         requested = false;
-        showDelay = 0.25f;
-        unknownEC = 4.0f;
-        lineHeight = -42.0f;
         text.set_font(Font.FindFont("ToolTip"));
         text.set_wrap(true);
     }
@@ -46,9 +43,6 @@ public partial class ToolTip
         info.hasPos = tip.hasPos;
 
         backColor = TIP_BACK_COLOR;
-        background = true;
-        unknownE0 = true;
-        unknownD4 = TIP_FRAME_COLOR;
         color = TIP_TEXT_COLOR;
         size = TIP_TEXT_SIZE;
 
@@ -120,7 +114,7 @@ public partial class ToolTip
             pos.X = topLeft.X + 0.004f;
         }
 
-        float h = lineHeight * size;
+        float h = LINE_HEIGHT * size;
         if (pos.Y + h < bottomRight.Y)
         {
             pos.Y -= h * 1.5f;
@@ -157,7 +151,7 @@ public partial class ToolTip
         }
         else
         {
-            delay = showDelay;
+            delay = SHOW_DELAY;
         }
 
         wasShown = visible;
@@ -211,7 +205,7 @@ public partial class ToolTip
             show();
             return;
         }
-        if (delay > 0.0f || hoverTime >= showDelay)
+        if (delay > 0.0f || hoverTime >= SHOW_DELAY)
         {
             set(tip);
             show();
@@ -232,19 +226,12 @@ public partial class ToolTip
         glDisable(GL_CULL_FACE);
 
         text.set_size(TIP_TEXT_WIDTH, transform.Translation.Z);
-        left = 0.0f;
-        top = 0.0f;
-        right = width;
-        bottom = -height;
         TextSize textSize = text.get_size();
         width = (float)textSize.width;
         height = (float)textSize.height;
 
         ScreenPoint p = Font.ToScreen(transform.Translation);
-        if (background)
-        {
-            ToolTip_DrawBox(global::System.MathF.Floor(p.x), global::System.MathF.Floor(p.y), width + 3.0f, height + 2.0f, backColor);
-        }
+        ToolTip_DrawBox(global::System.MathF.Floor(p.x), global::System.MathF.Floor(p.y), width + 3.0f, height + 2.0f, backColor);
 
         Font.SetColor(color);
         TextBox box = new();
@@ -265,7 +252,6 @@ public static partial class Globals
 {
     public static void ToolTip_DrawBox(float x, float y, float width, float height, in RGBA color)
     {
-        glMatrixMode(GL_PROJECTION);
         glPushProjection();
         glOrthoScreen();
 
@@ -286,7 +272,6 @@ public static partial class Globals
         glVertex3f(x, y + height, 0.0f);
         glEnd();
 
-        glMatrixMode(GL_PROJECTION);
         glPopProjection();
     }
 
@@ -341,12 +326,12 @@ public static partial class Globals
 
 internal static partial class NN_ToolTip_cpp
 {
+    internal const float SHOW_DELAY = 0.25f;
+    internal const float LINE_HEIGHT = -42.0f;
     internal static readonly RGBA TIP_BACK_COLOR = new(0x43, 0x61, 0x70, 0xFF);
-    internal static readonly RGBA TIP_FRAME_COLOR = new(0x87, 0xC3, 0xE0, 0x19);
     internal static readonly RGBA TIP_TEXT_COLOR = new(0xB9, 0xF7, 0xFF, 0xFF);
     internal const float TIP_TEXT_SIZE = 0.0011f;
     internal const float TIP_TEXT_WIDTH = 0.35f;
-    internal static WINFACTORY<ToolTip> factory;
     internal static global::Liberty.Platform.Interop.Point lastMousePosition = new global::Liberty.Platform.Interop.Point { X = 0, Y = 0 };
 
     internal static Vector CornerToWorld(EngineCamera camera, int x, int y)

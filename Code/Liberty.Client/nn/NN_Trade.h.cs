@@ -33,17 +33,9 @@ public partial class NN_Trade : WinControl, Event.Handler
     public StaticControl? titleFrame;
     public StaticControl? titleArrow;
     public TextControl? titleText;
-    public TextControl? playerCargoText;
     public StaticControl? playerCargoFull;
-    public StaticControl? playerCargoEmpty;
     public double playerCargo;
-    public int playerNanobots;
-    public int playerNanobotLimit;
-    public int playerBatteries;
-    public int playerBatteryLimit;
-    public TextControl? otherCargoText;
     public StaticControl? otherCargoFull;
-    public StaticControl? otherCargoEmpty;
     public double otherCargo;
     public double otherHoldSize;
     public int otherNanobots;
@@ -59,7 +51,6 @@ public partial class NN_Trade : WinControl, Event.Handler
     public CTradeEquipListLine? pickedLine;
     public EquipDesc? pickedItem;
     public int otherShipID;
-    public uint otherOwner;
     public bool targetWasOpen;
     public bool statusWasOpen;
     public CShip? ownShip;
@@ -69,7 +60,6 @@ public partial class NN_Trade : WinControl, Event.Handler
 public static partial class Globals
 {
     public static NN_Trade? tradeWindow;
-    public static int tradeRequests = 0;
 }
 
 public static partial class NN_Trade_h

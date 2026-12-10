@@ -11,15 +11,12 @@ public partial class FirstPersonCamera
         cameraPosition = new Vector(0.0f, 0.0f, 0.0f);
         cameraOrientation = Matrix3.Identity;
         eyePosition = new Vector(0.0f, 0.0f, 0.0f);
-        unknown16C = Matrix3.Identity;
-        unknownFC = false;
-        unknownFD = false;
         setCameraMode = true;
     }
 
     public void load(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         string mesh = "";
         string materials = "";
         if (!ini.open(file, false))
@@ -166,11 +163,11 @@ public partial class FirstPersonCamera
             if (PerfOptions.FindCallback("cockpit")!.applied < 0.999)
             {
                 eyePosition = position;
-                frame = frame * cameraOrientation * unknown16C;
+                frame = frame * cameraOrientation;
             }
             else
             {
-                frame = frame * cameraOrientation * unknown16C * roll;
+                frame = frame * cameraOrientation * roll;
             }
             shake(ref frame);
             set_transform(new Transform(frame, eyePosition));
@@ -193,19 +190,19 @@ public partial class FirstPersonCamera
         cockpit.release();
     }
 
-    public override int filter_key_command(ShipKeyCommand? command)
+    public override void filter_key_command()
     {
-        return base.filter_key_command(command);
+        base.filter_key_command();
     }
 
-    public override void render(uint flags, uint unknown)
+    public override void render(uint flags)
     {
         if (target.get() == null)
         {
             return;
         }
 
-        render_Own(flags, unknown);
+        render_Own(flags);
         float shown = PerfOptions.FindCallback("cockpit")!.applied;
         if (shown > 0.999 || GetConfigOption((int)CONFIG_HUD) != 0)
         {
@@ -248,7 +245,7 @@ public partial class FirstPersonCamera
             ClientDALib.Pipeline!.SetDepthRange(0.0f, 0.75f);
             set_clip(znear, zfar);
         }
-        base.render(flags, unknown);
+        base.render(flags);
         draw_stars_second();
     }
 }
@@ -261,8 +258,6 @@ public partial class ThirdPersonCamera
         cockpitOrientation = Matrix3.Identity;
         offset = new Vector(0.0f, 7.0f, 60.0f);
         extraOffset = new Vector(0.0f, 0.0f, 0.0f);
-        unknownFC = false;
-        unknownFD = false;
         lastSpeed = 0.0f;
         laggedSpeed = 0.0f;
         lag = 0.0f;
@@ -275,7 +270,6 @@ public partial class ThirdPersonCamera
         verticalTurnDownAngle = 0.2f;
         turnLookAheadSlerpAmount = 0.5f;
         up = new Vector(0.0f, 1.0f, 0.0f);
-        unknown210 = 0.0f;
         levelRate = 2.0f;
         viewDirection = new Vector(0.0f, 0.0f, -1.0f);
         angularSpeed = 0.0f;
@@ -284,14 +278,9 @@ public partial class ThirdPersonCamera
         angularAcceleration = MathConstants.Pi / 64;
     }
 
-    public override string? get_name()
-    {
-        return "ThirdPerson";
-    }
-
     public void load(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: third person cockpit file not found '%s'\n", "Lancer/space/Cockpit.cpp",
@@ -339,7 +328,6 @@ public partial class ThirdPersonCamera
             }
 
             targetOrientation = ship.get_orientation();
-            unknown17C = ship.get_orientation();
             up = targetOrientation.GetJ();
             set_transform(ship.get_transform());
             FindCockpit(ship, ref cockpitPosition, ref cockpitOrientation);
@@ -576,26 +564,22 @@ public partial class ThirdPersonCamera
         base.deactivate();
     }
 
-    public override int filter_key_command(ShipKeyCommand? command)
+    public override void filter_key_command()
     {
-        return base.filter_key_command(command);
+        base.filter_key_command();
     }
 
-    public override void render(uint flags, uint unknown)
+    public override void render(uint flags)
     {
         if (target.get() != null)
         {
-            render_Own(flags, unknown);
+            render_Own(flags);
             if (GetConfigOption((int)CONFIG_HUD) != 0)
             {
                 glClear(GL_DEPTH_BUFFER_BIT);
             }
-            base.render(flags, unknown);
+            base.render(flags);
         }
-    }
-
-    public void release_cockpit()
-    {
     }
 }
 
@@ -617,14 +601,9 @@ public partial class TurretCamera
         buttonHeld = 0.0f;
     }
 
-    public override string? get_name()
-    {
-        return "Turret";
-    }
-
     public void load(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: turret camera file not found '%s'\n", "Lancer/space/Cockpit.cpp", 811,
@@ -683,7 +662,7 @@ public partial class TurretCamera
         pitch = 0.0f;
         base.set_target(@object);
         Transform view = Transform.Identity;
-        compute_view(ref view, 0.0f, true);
+        compute_view(ref view, 0.0f);
         set_transform(view);
     }
 
@@ -696,17 +675,17 @@ public partial class TurretCamera
     public override void update(float dt)
     {
         Transform view = Transform.Identity;
-        compute_view(ref view, dt, false);
+        compute_view(ref view, dt);
         set_transform(view);
         base.update(dt);
     }
 
-    public bool compute_view(ref Transform view, float dt, bool reset)
+    public void compute_view(ref Transform view, float dt)
     {
         IObjRW? ship = target.get();
         if (TargetShip(ship) == null)
         {
-            return true;
+            return;
         }
 
         ref readonly Matrix3 frame = ref ship!.get_orientation();
@@ -780,7 +759,6 @@ public partial class TurretCamera
         Vector place = orientation * offset;
         place += ship.get_position();
         view = new Transform(orientation, place);
-        return false;
     }
 
     public override bool handle(int @event)
@@ -826,26 +804,22 @@ public partial class TurretCamera
         return true;
     }
 
-    public override int filter_key_command(ShipKeyCommand? command)
+    public override void filter_key_command()
     {
-        return base.filter_key_command(command);
+        base.filter_key_command();
     }
 
-    public override void render(uint flags, uint unknown)
+    public override void render(uint flags)
     {
         if (target.get() != null)
         {
-            render_Own(flags, unknown);
+            render_Own(flags);
             if (GetConfigOption((int)CONFIG_HUD) != 0)
             {
                 glClear(GL_DEPTH_BUFFER_BIT);
             }
-            base.render(flags, unknown);
+            base.render(flags);
         }
-    }
-
-    public void release_cockpit()
-    {
     }
 }
 
@@ -856,14 +830,9 @@ public partial class RearViewCamera
         offset = new Vector(0.0f, 5.0f, 20.0f);
     }
 
-    public override string? get_name()
-    {
-        return "RearView";
-    }
-
     public void load(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: rearview camera file not found '%s'\n", "Lancer/space/Cockpit.cpp", 1059,
@@ -903,9 +872,9 @@ public partial class RearViewCamera
         base.deactivate();
     }
 
-    public override int filter_key_command(ShipKeyCommand? command)
+    public override void filter_key_command()
     {
-        return base.filter_key_command(command);
+        base.filter_key_command();
     }
 
     public override void update(float dt)
@@ -922,21 +891,17 @@ public partial class RearViewCamera
         base.update(dt);
     }
 
-    public override void render(uint flags, uint unknown)
+    public override void render(uint flags)
     {
         if (target.get() != null)
         {
-            render_Own(flags, unknown);
+            render_Own(flags);
             if (GetConfigOption((int)CONFIG_HUD) != 0)
             {
                 glClear(GL_DEPTH_BUFFER_BIT);
             }
-            base.render(flags, unknown);
+            base.render(flags);
         }
-    }
-
-    public void release_cockpit()
-    {
     }
 }
 

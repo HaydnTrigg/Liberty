@@ -4,12 +4,10 @@ using static Liberty.Client.RayPick_cpp;
 
 public partial class RayPick
 {
-    public RayPick(bool flag)
+    public RayPick()
     {
         hits = 0;
         nearest = 0.0f;
-        instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        unknown4C = flag;
     }
 
     public void set_ray(in Vector from, in Vector to)
@@ -17,9 +15,7 @@ public partial class RayPick
         origin = from;
         direction = to - origin;
         direction.Normalize();
-        length = -1.0f;
         hits = 0;
-        instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
         nearest = 0.0f;
     }
 
@@ -77,8 +73,6 @@ public partial class RayPick
             if (gap.Magnitude() <= max_distance && (hits == 0 || key < nearest))
             {
                 nearest = key;
-                ray_point = on_ray;
-                sphere_point = on_sphere;
                 hits++;
                 hit = true;
             }

@@ -1,10 +1,8 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.IO;
 using System.Text;
 using Liberty.Files.FileSystems;
-using Microsoft.Win32.SafeHandles;
 
 namespace Liberty.Files.Utf;
 
@@ -28,29 +26,6 @@ public sealed class UtfArchive
     }
 
     public UtfEntry Root => new(this, 0);
-
-    public static UtfArchive? Open(string path)
-    {
-        SafeFileHandle file;
-        try
-        {
-            file = File.OpenHandle(path);
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
-        UtfArchive? archive = Read(new DiskSource(file));
-        if (archive == null)
-        {
-            file.Dispose();
-        }
-        return archive;
-    }
 
     internal static UtfArchive? Read(IFileSource source)
     {
@@ -80,8 +55,6 @@ public sealed class UtfArchive
         }
         return new UtfArchive(source, directory, names, dataStart);
     }
-
-    public UtfEntry? Find(string path) => Find(path, Root);
 
     public UtfEntry? Find(string path, UtfEntry from)
     {
@@ -145,31 +118,14 @@ public sealed class UtfArchive
 
     internal long DataOffset(UtfEntry entry) => (long)entry.DataOffset + dataStart;
 
-    internal IFileSource Source => source;
-
-    internal uint ReadUInt32(int entry, int field) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(entry + field));
+    internal uint ReadUInt32(int entry, int fieldOffset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(entry + fieldOffset));
 
     internal ReadOnlySpan<byte> Name(int nameOffset)
     {
         ReadOnlySpan<byte> name = names.AsSpan(Math.Min(nameOffset, names.Length));
         int end = name.IndexOf((byte)0);
         return end < 0 ? name : name[..end];
-    }
-
-    private sealed class DiskSource(SafeFileHandle file) : IFileSource
-    {
-        public int ReadAt(long offset, Span<byte> buffer)
-        {
-            try
-            {
-                return RandomAccess.Read(file, buffer, offset);
-            }
-            catch (IOException)
-            {
-                return -1;
-            }
-        }
     }
 }
 
@@ -194,12 +150,6 @@ public readonly struct UtfEntry : IEquatable<UtfEntry>
     public bool IsDirectory => (Attributes & FileAttribute.Directory) != 0;
 
     public uint Size => Archive.ReadUInt32(Offset, 28);
-
-    public uint CreationTime => Archive.ReadUInt32(Offset, 32);
-
-    public uint LastAccessTime => Archive.ReadUInt32(Offset, 36);
-
-    public uint LastWriteTime => Archive.ReadUInt32(Offset, 40);
 
     internal int NameOffset => (int)Archive.ReadUInt32(Offset, 4);
 

@@ -86,17 +86,17 @@ internal sealed class CatmullRomSpline
         Normalize();
     }
 
-    public bool SetPointOrientation(uint index, in Quaternion orientation)
+    public void SetPointOrientation(uint index, in Quaternion orientation)
     {
         if (!hasOrientations)
         {
-            return false;
+            return;
         }
 
         uint i = index + 1;
         if (i >= pointCount)
         {
-            return false;
+            return;
         }
 
         if (closed)
@@ -116,7 +116,6 @@ internal sealed class CatmullRomSpline
             orientations[0] = orientations[1];
             orientations[last + 1] = orientations[last];
         }
-        return true;
     }
 
     public void EnableOrientations()

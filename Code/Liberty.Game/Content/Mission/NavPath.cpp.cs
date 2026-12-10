@@ -4,11 +4,11 @@ using static Liberty.Game.Content.NavPath_cpp;
 
 public partial class MissionNavPath
 {
-    public int handle_message(int message, object? data)
+    public void handle_message(int message, object? data)
     {
         if (!active)
         {
-            return path_state;
+            return;
         }
 
         void start_timer()
@@ -138,8 +138,6 @@ public partial class MissionNavPath
             break;
         }
         }
-
-        return path_state;
     }
 
     public void save(CFile? file)
@@ -213,8 +211,7 @@ public partial class MissionNavPath
         }
 
         clear_path();
-        PlanWaypoints(system, owner.owner_player.get_position(), position, legs, NAV_PATH_MAX_LEGS,
-            target_radius + NAV_PATH_TARGET_MARGIN, false);
+        PlanWaypoints(system, owner.owner_player.get_position(), position, legs, target_radius + NAV_PATH_TARGET_MARGIN);
 
         int ids = path_ids;
         if (legs.size() <= 1 && system.get_id() == target_system)
@@ -268,7 +265,7 @@ public partial class MissionNavPath
             {
                 state = shown == 0 ? NAV_STATE_CURRENT : NAV_STATE_NEXT;
             }
-            it.Value.objective.unknown00 = (uint)state;
+            it.Value.objective.state = (uint)state;
 
             list[shown].CopyFrom(it.Value.objective);
             shown++;
@@ -299,6 +296,5 @@ public partial class MissionNavPath
 internal static partial class NavPath_cpp
 {
     internal const float NAV_PATH_INTERVAL = 1.0f;
-    internal const int NAV_PATH_MAX_LEGS = 25;
     internal const float NAV_PATH_TARGET_MARGIN = 200.0f;
 }

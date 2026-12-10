@@ -42,7 +42,6 @@ public partial class IVP_OV_Tree_Manager
 	internal IVP_OV_Node search_node = new IVP_OV_Node();
 	internal IVP_U_Vector<IVP_OV_Element> collision_partners;
 	internal IVP_ov_tree_hash hash_table;
-	internal IVP_Environment environment;
 	internal IVP_OV_Node root;
 
 	internal IVP_DOUBLE power2(int x)

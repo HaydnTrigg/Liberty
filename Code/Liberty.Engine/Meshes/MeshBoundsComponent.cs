@@ -15,28 +15,27 @@ public sealed class MeshBoundsComponent(IEngineServices engine)
 
     private readonly HashSet<nint> triMeshInstances = [];
 
-    public bool CreateArchetype(nint archetype, UtfEntry directory)
+    public void CreateArchetype(nint archetype, UtfEntry directory)
     {
         if (archetypes.ContainsKey(archetype))
         {
-            return false;
+            return;
         }
         object[]? levels = CreateMultiLevel(directory) ?? (Create(directory) is object level ? [level] : null);
         if (levels == null)
         {
-            return false;
+            return;
         }
         archetypes.Add(archetype, levels);
-        return true;
     }
 
     public void DestroyArchetype(nint archetype) => archetypes.Remove(archetype);
 
-    public bool CreateInstance(nint instance, nint archetype)
+    public void CreateInstance(nint instance, nint archetype)
     {
         if (!archetypes.TryGetValue(archetype, out object[]? levels))
         {
-            return false;
+            return;
         }
         foreach (object level in levels)
         {
@@ -56,7 +55,6 @@ public sealed class MeshBoundsComponent(IEngineServices engine)
             }
             engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, center);
         }
-        return true;
     }
 
     public void DestroyInstance(nint instance)

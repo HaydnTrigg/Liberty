@@ -8,7 +8,6 @@ public partial class SceneInfo
     {
         autoplay = false;
         text = 0;
-        nooffer_text = 0;
         mission_text = 0;
         relocate_location = 0;
         start_room = 0;
@@ -29,7 +28,7 @@ public partial class SceneInfo
 
     public bool load(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         bool opened = OpenDataIni(file, ini);
         if (!opened)
         {
@@ -91,10 +90,6 @@ public partial class SceneInfo
                         {
                             mission_text = (uint)ini.get_value_int(0);
                             text = (uint)ini.get_value_int(0);
-                        }
-                        else if (ini.is_value("nooffer_text_id"))
-                        {
-                            nooffer_text = (uint)ini.get_value_int(0);
                         }
                         else if (ini.is_value("relocate_player"))
                         {

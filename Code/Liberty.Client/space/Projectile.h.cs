@@ -3,7 +3,7 @@ namespace Liberty.Client;
 
 public abstract partial class Projectile : Simple
 {
-    public override void hit_by_object(CollisionInfo info, ushort subObj, GameObject? other, ushort otherSubObj)
+    public override void hit_by_object(CollisionInfo info, ushort subObj, GameObject? other)
     {
     }
 

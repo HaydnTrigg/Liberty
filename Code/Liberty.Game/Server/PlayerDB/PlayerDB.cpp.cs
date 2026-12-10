@@ -13,18 +13,6 @@ public partial class PlayerDB
         multipleCharacters = false;
     }
 
-    protected virtual void Destruct()
-    {
-        free();
-        foreach (var account in accounts)
-        {
-            account.second.Delete();
-        }
-        serverAccount.Delete();
-    }
-
-    public void Delete() => Destruct();
-
     public void free()
     {
         if (data != null)
@@ -137,92 +125,9 @@ public partial class PlayerDB
         }
     }
 
-    public bool MakeLocalUserPath(ref string path, string? file_name)
+    public void MakeLocalUserPath(ref string path, string? file_name)
     {
         path = CFormat.Sprintf("%s\\%s", GetAccountsPath(), file_name);
-        return true;
-    }
-
-    public bool GetCharactersForAccount(ref string arg0, StdList<string> arg1)
-    {
-        return true;
-    }
-
-    public bool SetAccountPassword(ref string name, ref string password)
-    {
-        string dir = "";
-        GetAccountPath(ref dir, name);
-        if (CRuntime._access(dir, 6) != 0)
-        {
-            return false;
-        }
-
-        string file = "";
-        MakePath(ref file, dir, "password", null);
-        CFile? @out = CFile.fopen(file, "wb");
-        if (@out != null)
-        {
-            string scrambled = "";
-            int count = Scramble(ref scrambled, password, password);
-            CFile.fwrite(WideBytes(scrambled, count), sizeof(char), count, @out);
-            CFile.fclose(@out);
-        }
-        return true;
-    }
-
-    public bool GetAccountAdminRights(ref string name)
-    {
-        CAccount? account = FindAccountFromName(ref name);
-        return account != null && account.admin;
-    }
-
-    public bool SetAccountAdminRights(ref string name, bool admin)
-    {
-        CAccount? account = FindAccountFromName(ref name);
-        if (account == null)
-        {
-            return false;
-        }
-        SetAccountFlag(name, "admin", admin);
-        account.admin = admin;
-        return true;
-    }
-
-    public bool GetAccountBanned(ref string name)
-    {
-        CAccount? account = FindAccountFromName(ref name);
-        return account != null && !account.enabled;
-    }
-
-    public bool BanAccount(ref string name, bool ban)
-    {
-        CAccount? account = FindAccountFromName(ref name);
-        if (account == null)
-        {
-            return false;
-        }
-        SetAccountFlag(name, "banned", ban);
-        account.enabled = !ban;
-        return true;
-    }
-
-    public void LockAccountAccess(ref string name)
-    {
-        CAccount? account = FindAccountFromName(ref name);
-        if (account != null)
-        {
-            account.ForceLogout();
-            account.locked = true;
-        }
-    }
-
-    public void UnlockAccountAccess(ref string name)
-    {
-        CAccount? account = FindAccountFromName(ref name);
-        if (account != null)
-        {
-            account.locked = false;
-        }
     }
 
     public bool CreateAccount(ref string name)
@@ -306,28 +211,10 @@ public partial class PlayerDB
         return it != accounts.end() ? it.Value.second : null;
     }
 
-    public CAccount? FindAccountFromClientID(uint client)
-    {
-        if (client == 0)
-        {
-            return null;
-        }
-        return Players[client].account;
-    }
-
     public CAccount? FindAccountFromCharacterID(ref string file_name)
     {
         var it = characters.find(file_name);
         return it != characters.end() ? it.Value.second : null;
-    }
-
-    public CAccount? FindAccountFromCharacterName(ref string character)
-    {
-        string file;
-        file = "";
-        GetCharacterFile(ref file, character);
-        string id = file;
-        return FindAccountFromCharacterID(ref id);
     }
 
     public void DeleteCharacterFromID(ref string file_name)
@@ -338,16 +225,6 @@ public partial class PlayerDB
             account.DeleteCharacterFromID(ref file_name);
         }
         characters.erase(file_name);
-    }
-
-    public bool DeleteCharacterFromName(ref string character)
-    {
-        string file;
-        file = "";
-        GetCharacterFile(ref file, character);
-        string id = file;
-        DeleteCharacterFromID(ref id);
-        return true;
     }
 
     public byte login(SLoginInfo info, uint client)
@@ -383,7 +260,7 @@ public partial class PlayerDB
 
         if (CRuntime._access(dir, 6) != 0)
         {
-            if (!info.unknownC0 || create_account(info) != 0)
+            if (!info.newAccount || create_account(info) != 0)
             {
                 return LOGIN_REJECTED;
             }
@@ -499,7 +376,6 @@ public partial class PlayerDB
 
         uint id = client;
         SendControllerMessage((int)CONTROLLER_MSG_LOGOUT, id);
-        serverStats.logouts++;
 
         if (player.group != null)
         {
@@ -549,19 +425,6 @@ public partial class PlayerDB
         return null;
     }
 
-    public uint CountPlayersInSystem(int system)
-    {
-        uint count = 0;
-        for (uint i = 0; i < maxPlayers; i++)
-        {
-            if (data[i].system == (uint)system)
-            {
-                count++;
-            }
-        }
-        return count;
-    }
-
     public void SetMOTD(ref string text)
     {
         motd = text;
@@ -569,7 +432,7 @@ public partial class PlayerDB
         {
             if (is_valid(client))
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE(client, text);
+                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(client, text);
             }
         }
     }
@@ -593,7 +456,7 @@ public partial class PlayerDB
         {
             if (is_valid(i))
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_4(i, client, group);
+                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(i, client, group);
             }
         }
     }
@@ -604,7 +467,7 @@ public partial class PlayerDB
         {
             if (is_valid(i))
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_5(i, client, system);
+                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(i, client, system);
             }
         }
     }
@@ -620,27 +483,6 @@ internal static partial class PlayerDB_cpp
     {
         uint high = (uint)CRuntime.rand() << 16;
         return high | ((uint)CRuntime.rand() & 0xFFFF);
-    }
-
-    internal static void SetAccountFlag(string account, string? flag, bool set)
-    {
-        string dir = "";
-        string file = "";
-        GetAccountPath(ref dir, account);
-        MakePath(ref file, dir, flag, null);
-
-        if (set)
-        {
-            CFile? @out = CFile.fopen(file, "wb");
-            if (@out != null)
-            {
-                CFile.fclose(@out);
-            }
-        }
-        else
-        {
-            CRuntime._unlink(file);
-        }
     }
 
     internal static string AsWide(ushort[] text)

@@ -22,7 +22,6 @@ public partial class CArchGroup
     public Archetype.CollisionGroup? group;
     public int rootIndex;
     public float hitPoints;
-    public int unknown10;
     public int state;
     public DamageEntry.SubObjFate fate;
     public CObject? destroyedObj;

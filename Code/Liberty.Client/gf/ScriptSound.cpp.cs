@@ -183,7 +183,7 @@ public partial class Thorn_Sound
 
     public override bool StartSound(global::Liberty.Engine.Thorn.ThornSoundEvent sound, uint time)
     {
-        StopSound(sound);
+        StopSound();
         if (script.finished)
         {
             return true;
@@ -210,7 +210,7 @@ public partial class Thorn_Sound
         return true;
     }
 
-    public override void StopSound(global::Liberty.Engine.Thorn.ThornSoundEvent sound)
+    public override void StopSound()
     {
         if (!is_background())
         {
@@ -339,7 +339,7 @@ public partial class Thorn_PlayerEngineSound
         return true;
     }
 
-    public override void StopSound(global::Liberty.Engine.Thorn.ThornSoundEvent sound)
+    public override void StopSound()
     {
         ShipObject? ship = ShipObject_GetPlayer();
         if (ship != null)

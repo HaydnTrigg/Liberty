@@ -10,13 +10,6 @@ public abstract partial class WinFactory
         Win3D_AddFactory(this);
     }
 
-    protected virtual void Destruct()
-    {
-        Win3D_RemoveFactory(this);
-    }
-
-    public void Delete() => Destruct();
-
     public abstract Win3D? create(Win3D? parent, MsgArg param);
 
     public WinFactory? next;

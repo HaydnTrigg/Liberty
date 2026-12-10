@@ -23,14 +23,9 @@ public static partial class PerfOptions
         {
             this.name = name;
             ids_name = 0;
-            ids_info = 0;
             value = 0.0f;
             applied = -1.0f;
             this.callback = callback;
-        }
-
-        public virtual void set(float v)
-        {
         }
 
         public virtual void apply(float v)
@@ -50,7 +45,6 @@ public static partial class PerfOptions
         public void set_value(float v)
         {
             value = v;
-            set(v);
         }
 
         public void update()
@@ -64,7 +58,6 @@ public static partial class PerfOptions
 
         public string? name;
         public int ids_name;
-        public int ids_info;
         public float value;
         public float applied;
         public PerfOptions.Callback? callback;
@@ -72,9 +65,9 @@ public static partial class PerfOptions
 
     public partial struct Registrar
     {
-        public Registrar(PerfOptions.CallbackClass? callback, int ids_name = 0, int ids_info = 0)
+        public Registrar(PerfOptions.CallbackClass? callback, int ids_name = 0)
         {
-            AddCallback(callback, ids_name, ids_info);
+            AddCallback(callback, ids_name);
         }
     }
     public const int IDS_RUN_IN_BACKGROUND = 1695;

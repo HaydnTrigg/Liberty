@@ -9,7 +9,6 @@ public partial class GoodInfo : CommReferrable
 {
     public const int COMMODITY = 0;
     public const int EQUIPMENT = 1;
-    public const int SHIP_HULL = 2;
     public const int SHIP = 3;
 
     public uint goodID;
@@ -21,7 +20,6 @@ public partial class GoodInfo : CommReferrable
     public float badBuyPrice;
     public float goodSellPrice;
     public float badSellPrice;
-    public int jumpDist;
     public bool multiCount;
     public UniqueCacheString shopArchetype = new();
     public UniqueCacheString itemIcon = new();

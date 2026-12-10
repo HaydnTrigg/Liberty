@@ -19,7 +19,7 @@ public partial class DestroyMissionInfo : RandomMissionInfo
 
 public partial class DestroyMissionCreator : IMissionCreator
 {
-    public override void destroy_parms(Pub.Controller.CreateParms? parms)
+    public override void destroy_parms()
     {
     }
 

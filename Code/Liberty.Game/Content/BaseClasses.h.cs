@@ -55,5 +55,4 @@ public partial class BaseSupport : IDLL
     public static string NAME = "BaseSupport";
 
     public static StdMap<uint, BaseVisit> players = new(() => new BaseVisit());
-    public uint id;
 }

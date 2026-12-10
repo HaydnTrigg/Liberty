@@ -17,7 +17,6 @@ public static partial class ivp_real_object
 
 public enum IVP_Movement_Type
 {
-	IVP_MT_UNDEFINED = 0,
 	IVP_MT_MOVING = 0x01,
 	IVP_MT_SLOW = 0x02,
 	IVP_MT_CALM = 0x03,
@@ -54,7 +53,7 @@ public unsafe partial class IVP_Real_Object_Fast_Static : IVP_Object
 	internal IVP_U_Quat* q_core_f_object;
 	internal IVP_U_Float_Point shift_core_f_object;
 
-	protected IVP_Real_Object_Fast_Static(IVP_Cluster father, IVP_Template_Object templ) : base(father, templ) { }
+	protected IVP_Real_Object_Fast_Static(IVP_Cluster father) : base(father) { }
 
 	public ref readonly IVP_U_Float_Point get_shift_core_f_object() { return ref shift_core_f_object; }
 }
@@ -64,9 +63,6 @@ public struct IVP_Real_Object_Fast_Flags
 	public IVP_Movement_Type object_movement_state;
 	public IVP_BOOL collision_detection_enabled;
 	public IVP_BOOL shift_core_f_object_is_zero;
-	public uint object_listener_exists;
-	public uint collision_listener_exists;
-	public uint collision_listener_listens_to_friction;
 }
 
 public partial class IVP_Real_Object_Fast : IVP_Real_Object_Fast_Static
@@ -76,7 +72,7 @@ public partial class IVP_Real_Object_Fast : IVP_Real_Object_Fast_Static
 
 	public IVP_Real_Object_Fast_Flags flags;
 
-	public IVP_Real_Object_Fast(IVP_Cluster father, IVP_Template_Object templ) : base(father, templ)
+	public IVP_Real_Object_Fast(IVP_Cluster father) : base(father)
 	{
 		hull_manager = new IVP_Hull_Manager();
 	}
@@ -84,8 +80,6 @@ public partial class IVP_Real_Object_Fast : IVP_Real_Object_Fast_Static
 
 public unsafe partial class IVP_Real_Object : IVP_Real_Object_Fast, IVP_Serial
 {
-	internal IVP_Anchor anchors;
-
 	internal IVP_SurfaceManager surface_manager;
 
 	public int ivp_serial;
@@ -100,8 +94,6 @@ public unsafe partial class IVP_Real_Object : IVP_Real_Object_Fast, IVP_Serial
 	public IVP_Core friction_core;
 	public IVP_Core original_core;
 
-	public IVP_Anchor get_first_anchor() { return anchors; }
-
 	public IVP_Synapse_Real get_first_exact_synapse() { return exact_synapses; }
 	public IVP_Synapse_Friction get_first_friction_synapse() { return friction_synapses; }
 	public IVP_Hull_Manager get_hull_manager() { return (IVP_Hull_Manager)this.hull_manager; }
@@ -112,12 +104,9 @@ public unsafe partial class IVP_Real_Object : IVP_Real_Object_Fast, IVP_Serial
 	public void set_movement_state(IVP_Movement_Type mt) { flags.object_movement_state = mt; }
 	public IVP_FLOAT get_extra_radius() { return extra_radius; }
 
-	public IVP_Real_Object to_nonconst() { return this; }
-
 	public object? client_data;
 
 	public IVP_Core get_core() { return physical_core; }
-	public IVP_Core get_original_core() { return original_core; }
 	public IVP_Movement_Type get_movement_state() { return (IVP_Movement_Type)flags.object_movement_state; }
 
 	public IVP_BOOL is_collision_detection_enabled()

@@ -3,15 +3,14 @@ namespace Liberty.Client;
 
 public partial class SphereObject : ObjectHandle
 {
-    public bool load()
+    public void load()
     {
         if (!is_valid())
         {
             if (base.load(file, null))
             {
-                float radius;
                 Vector center;
-                DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+                DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out center);
                 set_position(center);
                 update();
             }
@@ -22,8 +21,6 @@ public partial class SphereObject : ObjectHandle
                     "Lancer/space/StarSphere.h", 48, file.get_string());
             }
         }
-
-        return is_valid();
     }
 
     public CacheString file = new();
@@ -112,13 +109,4 @@ public partial class StarSphere
     public SphereObject complexStars = new();
     public int current;
     public int detail;
-
-    protected virtual void Destruct()
-    {
-        complexStars.Delete();
-        basicStars.Delete();
-        nebulae.Delete();
-    }
-
-    public void Delete() => Destruct();
 }

@@ -91,12 +91,12 @@ public partial class MappedFile : global::System.IDisposable
         {
             return (global::Liberty.Files.FileSystems.GenResult)(-8);
         }
-        size = fs.ptr.GetSize(file, out _);
-        if ((mapping = file) == 0)
+        fs.ptr.GetSize(file, out _);
+        if (file == 0)
         {
             return global::Liberty.Files.FileSystems.GenResult.FileError;
         }
-        if ((view = fs.ptr.MapViewBytes(mapping, 0, 0)) == null)
+        if ((view = fs.ptr.MapViewBytes(file, 0, 0)) == null)
         {
             return global::Liberty.Files.FileSystems.GenResult.Generic;
         }
@@ -107,13 +107,10 @@ public partial class MappedFile : global::System.IDisposable
     {
         if (file != global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
         {
-            if (mapping != 0)
+            if (view != null)
             {
-                if (view != null)
-                {
-                    fs.ptr.UnmapView(view);
-                    view = null;
-                }
+                fs.ptr.UnmapView(view);
+                view = null;
             }
             fs.ptr.CloseHandle(file);
             file = global::Liberty.Files.FileSystems.FileSystem.InvalidHandle;
@@ -122,62 +119,11 @@ public partial class MappedFile : global::System.IDisposable
     }
 
     public nint file = global::Liberty.Files.FileSystems.FileSystem.InvalidHandle;
-    public uint size = 0;
-    public nint mapping;
     public byte[]? view;
     public global::Liberty.Game.Runtime.ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
 }
 
 public delegate bool ServerCompare(ServerInfo? a, ServerInfo? b);
-
-public partial class NetworkAlive
-{
-    public delegate int IsNetworkAliveProc(ref uint flags);
-
-    protected virtual void Destruct()
-    {
-        unload();
-    }
-
-    public void Delete() => Destruct();
-
-    public void load()
-    {
-        if (module != null)
-        {
-            return;
-        }
-
-        uint major = 0;
-        uint minor = 0;
-        if (GetIEVersion(ref major, ref minor) != unchecked((int)0x80004005) && major >= 5)
-        {
-            module = Modules.Find("sensapi.dll");
-            if (module != null)
-            {
-                proc = Modules.GetProcAddress<IsNetworkAliveProc>(module, "IsNetworkAlive");
-                if (proc != null)
-                {
-                    return;
-                }
-            }
-        }
-        proc = null;
-        module = null;
-    }
-
-    public void unload()
-    {
-        if (module != null)
-        {
-            module = null;
-        }
-        proc = null;
-    }
-
-    public object? module;
-    public NetworkAlive.IsNetworkAliveProc? proc;
-}
 
 public partial class TypeSelect : Win3D, Event.Handler
 {
@@ -186,13 +132,6 @@ public partial class TypeSelect : Win3D, Event.Handler
     public override void update()
     {
         base.update();
-
-        uint now = CRuntime.GetTickCount();
-        if (now - lastCheck > interval)
-        {
-            buttons[2].enabled = network_alive();
-            lastCheck = now;
-        }
 
         if (time <= 1.0 && !closing)
         {
@@ -237,17 +176,12 @@ public partial class TypeSelect : Win3D, Event.Handler
     {
         time = 1.0;
         base.setup(parent, param);
-        network.load();
-        buttons[2].enabled = network_alive();
-        interval = 1000;
-        lastCheck = CRuntime.GetTickCount();
         return true;
     }
 
     public override void on_close()
     {
         ((Event.Handler)this).remove_all();
-        network.unload();
         active = false;
         visible = false;
         CloseChildren(this);
@@ -261,7 +195,7 @@ public partial class TypeSelect : Win3D, Event.Handler
 
     private static bool handle_command_asked = false;
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command != TEXTMSGBUTTON_CLICKED)
         {
@@ -269,11 +203,11 @@ public partial class TypeSelect : Win3D, Event.Handler
         }
 
         InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-        switch (arg1.Value)
+        switch (wParam.Value)
         {
             case INTRO_MULTIPLAYER:
             {
-                if (handle_command_asked || NN_GeneralDialogs_PromptYesNo(0x601EB, STYLE_DIALOG, false, 0, 0))
+                if (handle_command_asked || NN_GeneralDialogs_PromptYesNo(0x601EB))
                 {
                     handle_command_asked = true;
                     RenderDisplayList internet = new();
@@ -283,12 +217,12 @@ public partial class TypeSelect : Win3D, Event.Handler
                     ReadInfocard(0x601EC, lan);
                     ReadInfocard(0x601F0, text);
                     int choice = -1;
-                    if (NN_GeneralDialogs_PromptChoice(text, STYLE_DIALOG, internet, lan, ref choice, false))
+                    if (NN_GeneralDialogs_PromptChoice(text, internet, lan, ref choice))
                     {
                         enumerateLan = true;
                         useInternet = choice == 1;
                         loginMgr.ResetServerLists();
-                        return slide_out(arg1.AsInt());
+                        return slide_out(wParam.AsInt());
                     }
                 }
                 return true;
@@ -297,14 +231,10 @@ public partial class TypeSelect : Win3D, Event.Handler
             case INTRO_LOAD_GAME:
             case INTRO_OPTIONS:
             case INTRO_NEW_GAME:
-                return slide_out(arg1.AsInt());
+                return slide_out(wParam.AsInt());
 
             case INTRO_EXIT:
-                NN_Exit_Open(false);
-                return true;
-
-            case INTRO_ACCOUNT_TOOL:
-                selection = arg1.AsInt();
+                NN_Exit_Open();
                 return true;
         }
         return false;
@@ -342,16 +272,6 @@ public partial class TypeSelect : Win3D, Event.Handler
         }
     }
 
-    public bool network_alive()
-    {
-        if (!skipNetworkCheck && network.proc != null)
-        {
-            uint flags = 0;
-            return network.proc(ref flags) != 0;
-        }
-        return true;
-    }
-
     private static readonly uint[] open_labels = new uint[] { 1268, 1269, 1270, 1272, 1273 };
 
     private static readonly int[] open_messages = new int[] { INTRO_NEW_GAME, INTRO_LOAD_GAME, INTRO_MULTIPLAYER, INTRO_OPTIONS,
@@ -371,8 +291,7 @@ public partial class TypeSelect : Win3D, Event.Handler
             if (frame != null)
             {
                 frame.init("Interface\\NeuroNet\\Inventory\\FRONT_button.cmp", new Vector(-0.33f, 0.155f - i * 0.0815f, -1.0f),
-                    null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false, true, 0, 0, false,
-                    new Vector(0.0f, 0.0f, 0.0f));
+                    null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false, 0);
             }
         }
 
@@ -385,14 +304,13 @@ public partial class TypeSelect : Win3D, Event.Handler
         for (int i = 0; i < BUTTON_COUNT; i++)
         {
             buttons[i].halign = TextBox.ALIGN_CENTER;
-            buttons[i].set_unknownE4(true, true);
         }
         time = -2.0;
 
         versionText = (TextControl?)Win3D_CreateWindow("Version", "TextControl", this, 0);
         if (versionText != null)
         {
-            versionText.init("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, 1.0f, 0, 1, 0, false);
+            versionText.init("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, 0, 1, 0, false);
             string format = "";
             LoadResourceString(1271, ref format, 256);
             ushort hiword = (ushort)(clientVersion >> 16);
@@ -408,7 +326,7 @@ public partial class TypeSelect : Win3D, Event.Handler
         {
             return false;
         }
-        NN_Exit_Open(false);
+        NN_Exit_Open();
         return true;
     }
 
@@ -416,9 +334,6 @@ public partial class TypeSelect : Win3D, Event.Handler
     public TextMsgButton[] buttons = Arrays.New<TextMsgButton>(5);
     public Win3D?[] frames = new Win3D?[5];
     public TextControl? versionText;
-    public NetworkAlive network = new();
-    public uint interval;
-    public uint lastCheck;
     public double time;
     public int pending;
     public bool closing;
@@ -426,7 +341,6 @@ public partial class TypeSelect : Win3D, Event.Handler
 
     protected override void Destruct()
     {
-        network.Delete();
         for (int i = BUTTON_COUNT - 1; i >= 0; i--)
         {
             buttons[i].Delete();
@@ -435,8 +349,6 @@ public partial class TypeSelect : Win3D, Event.Handler
         base.Destruct();
     }
 }
-
-public delegate bool CharacterCompare(CCharacterSet.CharacterInfo? a, CCharacterSet.CharacterInfo? b);
 
 public partial class PageCharacterSelect : UIPage.MasterWin
 {
@@ -451,8 +363,8 @@ public partial class PageCharacterSelect : UIPage.MasterWin
     }
 
     public const int COLUMN_NAME = 0;
-    public const int COLUMN_UNKNOWN270 = 1;
-    public const int COLUMN_UNKNOWN234 = 2;
+    public const int COLUMN_RANK = 1;
+    public const int COLUMN_MONEY = 2;
     public const int COLUMN_SHIP = 3;
     public const int COLUMN_SYSTEM = 4;
     public const int COLUMN_COUNT = 5;
@@ -547,8 +459,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         ReadInfocard(0x6007C, notesHeading);
 
         table.Arrow().set_line_color(colorLightBlueAlpha);
-        table.Arrow().set_grab_distance(0.004f);
-        table.Arrow().set_resizable(false, true);
+        table.Arrow().set_resizable(true);
         table.Arrow().set_single_line(true);
         table.Arrow().set_header_rows(1);
         table.Arrow().set_border(false, false, false, true);
@@ -708,11 +619,11 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                     case COLUMN_NAME:
                         order = CompareCharacterNames(a, b);
                         break;
-                    case COLUMN_UNKNOWN270:
-                        order = CompareCharacterValues(a.unknown270, b.unknown270);
+                    case COLUMN_RANK:
+                        order = CompareCharacterValues(a.rank, b.rank);
                         break;
-                    case COLUMN_UNKNOWN234:
-                        order = CompareCharacterValues(a.unknown234, b.unknown234);
+                    case COLUMN_MONEY:
+                        order = CompareCharacterValues(a.money, b.money);
                         break;
                     case COLUMN_SHIP:
                         order = CompareCharacterShips(a, b);
@@ -766,10 +677,10 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         bool active = !info.inUse;
         bool isSelected = active && info.id == selected;
         set_text(row, COLUMN_NAME, info.name, active, isSelected);
-        set_text(row, COLUMN_UNKNOWN234, CFormat.Swprintf("%d", (int)info.unknown234), active, isSelected);
-        set_text(row, COLUMN_UNKNOWN270, CFormat.Swprintf("%u", info.unknown270), active, isSelected);
-        set_cell(row, COLUMN_SHIP, Chat_GetShipName(info.unknown230), active, isSelected);
-        set_cell(row, COLUMN_SYSTEM, Chat_GetSystemName(info.unknown260), active, isSelected);
+        set_text(row, COLUMN_MONEY, CFormat.Swprintf("%d", (int)info.money), active, isSelected);
+        set_text(row, COLUMN_RANK, CFormat.Swprintf("%u", info.rank), active, isSelected);
+        set_cell(row, COLUMN_SHIP, Chat_GetShipName(info.shipArch), active, isSelected);
+        set_cell(row, COLUMN_SYSTEM, Chat_GetSystemName(info.system), active, isSelected);
 
         UIFastTable.Row rowInfo = table.Arrow().get_row(row);
         rowInfo.selectable = active;
@@ -784,12 +695,12 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         return (PageCharacterSelect.CharRowData?)table.Arrow().get_row(row).data.ptr;
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            switch (arg1.Value)
+            switch (wParam.Value)
             {
                 case PAGE_BUTTON_MAIN_MENU:
                     close();
@@ -831,7 +742,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         switch (command)
         {
             case TABLE_SELECTED:
-                if (arg1 != MsgArg.Of(table.ToT()))
+                if (wParam != MsgArg.Of(table.ToT()))
                 {
                     break;
                 }
@@ -839,11 +750,11 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                 return true;
 
             case CONFIRM_ANSWERED:
-                if (arg1 == 0)
+                if (wParam == 0)
                 {
                     handle_command(TEXTMSGBUTTON_CLICKED, PAGE_BUTTON_CANCELLED, 0);
                 }
-                else if (arg1 == 1)
+                else if (wParam == 1)
                 {
                     uint row = 0;
                     if (!table.Arrow().get_selection(ref row))
@@ -863,14 +774,14 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                     }
                     else
                     {
-                        NN_GeneralDialogs_ShowError(1851, false, null);
+                        NN_GeneralDialogs_ShowError(1851, false);
                         loginMgr.LoadNewCharacters();
                         result = loginMgr.RequestCharacters();
                         if (result != ANSWER_RECEIVED)
                         {
                             if (result != ANSWER_CANCELLED)
                             {
-                                NN_GeneralDialogs_ShowError(1852, false, null);
+                                NN_GeneralDialogs_ShowError(1852, false);
                             }
                             next = INTRO_SERVERS;
                         }
@@ -881,10 +792,10 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                 return true;
 
             case TABLE_CLICKED:
-                if (arg1 == MsgArg.Of(table.ToT()))
+                if (wParam == MsgArg.Of(table.ToT()))
                 {
-                    uint column = (uint)(arg2.Value & 0xFFFF);
-                    if ((arg2.Value & 0xFFFF0000) == 0 && column < COLUMN_COUNT)
+                    uint column = (uint)(lParam.Value & 0xFFFF);
+                    if ((lParam.Value & 0xFFFF0000) == 0 && column < COLUMN_COUNT)
                     {
                         if (column == sortColumn)
                         {
@@ -910,7 +821,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                 return true;
 
             case TABLE_DOUBLECLICKED:
-                if (arg1 == MsgArg.Of(table.ToT()))
+                if (wParam == MsgArg.Of(table.ToT()))
                 {
                     close();
                     choice = 1;
@@ -1140,9 +1051,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                     case 2:
                     {
                         createCharacter.info = default;
-                        createCharacter.faction = 0;
-                        createCharacter.faction = 0;
-                        NewChar.Faction from = loginMgr.GetNewCharacters()[createCharacter.faction];
+                        NewChar.Faction from = loginMgr.GetNewCharacters()[0];
                         createCharacter.info.nickName = from.id;
                         createCharacter.info.@base = from.bases.begin().Value;
                         createCharacter.info.package = from.packages.begin().Value;
@@ -1291,13 +1200,6 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         loader.Delete();
         base.Destruct();
     }
-}
-
-public partial class CharacterEntry
-{
-    public CCharacterSet.CharacterInfo? info;
-    public string description = "";
-    public string time = "";
 }
 
 public partial class PageCharacterSelectSingle : UIPage.MasterWin
@@ -1466,18 +1368,18 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
             return;
         }
 
-        string text = Text.Fit(CFormat.Swprintf("%d", (int)info.unknown234), 127);
+        string text = Text.Fit(CFormat.Swprintf("%d", (int)info.money), 127);
         money.Arrow().clear();
         set_value(money.ToT(), text);
 
-        text = Text.Fit(CFormat.Swprintf("%d", (int)info.unknown270), 127);
+        text = Text.Fit(CFormat.Swprintf("%d", (int)info.rank), 127);
         rank.Arrow().clear();
         set_value(rank.ToT(), text);
 
         ship.Arrow().clear();
-        if (info.unknown230 != 0)
+        if (info.shipArch != 0)
         {
-            Archetype.Ship? arch = Archetype.GetShip(info.unknown230);
+            Archetype.Ship? arch = Archetype.GetShip(info.shipArch);
             if (arch != null)
             {
                 string name = "";
@@ -1489,7 +1391,7 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
             }
         }
 
-        Universe.ISystem? system = Universe.get_system(info.unknown260);
+        Universe.ISystem? system = Universe.get_system(info.system);
         location.Arrow().clear();
         if (system != null)
         {
@@ -1545,12 +1447,12 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
         return descriptions.Arrow().get_value(descriptions.Arrow().selected).AsObject<CCharacterSet.CharacterInfo>();
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            switch (arg1.Value)
+            switch (wParam.Value)
             {
                 case PAGE_BUTTON_LOAD:
                     if (!closing)
@@ -1599,17 +1501,17 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
         switch (command)
         {
             case LISTBOX_CLICKED:
-                descriptions.Arrow().set_selected(arg2.AsInt());
-                times.Arrow().set_selected(arg2.AsInt());
-                show(descriptions.Arrow().get_value(arg2.AsInt()).AsObject<CCharacterSet.CharacterInfo>());
+                descriptions.Arrow().set_selected(lParam.AsInt());
+                times.Arrow().set_selected(lParam.AsInt());
+                show(descriptions.Arrow().get_value(lParam.AsInt()).AsObject<CCharacterSet.CharacterInfo>());
                 return false;
 
             case CONFIRM_ANSWERED:
-                if (arg1 == 0)
+                if (wParam == 0)
                 {
                     handle_command(TEXTMSGBUTTON_CLICKED, PAGE_BUTTON_CANCELLED, 0);
                 }
-                else if (arg1 == 1)
+                else if (wParam == 1)
                 {
                     handle_command(TEXTMSGBUTTON_CLICKED, PAGE_BUTTON_DELETE, 0);
                 }
@@ -1632,7 +1534,6 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
 
     public void delete_character(in CHARACTER_ID id)
     {
-        entries.clear();
         descriptions.Arrow().count = 0;
         times.Arrow().count = 0;
         scroll.Arrow().set_range(0.0f, 0.0f);
@@ -1653,7 +1554,7 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
         }
         else
         {
-            NN_GeneralDialogs_ShowError(1851, false, null);
+            NN_GeneralDialogs_ShowError(1851, false);
             time = -2.0;
             loginMgr.LoadNewCharacters();
             result = loginMgr.RequestCharacters();
@@ -1661,7 +1562,7 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
             {
                 if (result != ANSWER_CANCELLED)
                 {
-                    NN_GeneralDialogs_ShowError(1852, false, null);
+                    NN_GeneralDialogs_ShowError(1852, false);
                 }
                 next = INTRO_SERVERS;
             }
@@ -1679,25 +1580,19 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
 
         int shown = 0;
         uint count = (uint)loginMgr.GetCharacterCount();
-        entries.clear();
-        entries.reserve((int)count);
         for (uint i = 0; i < count; i++)
         {
             CCharacterSet.CharacterInfo? info = loginMgr.GetCharacter((int)i);
-            if (info == null || info.unknown200)
+            if (info == null || info.isRestart)
             {
                 continue;
             }
 
-            CharacterEntry entry = new();
-            entry.info = info;
-            entry.description = LoadSave_GetDescription(info);
-            entry.time = filetime_to_wstring(new FILETIME(info.unknown228, info.unknown22C));
-            entries.push_back(entry);
-            CharacterEntry last = entries.back();
-            MsgArg value = MsgArg.Of(last.info);
-            descriptions.Arrow().add(last.description, value);
-            times.Arrow().add(last.time, value);
+            string description = LoadSave_GetDescription(info);
+            string time = filetime_to_wstring(new FILETIME(info.fileTimeLow, info.fileTimeHigh));
+            MsgArg value = MsgArg.Of(info);
+            descriptions.Arrow().add(description, value);
+            times.Arrow().add(time, value);
             shown++;
         }
 
@@ -1878,7 +1773,6 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
     public RenderDisplayList locationText = new();
     public RenderDisplayList shipText = new();
     public RenderDisplayList titleText = new();
-    public StdVector<CharacterEntry> entries = new(() => new CharacterEntry());
     public bool gone;
     public bool loadNow;
 
@@ -1983,8 +1877,6 @@ public partial class PageServerSelect : UIPage.MasterWin
         {
             return false;
         }
-        filter.minVersion = clientVersion;
-        filter.maxVersion = clientVersion;
         selected = NO_SERVER;
         next = INTRO_NONE;
         connect.CopyFrom(find("Connect"));
@@ -2005,7 +1897,7 @@ public partial class PageServerSelect : UIPage.MasterWin
         if (version != null)
         {
             float height = (uint)Font.FindFont("Normal").get_height() * 0.002f;
-            version.init("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, 1.0f, 0, 1, 0, false);
+            version.init("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, 0, 1, 0, false);
             string format = "";
             LoadResourceString(1271, ref format, 256);
             ushort hiword = (ushort)(clientVersion >> 16);
@@ -2061,8 +1953,7 @@ public partial class PageServerSelect : UIPage.MasterWin
             }
         }
         table.Arrow().set_line_color(colorLightBlueAlpha);
-        table.Arrow().set_grab_distance(0.004f);
-        table.Arrow().set_resizable(false, true);
+        table.Arrow().set_resizable(true);
         table.Arrow().set_single_line(true);
         table.Arrow().set_header_rows(1);
         table.Arrow().set_border(false, false, false, true);
@@ -2258,11 +2149,7 @@ public partial class PageServerSelect : UIPage.MasterWin
     public void fill()
     {
         StdVector<ServerInfo?> servers = new();
-        global::System.Func<ServerInfo?, ServerInfo?, bool>? compare = null;
-        if (sortColumn < COLUMN_COUNT)
-        {
-            compare = (ascending[sortColumn] ? serverLess[sortColumn] : serverGreater[sortColumn]).Invoke;
-        }
+        global::System.Func<ServerInfo?, ServerInfo?, bool> compare = (ascending[sortColumn] ? serverLess[sortColumn] : serverGreater[sortColumn]).Invoke;
         loginMgr.GetServerList(servers, compare, filter);
         table.Arrow().clear_selection();
         int count = servers.size();
@@ -2420,12 +2307,12 @@ public partial class PageServerSelect : UIPage.MasterWin
         return true;
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            switch (arg1.Value)
+            switch (wParam.Value)
             {
                 case SERVER_BUTTON_FILTER:
                     set_tips(false);
@@ -2464,10 +2351,10 @@ public partial class PageServerSelect : UIPage.MasterWin
         switch (command)
         {
             case TABLE_CLICKED:
-                if (arg1 == MsgArg.Of(table.ToT()))
+                if (wParam == MsgArg.Of(table.ToT()))
                 {
-                    uint column = (uint)(arg2.Value & 0xFFFF);
-                    if ((arg2.Value & 0xFFFF0000) == 0 && column < COLUMN_COUNT)
+                    uint column = (uint)(lParam.Value & 0xFFFF);
+                    if ((lParam.Value & 0xFFFF0000) == 0 && column < COLUMN_COUNT)
                     {
                         if (column == sortColumn)
                         {
@@ -2489,7 +2376,7 @@ public partial class PageServerSelect : UIPage.MasterWin
                 break;
 
             case TABLE_SELECTED:
-                if (arg1 == MsgArg.Of(table.ToT()))
+                if (wParam == MsgArg.Of(table.ToT()))
                 {
                     clear_details();
                     uint old = selected;
@@ -2511,7 +2398,7 @@ public partial class PageServerSelect : UIPage.MasterWin
                 break;
 
             case TABLE_DOUBLECLICKED:
-                if (arg1 == MsgArg.Of(table.ToT()))
+                if (wParam == MsgArg.Of(table.ToT()))
                 {
                     bool connected = false;
                     if (connect_selected(ref connected) && connected)
@@ -2646,7 +2533,7 @@ public partial class PageServerSelect : UIPage.MasterWin
         }
 
         string password = "";
-        if (server.password && !NN_GeneralDialogs_PromptText(0x60071, ref password, false, 3400))
+        if (server.password && !NN_GeneralDialogs_PromptText(0x60071, ref password))
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/Interface/Intro.cpp", 3388,
                 "Password cancelled.\n");
@@ -2926,17 +2813,17 @@ public partial class PageAccountSelect : UIPage.MasterWin
         }
         else
         {
-            NN_GeneralDialogs_ShowError(1898, false, null);
+            NN_GeneralDialogs_ShowError(1898, false);
             choice = 0;
         }
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            switch (arg1.Value)
+            switch (wParam.Value)
             {
                 case ACCOUNT_BUTTON_SELECT_SERVER:
                     accept();
@@ -3016,12 +2903,12 @@ public partial class PageOptions : UIPage.MasterWin
         return true;
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            if (arg1 != TEXTMSGBUTTON_BACK)
+            if (wParam != TEXTMSGBUTTON_BACK)
             {
                 return false;
             }
@@ -3051,52 +2938,12 @@ public partial class PageOptions : UIPage.MasterWin
         return next;
     }
 
-    public UIPage.PageLoader loader = new();
     public new int next;
     public NN_Preferences? preferences;
-
-    protected override void Destruct()
-    {
-        loader.Delete();
-        base.Destruct();
-    }
 }
 
 public partial class IntroFocus : IEnvironment
 {
-    public override bool key_message(uint window, uint message, uint wParam, uint lParam)
-    {
-        return false;
-    }
-
-    public override bool unknown04(uint window, uint message, uint wParam)
-    {
-        return false;
-    }
-
-    public override bool mouse_move(uint window, uint wParam, uint lParam)
-    {
-        return false;
-    }
-
-    public override bool mouse_button(uint window, uint message, uint wParam, uint lParam)
-    {
-        return false;
-    }
-
-    public override bool mouse_wheel(uint window, uint wParam, uint lParam)
-    {
-        return false;
-    }
-
-    public override void mouse_leave()
-    {
-    }
-
-    public override void unknown18(uint unknown)
-    {
-    }
-
     public override int get_type()
     {
         return 2;
@@ -3110,13 +2957,9 @@ public partial class IntroFocus : IEnvironment
     {
     }
 
-    public override void unknown28()
-    {
-    }
-
     public override void refresh_view(uint width, uint height)
     {
-        Support_RefreshView((int)width, (int)height);
+        Support_RefreshView();
     }
 
     public override bool enter(bool skip_arrival)
@@ -3128,7 +2971,7 @@ public partial class IntroFocus : IEnvironment
         prevState = INTRO_NONE;
         enteredMode = returnMode;
         returnMode = INTRO_RETURN_NONE;
-        if (enteredMode == INTRO_RETURN_NONE || enteredMode == INTRO_RETURN_MENU)
+        if (enteredMode == INTRO_RETURN_NONE)
         {
             state = INTRO_MENU;
             if (!start_single_player())
@@ -3178,7 +3021,6 @@ public partial class IntroFocus : IEnvironment
         multiplayer = false;
         Chat_DestroyMessageWindow();
         loginMgr.accountName = "SinglePlayer";
-        loginMgr.password = "";
         loginMgr.serverPassword = "";
         if (!ListServer_Join(clientConfig.ini_file))
         {
@@ -3286,10 +3128,6 @@ public partial class IntroFocus : IEnvironment
                 if (selection != 0)
                 {
                     state = selection;
-                    if (selection == INTRO_START_GAME)
-                    {
-                        RefreshLoadingProgress();
-                    }
                 }
                 break;
             }
@@ -3422,7 +3260,7 @@ public partial class IntroFocus : IEnvironment
         if (RenderMgr_BeginScene())
         {
             LoadingScreen_Start();
-            glViewportCamera(null, "Lancer/Interface/Intro.cpp", 4182);
+            glViewportCamera(null);
             glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             locationController.draw_current_room();
@@ -3503,7 +3341,6 @@ public partial class IntroFocus : IEnvironment
         loginMgr.newPlayer = true;
         string signature = account.GetServerSignature(loginMgr.GetServer().key);
         loginMgr.accountName = signature;
-        loginMgr.password = "";
         if (ListServer_Login())
         {
             loginMgr.Reset();
@@ -3568,12 +3405,6 @@ public partial class IntroFocus : IEnvironment
                 LoadingScreen_Show();
                 break;
             }
-
-            case INTRO_ACCOUNT_TOOL:
-                global::Liberty.Platform.Interop.User32.ShowWindow(mainWindow, 6);
-                CRuntime._spawnl(CRuntime._P_WAIT, "Flasher.exe", "Flasher.exe");
-                global::Liberty.Platform.Interop.User32.ShowWindow(mainWindow, 3);
-                break;
 
             case INTRO_OPTIONS:
                 close_window();
@@ -3690,7 +3521,6 @@ public partial class IntroFocus : IEnvironment
                 break;
 
             case INTRO_CHARACTER_MADE:
-            case INTRO_CHARACTERS_15:
                 this.state = INTRO_CHARACTERS;
                 break;
 
@@ -3726,12 +3556,6 @@ public partial class IntroFocus : IEnvironment
     public float sceneTime = 0.0f;
     public int enteredMode = INTRO_RETURN_NONE;
 
-    protected virtual void Destruct()
-    {
-        image.Delete();
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class Image
@@ -3949,7 +3773,7 @@ public partial class MoviePicture
         {
             return;
         }
-        glViewportCamera(null, "Lancer/Interface/Intro.cpp", 500);
+        glViewportCamera(null);
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glOrthoScreen();
@@ -3975,17 +3799,9 @@ public partial class MoviePicture
 
 public partial class TextMsgButton
 {
-    public void set_unknownE4(bool unknownE4, bool unknownE5)
-    {
-        unknownE3 = true;
-        this.unknownE4 = unknownE4;
-        this.unknownE5 = unknownE5;
-    }
-
     public void create(Win3D? parent, string? str, float width, float height, int message)
     {
         this.message = message;
-        enabled = true;
         setup(parent, 0);
         this.width = width;
         this.height = height;
@@ -4093,13 +3909,6 @@ public static partial class Globals
         census.section("client.intro");
         using CensusScope scope = new(census, "intro");
         census.text("tga_path", tgaPath);
-        census.text("screen_type", screenType);
-        census.text("screen_exit", screenExit);
-        census.text("screen_reset", screenReset);
-        census.text("screen1", screen1);
-        census.text("screen2", screen2);
-        census.text("screen3", screen3);
-        census.text("screen4", screen4);
         census.text("screen_logo", screenLogo);
         census.flag("draw_scripts", drawScripts);
     }
@@ -4123,13 +3932,6 @@ internal static partial class Intro_cpp
     public const int ACCOUNT_BUTTON_SELECT_SERVER = 1002;
     public const int ACCOUNT_BUTTON_BACK = 1001;
     internal static string tgaPath { get; set => field = Text.Fit(value, 63); } = "";
-    internal static string screenType { get; set => field = Text.Fit(value, 63); } = "";
-    internal static string screenExit { get; set => field = Text.Fit(value, 63); } = "";
-    internal static string screenReset { get; set => field = Text.Fit(value, 63); } = "";
-    internal static string screen1 { get; set => field = Text.Fit(value, 63); } = "";
-    internal static string screen2 { get; set => field = Text.Fit(value, 63); } = "";
-    internal static string screen3 { get; set => field = Text.Fit(value, 63); } = "";
-    internal static string screen4 { get; set => field = Text.Fit(value, 63); } = "";
     internal static string screenLogo { get; set => field = Text.Fit(value, 63); } = "";
     internal static bool drawScripts = true;
     internal static int introScene;
@@ -4142,7 +3944,7 @@ internal static partial class Intro_cpp
         string path = "";
         GetFileSysPath(ref path, file, DALib.Data);
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(path, false))
         {
             return;
@@ -4161,41 +3963,13 @@ internal static partial class Intro_cpp
                 {
                     tgaPath = ini.get_value_ptr();
                 }
-                else if (ini.is_value("ScreenType"))
+                else if (ini.is_value("ScreenType") || ini.is_value("ScreenExit") || ini.is_value("ScreenReset") ||
+                    ini.is_value("Screen1") || ini.is_value("Screen2") || ini.is_value("Screen3") || ini.is_value("Screen4"))
                 {
-                    screenType = ini.get_value_ptr();
-                }
-                else if (ini.is_value("ScreenExit"))
-                {
-                    screenExit = ini.get_value_ptr();
-                }
-                else if (ini.is_value("ScreenReset"))
-                {
-                    screenReset = ini.get_value_ptr();
-                }
-                else if (ini.is_value("Screen1"))
-                {
-                    screen1 = ini.get_value_ptr();
-                }
-                else if (ini.is_value("Screen2"))
-                {
-                    screen2 = ini.get_value_ptr();
-                }
-                else if (ini.is_value("Screen3"))
-                {
-                    screen3 = ini.get_value_ptr();
-                }
-                else if (ini.is_value("Screen4"))
-                {
-                    screen4 = ini.get_value_ptr();
                 }
                 else if (ini.is_value("bDrawScripts"))
                 {
                     drawScripts = ini.get_bool(0);
-                }
-                else
-                {
-                    ini.log_link("unknown ini parameter");
                 }
             }
         }
@@ -4384,22 +4158,6 @@ internal static partial class Intro_cpp
         }
     }
 
-    internal static bool skipNetworkCheck = true;
-
-    internal static int GetIEVersion(ref uint major, ref uint minor)
-    {
-        major = 0;
-        minor = 0;
-
-        object? browser = Modules.Find("shdocvw.dll");
-        if (browser == null)
-        {
-            return unchecked((int)0x80004005);
-        }
-
-        return unchecked((int)0x80004005);
-    }
-
     internal static void CloseChildren(Win3D? window)
     {
         Win3D? next;
@@ -4497,17 +4255,15 @@ internal static partial class Intro_cpp
         return result;
     }
 
-    internal static bool SaveTableState(UITableState state, string? name)
+    internal static void SaveTableState(UITableState state, string? name)
     {
-        bool result = false;
         using RegKeyStack keys = new();
         keys.set_root(global::Microsoft.Win32.Registry.CurrentUser);
         if (keys.create(registryKey) != null && keys.create(name) != null)
         {
-            result = state.save(keys);
+            state.save(keys);
             keys.close_top();
         }
-        return result;
     }
 
     internal static RenderDisplayList TextList(string? text)
@@ -4522,8 +4278,7 @@ internal static partial class Intro_cpp
         StaticControl? frame = (StaticControl?)Win3D_CreateWindow(name, "StaticControl", parent, 0);
         if (frame != null)
         {
-            frame.init(model, position, null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false, true, 0,
-                0, false, new Vector(0.0f, 0.0f, 0.0f));
+            frame.init(model, position, null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false, 0);
         }
         return frame;
     }
@@ -4549,15 +4304,15 @@ internal static partial class Intro_cpp
 
     internal static int CompareCharacterShips(CCharacterSet.CharacterInfo? a, CCharacterSet.CharacterInfo? b)
     {
-        RenderDisplayList second = Chat_GetShipName(b.unknown230);
-        RenderDisplayList first = Chat_GetShipName(a.unknown230);
+        RenderDisplayList second = Chat_GetShipName(b.shipArch);
+        RenderDisplayList first = Chat_GetShipName(a.shipArch);
         return lex_compare(first, second, false);
     }
 
     internal static int CompareCharacterSystems(CCharacterSet.CharacterInfo? a, CCharacterSet.CharacterInfo? b)
     {
-        RenderDisplayList second = Chat_GetSystemName(b.unknown260);
-        RenderDisplayList first = Chat_GetSystemName(a.unknown260);
+        RenderDisplayList second = Chat_GetSystemName(b.system);
+        RenderDisplayList first = Chat_GetSystemName(a.system);
         return lex_compare(first, second, false);
     }
 

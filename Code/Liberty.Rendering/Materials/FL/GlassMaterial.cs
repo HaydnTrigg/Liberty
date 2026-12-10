@@ -10,7 +10,7 @@ public sealed class GlassMaterial : StandardMaterial
 
     public override string TypeName => Type;
 
-    public override uint Flags => MaterialFlags.Unknown08;
+    public override uint Flags => MaterialFlags.OpacityPass;
 
     public override bool Apply(MaterialContext? context)
     {

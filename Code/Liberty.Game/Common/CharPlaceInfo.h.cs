@@ -7,6 +7,5 @@ public partial class CharPlaceInfo
     public Csys csys = new();
     public uint occupancy;
     public int posture;
-    public byte type;
     public string? startScript;
 }

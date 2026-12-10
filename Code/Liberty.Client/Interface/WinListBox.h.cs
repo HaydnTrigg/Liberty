@@ -46,22 +46,9 @@ public partial class TextWin : Win3D
     public float size;
     public float width;
     public float height;
-    public float left;
-    public float top;
-    public float right;
-    public float bottom;
     public RGBA color = new();
     public RGBA blinkColor = new();
-    public RGBA unknownD4 = new();
     public RGBA backColor = new();
-    public RGBA disabledColor = new();
-    public bool unknownE0;
-    public bool background;
-    public bool unknownE2;
-    public bool unknownE3;
-    public bool unknownE4;
-    public bool unknownE5;
-    public bool enabled;
     public int halign;
 }
 
@@ -75,32 +62,9 @@ public partial class StringRef
     public Font.String? str;
 }
 
-public partial struct ListClocks
-{
-    public ListClocks()
-    {
-        time1 = 0.0f;
-        time2 = 0.0f;
-    }
-
-    public void advance(float dt)
-    {
-        time1 += dt;
-        time2 += dt;
-    }
-
-    public float time1;
-    public float time2;
-}
-
 public partial class ListBox : Win3D
 {
     public const int MAX_ITEMS = 256;
-
-    public override void on_mouse_over(in Vector mouse)
-    {
-        clocks.time1 = clocks.time2 = 10.0f;
-    }
 
     public void reset()
     {
@@ -151,11 +115,9 @@ public partial class ListBox : Win3D
     public int mouseOver;
     public int blinkLine;
     public IFont? font;
-    public float textSize;
     public MsgArg[] values = new MsgArg[256];
     public StringRef[] items = Arrays.New<StringRef>(256);
     public int top;
-    public ListClocks clocks = new();
     public float width;
     public float height;
     public bool frame;

@@ -23,18 +23,18 @@ public partial class RandomEncounterParams
         ship_counter = 0;
     }
 
-    public bool create_ships(in Transform spawn, int count, DirectiveList directives, StdList<StdPair<VectorSet<uint>, float>>? classes, StdList<string>? names, Pub.AI.DirectivePriority priority, uint flags)
+    public void create_ships(in Transform spawn, int count, DirectiveList directives, StdList<StdPair<VectorSet<uint>, float>>? classes, StdList<string>? names, Pub.AI.DirectivePriority priority, uint flags)
     {
         SystemInfo? system = player.get_system();
         if (system == null)
         {
-            return false;
+            return;
         }
 
         StdList<StdPair<RandomEncounterParams.ShipGroup, float>>.Iterator group = groups.Pick();
         if (group == groups.end())
         {
-            return false;
+            return;
         }
 
         RandomEncounterParams.ShipGroup ship_group = group.Value.first;
@@ -73,7 +73,7 @@ public partial class RandomEncounterParams
                 if (picked == ship_group.choices.end())
                 {
                     DeleteShips(ships);
-                    return false;
+                    return;
                 }
                 choice.CopyFrom(picked.Value.first);
             }
@@ -98,7 +98,7 @@ public partial class RandomEncounterParams
             if (ship_arch == null)
             {
                 DeleteShips(ships);
-                return false;
+                return;
             }
 
             NpcRepInfo rep = new();
@@ -122,10 +122,9 @@ public partial class RandomEncounterParams
         FormUpShips(ships, ship_group.formation, spawn);
         system.create_ships(ships, flags, null);
         DeleteShips(ships);
-        return true;
     }
 
-    public virtual void spawn(bool arg0)
+    public virtual void spawn(bool now)
     {
         Vector position = default;
         Matrix3 orientation = new Matrix3();
@@ -192,7 +191,7 @@ public partial class RandomEncounterParams
 
 public static partial class Globals
 {
-    public static bool CreateEncounterParams(string? type, ref RandomEncounterParams? @params)
+    public static void CreateEncounterParams(string? type, ref RandomEncounterParams? @params)
     {
         RandomEncounterParams? created = null;
         if (CRuntime.StrICmp(type, TLParams.NAME) == 0)
@@ -205,10 +204,9 @@ public static partial class Globals
         }
 
         @params = created;
-        return created != null;
     }
 
-    public static bool CreateEncounterParams(int type, ref RandomEncounterParams? @params)
+    public static void CreateEncounterParams(int type, ref RandomEncounterParams? @params)
     {
         @params = null;
         switch (type)
@@ -220,10 +218,9 @@ public static partial class Globals
                 @params = new SPParams();
                 break;
         }
-        return @params != null;
     }
 
-    public static bool CreateEncounterPzr(string? type, ref RandomEncounterPzr? pzr)
+    public static void CreateEncounterPzr(string? type, ref RandomEncounterPzr? pzr)
     {
         RandomEncounterPzr? created = null;
         if (CRuntime.StrICmp(type, TLPzr.NAME) == 0)
@@ -236,7 +233,6 @@ public static partial class Globals
         }
 
         pzr = created;
-        return created != null;
     }
 }
 

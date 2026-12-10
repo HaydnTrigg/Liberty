@@ -23,24 +23,13 @@ public partial class CBeam : CMunition
         return ref get_position();
     }
 
-    public new Archetype.Munition? munitionarch()
-    {
-        return (Archetype.Munition?)archetype;
-    }
-
     public void set_velocity(in Vector v)
     {
         velocity = v;
     }
 
-    public string? get_collision_group()
-    {
-        return collisionGroup;
-    }
-
     public string collisionGroup { get; set => field = Text.Fit(value, 7); } = "";
     public Vector velocity;
-    public Vector startPosition;
     public Vector lastPosition;
     public bool moved;
 }

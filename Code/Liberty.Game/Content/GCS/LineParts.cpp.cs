@@ -22,11 +22,11 @@ public partial class GcsLine
         {
             Costume appearance = new();
             Pub.GF.GetCostumeByID(costume, ref appearance);
-            SendNpcComm(system, sender, receiver, ref ids[0], count, voice, sender_name, in appearance, text, 0.5f, true);
+            SendNpcComm(sender, receiver, ref ids[0], count, voice, sender_name, in appearance, text, 0.5f, true);
         }
         else
         {
-            SendNpcComm(system, sender, receiver, ref ids[0], count, voice, sender_name,
+            SendNpcComm(sender, receiver, ref ids[0], count, voice, sender_name,
                 in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), text, 0.5f, true);
         }
 
@@ -41,8 +41,8 @@ public partial class GcsLine
 
     public virtual bool is_done(CommCompleteMessage done)
     {
-        return system.get_id() == done.system && receiver == done.arg2 && sender == done.arg1 &&
-            lines.back() == done.arg3;
+        return system.get_id() == done.system && receiver == done.receiver && sender == done.sender &&
+            lines.back() == done.line;
     }
 
     public virtual float get_length()
@@ -59,7 +59,7 @@ public partial class GcsLine
             float part = GetVoiceLineLength(id, line);
             if (part == -1.0f)
             {
-                return UNKNOWN_LINE_LENGTH;
+                return DEFAULT_LINE_LENGTH;
             }
             length += part;
         }
@@ -124,7 +124,7 @@ public partial class GcsPlayerLine
             if (player.has_ship())
             {
                 system = player.get_system();
-                SendNpcComm(system, sender, player.get_ship_id(), ref ids[0], count, voice, sender_name, in appearance, text, 0.0f, false);
+                SendNpcComm(sender, player.get_ship_id(), ref ids[0], count, voice, sender_name, in appearance, text, 0.0f, false);
             }
             else
             {
@@ -146,8 +146,8 @@ public partial class GcsPlayerLine
     {
         foreach (uint client in clients)
         {
-            MPlayer? player = FindPlayerByShip(done.arg2);
-            if (player != null && player.client == client && sender == done.arg1 && lines.back() == done.arg3)
+            MPlayer? player = FindPlayerByShip(done.receiver);
+            if (player != null && player.client == client && sender == done.sender && lines.back() == done.line)
             {
                 return true;
             }
@@ -222,15 +222,14 @@ public static partial class Globals
         return result;
     }
 
-    public static int GetBasePrefix(uint @base, ref string prefix)
+    public static void GetBasePrefix(uint @base, ref string prefix)
     {
         BaseInfo? info = FindBaseInfo(@base);
         if (info == null)
         {
-            return -4;
+            return;
         }
         prefix = Text.Fit(((CommReferrable)info).GetMsgIdPrefix(), 64 - 1);
-        return 0;
     }
 
     public static int GetFactionPrefix(uint faction, ref string prefix)
@@ -518,7 +517,7 @@ public static partial class Globals
 internal static partial class LineParts_cpp
 {
     internal const float RECORD_EXTRA_TIME = 1.25f;
-    internal const float UNKNOWN_LINE_LENGTH = 5.0f;
+    internal const float DEFAULT_LINE_LENGTH = 5.0f;
     internal const int FORMATION_DESIGNATION_BASE = 197807;
 
     internal static int PickVariant(int count)

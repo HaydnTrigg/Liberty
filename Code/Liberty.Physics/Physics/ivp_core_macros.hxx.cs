@@ -46,16 +46,13 @@ public partial class IVP_Core
 		}
 		else
 		{
-			if ((this.car_wheel == null) || (this.max_surface_deviation != 0))
+			IVP_DOUBLE square_rot_speed = rotation_vec.quad_length();
+			IVP_DOUBLE max_rot_speed = al.get_max_angular_velocity_per_psi() * this.environment.get_inv_delta_PSI_time();
+			IVP_DOUBLE quad_max_rot_speed = max_rot_speed * max_rot_speed;
+			if (square_rot_speed > quad_max_rot_speed)
 			{
-				IVP_DOUBLE square_rot_speed = rotation_vec.quad_length();
-				IVP_DOUBLE max_rot_speed = al.get_max_angular_velocity_per_psi() * this.environment.get_inv_delta_PSI_time();
-				IVP_DOUBLE quad_max_rot_speed = max_rot_speed * max_rot_speed;
-				if (square_rot_speed > quad_max_rot_speed)
-				{
-					IVP_Anomaly_Manager am = this.environment.get_anomaly_manager();
-					am.max_angular_velocity_exceeded(al, this, ref rotation_vec);
-				}
+				IVP_Anomaly_Manager am = this.environment.get_anomaly_manager();
+				am.max_angular_velocity_exceeded(al, this, ref rotation_vec);
 			}
 		}
 		IVP_DOUBLE max_speed = al.get_max_velocity();
@@ -64,7 +61,7 @@ public partial class IVP_Core
 		if (square_speed > quad_max_speed)
 		{
 			IVP_Anomaly_Manager am = this.environment.get_anomaly_manager();
-			am.max_velocity_exceeded(al, this, ref velocity);
+			am.max_velocity_exceeded(al, ref velocity);
 		}
 	}
 }

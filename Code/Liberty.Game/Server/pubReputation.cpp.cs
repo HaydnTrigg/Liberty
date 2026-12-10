@@ -6,7 +6,7 @@ public static partial class Pub
 {
     public static partial class Reputation
     {
-        public static int Alloc(ref int vibe, FmtStr first_name, FmtStr second_name)
+        public static void Alloc(ref int vibe, FmtStr first_name, FmtStr second_name)
         {
             AllocReputationID(ref vibe);
 
@@ -16,14 +16,12 @@ public static partial class Pub
                 global::Liberty.Game.Common.Reputation.Vibe.SetName(vibe, first_name, second_name, null);
                 SendReputation(vibe, 0);
             }
-            return result;
         }
 
-        public static int Free(int vibe)
+        public static void Free(int vibe)
         {
-            int result = global::Liberty.Game.Common.Reputation.Vibe.Free(vibe);
+            global::Liberty.Game.Common.Reputation.Vibe.Free(vibe);
             FreeReputationID(vibe);
-            return result;
         }
 
         public static int GetAffiliation(int vibe, ref uint group)
@@ -36,30 +34,28 @@ public static partial class Pub
             return 0;
         }
 
-        public static int SetAffiliation(int vibe, uint group)
+        public static void SetAffiliation(int vibe, uint group)
         {
             if (global::Liberty.Game.Common.Reputation.Vibe.SetAffiliation(vibe, group, false) != 0)
             {
-                return -2;
+                return;
             }
             SendReputation(vibe, 0);
-            return 0;
         }
 
-        public static int SetReputation(int vibe, uint group, float feelings)
+        public static void SetReputation(int vibe, uint group, float feelings)
         {
             if (global::Liberty.Game.Common.Reputation.Vibe.SetGroupFeelingsTowards(vibe, group, feelings) != 0)
             {
-                return -2;
+                return;
             }
             SendReputation(vibe, 0);
-            return 0;
         }
 
-        public static int GetReputation(int vibe, uint group, ref float feelings)
+        public static void GetReputation(int vibe, uint group, ref float feelings)
         {
             feelings = 0.0f;
-            return global::Liberty.Game.Common.Reputation.Vibe.GetGroupFeelingsTowards(vibe, group, ref feelings) == 0 ? 0 : -2;
+            global::Liberty.Game.Common.Reputation.Vibe.GetGroupFeelingsTowards(vibe, group, ref feelings);
         }
 
         public static int GetAttitude(int vibe, int other, ref float attitude)
@@ -68,7 +64,7 @@ public static partial class Pub
             return AttitudeResult(global::Liberty.Game.Common.Reputation.Vibe.AttitudeTowards(vibe, other, ref attitude));
         }
 
-        public static int SetAttitude(int vibe, int other, float attitude)
+        public static void SetAttitude(int vibe, int other, float attitude)
         {
             int error = global::Liberty.Game.Common.Reputation.Vibe.AdjustAttitude(vibe, other, attitude);
             if (error == 0 && !SinglePlayer())
@@ -79,22 +75,21 @@ public static partial class Pub
                     SendReputation(vibe, client);
                 }
             }
-            return AttitudeResult(error);
+            AttitudeResult(error);
         }
 
-        public static int GetRank(int vibe, ref float rank)
+        public static void GetRank(int vibe, ref float rank)
         {
             uint value = 0;
             if (global::Liberty.Game.Common.Reputation.Vibe.GetRank(vibe, ref value) != 0)
             {
                 rank = 0.0f;
-                return -2;
+                return;
             }
             rank = (float)value;
-            return 0;
         }
 
-        public static int SetRank(int vibe, float rank)
+        public static void SetRank(int vibe, float rank)
         {
             uint client = 0;
             uint oldRank = unchecked((uint)(-1));
@@ -111,17 +106,16 @@ public static partial class Pub
             uint newRank = (uint)FloatToInt(rank);
             if (global::Liberty.Game.Common.Reputation.Vibe.SetRank(vibe, newRank) != 0)
             {
-                return -2;
+                return;
             }
 
             if ((client & 0x3FFFFFFF) != 0 && newRank != oldRank)
             {
                 for (PlayerData? player = Players.traverse_active(null); player != null; player = Players.traverse_active(player))
                 {
-                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_3(player.client, client, newRank);
+                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(player.client, client, newRank);
                 }
             }
-            return 0;
         }
 
         public static int GetReputationGroup(ref uint group, string? nickname)
@@ -133,50 +127,29 @@ public static partial class Pub
             return id != unchecked((uint)(-1)) ? 0 : -2;
         }
 
-        public static int GetName(int vibe, FmtStr first_name, FmtStr second_name)
+        public static void GetName(int vibe, FmtStr first_name, FmtStr second_name)
         {
             string? name = null;
-            return global::Liberty.Game.Common.Reputation.Vibe.GetName(vibe, first_name, second_name, ref name) == 0 ? 0 : -2;
+            global::Liberty.Game.Common.Reputation.Vibe.GetName(vibe, first_name, second_name, ref name);
         }
 
-        public static int GetReputation(uint group, uint other, ref float feelings)
+        public static void GetReputation(uint group, uint other, ref float feelings)
         {
             if (group == unchecked((uint)(-1)) || other == unchecked((uint)(-1)))
             {
-                return -4;
+                return;
             }
-            return global::Liberty.Game.Common.Reputation.get_feelings_towards(group, other, ref feelings) == 0 ? 0 : -2;
+            global::Liberty.Game.Common.Reputation.get_feelings_towards(group, other, ref feelings);
         }
 
-        public static int SetReputation(uint group, uint other, float feelings)
-        {
-            if (group == unchecked((uint)(-1)) || other == unchecked((uint)(-1)))
-            {
-                return -4;
-            }
-
-            float current = 0;
-            if (global::Liberty.Game.Common.Reputation.get_feelings_towards(group, other, ref current) != 0)
-            {
-                return -2;
-            }
-            global::Liberty.Game.Common.Reputation.affect_relation(group, other, feelings - current);
-
-            int vibe = (int)group;
-            SendReputation(vibe, 0);
-            return 0;
-        }
-
-        public static int GetGroupName(uint group, ref uint name)
+        public static void GetGroupName(uint group, ref uint name)
         {
             name = global::Liberty.Game.Common.Reputation.get_name(group);
-            return name != unchecked((uint)(-1)) ? 0 : -2;
         }
 
-        public static int GetShortGroupName(uint group, ref uint name)
+        public static void GetShortGroupName(uint group, ref uint name)
         {
             name = global::Liberty.Game.Common.Reputation.get_short_name(group);
-            return name != unchecked((uint)(-1)) ? 0 : -2;
         }
 
         public static int GetGroupFeelingsTowards(int vibe, uint group, ref float feelings)
@@ -184,24 +157,16 @@ public static partial class Pub
             return global::Liberty.Game.Common.Reputation.Vibe.GetGroupFeelingsTowards(vibe, group, ref feelings) == -1 ? -2 : 0;
         }
 
-        public static int GetReputation(ref int vibe, string? nickname)
+        public static void GetReputation(ref int vibe, string? nickname)
         {
             ID_String id = new(nickname);
             vibe = SolarReps.FindSolarRep(id);
-            return vibe != -1 ? 0 : -2;
         }
 
-        public static int GetReputation(ref int vibe, in ID_String nickname)
-        {
-            vibe = SolarReps.FindSolarRep(nickname);
-            return vibe != -1 ? 0 : -2;
-        }
-
-        public static int EnumerateGroups(Pub.Reputation.Enumerator enumerator)
+        public static void EnumerateGroups(Pub.Reputation.Enumerator enumerator)
         {
             GroupEnumerator callback = new(enumerator);
             global::Liberty.Game.Common.Reputation.enumerate(callback);
-            return 0;
         }
     }
 }

@@ -6,19 +6,11 @@ public partial class SystemInfo
 {
     public SystemInfo(uint id)
     {
-        CommReferrable.Construct(this);
         system_id = id;
         use_count = 0;
-        local_faction = 0;
         rpop_solar_detection = true;
         encounter_params = null;
     }
-
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
 
     public SystemZone? find_zone(uint zone)
     {
@@ -105,14 +97,12 @@ public partial class SystemInfo
             return;
         }
 
-        using INI_Reader system_ini = new();
+        INI_Reader system_ini = new();
         if (ini == null)
         {
             ini = system_ini;
             Pub.BuildSystemReader(system_ini, system_id);
         }
-
-        local_faction = 0;
 
         StdMap<uint, TradeLaneRingInfo> rings = new(() => new TradeLaneRingInfo());
 
@@ -123,17 +113,7 @@ public partial class SystemInfo
 
         while (ini.read_header())
         {
-            if (ini.is_header("System") || ini.is_header("SystemInfo"))
-            {
-                while (ini.read_value())
-                {
-                    if (ini.is_value("local_faction"))
-                    {
-                        Pub.Reputation.GetReputationGroup(ref local_faction, ini.get_value_string());
-                    }
-                }
-            }
-            else if (full && ini.is_header("EncounterParameters"))
+            if (full && ini.is_header("EncounterParameters"))
             {
                 ini.read_value();
                 ID_String nickname = new(ini.get_value_string());
@@ -141,10 +121,10 @@ public partial class SystemInfo
                 string file = "";
                 file = Text.Fit(ini.get_value_string(), 260 - 1);
 
-                using INI_Reader encounter_ini = new();
+                INI_Reader encounter_ini = new();
                 if (OpenDataIni(file, encounter_ini))
                 {
-                    encounter_params!.encounters[nickname.get_id()] = new Encounter(encounter_ini, nickname, system_id);
+                    encounter_params!.encounters[nickname.get_id()] = new Encounter(encounter_ini, system_id);
                 }
             }
             else if (ini.is_header("Object"))
@@ -208,10 +188,6 @@ public partial class SystemInfo
                     {
                         Pub.GetSystemID(ref goto_system, ini.get_value_string(0));
                         goto_object = Pub.GetNicknameId(ini.get_value_string(1));
-                    }
-                    else if (ini.is_value("reputation"))
-                    {
-                        Pub.Reputation.GetReputationGroup(ref ring.reputation, ini.get_value_string(0));
                     }
                 }
 
@@ -281,7 +257,7 @@ public partial class SystemInfo
 
     public void activate()
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
 
         Pub.BuildSystemReader(ini, system_id);
         read_objects(ini);
@@ -324,7 +300,7 @@ public partial class SystemInfo
         copy.Delete();
     }
 
-    public int build_paths(StdVector<SystemPathLabel> points)
+    public void build_paths(StdVector<SystemPathLabel> points)
     {
         Std.sort(points.begin(), points.end(), new SystemPathLabelLess().Invoke);
         patrol_paths.clear();
@@ -385,8 +361,6 @@ public partial class SystemInfo
                 path!.add_object(objects[(int)i], position);
             }
         }
-
-        return patrol_paths.size();
     }
 }
 
@@ -408,38 +382,10 @@ public static partial class Globals
         systems.clear();
     }
 
-    public static void LoadSystemData(INI_Reader ini)
+    public static void LoadSystemData()
     {
         ClearSystemInfos();
         CreateSystemInfos();
-
-        while (ini.read_header())
-        {
-            if (!ini.is_header("DynSysInfo"))
-            {
-                continue;
-            }
-
-            while (ini.read_value())
-            {
-                if (ini.is_value("nickname"))
-                {
-                    uint system = 0;
-                    Pub.GetSystemID(ref system, ini.get_value_string());
-
-                    SystemInfo? info = GetSystemInfo(system);
-                    if (info != null)
-                    {
-                        info.load_dyn(ini);
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
-    public static void SaveSystemData(CFile? arg0)
-    {
     }
 }
 

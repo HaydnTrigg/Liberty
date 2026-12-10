@@ -89,7 +89,6 @@ public static unsafe partial class User32
 
     public const uint WmDestroy = 0x0002;
     public const uint WmClose = 0x0010;
-    public const uint WmQuit = 0x0012;
     public const uint WmActivateApp = 0x001C;
     public const uint WmSetFocus = 0x0007;
     public const uint WmKillFocus = 0x0008;
@@ -241,12 +240,6 @@ public static unsafe partial class User32
 
     [LibraryImport("user32.dll")]
     public static partial nint LoadIconW(nint instance, nint name);
-
-    [LibraryImport("user32.dll")]
-    public static partial nint SetCursor(nint cursor);
-
-    [LibraryImport("user32.dll")]
-    public static partial nint GetCursor();
 
     [LibraryImport("user32.dll")]
     public static partial short GetKeyState(int virtualKey);

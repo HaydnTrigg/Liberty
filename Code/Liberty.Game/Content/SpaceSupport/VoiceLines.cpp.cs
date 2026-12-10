@@ -4,9 +4,9 @@ using static Liberty.Game.Content.VoiceLines_cpp;
 
 public static partial class Globals
 {
-    public static int SendNpcComm(SystemInfo? arg0, uint sender, uint receiver, ref uint lines, int count, uint voice, uint name, in Costume costume, uint text, float delay, bool flag)
+    public static void SendNpcComm(uint sender, uint receiver, ref uint lines, int count, uint voice, uint name, in Costume costume, uint text, float delay, bool global)
     {
-        return Pub.SpaceObj.SendComm(sender, receiver, voice, in costume, name, ref lines, count, text, delay, flag);
+        Pub.SpaceObj.SendComm(sender, receiver, voice, in costume, name, ref lines, count, text, delay, global);
     }
 
     public static float GetVoiceLineLength(uint voice, uint line)
@@ -22,7 +22,7 @@ public static partial class Globals
         return -1.0f;
     }
 
-    public static int LoadVoiceLineLengths(INI_Reader ini)
+    public static void LoadVoiceLineLengths(INI_Reader ini)
     {
         uint voice = 0;
 
@@ -64,7 +64,6 @@ public static partial class Globals
         }
 
         Std.sort(voice_lines.begin(), voice_lines.end(), VoiceLineLess);
-        return voice_lines.size();
     }
 
     public static void CensusVoiceLines(CensusWriter census)

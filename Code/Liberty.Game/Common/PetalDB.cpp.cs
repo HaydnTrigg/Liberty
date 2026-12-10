@@ -8,13 +8,6 @@ public partial class PetalInterfaceDatabase
     {
     }
 
-    protected virtual void Destruct()
-    {
-        destroy();
-    }
-
-    public void Delete() => Destruct();
-
     public void destroy()
     {
         foreach (StdMap<uint, PetalInterfaceDatabase.petal_record> category in records)
@@ -32,7 +25,7 @@ public partial class PetalInterfaceDatabase
         string mesh = "";
         string[] hardpoints = Arrays.Text(MAX_HARDPOINTS);
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(path, false))
         {
             COMMON_ERROR("Common/PetalDB.cpp", 67, "Cannot open petal database file %s\n", path);

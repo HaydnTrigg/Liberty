@@ -9,16 +9,7 @@ public struct IVP_Sphere_Solver_Template
 
 public partial class IVP_Vector_of_Objects_128 : IVP_U_Vector<IVP_Real_Object>
 {
-	private readonly IVP_Real_Object[] elem_buffer;
-
-	public IVP_Vector_of_Objects_128() : base(128, true) { elem_buffer = elems; }
-
-	public void reset()
-	{
-		elems = elem_buffer;
-		memsize = 128;
-		elems_preallocated = true;
-	}
+	public IVP_Vector_of_Objects_128() : base(128, true) { }
 }
 
 public partial class IVP_Sphere_Solver

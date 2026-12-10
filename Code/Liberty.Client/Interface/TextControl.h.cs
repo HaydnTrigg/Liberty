@@ -19,7 +19,6 @@ public partial class TextControl : WinControl
     public float width;
     public float height;
     public TextBlock? block;
-    public int lineCount;
     public int toolTipIds;
     public RGBA color = new();
     public float cutLeft;
@@ -58,8 +57,6 @@ public static partial class TextControl_h
 {
     public const int TEXT_SET_TEXT = 0x1D;
     public const int TEXT_SET_IDS = 0x1E;
-    public const int TEXT_GET_LENGTH = 0x20;
-    public const int TEXT_GET_LINES = 0x21;
     public const int TEXT_SET_CUT = 0x23;
     public const int TEXT_SET_CLICKABLE = 0x24;
     public const int TEXT_MOUSE_OVER = 0x46;

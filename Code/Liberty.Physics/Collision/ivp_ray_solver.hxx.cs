@@ -23,7 +23,6 @@ public unsafe partial class IVP_Ray_Hit
 	public IVP_U_Float_Point hit_surface_direction_os;
 	public IVP_Real_Object hit_real_object;
 	public IVP_Compact_Ledge* hit_compact_ledge;
-	public IVP_Compact_Triangle* hit_compact_triangle;
 	public IVP_FLOAT hit_distance;
 }
 
@@ -37,7 +36,7 @@ public partial class IVP_Ray_Solver_Template
 
 public unsafe interface IVP_Ray_Hit_Listener
 {
-	void add_hit_object(IVP_Real_Object @object, IVP_Compact_Ledge* compact_ledge, IVP_Compact_Triangle* compact_triangle, IVP_DOUBLE hit_dist, ref IVP_U_Point hit_sur_vec_os);
+	void add_hit_object(IVP_Real_Object @object, IVP_Compact_Ledge* compact_ledge, IVP_DOUBLE hit_dist, ref IVP_U_Point hit_sur_vec_os);
 }
 
 public unsafe partial class IVP_Ray_Solver_Os
@@ -61,7 +60,7 @@ public abstract unsafe partial class IVP_Ray_Solver : IVP_Ray_Hit_Listener
 	public IVP_FLOAT ray_length;
 	public IVP_RAY_SOLVER_FLAGS ray_flags;
 
-	public abstract void add_hit_object(IVP_Real_Object @object, IVP_Compact_Ledge* compact_ledge, IVP_Compact_Triangle* compact_triangle, IVP_DOUBLE hit_dist, ref IVP_U_Point hit_sur_vec_os);
+	public abstract void add_hit_object(IVP_Real_Object @object, IVP_Compact_Ledge* compact_ledge, IVP_DOUBLE hit_dist, ref IVP_U_Point hit_sur_vec_os);
 
 }
 

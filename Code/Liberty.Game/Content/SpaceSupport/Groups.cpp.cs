@@ -38,7 +38,7 @@ public partial class SpaceSupport
         return best;
     }
 
-    public bool replace_leader(SystemInfo? system, NpcShip? leader)
+    public bool replace_leader(NpcShip? leader)
     {
         if (leader == null || IsFollower(leader))
         {
@@ -269,17 +269,17 @@ public static partial class Globals
 
         CollectFollowers(members1, group);
 
-        int count1 = mp_formation.positions.size();
+        int position_count = mp_formation.positions.size();
 
         foreach (NpcDirectives? member in joining)
         {
             int i = 0;
 
-            while (i < count1 && IsPositionTaken(members1, i))
+            while (i < position_count && IsPositionTaken(members1, i))
             {
                 i++;
             }
-            if (i == count1)
+            if (i == position_count)
             {
                 return -5;
             }
@@ -484,7 +484,7 @@ public static partial class Globals
         Pub.SpaceObj.Relocate(ship, system, position, orientation);
         if (system == 0)
         {
-            CancelDock(ship, 0, false);
+            CancelDock(ship, false);
         }
         UpdateDockReservations();
     }
@@ -501,11 +501,6 @@ public static partial class Globals
 
         foreach (NpcShip? ship in system!.ships)
         {
-            if (ship!.unknown5A8)
-            {
-                continue;
-            }
-
             Vector position = ship.get_position();
 
             if (((view.Translation - position).MagnitudeSquared() <= near_squared ||

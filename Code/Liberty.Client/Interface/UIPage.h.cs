@@ -10,19 +10,14 @@ public static partial class UIPage
         public string? name;
         public float x;
         public float y;
-        public float width;
-        public float height;
-        public UIPage.ControlDesc?[]? children;
     }
 
     public partial class PageDesc
     {
-        public float aspect;
         public UIPage.ControlDesc?[]? controls;
 
         public void Zero()
         {
-            aspect = 0.0f;
             controls = null;
         }
     }
@@ -66,52 +61,20 @@ public static partial class UIPage
         public bool horizontal;
     }
 
-    public partial class Allocations : StdSet<object?>
-    {
-        protected virtual void Destruct()
-        {
-            free();
-        }
-
-        public void Delete() => Destruct();
-
-        public void add(object? p)
-        {
-            insert(p);
-        }
-
-        public void free()
-        {
-            Iterator it = begin();
-            while (it != end())
-            {
-                it = erase(it);
-            }
-        }
-    }
-
     public partial class PageLoader
     {
         public void clear()
         {
-            allocations.free();
             controls.clear();
             page.Zero();
         }
 
         public StdList<UIPage.ControlDesc?> controls = new();
         public UIPage.PageDesc page = new();
-        public UIPage.Allocations allocations = new();
     }
 
     public partial interface IUIPage
     {
-        int get_count();
-
-        string? get_name(int index);
-
-        Win3D? get_window(int index);
-
         Win3D? find(string? name);
     }
 
@@ -133,10 +96,9 @@ public static partial class UIPage
             window = default;
         }
 
-        public UIPage.WinPtr<T> CopyFrom(Win3D? win)
+        public void CopyFrom(Win3D? win)
         {
             window = (T?)(object?)win;
-            return this;
         }
 
         public T? Arrow()

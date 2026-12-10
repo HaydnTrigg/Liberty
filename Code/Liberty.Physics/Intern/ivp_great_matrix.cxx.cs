@@ -7,7 +7,6 @@ internal static class ivp_great_matrix_cxx
 {
 	public const int IVP_UNILATERAL_SOLVER_MAX_STEP = 250;
 	public const float IVP_STATIC_FRICTION_TEST_EPS = 0.00001f;
-	public const float COMPLEX_EPS = 10E-6f;
 	public const int IVP_NUMERIC_TEST_EVERY_N = 7;
 }
 
@@ -425,7 +424,6 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 	private void alloc_memory(IVP_U_Memory my_mem)
 	{
 		actives_inactives_ignored = (int*)my_mem.get_mem((uint)(sizeof(int) * aligned_size));
-		variable_is_found_at = (int*)my_mem.get_mem((uint)(sizeof(int) * aligned_size));
 
 		accel = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
 		delta_accel = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
@@ -485,7 +483,6 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		for (i = 0; i < aligned_size; i++)
 		{
 			actives_inactives_ignored[i] = i;
-			variable_is_found_at[i] = i;
 			result_vec_out[i] = 0.0f;
 			accel[i] = -b_in[i];
 		}
@@ -499,8 +496,6 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		first_permute_ignored = 0;
 		second_permute_ignored = 0;
 
-		debug_no_lu_count = 0;
-		debug_lcs = 0;
 
 		startup_setup(actives_at_begin);
 		IVP_RETURN_TYPE ret_val = solve_lc();
@@ -881,8 +876,6 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		full_space_1 = actives_inactives_ignored[first_nr];
 		actives_inactives_ignored[first_nr] = full_space_0;
 		actives_inactives_ignored[second_nr] = full_space_1;
-		variable_is_found_at[full_space_0] = first_nr;
-		variable_is_found_at[full_space_1] = second_nr;
 	}
 
 	private void update_step_vars(IVP_DOUBLE step_size)
@@ -939,7 +932,6 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		}
 		else
 		{
-			debug_no_lu_count++;
 			sub_solver_mat.columns = r_actives;
 			sub_solver_mat.calc_aligned_row_len();
 			int ignored_index = actives_inactives_ignored[ignored_pos];
@@ -1048,7 +1040,6 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 	private void startup_setup(int try_actives)
 	{
 		r_actives = try_actives;
-		aligned_sub_size = (int)((uint)(r_actives + IVP_VECFPU_SIZE - 1) & IVP_VECFPU_MASK);
 		ignored_pos = try_actives;
 		lu_sub_solver.n_sub = r_actives;
 
@@ -1175,9 +1166,6 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		if (full_setup_test_ranges() > 0)
 		{
 			return full_setup();
-		}
-		else
-		{
 		}
 
 		return IVP_OK;

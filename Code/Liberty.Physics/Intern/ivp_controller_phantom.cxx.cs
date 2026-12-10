@@ -6,7 +6,6 @@ public partial class IVP_Template_Phantom
 	public IVP_Template_Phantom()
 	{
 		exit_policy_extra_radius = 0.5f;
-		exit_policy_extra_time = 0.5f;
 	}
 }
 
@@ -29,14 +28,12 @@ public partial class IVP_Controller_Phantom
 		for (int i = listeners.len() - 1; i >= 0; i--)
 		{
 			IVP_Listener_Phantom l = listeners.element_at(i);
-			l.phantom_is_going_to_be_deleted_event(this);
+			l.phantom_is_going_to_be_deleted_event();
 		}
 		@object.controller_phantom = null;
-		mindist_core_counter?.Delete(); mindist_core_counter = null;
 		mindist_object_counter?.Delete(); mindist_object_counter = null;
 
 		set_of_objects?.Delete(); set_of_objects = null;
-		set_of_cores?.Delete(); set_of_cores = null;
 
 		set_of_mindists.Delete();
 	}
@@ -65,29 +62,6 @@ public partial class IVP_Controller_Phantom
 			{
 				mindist_object_counter.add_elem(other_object, 1);
 				set_of_objects.add_element(other_object);
-			}
-		}
-		if (set_of_cores != null)
-		{
-			IVP_Real_Object other_object;
-			if (mindist.get_synapse(0).get_object() == @object)
-			{
-				other_object = mindist.get_synapse(1).get_object();
-			}
-			else
-			{
-				other_object = mindist.get_synapse(0).get_object();
-			}
-			IVP_Core other_core = other_object.get_core();
-			int x = mindist_core_counter.find_elem(other_core);
-			if (x != 0)
-			{
-				mindist_core_counter.change_elem(other_core, (x + 1));
-			}
-			else
-			{
-				mindist_core_counter.add_elem(other_core, 1);
-				set_of_cores.add_element(other_core);
 			}
 		}
 
@@ -123,29 +97,6 @@ public partial class IVP_Controller_Phantom
 				set_of_objects.remove_element(other_object);
 			}
 		}
-		if (set_of_cores != null)
-		{
-			IVP_Real_Object other_object;
-			if (mindist.get_synapse(0).get_object() == @object)
-			{
-				other_object = mindist.get_synapse(1).get_object();
-			}
-			else
-			{
-				other_object = mindist.get_synapse(0).get_object();
-			}
-			IVP_Core other_core = other_object.get_core();
-			int x = mindist_core_counter.find_elem(other_core);
-			if (x > 1)
-			{
-				mindist_core_counter.change_elem(other_core, (x - 1));
-			}
-			else
-			{
-				mindist_core_counter.remove_elem(other_core);
-				set_of_cores.remove_element(other_core);
-			}
-		}
 
 		for (int i = listeners.len() - 1; i >= 0; i--)
 		{
@@ -170,27 +121,10 @@ public partial class IVP_Controller_Phantom
 			mindist_object_counter = null;
 		}
 
-		if (templat.manage_intruding_cores != IVP_FALSE)
+		if (@object.get_movement_state() == IVP_MT_STATIC)
 		{
-			set_of_cores = new IVP_U_Set_Active<IVP_Core>(16);
-			mindist_core_counter = new IVP_VHash_Store<int>(16);
-		}
-		else
-		{
-			set_of_cores = null;
-			mindist_core_counter = null;
-		}
-
-		if (templat.dont_check_for_unmoveables != IVP_FALSE)
-		{
-		}
-		else
-		{
-			if (@object.get_movement_state() == IVP_MT_STATIC)
-			{
-				@object.set_movement_state(IVP_MT_STATIC_PHANTOM);
-				@object.get_environment().get_mindist_manager().recheck_ov_element(@object);
-			}
+			@object.set_movement_state(IVP_MT_STATIC_PHANTOM);
+			@object.get_environment().get_mindist_manager().recheck_ov_element(@object);
 		}
 
 		exit_policy_extra_radius = templat.exit_policy_extra_radius;

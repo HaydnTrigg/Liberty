@@ -7,11 +7,7 @@ using static Liberty.Client.RemoteServer.DllMain_cpp;
 
 public static partial class Globals
 {
-    public static void Liberty()
-    {
-    }
-
-    public static bool DllMain(object? hinstDLL, uint fdwReason, object? lpvReserved)
+    public static void DllMain(uint fdwReason)
     {
         switch (fdwReason)
         {
@@ -21,8 +17,6 @@ public static partial class Globals
                     .Export("GetChatServerInterface", (GetChatServerInterfaceProc)Globals.GetChatServerInterface));
                 break;
         }
-
-        return true;
     }
 }
 

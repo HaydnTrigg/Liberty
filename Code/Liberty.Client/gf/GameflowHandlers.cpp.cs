@@ -27,12 +27,12 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_SERVER_SETADDITEM(uint client, uint combined, EquipDesc item)
     {
-        Player_AddItem(combined, item);
+        Player_AddItem(item);
     }
 
     public override void Send_FLPACKET_SERVER_SETREMOVEITEM(uint client, uint result, ushort id, uint count)
     {
-        Player_RemoveItem(result, id, (int)count);
+        Player_RemoveItem(id, (int)count);
     }
 
     public override void Send_FLPACKET_SERVER_SETSTARTROOM(uint client, uint @base, uint room)
@@ -47,7 +47,6 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_SERVER_GFDESTROYCHARACTER(uint client, uint room, uint id)
     {
-        locationController.destroy_character(room, id);
     }
 
     public override void Send_FLPACKET_SERVER_GFCOMPLETECHARLIST(uint client, uint room)

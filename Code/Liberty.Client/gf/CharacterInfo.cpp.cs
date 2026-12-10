@@ -9,13 +9,6 @@ public partial class CharacterInfoManager
         clear_set();
     }
 
-    protected virtual void Destruct()
-    {
-        shutdown();
-    }
-
-    public void Delete() => Destruct();
-
     public void clear_set()
     {
         handle = null;
@@ -26,11 +19,7 @@ public partial class CharacterInfoManager
         paths.clear();
         scripts.clear();
         requests.clear();
-        if (handle != null)
-        {
-            DALib.Anim.ReleaseScriptSetArchetype(handle);
-            handle = null;
-        }
+        handle = null;
     }
 
     public CharacterScript? find(uint id)
@@ -313,11 +302,6 @@ public static partial class Globals
         }
         if (DALib.Anim != null)
         {
-            if (manager.handle != null)
-            {
-                DALib.Anim.ReleaseScriptSetArchetype(manager.handle);
-                manager.handle = null;
-            }
             manager.handle = DALib.Anim.CreateEmptyScriptSetArchetype();
         }
     }
@@ -452,9 +436,9 @@ internal static partial class CharacterInfo_cpp
         public string path;
     }
 
-    internal static void AddScriptCallback(string? name, object? misc)
+    internal static void AddScriptCallback(string? name, object? userData)
     {
-        ScriptEnumContext context = (ScriptEnumContext)misc!;
+        ScriptEnumContext context = (ScriptEnumContext)userData!;
         context.manager!.add_script(name, context.path);
     }
 

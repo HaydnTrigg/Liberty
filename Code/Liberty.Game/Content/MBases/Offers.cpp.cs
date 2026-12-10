@@ -4,7 +4,7 @@ using static Liberty.Game.Content.Offers_cpp;
 
 public static partial class Globals
 {
-    public static bool ReadNpc(ref ID_String nickname, NpcRecord npc, INI_Reader ini, uint @base)
+    public static void ReadNpc(ref ID_String nickname, NpcRecord npc, INI_Reader ini, uint @base)
     {
         while (ini.read_value())
         {
@@ -50,8 +50,6 @@ public static partial class Globals
                 npc.rooms.push_back(Pub.GF.FindLocation(@base, ini.get_value_string()));
             }
         }
-
-        return !nickname.IsEmpty() && npc.is_valid();
     }
 }
 
@@ -63,7 +61,7 @@ public partial class NpcRecord
 
         weighted_vector<int> choices = new();
         choices.reserve(5);
-        if (AreMissionOffersOn() && !missions.empty())
+        if (!missions.empty())
         {
             choices.push_back(new StdPair<int, float>(Offer.MISSION, MISSION_OFFER_WEIGHT));
         }
@@ -125,7 +123,7 @@ public partial class NpcRecord
                 }
                 else
                 {
-                    info.mission!.destroy_parms(info.parms);
+                    info.mission!.destroy_parms();
                     ((IRefCounted)info.mission).Release();
                 }
             }

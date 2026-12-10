@@ -9,12 +9,6 @@ public partial interface MessageHandler
 
     void receive_message(StateMachineMessage? message);
 
-    void send_immediate_message(StateMachineMessage? message, uint receiver);
-
-    void send_delayed_message(StateMachineMessage? message, float delay, uint receiver);
-
-    void send_delayed_message_to_me(StateMachineMessage? message, float delay, int state);
-
     uint get_id();
 
     static uint get_id(MessageHandler self)

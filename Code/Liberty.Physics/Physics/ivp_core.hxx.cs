@@ -7,7 +7,6 @@ namespace Liberty.Physics;
 
 public static partial class ivp_core
 {
-	public const IVP_DOUBLE MAX_OBJECT_ROT_SPEED = IVP_PI * 0.5f;
 	public const float IVP_OBJECT_MOVING_FAST = 1.0f;
 }
 
@@ -20,22 +19,10 @@ public partial class IVP_Old_Sync_Rot_Z
 
 public struct IVP_Core_Friction_Info
 {
-	public object union_value;
+	private object? union_value;
 
-	public struct For_Unmoveables
-	{
-		private object union_value;
-		public IVP_Friction_Hash l_friction_info_hash { readonly get => union_value as IVP_Friction_Hash; set => union_value = value; }
-	}
-
-	public struct For_Moveables
-	{
-		private object union_value;
-		public IVP_Friction_Info_For_Core moveable_core_friction_info { readonly get => union_value as IVP_Friction_Info_For_Core; set => union_value = value; }
-	}
-
-	[UnscopedRef] public ref For_Unmoveables for_unmoveables => ref Unsafe.As<IVP_Core_Friction_Info, For_Unmoveables>(ref this);
-	[UnscopedRef] public ref For_Moveables for_moveables => ref Unsafe.As<IVP_Core_Friction_Info, For_Moveables>(ref this);
+	public IVP_Friction_Hash? l_friction_info_hash { readonly get => union_value as IVP_Friction_Hash; set => union_value = value; }
+	public IVP_Friction_Info_For_Core? moveable_core_friction_info { readonly get => union_value as IVP_Friction_Info_For_Core; set => union_value = value; }
 }
 
 public partial class IVP_Vector_of_Objects : IVP_U_Vector<IVP_Real_Object>
@@ -53,11 +40,9 @@ public unsafe partial class IVP_Core_Fast_Static
 	public IVP_BOOL physical_unmoveable;
 	public IVP_BOOL is_in_wakeup_vec;
 	public IVP_BOOL rot_inertias_are_equal;
-	public IVP_BOOL pinned;
 	public IVP_FLOAT upper_limit_radius;
 	public IVP_FLOAT max_surface_deviation;
 	public IVP_Environment environment;
-	public object car_wheel;
 
 	internal IVP_U_Float_Hesse rot_inertia;
 
@@ -115,31 +100,20 @@ public partial class IVP_Core : IVP_Core_Fast, IVP_Serial
 	int IVP_Serial.ivp_serial => ivp_serial;
 
 	public IVP_U_Vector<IVP_Controller> controllers_of_core = new IVP_U_Vector<IVP_Controller>();
-	public IVP_Core merged_core_which_replace_this_core;
 	public IVP_Simulation_Unit sim_unit_of_core;
 
 	public IVP_Array2<IVP_Time> time_of_calm_reference;
 	public IVP_Array2<IVP_U_Float_Quat> q_world_f_core_calm_reference;
 	public IVP_Array2<IVP_U_Float_Point> position_world_f_core_calm_reference;
 
-	public struct Tmp
-	{
-		public IVP_Core union_find_father;
-	}
-	public Tmp tmp;
-
-	public struct Tmp_Null
-	{
-		public IVP_Old_Sync_Rot_Z old_sync_info;
-	}
-	public Tmp_Null tmp_null;
+	public IVP_Core union_find_father;
+	public IVP_Old_Sync_Rot_Z old_sync_info;
 
 	public IVP_Time_CODE mindist_event_already_done;
 
-	public void set_fast_piling_allowed(IVP_BOOL bool_flag) { fast_piling_allowed_flag = bool_flag; }
 	public IVP_BOOL fast_piling_allowed() { return (IVP_BOOL)fast_piling_allowed_flag; }
 
-	public void calc_next_PSI_matrix(IVP_U_Vector<IVP_Core> cores_which_needs_calc_next_psi, IVP_Event_Sim e)
+	public void calc_next_PSI_matrix(IVP_U_Vector<IVP_Core> cores_which_needs_calc_next_psi)
 	{
 		cores_which_needs_calc_next_psi.add(this);
 	}

@@ -32,19 +32,19 @@ public sealed class Hardpoints : IEngineComponent
         return true;
     }
 
-    public bool CreateArchetype(int archetype, FileSystem files)
+    public void CreateArchetype(int archetype, FileSystem files)
     {
         List<Hardpoint>? hardpoints = null;
 
         if (!files.SetCurrentDirectory("Hardpoints"))
         {
-            return false;
+            return;
         }
 
         nint typeSearch = files.FindFirst("*", out FindData typeFound);
         if (typeSearch == FileSystem.InvalidHandle)
         {
-            return false;
+            return;
         }
 
         do
@@ -109,8 +109,6 @@ public sealed class Hardpoints : IEngineComponent
 
         files.FindClose(typeSearch);
         files.SetCurrentDirectory("..");
-
-        return hardpoints != null;
     }
 
     public bool RetrieveHardpointInfo(int archetype, PartName name, out HardpointInfo info)
@@ -144,7 +142,7 @@ public sealed class Hardpoints : IEngineComponent
     public int Connect(int parent, PartName parentHardpoint, int child, PartName childHardpoint)
     {
         SceneEngine scene = engine!;
-        int parentArchetype = SceneEngine.InvalidIndex;
+        int parentArchetype;
         int childArchetype = SceneEngine.InvalidIndex;
         int result;
 
@@ -204,7 +202,9 @@ public sealed class Hardpoints : IEngineComponent
 
     public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
 
-    public bool CreateInstance(int instance, int archetype) => false;
+    public void CreateInstance(int instance, int archetype)
+    {
+    }
 
     public void DestroyInstance(int instance)
     {
@@ -213,8 +213,6 @@ public sealed class Hardpoints : IEngineComponent
     public void UpdateInstance(int instance, float dt)
     {
     }
-
-    public object? QueryInstanceInterface(int instance, string interfaceName) => null;
 
     private static JointType GetJointType(string name)
     {

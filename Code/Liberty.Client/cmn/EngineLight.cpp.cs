@@ -6,7 +6,6 @@ public partial class EngineLightList
 {
     public EngineLight? first;
     public EngineLight? last;
-    public int count = 0;
 }
 
 public partial class EngineLight
@@ -20,7 +19,6 @@ public partial class EngineLight
         }
         activeLights.first = null;
         activeLights.last = null;
-        activeLights.count = 0;
     }
 
     public static void set_ambient(global::Liberty.Client.RGB color)
@@ -81,7 +79,6 @@ public partial class EngineLight
             }
             prev = last;
             next = null;
-            activeLights.count++;
             ClientDALib.Pipeline!.EnableLight(lightKey, true);
         }
         else
@@ -102,7 +99,6 @@ public partial class EngineLight
             {
                 next.prev = prev;
             }
-            activeLights.count--;
             ClientDALib.Pipeline!.EnableLight(lightKey, false);
         }
     }
@@ -118,7 +114,7 @@ public partial class EngineLight
         ambient += c * f;
     }
 
-    public bool update(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector viewer, ref Vector ambient)
+    public void update(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector viewer, ref Vector ambient)
     {
         bool lit = false;
 
@@ -173,7 +169,6 @@ public partial class EngineLight
         {
             set_active(lit);
         }
-        return lit;
     }
 
     public bool get_color(float distance, ref Vector c)
@@ -203,11 +198,11 @@ public partial class EngineLight
         return changed;
     }
 
-    public bool illuminate(in Vector point, ref Vector direction, ref Vector ambient, ref Vector c)
+    public void illuminate(in Vector point, ref Vector direction, ref Vector ambient, ref Vector c)
     {
         if (!on)
         {
-            return false;
+            return;
         }
 
         float distance = 0.0f;
@@ -217,7 +212,6 @@ public partial class EngineLight
         {
             add_ambient_share(ref ambient, c, distance);
         }
-        return true;
     }
 
     public bool reaches(in Vector point, float radius)
@@ -336,9 +330,9 @@ public partial class EngineLight
         set_orientation(_transform.Orientation);
     }
 
-    public void set_type(int _type, bool _flag)
+    public void set_type(int _type, bool _effectOwned)
     {
-        flag = _flag;
+        effectOwned = _effectOwned;
         switch (_type)
         {
             case POINT:
@@ -466,7 +460,7 @@ public partial class EngineLight
         light.Theta = light.Phi * 0.5f;
     }
 
-    public bool read(string? name, string? value)
+    public void read(string? name, string? value)
     {
         if (CRuntime.StrICmp(name, "pos") == 0)
         {
@@ -513,11 +507,6 @@ public partial class EngineLight
             string curve = Text.Fit(StringIndex(value, 0), 128 - 1);
             set_color_curve(curve, (float)ValueNum(value, 1));
         }
-        else
-        {
-            return false;
-        }
-        return true;
     }
 
     public static int type_from_name(string? name)

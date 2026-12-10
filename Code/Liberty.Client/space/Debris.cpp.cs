@@ -32,7 +32,7 @@ public partial class Debris : GameObject
         CBase_state.cobj.open(arch);
     }
 
-    public override bool find_cobject(uint arg0)
+    public override bool find_cobject(uint id)
     {
         return false;
     }
@@ -142,7 +142,6 @@ public static partial class Globals
     {
         Debris debris = new Debris();
         ((CBase)debris).cobject(part);
-        ((CBase)debris).advise(true);
         debris.init(type);
         ObjDB_Add(debris, false);
         return debris;
@@ -152,7 +151,7 @@ public static partial class Globals
     {
         Debris debris = new Debris();
         arch.load();
-        arch.cliObj.load(true);
+        arch.cliObj.load();
         debris.make_cobject(arch);
         arch.Release();
 
@@ -180,11 +179,9 @@ public static partial class Globals
         return defaultArch;
     }
 
-    public static int Debris_Load(string? file, bool quiet)
+    public static void Debris_Load(string? file, bool quiet)
     {
-        int count = debrisArchs.size();
-
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (ini.open(file, false))
         {
             while (ini.read_header())
@@ -201,7 +198,6 @@ public static partial class Globals
                 "Lancer/space/Debris.cpp", 318, file);
         }
 
-        return debrisArchs.size() - count;
     }
 
     public static void Debris_Shutdown()
@@ -235,7 +231,7 @@ internal static partial class Debris_cpp
     internal static StdMap<uint, DebrisArch> debrisArchs = new(() => new DebrisArch());
     internal static DebrisArch defaultArch = new();
 
-    internal static bool ReadArch(INI_Reader ini, bool quiet)
+    internal static void ReadArch(INI_Reader ini, bool quiet)
     {
         DebrisArch arch = new DebrisArch();
         ID_String nickname = new ID_String();
@@ -294,7 +290,7 @@ internal static partial class Debris_cpp
 
         if (nickname.IsEmpty())
         {
-            return false;
+            return;
         }
 
         if (!debrisArchs.emplace(nickname.id, arch).second)
@@ -304,8 +300,6 @@ internal static partial class Debris_cpp
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Duplicate [Debris] name(%s).  First kept, second ignored!",
                     "Lancer/space/Debris.cpp", 294, nickname.get_string());
             }
-            return false;
         }
-        return true;
     }
 }

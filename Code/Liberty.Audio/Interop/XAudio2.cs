@@ -16,8 +16,6 @@ internal static unsafe partial class XAudio2Library
 
     public const uint LoopInfinite = 255;
 
-    public const uint DefaultChannels = 0;
-
     public const uint DefaultSampleRate = 0;
 
     public const int GameEffectsCategory = 6;
@@ -84,7 +82,6 @@ internal unsafe struct XAudio2Voice
     private const int SetEffectParametersSlot = 6;
     private const int SetVolumeSlot = 12;
     private const int SetOutputMatrixSlot = 16;
-    private const int GetOutputMatrixSlot = 17;
     private const int DestroyVoiceSlot = 18;
 
     public const int DerivedSlot = 19;
@@ -97,38 +94,29 @@ internal unsafe struct XAudio2Voice
         }
     }
 
-    public int SetEffectParameters(uint effectIndex, void* parameters, uint parametersByteSize, uint operationSet = 0)
+    public void SetEffectParameters(uint effectIndex, void* parameters, uint parametersByteSize, uint operationSet = 0)
     {
         fixed (XAudio2Voice* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<XAudio2Voice*, uint, void*, uint, uint, int>)Com.Method(self, SetEffectParametersSlot))(
+            ((delegate* unmanaged[Stdcall]<XAudio2Voice*, uint, void*, uint, uint, int>)Com.Method(self, SetEffectParametersSlot))(
                 self, effectIndex, parameters, parametersByteSize, operationSet);
         }
     }
 
-    public int SetVolume(float volume, uint operationSet = 0)
+    public void SetVolume(float volume, uint operationSet = 0)
     {
         fixed (XAudio2Voice* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<XAudio2Voice*, float, uint, int>)Com.Method(self, SetVolumeSlot))(self, volume, operationSet);
+            ((delegate* unmanaged[Stdcall]<XAudio2Voice*, float, uint, int>)Com.Method(self, SetVolumeSlot))(self, volume, operationSet);
         }
     }
 
-    public int SetOutputMatrix(XAudio2Voice* destination, uint sourceChannels, uint destinationChannels, float* levels, uint operationSet = 0)
+    public void SetOutputMatrix(XAudio2Voice* destination, uint sourceChannels, uint destinationChannels, float* levels, uint operationSet = 0)
     {
         fixed (XAudio2Voice* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<XAudio2Voice*, XAudio2Voice*, uint, uint, float*, uint, int>)Com.Method(self, SetOutputMatrixSlot))(
+            ((delegate* unmanaged[Stdcall]<XAudio2Voice*, XAudio2Voice*, uint, uint, float*, uint, int>)Com.Method(self, SetOutputMatrixSlot))(
                 self, destination, sourceChannels, destinationChannels, levels, operationSet);
-        }
-    }
-
-    public void GetOutputMatrix(XAudio2Voice* destination, uint sourceChannels, uint destinationChannels, float* levels)
-    {
-        fixed (XAudio2Voice* self = &this)
-        {
-            ((delegate* unmanaged[Stdcall]<XAudio2Voice*, XAudio2Voice*, uint, uint, float*, void>)Com.Method(self, GetOutputMatrixSlot))(
-                self, destination, sourceChannels, destinationChannels, levels);
         }
     }
 
@@ -164,19 +152,19 @@ internal unsafe struct SourceVoice
         }
     }
 
-    public int Start(uint flags = 0, uint operationSet = 0)
+    public void Start(uint flags = 0, uint operationSet = 0)
     {
         fixed (SourceVoice* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<SourceVoice*, uint, uint, int>)Com.Method(self, StartSlot))(self, flags, operationSet);
+            ((delegate* unmanaged[Stdcall]<SourceVoice*, uint, uint, int>)Com.Method(self, StartSlot))(self, flags, operationSet);
         }
     }
 
-    public int Stop(uint flags = 0, uint operationSet = 0)
+    public void Stop(uint flags = 0, uint operationSet = 0)
     {
         fixed (SourceVoice* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<SourceVoice*, uint, uint, int>)Com.Method(self, StopSlot))(self, flags, operationSet);
+            ((delegate* unmanaged[Stdcall]<SourceVoice*, uint, uint, int>)Com.Method(self, StopSlot))(self, flags, operationSet);
         }
     }
 
@@ -188,11 +176,11 @@ internal unsafe struct SourceVoice
         }
     }
 
-    public int FlushSourceBuffers()
+    public void FlushSourceBuffers()
     {
         fixed (SourceVoice* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<SourceVoice*, int>)Com.Method(self, FlushSourceBuffersSlot))(self);
+            ((delegate* unmanaged[Stdcall]<SourceVoice*, int>)Com.Method(self, FlushSourceBuffersSlot))(self);
         }
     }
 
@@ -204,11 +192,11 @@ internal unsafe struct SourceVoice
         }
     }
 
-    public int SetFrequencyRatio(float ratio, uint operationSet = 0)
+    public void SetFrequencyRatio(float ratio, uint operationSet = 0)
     {
         fixed (SourceVoice* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<SourceVoice*, float, uint, int>)Com.Method(self, SetFrequencyRatioSlot))(self, ratio, operationSet);
+            ((delegate* unmanaged[Stdcall]<SourceVoice*, float, uint, int>)Com.Method(self, SetFrequencyRatioSlot))(self, ratio, operationSet);
         }
     }
 }
@@ -231,11 +219,11 @@ internal unsafe struct MasteringVoice
         }
     }
 
-    public int GetChannelMask(uint* mask)
+    public void GetChannelMask(uint* mask)
     {
         fixed (MasteringVoice* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<MasteringVoice*, uint*, int>)Com.Method(self, GetChannelMaskSlot))(self, mask);
+            ((delegate* unmanaged[Stdcall]<MasteringVoice*, uint*, int>)Com.Method(self, GetChannelMaskSlot))(self, mask);
         }
     }
 }

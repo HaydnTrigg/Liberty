@@ -6,7 +6,7 @@ public sealed class CloakMaterial : StandardMaterial
 
     public override string TypeName => "CloakMaterial";
 
-    public override uint Flags => MaterialFlags.Translucent | MaterialFlags.Unknown08 | MaterialFlags.ApplyPerPrimitive;
+    public override uint Flags => MaterialFlags.Translucent | MaterialFlags.OpacityPass | MaterialFlags.ApplyPerPrimitive;
 
     protected override MaterialOption[] Options => OptionTable;
 

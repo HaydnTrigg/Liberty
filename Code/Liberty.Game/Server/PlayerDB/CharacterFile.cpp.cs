@@ -13,7 +13,7 @@ public partial class PlayerData
         }
 
         bool found = false;
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         ini.open_memory(CRuntime.Ansi(file.text()), file.size());
         while (ini.read_header())
         {
@@ -156,18 +156,6 @@ public partial class PlayerData
                 {
                     data.money = FloatToInt(ini.get_value_float(0));
                 }
-                else if (ini.is_value("num_kills"))
-                {
-                    data.numKills = FloatToInt(ini.get_value_float(0));
-                }
-                else if (ini.is_value("num_misn_successes"))
-                {
-                    data.numMissionSuccesses = FloatToInt(ini.get_value_float(0));
-                }
-                else if (ini.is_value("num_misn_failures"))
-                {
-                    data.numMissionFailures = FloatToInt(ini.get_value_float(0));
-                }
                 else if (ini.is_value("pos"))
                 {
                     data.position.X = ini.get_value_float(0);
@@ -257,7 +245,6 @@ public partial class PlayerData
 
         FmtStr text = new FmtStr();
         text.begin_mad_lib(strid);
-        text.end_mad_lib();
         for (int i = count; i > 0 && index + 3 <= values; i--)
         {
             object? value = (uint)ini.get_value_int((uint)index++);
@@ -290,7 +277,7 @@ public partial class PlayerDB
         SaveGameReader save = new SaveGameReader();
         if (save.open(file))
         {
-            using INI_Reader ini = new INI_Reader();
+            INI_Reader ini = new INI_Reader();
             ini.open_memory(CRuntime.Ansi(save.text()), save.size());
             while (ini.read_header())
             {
@@ -434,9 +421,6 @@ public partial class PlayerData
         }
 
         writer.write_int("money", money);
-        writer.write_int("num_kills", numKills);
-        writer.write_int("num_misn_successes", numMissionSuccesses);
-        writer.write_int("num_misn_failures", numMissionFailures);
         writer.write_line(null);
 
         writer.write_string("voice", voice);
@@ -452,7 +436,7 @@ public partial class PlayerData
 
         if (ship == 0 && (@base & ID_MASK) == 0)
         {
-            @base = unknown3F0;
+            @base = lastBase;
         }
 
         Vector shipPosition = new Vector(0.0f, 0.0f, 0.0f);
@@ -524,11 +508,11 @@ public partial class PlayerData
         WriteEquipment(writer, equipDescList, "cargo", "equip", SinglePlayer());
         writer.write_line(null);
 
-        Universe.IBase? lastBase = Universe.get_base(unknown3F0);
-        if (!SinglePlayer() && lastBase != null)
+        Universe.IBase? lastBaseObject = Universe.get_base(lastBase);
+        if (!SinglePlayer() && lastBaseObject != null)
         {
             CharacterData data = characters[charFile];
-            writer.write_string("last_base", lastBase.get_nickname());
+            writer.write_string("last_base", lastBaseObject.get_nickname());
             writer.write_line(null);
             writer.write_float("base_hull_status", data.baseHullStatus);
             WriteCollisionGroups(writer, Archetype.GetShip(shipArchetype), data.baseCollisionGroups, "base_collision_group",
@@ -586,21 +570,18 @@ public partial class PlayerData
             data.equipIdMaker.CopyFrom(equipIdMaker);
             data.collisionGroups.CopyFrom(collisionGroups);
             data.money = money;
-            data.numKills = numKills;
-            data.numMissionSuccesses = numMissionSuccesses;
-            data.numMissionFailures = numMissionFailures;
             data.rank = (int)vibeRank;
             data.visits.CopyFrom(visits);
             data.weaponGroups = weaponGroups;
             data.@base = @base;
-            data.lastBase = unknown3F0;
+            data.lastBase = lastBase;
             data.position = shipPosition;
             data.orientation = shipOrientation;
             data.shipArchetype = shipArchetype;
             data.room = location;
             data.system = system;
             PlayerData_cpp.CopyFmtStrList(data.missionLog, missionLog);
-            data.startingRing = unknown414;
+            data.startingRing = startingRing;
             data.commCostume = commCostume;
             data.voice = voice;
             data.baseCostume = baseCostume;
@@ -629,18 +610,18 @@ public partial class PlayerData
 
 public partial class PlayerData
 {
-    public bool save()
+    public void save()
     {
         if (IsMPServer())
         {
             if (!has_character() || system == 0)
             {
-                return false;
+                return;
             }
             var it = characters.find(charFile);
             if (it == characters.end())
             {
-                return false;
+                return;
             }
 
             string date = "";
@@ -649,7 +630,8 @@ public partial class PlayerData
             time = CRuntime._strtime();
             date = CRuntime._strdate();
             text = Text.Fit(CFormat.Swprintf("%S %S", date, time), 256 - 1);
-            return write_save(it.Value.second.fileName, text, 0);
+            write_save(it.Value.second.fileName, text, 0);
+            return;
         }
 
         bool allowed = true;
@@ -665,13 +647,13 @@ public partial class PlayerData
         {
             CHARACTER_ID name = new CHARACTER_ID();
             PlayerData_cpp.CopyCharFilename(ref name, AUTOSAVE_NAME);
-            return save_game(name, null, AUTOSAVE_STRID);
+            save_game(name, null, AUTOSAVE_STRID);
+            return;
         }
         skipAutosave = false;
-        return false;
     }
 
-    public byte save(uint strid)
+    public void save(uint strid)
     {
         CHARACTER_ID name = new CHARACTER_ID();
         byte result = save_game(name, null, strid) ? (byte)1 : (byte)0;
@@ -683,7 +665,6 @@ public partial class PlayerData
             MakePath(ref file, path, AUTOSAVE_NAME, FILE_EXTENSION);
             result = CRuntime.CopyFile(lastSaveFile, file, false) ? (byte)1 : (byte)0;
         }
-        return result;
     }
 
     public bool save_game(in CHARACTER_ID name, string? description, uint strid)

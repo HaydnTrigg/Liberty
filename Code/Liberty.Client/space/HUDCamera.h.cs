@@ -13,10 +13,6 @@ public partial class HUDCamera : GameCamera, Event.Handler
         return 2;
     }
 
-    public bool unknownFC;
-    public bool unknownFD;
-    public bool unknownFE;
-
     protected override void Destruct()
     {
         Event.Handler.Destruct(this);

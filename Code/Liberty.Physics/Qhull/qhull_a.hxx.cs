@@ -8,81 +8,11 @@ namespace Liberty.Physics;
 public static unsafe partial class qhull_a
 {
 
-	public static bool isspace(byte c) => c == ' ' || (c >= '\t' && c <= '\r');
-	public static bool isdigit(byte c) => c >= '0' && c <= '9';
-
 	public static void qsort<T>(Span<T> @base, Func<T, T, int> comp) => Liberty.Platform.CSort.QuickSort(@base, comp);
 
 	public static void qsort(setT set, int num, Func<object?, object?, int> comp)
 	{
 		qsort<setelemT>(set.e.AsSpan(0, num), (a, b) => comp(a.p, b.p));
-	}
-
-	public static double strtod(byte* s, byte** endp)
-	{
-		byte* p = s;
-		while (isspace(*p))
-			p++;
-		byte* start = p;
-		if (*p == '+' || *p == '-')
-			p++;
-		int digits = 0;
-		while (isdigit(*p)) { p++; digits++; }
-		if (*p == '.')
-		{
-			p++;
-			while (isdigit(*p)) { p++; digits++; }
-		}
-		if (digits == 0)
-		{
-			if (endp != null)
-				*endp = s;
-			return 0.0;
-		}
-		if (*p == 'e' || *p == 'E')
-		{
-			byte* e = p + 1;
-			if (*e == '+' || *e == '-')
-				e++;
-			if (isdigit(*e))
-			{
-				while (isdigit(*e))
-					e++;
-				p = e;
-			}
-		}
-		if (endp != null)
-			*endp = p;
-		string text = new string((sbyte*)start, 0, (int)(p - start));
-		return double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
-	}
-
-	public static int strtol(byte* s, byte** endp, int @base)
-	{
-		byte* p = s;
-		while (isspace(*p))
-			p++;
-		bool negative = false;
-		if (*p == '+' || *p == '-')
-			negative = *p++ == '-';
-		if (!isdigit(*p))
-		{
-			if (endp != null)
-				*endp = s;
-			return 0;
-		}
-		long value = 0;
-		while (isdigit(*p))
-		{
-			if (value <= (long)int.MaxValue + 1)
-				value = value * 10 + (*p - '0');
-			p++;
-		}
-		if (endp != null)
-			*endp = p;
-		if (negative)
-			value = -value;
-		return value > int.MaxValue ? int.MaxValue : value < int.MinValue ? int.MinValue : (int)value;
 	}
 
 	public static string qh_printf_g(double value, int width, int precision, bool upper = false)

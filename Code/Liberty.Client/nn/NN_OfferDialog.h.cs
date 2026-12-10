@@ -11,7 +11,6 @@ public partial class NN_OfferDialog : WinControl, Event.Handler
     public ButtonControl? closeButton;
     public TextControl? title;
     public RichTextWin? body;
-    public uint unknown350;
     public WireButtonControl? declineButton;
     public TextControl? declineText;
     public WireButtonControl? close2Button;

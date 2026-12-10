@@ -34,26 +34,24 @@ public partial class FactionProps
 {
     public FactionProps()
     {
-        CommReferrable.Construct(this);
         jump_preference = 0;
         legality = 0;
         singular = true;
         mc_costume = 0;
     }
 
-    public bool get_formation(uint id, ref uint formation)
+    public void get_formation(uint id, ref uint formation)
     {
         StdMap<uint, uint>.Iterator it = formations.find(id);
         if (it == formations.end())
         {
-            return false;
+            return;
         }
 
         formation = it.Value.second;
-        return true;
     }
 
-    public bool pick_costume(int gender, ref Costume costume)
+    public void pick_costume(int gender, ref Costume costume)
     {
         StdVector<uint> matches = new();
         matches.reserve(costumes.size());
@@ -69,14 +67,13 @@ public partial class FactionProps
 
         if (matches.empty())
         {
-            return false;
+            return;
         }
 
         costume = costumes[(int)matches[RandomIndex(matches.size())]];
-        return true;
     }
 
-    public bool pick_voice(uint flags, ref uint voice)
+    public void pick_voice(uint flags, ref uint voice)
     {
         StdVector<uint> candidates = voices.Clone();
         while (!candidates.empty())
@@ -86,16 +83,14 @@ public partial class FactionProps
             if (info != null && info.has(flags))
             {
                 voice = it.Value;
-                return true;
+                return;
             }
 
             candidates.erase(it);
         }
-
-        return false;
     }
 
-    public bool pick_gender(ref int gender)
+    public void pick_gender(ref int gender)
     {
         uint males = 0;
         foreach (uint voice in voices)
@@ -109,11 +104,10 @@ public partial class FactionProps
 
         if (voices.empty())
         {
-            return false;
+            return;
         }
 
         gender = (uint)RandomIndex(voices.size()) < males ? 1 : 2;
-        return true;
     }
 }
 
@@ -205,10 +199,6 @@ public static partial class Globals
                     {
                         props.jump_preference = preference == "jumphole" ? 2 : 0;
                     }
-                }
-                else if (ini.is_value("assassinate_target"))
-                {
-                    props.assassinate_targets.push_back(CreateID(ini.get_value_string(0)));
                 }
                 else if (ini.is_value("Legality"))
                 {
@@ -307,10 +297,6 @@ public static partial class Globals
 
 public partial class IdPair
 {
-    public bool Equal(IdPair other)
-    {
-        return first == other.first && second == other.second;
-    }
 }
 
 internal static partial class FactionProps_cpp

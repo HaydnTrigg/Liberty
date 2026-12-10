@@ -167,11 +167,11 @@ public static unsafe partial class Gdi
     [LibraryImport("gdi32.dll")]
     public static partial nint CreateSolidBrush(uint color);
 
-    public static int FillRect(nint dc, in Rect rect, nint brush)
+    public static void FillRect(nint dc, in Rect rect, nint brush)
     {
         fixed (Rect* pointer = &rect)
         {
-            return FillRectImport(dc, pointer, brush);
+            FillRectImport(dc, pointer, brush);
         }
     }
 
@@ -181,15 +181,6 @@ public static unsafe partial class Gdi
         {
             *pointer = default;
             return GetObjectW(handle, sizeof(DIBSECTION), pointer);
-        }
-    }
-
-    public static int GetObject(nint handle, out BITMAP bitmap)
-    {
-        fixed (BITMAP* pointer = &bitmap)
-        {
-            *pointer = default;
-            return GetObjectW(handle, sizeof(BITMAP), pointer);
         }
     }
 
@@ -214,7 +205,7 @@ public static unsafe partial class Gdi
         }
     }
 
-    public static int GetDIBits(nint dc, nint bitmap, uint start, uint lines, ref BITMAPINFO info, uint usage) =>
+    public static void GetDIBits(nint dc, nint bitmap, uint start, uint lines, ref BITMAPINFO info, uint usage) =>
         GetDIBitsCore(dc, bitmap, start, lines, null, ref info, usage);
 
     private static int GetDIBitsCore(nint dc, nint bitmap, uint start, uint lines, byte* pixels, ref BITMAPINFO info, uint usage)
@@ -245,9 +236,6 @@ public static unsafe partial class Gdi
         }
     }
 
-    public static nint LoadImage(nint instance, int resource, uint type, int width, int height, uint flags) =>
-        LoadImageW(instance, (char*)(nint)(ushort)resource, type, width, height, flags);
-
     public static nint CreateFontIndirect(in LOGFONT font)
     {
         fixed (LOGFONT* pointer = &font)
@@ -256,25 +244,24 @@ public static unsafe partial class Gdi
         }
     }
 
-    public static bool GetTextMetrics(nint dc, out TEXTMETRIC metrics)
+    public static void GetTextMetrics(nint dc, out TEXTMETRIC metrics)
     {
         fixed (TEXTMETRIC* pointer = &metrics)
         {
             *pointer = default;
-            return GetTextMetricsA(dc, pointer) != 0;
+            GetTextMetricsA(dc, pointer);
         }
     }
 
-    public static bool GetCharWidth32(nint dc, uint first, uint last, out int width)
+    public static void GetCharWidth32(nint dc, uint first, uint last, out int width)
     {
         if (first != last)
         {
             throw new ArgumentException("one character only", nameof(last));
         }
         int value = 0;
-        bool result = GetCharWidth32W(dc, first, last, &value) != 0;
+        GetCharWidth32W(dc, first, last, &value);
         width = value;
-        return result;
     }
 
     public static bool GetTextExtentPoint32(nint dc, string text, int count, out SIZE size)
@@ -289,7 +276,7 @@ public static unsafe partial class Gdi
         return result;
     }
 
-    public static bool GetTextExtentExPoint(nint dc, string text, int count, int maxExtent, out int fit, out SIZE size)
+    public static bool GetTextExtentExPoint(nint dc, string text, int count, int maxExtent, out int fit)
     {
         SIZE extent = default;
         int fitted = 0;
@@ -299,15 +286,14 @@ public static unsafe partial class Gdi
             result = GetTextExtentExPointW(dc, characters, Math.Min(count, text.Length), maxExtent, &fitted, null, &extent) != 0;
         }
         fit = fitted;
-        size = extent;
         return result;
     }
 
-    public static bool ExtTextOut(nint dc, int x, int y, uint options, string text, int count)
+    public static void ExtTextOut(nint dc, int x, int y, uint options, string text, int count)
     {
         fixed (char* characters = text)
         {
-            return ExtTextOutW(dc, x, y, options, null, characters, (uint)Math.Min(count, text.Length), null) != 0;
+            ExtTextOutW(dc, x, y, options, null, characters, (uint)Math.Min(count, text.Length), null);
         }
     }
 
@@ -349,12 +335,11 @@ public static unsafe partial class Gdi
     [LibraryImport("gdi32.dll")]
     public static partial int GetClipRgn(nint dc, nint region);
 
-    public static int GetRgnBox(nint region, out Rect rect)
+    public static void GetRgnBox(nint region, out Rect rect)
     {
         Rect box = default;
-        int result = GetRgnBoxImport(region, &box);
+        GetRgnBoxImport(region, &box);
         rect = box;
-        return result;
     }
 
     [LibraryImport("user32.dll", EntryPoint = "FillRect")]

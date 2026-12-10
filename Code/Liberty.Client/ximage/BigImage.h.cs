@@ -1,6 +1,5 @@
 
 namespace Liberty.Client.Ximage;
-using static Liberty.Client.Ximage.Globals;
 
 public partial class BigImage : IBigImage2
 {

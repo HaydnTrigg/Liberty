@@ -24,16 +24,6 @@ public partial struct CollisionGroupDesc
         return left.id != right.id;
     }
 
-    public static bool operator <(CollisionGroupDesc left, CollisionGroupDesc right)
-    {
-        return left.id < right.id;
-    }
-
-    public static bool operator >(CollisionGroupDesc left, CollisionGroupDesc right)
-    {
-        return left.id > right.id;
-    }
-
     [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort id;
     [global::System.Runtime.InteropServices.FieldOffset(4)] public float health;
 }

@@ -1,10 +1,9 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.RepInstance_cpp;
 
 public partial class RepInstance
 {
-    public RepInstance(object? owner)
+    public RepInstance()
     {
         rep = -1;
     }
@@ -26,8 +25,4 @@ public partial class RepInstance
         Pub.Reputation.GetAffiliation(get_rep(), ref affiliation);
         return affiliation;
     }
-}
-
-internal static partial class RepInstance_cpp
-{
 }

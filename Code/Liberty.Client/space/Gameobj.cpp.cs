@@ -14,7 +14,6 @@ public partial class GameObject
         zoneImmersion = 0.0f;
         explosion = null;
         vanished_ = false;
-        unknown44_1 = false;
         fused = false;
         textLaidOut = false;
         textScreenWidth = 0;
@@ -52,7 +51,6 @@ public partial class GameObject
         {
             Explosion_Release(explosion);
         }
-        ((CBase)this).advise(false);
         if (CBase_state.cobj != null)
         {
             CBase_state.cobj.Release();
@@ -74,7 +72,6 @@ public partial class GameObject
         ((CBase)this).cobject(CObject.Alloc(cls));
         arch!.create_instance(((CBase)this).cobject());
         DALib.Engine.UpdateInstance(((CBase)this).cobject()!.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
-        ((CBase)this).advise(true);
     }
 
     public virtual void on_created()
@@ -240,35 +237,30 @@ public partial class GameObject
         }
     }
 
-    public virtual void unknown164(bool value)
-    {
-        unknown44_1 = value;
-    }
-
     public virtual void update(float dt)
     {
         actions.update(dt);
         update_zone(dt);
     }
 
-    public virtual void collide(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+    public virtual void collide(CollisionInfo info, GameObject? other, ushort other_sub_obj)
     {
-        other!.hit_by_object(info, other_sub_obj, this, sub_obj);
-        hit_object(info, sub_obj, other, other_sub_obj);
+        other!.hit_by_object(info, other_sub_obj, this);
+        hit_object(other, other_sub_obj);
     }
 
-    public virtual void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+    public virtual void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other)
     {
         float damage = Collision.CalcCollisionDamage(info.impulse.Magnitude(), get_mass(), other!.get_mass());
         EffectArch? effect = cliarch()!.GetHitEffect(damage);
-        add_hit_effect(other.get_id(), effect, info.position, info.normal, null);
+        add_hit_effect(other.get_id(), effect, info.position, info.normal);
     }
 
     public virtual void hit_by_munition(CollisionInfo info, ushort sub_obj, GameObject? munition)
     {
         Archetype.Munition? arch = (Archetype.Munition?)CProjectile.cast(munition!.CBase_state.cobj)!.projarch();
         EffectArch? effect = cliarch()!.GetHitEffect(arch!.hullDamage);
-        add_hit_effect(CMunition.cast(munition.CBase_state.cobj)!.get_owner(), effect, info.position, info.normal, null);
+        add_hit_effect(CMunition.cast(munition.CBase_state.cobj)!.get_owner(), effect, info.position, info.normal);
 
         Archetype_Client.CliMunition? cli = (Archetype_Client.CliMunition?)arch.cliObj;
         add_impact_effect(cli!.GetHitEffect(), info.position, info.normal, munition.CBase_state.cobj!.get_velocity(), null);
@@ -278,7 +270,7 @@ public partial class GameObject
     {
     }
 
-    public virtual void hit_object(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+    public virtual void hit_object(GameObject? other, ushort other_sub_obj)
     {
         if (other!.get_id() == 0 || (!global::Liberty.Game.Common.Globals.SinglePlayer() && other.owner_player() != clientID))
         {
@@ -289,15 +281,14 @@ public partial class GameObject
         float damage = Collision.CalcCollisionDamage(velocity.Magnitude(), other.get_mass(), get_mass());
 
         SSPObjCollisionInfo hit = default;
-        hit.unknown00 = get_id();
-        hit.unknown04 = sub_obj;
-        hit.unknown08 = other.get_id();
-        hit.unknown0C = other_sub_obj;
-        hit.unknown10 = damage;
-        Globals.g_pServer!.SPObjCollision(hit, clientID);
+        hit.attacker = get_id();
+        hit.target = other.get_id();
+        hit.targetSubObj = other_sub_obj;
+        hit.damage = damage;
+        Globals.g_pServer!.SPObjCollision(hit);
     }
 
-    public void add_hit_effect(uint attacker, EffectArch? arch, in Vector position, in Vector normal, EffectInstance? unused)
+    public void add_hit_effect(uint attacker, EffectArch? arch, in Vector position, in Vector normal)
     {
         if (this == Space_GetPlayer() && GetConfigOption((int)CONFIG_SURFACE_HIT_EFFECTS) == 0)
         {
@@ -459,44 +450,36 @@ public partial class GameObject
     {
     }
 
-    public override int set_throttle(float throttle)
+    public override void set_throttle(float throttle)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_axis_throttle(in Vector throttle)
+    public override void set_axis_throttle(in Vector throttle)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_nudge_vec(in Vector nudge)
+    public override void set_nudge_vec(in Vector nudge)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_strafe_dir(StrafeDir direction)
+    public override void set_strafe_dir(StrafeDir direction)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override FORMATION_RTYPE set_formation_leader(IObjRW? leader)
+    public override void set_formation_leader(IObjRW? leader)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE set_formation_offset(in Vector offset)
+    public override void set_formation_offset(in Vector offset)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE add_formation_follower(IObjRW? follower)
+    public override void add_formation_follower(IObjRW? follower)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE remove_formation_follower(IObjRW? follower)
+    public override void remove_formation_follower(IObjRW? follower)
     {
-        return NO_FORMATION;
     }
 
     public override int get_formation_follower_count()
@@ -504,39 +487,32 @@ public partial class GameObject
         return 0;
     }
 
-    public override FORMATION_RTYPE set_follow_leader(IObjRW? leader)
+    public override void set_follow_leader(IObjRW? leader)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE set_follow_offset(in Vector offset)
+    public override void set_follow_offset(in Vector offset)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE add_follow_follower(IObjRW? follower)
+    public override void add_follow_follower(IObjRW? follower)
     {
-        return NO_FORMATION;
     }
 
-    public override FORMATION_RTYPE remove_follow_follower(IObjRW? follower)
+    public override void remove_follow_follower(IObjRW? follower)
     {
-        return NO_FORMATION;
     }
 
-    public override int fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
+    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int jettison_cargo(ushort id, uint count, uint client)
+    public override void jettison_cargo(ushort id, uint count, uint client)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
+    public override void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
     {
-        return NOT_SUPPORTED;
     }
 
     public override int tractor_single(ushort tractor, IObjRW? @object, int client)
@@ -544,29 +520,24 @@ public partial class GameObject
         return NOT_SUPPORTED;
     }
 
-    public override int set_gun_target(ushort gun, IObjRW? target, ushort sub_obj, int client)
+    public override void set_gun_target(ushort gun, IObjRW? target, ushort sub_obj, int client)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int set_target(IObjRW? target, ushort sub_obj, int client)
+    public override void set_target(IObjRW? target, ushort sub_obj, int client)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int toggle_item(ushort id, bool on, int client)
+    public override void toggle_item(ushort id, bool on, int client)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int toggle_cruise(bool on, bool disrupted, int client)
+    public override void toggle_cruise(bool on, bool disrupted, int client)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int toggle_thrusters(bool on, int client)
+    public override void toggle_thrusters(bool on, int client)
     {
-        return NOT_SUPPORTED;
     }
 
     public override int use_item(ushort id, uint count, int client)
@@ -574,39 +545,33 @@ public partial class GameObject
         return NOT_SUPPORTED;
     }
 
-    public override int request_event(uint type, uint target, uint param, uint unknown, IObjAffect.RequestCB? callback)
+    public override void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback)
+    {
+    }
+
+    public override void request_cancel(uint type, uint target, uint param)
+    {
+    }
+
+    public override int go_tradelane(IObjInspect? entrance, IObjInspect? exit, bool instant)
     {
         return NOT_SUPPORTED;
     }
 
-    public override int request_cancel(uint type, uint target, uint unknown)
+    public override void stop_tradelane()
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int go_tradelane(IObjInspect? entrance, IObjInspect? exit, bool instant, float position)
+    public override void request_dock_cancel(uint target)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int stop_tradelane()
+    public override void instant_dock(uint target)
     {
-        return NOT_SUPPORTED;
     }
 
-    public override int request_dock_cancel(uint target, uint unknown)
+    public override void send_message(uint message)
     {
-        return NOT_SUPPORTED;
-    }
-
-    public override int instant_dock(uint target)
-    {
-        return NOT_SUPPORTED;
-    }
-
-    public override int send_message(uint message)
-    {
-        return NOT_SUPPORTED;
     }
 
     public uint get_attitude()
@@ -661,7 +626,6 @@ internal static partial class Gameobj_cpp
     internal const uint SELF_LIT_TYPES = 2055;
     internal const int FLUSH_VISIBILITY = 3;
     internal const int NOT_SUPPORTED = -3;
-    internal const FORMATION_RTYPE NO_FORMATION = (FORMATION_RTYPE)(-8);
 
     internal static Transform DirectionTransform(in Transform @object, in Vector direction, in Vector position)
     {

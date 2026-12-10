@@ -22,7 +22,7 @@ public partial class IVP_Hull_Manager
 		while ((syn_val = sorted_synapses.find_min_value() - hull_value_next_psi) < 0.0f)
 		{
 			IVP_Listener_Hull syn = (IVP_Listener_Hull)sorted_synapses.find_min_elem();
-			syn.hull_limit_exceeded_event(this, syn_val);
+			syn.hull_limit_exceeded_event(syn_val);
 			if (maxcnt-- < 0) break;
 		}
 	}

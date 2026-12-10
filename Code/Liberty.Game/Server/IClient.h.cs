@@ -17,15 +17,15 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_COMMON_GOTRADELANE(uint client, XGoTradelane info);
 
-    public abstract void Send_FLPACKET_COMMON_STOPTRADELANE(uint client, uint ship, uint ring1, uint ring2);
+    public abstract void Send_FLPACKET_COMMON_STOPTRADELANE(uint client, uint ship, uint ring1);
 
     public abstract void Send_FLPACKET_COMMON_JETTISONCARGO(uint client, XJettisonCargo info);
 
     public abstract void SendPacket(uint client, CDAPacket? packet);
 
-    public abstract bool Startup(uint arg0, uint arg1);
+    public abstract bool Startup(uint max_players, uint port);
 
-    public abstract void nullsub(uint arg0);
+    public abstract void ConnectResponse(uint client);
 
     public abstract void Send_FLPACKET_SERVER_LOGINRESPONSE(uint client, FLPACKET_LOGINRESPONSE info);
 
@@ -35,13 +35,9 @@ public abstract partial class IClient
 
     public abstract void Shutdown();
 
-    public abstract int DispatchMsgs();
+    public abstract void DispatchMsgs();
 
-    public abstract bool CDPClientProxy__Disconnect(uint client);
-
-    public abstract uint CDPClientProxy__GetSendQSize(uint client);
-
-    public abstract uint CDPClientProxy__GetSendQBytes(uint client);
+    public abstract void CDPClientProxy__Disconnect(uint client);
 
     public abstract double CDPClientProxy__GetLinkSaturation(uint client);
 
@@ -52,8 +48,6 @@ public abstract partial class IClient
     public abstract void Send_FLPACKET_SERVER_SETCOLLISIONGROUPS(uint client, StdList<CollisionGroupDesc> groups);
 
     public abstract void Send_FLPACKET_SERVER_SETEQUIPMENT(uint client, EquipDescVector equipment);
-
-    public abstract void Send_FLPACKET_SERVER_SETCARGO(uint client, EquipDescVector cargo);
 
     public abstract void Send_FLPACKET_SERVER_SETADDITEM(uint client, uint combined, EquipDesc item);
 
@@ -109,8 +103,6 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_SERVER_EXPLODEASTEROIDMINE(uint client, FLPACKET_EXPLODEASTEROIDMINE info);
 
-    public abstract void Send_FLPACKET_SERVER_SETGUIDEDTARGET(uint client, uint arg1, uint arg2, ushort arg3);
-
     public abstract void Send_FLPACKET_COMMON_UPDATEOBJECT(uint client, SSPObjUpdateInfoSimple info);
 
     public abstract void Send_FLPACKET_SERVER_DESTROYOBJECT(uint client, FLPACKET_DESTROYOBJECT info);
@@ -137,15 +129,11 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_SERVER_SETREPUTATION(uint client, FLPACKET_SETREPUTATION info);
 
-    public abstract void Send_FLPACKET_SERVER_ADJUSTATTITUDE(uint client, FLPACKET_ADJUSTATTITUDE info);
-
     public abstract void Send_FLPACKET_SERVER_SENDCOMM(uint client, uint sender, uint receiver, uint voice, Costume costume, uint name, global::System.ReadOnlySpan<uint> lines, int line_count, uint type, float radio_silence, bool global);
 
     public abstract void Send_FLPACKET_SERVER_SENDNNMESSAGE(uint client, uint message);
 
     public abstract void Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(uint client, FLPACKET_SETMISSIONMESSAGE info);
-
-    public abstract void Send_FLPACKET_SERVER_REPLACEMISSIONOBJECTIVE(uint client, FLPACKET_REPLACEMISSIONOBJECTIVE info);
 
     public abstract void Send_FLPACKET_SERVER_SETMISSIONOBJECTIVES(uint client, FLPACKET_SETMISSIONOBJECTIVES info);
 
@@ -155,25 +143,13 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_SERVER_MARKOBJ(uint client, uint @object, uint mark);
 
-    public abstract void Send_FLPACKET_SERVER_CFGINTERFACENOTIFICATION(uint client, FLPACKET_CFGINTERFACENOTIFICATION info);
-
     public abstract void Send_FLPACKET_SERVER_SETCASH(uint client, uint cash);
-
-    public abstract void Send_FLPACKET_SERVER_SETNUMKILLS(uint client, uint kills);
-
-    public abstract void Send_FLPACKET_SERVER_SETMISSIONSUCCESSES(uint client, uint successes);
-
-    public abstract void Send_FLPACKET_SERVER_SETMISSIONFAILURES(uint client, uint failures);
 
     public abstract void Send_FLPACKET_SERVER_LOADHINT(uint client, CostumeHint hint);
 
-    public abstract void Send_FLPACKET_SERVER_SETGROUPFEELINGS(uint client, FLPACKET_SETGROUPFEELINGS info);
-
     public abstract void Send_FLPACKET_SERVER_REQUEST_RETURNED(uint client, uint ship, uint type, int response, int param);
 
-    public abstract void Send_FLPACKET_SERVER_REPAIROBJECT(uint client, FLPACKET_REPAIROBJECT info);
-
-    public abstract void Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(uint client, uint ship_id, EquipDescVector cargo, byte arg3);
+    public abstract void Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(uint client, uint ship_id, EquipDescVector cargo);
 
     public abstract void Send_FLPACKET_SERVER_OBJECTCARGOUPDATE(uint client, uint @object, EquipDesc item);
 
@@ -182,8 +158,6 @@ public abstract partial class IClient
     public abstract void Send_FLPACKET_SERVER_SET_CAMERA(uint client, FLPACKET_SETCAMERA info);
 
     public abstract void Send_FLPACKET_SERVER_REVERT_CAMERA(uint client);
-
-    public abstract void Send_FLPACKET_SERVER_SET_STORY_CUE(uint client, uint cue);
 
     public abstract void Send_FLPACKET_COMMON_SET_WEAPON_GROUP(uint client, string groups);
 
@@ -227,23 +201,21 @@ public abstract partial class IClient
 
     public abstract void PlayerIsLeavingServer(uint client, uint player);
 
-    public abstract void Send_FLPACKET_SERVER_PLAYERLIST_2(uint client);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(uint client, uint ship_id, uint group_id);
 
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_6(uint client, uint ship_id, uint group_id);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(uint client, uint mission, uint set_by);
 
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_7(uint client, uint mission, uint set_by);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(uint client, string motd);
 
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE(uint client, string text);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(uint client, uint ship_id, uint affiliation);
 
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_2(uint client, uint ship_id, uint affiliation);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(uint client, uint player, uint rank);
 
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_3(uint client, uint player, uint rank);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(uint client, uint player, uint group_id);
 
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_4(uint client, uint player, uint group_id);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(uint client, uint player, uint system);
 
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_5(uint client, uint player, uint system);
-
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_8(uint client, StdVector<uint> list);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(uint client, StdVector<uint> list);
 
     public abstract void Send_FLPACKET_SERVER_FORMATION_UPDATE(uint client, uint ship, ref Vector offset);
 
@@ -252,8 +224,6 @@ public abstract partial class IClient
     public abstract void Send_FLPACKET_SERVER_CANCEL_MUSIC(uint client);
 
     public abstract void Send_FLPACKET_SERVER_PLAY_SOUND_EFFECT(uint client, uint sound);
-
-    public abstract void DumpPacketStats(string? file_name);
 }
 
 public partial interface IChatClient

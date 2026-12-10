@@ -25,21 +25,17 @@ public partial class Guided
         return OBJ_GUIDED;
     }
 
-    public override bool instantiate_cobject(Archetype.Root? archetype)
+    public override void instantiate_cobject(Archetype.Root? archetype)
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CGUIDED_OBJECT);
         archetype.create_instance(CBase_state.cobj);
         DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
-        ((CBase)this).advise(true);
-        return get_index() != -1;
     }
 
-    public override bool set_cobject(uint id)
+    public override void set_cobject(uint id)
     {
         CBase_state.cobj = CObject.Find(id, CObject.Class.CGUIDED_OBJECT);
-        ((CBase)this).advise(true);
-        return CBase_state.cobj != null;
     }
 
     public void get_target_position(ref Vector position)
@@ -116,7 +112,7 @@ public partial class Guided
         return !is_dead();
     }
 
-    public override void process_damage_hit(in DamageHit arg0, DamageList damage)
+    public override void process_damage_hit(in DamageHit hit, DamageList damage)
     {
         damage.set_destroyed(true);
     }
@@ -141,10 +137,10 @@ public partial class Guided
         }
 
         SSPMunitionCollisionInfo info = new SSPMunitionCollisionInfo();
-        info.unknown00 = CBase_state.cobj.get_archetype().get_id();
-        info.unknown04 = CObjectCast<CGuided>(CBase_state.cobj).get_owner();
-        info.unknown08 = collision.other.get_id();
-        info.unknown0C = collision.otherSubObj;
+        info.munition = CBase_state.cobj.get_archetype().get_id();
+        info.attacker = CObjectCast<CGuided>(CBase_state.cobj).get_owner();
+        info.target = collision.other.get_id();
+        info.targetSubObj = collision.otherSubObj;
         starSystem.munition_collision(info);
     }
 
@@ -246,7 +242,7 @@ public partial class Guided
         }
     }
 
-    public override int set_target(IObjRW? target, ushort sub_obj, int client)
+    public override void set_target(IObjRW? target, ushort sub_obj, int client)
     {
         if (client == -1)
         {
@@ -256,7 +252,7 @@ public partial class Guided
         CGuided? guided = CObjectCast<CGuided>(CBase_state.cobj);
         if (guided.munitionarch().seeker == Archetype.Munition.SeekerType.None)
         {
-            return -3;
+            return;
         }
 
         bool changed = false;
@@ -274,7 +270,6 @@ public partial class Guided
         {
             starSystem.set_gun_target(get_id(), SUBOBJ_ID_NONE, target, sub_obj, client);
         }
-        return 0;
     }
 }
 
@@ -285,19 +280,16 @@ public partial class Bullet
         return OBJ_BULLET;
     }
 
-    public override bool instantiate_cobject(Archetype.Root? archetype)
+    public override void instantiate_cobject(Archetype.Root? archetype)
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CBEAM_OBJECT);
         archetype.create_instance(CBase_state.cobj);
         DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
-        ((CBase)this).advise(true);
-        return get_index() != -1;
     }
 
-    public override bool set_cobject(uint arg0)
+    public override void set_cobject(uint id)
     {
-        return false;
     }
 
     public override bool update(float delta)
@@ -319,10 +311,10 @@ public partial class Bullet
     public override void process_collision(ObjCollision collision)
     {
         SSPMunitionCollisionInfo info = new SSPMunitionCollisionInfo();
-        info.unknown00 = CBase_state.cobj.get_archetype().get_id();
-        info.unknown04 = CObjectCast<CBeam>(CBase_state.cobj).get_owner();
-        info.unknown08 = collision.other.get_id();
-        info.unknown0C = collision.otherSubObj;
+        info.munition = CBase_state.cobj.get_archetype().get_id();
+        info.attacker = CObjectCast<CBeam>(CBase_state.cobj).get_owner();
+        info.target = collision.other.get_id();
+        info.targetSubObj = collision.otherSubObj;
         starSystem.munition_collision(info);
         object_destroyed(FUSE, collision.other.get_id());
     }

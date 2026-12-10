@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CMine_cpp;
 
 public partial class CMine
 {
@@ -32,6 +31,3 @@ public partial class CMine
     }
 }
 
-internal static partial class CMine_cpp
-{
-}

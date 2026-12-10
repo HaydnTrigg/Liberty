@@ -18,48 +18,6 @@ public static partial class Globals
 
 public static partial class Archetype
 {
-    public static uint GetIdCount(Archetype.AClassType type)
-    {
-        switch (type)
-        {
-            case AClassType.ROOT:
-                return simples.Count();
-            case AClassType.EQUIPMENT:
-                return equipment.Count();
-            case AClassType.SHIP:
-                return ships.Count();
-            case AClassType.SOLAR:
-                return solars.Count();
-            case AClassType.ASTEROID:
-                return asteroids.Count();
-            case AClassType.DYNAMIC_ASTEROID:
-                return dynamicAsteroids.Count();
-            default:
-                return 0;
-        }
-    }
-
-    public static uint GetId(Archetype.AClassType type, uint index)
-    {
-        switch (type)
-        {
-            case AClassType.ROOT:
-                return simples.GetId(index);
-            case AClassType.EQUIPMENT:
-                return equipment.GetId(index);
-            case AClassType.SHIP:
-                return ships.GetId(index);
-            case AClassType.SOLAR:
-                return solars.GetId(index);
-            case AClassType.ASTEROID:
-                return asteroids.GetId(index);
-            case AClassType.DYNAMIC_ASTEROID:
-                return dynamicAsteroids.GetId(index);
-            default:
-                return unchecked((uint)(-1));
-        }
-    }
-
     public static ushort LargeIDToSmallID(uint id)
     {
         StdMap<uint, ushort>.Iterator it = largeToSmall.find(id);
@@ -187,11 +145,6 @@ public static partial class Archetype
             return DALib.Engine.CreateInstance(engineIndex, handler);
         }
 
-        public int get_engine_index()
-        {
-            return engineIndex;
-        }
-
         public virtual bool read(INI_Reader ini)
         {
             if (ini.is_value("nickname"))
@@ -291,11 +244,7 @@ public static partial class Archetype
 
         protected virtual void free_resources()
         {
-            if (scriptIndex != null)
-            {
-                DALib.Anim.ReleaseScriptSetArchetype(scriptIndex);
-                scriptIndex = null;
-            }
+            scriptIndex = null;
             if (engineIndex != -1)
             {
                 DALib.Engine.ReleaseArchetype(engineIndex);
@@ -309,11 +258,11 @@ public static partial class Archetype
             }
         }
 
-        protected bool init_physical_representation()
+        protected void init_physical_representation()
         {
             if (engineIndex == -1)
             {
-                return false;
+                return;
             }
 
             string drive;
@@ -327,13 +276,13 @@ public static partial class Archetype
             ext = Text.Fit(ext, 256 - 1);
             if (CRuntime.StrICmp(ext, ".sph") == 0)
             {
-                return true;
+                return;
             }
 
             string path;
             path = CRuntime._makepath(drive, dir, fname, "sur");
 
-            return PhyArch.LoadSurfaces(path, phyParts);
+            PhyArch.LoadSurfaces(path, phyParts);
         }
 
         protected void free_physical_representation()
@@ -350,14 +299,13 @@ public static partial class Archetype
             refCount++;
         }
 
-        public int Release()
+        public void Release()
         {
             int count = --refCount;
             if (count == 0)
             {
                 free_resources();
             }
-            return count;
         }
 
         public PhyArch.Part? get_phy_part(uint part)
@@ -374,7 +322,7 @@ public static partial class Archetype
     {
         uint count = simples.Count();
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (ini.open(file_name, false))
         {
             while (ini.read_header())
@@ -528,7 +476,7 @@ public static partial class Archetype
             return null;
         }
 
-        public bool get_undamaged_collision_group_list(StdList<CollisionGroupDesc> groups)
+        public void get_undamaged_collision_group_list(StdList<CollisionGroupDesc> groups)
         {
             groups.clear();
 
@@ -540,7 +488,6 @@ public static partial class Archetype
                 desc.health = 1.0f;
                 groups.push_back(desc);
             }
-            return true;
         }
     }
 }
@@ -709,7 +656,7 @@ public static partial class Archetype
     {
         int count = ships.map.size();
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (ini.open(file_name, false))
         {
             Archetype.Ship? arch = null;
@@ -847,7 +794,6 @@ public static partial class Archetype
         public Solar(Archetype.ICliObj? cli = null) : base(cli)
         {
             destructible = false;
-            unknown95 = false;
             solarRadius = 500.0f;
             toughness = 0;
         }
@@ -899,7 +845,7 @@ public static partial class Archetype
     {
         int count = solars.map.size();
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (ini.open(file_name, false))
         {
             Archetype.Solar? arch = null;
@@ -1029,7 +975,6 @@ public static partial class Archetype
         public Equipment(Archetype.ICliObj? cli = null) : base(cli)
         {
             volume = 0.0f;
-            useCount = true;
             unitsPerContainer = 1;
             lootable = true;
             hitPoints = 1.0f;
@@ -1054,7 +999,6 @@ public static partial class Archetype
             }
             else if (ini.is_value("use_count"))
             {
-                useCount = ini.get_value_bool(0);
             }
             else if (ini.is_value("units_per_container"))
             {
@@ -1088,7 +1032,6 @@ public static partial class Archetype
             Archetype.Equipment other = (Archetype.Equipment)root;
 
             base.redefine(root);
-            useCount = other.useCount;
             unitsPerContainer = other.unitsPerContainer;
             volume = other.volume;
             lootable = other.lootable;
@@ -1099,7 +1042,7 @@ public static partial class Archetype
     {
         int count = equipment.map.size() + motors.map.size();
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (ini.open(file_name, false))
         {
             Archetype.Equipment? current = null;
@@ -1775,7 +1718,6 @@ public static partial class Archetype
     {
         public CloakingDevice(Archetype.ICliObj? cli = null) : base(cli)
         {
-            powerUsage = 0.0f;
             cloakinTime = 0.0f;
             cloakoutTime = 0.0f;
         }
@@ -1787,7 +1729,6 @@ public static partial class Archetype
             }
             else if (ini.is_value("power_usage"))
             {
-                powerUsage = ini.get_value_float(0);
             }
             else if (ini.is_value("cloakin_time"))
             {
@@ -1815,7 +1756,6 @@ public static partial class Archetype
         public override void redefine(Archetype.Root root)
         {
             base.redefine(root);
-            powerUsage = ((Archetype.CloakingDevice)root).powerUsage;
         }
     }
 }
@@ -1990,7 +1930,6 @@ public static partial class Archetype
     {
         public Launcher(Archetype.ICliObj? cli = null) : base(cli)
         {
-            damagePerFire = 0.0f;
             powerUsage = 0.0f;
             refireDelay = 0.0f;
             muzzleVelocity = 0.0f;
@@ -2003,7 +1942,6 @@ public static partial class Archetype
             }
             else if (ini.is_value("damage_per_fire"))
             {
-                damagePerFire = ini.get_value_float(0);
             }
             else if (ini.is_value("power_usage"))
             {
@@ -2057,8 +1995,6 @@ public static partial class Archetype
             turretLimits[1] = 0.0f;
             turretLimits[2] = 0.0f;
             turretLimits[3] = 0.0f;
-            limitedAzimuth = false;
-            limitedElevation = false;
             autoTurret = false;
             munitionRangeValid = false;
             munitionRange = 0.0f;
@@ -2085,21 +2021,11 @@ public static partial class Archetype
             {
                 turretLimits[0] = ini.get_value_float(0);
                 turretLimits[1] = ini.get_value_float(1);
-                float span = turretLimits[1] - turretLimits[0];
-                if (!(span < 0.0f || span > 360.0f || span < 1.0f))
-                {
-                    limitedAzimuth = true;
-                }
             }
             else if (ini.is_value("gun_elevation"))
             {
                 turretLimits[2] = ini.get_value_float(0);
                 turretLimits[3] = ini.get_value_float(1);
-                float span = turretLimits[3] - turretLimits[2];
-                if (!(span < 0.0f || span > 360.0f || span < 1.0f))
-                {
-                    limitedElevation = true;
-                }
             }
             else if (ini.is_value("hp_gun_type"))
             {
@@ -2592,7 +2518,7 @@ public static partial class Archetype
 {
     public partial class MotorData
     {
-        public virtual bool read(INI_Reader ini)
+        public virtual void read(INI_Reader ini)
         {
             if (ini.is_value("nickname"))
             {
@@ -2612,9 +2538,8 @@ public static partial class Archetype
             }
             else
             {
-                return false;
+                return;
             }
-            return true;
         }
 
         public virtual void redefine(Archetype.MotorData other)
@@ -2732,7 +2657,7 @@ public static partial class Archetype
         int asteroidCount = asteroids.map.size();
         int dynamicCount = dynamicAsteroids.map.size();
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (ini.open(file_name, false))
         {
             while (ini.read_header())
@@ -2826,11 +2751,6 @@ public static partial class Archetype
     public static Archetype.DynamicAsteroid? GetDynamicAsteroid(uint id)
     {
         return dynamicAsteroids.Get(id);
-    }
-
-    public static Archetype.DynamicAsteroid? GetDynamicAsteroidByName(in ID_String nickname)
-    {
-        return dynamicAsteroids.Get(nickname);
     }
 
     public static uint GetDynamicAsteroidID(in ID_String nickname)
@@ -3158,15 +3078,6 @@ internal static partial class Archetype_cpp
         public uint Count()
         {
             return (uint)map.size();
-        }
-
-        public uint GetId(uint index)
-        {
-            if (index >= (uint)map.size())
-            {
-                return 0;
-            }
-            return Std.next(map.begin(), (int)index).Value.first;
         }
 
         public bool Add(T? arch, in ID_String name, string? kind)

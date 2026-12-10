@@ -79,7 +79,7 @@ public partial class Thorn_Psys
         {
             Transform transform = frame.get_transform();
             effect.effect.SetTransform(global::Liberty.Rendering.Alchemy.FxTransformSelector.Local, transform);
-            effect.effect.UpdateTransforms(seconds);
+            effect.effect.UpdateTransforms();
             effect.effect.Update(seconds);
         }
     }

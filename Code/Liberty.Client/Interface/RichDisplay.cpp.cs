@@ -34,7 +34,7 @@ public partial class BaseRichTextWin
         defaultOutlineColor.CopyTo(outlineColor, 0);
         scrollX = scrollY = 0;
         set_origin(0, 0);
-        scrollV = scrollH = null;
+        scrollV = null;
         autoScrollBar = false;
         scrollSize = 0.02f;
         margin = 0.002f;
@@ -50,7 +50,6 @@ public partial class BaseRichTextWin
         width = height = 0.0f;
         left = top = right = bottom = 0.0f;
         rect.Left = rect.Right = rect.Top = rect.Bottom = pixelWidth = pixelHeight = 0;
-        alpha = 1.0f;
         textOffset = default;
         dirtyLayout = dirtyImage = false;
         invalidate(true, true);
@@ -63,7 +62,6 @@ public partial class BaseRichTextWin
         dc.Delete();
         trc.Delete();
         lines.Delete();
-        unknown368.Delete();
         base.Destruct();
     }
 
@@ -115,10 +113,6 @@ public partial class BaseRichTextWin
             if (scrollV != null)
             {
                 scrollV.set_pos((float)scrollY);
-            }
-            if (scrollH != null)
-            {
-                scrollH.set_pos((float)scrollX);
             }
         }
     }
@@ -241,13 +235,6 @@ public partial class BaseRichTextWin
             Transform t = Transform.Identity;
             t.Translation = new Vector(this.width, 0.0f, 0.0f);
             scrollV.place(transform * t);
-        }
-        if (scrollH != null)
-        {
-            scrollH.set_size(this.width, scrollSize);
-            Transform t = Transform.Identity;
-            t.Translation = new Vector(0.0f, this.height, 0.0f);
-            scrollH.place(transform * t);
         }
     }
 
@@ -505,7 +492,7 @@ public partial class BaseRichTextWin
         if (image.ptr != null)
         {
             Vector white = new(1.0f, 1.0f, 1.0f);
-            image.ptr.SetAlpha(alpha);
+            image.ptr.SetAlpha(1.0f);
             image.ptr.SetColor(ref white);
 
             global::Liberty.Platform.Interop.Rect dest = default;
@@ -541,32 +528,24 @@ public partial class BaseRichTextWin
             }
         }
         draw_Own();
-        post_draw();
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == SCROLL_MOVED)
         {
-            UIScroll? scroll = arg1.Ref as UIScroll;
-            if (scroll == scrollV || scroll == scrollH)
+            UIScroll? scroll = wParam.Ref as UIScroll;
+            if (scroll == scrollV)
             {
                 int x = 0;
                 int y = 0;
                 get_scroll(ref x, ref y);
-                if (scroll == scrollV)
-                {
-                    y = FloatToInt(scroll.get_pos());
-                }
-                else
-                {
-                    x = FloatToInt(scroll.get_pos());
-                }
+                y = FloatToInt(scroll.get_pos());
                 set_scroll(x, y);
                 return true;
             }
         }
-        return base.handle_command(command, arg1, arg2);
+        return base.handle_command(command, wParam, lParam);
     }
 
     public override void move_to(in Vector position)
@@ -586,13 +565,13 @@ public partial class BaseRichTextWin
         base.update_disabled();
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         if (message != WIN_SET_OFFSET)
         {
-            return base.handle_message(message, arg1, arg2);
+            return base.handle_message(message, wParam, lParam);
         }
-        set_position((Vector)arg1.Ref!);
+        set_position((Vector)wParam.Ref!);
         return 1;
     }
 }
@@ -611,10 +590,9 @@ public partial class RichTextWin
         base.Destruct();
     }
 
-    public override bool layout_lines()
+    public override void layout_lines()
     {
         LayoutRichText(trc, list, pixelWidth - TEXT_MARGIN * 2, lines, TEXT_MARGIN, 0, false, ref textHeight, wrap);
-        return true;
     }
 
     public void clear()
@@ -662,29 +640,17 @@ public partial class RichTextWin
         return result;
     }
 
-    public virtual void setup_text(Win3D? parent, string? text, float width, float height)
-    {
-        setup(parent, 0);
-        this.width = width;
-        this.height = height;
-        list.nodes.push_back(new RDLNodePtr(new TextNode()));
-        list.nodes.back().node!.ToTextNode()!.set_text(text!, -1);
-    }
 }
 
 public partial class RichTextEditWin
 {
     public RichTextEditWin()
     {
-        cursor = selectionStart = selectionEnd = 0;
+        cursor = 0;
         cursorOn = true;
-        blinkPeriod = CURSOR_BLINK_TIME;
         blinkTime = CURSOR_BLINK_TIME;
-        unknown4A8 = 4;
         cursorColor = new RGBA(255, 255, 255, 255);
         attributes.CopyFrom(new TextRenderAttributes(0, 0xFFFFFF));
-        cursorScale = CURSOR_SCALE;
-        styleKeys = -1;
         password = false;
         useStyle = false;
         maxLength = 0;
@@ -765,7 +731,7 @@ public partial class RichTextEditWin
     public void clear_text()
     {
         chars.clear();
-        cursor = selectionStart = selectionEnd = 0;
+        cursor = 0;
         rebuild();
     }
 
@@ -790,7 +756,7 @@ public partial class RichTextEditWin
             c.ch = ConvertChar(this, text![p]);
             chars.push_back(c.Clone());
         }
-        cursor = selectionStart = selectionEnd = chars.size();
+        cursor = chars.size();
         rebuild();
     }
 
@@ -812,13 +778,6 @@ public partial class RichTextEditWin
         return count + 1;
     }
 
-    public virtual void setup_edit(Win3D? parent, float width, float height)
-    {
-        setup(parent, 0);
-        this.width = width;
-        this.height = height;
-    }
-
     public override void update()
     {
         base.update();
@@ -828,7 +787,7 @@ public partial class RichTextEditWin
             cursorOn = !cursorOn;
             while (blinkTime < 0.0f)
             {
-                blinkTime += blinkPeriod;
+                blinkTime += CURSOR_BLINK_TIME;
             }
         }
     }
@@ -859,7 +818,7 @@ public partial class RichTextEditWin
             int scrollTop = 0;
             get_scroll(ref scrollLeft, ref scrollTop);
             x -= scrollLeft;
-            h = h * cursorScale - CURSOR_INSET * 2;
+            h = h * CURSOR_SCALE - CURSOR_INSET * 2;
             y = y - scrollTop + CURSOR_INSET;
             if (x >= 0.0f && pixelWidth > x && y < pixelHeight && -h < y)
             {
@@ -984,119 +943,116 @@ public partial class RichTextEditWin
         }
 
         bool handled = false;
-        if (selectionStart == selectionEnd)
+        bool styleKey = !useStyle && (state.modifiers & CONTROL_HELD) != 0;
+        handled = true;
+        switch (state.key)
         {
-            bool styleKey = !useStyle && (state.modifiers & CONTROL_HELD) != 0;
-            handled = true;
-            switch (state.key)
-            {
-                case 'B':
-                    if (styleKey && (styleKeys & 1) != 0)
-                    {
-                        attributes.bold_ = (byte)(attributes.bold_ == 0 ? 1 : 0);
-                    }
-                    else
-                    {
-                        handled = false;
-                    }
-                    break;
-                case 'I':
-                    if (styleKey && (styleKeys & 2) != 0)
-                    {
-                        attributes.italic_ = (byte)(attributes.italic_ == 0 ? 1 : 0);
-                    }
-                    else
-                    {
-                        handled = false;
-                    }
-                    break;
-                case 'U':
-                    if (styleKey && (styleKeys & 4) != 0)
-                    {
-                        attributes.underline_ = (byte)(attributes.underline_ == 0 ? 1 : 0);
-                    }
-                    else
-                    {
-                        handled = false;
-                    }
-                    break;
-                case VK_ADD:
-                    if (styleKey && (styleKeys & 0xF8) != 0)
-                    {
-                        if (attributes.face < 31)
-                        {
-                            attributes.face++;
-                        }
-                    }
-                    else
-                    {
-                        handled = false;
-                    }
-                    break;
-                case VK_SUBTRACT:
-                    if (styleKey && (styleKeys & 0xF8) != 0)
-                    {
-                        if (attributes.face > 0)
-                        {
-                            attributes.face--;
-                        }
-                    }
-                    else
-                    {
-                        handled = false;
-                    }
-                    break;
-                case VK_LEFT:
-                    set_cursor(cursor - 1);
-                    break;
-                case VK_RIGHT:
-                    set_cursor(cursor + 1);
-                    break;
-                case VK_BACK:
-                    if (cursor > 0)
-                    {
-                        set_cursor(cursor - 1);
-                        chars.erase(CharAt(chars, cursor));
-                        rebuild();
-                    }
-                    break;
-                case VK_TAB:
-                case VK_INSERT:
-                    handled = false;
-                    break;
-                case VK_HOME:
-                    set_cursor(0);
-                    break;
-                case VK_END:
-                    set_cursor(chars.size());
-                    break;
-                case VK_DELETE:
+            case 'B':
+                if (styleKey)
                 {
-                    StdVector<RichTextEditChar>.Iterator it = CharAt(chars, cursor);
-                    if (it != chars.end())
-                    {
-                        chars.erase(it);
-                        set_cursor(cursor);
-                        rebuild();
-                    }
-                    break;
+                    attributes.bold_ = (byte)(attributes.bold_ == 0 ? 1 : 0);
                 }
-                case VK_ESCAPE:
-                    if (parent != null)
-                    {
-                        parent.handle_command(RICHTEXTEDIT_CANCEL, MsgArg.Of(this), 0);
-                    }
-                    return true;
-                case VK_RETURN:
-                    if (parent != null)
-                    {
-                        parent.handle_command(RICHTEXTEDIT_ENTER, MsgArg.Of(this), 0);
-                    }
-                    return true;
-                default:
+                else
+                {
                     handled = false;
-                    break;
+                }
+                break;
+            case 'I':
+                if (styleKey)
+                {
+                    attributes.italic_ = (byte)(attributes.italic_ == 0 ? 1 : 0);
+                }
+                else
+                {
+                    handled = false;
+                }
+                break;
+            case 'U':
+                if (styleKey)
+                {
+                    attributes.underline_ = (byte)(attributes.underline_ == 0 ? 1 : 0);
+                }
+                else
+                {
+                    handled = false;
+                }
+                break;
+            case VK_ADD:
+                if (styleKey)
+                {
+                    if (attributes.face < 31)
+                    {
+                        attributes.face++;
+                    }
+                }
+                else
+                {
+                    handled = false;
+                }
+                break;
+            case VK_SUBTRACT:
+                if (styleKey)
+                {
+                    if (attributes.face > 0)
+                    {
+                        attributes.face--;
+                    }
+                }
+                else
+                {
+                    handled = false;
+                }
+                break;
+            case VK_LEFT:
+                set_cursor(cursor - 1);
+                break;
+            case VK_RIGHT:
+                set_cursor(cursor + 1);
+                break;
+            case VK_BACK:
+                if (cursor > 0)
+                {
+                    set_cursor(cursor - 1);
+                    chars.erase(CharAt(chars, cursor));
+                    rebuild();
+                }
+                break;
+            case VK_TAB:
+            case VK_INSERT:
+                handled = false;
+                break;
+            case VK_HOME:
+                set_cursor(0);
+                break;
+            case VK_END:
+                set_cursor(chars.size());
+                break;
+            case VK_DELETE:
+            {
+                StdVector<RichTextEditChar>.Iterator it = CharAt(chars, cursor);
+                if (it != chars.end())
+                {
+                    chars.erase(it);
+                    set_cursor(cursor);
+                    rebuild();
+                }
+                break;
             }
+            case VK_ESCAPE:
+                if (parent != null)
+                {
+                    parent.handle_command(RICHTEXTEDIT_CANCEL, MsgArg.Of(this), 0);
+                }
+                return true;
+            case VK_RETURN:
+                if (parent != null)
+                {
+                    parent.handle_command(RICHTEXTEDIT_ENTER, MsgArg.Of(this), 0);
+                }
+                return true;
+            default:
+                handled = false;
+                break;
         }
         return handled;
     }
@@ -1115,7 +1071,7 @@ public partial class RichTextEditWin
         }
 
         ch = ConvertChar(this, ch);
-        if (selectionStart == selectionEnd && (maxLength == 0 || (uint)chars.size() < (uint)maxLength))
+        if (maxLength == 0 || (uint)chars.size() < (uint)maxLength)
         {
             RichTextEditChar c = new();
             c.attributes.CopyFrom(attributes);
@@ -1217,9 +1173,9 @@ public partial class RichTextEditWin
 
 public static partial class Globals
 {
-    public static uint RichDisplay_AddTextModule(string? path)
+    public static void RichDisplay_AddTextModule(string? path)
     {
-        return global::Liberty.Files.Text.TextLibrary.AddModule(path);
+        global::Liberty.Files.Text.TextLibrary.AddModule(path);
     }
 
     public static bool RichDisplay_FindString(uint ids, ref string? text, ref uint length)
@@ -1298,21 +1254,21 @@ public static partial class Globals
         return true;
     }
 
-    public static bool RichText_Read(string? text, uint length, RenderDisplayList list, bool pointers)
+    public static void RichText_Read(string? text, uint length, RenderDisplayList list, bool pointers)
     {
         XMLReader reader = new();
         if (reader.read_buffer(list, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(text, 0, (int)length)), length * 2))
         {
-            return true;
+            return;
         }
-        return RichText_ReadText(text, length, list, pointers);
+        RichText_ReadText(text, length, list, pointers);
     }
 
     public static void RichDisplay_LoadFonts(string? name, global::Liberty.Files.FileSystems.FileSystem? fileSystem)
     {
         string path = "";
         GetFileSysPath(ref path, name, fileSystem);
-        using INI_Reader reader = new();
+        INI_Reader reader = new();
         if (!reader.open(path, false))
         {
             return;
@@ -1427,8 +1383,6 @@ public static partial class Globals
 
 internal static partial class RichDisplay_cpp
 {
-    internal static WINFACTORY<RichTextWin> richTextWinFactory;
-    internal static WINFACTORY<RichTextEditWin> richTextEditWinFactory;
     internal const int TEXT_MARGIN = 2;
     internal const float CURSOR_BLINK_TIME = 0.5f;
     internal const float CURSOR_SCALE = 1.0f;

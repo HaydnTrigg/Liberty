@@ -9,7 +9,6 @@ public partial class ButtonControl
         hover = false;
         flash = false;
         inside = false;
-        actionButton = false;
         pressed = false;
         noColorChange = false;
         selected = false;
@@ -25,10 +24,6 @@ public partial class ButtonControl
         drawWire = false;
         angle = 0.0f;
         rotate = false;
-        blink = false;
-        blinkOff = false;
-        blinkTimer = 0.0f;
-        unknown335 = false;
         rotationSpeed = 180.0f;
         icon = null;
     }
@@ -68,7 +63,7 @@ public partial class ButtonControl
     {
         INI_Reader? ini = param.AsObject<INI_Reader>();
 
-        setup_Own(parent, param);
+        setup_Own(parent);
 
         if (ini != null)
         {
@@ -122,7 +117,6 @@ public partial class ButtonControl
                 }
                 else if (ini.is_value("action_button"))
                 {
-                    actionButton = ini.value_num(0) != 0;
                 }
                 else if (ini.is_value("no_color_change"))
                 {
@@ -130,7 +124,6 @@ public partial class ButtonControl
                 }
                 else if (ini.is_value("no_z_enable"))
                 {
-                    zEnable = ini.value_num(0) != 0;
                 }
                 else if (ini.is_value("tooltip"))
                 {
@@ -151,7 +144,7 @@ public partial class ButtonControl
         return true;
     }
 
-    public void init(string? model, string? mesh2, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool actionButton, bool noColorChange, bool zEnable, int toolTip, int toolTip2, int @event)
+    public void init(string? model, string? mesh2, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, int toolTip, int toolTip2, int @event)
     {
         if (model != null)
         {
@@ -194,9 +187,7 @@ public partial class ButtonControl
 
         this.size = size;
         this.noMeshRender = noMeshRender;
-        this.actionButton = actionButton;
         this.noColorChange = noColorChange;
-        this.zEnable = zEnable;
         this.toolTip = toolTip;
         this.toolTip2 = toolTip2;
         this.@event = @event;
@@ -210,7 +201,7 @@ public partial class ButtonControl
         {
             return;
         }
-        if (!visible || (!drawDisabled && !active) || (blink && blinkOff))
+        if (!visible || (!drawDisabled && !active))
         {
             return;
         }
@@ -312,18 +303,15 @@ public partial class ButtonControl
         glDisable(GL_DEPTH_TEST);
 
         selected = wasSelected;
-        post_draw();
     }
 
     public override void move_to(in Vector position)
     {
-        this.position = position;
         hardpointFound = true;
-        base.move_to(attached ? position + get_hardpoint_position() : position);
+        base.move_to(position + get_hardpoint_position());
         if (@object.get_instance() != -1)
         {
-            DALib.Engine.SetPosition(@object.get_instance(), attached ? offset + transform.Translation
-                : transform.Translation);
+            DALib.Engine.SetPosition(@object.get_instance(), offset + transform.Translation);
             DALib.Engine.UpdateInstance(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
@@ -352,19 +340,15 @@ public partial class ButtonControl
                 if (!inside)
                 {
                     inside = true;
-                    notify_parent(WIN_DRAGGED_IN, 0);
                     notify_enter();
                 }
             }
             else if (inside)
             {
                 inside = false;
-                notify_parent(WIN_DRAGGED_OUT, 0);
                 notify_leave();
             }
         }
-
-        UpdateBlink(this);
     }
 
     public override void on_mouse_enter(in Vector mouse)
@@ -448,7 +432,6 @@ public partial class ButtonControl
         if (@event!.key == KEY_BUTTON0 && (@event.type == WINEVENT_PRESSED || @event.type == WINEVENT_DOUBLE_CLICKED))
         {
             doubleClick = @event.type == WINEVENT_DOUBLE_CLICKED;
-            notify_parent(WIN_PRESSED, 0);
             pressed = true;
             inside = true;
             notify_enter();
@@ -458,31 +441,25 @@ public partial class ButtonControl
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
-            case WIN_SET_BLINK:
-                blink = arg1 != 0;
-                break;
             case BUTTON_SET_ROTATE:
-                rotate = arg1 == 1;
+                rotate = wParam == 1;
                 break;
             case BUTTON_SET_DRAW_WIRE:
-                drawWire = arg1 != 0;
+                drawWire = wParam != 0;
                 break;
             case WIN_SET_DRAW_DISABLED:
-                drawDisabled = arg1 != 0;
+                drawDisabled = wParam != 0;
                 break;
             case WIN_SET_COLOR:
-                customColor = (RGBA)arg1.Ref!;
-                useCustomColor = arg2 == 1;
+                customColor = (RGBA)wParam.Ref!;
+                useCustomColor = lParam == 1;
                 break;
             case WIN_SET_SELECTED:
-                selected = arg1 != 0;
-                break;
-            case WIN_GET_COMMAND:
-                arg1.AsObject<global::System.Runtime.CompilerServices.StrongBox<int>>()!.Value = @event;
+                selected = wParam != 0;
                 break;
             case WIN_MOUSE_ENTER:
                 flash = true;
@@ -491,10 +468,10 @@ public partial class ButtonControl
                 flash = false;
                 break;
             case BUTTON_SET_NO_MESH_RENDER:
-                noMeshRender = arg1 != 0;
+                noMeshRender = wParam != 0;
                 break;
             default:
-                return base.handle_message(message, arg1, arg2);
+                return base.handle_message(message, wParam, lParam);
         }
         return 0;
     }
@@ -516,18 +493,12 @@ public partial class ButtonControl
         tip.hasPos = true;
         ToolTip_Request(tip);
     }
-
-    public void set_unknown335(bool value)
-    {
-        unknown335 = value;
-    }
 }
 
 public partial class ToggleButtonControl
 {
     public override bool setup(Win3D? parent, MsgArg param)
     {
-        unknown335 = true;
         bool result = base.setup(parent, param);
 
         if (mesh2.Length != 0)
@@ -538,18 +509,12 @@ public partial class ToggleButtonControl
         }
 
         state = 0;
-        soundOn = sound;
-        soundOff = sound;
-        soundOnId = InterfaceSound_Find(soundOn);
-        soundOffId = InterfaceSound_Find(soundOff);
         return result;
     }
 
-    public void init(string? model, string? mesh2, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool actionButton, bool noColorChange, bool zEnable, int toolTip, int toolTip2)
+    public void init(string? model, string? mesh2, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, int toolTip, int toolTip2)
     {
-        unknown335 = true;
-        base.init(model, mesh2, sound, eventName, offset, hardpoint, size, noMeshRender, actionButton,
-            noColorChange, zEnable, toolTip, toolTip2, 0);
+        base.init(model, mesh2, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, toolTip2, 0);
 
         if (mesh2 != null)
         {
@@ -559,10 +524,6 @@ public partial class ToggleButtonControl
         }
 
         state = 0;
-        soundOn = this.sound;
-        soundOff = this.sound;
-        soundOnId = InterfaceSound_Find(soundOn);
-        soundOffId = InterfaceSound_Find(soundOff);
     }
 
     public override void draw()
@@ -651,18 +612,14 @@ public partial class ToggleButtonControl
             {
                 if (!hover)
                 {
-                    notify_parent(WIN_DRAGGED_IN, 0);
                     notify_enter();
                 }
             }
             else if (inside)
             {
-                notify_parent(WIN_DRAGGED_OUT, 0);
                 notify_leave();
             }
         }
-
-        UpdateBlink(this);
     }
 
     public override void click()
@@ -672,58 +629,29 @@ public partial class ToggleButtonControl
         notify_parent(TOGGLE_CHANGED, state);
     }
 
-    public override bool on_mouse_button(WinEvent? @event)
-    {
-        if (state == 0)
-        {
-            sound = soundOn;
-            soundId = soundOnId;
-        }
-        else
-        {
-            sound = soundOff;
-            soundId = soundOffId;
-        }
-        return base.on_mouse_button(@event);
-    }
-
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_SET_OFFSET:
-                offset = (Vector)arg1.Ref!;
+                offset = (Vector)wParam.Ref!;
                 if (@object.get_instance() != -1)
                 {
-                    DALib.Engine.SetPosition(object2.get_instance(), attached ? offset + transform.Translation
-                        : transform.Translation);
+                    DALib.Engine.SetPosition(object2.get_instance(), offset + transform.Translation);
                     DALib.Engine.UpdateInstance(object2.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
                 }
-                return base.handle_message(message, arg1, arg2);
+                return base.handle_message(message, wParam, lParam);
 
             case TOGGLE_GET_STATE:
-                arg1.AsObject<global::System.Runtime.CompilerServices.StrongBox<int>>()!.Value = state;
+                wParam.AsObject<global::System.Runtime.CompilerServices.StrongBox<int>>()!.Value = state;
                 return 0;
 
             case TOGGLE_SET_STATE:
-                state = arg1 == 0 ? 1 : 0;
-                return 0;
-
-            case TOGGLE_SET_SOUNDS:
-                if (arg1 != 0)
-                {
-                    soundOn = arg1.AsObject<string>()!;
-                    soundOnId = InterfaceSound_Find(soundOn);
-                }
-                if (arg2 != 0)
-                {
-                    soundOff = arg2.AsObject<string>()!;
-                    soundOffId = InterfaceSound_Find(soundOff);
-                }
+                state = wParam == 0 ? 1 : 0;
                 return 0;
 
             default:
-                return base.handle_message(message, arg1, arg2);
+                return base.handle_message(message, wParam, lParam);
         }
     }
 }
@@ -825,9 +753,6 @@ public static partial class Globals
 
 internal static partial class ButtonControl_cpp
 {
-    internal static WINFACTORY<ButtonControl> buttonFactory;
-    internal static WINFACTORY<ToggleButtonControl> toggleButtonFactory;
-    internal static WINFACTORY<RichTextButtonControl> richTextButtonFactory;
     internal static StdVector<ButtonIcon> icons = new();
     internal static ShapeMap buttonShapes = new();
     internal static QuadGroup buttonsGroup = new("buttons");
@@ -843,7 +768,7 @@ internal static partial class ButtonControl_cpp
             if (radius == 0.0f)
             {
                 DALib.Engine.GetInstanceBoundingSphere(button.@object.get_instance(),
-                    global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out Vector center);
+                    global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out _);
             }
         }
         float size = radius * 1.4142135f;
@@ -871,7 +796,7 @@ internal static partial class ButtonControl_cpp
         string path = "";
         GetFileSysPath(ref path, "interface\\ButtonMontage.ini", DALib.Data);
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(path, false))
         {
             return;
@@ -999,19 +924,6 @@ internal static partial class ButtonControl_cpp
         {
             DALib.Engine.SetPosition(control.@object.get_instance(), control.offset + control.transform.Translation);
             DALib.Engine.UpdateInstance(control.@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
-        }
-    }
-
-    internal static void UpdateBlink(ButtonControl? button)
-    {
-        if (button!.blink)
-        {
-            button.blinkTimer += (float)Timing_GetDelta();
-            while (button.blinkTimer > 1.0f)
-            {
-                button.blinkTimer -= 1.0f;
-                button.blinkOff = !button.blinkOff;
-            }
         }
     }
 

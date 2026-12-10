@@ -9,42 +9,30 @@ public partial class ServerFilter
         filterPing = false;
         filterLogin = false;
         filterVersion = false;
-        filterNewPlayers = false;
         filterPassword = false;
         filterLan = false;
-        minPing = 0;
         maxPing = 1000;
-        hasLogin = true;
-        minVersion = clientVersion;
-        maxVersion = clientVersion;
-        allowNewPlayers = true;
-        password = false;
-        lan = true;
     }
 
     public override bool matches(ServerInfo? server)
     {
-        if (filterPing && (server!.ping > maxPing || server.ping < minPing))
+        if (filterPing && server!.ping > maxPing)
         {
             return false;
         }
-        if (filterLogin && loginMgr.HasLogin(server) != hasLogin)
+        if (filterLogin && !loginMgr.HasLogin(server))
         {
             return false;
         }
-        if (filterVersion && (server!.version > maxVersion || server.version < minVersion))
+        if (filterVersion && server!.version != clientVersion)
         {
             return false;
         }
-        if (filterNewPlayers && server!.allowNewPlayers != allowNewPlayers)
+        if (filterPassword && server!.password)
         {
             return false;
         }
-        if (filterPassword && server!.password != password)
-        {
-            return false;
-        }
-        if (filterLan && server!.lan != lan)
+        if (filterLan && !server!.lan)
         {
             return false;
         }
@@ -188,8 +176,6 @@ internal static partial class ServerFilter_cpp
         public ServerFilter saved = new();
     }
 
-    internal static WINFACTORY<ServerFilterDialog> factory;
-
     public partial class FilterItem
     {
         internal void init(WinControl? parent, FilterDesc? desc)
@@ -197,7 +183,7 @@ internal static partial class ServerFilter_cpp
             check = parent!.create_toggle_button(CFormat.Sprintf("FilterCheck%d", itemCount),
                 "Interface\\NeuroNet\\Inventory\\check.3db", "Interface\\NeuroNet\\Inventory\\repairblackbox.3db",
                 "ui_shipview_select", null, new Vector(desc!.checkX, desc.y, desc.z), null, new Vector(0.012f, 0.012f, 0.0f),
-                false, false, false, false, desc.toolTip, desc.toolTip);
+                false, false, desc.toolTip, desc.toolTip);
             check!.handle_message(BUTTON_SET_DRAW_WIRE, 1, 0);
 
             label = (RichTextWin?)Win3D_CreateWindow(CFormat.Sprintf("FilterLabel%d", itemCount), "RichTextWin", parent, 0);
@@ -259,7 +245,6 @@ internal static partial class ServerFilter_cpp
                 string text = "";
                 items[0].data!.get_text(ref text, 16);
                 filter.maxPing = (uint)CRuntime._wtoi(text);
-                filter.minPing = 0;
             }
         }
 
@@ -289,7 +274,7 @@ internal static partial class ServerFilter_cpp
             set_model("Interface\\NeuroNet\\MISC_bigblackplane.3db", null);
             create_static("Filter_BG", "Interface\\intro\\objects\\MULTI_attentionreq'd.cmp",
                 offset + new Vector(0.0f, 0.0f, 0.01f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false,
-                true, 0, 0, false, new Vector(0.0f, 0.0f, 0.0f));
+                0);
 
             filter = param.AsObject<ServerFilter>();
             saved.CopyFrom(filter!);
@@ -307,10 +292,9 @@ internal static partial class ServerFilter_cpp
             }
 
             cancelButton = create_button_control("FilterCancel", "Interface\\NeuroNet\\Inventory\\X.3db", null,
-                "ui_select_item", null, new Vector(0.225f, 0.175f, -1.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false,
-                false, false, (int)IDS_CLOSE, 0, 0);
+                "ui_select_item", null, new Vector(0.225f, 0.175f, -1.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)IDS_CLOSE, 0, 0);
             okButton = create_rich_text_button("FilterOk", "ui_select_item", new Vector(0.0f, -0.17f, -1.0f),
-                new Vector(0.05f, 0.017f, 0.0f), false, false, IDS_ACCEPT, IDS_OK, 0, 0);
+                new Vector(0.05f, 0.017f, 0.0f), false, IDS_ACCEPT, IDS_OK, 0, 0);
 
             for (int i = 0; i < FILTER_COUNT; i++)
             {
@@ -349,11 +333,11 @@ internal static partial class ServerFilter_cpp
             return true;
         }
 
-        public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+        public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
         {
             if (command == RICHTEXTEDIT_ENTER)
             {
-                if (MsgArg.Of(items[0].data) == arg1)
+                if (MsgArg.Of(items[0].data) == wParam)
                 {
                     items[0].unfocus();
                     read();
@@ -366,20 +350,20 @@ internal static partial class ServerFilter_cpp
                 close();
                 return true;
             }
-            return base.handle_command(command, arg1, arg2);
+            return base.handle_command(command, wParam, lParam);
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             if (message == WIN_CLICKED)
             {
-                if (arg1 == MsgArg.Of(okButton))
+                if (wParam == MsgArg.Of(okButton))
                 {
                     read();
                     close();
                     return 0;
                 }
-                if (arg1 == MsgArg.Of(cancelButton))
+                if (wParam == MsgArg.Of(cancelButton))
                 {
                     restore();
                     close();
@@ -391,7 +375,7 @@ internal static partial class ServerFilter_cpp
                 read();
                 return 0;
             }
-            return base.handle_message(message, arg1, arg2);
+            return base.handle_message(message, wParam, lParam);
         }
     }
 }

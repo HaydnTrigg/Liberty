@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CArchGroupManager_cpp;
 
 public partial class CArchGroupManager
 {
@@ -14,23 +13,12 @@ public partial class CArchGroupManager
 
     public void Delete() => Destruct();
 
-    public bool Init(CEqObj? @object)
+    public void Init(CEqObj? @object)
     {
         if (owner == null)
         {
             owner = @object;
         }
-        return owner != null;
-    }
-
-    public bool IsOnMap(ushort id, bool destroyed)
-    {
-        StdMap<ushort, CArchGroup?>.Iterator it = groups.find(id);
-        if (it == groups.end())
-        {
-            return false;
-        }
-        return destroyed ? it.Value.second!.IsDestroyed() : true;
     }
 
     public CArchGroup? FindByName(in CacheString name)
@@ -118,31 +106,17 @@ public partial class CArchGroupManager
         return count;
     }
 
-    public bool AddNewArchGroup(CArchGroup? group)
+    public void AddNewArchGroup(CArchGroup? group)
     {
         if (groups.find(group!.GetID()) == groups.end())
         {
             groups[group.GetID()] = group;
-            return true;
+            return;
         }
         COMMON_WARNING("Common/CArchGroupManager.cpp", 162, "CArchGroupList: Insertion failed: Group SUBOBJ_ID[%d] already on list", group.GetID());
-        return false;
     }
 
-    public bool DeleteArchGroup(ushort id)
-    {
-        StdMap<ushort, CArchGroup?>.Iterator it = groups.find(id);
-        if (it == groups.end())
-        {
-            COMMON_WARNING("Common/CArchGroupManager.cpp", 172, "CArchGroupList: Removal failed: Group SUBOBJ_ID[%d] not on list", id);
-            return false;
-        }
-        it.Value.second?.Delete();
-        groups.erase(it);
-        return true;
-    }
-
-    public bool DestroyGroups(DamageList damage, bool arg1)
+    public void DestroyGroups(DamageList damage)
     {
         foreach (ref var entry in damage.damageEntries)
         {
@@ -157,10 +131,10 @@ public partial class CArchGroupManager
                 group.Kill(entry.fate);
             }
         }
-        return DestroyDeadGroups();
+        DestroyDeadGroups();
     }
 
-    public bool DestroyDeadGroups()
+    public void DestroyDeadGroups()
     {
         for (StdMap<ushort, CArchGroup?>.Iterator it = groups.begin(); it != groups.end(); ++it)
         {
@@ -171,7 +145,6 @@ public partial class CArchGroupManager
                 DestroyDeadGroup(entry);
             }
         }
-        return true;
     }
 
     protected void DestroyLowerGroups(CArchGroup group)
@@ -210,6 +183,3 @@ public partial class CArchGroupManager
     }
 }
 
-internal static partial class CArchGroupManager_cpp
-{
-}

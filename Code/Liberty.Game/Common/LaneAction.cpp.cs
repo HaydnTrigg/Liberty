@@ -4,11 +4,10 @@ using static Liberty.Game.Common.LaneAction_cpp;
 
 public partial class LaneAction
 {
-    public LaneAction(IObjInspect? entrance_ring, IObjInspect? second_ring, IObjRW? obj, bool instant, float position)
+    public LaneAction(IObjInspect? entrance_ring, IObjInspect? second_ring, IObjRW? obj, bool instant)
     {
         ship.set(obj);
         entrance = entrance_ring;
-        second = second_ring;
 
         forward = true;
         uint id = 0;
@@ -18,12 +17,9 @@ public partial class LaneAction
             forward = false;
         }
 
-        unknown95 = false;
-        unknownF8 = false;
         get_ring(entrance_ring, current);
         get_ring(second_ring, next);
         this.instant = instant;
-        this.position = position;
         state = FINISHED;
         disrupted = false;
         time = 0.0f;
@@ -33,7 +29,7 @@ public partial class LaneAction
         start();
     }
 
-    protected bool start()
+    protected void start()
     {
         if (instant)
         {
@@ -61,10 +57,9 @@ public partial class LaneAction
         PhySys.Controller.Register(this, obj);
         startOrient = new Quaternion(ship.get()!.get_orientation());
         lanePos = ship.get()!.get_position();
-        return true;
     }
 
-    protected bool advance(LaneAction.Ring from, LaneAction.Ring to, ref float progress, ref Transform @out)
+    protected void advance(LaneAction.Ring from, LaneAction.Ring to, ref float progress, ref Transform @out)
     {
         Vector start = from.hardpoint.Translation;
         Vector end = to.hardpoint.Translation;
@@ -84,7 +79,6 @@ public partial class LaneAction
             @out.Translation = start;
         }
         @out.Orientation = from.hardpoint.Orientation;
-        return true;
     }
 
     protected void get_ring(IObjInspect? ring, LaneAction.Ring info)
@@ -161,7 +155,7 @@ public partial class LaneAction
             {
                 if (ship.get()!.is_player())
                 {
-                    ship.get()!.request_dock_cancel(1, 0);
+                    ship.get()!.request_dock_cancel(1);
                 }
                 disrupted = true;
                 state = LEAVING;

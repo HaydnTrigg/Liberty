@@ -14,11 +14,7 @@ public partial class IServerImpl
         return "";
     }
 
-    public void GetServerStats(ServerStats arg0)
-    {
-    }
-
-    public override void FireWeapon(uint arg0, XFireWeaponInfo info)
+    public override void FireWeapon(uint client, XFireWeaponInfo info)
     {
         if (NewPacket<CDAPFireWeapon>(factory, FLPACKET_COMMON_FIREWEAPON) is CDAPFireWeapon packet)
         {
@@ -29,7 +25,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void ActivateEquip(uint arg0, XActivateEquip info)
+    public override void ActivateEquip(uint client, XActivateEquip info)
     {
         if (NewPacket<CDAPActivateEquip>(factory, FLPACKET_COMMON_ACTIVATEEQUIP) is CDAPActivateEquip packet)
         {
@@ -40,18 +36,18 @@ public partial class IServerImpl
         }
     }
 
-    public override void ActivateCruise(uint arg0, XActivateCruise info)
+    public override void ActivateCruise(uint client, XActivateCruise info)
     {
         if (NewPacket<CDAPActivateCruise>(factory, FLPACKET_COMMON_ACTIVATECRUISE) is CDAPActivateCruise packet)
         {
             packet.ship = info.ship;
             packet.activate = info.activate;
-            packet.unknown25 = info.unknown05;
+            packet.disrupted = info.disrupted;
             PushToServer(packet);
         }
     }
 
-    public override void ActivateThrusters(uint arg0, XActivateThrusters info)
+    public override void ActivateThrusters(uint client, XActivateThrusters info)
     {
         if (NewPacket<CDAPActivateThrusters>(factory, FLPACKET_COMMON_ACTIVATETHRUSTERS) is CDAPActivateThrusters packet)
         {
@@ -61,7 +57,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void SetTarget(uint arg0, XSetTarget info)
+    public override void SetTarget(uint client, XSetTarget info)
     {
         if (NewPacket<CDAPSetTarget>(factory, FLPACKET_COMMON_SETTARGET) is CDAPSetTarget packet)
         {
@@ -73,18 +69,18 @@ public partial class IServerImpl
         }
     }
 
-    public override void TractorObjects(uint arg0, XTractorObjects info)
+    public override void TractorObjects(uint client, XTractorObjects info)
     {
         if (NewPacket<CDAPTractorObjects>(factory, FLPACKET_COMMON_TRACTOROBJECTS) is CDAPTractorObjects packet)
         {
             packet.ship = info.ship;
-            packet.unknown24 = info.unknown04;
+            packet.tractor = info.tractor;
             packet.objects.CopyFrom(info.objects);
             PushToServer(packet);
         }
     }
 
-    public override void GoTradelane(uint arg0, XGoTradelane info)
+    public override void GoTradelane(uint client, XGoTradelane info)
     {
         if (NewPacket<CDAPGoTradelane>(factory, FLPACKET_COMMON_GOTRADELANE) is CDAPGoTradelane packet)
         {
@@ -96,7 +92,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void StopTradelane(uint arg0, uint ship, uint ring1, uint ring2)
+    public override void StopTradelane(uint client, uint ship, uint ring1, uint ring2)
     {
         if (NewPacket<CDAPStopTradelane>(factory, FLPACKET_COMMON_STOPTRADELANE) is CDAPStopTradelane packet)
         {
@@ -107,7 +103,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void JettisonCargo(uint arg0, XJettisonCargo info)
+    public override void JettisonCargo(uint client, XJettisonCargo info)
     {
         if (NewPacket<CDAPJettisonCargo>(factory, FLPACKET_COMMON_JETTISONCARGO) is CDAPJettisonCargo packet)
         {
@@ -118,18 +114,18 @@ public partial class IServerImpl
         }
     }
 
-    public override void SetManeuver(uint arg0, in XSetManeuver info)
+    public override void SetManeuver(uint client, in XSetManeuver info)
     {
         if (NewPacket<CDAPSetManeuver>(factory, FLPACKET_CLIENT_SETMANEUVER) is CDAPSetManeuver packet)
         {
-            packet.unknown20 = info.unknown00;
-            packet.unknown24 = info.unknown04;
-            packet.unknown28 = info.unknown08;
+            packet.first = info.target;
+            packet.second = info.ship;
+            packet.third = info.maneuver;
             PushToServer(packet);
         }
     }
 
-    public override void SPObjUpdate(SSPObjUpdateInfo info, uint arg1)
+    public override void SPObjUpdate(SSPObjUpdateInfo info, uint client)
     {
         if (NewPacket<CDAPUpdateObject>(factory, FLPACKET_COMMON_UPDATEOBJECT) is CDAPUpdateObject packet)
         {
@@ -143,76 +139,73 @@ public partial class IServerImpl
         }
     }
 
-    public override void SPMunitionCollision(SSPMunitionCollisionInfo info, uint arg1)
+    public override void SPMunitionCollision(SSPMunitionCollisionInfo info, uint client)
     {
         if (NewPacket<CDAPMunCollision>(factory, FLPACKET_CLIENT_MUNCOLLISION) is CDAPMunCollision packet)
         {
-            packet.unknown20 = info.unknown00;
-            packet.unknown24 = info.unknown04;
-            packet.unknown28 = info.unknown08;
-            packet.unknown2C = info.unknown0C;
-            packet.pos = new PacketVector(info.pos.X, info.pos.Y, info.pos.Z);
+            packet.munition = info.munition;
+            packet.attacker = info.attacker;
+            packet.target = info.target;
+            packet.subObj = info.targetSubObj;
             PushToServer(packet);
         }
     }
 
-    public override void SPBadLandsObjCollision(in SSPBadLandsObjCollisionInfo info, uint arg1)
+    public override void SPBadLandsObjCollision(in SSPBadLandsObjCollisionInfo info)
     {
         if (NewPacket<CDAPBadLandsObjCollision>(factory, FLPACKET_CLIENT_BADLANDSOBJCOLLISION) is CDAPBadLandsObjCollision packet)
         {
-            packet.unknown28 = info.unknown00;
-            packet.unknown20 = info.unknown04;
-            packet.unknown24 = info.unknown08;
+            packet.killer = info.mine;
+            packet.@object = info.@object;
             PushToServer(packet);
         }
     }
 
-    public override void SPObjCollision(in SSPObjCollisionInfo info, uint arg1)
+    public override void SPObjCollision(in SSPObjCollisionInfo info)
     {
         if (NewPacket<CDAPObjCollision>(factory, FLPACKET_CLIENT_OBJCOLLISION) is CDAPObjCollision packet)
         {
-            packet.unknown28 = info.unknown00;
-            packet.unknown2C = (ushort)info.unknown04;
-            packet.unknown20 = info.unknown08;
-            packet.unknown24 = info.unknown0C;
-            packet.unknown30 = info.unknown10;
+            packet.attacker = info.attacker;
+            packet.target = info.target;
+            packet.subObj = info.targetSubObj;
+            packet.damage = info.damage;
             PushToServer(packet);
         }
     }
 
-    public override void SPRequestUseItem(in SSPUseItem info, uint arg1)
+    public override void SPRequestUseItem(in SSPUseItem info, uint client)
     {
         if (NewPacket<CDAPRequestUseItem>(factory, FLPACKET_CLIENT_REQUEST_USE_ITEM) is CDAPRequestUseItem packet)
         {
-            packet.unknown20 = info.unknown00;
-            packet.unknown24 = info.unknown04;
-            packet.unknown26 = info.unknown06;
+            packet.ship = info.ship;
+            packet.id = info.id;
+            packet.count = info.count;
             PushToServer(packet);
         }
     }
 
-    public override void SPRequestInvincibility(uint ship, bool enable, InvincibilityReason reason, uint arg3)
+    public override void SPRequestInvincibility(uint ship, bool enable, InvincibilityReason reason, uint client)
     {
         if (NewPacket<CDAPReqInvincibility>(factory, FLPACKET_CLIENT_REQINVINCIBILITY) is CDAPReqInvincibility packet)
         {
-            packet.unknown20 = ship;
-            packet.unknown24 = (byte)reason;
-            packet.unknown25 = enable;
+            packet.ship = ship;
+            packet.reason = (byte)reason;
+            packet.enable = enable;
             PushToServer(packet);
         }
     }
 
-    public override void SPScanCargo(uint value1, uint value2, uint arg2)
+    public override void SPScanCargo(uint scanner, uint target)
     {
         if (NewPacket<CDAPCargoScan>(factory, FLPACKET_CLIENT_CARGOSCAN) is CDAPCargoScan packet)
         {
-            packet.unknown20 = value1;
-            packet.unknown24 = value2;
+            packet.first = scanner;
+            packet.second = target;
             PushToServer(packet);
         }
     }
 
-    public override void MineAsteroid(uint system_id, in Vector pos, uint crate_id, uint loot_id, uint count, uint arg5)
+    public override void MineAsteroid(uint system_id, in Vector pos, uint crate_id, uint loot_id, uint count)
     {
         if (NewPacket<CDAPMineAsteroid>(factory, FLPACKET_CLIENT_MINEASTEROID) is CDAPMineAsteroid packet)
         {
@@ -225,16 +218,16 @@ public partial class IServerImpl
         }
     }
 
-    public override void ReqHullStatus(float status, uint arg1)
+    public override void ReqHullStatus(float status, uint client)
     {
         if (NewPacket<CDAPReqHullStatus>(factory, FLPACKET_CLIENT_REQHULLSTATUS) is CDAPReqHullStatus packet)
         {
-            packet.unknown20 = status;
+            packet.value = status;
             PushToServer(packet);
         }
     }
 
-    public override void ReqCollisionGroups(StdList<CollisionGroupDesc> groups, uint arg1)
+    public override void ReqCollisionGroups(StdList<CollisionGroupDesc> groups, uint client)
     {
         if (NewPacket<CDAPReqCollisionGroups>(factory, FLPACKET_CLIENT_REQCOLLISIONGROUPS) is CDAPReqCollisionGroups packet)
         {
@@ -243,27 +236,26 @@ public partial class IServerImpl
         }
     }
 
-    public override void ReqDifficultyScale(float scale, uint arg1)
+    public override void ReqDifficultyScale(float scale, uint client)
     {
         if (NewPacket<CDAPReqDifficultyScale>(factory, FLPACKET_CLIENT_REQDIFFICULTYSCALE) is CDAPReqDifficultyScale packet)
         {
-            packet.unknown20 = scale;
+            packet.value = scale;
             PushToServer(packet);
         }
     }
 
-    public override void Login(SLoginInfo info, uint arg1)
+    public override void Login(SLoginInfo info, uint client)
     {
         if (NewPacket<CDAPLogin>(factory, FLPACKET_CLIENT_LOGIN) is CDAPLogin packet)
         {
             CopyString(packet.data.account, info.account);
-            CopyString(packet.data.unknown200, info.unknownA0);
-            packet.data.unknown400 = info.unknownC0;
+            packet.data.newAccount = info.newAccount;
             PushToServer(packet);
         }
     }
 
-    public override void CharacterInfoReq(uint arg0, bool arg1)
+    public override void CharacterInfoReq(uint client, bool noCharacters)
     {
         if (NewPacket<CDAPRequestCharInfo>(factory, FLPACKET_CLIENT_REQUESTCHARINFO) is CDAPRequestCharInfo packet)
         {
@@ -271,7 +263,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void CharacterSelect(in CHARACTER_ID id, uint arg1)
+    public override void CharacterSelect(in CHARACTER_ID id, uint client)
     {
         if (NewPacket<CDAPSelectCharacter>(factory, FLPACKET_CLIENT_SELECTCHARACTER) is CDAPSelectCharacter packet)
         {
@@ -280,15 +272,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void NewCharacterInfoReq(uint arg0)
-    {
-        if (NewPacket<CDAPRequestNewCharInfo>(factory, FLPACKET_CLIENT_REQUESTNEWCHARINFO) is CDAPRequestNewCharInfo packet)
-        {
-            PushToServer(packet);
-        }
-    }
-
-    public override void CreateNewCharacter(in SCreateCharacterInfo info, uint arg1)
+    public override void CreateNewCharacter(in SCreateCharacterInfo info, uint client)
     {
         if (NewPacket<CDAPCreateNewChar>(factory, FLPACKET_CLIENT_CREATENEWCHAR) is CDAPCreateNewChar packet)
         {
@@ -301,7 +285,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void DestroyCharacter(in CHARACTER_ID id, uint arg1)
+    public override void DestroyCharacter(in CHARACTER_ID id, uint client)
     {
         if (NewPacket<CDAPDestroyChar>(factory, FLPACKET_CLIENT_DESTROYCHAR) is CDAPDestroyChar packet)
         {
@@ -310,7 +294,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void CharacterSkipAutosave(uint arg0)
+    public override void CharacterSkipAutosave(uint client)
     {
         if (NewPacket<CDAPSkipAutosave>(factory, FLPACKET_CLIENT_SKIP_AUTOSAVE) is CDAPSkipAutosave packet)
         {
@@ -318,7 +302,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void SaveGame(in CHARACTER_ID id, string? description, uint arg2)
+    public override void SaveGame(in CHARACTER_ID id, string? description, uint client)
     {
         if (NewPacket<CDAPSaveGame>(factory, FLPACKET_CLIENT_SAVEGAME) is CDAPSaveGame packet)
         {
@@ -331,25 +315,25 @@ public partial class IServerImpl
         }
     }
 
-    public override void MissionSaveB(uint arg0, uint value)
+    public override void MissionSaveB(uint client, uint slot)
     {
         if (NewPacket<CDAPMissionSaveB>(factory, FLPACKET_CLIENT_MISSIONSAVEB) is CDAPMissionSaveB packet)
         {
-            packet.unknown20 = value;
+            packet.value = slot;
             PushToServer(packet);
         }
     }
 
-    public override void ReqShipArch(uint arch_id, uint arg1)
+    public override void ReqShipArch(uint arch_id, uint client)
     {
         if (NewPacket<CDAPReqShipArch>(factory, FLPACKET_CLIENT_REQSHIPARCH) is CDAPReqShipArch packet)
         {
-            packet.unknown20 = arch_id;
+            packet.value = arch_id;
             PushToServer(packet);
         }
     }
 
-    public override void ReqEquipment(EquipDescList equipment, uint arg1)
+    public override void ReqEquipment(EquipDescList equipment, uint client)
     {
         if (NewPacket<CDAPReqEquipment>(factory, FLPACKET_CLIENT_REQEQUIPMENT) is CDAPReqEquipment packet)
         {
@@ -358,16 +342,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void ReqCargo(EquipDescList cargo, uint arg1)
-    {
-        if (NewPacket<CDAPReqCargo>(factory, FLPACKET_CLIENT_REQCARGO) is CDAPReqCargo packet)
-        {
-            GetPacketItems(cargo, packet.equipment);
-            PushToServer(packet);
-        }
-    }
-
-    public override void ReqAddItem(uint good_id, string? hardpoint, int count, float status, bool mounted, uint arg5)
+    public override void ReqAddItem(uint good_id, string? hardpoint, int count, float status, bool mounted, uint client)
     {
         if (NewPacket<CDAPReqAddItem>(factory, FLPACKET_CLIENT_REQADDITEM) is CDAPReqAddItem packet)
         {
@@ -383,17 +358,17 @@ public partial class IServerImpl
         }
     }
 
-    public override void ReqRemoveItem(ushort slot_id, int count, uint arg2)
+    public override void ReqRemoveItem(ushort slot_id, int count, uint client)
     {
         if (NewPacket<CDAPReqRemoveItem>(factory, FLPACKET_CLIENT_REQREMOVEITEM) is CDAPReqRemoveItem packet)
         {
-            packet.unknown20 = slot_id;
-            packet.unknown24 = (uint)count;
+            packet.first = slot_id;
+            packet.second = (uint)count;
             PushToServer(packet);
         }
     }
 
-    public override void ReqModifyItem(ushort slot_id, string? hardpoint, int count, float status, bool mounted, uint arg5)
+    public override void ReqModifyItem(ushort slot_id, string? hardpoint, int count, float status, bool mounted, uint client)
     {
         if (NewPacket<CDAPReqModifyItem>(factory, FLPACKET_CLIENT_REQMODIFYITEM) is CDAPReqModifyItem packet)
         {
@@ -409,90 +384,90 @@ public partial class IServerImpl
         }
     }
 
-    public override void ReqSetCash(int cash, uint arg1)
+    public override void ReqSetCash(int cash, uint client)
     {
         if (NewPacket<CDAPReqSetCash>(factory, FLPACKET_CLIENT_REQSETCASH) is CDAPReqSetCash packet)
         {
-            packet.unknown20 = (uint)cash;
+            packet.value = (uint)cash;
             PushToServer(packet);
         }
     }
 
-    public override void ReqChangeCash(int delta, uint arg1)
+    public override void ReqChangeCash(int delta, uint client)
     {
         if (NewPacket<CDAPReqChangeCash>(factory, FLPACKET_CLIENT_REQCHANGECASH) is CDAPReqChangeCash packet)
         {
-            packet.unknown20 = (uint)delta;
+            packet.value = (uint)delta;
             PushToServer(packet);
         }
     }
 
-    public override void BaseEnter(uint base_id, uint arg1)
+    public override void BaseEnter(uint base_id, uint client)
     {
         if (NewPacket<CDAPEnterBase>(factory, FLPACKET_CLIENT_ENTERBASE) is CDAPEnterBase packet)
         {
-            packet.unknown20 = base_id;
+            packet.value = base_id;
             PushToServer(packet);
         }
     }
 
-    public override void BaseExit(uint base_id, uint arg1)
+    public override void BaseExit(uint base_id, uint client)
     {
         if (NewPacket<CDAPExitBase>(factory, FLPACKET_CLIENT_EXITBASE) is CDAPExitBase packet)
         {
-            packet.unknown20 = base_id;
+            packet.value = base_id;
             PushToServer(packet);
         }
     }
 
-    public override void LocationEnter(uint location_id, uint arg1)
+    public override void LocationEnter(uint location_id, uint client)
     {
         if (NewPacket<CDAPEnterLocation>(factory, FLPACKET_CLIENT_ENTERLOCATION) is CDAPEnterLocation packet)
         {
-            packet.unknown20 = location_id;
+            packet.value = location_id;
             PushToServer(packet);
         }
     }
 
-    public override void LocationExit(uint location_id, uint arg1)
+    public override void LocationExit(uint location_id, uint client)
     {
         if (NewPacket<CDAPExitLocation>(factory, FLPACKET_CLIENT_EXITLOCATION) is CDAPExitLocation packet)
         {
-            packet.unknown20 = location_id;
+            packet.value = location_id;
             PushToServer(packet);
         }
     }
 
-    public override void BaseInfoRequest(uint base_id, uint arg1, bool value)
+    public override void BaseInfoRequest(uint base_id, uint client, bool enter)
     {
         if (NewPacket<CDAPRequestBaseInfo>(factory, FLPACKET_CLIENT_REQUESTBASEINFO) is CDAPRequestBaseInfo packet)
         {
-            packet.unknown20 = base_id;
-            packet.unknown24 = value;
+            packet.id = base_id;
+            packet.enter = enter;
             PushToServer(packet);
         }
     }
 
-    public override void LocationInfoRequest(uint location_id, uint arg1, bool value)
+    public override void LocationInfoRequest(uint location_id, uint client, bool enter)
     {
         if (NewPacket<CDAPRequestLocationInfo>(factory, FLPACKET_CLIENT_REQUESTLOCATIONINFO) is CDAPRequestLocationInfo packet)
         {
-            packet.unknown20 = location_id;
-            packet.unknown24 = value;
+            packet.id = location_id;
+            packet.enter = enter;
             PushToServer(packet);
         }
     }
 
-    public override void Dock(uint value, uint arg1)
+    public override void Dock(uint @base, uint client)
     {
         if (NewPacket<CDAPDock>(factory, FLPACKET_CLIENT_DOCK) is CDAPDock packet)
         {
-            packet.unknown20 = value;
+            packet.value = @base;
             PushToServer(packet);
         }
     }
 
-    public override void RequestCreateShip(uint arg0)
+    public override void RequestCreateShip(uint client)
     {
         if (NewPacket<CDAPRequestCreateShip>(factory, FLPACKET_CLIENT_REQUESTCREATESHIP) is CDAPRequestCreateShip packet)
         {
@@ -500,11 +475,11 @@ public partial class IServerImpl
         }
     }
 
-    public override void PlayerLaunch(uint ship, uint arg1)
+    public override void PlayerLaunch(uint ship, uint client)
     {
         if (NewPacket<CDAPRequestLaunch>(factory, FLPACKET_CLIENT_REQUESTLAUNCH) is CDAPRequestLaunch packet)
         {
-            packet.unknown20 = ship;
+            packet.value = ship;
             PushToServer(packet);
         }
     }
@@ -513,17 +488,17 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPLaunchComplete>(factory, FLPACKET_CLIENT_LAUNCHCOMPLETE) is CDAPLaunchComplete packet)
         {
-            packet.unknown20 = base_id;
-            packet.unknown24 = ship;
+            packet.first = base_id;
+            packet.second = ship;
             PushToServer(packet);
         }
     }
 
-    public override void SystemSwitchOutComplete(uint ship, uint arg1)
+    public override void SystemSwitchOutComplete(uint ship, uint client)
     {
         if (NewPacket<CDAPSystemSwitchOutComplete>(factory, FLPACKET_CLIENT_SYSTEM_SWITCH_OUT_COMPLETE) is CDAPSystemSwitchOutComplete packet)
         {
-            packet.unknown20 = ship;
+            packet.value = ship;
             PushToServer(packet);
         }
     }
@@ -532,142 +507,98 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPJumpInComplete>(factory, FLPACKET_CLIENT_JUMPINCOMPLETE) is CDAPJumpInComplete packet)
         {
-            packet.unknown20 = system_id;
-            packet.unknown24 = ship;
+            packet.first = system_id;
+            packet.second = ship;
             PushToServer(packet);
         }
     }
 
-    public override void GFObjSelect(uint value, uint arg1)
+    public override void GFObjSelect(uint @object, uint client)
     {
         if (NewPacket<CDAPGFSelectObject>(factory, FLPACKET_CLIENT_GFSELECTOBJECT) is CDAPGFSelectObject packet)
         {
-            packet.unknown20 = value;
+            packet.value = @object;
             PushToServer(packet);
         }
     }
 
-    public override void GFGoodBuy(in SGFGoodBuyInfo info, uint arg1)
-    {
-        if (NewPacket<CDAPGFGoodBuy>(factory, FLPACKET_CLIENT_GFGOODBUY) is CDAPGFGoodBuy packet)
-        {
-            packet.unknown20 = info.unknown00;
-            packet.unknown24 = info.unknown04;
-            packet.unknown28 = info.unknown08;
-            packet.unknown2C = info.unknown0C;
-            PushToServer(packet);
-        }
-    }
-
-    public override void GFGoodSell(in SGFGoodSellInfo info, uint arg1)
-    {
-        if (NewPacket<CDAPGFGoodSell>(factory, FLPACKET_CLIENT_GFGOODSELL) is CDAPGFGoodSell packet)
-        {
-            packet.unknown20 = info.unknown00;
-            packet.unknown24 = info.unknown04;
-            packet.unknown28 = info.unknown08;
-            PushToServer(packet);
-        }
-    }
-
-    public override void GFGoodVaporized(in SGFGoodVaporizedInfo info, uint arg1)
-    {
-        if (NewPacket<CDAPGFGoodVaporized>(factory, FLPACKET_CLIENT_GFGOODVAPORIZED) is CDAPGFGoodVaporized packet)
-        {
-            packet.unknown20 = info.unknown00;
-            packet.unknown24 = info.unknown04;
-            packet.unknown28 = info.unknown08;
-            PushToServer(packet);
-        }
-    }
-
-    public override void MissionResponse(uint value1, uint value2, bool value3, uint arg3)
+    public override void MissionResponse(uint id, uint type, bool accepted, uint client)
     {
         if (NewPacket<CDAPMissionResponse>(factory, FLPACKET_CLIENT_MISSIONRESPONSE) is CDAPMissionResponse packet)
         {
-            packet.unknown20 = value1;
-            packet.unknown24 = value2;
-            packet.unknown28 = value3;
+            packet.id = id;
+            packet.kind = type;
+            packet.accepted = accepted;
             PushToServer(packet);
         }
     }
 
-    public override void AbortMission(uint arg0, uint value)
+    public override void AbortMission(uint client)
     {
         if (NewPacket<CDAPAbortMission>(factory, FLPACKET_CLIENT_ABORT_MISSION) is CDAPAbortMission packet)
         {
-            packet.unknown20 = value;
             PushToServer(packet);
         }
     }
 
-    public override void RequestEvent(int type, uint ship, uint target, uint value1, uint value2, uint arg5)
+    public override void RequestEvent(int type, uint ship, uint target, uint param, uint noTimeout)
     {
         if (NewPacket<CDAPRequestEvent>(factory, FLPACKET_CLIENT_REQUEST_EVENT) is CDAPRequestEvent packet)
         {
-            packet.unknown20 = (byte)type;
-            packet.unknown24 = ship;
-            packet.unknown28 = target;
-            packet.unknown2C = value1;
-            packet.unknown30 = (sbyte)value2;
+            packet.requestType = (byte)type;
+            packet.ship = ship;
+            packet.target = target;
+            packet.param = param;
+            packet.noTimeout = (sbyte)noTimeout;
             PushToServer(packet);
         }
     }
 
-    public override void RequestCancel(int type, uint ship, uint value1, uint value2, uint arg4)
+    public override void RequestCancel(int type, uint ship, uint target, uint param)
     {
         if (NewPacket<CDAPRequestCancel>(factory, FLPACKET_CLIENT_REQUEST_CANCEL) is CDAPRequestCancel packet)
         {
-            packet.unknown20 = (byte)type;
-            packet.unknown24 = ship;
-            packet.unknown28 = value1;
-            packet.unknown2C = (sbyte)value2;
+            packet.requestType = (byte)type;
+            packet.ship = ship;
+            packet.target = target;
+            packet.param = (sbyte)param;
             PushToServer(packet);
         }
     }
 
-    public override void Hail(uint value1, uint value2, uint value3)
+    public override void Hail(uint ship, uint target, uint system)
     {
         if (NewPacket<CDAPHail>(factory, FLPACKET_CLIENT_HAIL) is CDAPHail packet)
         {
-            packet.unknown20 = value1;
-            packet.unknown24 = value2;
-            packet.unknown28 = value3;
+            packet.first = ship;
+            packet.second = target;
+            packet.third = system;
             PushToServer(packet);
         }
     }
 
-    public override void CommComplete(uint value1, uint value2, uint value3, CommResult result)
+    public override void CommComplete(uint sender, uint receiver, uint line, CommResult result)
     {
         if (NewPacket<CDAPCommComplete>(factory, FLPACKET_CLIENT_COMMCOMPLETE) is CDAPCommComplete packet)
         {
-            packet.unknown20 = value1;
-            packet.unknown24 = value2;
-            packet.unknown28 = value3;
-            packet.unknown2C = (uint)result;
+            packet.sender = sender;
+            packet.receiver = receiver;
+            packet.line = line;
+            packet.result = (uint)result;
             PushToServer(packet);
         }
     }
 
-    public override void InterfaceItemUsed(uint arg0, uint value)
-    {
-        if (NewPacket<CDAPInterfaceItemUsed>(factory, FLPACKET_CLIENT_INTERFACEITEMUSED) is CDAPInterfaceItemUsed packet)
-        {
-            packet.unknown20 = value;
-            PushToServer(packet);
-        }
-    }
-
-    public override void RTCDone(uint arg0, uint value)
+    public override void RTCDone(uint rtc)
     {
         if (NewPacket<CDAPRTCDone>(factory, FLPACKET_CLIENT_RTCDONE) is CDAPRTCDone packet)
         {
-            packet.unknown20 = value;
+            packet.value = rtc;
             PushToServer(packet);
         }
     }
 
-    public override void PopUpDialog(uint arg0, uint button)
+    public override void PopUpDialog(uint client, uint button)
     {
         if (NewPacket<CDAPPopUpDialog>(factory, FLPACKET_COMMON_POP_UP_DIALOG) is CDAPPopUpDialog packet)
         {
@@ -676,7 +607,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void SetWeaponGroup(uint arg0, string groups)
+    public override void SetWeaponGroup(uint client, string groups)
     {
         if (NewPacket<CDAPSetWeaponGroup>(factory, FLPACKET_COMMON_SET_WEAPON_GROUP) is CDAPSetWeaponGroup packet)
         {
@@ -685,7 +616,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void SetVisitedState(uint arg0, StdVector<VisitEntry> visits)
+    public override void SetVisitedState(uint client, StdVector<VisitEntry> visits)
     {
         if (NewPacket<CDAPSetVisitedState>(factory, FLPACKET_COMMON_SET_VISITED_STATE) is CDAPSetVisitedState packet)
         {
@@ -694,7 +625,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void RequestBestPath(uint arg0, BestPath request)
+    public override void RequestBestPath(uint client, BestPath request)
     {
         if (NewPacket<CDAPRequestBestPath>(factory, FLPACKET_COMMON_REQUEST_BEST_PATH) is CDAPRequestBestPath packet)
         {
@@ -703,7 +634,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void RequestPlayerStats(uint arg0)
+    public override void RequestPlayerStats(uint client)
     {
         if (NewPacket<CDAPRequestPlayerStats>(factory, FLPACKET_COMMON_REQUEST_PLAYER_STATS) is CDAPRequestPlayerStats packet)
         {
@@ -711,7 +642,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void RequestGroupPositions(uint arg0)
+    public override void RequestGroupPositions(uint client)
     {
         if (NewPacket<CDAPRequestGroupPositions>(factory, FLPACKET_COMMON_REQUEST_GROUP_POSITIONS) is CDAPRequestGroupPositions packet)
         {
@@ -719,7 +650,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void SetMissionLog(uint arg0, MissionLogData log)
+    public override void SetMissionLog(uint client, MissionLogData log)
     {
         if (NewPacket<CDAPSetMissionLog>(factory, FLPACKET_COMMON_SET_MISSION_LOG) is CDAPSetMissionLog packet)
         {
@@ -728,7 +659,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void SetInterfaceState(uint arg0, int state)
+    public override void SetInterfaceState(uint client, int state)
     {
         if (NewPacket<CDAPSetInterfaceState>(factory, FLPACKET_COMMON_SET_INTERFACE_STATE) is CDAPSetInterfaceState packet)
         {
@@ -737,7 +668,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void RequestRankLevel(uint arg0)
+    public override void RequestRankLevel(uint client)
     {
         if (NewPacket<CDAPRequestRankLevel>(factory, FLPACKET_COMMON_REQUEST_RANK_LEVEL) is CDAPRequestRankLevel packet)
         {
@@ -745,77 +676,77 @@ public partial class IServerImpl
         }
     }
 
-    public override void InitiateTrade(uint arg0, uint target)
+    public override void InitiateTrade(uint client, uint target)
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.unknown20 = PLAYERTRADE_INITIATE;
-            packet.unknown28 = target;
+            packet.kind = PLAYERTRADE_INITIATE;
+            packet.target = target;
             PushToServer(packet);
         }
     }
 
-    public override void TerminateTrade(uint arg0, int accepted)
+    public override void TerminateTrade(uint client, int accepted)
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.unknown20 = PLAYERTRADE_TERMINATE;
-            packet.unknown24 = (uint)accepted;
+            packet.kind = PLAYERTRADE_TERMINATE;
+            packet.reason = (uint)accepted;
             PushToServer(packet);
         }
     }
 
-    public override void AcceptTrade(uint arg0, bool accept)
+    public override void AcceptTrade(uint client, bool accept)
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.unknown20 = PLAYERTRADE_ACCEPT;
-            packet.unknown30 = accept;
+            packet.kind = PLAYERTRADE_ACCEPT;
+            packet.accept = accept;
             PushToServer(packet);
         }
     }
 
-    public override void SetTradeMoney(uint arg0, uint money)
+    public override void SetTradeMoney(uint client, uint money)
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.unknown20 = PLAYERTRADE_SET_MONEY;
-            packet.unknown2C = money;
+            packet.kind = PLAYERTRADE_SET_MONEY;
+            packet.money = money;
             PushToServer(packet);
         }
     }
 
-    public override void AddTradeEquip(uint arg0, EquipDesc item)
+    public override void AddTradeEquip(uint client, EquipDesc item)
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.unknown20 = PLAYERTRADE_ADD_EQUIP;
-            packet.unknown34 = item.get_arch_id();
-            packet.unknown38 = (uint)item.get_count();
-            packet.unknown3C = item.status;
-            packet.unknown40 = item.get_id();
+            packet.kind = PLAYERTRADE_ADD_EQUIP;
+            packet.archID = item.get_arch_id();
+            packet.count = (uint)item.get_count();
+            packet.status = item.status;
+            packet.id = item.get_id();
             PushToServer(packet);
         }
     }
 
-    public override void DelTradeEquip(uint arg0, EquipDesc item)
+    public override void DelTradeEquip(uint client, EquipDesc item)
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.unknown20 = PLAYERTRADE_DEL_EQUIP;
-            packet.unknown34 = item.get_arch_id();
-            packet.unknown38 = (uint)item.get_count();
-            packet.unknown40 = item.get_id();
+            packet.kind = PLAYERTRADE_DEL_EQUIP;
+            packet.archID = item.get_arch_id();
+            packet.count = (uint)item.get_count();
+            packet.id = item.get_id();
             PushToServer(packet);
         }
     }
 
-    public override void RequestTrade(uint arg0, uint target)
+    public override void RequestTrade(uint client, uint target)
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.unknown20 = PLAYERTRADE_REQUEST;
-            packet.unknown28 = target;
+            packet.kind = PLAYERTRADE_REQUEST;
+            packet.target = target;
             PushToServer(packet);
         }
     }
@@ -824,13 +755,13 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.unknown20 = PLAYERTRADE_STOP_REQUEST;
-            packet.unknown28 = client;
+            packet.kind = PLAYERTRADE_STOP_REQUEST;
+            packet.target = client;
             PushToServer(packet);
         }
     }
 
-    public virtual void SubmitChat(CHAT_ID arg0, uint size, object? rdl, CHAT_ID to, int arg4)
+    public virtual void SubmitChat(CHAT_ID from, uint size, object? rdl, CHAT_ID to, int system)
     {
         if (NewPacket<CDAPChatMsg>(factory, FLPACKET_COMMON_CHATMSG) is CDAPChatMsg packet)
         {

@@ -294,11 +294,11 @@ public static partial class TurnHelper
         return get_orientation(orient, dir, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
     }
 
-    public static bool add_roll(ShipInfo? info, in Vector up, ref Matrix3 target, ref Vector throttle, bool check)
+    public static void add_roll(ShipInfo? info, in Vector up, ref Matrix3 target, ref Vector throttle, bool check)
     {
         if ((info.get_type() & 0x30000) == 0)
         {
-            return false;
+            return;
         }
 
         Vector turn;
@@ -306,7 +306,7 @@ public static partial class TurnHelper
         {
             if (Vector.Dot(info.get_orientation().GetK(), target.GetK()) >= 0.98f)
             {
-                return false;
+                return;
             }
             turn = Matrix3.TransposeMultiply(info.get_orientation(), throttle);
         }
@@ -315,15 +315,12 @@ public static partial class TurnHelper
             turn = throttle;
         }
 
-        bool rolled = false;
         Matrix3 orient = target;
         ref readonly Matrix3 ship = ref info.get_orientation();
         float c = global::System.MathF.Abs(Vector.Dot(ship.GetK(), up));
         float upright = Vector.Dot(ship.GetJ(), up);
         if (!(c > 0.999f || (upright < 0.0f && !info.is_player())))
         {
-            rolled = true;
-
             float side = turn.Y;
             float roll = 0.0f;
             Matrix3 level = default;
@@ -401,7 +398,6 @@ public static partial class TurnHelper
         Vector orient_j = orient.GetJ();
         target = get_orientation(info.get_orientation(), -target.GetK(), orient_j);
         throttle = rotate(info.get_orientation(), turn.X, turn.Y, turn.Z);
-        return rolled;
     }
 
     public static bool is_within(ShipInfo? info, ShipInfo? other, float distance)
@@ -664,15 +660,6 @@ public static partial class TurnHelper
             return 0.0f;
         }
         return obj.get_angular_speed_XY(a, b);
-    }
-
-    public static float get_turn_speed_z(IObjRW? obj, float throttle, float arg2)
-    {
-        if (obj == null)
-        {
-            return 0.0f;
-        }
-        return obj.get_angular_speed_Z(throttle);
     }
 
     public static float get_projected_throttle(IObjRW? obj, float speed, int thrust_type)

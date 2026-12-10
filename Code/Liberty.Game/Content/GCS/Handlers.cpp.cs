@@ -38,16 +38,6 @@ public static partial class Globals
 
 public partial class GcsHandlerList
 {
-    protected virtual void Destruct()
-    {
-        foreach (GcsHandler? handler in handlers)
-        {
-            handler.Delete();
-        }
-    }
-
-    public void Delete() => Destruct();
-
     public void add(int kind)
     {
         handlers.push_back(GetGcsHandler(kind));
@@ -77,12 +67,6 @@ public partial class GcsHandlerList
 
 public partial class GcsPhantomHandler
 {
-    protected override void Destruct()
-    {
-        remove_phantoms(ALL_OBJECTS);
-        base.Destruct();
-    }
-
     public void add(uint ship, long phantom, int seconds)
     {
         pending.push_back(new StdPair<long, uint>(phantom, ship));
@@ -215,18 +199,10 @@ internal static partial class Handlers_cpp
 
     public partial class GcsCombatHandler : GcsHandler
     {
-        public override int get_type()
-        {
-            return 1;
-        }
     }
 
     public partial class GcsChatterHandler : GcsHandler
     {
-        public override int get_type()
-        {
-            return 2;
-        }
     }
 
     internal static bool IsGroupTalking(NpcShip? npc)
@@ -245,7 +221,7 @@ internal static partial class Handlers_cpp
 
     internal static void HandleCombatEvent(SystemInfo? system, int kind, uint sender, uint receiver)
     {
-        AddGcsHistory(kind, system, sender, receiver);
+        AddGcsHistory(kind, sender, receiver);
 
         GcsCombatEvent @event = new(system, kind);
         @event.sender = sender;
@@ -280,7 +256,7 @@ internal static partial class Handlers_cpp
                     Pub.SpaceObj.GetRelativeHealth(damage.@object, ref health);
                     if (health < 1.0f)
                     {
-                        AddGcsHistory(6, system, damage.inflictor, damage.@object);
+                        AddGcsHistory(6, damage.inflictor, damage.@object);
 
                         GcsCombatEvent @event = new(system, 6);
                         @event.sender = damage.inflictor;
@@ -300,7 +276,7 @@ internal static partial class Handlers_cpp
                         GcsCombatEvent @event = new(system, 7);
                         @event.receiver = fuse.@object;
                         fuse.time = GcsManager.instance.handle(@event);
-                        AddGcsHistory(7, system, 0, fuse.@object);
+                        AddGcsHistory(7, 0, fuse.@object);
                     }
                 }
                 break;
@@ -337,7 +313,7 @@ internal static partial class Handlers_cpp
                         GcsCombatEvent @event = new(system, 7);
                         @event.sender = destroyed.killer;
                         GcsManager.instance.handle(@event);
-                        AddGcsHistory(7, system, destroyed.killer, destroyed.@object);
+                        AddGcsHistory(7, destroyed.killer, destroyed.@object);
                     }
                 }
                 break;
@@ -374,7 +350,7 @@ internal static partial class Handlers_cpp
                                 Pub.SpaceObj.GetType(state.sender, ref type);
                                 if ((type & OBJ_SHIPS) != 0)
                                 {
-                                    AddGcsHistory(11, system, state.sender, state.receiver);
+                                    AddGcsHistory(11, state.sender, state.receiver);
 
                                     GcsCombatEvent @event = new(system, 11);
                                     @event.detail = (int)state.type;
@@ -389,7 +365,7 @@ internal static partial class Handlers_cpp
                         case 4:
                             if (CanSendGcsLine(10, system, state.sender, state.receiver))
                             {
-                                AddGcsHistory(10, system, state.sender, state.receiver);
+                                AddGcsHistory(10, state.sender, state.receiver);
 
                                 GcsCombatEvent @event = new(system, 10);
                                 @event.detail = (int)state.type;
@@ -421,7 +397,7 @@ internal static partial class Handlers_cpp
                     SystemInfo? system = GetSystemInfo(flee.system);
                     if (CanSendGcsLine(14, system, flee.ship, 0))
                     {
-                        AddGcsHistory(14, system, flee.ship, 0);
+                        AddGcsHistory(14, flee.ship, 0);
 
                         GcsCombatEvent @event = new(system, 14);
                         @event.sender = flee.ship;
@@ -463,7 +439,7 @@ internal static partial class Handlers_cpp
 
     public partial class GcsChatterHandler
     {
-        public override void handle(int message, object? arg1)
+        public override void handle(int message, object? data)
         {
             if (message != (int)CONTROLLER_MSG_HEARTBEAT)
             {
@@ -525,7 +501,7 @@ internal static partial class Handlers_cpp
                     continue;
                 }
 
-                AddGcsHistory(25, ship.get_system(), partner.get_id(), ship.get_id());
+                AddGcsHistory(25, partner.get_id(), ship.get_id());
 
                 GcsChatterEvent @event = new(system, partner);
                 if (RandomChance(CHATTER_RUMOR_CHANCE))

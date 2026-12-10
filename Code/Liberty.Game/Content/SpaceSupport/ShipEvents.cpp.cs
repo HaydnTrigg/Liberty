@@ -29,12 +29,7 @@ public partial class NpcShipEvents
 
                         case EVENT_LEAD:
                             last_lead = NO_LEAD;
-                            npc.lead_object_event(npc.id, it.Value.@object, it.Value.lead, it.Value.distance, it.Value.position);
-                            break;
-
-                        case EVENT_FOLLOW:
-                            last_follow = NO_FOLLOW;
-                            npc.follow_event(npc.id, it.Value.@object, it.Value.follow, it.Value.distance);
+                            npc.lead_object_event(it.Value.@object, it.Value.lead, it.Value.distance, it.Value.position);
                             break;
 
                         case EVENT_TETHER:
@@ -72,7 +67,7 @@ public partial class NpcShipEvents
 
                 for (Iterator it = begin(); it != end(); ++it)
                 {
-                    if (it.Value.npc.id == done.arg1 && it.Value.report_line == (int)done.arg3 && done.result == 0)
+                    if (it.Value.npc.id == done.sender && it.Value.report_line == (int)done.line && done.result == 0)
                     {
                         it.Value.npc.report_target();
                         return;
@@ -139,7 +134,6 @@ public partial class NpcShipEvents
         it.Value.kind = EVENT_QUIET;
 
         last_lead = NO_LEAD;
-        last_follow = NO_FOLLOW;
         last_tether = NO_TETHER;
         StartTimer(id, delay);
     }
@@ -204,11 +198,9 @@ internal static partial class ShipEvents_cpp
 {
     internal const float REPORT_DELAY = 30.0f;
     internal const Pub.AI.ContentCallback.LeadProgressType NO_LEAD = (Pub.AI.ContentCallback.LeadProgressType)0;
-    internal const Pub.AI.ContentCallback.FollowStatusType NO_FOLLOW = (Pub.AI.ContentCallback.FollowStatusType)0;
     internal const Pub.AI.ContentCallback.TetherStatusType NO_TETHER = (Pub.AI.ContentCallback.TetherStatusType)0;
     internal const int EVENT_QUIET = 0;
     internal const int EVENT_LEAD = 1;
-    internal const int EVENT_FOLLOW = 2;
     internal const int EVENT_TETHER = 3;
 
     internal static void StartTimer(uint id, float seconds)

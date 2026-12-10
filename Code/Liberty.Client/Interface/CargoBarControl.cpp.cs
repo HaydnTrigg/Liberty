@@ -8,16 +8,10 @@ public partial class CargoBarControl
     {
         capacity = 0.0f;
         used = 0.0f;
-        endHighlight = 0.0f;
-        startHighlight = 0.0f;
-        horizontal = false;
         mouseOver = false;
-        flash = false;
         hasTip = false;
         labelIds = 0;
         frame = true;
-        barVisible = true;
-        highlight = new RGBA(255, 255, 0, 255);
     }
 
     public override Matrix3 get_hardpoint_orientation()
@@ -39,68 +33,7 @@ public partial class CargoBarControl
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
-    {
-        INI_Reader? ini = param.AsObject<INI_Reader>();
-        bool result = base.setup(parent, 0);
-        if (ini == null || !result)
-        {
-            return result;
-        }
-
-        while (ini.read_value())
-        {
-            if (ini.is_value("mesh"))
-            {
-                set_model(ini.get_value_string(), null);
-            }
-
-            if (ini.is_value("offset"))
-            {
-                offset = ini.get_vector();
-            }
-            else if (ini.is_value("hardpoint"))
-            {
-                get_parent_hardpoint(ini.get_value_string(), ref hardpointTransform);
-            }
-            else if (ini.is_value("mouse_size"))
-            {
-                size = ini.get_vector();
-            }
-            else if (ini.is_value("horizontal"))
-            {
-                horizontal = ini.value_num(0) != 0.0;
-            }
-            else if (ini.is_value("tooltip"))
-            {
-                hasTip = ini.value_num(0) != 0.0;
-            }
-            else if (ini.is_value("tooltip2"))
-            {
-                labelIds = DoubleToInt(ini.value_num(0));
-                hasTip = true;
-            }
-            else if (ini.is_value("color"))
-            {
-                byte alpha = (byte)DoubleToInt(ini.value_num(3));
-                byte blue = (byte)DoubleToInt(ini.value_num(2));
-                byte green = (byte)DoubleToInt(ini.value_num(1));
-                byte red = (byte)DoubleToInt(ini.value_num(0));
-                color = new RGBA(red, green, blue, alpha);
-            }
-            else if (ini.is_value("color_highlight"))
-            {
-                byte alpha = (byte)DoubleToInt(ini.value_num(3));
-                byte blue = (byte)DoubleToInt(ini.value_num(2));
-                byte green = (byte)DoubleToInt(ini.value_num(1));
-                byte red = (byte)DoubleToInt(ini.value_num(0));
-                highlight = new RGBA(red, green, blue, alpha);
-            }
-        }
-        return result;
-    }
-
-    public void init(string? model, in Vector offset, string? hardpointName, in Vector mouseSize, bool horizontal, int labelIds, RGBA color, RGBA highlight)
+    public void init(string? model, in Vector offset, string? hardpointName, in Vector mouseSize, int labelIds, RGBA color)
     {
         set_model(model, null);
         this.offset = offset;
@@ -109,20 +42,13 @@ public partial class CargoBarControl
             get_parent_hardpoint(hardpointName, ref hardpointTransform);
         }
         size = mouseSize;
-        this.horizontal = horizontal;
         hasTip = labelIds != 0;
         this.labelIds = labelIds;
         this.color = color;
-        this.highlight = highlight;
     }
 
     public override void draw()
     {
-        if (!barVisible)
-        {
-            return;
-        }
-
         base.draw();
 
         Transform world = new(transform.Orientation, transform.Translation + offset);
@@ -136,49 +62,11 @@ public partial class CargoBarControl
             float height = size.y * 2.0f;
             float left = -size.x;
             float bottom = -size.y;
-            float length = horizontal ? width : height;
-            if (length != 0.0f)
+            if (width != 0.0f)
             {
-                float start = 0.0f;
-                if (startHighlight != 0.0f)
-                {
-                    start = startHighlight / capacity * length;
-                    if (horizontal)
-                    {
-                        DrawQuad(left, bottom, left + start, bottom + height, highlight, 255);
-                    }
-                    else
-                    {
-                        DrawQuad(left, bottom, left + width, bottom + start, highlight, 255);
-                    }
-                }
-
                 float scale = 1.0f / capacity;
-                float filled = scale * used * length;
-                float end = 0.0f;
-                if (endHighlight != 0.0f)
-                {
-                    end = scale * endHighlight * length;
-                    float from = filled - (horizontal ? size.x : size.y) - end;
-                    if (horizontal)
-                    {
-                        DrawQuad(from, bottom, from + end, bottom + height, highlight, 255);
-                    }
-                    else
-                    {
-                        DrawQuad(left, from, left + width, from + end, highlight, 255);
-                    }
-                }
-
-                float amount = filled - start - end;
-                if (horizontal)
-                {
-                    DrawQuad(start - size.x, bottom, start - size.x + amount, bottom + height, color, color.a);
-                }
-                else
-                {
-                    DrawQuad(left, start - size.y, left + width, start - size.y + amount, color, color.a);
-                }
+                float filled = scale * used * width;
+                DrawQuad(left, bottom, left + filled, bottom + height, color, color.a);
             }
         }
 
@@ -192,8 +80,6 @@ public partial class CargoBarControl
             glVertex3f(-size.x, size.y, 0.0f);
             glEnd();
         }
-
-        post_draw();
     }
 
     public override void move_to(in Vector position)
@@ -254,46 +140,39 @@ public partial class CargoBarControl
         return size.hit(world, mouse);
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case WIN_SET_RENDER_FLAGS:
-                frame = (arg1.Value & 0xFFFF0000) == 0;
+                frame = (wParam.Value & 0xFFFF0000) == 0;
                 break;
 
             case WIN_MOUSE_ENTER:
-                flash = true;
                 break;
 
             case WIN_MOUSE_LEAVE:
-                flash = false;
                 break;
 
             case CARGOBAR_SET_COLOR:
             {
-                uint bits = arg1.AsUInt();
+                uint bits = wParam.AsUInt();
                 color = new RGBA((byte)bits, (byte)(bits >> 8), (byte)(bits >> 16), (byte)(bits >> 24));
                 break;
             }
 
             case CARGOBAR_SET_AMOUNT:
-                capacity = (float)(nuint)arg1.Value;
-                used = (float)(nuint)arg2.Value;
-                break;
-
-            case CARGOBAR_SET_HIGHLIGHTS:
-                endHighlight = (float)(nuint)arg1.Value;
-                startHighlight = (float)(nuint)arg2.Value;
+                capacity = (float)(nuint)wParam.Value;
+                used = (float)(nuint)lParam.Value;
                 break;
 
             case WIN_SET_TOOLTIP:
-                toolTip = arg1.AsInt();
-                hasTip = arg1 != 0;
+                toolTip = wParam.AsInt();
+                hasTip = wParam != 0;
                 break;
 
             case WIN_HIDE:
-                if (arg1 != 0)
+                if (wParam != 0)
                 {
                     hide();
                 }
@@ -302,10 +181,6 @@ public partial class CargoBarControl
                     show();
                 }
                 break;
-
-            case CARGOBAR_SET_INVISIBLE:
-                barVisible = arg1 == 0;
-                break;
         }
         return 0;
     }
@@ -313,8 +188,6 @@ public partial class CargoBarControl
 
 internal static partial class CargoBarControl_cpp
 {
-    internal static WINFACTORY<CargoBarControl> factory;
-
     internal static void DrawQuad(float left, float bottom, float right, float top, in RGBA color, byte alpha)
     {
         glColor4ub(color.r, color.g, color.b, alpha);

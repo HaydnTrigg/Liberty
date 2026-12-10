@@ -8,7 +8,6 @@ public partial class StarPart
     public float radius = 1.0f;
     public Vector innerColor = new(1.0f, 1.0f, 1.0f);
     public Vector outerColor = new(1.0f, 1.0f, 1.0f);
-    public float alpha = 1.0f;
     public Shape? shape;
     public bool textureAlpha = false;
 }
@@ -20,7 +19,6 @@ public partial class StarSpineKey
     public float u = 0.0f;
     public float v = 0.0f;
     public float value = 1.0f;
-    public bool updated = false;
 }
 
 public partial class StarSpines
@@ -112,10 +110,6 @@ public partial class StarPart
             {
                 outerColor = ReadColor(ini, 0);
             }
-            else if (ini.is_value("alpha"))
-            {
-                alpha = (float)ini.value_num(0);
-            }
         });
     }
 
@@ -187,7 +181,6 @@ public partial class StarSpineKey
 
     public void update(float hidden, float rise, float fall, float scale)
     {
-        updated = true;
         float target = (1.0f - hidden) * scale;
         if (target > value)
         {
@@ -333,13 +326,6 @@ public partial class StarSpines
         int height = pane.Y1 - pane.Y0 + 1;
         Vector point = star.screenPoint;
         float flare = star.screenRadius;
-
-        for (int i = 0; i < 12; i++)
-        {
-            ring[i].updated = false;
-            inner[i].updated = false;
-        }
-        ring[12].updated = false;
 
         detail = 5;
         for (int level = 0; level < 5; level++)
@@ -1024,7 +1010,6 @@ public static partial class StarEffects
             intensityFadeOut = 1.0f;
             occlusionFadeIn = 2.0f;
             occlusionFadeOut = 2.0f;
-            unknown30 = 3.14159265f;
             glowPart = new StarPart();
             centerPart = null;
             glowHidden = 0.0f;
@@ -1048,13 +1033,13 @@ public static partial class StarEffects
 
         public void Delete() => Destruct();
 
-        public virtual int load(string? file, string? name)
+        public virtual void load(string? file, string? name)
         {
             bool lensFlareFound = false;
             bool lensGlowFound = false;
             bool spinesFound = false;
             bool starGlowFound = false;
-            int result = ReadSection(file, "star", name, (INI_Reader ini) =>
+            ReadSection(file, "star", name, (INI_Reader ini) =>
             {
                 if (ini.is_value("radius"))
                 {
@@ -1118,7 +1103,6 @@ public static partial class StarEffects
                 }
             });
             spines.build();
-            return result;
         }
 
         public virtual void update(float dt)
@@ -1215,9 +1199,9 @@ public static partial class StarEffects
                     return 1.0f;
                 }
             }
-            foreach (AsteroidField? field in Asteroid_GetFields())
+            foreach (AsteroidField? asteroidField in Asteroid_GetFields())
             {
-                if (field.zone.intersect(from, to, ref point))
+                if (asteroidField.zone.intersect(from, to, ref point))
                 {
                     return 1.0f;
                 }
@@ -1225,7 +1209,7 @@ public static partial class StarEffects
             return 0.0f;
         }
 
-        public virtual void draw_first(global::Liberty.Engine.Cameras.IRenderCamera? camera, float arg1)
+        public virtual void draw_first(global::Liberty.Engine.Cameras.IRenderCamera? camera)
         {
             if (GetConfigOption(0x25) == 0 || GetConfigOption(0x24) == 0 || GetConfigOption(0x28) == 0)
             {
@@ -1259,7 +1243,6 @@ public static partial class StarEffects
             }
 
             Vector position = @object.get_position();
-            rayTests = 0;
             viewPosition = camera.InverseTransform * position;
             glowHidden = 1.0f - spines.get_value();
             if (!camera.PointToScreen(ref screenPoint.X, ref screenPoint.Y, ref screenDepth, position))
@@ -1426,7 +1409,6 @@ internal static partial class StarEffects_cpp
 {
     internal static StdList<StarEffects.Star?> stars = new();
     internal static float sunDetail;
-    internal static int rayTests = 0;
     internal static float spineAlpha = 0.5f;
     internal static int glowRing = 13;
     internal static int glowFirst = 0;
@@ -1454,7 +1436,6 @@ internal static partial class StarEffects_cpp
 
     internal static bool StarEffects_IsBlocked(StarEffects.Star? star, in Vector from, in Vector to, global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        rayTests++;
         CSolar? solar = CSolar.cast((GameObject?)star.@object);
         CObject? player = null;
         if (Space_IsInside())
@@ -1491,7 +1472,7 @@ internal static partial class StarEffects_cpp
 
     internal static int ReadSection(string? file, string? section, string? nickname, global::System.Action<INI_Reader> read)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
             return 1;
@@ -1596,8 +1577,6 @@ internal static partial class StarEffects_cpp
             star.spines.set_detail(detail);
         }
     }
-
-    internal static PerfOptions.Registrar sunEffectOption;
 
     internal static void FindPartShape(StarPart? part)
     {

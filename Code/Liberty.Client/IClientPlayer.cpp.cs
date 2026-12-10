@@ -4,11 +4,11 @@ using static Liberty.Client.IClientPlayer_cpp;
 
 public partial class IClientImpl
 {
-    public override bool CDPClientProxy__Disconnect(uint client)
+    public override void CDPClientProxy__Disconnect(uint client)
     {
         if (SinglePlayer())
         {
-            return true;
+            return;
         }
 
         bool wasConnected = serverConnected;
@@ -17,14 +17,6 @@ public partial class IClientImpl
         {
             serverConnectionLost = true;
         }
-        return wasConnected;
-    }
-
-    public override void Send_FLPACKET_SERVER_ADJUSTATTITUDE(uint client, FLPACKET_ADJUSTATTITUDE info)
-    {
-        int vibe = (int)info.unknown00;
-        int reputation = Player_GetReputation();
-        Reputation.Vibe.AdjustAttitude(vibe, reputation, info.unknown04);
     }
 
     public override void Send_FLPACKET_SERVER_SETREPUTATION(uint client, FLPACKET_SETREPUTATION info)
@@ -57,20 +49,9 @@ public partial class IClientImpl
             relations, info.firstName, info.secondName, name);
     }
 
-    public override void Send_FLPACKET_SERVER_REPLACEMISSIONOBJECTIVE(uint client, FLPACKET_REPLACEMISSIONOBJECTIVE info)
-    {
-        var it = missionObjectives.find(info.unknown00);
-        if (it != missionObjectives.end() && info.unknown20 < it.Value.second.objectives.size())
-        {
-            MissionObjective objective = it.Value.second.objectives[info.unknown20];
-            objective.text.CopyFrom(info.text);
-            objective.state = info.unknown1C;
-        }
-    }
-
     public override void Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(uint client, FLPACKET_SETMISSIONMESSAGE info)
     {
-        StoryStar_SetMissionMessage(info.text, info.unknown18);
+        StoryStar_SetMissionMessage(info.text, info.type);
     }
 
     public override void Send_FLPACKET_SERVER_SETMISSIONOBJECTIVES(uint client, FLPACKET_SETMISSIONOBJECTIVES info)
@@ -80,36 +61,36 @@ public partial class IClientImpl
             it.Value.second.Delete();
         }
         missionObjectives.clear();
-        if ((info.unknown0C.strid == 0 || info.unknown0C.strid == 1) && Player_GetWaypointCount() > 0 &&
-            (info.unknown3C == MISSION_WAYPOINTS_7 || info.unknown3C == MISSION_WAYPOINTS_8))
+        if ((info.title.strid == 0 || info.title.strid == 1) && Player_GetWaypointCount() > 0 &&
+            (info.missionType == MISSION_WAYPOINTS_7 || info.missionType == MISSION_WAYPOINTS_8))
         {
             return;
         }
 
         if (info.objectiveCount != 0)
         {
-            MissionObjectives entry = missionObjectives[info.unknown00];
+            MissionObjectives entry = missionObjectives[info.missionId];
             entry.objectives.reserve((int)info.objectiveCount);
             for (uint i = 0; i < info.objectiveCount; i++)
             {
                 MissionObjective objective = new MissionObjective();
                 objective.text.CopyFrom(info.objectives![i].text);
-                objective.state = info.objectives[i].unknown18;
+                objective.state = info.objectives[i].state;
                 entry.objectives.push_back(objective);
             }
-            entry.title.CopyFrom(info.unknown0C);
-            entry.unknown40 = info.unknown3C;
-            entry.text.CopyFrom(info.unknown24);
+            entry.title.CopyFrom(info.title);
+            entry.missionType = info.missionType;
+            entry.text.CopyFrom(info.text);
         }
         StoryStar_ShowChangedObjectives();
     }
 
     public override void Send_FLPACKET_SERVER_SETMISSIONOBJECTIVESTATE(uint client, FLPACKET_SETMISSIONOBJECTIVESTATE info)
     {
-        var it = missionObjectives.find(info.unknown00);
-        if (it != missionObjectives.end() && info.unknown04 < it.Value.second.objectives.size())
+        var it = missionObjectives.find(info.missionId);
+        if (it != missionObjectives.end() && info.objective < it.Value.second.objectives.size())
         {
-            it.Value.second.objectives[info.unknown04].state = info.unknown08;
+            it.Value.second.objectives[info.objective].state = info.state;
         }
     }
 
@@ -126,42 +107,13 @@ public partial class IClientImpl
         }
         if (target != null)
         {
-            ((Simple)target).set_listed(clientID, (int)mark);
-        }
-    }
-
-    public override void Send_FLPACKET_SERVER_CFGINTERFACENOTIFICATION(uint client, FLPACKET_CFGINTERFACENOTIFICATION info)
-    {
-        uint targetWindow = MakeId("target_window");
-        uint statusWindow = MakeId("status_window");
-        if (info.unknown00 == targetWindow)
-        {
-            HUD_SetTargetWindowSetting(info.unknown04);
-        }
-        else if (info.unknown00 == statusWindow)
-        {
-            HUD_SetStatusWindowSetting(info.unknown04);
+            ((Simple)target).set_listed((int)mark);
         }
     }
 
     public override void Send_FLPACKET_SERVER_SETCASH(uint client, uint cash)
     {
         Player_SetCash((int)cash, false);
-    }
-
-    public override void Send_FLPACKET_SERVER_SETNUMKILLS(uint client, uint kills)
-    {
-        Player_SetNumKills(kills);
-    }
-
-    public override void Send_FLPACKET_SERVER_SETMISSIONSUCCESSES(uint client, uint successes)
-    {
-        Player_SetNumMissionSuccesses(successes);
-    }
-
-    public override void Send_FLPACKET_SERVER_SETMISSIONFAILURES(uint client, uint failures)
-    {
-        Player_SetNumMissionFailures(failures);
     }
 
     public override void PlayerInitiateTrade(uint client, uint target)
@@ -254,7 +206,6 @@ public partial class IClientImpl
             ((Ship)@object).tradeRequested = true;
             Chat_AddTradeRequest(ship);
         }
-        tradeRequests++;
     }
 
     public override void PlayerStopTradeRequest(uint client, uint ship)
@@ -266,7 +217,6 @@ public partial class IClientImpl
             Chat_RemoveTradeRequest(ship);
         }
         tradeRequestSent = false;
-        tradeRequests--;
     }
 
     public virtual void DispatchChat(CHAT_ID to, CHAT_ID from, uint size, object? rdl)

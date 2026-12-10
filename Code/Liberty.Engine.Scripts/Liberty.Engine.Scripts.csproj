@@ -2,6 +2,7 @@
   <PropertyGroup>
     <LibertyDataDirectory Condition="'$(LibertyDataDirectory)' == ''">$(LibertyDirectory)DATA</LibertyDataDirectory>
     <LibertyThnScripts>$(BaseIntermediateOutputPath)ThnScripts.g.cs</LibertyThnScripts>
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\ThnGenerator\ThnGenerator.csproj" ReferenceOutputAssembly="false" />

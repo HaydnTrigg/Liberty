@@ -1,23 +1,13 @@
 global using static Liberty.Physics.ivp_great_matrix;
-global using static Liberty.Physics.IVP_2P_RET;
 
 namespace Liberty.Physics;
 
 public static partial class ivp_great_matrix
 {
-	public const int IVP_MAX_GREAT_MATRIX_SIZE = 2048;
 	public const int IVP_VECFPU_SIZE = 4;
-	public const int IVP_VECFPU_LD = 2;
 	public const uint IVP_VECFPU_MASK = 0xfffffffc;
 	public const int IVP_VECFPU_MEM_MASK = ~0x0f;
 	public const int IVP_VECFPU_MEMSHIFT = 2;
-}
-
-public enum IVP_2P_RET
-{
-	IVP_2P_SIGMA_TRUE,
-	IVP_2P_SIGMA_FALSE,
-	IVP_2P_ILLEGAL,
 }
 
 public unsafe partial class IVP_Incr_L_U_Matrix
@@ -25,8 +15,6 @@ public unsafe partial class IVP_Incr_L_U_Matrix
 	public IVP_DOUBLE MATRIX_EPS;
 	public IVP_DOUBLE* L_matrix;
 	public IVP_DOUBLE* U_matrix;
-	public int* index_pos_contains;
-	public int* inv_index_pos_contains;
 	public IVP_DOUBLE* input_vec;
 	public IVP_DOUBLE* out_vec;
 	public IVP_DOUBLE* temp_vec;
@@ -66,14 +54,10 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 	internal IVP_DOUBLE* reset_x;
 	internal IVP_DOUBLE* reset_accel;
 	internal int* actives_inactives_ignored;
-	internal int* variable_is_found_at;
 	internal int n_variables;
 	internal int aligned_size;
 	internal int r_actives;
-	internal int aligned_sub_size;
 	internal int ignored_pos;
-	internal int debug_lcs;
-	internal int debug_no_lu_count;
 	internal int first_permute_index;
 	internal int second_permute_index;
 	internal int first_permute_ignored;
@@ -82,6 +66,5 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 	internal IVP_Incr_L_U_Matrix lu_sub_solver = new IVP_Incr_L_U_Matrix();
 	internal IVP_Great_Matrix_Many_Zero sub_solver_mat = new IVP_Great_Matrix_Many_Zero();
 	internal IVP_Great_Matrix_Many_Zero full_solver_mat = new IVP_Great_Matrix_Many_Zero();
-	internal IVP_Great_Matrix_Many_Zero debug_mat = new IVP_Great_Matrix_Many_Zero();
 	internal IVP_Great_Matrix_Many_Zero inv_mat = new IVP_Great_Matrix_Many_Zero();
 }

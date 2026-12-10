@@ -17,7 +17,7 @@ public static unsafe partial class qhull_qset
 		if (nth < 0 || nth > oldsize)
 		{
 			ivp_message($"qhull internal error (qh_setaddnth): nth {nth} is out-of-bounds for set:\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 		set.e[set.maxsize].i++;
 		oldp = oldsize;
@@ -104,7 +104,7 @@ public static unsafe partial class qhull_qset
 		}
 		if (waserr != 0)
 		{
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 	}
 
@@ -141,7 +141,7 @@ public static unsafe partial class qhull_qset
 		newset = qh_setnew(size + extra);
 		newset.e[newset.maxsize].i = size + 1;
 		System.Array.Copy(set.e, 0, newset.e, 0, size + 1);
-		return (newset);
+		return newset;
 	}
 
 	public static object? qh_setdel(setT? set, object? oldelem)
@@ -171,7 +171,7 @@ public static unsafe partial class qhull_qset
 		int maxsize;
 		object? returnvalue;
 
-		if (set == null || (set.e[0].p) == null)
+		if (set == null || set.e[0].p == null)
 			return null;
 		if ((setsize = set.e[set.maxsize].i) != 0)
 		{
@@ -200,7 +200,7 @@ public static unsafe partial class qhull_qset
 		if (nth < 0 || nth >= set.e[set.maxsize].i)
 		{
 			ivp_message($"qhull internal error (qh_setaddnth): nth {nth} is out-of-bounds for set:\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 		lastp = set.e[set.maxsize].i - 1;
 		elem = set.e[elemp].p;
@@ -217,7 +217,7 @@ public static unsafe partial class qhull_qset
 		if (nth < 0 || (set.e[set.maxsize].i != 0 && nth >= set.e[set.maxsize].i - 1) || nth >= set.maxsize)
 		{
 			ivp_message($"qhull internal error (qh_setaddnth): nth {nth} is out-of-bounds for set:\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 		newp = nth;
 		elem = set.e[newp].p;
@@ -248,24 +248,6 @@ public static unsafe partial class qhull_qset
 			return oldelem;
 		}
 		return null;
-	}
-
-	public static int qh_setequal(setT setA, setT setB)
-	{
-		int sizeA, sizeB;
-
-		sizeA = SETreturnsize_(setA);
-		sizeB = SETreturnsize_(setB);
-		if (sizeA != sizeB)
-			return 0;
-		if (sizeA == 0)
-			return 1;
-		for (int k = 0; k < sizeA; k++)
-		{
-			if (!qh_sameelem(setA.e[k].p, setB.e[k].p))
-				return 0;
-		}
-		return 1;
 	}
 
 	public static int qh_setequal_except(setT setA, object? skipelemA, setT setB, object? skipelemB)
@@ -344,7 +326,7 @@ public static unsafe partial class qhull_qset
 
 		if (setp != null)
 		{
-			size = sizeof_setT + ((setp.maxsize) * SETelemsize);
+			size = sizeof_setT + (setp.maxsize * SETelemsize);
 			if (size > qhmem.LASTsize)
 			{
 				setp = null;
@@ -395,8 +377,6 @@ public static unsafe partial class qhull_qset
 		{
 			oldset = oldsetp;
 			size = SETreturnsize_(oldset);
-			qhmem.cntlarger++;
-			qhmem.totlarger += size + 1;
 			newset = qh_setnew(2 * size);
 			System.Array.Copy(oldset.e, 0, newset.e, 0, size + 1);
 			newset.e[newset.maxsize].i = size + 1;
@@ -446,7 +426,7 @@ public static unsafe partial class qhull_qset
 		set.maxsize = setsize;
 		set.e[setsize].i = 1;
 		set.e[0].p = null;
-		return (set);
+		return set;
 	}
 
 	public static setT qh_setnew_delnthsorted(setT set, int size, int nth, int prepend)
@@ -458,13 +438,13 @@ public static unsafe partial class qhull_qset
 		if (tailsize < 0)
 		{
 			ivp_message($"qhull internal error (qh_setaddnth): nth {nth} is out-of-bounds for set:\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 		newsize = size - 1 + prepend;
 		newset = qh_setnew(newsize);
 		newset.e[newset.maxsize].i = newsize + 1;
 		oldp = 0;
-		newp = 0 + prepend;
+		newp = prepend;
 		switch (nth)
 		{
 			case 0:
@@ -522,7 +502,7 @@ public static unsafe partial class qhull_qset
 				break;
 		}
 		newset.e[newp].p = null;
-		return (newset);
+		return newset;
 	}
 
 	public static void qh_setreplace(setT set, object? oldelem, object? newelem)
@@ -537,7 +517,7 @@ public static unsafe partial class qhull_qset
 		else
 		{
 			ivp_message($"qhull internal error (qh_setreplace): elem {oldelem} not found in set\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 	}
 
@@ -546,14 +526,14 @@ public static unsafe partial class qhull_qset
 		int size;
 
 		if (set == null)
-			return (0);
+			return 0;
 		if ((size = set.e[set.maxsize].i) != 0)
 		{
 			size--;
 			if (size > set.maxsize)
 			{
 				ivp_message($"qhull internal error (qh_setsize): current set size {size} is greater than maximum size {set.maxsize}\n");
-				qh_errexit(qhmem_ERRqhull, null, null);
+				qh_errexit(qhmem_ERRqhull);
 			}
 		}
 		else
@@ -567,8 +547,6 @@ public static unsafe partial class qhull_qset
 
 		newset = qh_setnew(setsize);
 		qh_setappend(ref qhmem.tempstack, newset);
-		if (qhmem.IStracing >= 5)
-			ivp_message($"qh_settemp: temp set {newset} of {newset.maxsize} elements, depth {qh_setsize(qhmem.tempstack)}\n");
 		return newset;
 	}
 
@@ -583,7 +561,7 @@ public static unsafe partial class qhull_qset
 		{
 			qh_settemppush(stackedset);
 			ivp_message($"qhull internal error (qh_settempfree): set {set} (size {qh_setsize(set)}) was not last temporary allocated (depth {qh_setsize(qhmem.tempstack) + 1}, set {stackedset}, size {qh_setsize(stackedset)})\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 		qh_setfree(ref set);
 	}
@@ -606,18 +584,14 @@ public static unsafe partial class qhull_qset
 		if (stackedset == null)
 		{
 			ivp_message("qhull internal error (qh_settemppop): pop from empty temporary stack\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
-		if (qhmem.IStracing >= 5)
-			ivp_message($"qh_settemppop: depth {qh_setsize(qhmem.tempstack) + 1} temp set {stackedset} of {qh_setsize(stackedset)} elements\n");
 		return stackedset!;
 	}
 
 	public static void qh_settemppush(setT? set)
 	{
 		qh_setappend(ref qhmem.tempstack, set);
-		if (qhmem.IStracing >= 5)
-			ivp_message($"qh_settemppush: depth {qh_setsize(qhmem.tempstack)} temp set {set} of {qh_setsize(set)} elements\n");
 	}
 
 	public static void qh_settruncate(setT set, int size)
@@ -625,7 +599,7 @@ public static unsafe partial class qhull_qset
 		if (size < 0 || size > set.maxsize)
 		{
 			ivp_message($"qhull internal error (qh_settruncate): size {size} out of bounds for set:\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 		set.e[set.maxsize].i = size + 1;
 		set.e[size].p = null;
@@ -648,7 +622,7 @@ public static unsafe partial class qhull_qset
 		if (index < 0 || index >= size || size > set.maxsize)
 		{
 			ivp_message($"qhull internal error (qh_setzero): index {index} or size {size} out of bounds for set:\n");
-			qh_errexit(qhmem_ERRqhull, null, null);
+			qh_errexit(qhmem_ERRqhull);
 		}
 		set.e[set.maxsize].i = size + 1;
 		count = size - index + 1;

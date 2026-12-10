@@ -43,14 +43,12 @@ public partial class VignetteCommLine
     {
         @event = 0;
         receiver = COMM_BASE;
-        unknown08 = 0.0f;
         min_delay = 0.0f;
         max_delay = 0.0f;
     }
 
     public int @event;
     public int receiver;
-    public float unknown08;
     public float min_delay;
     public float max_delay;
     public StdVector<SceneString> lines = new(() => new SceneString());
@@ -96,11 +94,10 @@ public partial struct VignetteRange
     }
 
     [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
-    public ref VignetteRange AddAssign(in VignetteRange other)
+    public void AddAssign(in VignetteRange other)
     {
         low += other.low;
         high += other.high;
-        return ref this;
     }
 
     public float low;
@@ -181,12 +178,6 @@ public partial class VignetteNodeData
     public VectorSet<uint> hostile_groups = new();
     public StdVector<VignetteCommLine> comm_sequence = new(() => new VignetteCommLine());
     public uint zone_types;
-
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class VignetteNode
@@ -195,16 +186,11 @@ public partial class VignetteNode
     {
         id = unchecked((uint)-1);
         implemented = true;
-        first_chance = -1.0f;
     }
 
     public float get_first_chance()
     {
-        if (first_chance == -1.0f)
-        {
-            return 1.0f / children.size();
-        }
-        return first_chance;
+        return 1.0f / children.size();
     }
 
     public bool fits(VignetteParams @params)
@@ -220,43 +206,32 @@ public partial class VignetteNode
     public bool implemented;
     public VignetteRangeList ranges = new();
     public VignetteNodeData data = new();
-    public float first_chance;
-
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class VignetteShipChoice : IClone<VignetteShipChoice>
 {
     public VignetteShipChoice()
     {
-        difficulty = 0.0f;
         rank = 0;
         count = 0;
     }
 
-    public VignetteShipChoice(float difficulty, int rank, int count)
+    public VignetteShipChoice(int rank, int count)
     {
-        this.difficulty = difficulty;
         this.rank = rank;
         this.count = count;
     }
 
-    public float difficulty;
     public int rank;
     public int count;
 
     public VignetteShipChoice Clone()
     {
-        return new VignetteShipChoice(difficulty, rank, count);
+        return new VignetteShipChoice(rank, count);
     }
 
     public void CopyFrom(VignetteShipChoice other)
     {
-        difficulty = other.difficulty;
         rank = other.rank;
         count = other.count;
     }
@@ -323,7 +298,6 @@ public partial class VignetteStage : IClone<VignetteStage>
 {
     public VignetteStage()
     {
-        random_mission = false;
         destroy_solars = false;
         assassinate = false;
         destroy_ships = false;
@@ -336,7 +310,6 @@ public partial class VignetteStage : IClone<VignetteStage>
 
     public void Delete() => Destruct();
 
-    public bool random_mission;
     public bool destroy_solars;
     public bool assassinate;
     public bool destroy_ships;
@@ -351,7 +324,6 @@ public partial class VignetteStage : IClone<VignetteStage>
 
     public void CopyFrom(VignetteStage other)
     {
-        random_mission = other.random_mission;
         destroy_solars = other.destroy_solars;
         assassinate = other.assassinate;
         destroy_ships = other.destroy_ships;
@@ -395,15 +367,12 @@ public partial class VignetteDestroySolarsStage : VignetteStage
     public bool defensive_solars;
     public bool pk_defensive_solars;
     public bool cavalry;
-    public bool hostile_ships;
     public bool pk_hostile_ships;
     public bool hostile_ships_at_installation;
     public bool hostile_ships_after_30_s;
     public bool hostile_waves;
-    public bool friendly_ships;
     public bool friendly_ships_at_installation;
     public bool friendly_ships_after_30_s;
-    public bool friendly_waves;
 }
 
 public partial class VignetteCavalryStage : VignetteDestroySolarsStage
@@ -438,26 +407,20 @@ public partial class VignetteAssassinateStage : VignetteStage
     }
 
     public bool assassinate_ship;
-    public bool assassinate_solar;
     public bool target_drops_critical_loot;
     public bool bring_back_loot;
     public bool tractor_in_loot;
     public bool destroy_loot;
-    public bool target_spawns_with_wave;
     public bool pre_battle;
     public bool target_spawns_at_pre_battle;
     public bool pre_battle_non_target_wave;
     public bool pre_battle_wave_runs;
-    public bool pk_pre_battle_wave;
-    public bool target_runs_to_main_battle;
-    public bool main_battle;
     public bool defensive_solars_at_main_battle;
     public bool target_spawns_at_main_battle;
     public bool main_battle_non_target_wave;
     public bool wave_just_after_main_battle_starts;
     public bool continuous_reenforcements;
     public bool pk_all_ships;
-    public bool pre_battle_wave_1;
     public bool pre_battle_wave_2;
     public bool main_battle_wave_1;
     public bool main_battle_wave_2;
@@ -468,7 +431,6 @@ public partial class VignetteAssassinateStage : VignetteStage
 
 public partial class VignetteDecisionTree : VignetteGenerator
 {
-    internal bool loaded;
     internal bool built;
     internal uint root;
     internal StdVector<uint> leaves = new();

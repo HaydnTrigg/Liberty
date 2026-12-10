@@ -69,7 +69,7 @@ public partial class Ship
             {
                 CEqObj.cast(CBase_state.cobj)!.disconnect(clientObjDB);
             }
-            CEqObj.cast(CBase_state.cobj)!.disconnect((INotify)this);
+            CEqObj.cast(CBase_state.cobj)!.disconnect();
         }
 
         laneState.Delete();
@@ -113,7 +113,7 @@ public partial class Ship
     public void leave_through(GameObject? gate)
     {
         uint system = CSolar.cast(gate)!.get_dest_system();
-        Space_SetPendingSystem(system, false);
+        Space_SetPendingSystem(system);
     }
 
     public void arrive_from_airlock(in Vector position, in Matrix3 orientation)
@@ -186,8 +186,7 @@ public partial class Ship
             case 3:
                 if (jumpEffect != null)
                 {
-                    jumpEffect.in_tunnel();
-                    Space_SetPendingSystem(jumpEffect.destSystem, false);
+                    Space_SetPendingSystem(jumpEffect.destSystem);
                 }
                 break;
 
@@ -321,7 +320,7 @@ public partial class Ship
             return;
         }
         pilotArch.load();
-        ((Archetype_Client.CliRoot)pilotArch.cliObj!).load(false);
+        ((Archetype_Client.CliRoot)pilotArch.cliObj!).load();
 
         int instance = pilotArch.create_instance(null);
         if (instance == -1)
@@ -491,7 +490,7 @@ public partial class Ship
         }
         if (thrusterSound != null)
         {
-            thrusterSound.update(dt);
+            thrusterSound.update();
         }
 
         if (fireFailedTimer > 0.0f)
@@ -643,9 +642,9 @@ public partial class Ship
         base.explode(position);
     }
 
-    public override void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other, ushort other_sub_obj)
+    public override void hit_by_object(CollisionInfo info, ushort sub_obj, GameObject? other)
     {
-        base.hit_by_object(info, sub_obj, other, other_sub_obj);
+        base.hit_by_object(info, sub_obj, other);
         if (this == Space_GetPlayer() && damageIndicator != null)
         {
             damageIndicator.add_collision(info.position);
@@ -702,7 +701,7 @@ public partial class Ship
     {
         if (Space_IsInside() && Space_GetPlayer() == this)
         {
-            return new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Unknown, -1);
+            return new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Undetermined, -1);
         }
 
         if (GetConfigOption((int)CONFIG_SHIPS) > 0 && lod.visibility >= (int)global::Liberty.Engine.Cameras.Visibility.PartiallyVisible &&
@@ -719,7 +718,6 @@ public partial class Ship
             pilot.set_transform(get_transform() * pilotTransform);
             ClientDALib.Renderer!.RenderInstance(camera!, pilot.instance, 1.0f, 8, null, appearance);
         }
-        Appearance_SetGlare(0);
         StdList<StarEffects.Star?>? stars = StarEffects_GetStars();
         if (stars != null && !stars.empty())
         {
@@ -728,7 +726,6 @@ public partial class Ship
             {
                 Vector direction = get_position() - star.get_center();
                 direction.Normalize();
-                Appearance_SetGlareDirection(direction, new Vector(1.0f, 1.0f, 1.0f));
             }
         }
         return base.draw(camera, lod.Clone(), modifier, appearance);
@@ -774,7 +771,6 @@ public partial class Ship
     public override bool find_cobject(uint id)
     {
         CBase_state.cobj = CObject.Find(id, CObject.Class.CSHIP_OBJECT);
-        ((CBase)this).advise(true);
         CShip.cast(this)?.connect(this);
         return CBase_state.cobj != null;
     }
@@ -796,7 +792,7 @@ public partial class Ship
         fire_weapons(default, 0, target, (int)clientID);
     }
 
-    public IObjRW? find_nearest_enemy(uint client)
+    public IObjRW? find_nearest_enemy()
     {
         IObjRW? nearest = null;
         float nearestDistance = 1.0e9f;
@@ -858,12 +854,12 @@ public partial class Ship
         }
     }
 
-    public bool tractor_object(IObjRW? @object)
+    public void tractor_object(IObjRW? @object)
     {
         CEquip? tractor = CShip.cast(this)!.equipManager.FindFirst(CEquip.TRACTOR_TYPE);
         if (tractor == null)
         {
-            return false;
+            return;
         }
         if (@object != null && !tractor.IsActive())
         {
@@ -876,18 +872,16 @@ public partial class Ship
         {
             toggle_item(tractor.GetID(), false, (int)clientID);
         }
-        return true;
     }
 
-    public bool tractor_all(StdVector<IObjRW?> objects)
+    public void tractor_all(StdVector<IObjRW?> objects)
     {
         CEquip? tractor = CShip.cast(this)!.equipManager.FindFirst(CEquip.TRACTOR_TYPE);
         if (tractor == null)
         {
-            return false;
+            return;
         }
         tractor_objects(tractor.GetID(), objects, (int)clientID);
-        return true;
     }
 
     public override bool key_command(ShipKeyCommand command)
@@ -948,25 +942,22 @@ public partial class Ship
         }
     }
 
-    public override int set_throttle(float throttle)
+    public override void set_throttle(float throttle)
     {
         CShipOf(this)!.set_throttle(throttle);
-        return 0;
     }
 
-    public override int set_axis_throttle(in Vector throttle)
+    public override void set_axis_throttle(in Vector throttle)
     {
         CShipOf(this)!.steering.SetAxisThrottle(throttle);
-        return 0;
     }
 
-    public override int set_nudge_vec(in Vector nudge)
+    public override void set_nudge_vec(in Vector nudge)
     {
         CShipOf(this)!.set_nudge_vec(nudge);
-        return 0;
     }
 
-    public override int set_strafe_dir(StrafeDir direction)
+    public override void set_strafe_dir(StrafeDir direction)
     {
         if (CShipOf(this)!.get_strafe_dir() != direction)
         {
@@ -980,10 +971,9 @@ public partial class Ship
             }
             CShipOf(this)!.set_strafe_dir(direction);
         }
-        return 0;
     }
 
-    public override int jettison_cargo(ushort id, uint count, uint client)
+    public override void jettison_cargo(ushort id, uint count, uint client)
     {
         if (client == unchecked((uint)-1) || client == Space_GetClientID())
         {
@@ -992,7 +982,7 @@ public partial class Ship
             info.slot = id;
             info.count = count;
             Globals.g_pServer!.JettisonCargo(clientID, info);
-            return 0;
+            return;
         }
 
         CECargo? cargo = CECargo.cast(CShipOf(this)!.equipManager.FindByID(id));
@@ -1003,10 +993,9 @@ public partial class Ship
             openBays++;
             jettisonTimer += open + CShip.JETTISON_CLEARANCE_TIME;
         }
-        return 0;
     }
 
-    public override int set_target(IObjRW? target, ushort sub_obj, int client)
+    public override void set_target(IObjRW? target, ushort sub_obj, int client)
     {
         bool local = client == -1 || client == (int)Space_GetClientID();
         CShip? ship = CShipOf(this);
@@ -1024,7 +1013,7 @@ public partial class Ship
 
         if (global::Liberty.Game.Common.Globals.SinglePlayer() && !local)
         {
-            return 0;
+            return;
         }
 
         if (ship!.get_target() != target || ship.get_sub_target() != sub_obj)
@@ -1041,15 +1030,14 @@ public partial class Ship
                 Globals.g_pServer!.SetTarget(clientID, info);
             }
         }
-        return 0;
     }
 
-    public override int toggle_cruise(bool on, bool disrupted, int client)
+    public override void toggle_cruise(bool on, bool disrupted, int client)
     {
         bool local = client == -1 || client == (int)Space_GetClientID();
         if (global::Liberty.Game.Common.Globals.SinglePlayer() && !local)
         {
-            return -5;
+            return;
         }
 
         bool found = false;
@@ -1073,7 +1061,7 @@ public partial class Ship
 
         if (!found)
         {
-            return -2;
+            return;
         }
 
         if (changed && local)
@@ -1081,19 +1069,17 @@ public partial class Ship
             XActivateCruise info = new();
             info.ship = get_id();
             info.activate = on;
-            info.unknown05 = disrupted;
+            info.disrupted = disrupted;
             Globals.g_pServer!.ActivateCruise(clientID, info);
         }
-
-        return 0;
     }
 
-    public override int toggle_thrusters(bool on, int client)
+    public override void toggle_thrusters(bool on, int client)
     {
         bool local = client == -1 || client == (int)Space_GetClientID();
         if (global::Liberty.Game.Common.Globals.SinglePlayer() && !local)
         {
-            return -5;
+            return;
         }
 
         bool found = false;
@@ -1103,12 +1089,12 @@ public partial class Ship
             found = true;
             if (local && on && engine.cruiseEngaged)
             {
-                return -5;
+                return;
             }
         }
         if (!found)
         {
-            return -5;
+            return;
         }
         if (local && on)
         {
@@ -1141,11 +1127,9 @@ public partial class Ship
             info.activate = on;
             Globals.g_pServer!.ActivateThrusters(clientID, info);
         }
-
-        return 0;
     }
 
-    public void request_returned(uint type, int response, int param)
+    public void request_returned(uint type, int response, int eventParam)
     {
         if (requestCallback == null)
         {
@@ -1154,7 +1138,7 @@ public partial class Ship
             return;
         }
 
-        if (!requestCallback.response(type, (uint)response, (uint)param))
+        if (!requestCallback.response(type, (uint)response, (uint)eventParam))
         {
             requestCallback = null;
         }
@@ -1208,27 +1192,25 @@ public partial class Ship
         }
     }
 
-    public override int request_event(uint type, uint target, uint param, uint unknown, IObjAffect.RequestCB? callback)
+    public override void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback)
     {
         requestCallback = callback;
-        Globals.g_pServer!.RequestEvent((int)type, get_id(), target, param, unknown, clientID);
-        return 0;
+        Globals.g_pServer!.RequestEvent((int)type, get_id(), target, param, noTimeout);
     }
 
-    public override int request_cancel(uint type, uint target, uint unknown)
+    public override void request_cancel(uint type, uint target, uint param)
     {
         requestCallback = null;
-        Globals.g_pServer!.RequestCancel((int)type, get_id(), target, unknown, clientID);
-        return 0;
+        Globals.g_pServer!.RequestCancel((int)type, get_id(), target, param);
     }
 
-    public override int go_tradelane(IObjInspect? entrance, IObjInspect? exit, bool instant, float position)
+    public override int go_tradelane(IObjInspect? entrance, IObjInspect? exit, bool instant)
     {
         if (exit == null)
         {
             return -4;
         }
-        if (CShipOf(this)!.go_tradelane(entrance, exit, this, instant, position) != 0)
+        if (CShipOf(this)!.go_tradelane(entrance, exit, this, instant) != 0)
         {
             return -5;
         }
@@ -1245,19 +1227,19 @@ public partial class Ship
         return 0;
     }
 
-    public override int stop_tradelane()
+    public override void stop_tradelane()
     {
         CShipOf(this)!.stop_tradelane();
         IBehaviorManager? behavior = CShipOf(this)!.get_behavior_interface();
         if (behavior != null)
         {
-            TradelaneEvent data = new();
-            data.ship = get_id();
-            data.ring1 = CShipOf(this)!.get_tradelane_entrance_ring();
+            TradelaneEvent laneEvent = new();
+            laneEvent.ship = get_id();
+            laneEvent.target = CShipOf(this)!.get_tradelane_entrance_ring();
 
             BehaviorEvent message = new();
             message.type = BEHAVIOR_EVENT_TRADELANE;
-            message.data = data;
+            message.data = laneEvent;
             behavior.receive(message);
         }
 
@@ -1265,48 +1247,43 @@ public partial class Ship
         uint ring1 = CShipOf(this)!.get_tradelane_entrance_ring();
         Globals.g_pServer!.StopTradelane(clientID, get_id(), ring1, ring2);
         Tradelane_StopTravel(this);
-        return 0;
     }
 
-    public override FORMATION_RTYPE set_formation_offset(in Vector offset)
+    public override void set_formation_offset(in Vector offset)
     {
         CShipOf(this)!.formationOffset = offset;
-        return (FORMATION_RTYPE)0;
     }
 
-    public override FORMATION_RTYPE set_formation_leader(IObjRW? leader)
+    public override void set_formation_leader(IObjRW? leader)
     {
         CShipOf(this)!.formationLeader.set(leader);
-        return (FORMATION_RTYPE)0;
     }
 
-    public override FORMATION_RTYPE add_formation_follower(IObjRW? follower)
+    public override void add_formation_follower(IObjRW? follower)
     {
-        return CShipOf(this)!.add_formation_follower(follower);
+        CShipOf(this)!.add_formation_follower(follower);
     }
 
-    public override FORMATION_RTYPE remove_formation_follower(IObjRW? follower)
+    public override void remove_formation_follower(IObjRW? follower)
     {
-        return CShipOf(this)!.remove_formation_follower(follower);
+        CShipOf(this)!.remove_formation_follower(follower);
     }
 
-    public override int instant_dock(uint @base)
+    public override void instant_dock(uint @base)
     {
         Globals.g_pServer!.LaunchComplete(@base, get_id());
-        return 0;
     }
 
-    public override int send_message(uint system)
+    public override void send_message(uint system)
     {
         Globals.g_pServer!.JumpInComplete(system, get_id());
-        return 0;
     }
 
-    public override int request_dock_cancel(uint reason, uint unknown)
+    public override void request_dock_cancel(uint reason)
     {
         if (Space_GetPlayer() != this)
         {
-            return 0;
+            return;
         }
 
         uint line = 0;
@@ -1326,7 +1303,6 @@ public partial class Ship
         {
             Say(line);
         }
-        return 0;
     }
 }
 
@@ -1391,7 +1367,7 @@ internal static partial class ship_cpp
 
     internal static void Say(uint line)
     {
-        Messaging_Say(line, false);
+        Messaging_Say(line);
     }
 
     internal static CShip? CShipOf(Ship? ship)
@@ -1421,22 +1397,13 @@ internal static partial class ship_cpp
         arch.Delete();
     }
 
-    internal static bool Appearance_GetValue(int instance, ref global::Liberty.Rendering.Materials.Appearance.AppearanceValue value)
+    internal static void Appearance_GetValue(int instance, ref global::Liberty.Rendering.Materials.Appearance.AppearanceValue value)
     {
         global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = ClientDALib.Appearance;
         if (appearance != null)
         {
-            return appearance.GetValue(instance, out value);
+            appearance.GetValue(instance, out value);
         }
-        return false;
-    }
-
-    internal static void Appearance_SetGlareDirection(in Vector direction, in Vector up)
-    {
-    }
-
-    internal static void Appearance_SetGlare(uint value)
-    {
     }
 
     internal static bool FindDockCamera(GameObject? @object, string? kind, uint dock, ref Transform camera)

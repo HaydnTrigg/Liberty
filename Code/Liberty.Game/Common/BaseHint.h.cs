@@ -7,8 +7,6 @@ public partial class BaseHint
     {
     }
 
-    public void Delete() => Destruct();
-
     public BaseHint()
     {
     }

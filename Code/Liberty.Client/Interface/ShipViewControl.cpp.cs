@@ -14,22 +14,18 @@ public partial class ShipViewControl
     {
         models = null;
         radius = 0.0f;
-        hardpointKind = 2;
         reset();
 
         hardpointPos = viewSize = viewOffset = new Vector(0.0f, 0.0f, 0.0f);
         orientation = Matrix3.Identity;
         wireColor = colorLightBlueAlpha;
         rectColor = colorLightBlueAlpha;
-        unknown4C4 = new RGBA(195, 184, 32, 255);
-        fovy = 25.0f;
         rotation = rotSpeed = new Vector(0.0f, 0.0f, 0.0f);
         ambient = new RGBA(0, 0, 0, 255);
 
         global::System.ReadOnlySpan<Vector> directions = [new Vector(1.0f, 1.0f, -1.0f), new Vector(-0.965f, 0.259f, 0.965f), new Vector(-1.0f, -1.0f, 1.0f)];
         global::System.ReadOnlySpan<RGBA> colors = [new RGBA(255, 255, 255, 255), new RGBA(50, 70, 100, 255), new RGBA(50, 70, 100, 255)];
-        lightCount = 3;
-        for (int i = 0; i < lightCount; i++)
+        for (int i = 0; i < LIGHT_COUNT; i++)
         {
             lights[i] = new EngineLight(-1);
             lights[i]!.set_type(EngineLight.DIRECTIONAL, false);
@@ -39,25 +35,11 @@ public partial class ShipViewControl
             lights[i]!.set_color(colors[i]);
             lights[i]!.enable();
         }
-        unknown55C = false;
     }
 
     public void reset()
     {
-        hpType = 0;
-        gun = null;
-        shield = null;
-        unknown4F4 = 0;
-        unknown4F8 = 0;
-        unknown4F0 = selected = instance = -1;
-        unknown518_0 = false;
-        unknown518_1 = false;
-        showRect = false;
-        showWireframe = false;
-        unknown518_4 = false;
-        unknown518_5 = false;
-        unknown518_6 = false;
-        unknown518_7 = false;
+        selected = instance = -1;
         lastMouse = new Vector(0.0f, 0.0f, 0.0f);
         dragYpr = new Vector(0.0f, 0.0f, 0.0f);
     }
@@ -77,7 +59,7 @@ public partial class ShipViewControl
     {
         release_icons();
 
-        for (int i = 0; i < lightCount; i++)
+        for (int i = 0; i < LIGHT_COUNT; i++)
             lights[i]!.Delete();
 
         models?.Delete();
@@ -122,11 +104,9 @@ public partial class ShipViewControl
                 }
                 else if (ini.is_value("show_rect"))
                 {
-                    showRect = ini.value_num(0) != 0;
                 }
                 else if (ini.is_value("show_wireframe"))
                 {
-                    showWireframe = ini.value_num(0) != 0;
                 }
                 else if (ini.is_value("rect_color"))
                 {
@@ -141,7 +121,7 @@ public partial class ShipViewControl
         return true;
     }
 
-    public void init(in Vector rotSpeed, in Vector offset, in Vector ypr, in Vector viewSize, string? hardpoint, bool showRect, bool showWireframe, in RGBA rectColor, in RGBA wireColor)
+    public void init(in Vector rotSpeed, in Vector offset, in Vector ypr, in Vector viewSize, string? hardpoint, in RGBA rectColor, in RGBA wireColor)
     {
         this.rotSpeed = rotSpeed;
         viewOffset = offset;
@@ -150,8 +130,6 @@ public partial class ShipViewControl
         this.viewSize = viewSize;
         if (hardpoint != null)
             FindHardpoint(this, hardpoint);
-        this.showRect = showRect;
-        this.showWireframe = showWireframe;
         this.rectColor = rectColor;
         this.wireColor = wireColor;
     }
@@ -171,13 +149,13 @@ public partial class ShipViewControl
         color.b = ambient.b;
         EngineLight.set_ambient(color);
         global::Liberty.Engine.Cameras.IRenderCamera view = camera;
-        EngineLight.update_all(lights, (uint)lightCount, view, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+        EngineLight.update_all(lights, (uint)LIGHT_COUNT, view, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
 
-        camera.set_fovy(fovy);
-        camera.set_pane(rect, true);
+        camera.set_fovy(FOVY);
+        camera.set_pane(rect);
         global::System.Span<int> viewport = stackalloc int[4];
         glGetIntegerv(GL_VIEWPORT, viewport);
-        glViewportCamera(view, "Lancer/Interface/ShipViewControl.cpp", 503);
+        glViewportCamera(view);
 
         global::Liberty.Engine.Cameras.ViewPane pane = view.Pane;
         global::Liberty.Platform.Interop.Rect area = default;
@@ -200,7 +178,7 @@ public partial class ShipViewControl
         glDisable(GL_DEPTH_TEST);
 
         glCamera(interfaceCamera);
-        glViewport(viewport[0], viewport[1], viewport[2], viewport[3], "Lancer/Interface/ShipViewControl.cpp", 525);
+        glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
 
         RGB white = default;
         white.r = 255;
@@ -213,14 +191,6 @@ public partial class ShipViewControl
     public override bool on_mouse_button(WinEvent? @event)
     {
         return base.on_mouse_button(@event);
-    }
-
-    public override bool can_place_at(in Vector position)
-    {
-        update_rect(position, false);
-        int screenWidth = interfaceCamera.pane.X1 - interfaceCamera.pane.X0 + 1;
-        int screenHeight = interfaceCamera.pane.Y1 - interfaceCamera.pane.Y0 + 1;
-        return rect.X0 > 0 && rect.X1 < screenWidth && rect.Y0 > 0 && rect.Y1 < screenHeight;
     }
 
     public bool get_long_axis(ref Vector axis)
@@ -383,9 +353,8 @@ public partial class ShipViewControl
         float width = box.get_max().X - box.get_min().X;
         float depth = box.get_max().Z - box.get_min().Z;
         radius = (width > depth ? width : depth) * 0.5f;
-        float size;
         Vector sphereCenter;
-        DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out size, out sphereCenter);
+        DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out sphereCenter);
         radius += sphereCenter.Magnitude();
         if (@fixed)
             radius = 14.0f;
@@ -398,7 +367,7 @@ public partial class ShipViewControl
         if (instance == -1)
             return;
 
-        float scale = (float)(1.0 / global::System.Math.Tan(fovy * MathConstants.Pi / 180.0));
+        float scale = (float)(1.0 / global::System.Math.Tan(FOVY * MathConstants.Pi / 180.0));
         float distance;
         if (radius < 1.0f)
             distance = radius * 2.0f;
@@ -422,7 +391,7 @@ public partial class ShipViewControl
         }
     }
 
-    public bool load(string? file, string? materials, bool @fixed, bool damaged)
+    public void load(string? file, string? materials, bool @fixed, bool damaged)
     {
         if (file != null && file.Length != 0)
         {
@@ -432,9 +401,8 @@ public partial class ShipViewControl
                 ShipObject_ApplyDamage(model.instance);
 
             set_instance(model.instance, @fixed);
-            float r;
             Vector c;
-            DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out r, out c);
+            DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out c);
             Transform world = DALib.Engine.GetTransform(instance);
             Matrix3 m = world.Orientation;
             Transform t = Transform.Identity;
@@ -442,10 +410,9 @@ public partial class ShipViewControl
             DALib.Engine.SetTransform(model.instance, t);
             DALib.Engine.UpdateInstance(model.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
-        return instance != -1;
     }
 
-    public bool set_ship(uint archID, bool @fixed, bool damaged)
+    public void set_ship(uint archID, bool @fixed, bool damaged)
     {
         set_equipment(null);
         shipID.id = archID;
@@ -455,69 +422,19 @@ public partial class ShipViewControl
         load(ship.archName.get_string(), null, @fixed, damaged);
         for (int i = 0; i < count; i++)
             MaterialLib_Release(ref libs[i]);
-        return true;
     }
 
-    public void select(int instance, bool unknown, uint archID)
+    public void select(int instance)
     {
         if (instance == -1)
             return;
 
         selected = instance;
-        unknown518_4 = unknown;
-        float r;
-        Vector c;
-        DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out r, out c);
-        selectedRadius = selectedSize = r;
-
-        int archetype = DALib.Engine.GetInstanceArchetype(instance);
-        if (archetype != -1)
-        {
-            global::System.Span<float> box = [0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f];
-            ClientDALib.Renderer!.GetBoundingBox(archetype, 1.0f, box);
-            float width = box[0] - box[1];
-            selectedSize = r < width ? r : width;
-            DALib.Engine.ReleaseArchetype(archetype);
-        }
     }
 
-    public void set_type(int type, Archetype.Gun? gun, Archetype.ShieldGenerator? shield, bool unknown)
+    public void deselect()
     {
-        hpType = type;
-        this.gun = gun;
-        this.shield = shield;
         selected = -1;
-        unknown518_5 = unknown;
-        unknown518_4 = false;
-    }
-
-    public void set_type(EquipDesc? item, bool unknown)
-    {
-        Archetype.Gun? gun = null;
-        Archetype.ShieldGenerator? shield = null;
-        int type = GetEquipmentHardpointType(item!.get_arch_id(), ref gun, ref shield);
-        set_type(type, gun, shield, unknown);
-    }
-
-    public void set_type(uint good, bool unknown)
-    {
-        Archetype.Gun? gun = null;
-        Archetype.ShieldGenerator? shield = null;
-        int type = good != 0 ? GetGoodHardpointType(good, ref gun, ref shield) : 0;
-        set_type(type, gun, shield, unknown);
-    }
-
-    public string? find_hardpoint(int instance)
-    {
-        if (instance != -1 && models != null)
-        {
-            for (int i = 0; i < models.count; i++)
-            {
-                if (models.get_instance(i) == instance && models.hardpoints != null)
-                    return models.hardpoints.get_name(i);
-            }
-        }
-        return null;
     }
 
     public int find_instance(string? hardpoint)
@@ -626,29 +543,20 @@ public partial class ShipViewControl
         }
         if (camera)
         {
-            this.camera.set_pane(rect, true);
+            this.camera.set_pane(rect);
             this.camera.set_clip(0.1f, 10000.0f);
         }
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
-            case SHIPVIEW_SET_HARDPOINT_KIND:
-                hardpointKind = arg1.AsInt();
-                return 0;
             case WIN_SET_RENDER_FLAGS:
-                showWireframe = (ushort)arg1.Value != 0;
                 return 0;
             default:
-                return base.handle_message(message, arg1, arg2);
+                return base.handle_message(message, wParam, lParam);
         }
-    }
-
-    public bool has_type(int type)
-    {
-        return Std.find(types.begin(), types.end(), (HpAttachmentType)type) != types.end();
     }
 
     public void get_types(string? hardpoint)
@@ -666,16 +574,6 @@ public partial class ShipViewControl
                     types.push_back(hp.type);
             }
         }
-    }
-
-    public bool has_kind(int kind)
-    {
-        foreach (var type in types)
-        {
-            if (GetHardpointKind((int)type) == kind)
-                return true;
-        }
-        return false;
     }
 
     public void set_view_size(in Vector size)
@@ -697,16 +595,6 @@ public partial class ShipViewControl
     public void set_hardpoint_pos(in Vector pos)
     {
         hardpointPos = pos;
-    }
-
-    public void set_show_rect(bool show)
-    {
-        showRect = show;
-    }
-
-    public void set_show_wireframe(bool show)
-    {
-        showWireframe = show;
     }
 
     public void set_rect_color(global::System.ReadOnlySpan<float> color)
@@ -797,11 +685,6 @@ public static partial class Globals
         else if (IsShieldGeneratorType(type) && equipment.get_class_type() == Archetype.AClassType.SHIELD_GENERATOR)
             shield = (Archetype.ShieldGenerator)equipment;
         return type;
-    }
-
-    public static int GetEquipmentHardpointType(EquipDesc? item, ref Archetype.Gun? gun, ref Archetype.ShieldGenerator? shield)
-    {
-        return GetEquipmentHardpointType(item!.get_arch_id(), ref gun, ref shield);
     }
 
     public static int GetHardpointTypeCount()
@@ -910,6 +793,8 @@ public static partial class Globals
 
 internal static partial class ShipViewControl_cpp
 {
+    internal const float FOVY = 25.0f;
+    internal const int LIGHT_COUNT = 3;
     internal static readonly HardpointTypeName[] hardpointTypes =
     {
         new() { type = (int)HP_GUN_SPECIAL_1, ids = 1525 },
@@ -973,7 +858,6 @@ internal static partial class ShipViewControl_cpp
         new() { type = (int)HP_FREIGHTER_SHIELD_GENERATOR, ids = 1519 },
         new() { type = (int)HP_THRUSTER, ids = 1520 }
     };
-    internal static WINFACTORY<ShipViewControl> factory;
     internal static string MOUNT_POINT_MODEL { get; set => field = Text.Fit(value, 43); } = "Interface\\NeuroNet\\Inventory\\mountpoint.3db";
 
     internal static bool IsShieldGeneratorType(int type)

@@ -95,17 +95,15 @@ public partial class CliRunningLight
         base.notify(@event, data);
     }
 
-    public bool create_light()
+    public void create_light()
     {
         CELightEquip? lightEquip = (CELightEquip?)equip;
         FlashLight flash = new FlashLight(owner == Space_GetPlayer());
         global::Liberty.Engine.Scene.HardpointInfo info = default;
-        bool ok = false;
         if (lightEquip!.GetHardPointInfo(ref info))
         {
             flash.attach(owner, lightEquip.GetParentConnector(false), new Transform(info.Orientation, info.Point));
-            ok = flash.init(cliarch());
-            if (ok)
+            if (flash.init(cliarch()))
             {
                 EffectInstance temporary = new EffectInstance(flash);
                 light.CopyFrom(temporary);
@@ -114,7 +112,6 @@ public partial class CliRunningLight
             }
         }
         flash.release();
-        return ok;
     }
 }
 
@@ -252,7 +249,7 @@ public partial class CliRepairDroid
                 owner!.effects.remove(effect);
                 if (Space_GetPlayer() == owner && !owner.is_vanished())
                 {
-                    Messaging_Say(equip!.GetHitPoints() > 0.0f ? REPAIR_DROID_DEACTIVATED : REPAIR_DROID_EXHAUSTED, false);
+                    Messaging_Say(equip!.GetHitPoints() > 0.0f ? REPAIR_DROID_DEACTIVATED : REPAIR_DROID_EXHAUSTED);
                 }
                 break;
 
@@ -261,7 +258,7 @@ public partial class CliRepairDroid
                 basicEffectFactory.create(cliarch()!.activeEffect, owner, owner!.get_index(), Transform.Identity, effect);
                 if (Space_GetPlayer() == owner && !owner.is_vanished())
                 {
-                    Messaging_Say(REPAIR_DROID_ACTIVATED, false);
+                    Messaging_Say(REPAIR_DROID_ACTIVATED);
                 }
                 break;
 

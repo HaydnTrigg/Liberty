@@ -6,8 +6,6 @@ public partial class CDynamicAsteroid : CObject
     public partial class CreateParms
     {
         public uint system;
-        public Vector velocity;
-        public Vector angularVelocity;
     }
 
     public new static CDynamicAsteroid? cast(CObject? @object)

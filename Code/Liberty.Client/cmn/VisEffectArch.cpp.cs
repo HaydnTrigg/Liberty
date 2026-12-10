@@ -4,25 +4,11 @@ using static Liberty.Client.VisEffectArch_cpp;
 
 public partial class VisEffectArch
 {
-    protected virtual void Destruct()
-    {
-        if (references > 0)
-        {
-            unload();
-        }
-    }
-
-    public void Delete() => Destruct();
-
-    public bool read(INI_Reader ini)
+    public void read(INI_Reader ini)
     {
         if (ini.is_value("effect_crc"))
         {
             effect_crc = ini.get_value_int(0);
-        }
-        else if (ini.is_value("has_alpha"))
-        {
-            has_alpha = ini.get_bool(0);
         }
         else if (ini.is_value("alchemy"))
         {
@@ -32,16 +18,10 @@ public partial class VisEffectArch
         {
             textures.push_back(new UniqueCacheString(ini.get_value_string()));
         }
-        else
-        {
-            return false;
-        }
-        return true;
     }
 
-    public bool AddRef()
+    public void AddRef()
     {
-        bool loaded = false;
 
         if (references <= 0)
         {
@@ -54,7 +34,6 @@ public partial class VisEffectArch
             if (CRuntime.CharAt(alchemy.value, 0) != 0)
             {
                 library = ALELib.Load(alchemy);
-                loaded = library != -1;
             }
             else
             {
@@ -63,20 +42,17 @@ public partial class VisEffectArch
         }
 
         references++;
-        return loaded;
     }
 
-    public bool Release()
+    public void Release()
     {
         if (--references == 0)
         {
             unload();
-            return true;
         }
-        return false;
     }
 
-    public bool load_textures()
+    public void load_textures()
     {
         bool loaded = false;
 
@@ -97,8 +73,6 @@ public partial class VisEffectArch
                 it = textures.erase(it);
             }
         }
-
-        return loaded;
     }
 }
 
@@ -123,10 +97,9 @@ public partial class VisBeamArch
         sec_core_width = 1.0f;
         head_width = 1.0f;
         flash_size = 1.0f;
-        unknown7C = 1.0f;
     }
 
-    public bool read(INI_Reader ini)
+    public void read(INI_Reader ini)
     {
         if (ini.is_value("tip_color"))
         {
@@ -196,11 +169,6 @@ public partial class VisBeamArch
         {
             trail_texture = string.CompareOrdinal(ini.get_value_string(), "thin") == 0 ? 1 : 0;
         }
-        else
-        {
-            return false;
-        }
-        return true;
     }
 
     public void validate()
@@ -254,11 +222,11 @@ public static partial class Globals
 {
     internal static readonly string?[] VisEffectArch_ReadLod_names = { "none", "lod_type_trail", "lod_type_weapon", "lod_type_small", "lod_type_medium", "lod_type_large", "lod_type_small_distant" };
 
-    public static bool VisEffectArch_ReadLod(INI_Reader ini)
+    public static void VisEffectArch_ReadLod(INI_Reader ini)
     {
         if (!ini.read_value() || !ini.is_value("type"))
         {
-            return false;
+            return;
         }
 
         string? type = ini.get_value_string();
@@ -275,8 +243,7 @@ public static partial class Globals
         if (lod == null)
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: invalid LOD type (%s)", "Lancer/cmn/VisEffectArch.cpp", 100, type);
-            ini.log_link("");
-            return false;
+            return;
         }
 
         while (ini.read_value())
@@ -294,10 +261,9 @@ public static partial class Globals
                 lod.min_screen_size = ini.get_value_float(0);
             }
         }
-        return true;
     }
 
-    public static bool VisEffectArch_Read(INI_Reader ini)
+    public static void VisEffectArch_Read(INI_Reader ini)
     {
         VisEffectArch? arch = null;
 
@@ -314,8 +280,6 @@ public static partial class Globals
                 arch.read(ini);
             }
         }
-
-        return arch != null;
     }
 
     public static bool VisEffectArch_GetLodScale(int effect_type, global::Liberty.Engine.Cameras.IRenderCamera? camera, float distance, ref float scale)
@@ -348,7 +312,7 @@ public static partial class Globals
         }
     }
 
-    public static bool VisBeamArch_Read(INI_Reader ini)
+    public static void VisBeamArch_Read(INI_Reader ini)
     {
         VisBeamArch? beam = null;
 
@@ -378,7 +342,6 @@ public static partial class Globals
         {
             beam.validate();
         }
-        return beam != null;
     }
 
     public static VisBeamArch? VisBeamArch_Find(in CacheString nickname)
@@ -404,7 +367,6 @@ public static partial class Globals
             using CensusScope scope = new(census, "vis_effect %s", effect!.nickname.value);
             census.integer("effect_crc", effect.effect_crc);
             census.text("alchemy", effect.alchemy.value);
-            census.flag("has_alpha", effect.has_alpha);
             census.integer("textures.count", (long)effect.textures.size());
             for (int i = 0; i < effect.textures.size(); i++)
             {

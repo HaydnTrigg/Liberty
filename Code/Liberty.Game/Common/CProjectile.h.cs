@@ -18,11 +18,6 @@ public abstract partial class CProjectile : CSimple
         return lifetime >= 0.0f;
     }
 
-    public virtual void set_dead()
-    {
-        lifetime = -1.0f;
-    }
-
     public abstract void expire_safe_time();
 
     public new static CProjectile? cast(CObject? @object)

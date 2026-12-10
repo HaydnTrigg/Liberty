@@ -34,20 +34,18 @@ public static partial class Sound
 
         public void Delete() => Destruct();
 
-        public virtual int AddRef()
+        public virtual void AddRef()
         {
-            return (int)++refs;
+            ++refs;
         }
 
-        public virtual int Release()
+        public virtual void Release()
         {
             uint count = --refs;
             if (count == 0)
             {
                 Delete();
             }
-
-            return (int)count;
         }
 
         public virtual void Start()
@@ -672,7 +670,7 @@ public static partial class Sound
             return true;
         }
 
-        public bool start(Archetype_Client.ISound? sound, int offset)
+        public void start(Archetype_Client.ISound? sound, int offset)
         {
             if (ClientDALib.StreamerStarted && IsOpen(stream) && base.play(sound, offset))
             {
@@ -683,8 +681,6 @@ public static partial class Sound
                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Bad streamer status upon starting sound %s", "Lancer/cmn/Sound.cpp", 1542, sound!.get_file());
                 }
             }
-
-            return IsOpen(stream);
         }
 
         public void update_volume()
@@ -744,19 +740,16 @@ public static partial class Globals
         return true;
     }
 
-    public static bool Sound_AddRef(in ID_String nickname, int unused)
+    public static void Sound_AddRef(in ID_String nickname)
     {
-        bool loaded = false;
         if (!nickname.IsEmpty())
         {
             Archetype_Client.ISound? sound = SoundArch_Find(nickname);
             if (sound != null)
             {
-                loaded = sound.AddRef();
+                sound.AddRef();
             }
         }
-
-        return loaded;
     }
 
     public static void Sound_Release(in ID_String nickname)
@@ -771,13 +764,12 @@ public static partial class Globals
         }
     }
 
-    public static int Sound_ReadConfig(string? file)
+    public static void Sound_ReadConfig(string? file)
     {
-        int result = -1;
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
-            return result;
+            return;
         }
 
         while (ini.read_header())
@@ -787,7 +779,6 @@ public static partial class Globals
                 continue;
             }
 
-            result = 0;
             while (ini.read_value())
             {
                 if (ini.is_value("COCKPIT_ATTENUATION"))
@@ -801,10 +792,6 @@ public static partial class Globals
                 else if (ini.is_value("ducking_rtc_down_time"))
                 {
                     duckingRtcDownTime = ini.get_value_float(0);
-                }
-                else if (ini.is_value("ducking_rtc_up_time"))
-                {
-                    duckingRtcUpTime = ini.get_value_float(0);
                 }
                 else if (ini.is_value("ducking_spaceflight_down_by"))
                 {
@@ -862,8 +849,6 @@ public static partial class Globals
                 }
             }
         }
-
-        return result;
     }
 
     public static int Sound_CountPlaying(Archetype_Client.ISound? sound)
@@ -1057,14 +1042,14 @@ public static partial class Globals
         }
     }
 
-    public static bool Sound_PlayOnce(Archetype_Client.ISound? sound, SoundParams? @params, ref Sound.Source? instance)
+    public static void Sound_PlayOnce(Archetype_Client.ISound? sound, SoundParams? @params, ref Sound.Source? instance)
     {
         if (Sound_CountPlaying(sound) != 0)
         {
-            return false;
+            return;
         }
 
-        return Sound_Play(sound, @params, ref instance, false);
+        Sound_Play(sound, @params, ref instance, false);
     }
 
     public static void Sound_PlayOrRestart(Archetype_Client.ISound? sound, SoundParams? @params, ref Sound.Source? instance)
@@ -1136,14 +1121,14 @@ public static partial class Globals
         return played;
     }
 
-    public static bool Sound_PlayMusic(in ID_String nickname, bool loop, float fade_time)
+    public static void Sound_PlayMusic(in ID_String nickname, bool loop, float fade_time)
     {
-        return CrossFade(ref music, SOUND_MUSIC, nickname, loop, fade_time);
+        CrossFade(ref music, SOUND_MUSIC, nickname, loop, fade_time);
     }
 
-    public static bool Sound_PlayAmbience(in ID_String nickname, bool loop, float fade_time)
+    public static void Sound_PlayAmbience(in ID_String nickname, bool loop, float fade_time)
     {
-        return CrossFade(ref ambience, SOUND_AMBIENCE, nickname, loop, fade_time);
+        CrossFade(ref ambience, SOUND_AMBIENCE, nickname, loop, fade_time);
     }
 
     public static bool Sound_GetMusic(ref Sound.Source? instance)
@@ -1158,16 +1143,15 @@ public static partial class Globals
         return true;
     }
 
-    public static bool Sound_GetAmbient(ref Sound.Source? instance)
+    public static void Sound_GetAmbient(ref Sound.Source? instance)
     {
         if (ambience == null)
         {
-            return false;
+            return;
         }
 
         instance = ambience;
         ambience.AddRef();
-        return true;
     }
 
     public static void Sound_GetDefaults(ref float level, ref float fade_time, ref float music_fade_time)
@@ -1189,12 +1173,12 @@ public static partial class Globals
         }
     }
 
-    public static void Sound_FadeMusic(int unused, float level, float time)
+    public static void Sound_FadeMusic(float level, float time)
     {
         FadeStream(music, level, time);
     }
 
-    public static void Sound_FadeAmbience(int unused, float level, float time)
+    public static void Sound_FadeAmbience(float level, float time)
     {
         FadeStream(ambience, level, time);
     }
@@ -1251,7 +1235,6 @@ public static partial class Globals
         census.real("cockpit_attenuation", cockpitAttenuation);
         census.real("ducking_rtc_down_by", duckingRtcDownBy);
         census.real("ducking_rtc_down_time", duckingRtcDownTime);
-        census.real("ducking_rtc_up_time", duckingRtcUpTime);
         census.real("ducking_spaceflight_down_by", duckingSpaceflightDownBy);
         census.real("ducking_spaceflight_down_time", duckingSpaceflightDownTime);
         census.real("ducking_spaceflight_up_time", duckingSpaceflightUpTime);
@@ -1281,7 +1264,6 @@ internal static partial class Sound_cpp
     internal static float crossFadeSilence = -96.0f;
     internal static float duckingRtcDownBy = -10.0f;
     internal static float duckingRtcDownTime = 0.25f;
-    internal static float duckingRtcUpTime = 1.0f;
     internal static float duckingSpaceflightDownBy = -6.0f;
     internal static float duckingSpaceflightDownTime = 0.2f;
     internal static float duckingSpaceflightUpTime = 0.75f;
@@ -1386,7 +1368,7 @@ internal static partial class Sound_cpp
         source.node = sounds.insert(sounds.end(), source);
     }
 
-    internal static bool CrossFade(ref Sound.StreamedSource? stream, int type, in ID_String nickname, bool loop, float fade_time)
+    internal static void CrossFade(ref Sound.StreamedSource? stream, int type, in ID_String nickname, bool loop, float fade_time)
     {
         float silence = crossFadeSilence;
         float time = musicFadeTime;
@@ -1399,7 +1381,7 @@ internal static partial class Sound_cpp
         {
             if (!nickname.IsEmpty() && stream.arch == SoundArch_Find(nickname))
             {
-                return true;
+                return;
             }
 
             stream.fade(silence, time);
@@ -1410,7 +1392,7 @@ internal static partial class Sound_cpp
 
         if (nickname.IsEmpty())
         {
-            return false;
+            return;
         }
 
         SoundParams @params = new();
@@ -1420,13 +1402,12 @@ internal static partial class Sound_cpp
         Sound.Source? source = null;
         if (!Sound_Play(SoundArch_Find(nickname), @params, ref source, false))
         {
-            return false;
+            return;
         }
 
         stream = (Sound.StreamedSource)source!;
         stream.type = type;
         stream.fade(0.0f, time);
-        return true;
     }
 
     internal static void FadeStream(Sound.StreamedSource? source, float level, float time)

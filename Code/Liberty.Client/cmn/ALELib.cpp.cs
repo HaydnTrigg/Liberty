@@ -39,11 +39,11 @@ public static partial class ALELib
         return id;
     }
 
-    public static int Release(int id)
+    public static void Release(int id)
     {
         if (id == -1)
         {
-            return -1;
+            return;
         }
 
         foreach (ref var e in libs)
@@ -57,28 +57,24 @@ public static partial class ALELib
                 {
                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s ref count < 0!", "Lancer/cmn/ALELib.cpp", 90, name);
                 }
-                return refs;
+                return;
             }
         }
-        return -1;
     }
 
-    public static int Shutdown()
+    public static void Shutdown()
     {
-        int dangling = 0;
         foreach (ref var e in libs)
         {
             var name = e.first;
             var entry = e.second;
             if (entry.refs > 0)
             {
-                ++dangling;
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: ALELib::Shutdown(): %s has %d dangling refs.", "Lancer/cmn/ALELib.cpp", 106, name, entry.refs);
             }
         }
 
         libs.clear();
-        return dangling;
     }
 }
 

@@ -168,15 +168,6 @@ public static partial class Globals
         return null;
     }
 
-    public static Win3D? Win3D_GetFirst()
-    {
-        if (openHead != null)
-        {
-            return openHead.window;
-        }
-        return null;
-    }
-
     public static global::Liberty.Engine.Cameras.IRenderCamera? Win3D_GetCamera()
     {
         return interfaceCamera;
@@ -196,28 +187,6 @@ public static partial class Globals
     {
         factory!.next = factories;
         factories = factory;
-    }
-
-    public static void Win3D_RemoveFactory(WinFactory? factory)
-    {
-        WinFactory? last = null;
-        for (WinFactory? node = factories; node != null; node = node.next)
-        {
-            if (node == factory)
-            {
-                if (last != null)
-                {
-                    last.next = node.next;
-                }
-                else
-                {
-                    factories = node.next;
-                }
-                factory.next = null;
-                return;
-            }
-            last = node;
-        }
     }
 
     public static Win3D? Win3D_CreateWindow(string? name, string? type, Win3D? parent, MsgArg param)
@@ -242,17 +211,16 @@ public static partial class Globals
         return null;
     }
 
-    public static bool Win3D_Open(Win3D? window)
+    public static void Win3D_Open(Win3D? window)
     {
         AppendNode(window);
-        return true;
     }
 
-    public static bool Win3D_Close(Win3D? window)
+    public static void Win3D_Close(Win3D? window)
     {
         if (window!.closed)
         {
-            return true;
+            return;
         }
         window.closed = true;
 
@@ -272,14 +240,13 @@ public static partial class Globals
         WindowNode? node = FindNode(window);
         if (node == null)
         {
-            return false;
+            return;
         }
 
         Win3D_SetParent(window, null);
         node.window = null;
         node.nextClosed = closedHead;
         closedHead = node;
-        return true;
     }
 
     public static void Win3D_Resize(int width, int height)
@@ -289,7 +256,7 @@ public static partial class Globals
         pane.Y0 = 0;
         pane.X1 = width - 1;
         pane.Y1 = height - 1;
-        interfaceCamera.set_pane(pane, true);
+        interfaceCamera.set_pane(pane);
     }
 
     public static void Win3D_SetParent(Win3D? window, Win3D? parent)
@@ -308,16 +275,15 @@ public static partial class Globals
         }
     }
 
-    public static bool Win3D_Broadcast(int command, MsgArg arg1, MsgArg arg2)
+    public static void Win3D_Broadcast(int command, MsgArg wParam, MsgArg lParam)
     {
         for (WindowNode? node = openHead; node != null; node = node.next)
         {
-            if (node.window != null && node.window.handle_command(command, arg1, arg2))
+            if (node.window != null && node.window.handle_command(command, wParam, lParam))
             {
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     public static void Win3D_Update(double dt)
@@ -434,7 +400,7 @@ public static partial class Globals
         glDisable(GL_CULL_FACE);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_FOG);
-        glViewportCamera(interfaceCamera, "Lancer/Interface/Win3D.cpp", 807);
+        glViewportCamera(interfaceCamera);
         glCamera(interfaceCamera);
         ClientDALib.MaterialBatcher!.SetBinPriority(1, -1);
         EngineLight.disable_all();
@@ -693,9 +659,6 @@ internal static partial class Win3D_cpp
         WinKey key = new();
         key.down = state!.down;
         key.up = !state.down;
-        key.shift = (state.modifiers & (KEYMOD_SHIFT | KEYMOD_SHIFT << 1)) != 0;
-        key.control = (state.modifiers & (KEYMOD_CONTROL | KEYMOD_CONTROL << 1)) != 0;
-        key.alt = (state.modifiers & (KEYMOD_ALT | KEYMOD_ALT << 1)) != 0;
 
         if (focusWindow != null)
         {
@@ -866,29 +829,27 @@ internal static partial class Win3D_cpp
         {
             if (captureWindow != null)
             {
-                return captureWindow.on_mouse_wheel(mouseWheel);
+                return captureWindow.on_mouse_wheel();
             }
 
             Win3D? window = FindWindowA(mousePosition);
             if (window != null)
             {
-                return window.on_mouse_wheel(mouseWheel);
+                return window.on_mouse_wheel();
             }
             return false;
         }
 
         public bool character()
         {
-            uint wParam = (uint)KeyMap_GetState()!.wParam;
-            int lParam = (int)KeyMap_GetState()!.lParam;
             if (focusWindow != null)
             {
-                return focusWindow.on_char(wParam, lParam);
+                return focusWindow.on_char();
             }
 
             for (WindowNode? node = openHead; node != null; node = node.next)
             {
-                if (node.window != null && node.window.on_char(wParam, lParam))
+                if (node.window != null && node.window.on_char())
                 {
                     return true;
                 }

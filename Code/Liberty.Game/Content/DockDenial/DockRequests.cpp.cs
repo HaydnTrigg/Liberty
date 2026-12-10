@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.DockRequests_cpp;
 
 public partial class DockReservation
 {
@@ -12,19 +11,19 @@ public partial class DockReservation
         index = -1;
         at_point = false;
         time = Globals.GetGameTime();
-        unknown20 = false;
+        scripted = false;
     }
 }
 
 public partial class SpaceSupport
 {
-    public int request_dock(DockRequestMessage? request)
+    public void request_dock(DockRequestMessage? request)
     {
         uint type = 0;
         Pub.SpaceObj.GetType(request.target, ref type);
 
         int index = (type & OBJ_DOCKING_RING) != 0 ? 0 : -1;
-        int result = RequestDock(request.system, request.ship, request.target, ref index, request.unknown0C);
+        int result = RequestDock(request.system, request.ship, request.target, ref index, request.noTimeout);
         SystemInfo? system = GetSystemInfo(request.system);
 
         if (result != (int)DOCK)
@@ -72,7 +71,7 @@ public partial class SpaceSupport
                 DockReservation waiting = new();
                 waiting.system = request.system;
                 waiting.target = request.target;
-                waiting.unknown20 = false;
+                waiting.scripted = false;
                 waiting.index = index;
                 waiting.ship = request.ship;
                 waiting.at_point = false;
@@ -107,8 +106,6 @@ public partial class SpaceSupport
                 Pub.SpaceObj.Dock(request.ship, request.target, index, (DOCK_HOST_RESPONSE)result);
                 break;
         }
-
-        return result;
     }
 }
 
@@ -181,7 +178,6 @@ public static partial class Globals
         public NpcDirectives? npc;
         public uint ship;
         public uint target;
-        public int index;
         public bool dock;
     }
 
@@ -191,16 +187,16 @@ public static partial class Globals
         StdList<DockReservation>.Iterator it = SpaceSupport.dock_requests.begin();
         while (it != SpaceSupport.dock_requests.end())
         {
-            if (!it.Value.unknown20 && !it.Value.at_point && GetTimeDifference(Globals.GetGameTime(), it.Value.time) > 90.0)
+            if (!it.Value.scripted && !it.Value.at_point && GetTimeDifference(Globals.GetGameTime(), it.Value.time) > 90.0)
             {
                 NpcDirectives? npc = GetSystemInfo(it.Value.system).find_ship(it.Value.ship);
                 if (npc == null)
                 {
-                    orders.push_back(new UpdateDockReservations_NpcDockOrder { npc = null, ship = it.Value.ship, target = it.Value.target, index = it.Value.index, dock = false });
+                    orders.push_back(new UpdateDockReservations_NpcDockOrder { npc = null, ship = it.Value.ship, target = it.Value.target, dock = false });
                 }
                 else if (!IsFollower(npc))
                 {
-                    orders.push_back(new UpdateDockReservations_NpcDockOrder { npc = npc, ship = it.Value.ship, target = it.Value.target, index = it.Value.index, dock = true });
+                    orders.push_back(new UpdateDockReservations_NpcDockOrder { npc = npc, ship = it.Value.ship, target = it.Value.target, dock = true });
                 }
                 ++it;
             }
@@ -235,12 +231,12 @@ public static partial class Globals
             }
             else
             {
-                CancelDock(order.ship, order.target, false);
+                CancelDock(order.ship, false);
             }
         }
     }
 
-    public static int RequestDock(uint system, uint ship, uint target, ref int index, bool flag)
+    public static int RequestDock(uint system, uint ship, uint target, ref int index, bool scripted)
     {
         SystemInfo? info = GetSystemInfo(system);
         NpcDirectives? npc = info != null ? info.find_ship(ship) : null;
@@ -255,12 +251,12 @@ public static partial class Globals
         int result = CheckDock(classes, rep, ship, in position, target, ref index);
         if (result == (int)PROCEED_DOCK)
         {
-            SpaceSupport.dock_requests.push_back(new DockReservation(system, npc.id, target, index, flag));
+            SpaceSupport.dock_requests.push_back(new DockReservation(system, npc.id, target, index, scripted));
         }
         return result;
     }
 
-    public static void CancelDock(uint ship, uint target, bool group)
+    public static void CancelDock(uint ship, bool group)
     {
         SystemInfo? system = null;
 
@@ -313,7 +309,7 @@ public static partial class Globals
                 uint id = member.get_id();
                 if (id != ship)
                 {
-                    CancelDock(id, target, false);
+                    CancelDock(id, false);
                 }
             }
         }
@@ -339,7 +335,7 @@ public static partial class Globals
                 {
                     index = waiting.Value.at_point ? 1 : 0;
                 }
-                result = RequestDock(waiting.Value.system, waiting.Value.ship, waiting.Value.target, ref index, waiting.Value.unknown20);
+                result = RequestDock(waiting.Value.system, waiting.Value.ship, waiting.Value.target, ref index, waiting.Value.scripted);
             }
 
             switch (result)
@@ -415,8 +411,4 @@ public static partial class Globals
         }
         return false;
     }
-}
-
-internal static partial class DockRequests_cpp
-{
 }

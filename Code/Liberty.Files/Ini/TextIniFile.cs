@@ -12,14 +12,13 @@ internal sealed class TextIniFile : IniFile
     private const int LineLength = 1023;
 
     [ThreadStatic]
-    private static TextBuffer? field;
+    private static TextBuffer? stringIndexText;
 
     private readonly TextBuffer header = new(TextSize);
     private readonly TextBuffer name = new(TextSize);
     private readonly TextBuffer value = new(TextSize);
     private readonly TextBuffer line = new(TextSize * 2 + 4);
     private readonly LineParser parser = new();
-    private uint lineNumber;
 
     public TextIniFile(ReadOnlySpan<byte> content, string fileName) : base(content, fileName)
     {
@@ -27,8 +26,6 @@ internal sealed class TextIniFile : IniFile
     }
 
     public override bool IsEnd => Position >= Size;
-
-    public override int LineNumber => (int)lineNumber;
 
     public override CText Header => header.Text;
 
@@ -45,7 +42,6 @@ internal sealed class TextIniFile : IniFile
 
     public override void Reset()
     {
-        lineNumber = 0;
         header.Clear();
         Seek(0);
     }
@@ -74,7 +70,6 @@ internal sealed class TextIniFile : IniFile
     {
         while (true)
         {
-            uint startLine = lineNumber;
             int start = Position;
             if (!ReadLine())
             {
@@ -89,7 +84,6 @@ internal sealed class TextIniFile : IniFile
             }
             if (character == '[')
             {
-                lineNumber = startLine;
                 Seek(start);
                 return false;
             }
@@ -145,28 +139,26 @@ internal sealed class TextIniFile : IniFile
 
     public static CText StringIndex(ReadOnlySpan<byte> text, uint index)
     {
-        field ??= new TextBuffer(TextSize);
-        field.Set(CNumbers.StringIndex(text, index));
-        return field.Text;
+        stringIndexText ??= new TextBuffer(TextSize);
+        stringIndexText.Set(CNumbers.StringIndex(text, index));
+        return stringIndexText.Text;
     }
 
     public override void GetState(Span<byte> state)
     {
         state[..StateSize].Clear();
         BinaryPrimitives.WriteInt32LittleEndian(state, Position);
-        BinaryPrimitives.WriteUInt32LittleEndian(state[4..], lineNumber);
-        WriteText(state[12..], header);
-        WriteText(state[(12 + TextSize)..], name);
-        WriteText(state[(12 + 2 * TextSize)..], value);
+        WriteText(state[4..], header);
+        WriteText(state[(4 + TextSize)..], name);
+        WriteText(state[(4 + 2 * TextSize)..], value);
     }
 
     public override void SetState(ReadOnlySpan<byte> state)
     {
         Seek(BinaryPrimitives.ReadInt32LittleEndian(state));
-        lineNumber = BinaryPrimitives.ReadUInt32LittleEndian(state[4..]);
-        header.Set(CNumbers.CString(state.Slice(12, TextSize)));
-        name.Set(CNumbers.CString(state.Slice(12 + TextSize, TextSize)));
-        value.Set(CNumbers.CString(state.Slice(12 + 2 * TextSize, TextSize)));
+        header.Set(CNumbers.CString(state.Slice(4, TextSize)));
+        name.Set(CNumbers.CString(state.Slice(4 + TextSize, TextSize)));
+        value.Set(CNumbers.CString(state.Slice(4 + 2 * TextSize, TextSize)));
     }
 
     private static void WriteText(Span<byte> state, TextBuffer text)
@@ -178,7 +170,6 @@ internal sealed class TextIniFile : IniFile
     private bool ReadLine()
     {
         int start = Position;
-        lineNumber++;
         if (Position >= Size)
         {
             parser.Set([]);

@@ -2,50 +2,8 @@ using static Liberty.Game.Common.CmnMisc_cpp;
 
 namespace Liberty.Game.Common;
 
-public partial class MPCritSec
-{
-    public MPCritSec()
-    {
-        initialized = false;
-    }
-
-    protected virtual void Destruct()
-    {
-        if (initialized)
-        {
-            initialized = false;
-        }
-    }
-
-    public void Delete() => Destruct();
-
-    public void @lock()
-    {
-        if (!SinglePlayer())
-        {
-            if (!initialized)
-            {
-                section = new object();
-                initialized = true;
-            }
-            global::System.Threading.Monitor.Enter(section);
-        }
-    }
-
-    public void unlock()
-    {
-        if (!SinglePlayer())
-        {
-            global::System.Threading.Monitor.Exit(section);
-        }
-    }
-}
-
 public static partial class Globals
 {
-    public static void DebugPrint(string? arg0, params object?[] args)
-    {
-    }
 
     public static void GetFileSysPath(ref string path, string? file_name, global::Liberty.Files.FileSystems.FileSystem? file_system)
     {
@@ -82,9 +40,9 @@ public static partial class Globals
         return GetFullFilename_full_filename;
     }
 
-    public static bool GetUserDataPath(ref string path)
+    public static void GetUserDataPath(ref string path)
     {
-        return get_user_folder((int)global::Liberty.Platform.UserFolder.Data, ref path);
+        get_user_folder((int)global::Liberty.Platform.UserFolder.Data, ref path);
     }
 
     public static bool GetUserLocalDataPath(ref string path)
@@ -225,31 +183,12 @@ public static partial class Globals
         return filetime_to_wstring_text;
     }
 
-    public static string? safe_strcpy(ref string target, int size, string? text)
+    public static void safe_strcpy(ref string target, int size, string? text)
     {
         target = Text.Fit(text!, size - 1);
-        return target;
     }
 
-    public static string? safe_strcat(ref string target, int size, string? text)
-    {
-        int length = target.Length;
-        if (length >= size)
-        {
-            return null;
-        }
-        target += Text.Fit(text!, size - length - 1);
-        return target;
-    }
-
-    public static string? safe_wcscpy(ref string target, int size, string? text)
-    {
-        int count = size / sizeof(ushort);
-        target = Text.Fit(text!, count - 1);
-        return target;
-    }
-
-    public static uint select_option_from_string(ref string text, option_spec[] specs, int count, string? arg3)
+    public static uint select_option_from_string(ref string text, option_spec[] specs, int count)
     {
         if (CRuntime.strtok(ref text, ",;/ ") != null)
         {
@@ -445,34 +384,13 @@ public static partial class Globals
         return m;
     }
 
-    public static float GetSphereIntersectVol(float distance, float radius1, float radius2)
-    {
-        float r = radius1 < radius2 ? radius1 : radius2;
-        float R = radius1 < radius2 ? radius2 : radius1;
-
-        if (R - r > distance)
-        {
-            return r * r * r * (4.0f / 3.0f * MathConstants.Pi);
-        }
-        if (R + r < distance)
-        {
-            return 0.0f;
-        }
-
-        float x = (distance * distance + r * r - R * R) / (2.0f * distance);
-        float y = distance - x;
-        return (R * R * R + r * r * r) * (2.0f / 3.0f * MathConstants.Pi) - (y * R * R + x * r * r - x * x * x / 3.0f - y * y * y / 3.0f) * MathConstants.Pi;
-    }
-
-    public static int get_projected_bounding_sphere(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref float x, ref float y, ref float r, ref float depth)
+    public static int get_projected_bounding_sphere(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref float x, ref float y, ref float r)
     {
         Vector view = new Transform(camera!.Orientation, camera.Position).InverseRotateTranslate(center);
         if (view.Z > -camera.ZNear)
         {
             return 0;
         }
-
-        depth = -view.Z;
 
         global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
         float cx = (pane.X1 - pane.X0) * 0.5f + pane.X0;
@@ -500,12 +418,12 @@ public static partial class Globals
         return ((pane.X1 - pane.X0 + 1) >> 1) + r > dx && dy < ((pane.Y1 - pane.Y0 + 1) >> 1) + r ? 1 : 0;
     }
 
-    public static int get_projected_bounding_box(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref global::Liberty.Engine.Cameras.ViewPane rect, ref float depth)
+    public static int get_projected_bounding_box(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref global::Liberty.Engine.Cameras.ViewPane rect)
     {
         float x = 0;
         float y = 0;
         float r = 0;
-        if (get_projected_bounding_sphere(camera, center, radius, ref x, ref y, ref r, ref depth) != 0)
+        if (get_projected_bounding_sphere(camera, center, radius, ref x, ref y, ref r) != 0)
         {
             rect.X0 = FloatToInt(x - r);
             rect.Y0 = FloatToInt(y - r);

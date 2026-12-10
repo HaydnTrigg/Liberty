@@ -54,9 +54,9 @@ public partial class RoomShip
 
 public partial class RoomShips
 {
-    public static void set_landing(bool flag)
+    public static void set_landing(bool landing)
     {
-        landing = flag;
+        RoomShips_cpp.landing = landing;
     }
 
     public bool has_landing_script()

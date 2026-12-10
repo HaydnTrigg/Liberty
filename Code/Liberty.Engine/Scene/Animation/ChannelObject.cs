@@ -130,10 +130,8 @@ public class ChannelObject
         IsSuspended = IsFinished = false;
     }
 
-    internal bool SetCurrentTime(float time)
+    internal void SetCurrentTime(float time)
     {
-        bool result = true;
-
         if (time == AnimationTime.End)
         {
             if (Archetype != null)
@@ -145,18 +143,10 @@ public class ChannelObject
         {
             PlaybackHead = 0.0f;
         }
-        else if (time == AnimationTime.Current)
-        {
-        }
-        else if (time < 0.0f)
-        {
-            result = false;
-        }
-        else
+        else if (!(time < 0.0f))
         {
             PlaybackHead = time;
         }
-        return result;
     }
 
     internal void Suspend()
@@ -250,7 +240,7 @@ public class ChannelObject
         }
         else
         {
-            uint additional = 0;
+            uint additional;
 
             if ((include & IncludeT0) != 0)
             {
@@ -303,7 +293,7 @@ public class ChannelObject
 
             if (count != 0 && target.EventHandler != null)
             {
-                target.EventHandler.OnEvent(this, target.UserData, events[..(int)count]);
+                target.EventHandler.OnEvent(target.UserData, events[..(int)count]);
             }
             return result;
         }

@@ -145,16 +145,11 @@ public partial class PaceKeeper
 
 public partial class DockBehavior
 {
-    public DockBehavior(int type) : base(type)
+    public DockBehavior() : base()
     {
         dock_state = 0;
         dock_flags = 0;
         disabled = false;
-    }
-
-    public override IObjRW? get_target()
-    {
-        return target.get();
     }
 
     public override IObjRW? get_target2()
@@ -162,18 +157,18 @@ public partial class DockBehavior
         return target.get();
     }
 
-    public override bool init(IObjRW? o, IBehaviorManager? m, PilotState? s)
+    public override bool init(IObjRW? ship, IBehaviorManager? manager, PilotState? pilotState)
     {
-        bool ok = base.init(o, m, s);
+        bool ok = base.init(ship, manager, pilotState);
         if (ok)
         {
             docked = false;
             disabled = false;
-            move.init(owner, state, m);
+            move.init(owner, state, manager);
             move.set_mode(0);
-            afterburner.init(owner, state, m);
-            face.init(owner, state, m);
-            spline.init(owner, state, m);
+            afterburner.init(owner, state, manager);
+            face.init(owner, state, manager);
+            spline.init(owner, state, manager);
             formation_offset = default;
             directed = false;
             Vector mount = default;
@@ -209,13 +204,12 @@ public partial class DockBehavior
             port_radius = -1.0f;
             if (port_fixed)
             {
-                dock_index = port = op.index;
+                dock_index = op.index;
                 get_dock_points();
             }
             else
             {
                 terminal = TERMINAL_NONE;
-                port = -1;
             }
             pace.init(state, state.surroundings.find(op.paceObject), op.paceNearDistance, op.paceFarDistance, op.paceSpeedRatio);
             finished = false;
@@ -235,9 +229,9 @@ public partial class DockBehavior
         return directed;
     }
 
-    public override int evaluate(float arg0)
+    public override int evaluate()
     {
-        return set_status(directed ? 1 : 2);
+        return directed ? 1 : 2;
     }
 
     protected bool can_dock_with(IObjRW? obj)
@@ -268,7 +262,7 @@ public partial class DockBehavior
         return false;
     }
 
-    public override int check(float arg0)
+    public override int check()
     {
         if (docked)
         {
@@ -302,7 +296,6 @@ public partial class DockBehavior
 
         dock_index = -1;
         straight_in = false;
-        arrive_distance = TurnHelper.get_stop_distance(owner, TurnHelper.get_speed(owner, 1.0f, 1)) * 1.4f;
         set_avoidance(true, 3);
         if ((dock_flags & OBJ_TRADELANE_RING) != 0)
         {
@@ -321,7 +314,7 @@ public partial class DockBehavior
         if (owner.is_player() &&
             !((target.get().get_position() - owner.get_position()).MagnitudeSquared() < RANGE_SQUARED))
         {
-            owner.request_dock_cancel(0, 0);
+            owner.request_dock_cancel(0);
             set_dock_state(13);
         }
         else
@@ -341,7 +334,6 @@ public partial class DockBehavior
     protected void release_port()
     {
         terminal = TERMINAL_NONE;
-        port = -1;
         port_fixed = false;
         uint id = get_target_id();
         owner.request_cancel(0, id, 0);
@@ -413,7 +405,7 @@ public partial class DockBehavior
                 if (!disabled)
                 {
                     disabled = true;
-                    owner.request_dock_cancel(1, 0);
+                    owner.request_dock_cancel(1);
                 }
             }
             else
@@ -585,14 +577,14 @@ public partial class DockBehavior
                 finished = true;
                 deactivate();
                 directed = false;
-                mgr.set_behavior_result(7, 2);
+                mgr.set_behavior_result(7);
                 break;
 
             case 12:
                 finished = true;
                 deactivate();
                 directed = false;
-                mgr.set_behavior_result(7, 0);
+                mgr.set_behavior_result(7);
                 break;
         }
     }
@@ -782,7 +774,7 @@ public partial class DockBehavior
                             move.stop();
                             face.stop();
                             owner.set_target(null, SUBOBJ_ID_NONE, -1);
-                            if (owner.go_tradelane(target.get(), dock_object, false, 0.0f) == 0)
+                            if (owner.go_tradelane(target.get(), dock_object, false) == 0)
                             {
                                 mgr.notify_followers(owner, 0, 0.0f);
                                 move.set_cruise(2);
@@ -1015,7 +1007,6 @@ public partial class DockBehavior
         float @out = (path.points[2] - path.points[1]).Magnitude() * SPLINE_TANGENT_OUT;
         path.points[0] = -state.info.get_heading() * @in + path.points[1] + offset;
         path.points[3] = dock_dir * @out + path.points[2] + offset;
-        path.calculate_arclength();
         spline.start(path);
     }
 }
@@ -1026,7 +1017,6 @@ internal static partial class DockBehavior_cpp
     internal const float ENTRY_DISTANCE = 64.0f;
     internal const float DOCK_TARGET_SPEED_SQUARED = 0.3f;
     internal const float APPROACH_DISTANCE = 200.0f;
-    internal const float RANGE = 10000.0f;
     internal const float RANGE_SQUARED = 100000000.0f;
     internal const float WANDER = 128.0f;
     internal const float SPLINE_TANGENT_IN = 0.5f;

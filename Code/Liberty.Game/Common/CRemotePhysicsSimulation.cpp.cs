@@ -18,40 +18,6 @@ public partial class CRemotePhysicsSimulation_State
 
 public partial interface CRemotePhysicsSimulation
 {
-    private static CFile? tracef_trace;
-
-    void tracef(string? format, params object?[] args)
-    {
-        if (!logging)
-        {
-            return;
-        }
-
-        string buffer = Text.Fit(CFormat.Sprintf(format!, args), 1024 - 1);
-
-        if (!IsMPServer())
-        {
-            CFile? file = CFile.fopen("c:\\client.updates", "a+");
-            if (file != null)
-            {
-                CFile.fprintf(file, "%s", buffer);
-                CFile.fclose(file);
-            }
-        }
-        else
-        {
-            if (tracef_trace == null)
-            {
-                tracef_trace = CFile.fopen("c:\\flservertrace.txt", "wt");
-            }
-            if (tracef_trace != null)
-            {
-                CFile.fputs(buffer, tracef_trace);
-                CFile.fflush(tracef_trace);
-            }
-        }
-    }
-
     void Reset()
     {
         Vector zero = new(0.0f, 0.0f, 0.0f);
@@ -59,7 +25,7 @@ public partial interface CRemotePhysicsSimulation
         predictedVelocity = zero;
         blendStartVelocity = zero;
         blendEndVelocity = zero;
-        predictedPosition = zero;
+        CRemotePhysicsSimulation_state.predictedPosition = zero;
         sampleCount = 0;
         convergeTime = 0.0;
         simulationTime = 0.0;
@@ -101,8 +67,8 @@ public partial interface CRemotePhysicsSimulation
         j = j - i * Vector.Dot(i, j);
         j *= 1.0f / j.Magnitude();
         Vector k = Vector.Cross(i, j);
-        predictedOrientation = new Quaternion(new Matrix3(i.X, j.X, k.X, i.Y, j.Y, k.Y, i.Z, j.Z, k.Z));
-        predictedPosition = position.GetProjectedPosition();
+        CRemotePhysicsSimulation_state.predictedOrientation = new Quaternion(new Matrix3(i.X, j.X, k.X, i.Y, j.Y, k.Y, i.Z, j.Z, k.Z));
+        CRemotePhysicsSimulation_state.predictedPosition = position.GetProjectedPosition();
         if (simulationTime < convergeTime)
         {
             predictedVelocity = Vector.Lerp(blendStartVelocity, blendEndVelocity, (float)(simulationTime / convergeTime));
@@ -161,7 +127,6 @@ public partial class CRemotePhysicsController
         golem = global::Liberty.Physics.PhysicsGolem.Create(@object, parms, this);
         RemoteUpdate_Own(position, orientation, 0.0);
         CRemotePhysicsSimulation_state.predictedVelocity = velocity;
-        this.@object = @object;
         CRemotePhysicsSimulation_state.sampleCount = 0;
     }
 

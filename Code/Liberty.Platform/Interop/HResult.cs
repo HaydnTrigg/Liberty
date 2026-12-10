@@ -6,8 +6,6 @@ public static class HResult
 {
     public const int Ok = 0;
 
-    public static bool Succeeded(int result) => result >= 0;
-
     public static bool Check(int result, string what, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
     {
         if (result >= 0)

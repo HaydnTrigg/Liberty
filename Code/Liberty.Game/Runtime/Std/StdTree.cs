@@ -52,8 +52,6 @@ public abstract class StdTree<TKey, TElement> : IEnumerable<TElement>
 
     public int count(TKey key) => Std.distance(lower_bound(key), upper_bound(key));
 
-    public bool contains(TKey key) => find(key) != end();
-
     public Iterator erase(Iterator position)
     {
         Node node = Own(position);
@@ -594,12 +592,6 @@ public abstract class StdTree<TKey, TElement> : IEnumerable<TElement>
         }
 
         public ref TElement Value => ref new Iterator(node).Value;
-
-        public Iterator @base()
-        {
-            Iterator it = new(node);
-            return ++it;
-        }
 
         public static ReverseIterator operator ++(ReverseIterator it)
         {

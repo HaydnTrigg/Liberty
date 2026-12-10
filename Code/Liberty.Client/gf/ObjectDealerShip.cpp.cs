@@ -42,7 +42,7 @@ public partial class DealerShipObject
 
         Archetype_Client.CliRoot? root = (Archetype_Client.CliRoot?)desc.ship.cliObj;
         int arch = -1;
-        instance = LoadModelInstance(desc.ship.archName, DALib.Data, null, 0, root.materialLibs, materials, ref arch);
+        instance = LoadModelInstance(desc.ship.archName, null, root.materialLibs, materials, ref arch);
         if (instance != -1)
         {
             Csys csys = new Csys();

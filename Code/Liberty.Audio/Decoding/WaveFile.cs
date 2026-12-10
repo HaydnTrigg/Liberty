@@ -20,10 +20,7 @@ internal sealed class WaveFile
 
     public int Channels { get; private init; }
     public int SamplesPerSecond { get; private init; }
-    public int BlockAlign { get; private init; }
     public int BitsPerSample { get; private init; }
-
-    public byte[] Format { get; private init; } = [];
 
     public int DataOffset { get; private init; }
 
@@ -89,9 +86,6 @@ internal sealed class WaveFile
         {
             return null;
         }
-        byte[] formatBytes = new byte[Math.Max(formatChunk.Length, FormatSize)];
-        formatChunk.CopyTo(formatBytes);
-
         int? factSamples = null;
         if (fact >= 0 && Chunk(file, fact).Length >= 4)
         {
@@ -108,9 +102,7 @@ internal sealed class WaveFile
             FormatTag = formatTag,
             Channels = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[2..]),
             SamplesPerSecond = BinaryPrimitives.ReadInt32LittleEndian(formatChunk[4..]),
-            BlockAlign = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[12..]),
             BitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[14..]),
-            Format = formatBytes,
             DataOffset = data + 8,
             DataLength = Chunk(file, data).Length,
             FactSamples = factSamples,

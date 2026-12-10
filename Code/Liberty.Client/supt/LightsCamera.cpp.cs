@@ -64,7 +64,6 @@ public partial class AlchemyEffect
     {
         if (effect != null && GetConfigOption((int)CONFIG_EFFECTS) != 0 && GetConfigOption((int)CONFIG_PARTICLES) != 0)
         {
-            effect.GetTransform(global::Liberty.Rendering.Alchemy.FxTransformSelector.World, out Transform transform);
             if (effect.GetBounds(out global::Liberty.Rendering.Alchemy.FxSphere bounds) && IsVisible(camera, bounds.Center, bounds.Radius))
             {
                 effect.Draw(camera!);
@@ -363,7 +362,7 @@ public static partial class Globals
         global::System.Span<float> strengths = stackalloc float[MAX_FOUND_LIGHTS];
         int found_count = MAX_FOUND_LIGHTS;
         Vector position = DALib.Engine.GetPosition(instance);
-        SelectLights(lights, count, position, LIGHT_REACH, group, LIGHTS_PER_INSTANCE, found, strengths, ref found_count);
+        SelectLights(lights, count, position, group, LIGHTS_PER_INSTANCE, found, strengths, ref found_count);
         EngineLight.update_all(found, (uint)found_count, camera, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
     }
 
@@ -410,7 +409,7 @@ public static partial class Globals
             return;
         }
 
-        glViewportCamera(camera, "Lancer/supt/LightsCamera.cpp", 501);
+        glViewportCamera(camera);
         glCamera(camera);
         glDisable(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -451,14 +450,13 @@ public static partial class Globals
 
 internal static partial class LightsCamera_cpp
 {
-    internal const float LIGHT_REACH = 10000.0f;
     internal const int MAX_FOUND_LIGHTS = 64;
     internal const int LIGHTS_PER_INSTANCE = 4;
     internal const int MAX_HARDPOINT_BULBS = 32;
     internal static uint bulbTexture = 0;
     internal static uint shineTexture = 0;
 
-    internal static bool LightStrength(global::Liberty.Engine.Thorn.D3DLight light, in Vector position, in Vector direction, in Vector point, float radius, ref float strength)
+    internal static bool LightStrength(global::Liberty.Engine.Thorn.D3DLight light, in Vector position, in Vector direction, in Vector point, ref float strength)
     {
         if (light.Type == global::Liberty.Engine.Thorn.D3DLightType.Directional)
         {
@@ -488,7 +486,7 @@ internal static partial class LightsCamera_cpp
         return true;
     }
 
-    internal static void SelectLights(global::System.Span<SceneLight?> lights, int count, in Vector point, float radius, byte group, int max, global::System.Span<EngineLight?> found, global::System.Span<float> strengths, ref int found_count)
+    internal static void SelectLights(global::System.Span<SceneLight?> lights, int count, in Vector point, byte group, int max, global::System.Span<EngineLight?> found, global::System.Span<float> strengths, ref int found_count)
     {
         int size = found_count;
         for (int i = 0; i < size; i++)
@@ -509,7 +507,7 @@ internal static partial class LightsCamera_cpp
             float strength = 0;
             EngineLight engine_light = light.light;
             if (!LightStrength(engine_light.light, engine_light.transform.Translation,
-                engine_light.get_direction(in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>()), point, radius, ref strength))
+                engine_light.get_direction(in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>()), point, ref strength))
             {
                 continue;
             }

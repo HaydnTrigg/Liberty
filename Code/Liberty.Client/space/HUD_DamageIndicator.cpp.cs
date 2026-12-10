@@ -48,14 +48,13 @@ public partial class DamageArrow
 
 public partial class HUD_DamageIndicator
 {
-    public HUD_DamageIndicator(INI_Reader ini)
+    public HUD_DamageIndicator()
     {
         top = new DamageArrow(ARROW_MODEL, 180.0f);
         bottom = new DamageArrow(ARROW_MODEL, 0.0f);
         left = new DamageArrow(ARROW_MODEL, -90.0f);
         right = new DamageArrow(ARROW_MODEL, 90.0f);
         damageIndicator = this;
-        HUDItem_state.name = "DamageIndicator";
         setup(null, 0);
         name = "HUD_DamageIndicator";
         type = "HUD_DamageIndicator";
@@ -141,7 +140,7 @@ public partial class HUD_DamageIndicator
         LightSide(this, player.get_transform().InverseRotateTranslate(position));
     }
 
-    public void add_explosion(in Vector position, float radius)
+    public void add_explosion(in Vector position)
     {
         add_hit(position);
     }
@@ -179,7 +178,6 @@ public partial class HUD_DamageIndicator
 
 internal static partial class HUD_DamageIndicator_cpp
 {
-    internal static HUDFACTORY<HUD_DamageIndicator> factory;
     internal const float MAX_LIGHT = 1.0f;
     internal const float NEAR_LIGHT = 0.35f;
     internal const float HIT_LIGHT = 0.7f;

@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.Players_cpp;
 
 public static partial class Globals
 {
@@ -43,8 +42,4 @@ public static partial class Globals
     {
         return !GetSystemInfo(system)!.get_players().empty();
     }
-}
-
-internal static partial class Players_cpp
-{
 }

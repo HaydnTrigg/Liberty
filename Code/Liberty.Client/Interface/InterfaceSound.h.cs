@@ -5,10 +5,7 @@ namespace Liberty.Client;
 public static partial class InterfaceSound_h
 {
     public const int INTERFACE_SOUND_SELECT_ITEM = 0;
-    public const int INTERFACE_SOUND_ITEM_SELECT = 1;
     public const int INTERFACE_SOUND_WINDOW_OPEN = 2;
-    public const int INTERFACE_SOUND_OPEN_INFOCARD = 3;
-    public const int INTERFACE_SOUND_FILTER_SELECT = 4;
     public const int INTERFACE_SOUND_NAV_MAP_EXPAND = 5;
     public const int INTERFACE_SOUND_ZOOM_IN = 6;
     public const int INTERFACE_SOUND_ZOOM_OUT = 7;
@@ -16,7 +13,6 @@ public static partial class InterfaceSound_h
     public const int INTERFACE_SOUND_NAV_MAP_SUBMENU = 9;
     public const int INTERFACE_SOUND_WAYPOINT = 10;
     public const int INTERFACE_SOUND_TYPING = 11;
-    public const int INTERFACE_SOUND_NN_EXPANSION = 12;
     public const int INTERFACE_SOUND_BEGIN_SCAN = 13;
     public const int INTERFACE_SOUND_END_SCAN = 14;
     public const int INTERFACE_SOUND_NEW_STORY_STAR = 15;
@@ -30,7 +26,6 @@ public static partial class InterfaceSound_h
     public const int INTERFACE_SOUND_WEAPON_SELECT = 23;
     public const int INTERFACE_SOUND_SUBTARGET = 24;
     public const int INTERFACE_SOUND_INCOMING_MISSILE = 25;
-    public const int INTERFACE_SOUND_EXECUTE_TRANSACTION = 26;
     public const int INTERFACE_SOUND_MOTION_SWISH = 27;
     public const int INTERFACE_SOUND_TOGGLE_MOUSE_FLIGHT = 28;
     public const int INTERFACE_SOUND_ROLLOVER = 29;

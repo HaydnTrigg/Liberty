@@ -66,16 +66,12 @@ public partial class ToolTip : TextWin
         dismissed = false;
     }
 
-    public float unknownEC;
-    public float lineHeight;
     public ToolTipInfo info = new();
     public bool wasShown;
     public bool dismissed;
     public float delay;
     public float hoverTime;
     public bool requested;
-    public float showDelay;
-    public uint unknown16C;
 }
 
 public static partial class Globals

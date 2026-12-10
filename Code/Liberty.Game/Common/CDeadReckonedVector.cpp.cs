@@ -1,15 +1,8 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CDeadReckonedVector_cpp;
 
 public partial class CDeadReckonedVector
 {
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
     public void Reset()
     {
         Vector zero = new(0.0f, 0.0f, 0.0f);
@@ -155,11 +148,6 @@ public partial class CDeadReckonedVector
         return convergeTime;
     }
 
-    public void SetMaxCorrectiveConvergeTime(double time)
-    {
-        maxCorrectiveConvergeTime = time;
-    }
-
     public ref readonly Vector GetProjectedPosition()
     {
         return ref projectedPosition;
@@ -189,6 +177,3 @@ public partial class CDeadReckonedVector
     }
 }
 
-internal static partial class CDeadReckonedVector_cpp
-{
-}

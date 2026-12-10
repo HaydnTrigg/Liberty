@@ -7,15 +7,8 @@ public partial class DetailSwitchTable
     public DetailSwitchTable()
     {
         fov = 20.0f;
-        sizex = 1280.0f;
         table.reserve(16);
     }
-
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
 
     public float get_switch_distance(float distance)
     {
@@ -44,7 +37,7 @@ public partial class DetailSwitchTable
         return 1.0f;
     }
 
-    public float adjust_distance(float distance, float newFov, float newWidth)
+    public float adjust_distance(float distance, float newFov)
     {
         const float DEGREES_TO_RADIANS = (float)(3.14159 / 180.0);
         float a = (float)global::System.Math.Tan(newFov * DEGREES_TO_RADIANS);
@@ -71,10 +64,6 @@ public partial class DetailSwitchTable
             {
                 fov = (float)(ini.value_num(0) * 0.5);
             }
-            else if (ini.is_value("sizex"))
-            {
-                sizex = (float)ini.value_num(0);
-            }
         }
     }
 }
@@ -86,21 +75,13 @@ public partial class bodypart
         id = 0;
         gender = 0;
         switchTable = null;
-        petalAnims = null;
     }
 
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
-    public void init(string? name, string? meshName, int partGender, StdList<string>? anims, DetailSwitchTable? table)
+    public void init(string? name, string? meshName, int partGender, DetailSwitchTable? table)
     {
         id = NameToID(name);
         mesh = meshName;
         gender = partGender;
-        petalAnims = anims;
         switchTable = table;
     }
 
@@ -118,12 +99,6 @@ public partial class accessory
         id = 0;
     }
 
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
     public void init(string? name, string? meshName, string? accessoryHardpointName, string? characterHardpointName, StdList<string> materialList)
     {
         id = NameToID(name);
@@ -131,12 +106,6 @@ public partial class accessory
         accessoryHardpoint = accessoryHardpointName;
         characterHardpoint = characterHardpointName;
         materials.CopyFrom(materialList);
-    }
-
-    public string? get_name()
-    {
-        NameText = CRuntime._ultoa(id, 10);
-        return NameText;
     }
 }
 
@@ -149,12 +118,6 @@ public partial class costume
         parts = new bodypart?[4];
         accessories = 0;
     }
-
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
 
     public void set_part(int type, bodypart? part)
     {
@@ -258,10 +221,6 @@ public partial class CostumeDescriptions
         return gender;
     }
 
-    private void warn(INI_Reader? arg0)
-    {
-    }
-
     private void load_bodypart(int type, int gender, DetailSwitchTable? table, INI_Reader? ini)
     {
         string nickname = "";
@@ -280,10 +239,6 @@ public partial class CostumeDescriptions
             {
                 COMMON_WARNING("Common/CharDescrip.cpp", 376, "%s", "multilevel is obsolete");
             }
-            else
-            {
-                warn(ini);
-            }
         }
 
         if (nickname.Length == 0 || mesh.Length == 0)
@@ -291,10 +246,8 @@ public partial class CostumeDescriptions
             return;
         }
 
-        StdList<string>? anims = !petalAnims.empty() ? petalAnims.back() : null;
-
         bodypart part = new bodypart();
-        part.init(nickname, mesh, gender, anims, table);
+        part.init(nickname, mesh, gender, table);
         bodyparts[type].insert(new StdPair<uint, bodypart>(part.id, part));
     }
 
@@ -327,10 +280,6 @@ public partial class CostumeDescriptions
             {
                 materials.push_back(ini.get_value_string());
             }
-            else
-            {
-                warn(ini);
-            }
         }
 
         accessory item = new accessory();
@@ -340,7 +289,7 @@ public partial class CostumeDescriptions
 
     public void load_bodyparts(string? file)
     {
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file, false))
         {
             COMMON_ERROR("Common/CharDescrip.cpp", 446, "Cannot open bodyparts ini file: %s", file);
@@ -375,14 +324,6 @@ public partial class CostumeDescriptions
                         {
                             gender = 2;
                         }
-                        else
-                        {
-                            warn(ini);
-                        }
-                    }
-                    else
-                    {
-                        warn(ini);
                     }
                 }
             }
@@ -398,27 +339,10 @@ public partial class CostumeDescriptions
                     {
                         AddName(preloads, ini.get_value_string());
                     }
-                    else
-                    {
-                        warn(ini);
-                    }
                 }
             }
             else if (ini.is_header("PetalAnimations"))
             {
-                StdList<string> anims = new();
-                while (ini.read_value())
-                {
-                    if (ini.is_value("anim"))
-                    {
-                        AddName(anims, ini.get_value_string());
-                    }
-                    else
-                    {
-                        warn(ini);
-                    }
-                }
-                petalAnims.push_back(anims);
             }
             else if (ini.is_header("DetailSwitchTable"))
             {
@@ -449,7 +373,7 @@ public partial class CostumeDescriptions
 
     public void load_costumes(string? file)
     {
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file, false))
         {
             COMMON_ERROR("Common/CharDescrip.cpp", 557, "Cannot open costume ini file: %s", file);

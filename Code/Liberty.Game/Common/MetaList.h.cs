@@ -60,25 +60,6 @@ public partial class MetaList<T>
         tail = node;
     }
 
-    public void append(MetaList<T> list)
-    {
-        if (list.head != null)
-        {
-            if (tail != null)
-            {
-                tail.next = list.head;
-                list.head.prev = tail;
-            }
-            else
-            {
-                head = list.head;
-            }
-            tail = list.tail;
-            list.tail = null;
-            list.head = null;
-        }
-    }
-
     public void insert_after(MetaNode<T>? node, T? item)
     {
         if (node == null)
@@ -162,11 +143,6 @@ public partial class MetaList<T>
         return head;
     }
 
-    public MetaNode<T>? get_tail()
-    {
-        return tail;
-    }
-
     public uint count()
     {
         uint n = 0;
@@ -222,24 +198,12 @@ public partial class MetaList<T>
             node.next = heap;
             heap = node;
         }
-        else
-        {
-        }
     }
 
     protected MetaNode<T>? head;
     protected MetaNode<T>? tail;
     protected bool use_heap;
     protected MetaNode<T>? heap;
-
-    public MetaList<T> Clone()
-    {
-        return new MetaList<T>(false);
-    }
-
-    public void CopyFrom(MetaList<T> other)
-    {
-    }
 }
 
 public partial class OwnerList<T> : MetaList<T>
@@ -262,14 +226,5 @@ public partial class OwnerList<T> : MetaList<T>
             node!.data = default;
         }
         base.free();
-    }
-
-    public new OwnerList<T> Clone()
-    {
-        return new OwnerList<T>();
-    }
-
-    public void CopyFrom(OwnerList<T> other)
-    {
     }
 }

@@ -2,6 +2,7 @@
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LibertyShaderDirectory>$(BaseIntermediateOutputPath)Shaders\</LibertyShaderDirectory>
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />

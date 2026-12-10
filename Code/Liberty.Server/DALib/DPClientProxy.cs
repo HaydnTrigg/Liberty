@@ -13,7 +13,7 @@ public class DPClientProxy
     {
     }
 
-    public virtual void OnConnect(int result)
+    public virtual void OnConnect()
     {
     }
 
@@ -21,21 +21,16 @@ public class DPClientProxy
     {
     }
 
-    public bool Send(ReadOnlySpan<byte> data) => Server!.SendTo(this, data);
+    public void Send(ReadOnlySpan<byte> data) => Server!.SendTo(this, data);
 
-    public bool Disconnect()
+    public void Disconnect()
     {
         Server!.DisconnectClient(this);
-        return true;
     }
 
     public bool GetConnectionStats(out ConnectionStats stats) => Server!.GetConnectionStats(this, out stats);
 
     public double GetLinkSaturation() => Server!.GetLinkSaturation(this);
-
-    public uint GetSendQSize() => GetConnectionStats(out ConnectionStats stats) ? (uint)stats.QueuedMessages : 0;
-
-    public uint GetSendQBytes() => GetConnectionStats(out ConnectionStats stats) ? (uint)stats.QueuedBytes : 0;
 
     public void Delete() => Destruct();
 

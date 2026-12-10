@@ -28,7 +28,6 @@ public partial class Rollover
         delay = 0.0f;
         hoverTime = 0.0f;
         x = -0.51f;
-        xAlternate = 0.2f;
         wasShown = false;
         text.set_font(Font.FindFont("Rollover"));
         text.max_lines = 4;
@@ -40,9 +39,7 @@ public partial class Rollover
         base.setup(parent, param);
         visible = false;
         layer = 7;
-        unknownE0 = false;
         size = ROLLOVER_TEXT_SIZE;
-        background = true;
         backColor = ROLLOVER_BACK_COLOR;
         color = ROLLOVER_TEXT_COLOR;
         PlaceAtTop(this);
@@ -103,7 +100,7 @@ public partial class Rollover
         }
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == WIN_COMMAND_HIDE)
         {
@@ -128,16 +125,9 @@ public partial class Rollover
         TextSize textSize = text.get_size();
         width = (float)textSize.width;
         height = (float)textSize.height;
-        left = 0.0f;
-        top = 0.0f;
-        right = width;
-        bottom = -height;
 
         ScreenPoint p = Font.ToScreen(transform.Translation);
-        if (background)
-        {
-            ToolTip_DrawBox(global::System.MathF.Floor(p.x), global::System.MathF.Floor(p.y), width + 3.0f, height + 2.0f, backColor);
-        }
+        ToolTip_DrawBox(global::System.MathF.Floor(p.x), global::System.MathF.Floor(p.y), width + 3.0f, height + 2.0f, backColor);
 
         Font.SetColor(color);
         TextBox box = new();
@@ -158,7 +148,7 @@ public partial class Rollover
         string path = "";
         GetFileSysPath(ref path, "interface\\Rollover.ini", null);
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(path, false))
         {
             return;
@@ -398,6 +388,7 @@ public static partial class Globals
 
 internal static partial class NN_Rollover_cpp
 {
+    internal const float INTRO_X = 0.2f;
     internal static readonly RGBA ROLLOVER_BACK_COLOR = new(0x43, 0x43, 0x43, 0xFF);
     internal static readonly RGBA ROLLOVER_TEXT_COLOR = new(0x87, 0xC3, 0xE0, 0xFF);
     internal const float ROLLOVER_TEXT_SIZE = 0.0011f;
@@ -405,12 +396,11 @@ internal static partial class NN_Rollover_cpp
     internal const float ROLLOVER_Y = 0.385f;
     internal const float ROLLOVER_HOVER_TIME = 0.25f;
     internal const float ROLLOVER_DELAY = 0.5f;
-    internal static WINFACTORY<Rollover> factory;
     internal static global::Liberty.Platform.Interop.Point lastMousePosition = new global::Liberty.Platform.Interop.Point { X = 0, Y = 0 };
 
     internal static void PlaceAtTop(Rollover? window)
     {
-        float x = Main_InIntro() ? window!.xAlternate : window!.x;
+        float x = Main_InIntro() ? INTRO_X : window!.x;
         window.position = new Vector(x, ROLLOVER_Y, -1.0f);
     }
 

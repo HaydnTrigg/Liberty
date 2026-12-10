@@ -27,7 +27,6 @@ public partial class HUDItem_State
 
     public void Delete() => Destruct();
 
-    public string name { get; set => field = Text.Fit(value, 31); } = "";
     public Watcher<IObjRW> target = new();
     public int toolTipIds;
     public HUDItem? next;
@@ -41,13 +40,6 @@ public partial class HUDItem_Factory
         this.name = name ?? "";
         HUD_AddFactory(this);
     }
-
-    protected virtual void Destruct()
-    {
-        HUD_RemoveFactory(this);
-    }
-
-    public void Delete() => Destruct();
 
     public HUDItem_Factory? next;
     public string name { get; set => field = Text.Fit(value, 31); } = "";

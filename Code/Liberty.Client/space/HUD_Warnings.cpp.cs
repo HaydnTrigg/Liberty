@@ -44,9 +44,9 @@ internal static partial class HUD_Warnings_cpp
             time = WARNING_INTERVAL;
         }
 
-        public bool entered(uint zoneFlags, uint flag)
+        public bool entered(uint zoneFlags, uint hazardFlag)
         {
-            return (zoneFlags & flag) != 0 && (flags & flag) == 0;
+            return (zoneFlags & hazardFlag) != 0 && (flags & hazardFlag) == 0;
         }
 
         public uint @object = 0;
@@ -92,7 +92,7 @@ internal static partial class HUD_Warnings_cpp
                         if (@object != id)
                         {
                             @object = id;
-                            Messaging_Say(ANOMALY_DETECTED, false);
+                            Messaging_Say(ANOMALY_DETECTED);
                         }
                     }
                 }
@@ -126,29 +126,29 @@ internal static partial class HUD_Warnings_cpp
                 {
                     if (ship != null && ship.atmosphereSolar == null)
                     {
-                        Messaging_Say(DANGER, false);
-                        Messaging_Say(RADIATION_DAMAGE_DETECTED, false);
+                        Messaging_Say(DANGER);
+                        Messaging_Say(RADIATION_DAMAGE_DETECTED);
                     }
                 }
                 else if (entered(zoneFlags, ZONE_MINES))
                 {
-                    Messaging_Say(DANGER, false);
-                    Messaging_Say(MINES_DETECTED, false);
+                    Messaging_Say(DANGER);
+                    Messaging_Say(MINES_DETECTED);
                 }
                 else if (entered(zoneFlags, ZONE_VOLATILE_GASES))
                 {
-                    Messaging_Say(DANGER, false);
-                    Messaging_Say(VOLATILE_GASES_DETECTED, false);
+                    Messaging_Say(DANGER);
+                    Messaging_Say(VOLATILE_GASES_DETECTED);
                 }
                 else if (entered(zoneFlags, ZONE_SENSORS))
                 {
-                    Messaging_Say(WARNING, false);
-                    Messaging_Say(SENSOR_EFFICIENCY_REDUCED, false);
+                    Messaging_Say(WARNING);
+                    Messaging_Say(SENSOR_EFFICIENCY_REDUCED);
                 }
                 else if (entered(zoneFlags, ZONE_DRAG))
                 {
-                    Messaging_Say(WARNING, false);
-                    Messaging_Say(INCREASED_DRAG_DETECTED, false);
+                    Messaging_Say(WARNING);
+                    Messaging_Say(INCREASED_DRAG_DETECTED);
                 }
             }
             flags = zoneFlags;

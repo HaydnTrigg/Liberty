@@ -8,7 +8,6 @@ public enum GraphicsResult
     Ok = 0,
     Failed = -1,
     Invalid = -2,
-    Unsupported = -3,
     FileError = -6,
     NotImplemented = -7,
     NotFound = -8,
@@ -18,7 +17,6 @@ public enum GraphicsResult
 public struct BuffersInfo
 {
     public uint Adapter;
-    public uint RefreshRate;
     public uint Width;
     public uint Height;
 
@@ -31,17 +29,13 @@ public struct BuffersInfo
     public uint BufferCount;
     public byte Flip;
     public byte Fullscreen;
-    private byte unused0;
-    private byte unused1;
 }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct DisplayMode
 {
-    public uint Index;
     public uint Width;
     public uint Height;
-    public uint RefreshRate;
     public PixelFormat PixelFormat;
 }
 
@@ -65,7 +59,6 @@ public struct Light
 
 public enum LightType : uint
 {
-    Point = 1,
     Spot = 2,
     Directional = 3,
 }
@@ -83,7 +76,6 @@ public struct Material
 [StructLayout(LayoutKind.Sequential)]
 public unsafe partial struct LockedLevel
 {
-    public uint Width;
     public uint Height;
     public uint Pitch;
     public void* Pixels;
@@ -95,10 +87,8 @@ public struct DdsInfo
 {
     public uint Width;
     public uint Height;
-    public uint Depth;
     public uint MipLevels;
     public uint Format;
-    public uint ResourceType;
     public uint ImageFileFormat;
 }
 

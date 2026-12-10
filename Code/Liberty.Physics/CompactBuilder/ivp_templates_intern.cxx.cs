@@ -16,17 +16,4 @@ public partial class IVP_Template_Surface
 	public IVP_Template_Surface()
 	{
 	}
-
-	public void close_surface()
-	{
-		this.lines = null;
-		this.revert_line = null;
-	}
-
-	public int get_surface_index()
-	{
-		int i;
-		for (i = 0; templ_poly.surfaces[i] != this; i++) { }
-		return i;
-	}
 }

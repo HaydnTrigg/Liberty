@@ -39,20 +39,20 @@ public static partial class PhyArch
 
 public static partial class PhyArch
 {
-    public static bool LoadSurfaces(string? file, StdMap<uint, PhyArch.Part> parts)
+    public static void LoadSurfaces(string? file, StdMap<uint, PhyArch.Part> parts)
     {
         using ComPtr<global::Liberty.Files.FileSystems.FileSystem> sur = new();
         var desc = new global::Liberty.Files.FileSystems.OpenDescription(file, "DOS");
         if (DALib.Data!.CreateInstance(desc, out sur.Out()) != global::Liberty.Files.FileSystems.GenResult.Ok)
         {
-            return false;
+            return;
         }
 
         uint bytes_read;
         global::System.Span<byte> header = stackalloc byte[5];
         if (!sur.ptr!.Read(0, header[..4], out bytes_read) || bytes_read != 4)
         {
-            return false;
+            return;
         }
         header[4] = 0;
 
@@ -61,13 +61,13 @@ public static partial class PhyArch
         {
             if (!sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<float>(ref version)), out bytes_read) || bytes_read != 4)
             {
-                return false;
+                return;
             }
         }
         if (version != SUR_VERSION)
         {
             COMMON_WARNING("Common/PhyArch.cpp", 121, "%s uses old format, must be rebuilt to version %f.  Non-ignorable.", file, SUR_VERSION);
-            return false;
+            return;
         }
 
         global::System.Span<byte> type = stackalloc byte[5];
@@ -76,7 +76,7 @@ public static partial class PhyArch
             uint id = 0;
             if (!sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<uint>(ref id)), out bytes_read) || bytes_read != 4)
             {
-                return true;
+                return;
             }
 
             var inserted = parts.insert(new StdPair<uint, PhyArch.Part>(id, new PhyArch.Part()));
@@ -128,7 +128,7 @@ public static partial class PhyArch
                 else
                 {
                     COMMON_ERROR("Common/PhyArch.cpp", 178, "File(%s) Part(%u) contains unrecognized info type. Aborting.", file, id);
-                    return false;
+                    return;
                 }
             }
         }

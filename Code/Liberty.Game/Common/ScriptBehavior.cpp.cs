@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.ScriptBehavior_cpp;
 
 public partial class CharacterProperties
 {
@@ -55,6 +54,3 @@ public partial class ScriptBehavior
     }
 }
 
-internal static partial class ScriptBehavior_cpp
-{
-}

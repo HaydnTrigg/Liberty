@@ -16,7 +16,7 @@ public abstract partial class IObjDB
 
     public abstract Universe.ISystem? get_system();
 
-    public virtual ISpatialPartition? get_spatial(uint arg0)
+    public virtual ISpatialPartition? get_spatial(uint types)
     {
         return null;
     }

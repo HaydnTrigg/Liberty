@@ -37,7 +37,6 @@ public partial class ButtonControl : WinControl
     public bool hover;
     public bool flash;
     public bool inside;
-    public bool actionButton;
     public bool pressed;
     public bool noColorChange;
     public bool selected;
@@ -48,15 +47,11 @@ public partial class ButtonControl : WinControl
     public bool hoverBlink;
     public bool drawDisabled;
     public bool rotate;
-    public bool blink;
-    public bool blinkOff;
-    public bool unknown335;
     public bool useCustomColor;
     public bool drawWire;
     public ButtonIcon? icon;
     public float angle;
     public float rotationSpeed;
-    public float blinkTimer;
     public uint wireColor;
     public int @event;
     public string mesh2 = "";
@@ -69,10 +64,6 @@ public partial class ToggleButtonControl : ButtonControl
 {
     public Object3D object2 = new();
     public int state;
-    public string soundOn = "";
-    public string soundOff = "";
-    public int soundOnId;
-    public int soundOffId;
 
     protected override void Destruct()
     {
@@ -85,12 +76,7 @@ public partial class RichTextButtonControl : ButtonControl
 {
     public RichTextButtonControl()
     {
-        head = null;
-        tail = null;
     }
-
-    public object? head;
-    public object? tail;
 }
 
 public static partial class ButtonControl_h
@@ -100,6 +86,5 @@ public static partial class ButtonControl_h
     public const int BUTTON_SET_ROTATE = 0x36;
     public const int TOGGLE_GET_STATE = 0x2F;
     public const int TOGGLE_SET_STATE = 0x30;
-    public const int TOGGLE_SET_SOUNDS = 0x31;
     public const int TOGGLE_CHANGED = 0x30;
 }

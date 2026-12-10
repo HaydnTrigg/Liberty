@@ -30,7 +30,6 @@ public sealed class SoundManager
     private DeviceOptions deviceOptions;
     private uint maxChannels;
     private bool threeDByDefault = true;
-    private bool forceFrequencyControl = true;
     private bool neverSetStartPosition;
     private bool extraDebugInfo;
     private float maxPan = 10000;
@@ -44,15 +43,10 @@ public sealed class SoundManager
     private Vector3 earPosition;
     private Vector3 earVelocity;
 
-    public bool IsRunning => engine != null;
-
-    public float DistanceFactor { get; set; } = 1;
     public float DopplerFactor { get; set; } = 1;
     public float RolloffFactor { get; set; } = 1;
 
     public int PlayingCount => playList.Count;
-
-    public int ArchetypeCount => archetypes.Count;
 
     public bool Startup(SoundManagerOptions options)
     {
@@ -70,7 +64,6 @@ public sealed class SoundManager
         reverb = (options.ReverbEnvironment, options.ReverbVolume, options.ReverbDecay, options.ReverbDamping);
         threeDByDefault = options.Algorithm != SoftwareAlgorithm.None;
         maxChannels = options.MaxChannels;
-        forceFrequencyControl = options.ForceFrequencyControlToSoftware;
         neverSetStartPosition = options.NeverSetStartPosition;
         extraDebugInfo = options.ExtraDebugInfo;
         maxPan = options.MaxPan;
@@ -123,7 +116,7 @@ public sealed class SoundManager
             else
             {
                 archetype = SoundArchetype.Create(sound, 0, (uint)(sound.Samples.Length / Math.Max(sound.FrameBytes, 1)), options,
-                    threeDByDefault, forceFrequencyControl);
+                    threeDByDefault);
                 if (archetype == null)
                 {
                     Log.Warning($"SoundMgr:Couldn't load wav file <{name}>.");
@@ -143,11 +136,11 @@ public sealed class SoundManager
         return index;
     }
 
-    public bool DestroyArchetype(int index)
+    public void DestroyArchetype(int index)
     {
         if (!archetypes.Remove(index))
         {
-            return false;
+            return;
         }
         for (int instanceIndex = playList.Count - 1; instanceIndex >= 0; instanceIndex--)
         {
@@ -156,7 +149,6 @@ public sealed class SoundManager
                 Drop(instanceIndex, releasedOutside);
             }
         }
-        return true;
     }
 
     public SoundArchetype? GetArchetype(int index) => archetypes.GetValueOrDefault(index);
@@ -226,7 +218,7 @@ public sealed class SoundManager
         }
     }
 
-    public int Update(ReadOnlySpan<SoundSourceState> sources, uint now, List<nuint> started, List<nuint> released)
+    public void Update(ReadOnlySpan<SoundSourceState> sources, uint now, List<nuint> started, List<nuint> released)
     {
         currentTime = now;
         released.AddRange(releasedOutside);
@@ -256,7 +248,6 @@ public sealed class SoundManager
                     if (InRange(instance, sound))
                     {
                         playing++;
-                        instance.SubmittedIndex = listIndex;
                     }
                     else
                     {
@@ -269,7 +260,6 @@ public sealed class SoundManager
                     if (instance != null)
                     {
                         playing++;
-                        instance.SubmittedIndex = listIndex;
                         newInstances.Add(instance);
                         started.Add(sound.Id);
                     }
@@ -300,7 +290,6 @@ public sealed class SoundManager
             Top = earTop,
             Position = earPosition,
             Velocity = earVelocity,
-            DistanceFactor = DistanceFactor,
             DopplerFactor = DopplerFactor,
             RolloffFactor = RolloffFactor,
         };
@@ -327,7 +316,6 @@ public sealed class SoundManager
                 AudioStats.VoiceFailed();
             }
         }
-        return playList.Count;
     }
 
     private Vector3 Mirror(Vector3 vector) => vector with { Z = vector.Z * handedness };
@@ -499,7 +487,7 @@ public sealed class SoundManager
                 if (instance.CachedDistanceSquared > instance.CachedMinSquared)
                 {
                     float minDistance = instance.CachedMin;
-                    attenuation += (float)(10.0 * Math.Log10(minDistance / ((distance * DistanceFactor - minDistance) * RolloffFactor + minDistance)));
+                    attenuation += (float)(10.0 * Math.Log10(minDistance / ((distance - minDistance) * RolloffFactor + minDistance)));
                 }
                 if (instance.Archetype.IsPan && distance > 0.0f)
                 {
@@ -558,7 +546,7 @@ public sealed class SoundManager
         else
         {
             instance.Voice.SetFrequencyRatio(instance.FrequencyRatio);
-            instance.Voice.SetPan(instance.Archetype.IsPan ? instance.Pan : 0, 0.0f);
+            instance.Voice.SetPan(instance.Archetype.IsPan ? instance.Pan : 0);
         }
     }
 
@@ -617,12 +605,12 @@ public sealed class SoundManager
         if (looping)
         {
             (uint loopStart, uint loopEnd) = archetype.LoopRegion;
-            submitted = voice.Submit(archetype.Samples, 0, archetype.Samples.Length, playBegin: beginSample,
+            submitted = voice.Submit(archetype.Samples, archetype.Samples.Length, playBegin: beginSample,
                 loopBegin: loopStart, loopLength: loopEnd - loopStart, loopCount: Interop.XAudio2Library.LoopInfinite);
         }
         else
         {
-            submitted = voice.Submit(archetype.Samples, 0, archetype.Samples.Length, endOfStream: true, playBegin: beginSample);
+            submitted = voice.Submit(archetype.Samples, archetype.Samples.Length, endOfStream: true, playBegin: beginSample);
         }
         if (!submitted)
         {
@@ -659,10 +647,6 @@ public sealed class SoundManager
         if ((deviceOptions & DeviceOptions.CreateAll2DInSoftware) != 0)
         {
             Log.Notice("SoundMgr:Forcing all 2D buffers to SW.");
-        }
-        if (forceFrequencyControl)
-        {
-            Log.Notice("SoundMgr:Forcing all frequency controlled buffers to SW.");
         }
         if (neverSetStartPosition)
         {

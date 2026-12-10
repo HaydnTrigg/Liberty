@@ -4,10 +4,10 @@ using static Liberty.Client.Munition_cpp;
 
 public partial class Munition
 {
-    public override void collide(CollisionInfo info, ushort subObj, GameObject? other, ushort otherSubObj)
+    public override void collide(CollisionInfo info, GameObject? other, ushort otherSubObj)
     {
         other!.hit_by_munition(info, otherSubObj, this);
-        hit_object(info, subObj, other, otherSubObj);
+        hit_object(other, otherSubObj);
     }
 }
 
@@ -93,7 +93,7 @@ public partial class Beam
         }
     }
 
-    public override void collide(CollisionInfo info, ushort subObj, GameObject? other, ushort otherSubObj)
+    public override void collide(CollisionInfo info, GameObject? other, ushort otherSubObj)
     {
         if (is_fused())
         {
@@ -101,12 +101,11 @@ public partial class Beam
         }
 
         other!.hit_by_munition(info, otherSubObj, this);
-        hit_object(info, subObj, other, otherSubObj);
-        bool player = other == Space_GetPlayer();
+        hit_object(other, otherSubObj);
         CBeam.cast(((CBase)this).cobject())!.set_velocity(new Vector(0.0f, 0.0f, 0.0f));
         if (hitEffect != null)
         {
-            hitEffect.set_hit(true, player);
+            hitEffect.set_hit(true);
             hitEffect.release();
             hitEffect = null;
         }
@@ -118,12 +117,12 @@ public partial class Beam
     {
     }
 
-    public override void hit_object(CollisionInfo info, ushort subObj, GameObject? other, ushort otherSubObj)
+    public override void hit_object(GameObject? other, ushort otherSubObj)
     {
         CProjectile? projectile = CProjectile.cast(((CBase)this).cobject());
         if (global::Liberty.Game.Common.Globals.SinglePlayer() || projectile!.owner == playerShip)
         {
-            ReportHit(projectile, info, other, otherSubObj);
+            ReportHit(projectile, other, otherSubObj);
         }
     }
 }
@@ -139,7 +138,6 @@ public partial class Guided
     public override bool find_cobject(uint id)
     {
         ((CBase)this).cobject(CObject.Find(id, CObject.Class.CGUIDED_OBJECT));
-        ((CBase)this).advise(true);
         return ((CBase)this).cobject() != null;
     }
 
@@ -157,11 +155,11 @@ public partial class Guided
         }
     }
 
-    public override void hit_object(CollisionInfo info, ushort subObj, GameObject? other, ushort otherSubObj)
+    public override void hit_object(GameObject? other, ushort otherSubObj)
     {
         if (global::Liberty.Game.Common.Globals.SinglePlayer() || other!.owner_player() == clientID)
         {
-            ReportHit(CProjectile.cast(((CBase)this).cobject()), info, other, otherSubObj);
+            ReportHit(CProjectile.cast(((CBase)this).cobject()), other, otherSubObj);
         }
     }
 
@@ -214,12 +212,12 @@ public partial class Guided
         return t;
     }
 
-    public override int set_target(IObjRW? target, ushort subObj, int client)
+    public override void set_target(IObjRW? target, ushort subObj, int client)
     {
         CGuided? guided = CGuided.cast(((CBase)this).cobject());
         if (!guided!.munitionarch()!.is_guided())
         {
-            return -3;
+            return;
         }
 
         if (guided.get_target() != target || guided.get_sub_target() != subObj)
@@ -240,20 +238,18 @@ public partial class Guided
                 Globals.g_pServer!.SetTarget(clientID, info);
             }
         }
-        return 0;
     }
 }
 
 internal static partial class Munition_cpp
 {
-    internal static void ReportHit(CProjectile? projectile, CollisionInfo info, GameObject? other, ushort other_sub_obj)
+    internal static void ReportHit(CProjectile? projectile, GameObject? other, ushort other_sub_obj)
     {
         SSPMunitionCollisionInfo hit = new SSPMunitionCollisionInfo();
-        hit.unknown04 = projectile!.owner;
-        hit.unknown00 = projectile.archetype!.archID.id;
-        hit.unknown08 = other!.get_id();
-        hit.unknown0C = other_sub_obj;
-        hit.pos = info.position;
+        hit.attacker = projectile!.owner;
+        hit.munition = projectile.archetype!.archID.id;
+        hit.target = other!.get_id();
+        hit.targetSubObj = other_sub_obj;
         Globals.g_pServer!.SPMunitionCollision(hit, clientID);
     }
 }

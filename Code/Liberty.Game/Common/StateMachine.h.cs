@@ -9,8 +9,6 @@ public partial interface StateMachine
 
     ref bool state_change_pending => ref StateMachine_state.state_change_pending;
 
-    ref bool processing => ref StateMachine_state.processing;
-
     void Delete();
 
     void process(SMEventData? @event);
@@ -26,27 +24,17 @@ public partial interface StateMachine
         return self.current_state;
     }
 
-    int get_next_state();
-
     static int get_next_state(StateMachine self)
     {
         return self.StateMachine_state.next_state;
     }
 
-    void reset();
-
     void start();
-
-    void set_state(int state);
-
-    bool is_state_change_pending();
 
     static bool is_state_change_pending(StateMachine self)
     {
         return self.state_change_pending;
     }
-
-    void complete_state_change();
 
     static void complete_state_change(StateMachine self)
     {
@@ -60,7 +48,6 @@ public partial class StateMachine_State
     internal int current_state;
     internal int next_state;
     internal bool state_change_pending;
-    internal bool processing;
 }
 
 public static partial class Globals

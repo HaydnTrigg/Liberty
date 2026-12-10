@@ -19,13 +19,6 @@ public sealed class AlchemyRenderer
     private readonly Func<TextureLibrary?> textureSource;
     private TextureLibrary? textures;
 
-    internal FxDrawStatistics statistics;
-
-    public AlchemyRenderer(AlchemyOptions options, RenderPipeline pipeline, TextureLibrary textures)
-        : this(options, pipeline, () => textures)
-    {
-    }
-
     public AlchemyRenderer(AlchemyOptions options, RenderPipeline pipeline, Func<TextureLibrary?> textures)
     {
         Pipeline = pipeline;
@@ -50,7 +43,7 @@ public sealed class AlchemyRenderer
         BeamBatch = new FxDrawBatch(this);
         Nodes = new FxNodeLibrary(this);
         Root = CreateNode();
-        Root.LifeSpan = float.MaxValue;
+        Root.lifeSpan = float.MaxValue;
     }
 
     public FxNodeLibrary Nodes { get; }
@@ -59,17 +52,9 @@ public sealed class AlchemyRenderer
 
     public FxNode Root { get; }
 
-    public Action<FxNode>? RetireCallback { get; set; }
-
-    public Func<uint, FxNode, FxNode?>? ParentCallback { get; set; }
-
     public IFxCamera? Camera { get; private set; }
 
     public bool Batching { get; set; }
-
-    public (bool UseDynamicVertexBuffer, bool CopyToDynamicVertexBuffer) Settings { get; set; } = (true, true);
-
-    public FxDrawStatistics Statistics => statistics;
 
     public uint VertexBuffer { get; private set; }
 
@@ -173,29 +158,29 @@ public sealed class AlchemyRenderer
         return next;
     }
 
-    private void UpdateTransformChain(float seconds, FxNode? first)
+    private void UpdateTransformChain(FxNode? first)
     {
         for (FxNode? node = first; node != null; node = node.nextSibling)
         {
-            node.UpdateTransform(seconds, parentTransform);
+            node.UpdateTransform(parentTransform);
             FxNode? child = node.firstChild;
             if (child != null)
             {
                 Transform saved = parentTransform;
                 parentTransform = node.world;
-                UpdateTransformChain(seconds, child);
+                UpdateTransformChain(child);
                 parentTransform = saved;
             }
         }
     }
 
-    public void UpdateTransforms(float seconds, FxNode? root = null)
+    public void UpdateTransforms(FxNode? root = null)
     {
         root ??= Root;
         parentTransform = Transform.Identity;
-        root.UpdateTransform(seconds, parentTransform);
+        root.UpdateTransform(parentTransform);
         parentTransform = root.world;
-        UpdateTransformChain(seconds, root.firstChild);
+        UpdateTransformChain(root.firstChild);
     }
 
     private void UpdateChain(float seconds, FxNode? first)
@@ -229,12 +214,12 @@ public sealed class AlchemyRenderer
         UpdateChain(seconds, root.firstChild);
     }
 
-    public bool Draw(IFxCamera camera, FxNode? root = null)
+    public void Draw(IFxCamera camera, FxNode? root = null)
     {
         if (!drawing)
         {
             Log.Warning("You must call begin_draw method before call any draw method of Alchemy.\n");
-            return false;
+            return;
         }
         Camera = camera;
         root ??= Root;
@@ -242,7 +227,6 @@ public sealed class AlchemyRenderer
         {
             node.Draw();
         }
-        return true;
     }
 
     private static void AttachChild(FxNode parent, FxNode node)
@@ -277,26 +261,23 @@ public sealed class AlchemyRenderer
         node.nextSibling = next;
     }
 
-    public bool AddNode(FxNode? parent, FxNode node)
+    public void AddNode(FxNode? parent, FxNode node)
     {
         if (parent == null || node.parent != null)
         {
-            return false;
+            return;
         }
         AttachChild(parent, node);
         parent.AddReference();
         node.AddReference();
-        return true;
     }
 
-    public bool AttachThroughCallback(uint context, FxNode node) => AddNode(ParentCallback?.Invoke(context, node), node);
-
-    public bool RemoveNode(FxNode node)
+    public void RemoveNode(FxNode node)
     {
         FxNode? parent = node.parent;
         if (parent == null)
         {
-            return false;
+            return;
         }
         FxNode? previous = node.previousSibling;
         FxNode? next = node.nextSibling;
@@ -317,13 +298,11 @@ public sealed class AlchemyRenderer
         node.previousSibling = null;
         parent.Release();
         node.Release();
-        return true;
     }
 
     private void RetireOne(FxNode node)
     {
         node.SetFlags(node.flags | FxNodeFlags.Detached);
-        RetireCallback?.Invoke(node);
         RemoveNode(node);
     }
 
@@ -350,19 +329,6 @@ public sealed class AlchemyRenderer
 
     public void RetireChildren(FxNode node) => RetireChain(node.firstChild);
 
-    public FxNode? FindNode(uint nameHash, FxNode? root = null)
-    {
-        root ??= Root;
-        for (FxNode? node = root; node != null; node = NextInWalk(node, root))
-        {
-            if (node.NameCrc == nameHash)
-            {
-                return node;
-            }
-        }
-        return null;
-    }
-
     public bool Begin()
     {
         if (drawing)
@@ -388,16 +354,15 @@ public sealed class AlchemyRenderer
         Pipeline.GetRenderState(RenderState.SourceBlend, out savedStates[2]);
         Pipeline.GetRenderState(RenderState.DestinationBlend, out savedStates[3]);
         SetDefaultRenderState();
-        statistics = default;
         return true;
     }
 
-    public bool End()
+    public void End()
     {
         if (!drawing)
         {
             Log.Error("You must call begin_draw method before call end_draw method.\n");
-            return false;
+            return;
         }
         drawing = false;
         if (Batching)
@@ -410,7 +375,6 @@ public sealed class AlchemyRenderer
         Pipeline.SetRenderState(RenderState.AlphaBlendEnable, savedStates[1]);
         Pipeline.SetRenderState(RenderState.SourceBlend, savedStates[2]);
         Pipeline.SetRenderState(RenderState.DestinationBlend, savedStates[3]);
-        return true;
     }
 
     private void SetDefaultRenderState()

@@ -7,7 +7,6 @@ public class IVP_U_BigVector<T>
 	public int memsize;
 	public int n_elems;
 	public T[] elems;
-	protected bool elems_preallocated;
 
 	public void increment_mem()
 	{
@@ -18,7 +17,6 @@ public class IVP_U_BigVector<T>
 		{
 			new_elems[i] = elems[i];
 		}
-		elems_preallocated = false;
 		elems = new_elems;
 	}
 
@@ -30,57 +28,16 @@ public class IVP_U_BigVector<T>
 		}
 	}
 
-	protected IVP_U_BigVector(int size, bool preallocated)
+	public IVP_U_BigVector(int size = 0)
 	{
 		memsize = size;
 		n_elems = 0;
 		elems = size != 0 ? new T[size] : null;
-		elems_preallocated = preallocated;
-	}
-
-	public IVP_U_BigVector(int size = 0) : this(size, false) { }
-
-	public void clear()
-	{
-		if (!elems_preallocated)
-		{
-			elems = null;
-			memsize = 0;
-		}
-		n_elems = 0;
-	}
-
-	public void exchange_vector_elems(int first, int second)
-	{
-		T temp;
-		temp = elems[first];
-		elems[first] = elems[second];
-		elems[second] = temp;
-	}
-
-	public void remove_all()
-	{
-		n_elems = 0;
-	}
-
-	public void Delete()
-	{
-		this.clear();
 	}
 
 	public int len()
 	{
 		return n_elems;
-	}
-
-	public int index_of(T elem)
-	{
-		int i;
-		for (i = n_elems - 1; i >= 0; i--)
-		{
-			if (EqualityComparer<T>.Default.Equals(elems[i], elem)) break;
-		}
-		return i;
 	}
 
 	public int add(T elem)
@@ -101,26 +58,6 @@ public class IVP_U_BigVector<T>
 		n_elems--;
 	}
 
-	public int install(T elem)
-	{
-		int position = index_of(elem);
-		if (position >= 0) return position;
-		ensure_capacity();
-		elems[n_elems] = elem;
-		return n_elems++;
-	}
-
-	public void remove(T elem)
-	{
-		int index = this.index_of(elem);
-		n_elems--;
-		while (index < n_elems)
-		{
-			elems[index] = elems[index + 1];
-			index++;
-		}
-	}
-
 	public T element_at(int index)
 	{
 		return elems[index];
@@ -129,12 +66,8 @@ public class IVP_U_BigVector<T>
 
 public unsafe class IVP_U_BigVector_Ptr<T> : IVP_U_BigVector<nint> where T : unmanaged
 {
-	protected IVP_U_BigVector_Ptr(int size, bool preallocated) : base(size, preallocated) { }
 	public IVP_U_BigVector_Ptr(int size = 0) : base(size) { }
 
-	public int index_of(T* elem) => index_of((nint)elem);
 	public int add(T* elem) => add((nint)elem);
-	public int install(T* elem) => install((nint)elem);
-	public void remove(T* elem) => remove((nint)elem);
 	public new T* element_at(int index) => (T*)base.element_at(index);
 }

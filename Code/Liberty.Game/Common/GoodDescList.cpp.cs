@@ -2,10 +2,6 @@
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.GoodDescList_cpp;
 
-public partial class GoodDesc
-{
-}
-
 public static partial class Globals
 {
     public static ushort MakeId(string? name)
@@ -22,32 +18,6 @@ public static partial class Globals
 
 public partial class Heap
 {
-    public object? Malloc()
-    {
-        object? block = free_list;
-        if (block != null)
-        {
-            StdPair<object?, object?> kept = (StdPair<object?, object?>)block;
-            free_list = kept.second;
-            free_count--;
-            return kept.first;
-        }
-        return new byte[size];
-    }
-
-    public void Free(object? block)
-    {
-        if (max_free > free_count || max_free < 0)
-        {
-            global::System.Array.Fill((byte[])block, (byte)0xCD);
-            free_count++;
-            free_list = new StdPair<object?, object?>(block, free_list);
-        }
-        else
-        {
-        }
-    }
-
     public void Shrink()
     {
         object? block = free_list;
@@ -56,7 +26,6 @@ public partial class Heap
             object? next = ((StdPair<object?, object?>)block).second;
             block = next;
         }
-        free_count = 0;
         free_list = null;
     }
 }

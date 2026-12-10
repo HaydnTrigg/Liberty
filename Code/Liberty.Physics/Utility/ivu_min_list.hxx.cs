@@ -11,7 +11,6 @@ public static class ivu_min_list
 	public const IVP_U_MINLIST_FIXED_POINT IVP_U_MINLIST_MAXVALUE = 1e10f;
 	public const int IVP_U_MINLIST_UNUSED = (1 << 16) - 1;
 	public const int IVP_U_MINLIST_LONG_UNUSED = (1 << 16) - 2;
-	public const int IVP_U_MINLIST_MAX_ALLOCATION = (1 << 16) - 4;
 }
 
 public struct IVP_U_Min_List_Element
@@ -89,22 +88,5 @@ public class IVP_U_Min_List_Enumerator
 		{
 			return ref Unsafe.NullRef<IVP_U_Min_List_Element>();
 		}
-	}
-
-	public object get_next_element_lt(IVP_FLOAT max_limit)
-	{
-		object e;
-		if (loop_elem != IVP_U_MINLIST_UNUSED)
-		{
-			ref IVP_U_Min_List_Element el = ref min_list.elems[loop_elem];
-			if (el.value >= max_limit) return null;
-			loop_elem = min_list.elems[loop_elem].next;
-			e = el.element;
-		}
-		else
-		{
-			e = null;
-		}
-		return e;
 	}
 }

@@ -10,15 +10,9 @@ public partial class NeuroNetStoryStar : WinControl
     private WinControl? reloadButton;
     private WinControl? loadButton;
     private WinControl? quitButton;
-    private TextControl? reloadText;
-    private TextControl? loadText;
-    private TextControl? quitText;
     private WinControl? respawnButton;
     private WinControl? newPlayerButton;
     private WinControl? newServerButton;
-    private TextControl? respawnText;
-    private TextControl? newPlayerText;
-    private TextControl? newServerText;
     private WinControl? missionButton;
     private TextControl? missionText;
     private WinControl? logButton;
@@ -78,7 +72,7 @@ public partial class MissionObjectiveWindow
     public override bool setup(Win3D? parent, MsgArg param)
     {
         text = create_text("MissionObjectiveText", "MissionObjective", new Vector(-0.516f, 0.256f, 0.0f), null, 1.023f,
-            0.03f, 2.0f, 0, 1, 0, true);
+            0.03f, 0, 1, 0, true);
         text!.block!.set_wrap(true);
 
         StdList<FmtStr> objectives = Objectives();
@@ -235,15 +229,9 @@ public partial class NeuroNetStoryStar
         reloadButton = null;
         loadButton = null;
         quitButton = null;
-        reloadText = null;
-        loadText = null;
-        quitText = null;
         respawnButton = null;
         newPlayerButton = null;
         newServerButton = null;
-        respawnText = null;
-        newPlayerText = null;
-        newServerText = null;
         missionButton = null;
         missionText = null;
         logButton = null;
@@ -280,7 +268,7 @@ public partial class NeuroNetStoryStar
         {
             closeButton = create_button_control("StoryStarCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
                 "ui_select_item", null, new Vector(0.405f, 0.239f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f), false,
-                false, false, false, (int)IDS_CLOSE, 0, 0);
+                false, (int)IDS_CLOSE, 0, 0);
         }
         else
         {
@@ -289,8 +277,7 @@ public partial class NeuroNetStoryStar
             suspended = true;
         }
 
-        create_text("StoryStarTitle", "PageHeader", new Vector(-0.42f, 0.251f, 0.0f), null, 0.851f, 0.03f, 2.0f,
-            global::Liberty.Game.Common.Globals.SinglePlayer() ? IDS_TITLE_SINGLE_PLAYER : IDS_TITLE, 1, 0, true);
+        create_text("StoryStarTitle", "PageHeader", new Vector(-0.42f, 0.251f, 0.0f), null, 0.851f, 0.03f, global::Liberty.Game.Common.Globals.SinglePlayer() ? IDS_TITLE_SINGLE_PLAYER : IDS_TITLE, 1, 0, true);
         float height = died && !global::Liberty.Game.Common.Globals.SinglePlayer() ? 0.309f : 0.368f;
         text = create_rich_text("StoryStarHistoryText", 0.77f, height, new Vector(-0.39f, 0.2f, 0.0f), true);
         missionScroll = 0;
@@ -304,51 +291,50 @@ public partial class NeuroNetStoryStar
             if (global::Liberty.Game.Common.Globals.SinglePlayer())
             {
                 reloadButton = create_button("LoadAutosaveButton", "ui_select_item", new Vector(-0.278f, -0.21f, 0.0f),
-                    buttonSize, false, false, IDS_TIP_LOAD_AUTOSAVE, 0, 0);
+                    buttonSize, false, IDS_TIP_LOAD_AUTOSAVE, 0, 0);
                 loadButton = create_button("LoadSavegameButton", "ui_select_item", new Vector(0.274f, -0.21f, 0.0f),
-                    buttonSize, false, false, IDS_TIP_LOAD_GAME, 0, 0);
+                    buttonSize, false, IDS_TIP_LOAD_GAME, 0, 0);
             }
             quitButton = create_button("MainMenuButton", "ui_select_item", new Vector(-0.001f, -0.21f, 0.0f), buttonSize,
-                false, false, IDS_TIP_MAIN_MENU, 0, 0);
+                false, IDS_TIP_MAIN_MENU, 0, 0);
             if (!global::Liberty.Game.Common.Globals.SinglePlayer())
             {
                 respawnButton = create_button("RespawnButtonButton", "ui_select_item", new Vector(-0.278f, -0.148f, 0.0f),
-                    buttonSize, false, false, IDS_TIP_RESPAWN, 0, 0);
+                    buttonSize, false, IDS_TIP_RESPAWN, 0, 0);
                 newPlayerButton = create_button("NewPlayerButtonButton", "ui_select_item", new Vector(-0.001f, -0.148f, 0.0f),
-                    buttonSize, false, false, IDS_TIP_NEW_PLAYER, 0, 0);
+                    buttonSize, false, IDS_TIP_NEW_PLAYER, 0, 0);
                 newServerButton = create_button("NewServerButtonButton", "ui_select_item", new Vector(0.274f, -0.148f, 0.0f),
-                    buttonSize, false, false, IDS_TIP_NEW_SERVER, 0, 0);
+                    buttonSize, false, IDS_TIP_NEW_SERVER, 0, 0);
             }
 
             if (global::Liberty.Game.Common.Globals.SinglePlayer())
             {
-                reloadText = create_text("LoadAutosaveText", "ButtonText", new Vector(-0.409f, -0.19f, 0.0f), null, 0.262f,
-                    0.03f, 1.9f, IDS_LOAD_AUTOSAVE, 1, 0, true);
-                loadText = create_text("LoadSavegameText", "ButtonText", new Vector(0.143f, -0.19f, 0.0f), null, 0.262f,
-                    0.03f, 1.9f, IDS_LOAD_GAME, 1, 0, true);
+                create_text("LoadAutosaveText", "ButtonText", new Vector(-0.409f, -0.19f, 0.0f), null, 0.262f,
+                    0.03f, IDS_LOAD_AUTOSAVE, 1, 0, true);
+                create_text("LoadSavegameText", "ButtonText", new Vector(0.143f, -0.19f, 0.0f), null, 0.262f,
+                    0.03f, IDS_LOAD_GAME, 1, 0, true);
             }
-            quitText = create_text("MainMenuText", "ButtonText", new Vector(-0.13f, -0.19f, 0.0f), null, 0.262f, 0.03f,
-                1.9f, IDS_MAIN_MENU, 1, 0, true);
+            create_text("MainMenuText", "ButtonText", new Vector(-0.13f, -0.19f, 0.0f), null, 0.262f, 0.03f,
+                IDS_MAIN_MENU, 1, 0, true);
             if (!global::Liberty.Game.Common.Globals.SinglePlayer())
             {
-                respawnText = create_text("RespawnTextText", "ButtonText", new Vector(-0.409f, -0.128f, 0.0f), null,
-                    0.262f, 0.03f, 1.9f, IDS_RESPAWN, 1, 0, true);
-                newPlayerText = create_text("NewPlayerTextText", "ButtonText", new Vector(-0.13f, -0.128f, 0.0f), null,
-                    0.262f, 0.03f, 1.9f, IDS_NEW_PLAYER, 1, 0, true);
-                newServerText = create_text("NewServerTextText", "ButtonText", new Vector(0.143f, -0.128f, 0.0f), null,
-                    0.262f, 0.03f, 1.9f, IDS_NEW_SERVER, 1, 0, true);
+                create_text("RespawnTextText", "ButtonText", new Vector(-0.409f, -0.128f, 0.0f), null,
+                    0.262f, 0.03f, IDS_RESPAWN, 1, 0, true);
+                create_text("NewPlayerTextText", "ButtonText", new Vector(-0.13f, -0.128f, 0.0f), null,
+                    0.262f, 0.03f, IDS_NEW_PLAYER, 1, 0, true);
+                create_text("NewServerTextText", "ButtonText", new Vector(0.143f, -0.128f, 0.0f), null,
+                    0.262f, 0.03f, IDS_NEW_SERVER, 1, 0, true);
             }
         }
         else if (global::Liberty.Game.Common.Globals.SinglePlayer())
         {
             missionButton = create_button("MissionButton", "ui_select_item", new Vector(-0.203f, -0.21f, 0.0f),
-                new Vector(0.133f, 0.026f, 0.0f), false, false, IDS_TIP_MISSION, 0, 0);
+                new Vector(0.133f, 0.026f, 0.0f), false, IDS_TIP_MISSION, 0, 0);
             missionText = create_text("MissionText", "ButtonText", new Vector(-0.334f, -0.188f, 0.0f), null, 0.266f, 0.03f,
-                2.0f, IDS_MISSION, 1, 0, true);
+                IDS_MISSION, 1, 0, true);
             logButton = create_button("LogButton", "ui_select_item", new Vector(0.201f, -0.21f, 0.0f),
-                new Vector(0.133f, 0.026f, 0.0f), false, false, IDS_TIP_LOG, 0, 0);
-            logText = create_text("LogText", "ButtonText", new Vector(0.068f, -0.188f, 0.0f), null, 0.268f, 0.03f, 2.0f,
-                IDS_LOG, 1, 0, true);
+                new Vector(0.133f, 0.026f, 0.0f), false, IDS_TIP_LOG, 0, 0);
+            logText = create_text("LogText", "ButtonText", new Vector(0.068f, -0.188f, 0.0f), null, 0.268f, 0.03f, IDS_LOG, 1, 0, true);
         }
 
         if (missionObjectives.empty() && !openMainButton.is_story_pending() && global::Liberty.Game.Common.Globals.SinglePlayer())
@@ -492,7 +478,7 @@ public partial class NeuroNetStoryStar
         list.Delete();
     }
 
-    public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
     {
         if (command == WIN_COMMAND_SHOW)
         {
@@ -514,7 +500,7 @@ public partial class NeuroNetStoryStar
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         if (message != WIN_CLICKED)
         {
@@ -523,7 +509,7 @@ public partial class NeuroNetStoryStar
 
         global::System.Func<WinControl?, bool> @is = (WinControl? control) =>
         {
-            return arg1 == MsgArg.Of(control);
+            return wParam == MsgArg.Of(control);
         };
         global::System.Action closeWindow = () =>
         {
@@ -615,7 +601,7 @@ public partial class NeuroNetStoryStar
             for (int i = 0; i < count; i++)
             {
                 CCharacterSet.CharacterInfo? character = loginMgr.GetCharacter(i);
-                if (character!.unknown201)
+                if (character!.isAutoSave)
                 {
                     id = character.id;
                     break;
@@ -665,7 +651,7 @@ public partial class MissionLogMoveToNNWindow
     {
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         button = create_button_control("DummyMissionLog", "interface\\NeuroNet\\icons\\NN_storystar.3db", null, null,
-            null, STAR_IN_CORNER, null, zero, false, false, false, false, 0, 0, 0);
+            null, STAR_IN_CORNER, null, zero, false, false, 0, 0, 0);
         ((ButtonMover)this).Begin(0.3f);
         ((ButtonMover)this).Add(button, STAR_IN_CORNER, STAR_ON_BAR);
         set_offset(zero);
@@ -691,11 +677,11 @@ public partial class MissionLogMoveFromNNWindow
     {
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         button = create_button_control("DummyMissionLog", "interface\\NeuroNet\\icons\\NN_storystar.3db", null, null,
-            null, STAR_ON_BAR, null, zero, false, false, false, false, 0, 0, 0);
+            null, STAR_ON_BAR, null, zero, false, false, 0, 0, 0);
         ((ButtonMover)this).Begin(0.2f);
         ((ButtonMover)this).Add(button, STAR_ON_BAR, STAR_IN_CORNER);
         set_offset(zero);
-        return setup_Own(parent, param);
+        return setup_Own(parent);
     }
 }
 
@@ -1310,10 +1296,6 @@ internal static partial class NN_StoryStar_cpp
         }
     }
 
-    internal static WINFACTORY<NeuroNetStoryStar> storyStarFactory;
-    internal static WINFACTORY<MissionObjectiveWindow> objectiveFactory;
-    internal static WINFACTORY<MissionLogMoveToNNWindow> moveToFactory;
-    internal static WINFACTORY<MissionLogMoveFromNNWindow> moveFromFactory;
     internal static NeuroNetStoryStar? storyStar;
 
     internal static void CutMissionLog()

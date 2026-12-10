@@ -1,21 +1,18 @@
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Rendering.Materials;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Characters;
 
 public interface IDeformableGraphics
 {
-    IMaterial? FindMaterial(string name, uint crc);
+    IMaterial? FindMaterial(uint crc);
 
     bool ViewSpaceLights { get; }
 
     void SetModelView(in Transform modelView);
 
     void SetWorld(in Transform world);
-
-    void SetWorld(int index, in Transform world);
 
     bool SelectVertices(DeformablePart part);
 
@@ -30,7 +27,7 @@ public interface IDeformableGraphics
     void DrawFaceGroup(DeformablePart part, IMaterial material, MaterialContext context, int minVertex, int vertexCount, int startIndex,
         int indexCount);
 
-    void DrawRigidPart(object part, IRenderCamera camera, int instance);
+    void DrawRigidPart();
 
     Visibility RenderInstance(IRenderCamera camera, int instance, float lodFraction, uint flags, IMaterial? material);
 }

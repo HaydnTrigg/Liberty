@@ -5,19 +5,19 @@ using static Liberty.Game.Network.Client.Globals;
 
 public partial class IServerImpl
 {
-    private static FLPACKET_LOGINRESPONSE HandlePacket_info = new();
+    private static FLPACKET_LOGINRESPONSE loginResponseInfo = new();
 
-    private static CShipCreateInfo HandlePacket_info2 = new();
+    private static CShipCreateInfo shipCreateInfo = new();
 
-    private static CSolarCreateInfo HandlePacket_info3 = new();
+    private static CSolarCreateInfo solarCreateInfo = new();
 
-    private static FLPACKET_DESTROYOBJECT HandlePacket_info4 = new();
+    private static FLPACKET_DESTROYOBJECT destroyObjectInfo = new();
 
-    private static FLPACKET_ACTIVATEOBJECT HandlePacket_info5 = new();
+    private static FLPACKET_ACTIVATEOBJECT activateObjectInfo = new();
 
-    private static FLPACKET_SYSTEM_SWITCH_OUT HandlePacket_info6 = new();
+    private static FLPACKET_SYSTEM_SWITCH_OUT switchOutInfo = new();
 
-    private static FLPACKET_SYSTEM_SWITCH_IN HandlePacket_info7 = new();
+    private static FLPACKET_SYSTEM_SWITCH_IN switchInInfo = new();
 
     public void HandlePacket(CDAPacket? packet)
     {
@@ -85,7 +85,7 @@ public partial class IServerImpl
                     XActivateCruise info = new();
                     info.ship = p.ship;
                     info.activate = p.activate;
-                    info.unknown05 = p.unknown25;
+                    info.disrupted = p.disrupted;
                     g_pClient!.Send_FLPACKET_COMMON_ACTIVATECRUISE(1, info);
                 }
                 break;
@@ -115,7 +115,7 @@ public partial class IServerImpl
             case FLPACKET_COMMON_STOPTRADELANE:
                 {
                     CDAPStopTradelane p = (CDAPStopTradelane)packet;
-                    g_pClient!.Send_FLPACKET_COMMON_STOPTRADELANE(1, p.ship, p.ring1, p.ring2);
+                    g_pClient!.Send_FLPACKET_COMMON_STOPTRADELANE(1, p.ship, p.ring1);
                 }
                 break;
 
@@ -135,7 +135,7 @@ public partial class IServerImpl
                     CDAPTractorObjects p = (CDAPTractorObjects)packet;
                     XTractorObjects info = new();
                     info.ship = p.ship;
-                    info.unknown04 = p.unknown24;
+                    info.tractor = p.tractor;
                     info.objects.CopyFrom(p.objects);
                     g_pClient!.Send_FLPACKET_COMMON_TRACTOROBJECTS(1, info);
                 }
@@ -194,27 +194,26 @@ public partial class IServerImpl
                 break;
 
             case FLPACKET_SERVER_CONNECTRESPONSE:
-                g_pClient!.nullsub(((CDAPConnectResponse)packet).unknown20);
+                g_pClient!.ConnectResponse(((CDAPConnectResponse)packet).value);
                 break;
 
             case FLPACKET_SERVER_LOGINRESPONSE:
                 {
-                    FLPACKET_LOGINRESPONSE info = HandlePacket_info;
-                    info.unknown00 = ((CDAPLoginResponse)packet).unknown20;
+                    FLPACKET_LOGINRESPONSE info = loginResponseInfo;
+                    info.result = ((CDAPLoginResponse)packet).response;
                     g_pClient!.Send_FLPACKET_SERVER_LOGINRESPONSE(1, info);
                 }
                 break;
 
             case FLPACKET_SERVER_CHARACTERINFO:
-                HandleCharacterInfo((CDAPCharacterInfo)packet, g_pClient, 1);
+                HandleCharacterInfo((CDAPCharacterInfo)packet);
                 break;
 
             case FLPACKET_SERVER_CHARSELECTVERIFIED:
                 {
                     CDAPCharSelectVerified p = (CDAPCharSelectVerified)packet;
                     FLPACKET_CHARSELECTVERIFIED info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown08 = p.unknown28;
+                    info.vibe = p.reputation;
                     info.accepted = p.accepted;
                     g_pClient!.Send_FLPACKET_SERVER_CHARSELECTVERIFIED(1, info);
                 }
@@ -225,37 +224,34 @@ public partial class IServerImpl
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETECHARLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETECHARLIST(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETECHARLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFDESTROYCHARACTER:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYCHARACTER(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYCHARACTER(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_SETSTARTROOM:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SETSTARTROOM(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_SETSTARTROOM(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_CREATESHIP:
                 {
                     CDAPCreateShip p = (CDAPCreateShip)packet;
-                    CShipCreateInfo info = HandlePacket_info2;
+                    CShipCreateInfo info = shipCreateInfo;
                     GetCreateObject(p, info);
-                    info.usingTradelane = p.unknown9C;
-                    info.ownerPlayer = p.unknownBC;
-                    info.groupID = p.unknownC4;
-                    info.groupName = p.unknownC0;
-                    info.rank = p.unknownC2;
-                    info.throttle = p.unknownB8;
-                    info.angularVelocity = new Vector(p.unknownAC.x, p.unknownAC.y, p.unknownAC.z);
-                    info.velocity = new Vector(p.unknownA0.x, p.unknownA0.y, p.unknownA0.z);
-                    info.flagged = p.unknownE8;
+                    info.usingTradelane = p.usingTradelane;
+                    info.ownerPlayer = p.ownerPlayer;
+                    info.groupID = p.groupID;
+                    info.rank = p.rank;
+                    info.velocity = new Vector(p.velocity.x, p.velocity.y, p.velocity.z);
+                    info.flagged = p.flagged;
                     if (!SinglePlayer())
                     {
                         string? name = p.name == null ? null : Text.FromWide(p.name);
@@ -269,10 +265,9 @@ public partial class IServerImpl
             case FLPACKET_SERVER_CREATESOLAR:
                 {
                     CDAPCreateSolar p = (CDAPCreateSolar)packet;
-                    CSolarCreateInfo info = HandlePacket_info3;
+                    CSolarCreateInfo info = solarCreateInfo;
                     GetCreateObject(p, info);
-                    info.destructible = p.unknown9C;
-                    info.flagged = p.unknown9D;
+                    info.flagged = p.flagged;
                     if (!SinglePlayer())
                     {
                         SetReputation(p.rep, p.firstName, p.secondName, null, p.affiliation, p.attitude);
@@ -290,15 +285,14 @@ public partial class IServerImpl
                 {
                     CDAPCreateMine p = (CDAPCreateMine)packet;
                     FLPACKET_CREATEMINE info = new();
-                    info.id = p.unknown20;
-                    info.archID = p.unknown24;
-                    info.ownerID = p.unknown28;
-                    info.launcherID = p.unknown2C;
-                    info.position = new Vector(p.unknown40.x, p.unknown40.y, p.unknown40.z);
-                    info.orientation = new Quaternion(p.unknown30.w, p.unknown30.x, p.unknown30.y, p.unknown30.z);
-                    info.velocity = new Vector(p.unknown4C.x, p.unknown4C.y, p.unknown4C.z);
-                    info.angularVelocity = new Vector(p.unknown58.x, p.unknown58.y, p.unknown58.z);
-                    info.unknown44 = p.unknown64;
+                    info.id = p.id;
+                    info.archID = p.archID;
+                    info.ownerID = p.ownerID;
+                    info.launcherID = p.launcherID;
+                    info.position = new Vector(p.position.x, p.position.y, p.position.z);
+                    info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
+                    info.velocity = new Vector(p.velocity.x, p.velocity.y, p.velocity.z);
+                    info.angularVelocity = new Vector(p.angularVelocity.x, p.angularVelocity.y, p.angularVelocity.z);
                     g_pClient!.Send_FLPACKET_SERVER_CREATEMINE(1, info);
                 }
                 break;
@@ -307,15 +301,14 @@ public partial class IServerImpl
                 {
                     CDAPCreateCounter p = (CDAPCreateCounter)packet;
                     FLPACKET_CREATEMINE info = new();
-                    info.archID = p.unknown20;
-                    info.id = p.unknown24;
-                    info.unknown44 = p.unknown28;
-                    info.ownerID = p.unknown2C;
-                    info.launcherID = p.unknown30;
-                    info.position = new Vector(p.unknown44.x, p.unknown44.y, p.unknown44.z);
-                    info.orientation = new Quaternion(p.unknown34.w, p.unknown34.x, p.unknown34.y, p.unknown34.z);
-                    info.velocity = new Vector(p.unknown50.x, p.unknown50.y, p.unknown50.z);
-                    info.angularVelocity = new Vector(p.unknown5C.x, p.unknown5C.y, p.unknown5C.z);
+                    info.archID = p.archID;
+                    info.id = p.id;
+                    info.ownerID = p.ownerID;
+                    info.launcherID = p.launcherID;
+                    info.position = new Vector(p.position.x, p.position.y, p.position.z);
+                    info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
+                    info.velocity = new Vector(p.velocity.x, p.velocity.y, p.velocity.z);
+                    info.angularVelocity = new Vector(p.angularVelocity.x, p.angularVelocity.y, p.angularVelocity.z);
                     g_pClient!.Send_FLPACKET_SERVER_CREATECOUNTER(1, info);
                 }
                 break;
@@ -324,15 +317,14 @@ public partial class IServerImpl
                 {
                     CDAPCreateGuided p = (CDAPCreateGuided)packet;
                     FLPACKET_CREATEGUIDED info = new();
-                    info.id = p.unknown38;
-                    info.position = new Vector(p.unknown3C.x, p.unknown3C.y, p.unknown3C.z);
-                    info.orientation = new Quaternion(p.unknown48.w, p.unknown48.x, p.unknown48.y, p.unknown48.z);
-                    info.targetID = p.unknown30;
-                    info.targetSubObj = p.unknown34;
-                    info.archID = p.unknown24;
-                    info.unknown2C = p.unknown20;
-                    info.ownerID = p.unknown28;
-                    info.launcherID = p.unknown2C;
+                    info.id = p.id;
+                    info.position = new Vector(p.position.x, p.position.y, p.position.z);
+                    info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
+                    info.targetID = p.targetID;
+                    info.targetSubObj = p.targetSubObj;
+                    info.archID = p.archID;
+                    info.ownerID = p.ownerID;
+                    info.launcherID = p.launcherID;
                     g_pClient!.Send_FLPACKET_SERVER_CREATEGUIDED(1, info);
                 }
                 break;
@@ -341,22 +333,22 @@ public partial class IServerImpl
                 {
                     CDAPExplodeAsteroidMine p = (CDAPExplodeAsteroidMine)packet;
                     FLPACKET_EXPLODEASTEROIDMINE info = new();
-                    info.id = p.unknown20;
-                    info.position = new Vector(p.unknown24.x, p.unknown24.y, p.unknown24.z);
+                    info.id = p.asteroid;
+                    info.position = new Vector(p.position.x, p.position.y, p.position.z);
                     g_pClient!.Send_FLPACKET_SERVER_EXPLODEASTEROIDMINE(1, info);
                 }
                 break;
 
             case FLPACKET_SERVER_DAMAGEOBJECT:
-                HandleDamageObject((CDAPDamageSpaceObj)packet, g_pClient, 1);
+                HandleDamageObject((CDAPDamageSpaceObj)packet);
                 break;
 
             case FLPACKET_SERVER_DESTROYOBJECT:
                 {
                     CDAPDestroyObject p = (CDAPDestroyObject)packet;
-                    FLPACKET_DESTROYOBJECT info = HandlePacket_info4;
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
+                    FLPACKET_DESTROYOBJECT info = destroyObjectInfo;
+                    info.id = p.@object;
+                    info.type = p.destroyType;
                     g_pClient!.Send_FLPACKET_SERVER_DESTROYOBJECT(1, info);
                 }
                 break;
@@ -364,10 +356,10 @@ public partial class IServerImpl
             case FLPACKET_SERVER_ACTIVATEOBJECT:
                 {
                     CDAPActivateObject p = (CDAPActivateObject)packet;
-                    FLPACKET_ACTIVATEOBJECT info = HandlePacket_info5;
-                    info.id = p.unknown20;
-                    info.active = p.unknown24 != 0;
-                    info.index = p.unknown28;
+                    FLPACKET_ACTIVATEOBJECT info = activateObjectInfo;
+                    info.id = p.id;
+                    info.active = p.active != 0;
+                    info.index = p.index;
                     g_pClient!.Send_FLPACKET_SERVER_ACTIVATEOBJECT(1, info);
                 }
                 break;
@@ -376,51 +368,33 @@ public partial class IServerImpl
                 {
                     CDAPItemTractored p = (CDAPItemTractored)packet;
                     FLPACKET_ITEMTRACTORED info = new();
-                    info.loot = p.unknown20;
-                    info.ship = p.unknown24;
-                    info.tractor = p.unknown28;
-                    info.count = p.unknown2A;
+                    info.loot = p.loot;
+                    info.ship = p.ship;
+                    info.tractor = p.tractor;
+                    info.count = p.count;
                     g_pClient!.Send_FLPACKET_SERVER_ITEMTRACTORED(1, info);
                 }
                 break;
 
-            case FLPACKET_SERVER_REPAIROBJECT:
-                {
-                    CDAPRepairObject p = (CDAPRepairObject)packet;
-                    FLPACKET_REPAIROBJECT info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = (ushort)p.unknown24;
-                    info.unknown08 = p.unknown28;
-                    g_pClient!.Send_FLPACKET_SERVER_REPAIROBJECT(1, info);
-                }
-                break;
-
             case FLPACKET_SERVER_SETHULLSTATUS:
-                g_pClient!.Send_FLPACKET_SERVER_SETHULLSTATUS(1, ((CDAPFloatPacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_SETHULLSTATUS(1, ((CDAPFloatPacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_SETCOLLISIONGROUPS:
                 g_pClient!.Send_FLPACKET_SERVER_SETCOLLISIONGROUPS(1, ((CDAPCollisionGroupList)packet).groups);
                 break;
 
-            case FLPACKET_SERVER_SETGUIDEDTARGET:
-                {
-                    CDAPSetGuidedTarget p = (CDAPSetGuidedTarget)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SETGUIDEDTARGET(1, p.unknown20, p.unknown24, p.unknown28);
-                }
-                break;
-
             case FLPACKET_SERVER_BURNFUSE:
                 {
                     CDAPBurnFuse p = (CDAPBurnFuse)packet;
                     FLPACKET_BURNFUSE info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
-                    info.unknown08 = p.unknown28;
-                    info.unknown0C = p.unknown2C;
-                    info.unknown10 = p.unknown30;
-                    info.unknown14 = p.unknown34;
-                    info.unknown18 = p.unknown38;
+                    info.inflictor = p.inflictor;
+                    info.@object = p.@object;
+                    info.fuseId = p.fuse;
+                    info.subObj = p.subObj;
+                    info.time = p.fuseTime;
+                    info.lifetime = p.lifetime;
+                    info.ignite = p.lit;
                     g_pClient!.Send_FLPACKET_SERVER_BURNFUSE(1, info);
                 }
                 break;
@@ -428,8 +402,8 @@ public partial class IServerImpl
             case FLPACKET_SERVER_FORMATION_UPDATE:
                 {
                     CDAPFormationUpdate p = (CDAPFormationUpdate)packet;
-                    Vector offset = new Vector(p.unknown24.x, p.unknown24.y, p.unknown24.z);
-                    g_pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(1, p.unknown20, ref offset);
+                    Vector offset = new Vector(p.offset.x, p.offset.y, p.offset.z);
+                    g_pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(1, p.ship, ref offset);
                 }
                 break;
 
@@ -444,9 +418,9 @@ public partial class IServerImpl
                 {
                     CDAPUseItem p = (CDAPUseItem)packet;
                     FLPACKET_USEITEM info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
-                    info.unknown06 = p.unknown26;
+                    info.ship = p.ship;
+                    info.id = p.id;
+                    info.count = p.count;
                     g_pClient!.Send_FLPACKET_SERVER_USE_ITEM(1, info);
                 }
                 break;
@@ -454,7 +428,7 @@ public partial class IServerImpl
             case FLPACKET_SERVER_MARKOBJ:
                 {
                     CDAPMarkObj p = (CDAPMarkObj)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_MARKOBJ(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_MARKOBJ(1, p.@object, p.mark);
                 }
                 break;
 
@@ -466,14 +440,14 @@ public partial class IServerImpl
                 {
                     CDAPObjectCargoUpdate p = (CDAPObjectCargoUpdate)packet;
                     EquipDesc item = new();
-                    item.set_id(p.unknown28);
-                    item.set_arch_id(p.unknown24);
-                    item.set_count(p.unknown2A);
-                    item.set_status(p.unknown2C);
+                    item.set_id(p.id);
+                    item.set_arch_id(p.archID);
+                    item.set_count(p.count);
+                    item.set_status(p.status);
                     item.make_internal();
                     item.set_equipped(false);
-                    item.set_temporary(p.unknown30 != 0);
-                    g_pClient!.Send_FLPACKET_SERVER_OBJECTCARGOUPDATE(1, p.unknown20, item);
+                    item.set_temporary(p.temporary != 0);
+                    g_pClient!.Send_FLPACKET_SERVER_OBJECTCARGOUPDATE(1, p.@object, item);
                 }
                 break;
 
@@ -482,14 +456,14 @@ public partial class IServerImpl
                     CDAPRemoteObjectCargoUpdate p = (CDAPRemoteObjectCargoUpdate)packet;
                     EquipDescVector cargo = new();
                     GetEquipDescs(p.equipment, cargo);
-                    g_pClient!.Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(1, p.unknown28, cargo, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(1, p.ship, cargo);
                 }
                 break;
 
             case FLPACKET_SERVER_SCANNOTIFY:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SCANNOTIFY(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_SCANNOTIFY(1, p.first, p.second);
                 }
                 break;
 
@@ -497,11 +471,11 @@ public partial class IServerImpl
                 {
                     CDAPLaunch p = (CDAPLaunch)packet;
                     FLPACKET_LAUNCH info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
-                    info.unknown08 = p.unknown28;
-                    info.unknown0C = new Quaternion(p.unknown38.w, p.unknown38.x, p.unknown38.y, p.unknown38.z);
-                    info.unknown1C = new Vector(p.unknown2C.x, p.unknown2C.y, p.unknown2C.z);
+                    info.ship = p.ship;
+                    info.dockObject = p.from;
+                    info.dockIndex = p.dock;
+                    info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
+                    info.position = new Vector(p.position.x, p.position.y, p.position.z);
                     g_pClient!.Send_FLPACKET_SERVER_LAUNCH(1, info);
                 }
                 break;
@@ -510,9 +484,9 @@ public partial class IServerImpl
                 {
                     CDAPValueTripletPacket p = (CDAPValueTripletPacket)packet;
                     FLPACKET_LAND info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
-                    info.unknown08 = p.unknown28;
+                    info.ship = p.first;
+                    info.dockObject = p.second;
+                    info.@base = p.third;
                     g_pClient!.Send_FLPACKET_SERVER_LAND(1, info);
                 }
                 break;
@@ -520,9 +494,9 @@ public partial class IServerImpl
             case FLPACKET_SERVER_SYSTEM_SWITCH_OUT:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    FLPACKET_SYSTEM_SWITCH_OUT info = HandlePacket_info6;
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
+                    FLPACKET_SYSTEM_SWITCH_OUT info = switchOutInfo;
+                    info.ship = p.first;
+                    info.gate = p.second;
                     g_pClient!.Send_FLPACKET_SERVER_SYSTEM_SWITCH_OUT(1, info);
                 }
                 break;
@@ -530,11 +504,11 @@ public partial class IServerImpl
             case FLPACKET_SERVER_SYSTEM_SWITCH_IN:
                 {
                     CDAPSystemSwitchIn p = (CDAPSystemSwitchIn)packet;
-                    FLPACKET_SYSTEM_SWITCH_IN info = HandlePacket_info7;
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
-                    info.unknown08 = new Vector(p.unknown28.x, p.unknown28.y, p.unknown28.z);
-                    info.unknown14 = new Quaternion(p.unknown34.w, p.unknown34.x, p.unknown34.y, p.unknown34.z);
+                    FLPACKET_SYSTEM_SWITCH_IN info = switchInInfo;
+                    info.ship = p.ship;
+                    info.gateType = p.gateType;
+                    info.position = new Vector(p.position.x, p.position.y, p.position.z);
+                    info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
                     g_pClient!.Send_FLPACKET_SERVER_SYSTEM_SWITCH_IN(1, info);
                 }
                 break;
@@ -542,12 +516,12 @@ public partial class IServerImpl
             case FLPACKET_SERVER_REQUESTCREATESHIPRESP:
                 {
                     CDAPRequestCreateShipResp p = (CDAPRequestCreateShipResp)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(1, p.response, p.ship);
                 }
                 break;
 
             case FLPACKET_SERVER_SETSHIPARCH:
-                g_pClient!.Send_FLPACKET_SERVER_SETSHIPARCH(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_SETSHIPARCH(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_SETEQUIPMENT:
@@ -558,24 +532,16 @@ public partial class IServerImpl
                 }
                 break;
 
-            case FLPACKET_SERVER_SETCARGO:
-                {
-                    EquipDescVector cargo = new();
-                    GetEquipDescs(((CDAPEquipListPacket)packet).equipment, cargo);
-                    g_pClient!.Send_FLPACKET_SERVER_SETCARGO(1, cargo);
-                }
-                break;
-
             case FLPACKET_SERVER_SETADDITEM:
                 {
                     CDAPSetAddItem p = (CDAPSetAddItem)packet;
                     EquipDesc item = new();
-                    item.set_arch_id(p.unknown20);
-                    item.set_id((ushort)p.unknown30);
-                    item.set_count((int)p.unknown24);
-                    item.set_status(p.unknown34);
-                    item.set_equipped(p.unknown38);
-                    item.set_temporary(p.unknown39);
+                    item.set_arch_id(p.archID);
+                    item.set_id((ushort)p.id);
+                    item.set_count((int)p.count);
+                    item.set_status(p.status);
+                    item.set_equipped(p.equipped);
+                    item.set_temporary(p.temporary);
                     if (p.hardpointLength > 0)
                     {
                         item.set_hardpoint(CRuntime.FromAnsi(p.hardpoint));
@@ -584,37 +550,23 @@ public partial class IServerImpl
                     {
                         item.make_internal();
                     }
-                    g_pClient!.Send_FLPACKET_SERVER_SETADDITEM(1, p.unknown2C, item);
+                    g_pClient!.Send_FLPACKET_SERVER_SETADDITEM(1, p.combined, item);
                 }
                 break;
 
             case FLPACKET_SERVER_SETREMOVEITEM:
                 {
                     CDAPValueTripletPacket p = (CDAPValueTripletPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SETREMOVEITEM(1, p.unknown28, (ushort)p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_SETREMOVEITEM(1, p.third, (ushort)p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_SETCASH:
-                g_pClient!.Send_FLPACKET_SERVER_SETCASH(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_SETCASH(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_SETREPUTATION:
                 HandleSetReputation((CDAPSetReputation)packet);
-                break;
-
-            case FLPACKET_SERVER_ADJUSTATTITUDE:
-                {
-                    CDAPAdjustAttitude p = (CDAPAdjustAttitude)packet;
-                    FLPACKET_ADJUSTATTITUDE info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
-                    g_pClient!.Send_FLPACKET_SERVER_ADJUSTATTITUDE(1, info);
-                }
-                break;
-
-            case FLPACKET_SERVER_SETGROUPFEELINGS:
-                HandleSetGroupFeelings((CDAPSetGroupFeelings)packet);
                 break;
 
             case FLPACKET_SERVER_REQUESTSPACESCRIPT:
@@ -625,21 +577,10 @@ public partial class IServerImpl
                 {
                     CDAPSetMissionObjectiveState p = (CDAPSetMissionObjectiveState)packet;
                     FLPACKET_SETMISSIONOBJECTIVESTATE info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = (byte)p.unknown24;
-                    info.unknown08 = p.unknown28;
+                    info.missionId = p.mission;
+                    info.objective = (byte)p.index;
+                    info.state = p.state;
                     g_pClient!.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVESTATE(1, info);
-                }
-                break;
-
-            case FLPACKET_SERVER_REPLACEMISSIONOBJECTIVE:
-                {
-                    CDAPReplaceMissionObjective p = (CDAPReplaceMissionObjective)packet;
-                    FLPACKET_REPLACEMISSIONOBJECTIVE info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown20 = (byte)p.unknown24;
-                    info.text.CopyFrom(p.text);
-                    g_pClient!.Send_FLPACKET_SERVER_REPLACEMISSIONOBJECTIVE(1, info);
                 }
                 break;
 
@@ -652,46 +593,19 @@ public partial class IServerImpl
                     CDAPSetMissionMessage p = (CDAPSetMissionMessage)packet;
                     FLPACKET_SETMISSIONMESSAGE info = new();
                     info.text.CopyFrom(p.text);
-                    info.unknown18 = p.unknown28;
+                    info.type = p.kind;
                     g_pClient!.Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(1, info);
                 }
                 break;
 
-            case FLPACKET_SERVER_SET_STORY_CUE:
-                g_pClient!.Send_FLPACKET_SERVER_SET_STORY_CUE(1, ((CDAPValuePacket)packet).unknown20);
-                break;
-
-            case FLPACKET_SERVER_SETNUMKILLS:
-                g_pClient!.Send_FLPACKET_SERVER_SETNUMKILLS(1, ((CDAPValuePacket)packet).unknown20);
-                break;
-
-            case FLPACKET_SERVER_SETMISSIONSUCCESSES:
-                g_pClient!.Send_FLPACKET_SERVER_SETMISSIONSUCCESSES(1, ((CDAPValuePacket)packet).unknown20);
-                break;
-
-            case FLPACKET_SERVER_SETMISSIONFAILURES:
-                g_pClient!.Send_FLPACKET_SERVER_SETMISSIONFAILURES(1, ((CDAPValuePacket)packet).unknown20);
-                break;
-
             case FLPACKET_SERVER_MISSIONSAVEA:
-                g_pClient!.Send_FLPACKET_SERVER_MISSIONSAVEA(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_MISSIONSAVEA(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_REQUEST_RETURNED:
                 {
                     CDAPRequestReturned p = (CDAPRequestReturned)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_REQUEST_RETURNED(1, p.unknown20, p.unknown24, p.unknown25, p.unknown26);
-                }
-                break;
-
-            case FLPACKET_SERVER_CFGINTERFACENOTIFICATION:
-                {
-                    CDAPCfgInterfaceNotification p = (CDAPCfgInterfaceNotification)packet;
-                    FLPACKET_CFGINTERFACENOTIFICATION info = new();
-                    info.unknown00 = p.unknown20;
-                    info.unknown04 = p.unknown24;
-                    info.unknown08 = (byte)(p.unknown28 != 0 ? 1 : 0);
-                    g_pClient!.Send_FLPACKET_SERVER_CFGINTERFACENOTIFICATION(1, info);
+                    g_pClient!.Send_FLPACKET_SERVER_REQUEST_RETURNED(1, p.ship, p.requestType, p.response, p.param);
                 }
                 break;
 
@@ -699,10 +613,8 @@ public partial class IServerImpl
                 {
                     CDAPSetCamera p = (CDAPSetCamera)packet;
                     FLPACKET_SETCAMERA info = new();
-                    info.unknown00 = new Vector(p.unknown20.x, p.unknown20.y, p.unknown20.z);
-                    info.unknown0C = new Quaternion(p.unknown2C.w, p.unknown2C.x, p.unknown2C.y, p.unknown2C.z);
-                    info.unknown1C = p.unknown3C;
-                    info.unknown20 = p.unknown40;
+                    info.position = new Vector(p.position.x, p.position.y, p.position.z);
+                    info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
                     g_pClient!.Send_FLPACKET_SERVER_SET_CAMERA(1, info);
                 }
                 break;
@@ -718,19 +630,19 @@ public partial class IServerImpl
             case FLPACKET_SERVER_SENDCOMM:
                 {
                     CDAPSendComm p = (CDAPSendComm)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SENDCOMM(1, p.unknown20, p.unknown24, p.unknown28, p.costume, p.unknown60, p.lines,
-                        p.lineCount, p.unknown6C, p.unknown70, false);
+                    g_pClient!.Send_FLPACKET_SERVER_SENDCOMM(1, p.sender, p.receiver, p.voice, p.costume, p.name, p.lines,
+                        p.lineCount, p.kind, p.radioSilence, false);
                 }
                 break;
 
             case FLPACKET_SERVER_SENDNNMESSAGE:
-                g_pClient!.Send_FLPACKET_SERVER_SENDNNMESSAGE(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_SENDNNMESSAGE(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_SET_MUSIC:
                 {
                     CDAPSetMusic p = (CDAPSetMusic)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SET_MUSIC(1, p.unknown20, p.unknown24, p.unknown28, p.unknown2C, p.unknown30, p.unknown34);
+                    g_pClient!.Send_FLPACKET_SERVER_SET_MUSIC(1, p.spaceMusic, p.dangerMusic, p.battleMusic, p.overrideMusic, p.playOnce, p.crossFadeDuration);
                 }
                 break;
 
@@ -739,27 +651,23 @@ public partial class IServerImpl
                 break;
 
             case FLPACKET_SERVER_PLAY_SOUND_EFFECT:
-                g_pClient!.Send_FLPACKET_SERVER_PLAY_SOUND_EFFECT(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_PLAY_SOUND_EFFECT(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_PLAYERLIST:
                 {
                     CDAPPlayerList p = (CDAPPlayerList)packet;
-                    switch (p.unknown20)
+                    switch (p.action)
                     {
-                        case 0:
-                            g_pClient!.Send_FLPACKET_SERVER_PLAYERLIST_2(1);
-                            break;
-
                         case 1:
                             {
                                 string? name = p.name == null ? null : Text.FromWide(p.name);
-                                g_pClient!.Send_FLPACKET_SERVER_PLAYERLIST(1, name, p.unknown28, (sbyte)(p.unknown2C != 0 ? 1 : 0));
+                                g_pClient!.Send_FLPACKET_SERVER_PLAYERLIST(1, name, p.player, (sbyte)(p.quiet != 0 ? 1 : 0));
                             }
                             break;
 
                         case 2:
-                            g_pClient!.PlayerIsLeavingServer(1, p.unknown28);
+                            g_pClient!.PlayerIsLeavingServer(1, p.player);
                             break;
                     }
                 }
@@ -786,61 +694,62 @@ public partial class IServerImpl
                 break;
 
             case FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY:
-                g_pClient!.Send_FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY(1, ((CDAPGFMissionVendorWhyEmpty)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY(1, ((CDAPGFMissionVendorWhyEmpty)packet).reason);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETEMISSIONCOMPUTERLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETEMISSIONCOMPUTERLIST(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETEMISSIONCOMPUTERLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETENEWSBROADCASTLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETENEWSBROADCASTLIST(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETENEWSBROADCASTLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETESCRIPTBEHAVIORLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETESCRIPTBEHAVIORLIST(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETESCRIPTBEHAVIORLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETEAMBIENTSCRIPTLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETEAMBIENTSCRIPTLIST(1, ((CDAPValuePacket)packet).unknown20);
+                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETEAMBIENTSCRIPTLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFDESTROYMISSIONCOMPUTER:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYMISSIONCOMPUTER(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYMISSIONCOMPUTER(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_GFDESTROYNEWSBROADCAST:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYNEWSBROADCAST(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYNEWSBROADCAST(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_GFDESTROYSCRIPTBEHAVIOR:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYSCRIPTBEHAVIOR(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYSCRIPTBEHAVIOR(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_GFDESTROYAMBIENTSCRIPT:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYAMBIENTSCRIPT(1, p.unknown20, p.unknown24);
+                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYAMBIENTSCRIPT(1, p.first, p.second);
                 }
                 break;
         }
-
-        packet.Release();
     }
+}
 
-    public bool HandleCharacterInfo(CDAPCharacterInfo? packet, IClient? client, uint client_id)
+internal static partial class FLClientPacketHandler_cpp
+{
+    internal static void HandleCharacterInfo(CDAPCharacterInfo packet)
     {
         FLPACKET_CHARACTERINFO info = new();
-        foreach (CDAPCharacterInfo.Character? source in packet!.characters)
+        foreach (CDAPCharacterInfo.Character? source in packet.characters)
         {
             if (source == null)
             {
@@ -849,25 +758,22 @@ public partial class IServerImpl
 
             CCharacterSet.CharacterInfo character = new CCharacterSet.CharacterInfo();
             character.id = source.id;
-            character.unknown200 = source.unknown200 != 0;
-            character.unknown201 = source.unknown201 != 0;
+            character.isRestart = source.isNewGame != 0;
+            character.isAutoSave = source.isAutoSave != 0;
             character.inUse = source.inUse != 0;
             character.name = source.name;
             character.description = source.description;
-            character.unknown224 = source.unknown224;
-            character.unknown228 = source.unknown228;
-            character.unknown22C = source.unknown22C;
-            character.unknown230 = source.unknown230;
-            character.unknown234 = source.unknown234;
-            character.unknown238 = source.unknown254;
-            character.unknown23C = source.unknown25C;
-            character.unknown240 = source.unknown258;
-            character.unknown244 = source.unknown250;
-            character.unknown260 = source.unknown238;
-            character.unknown264 = source.unknown23C;
-            character.unknown268 = source.unknown240;
-            character.unknown26C = source.unknown244;
-            character.unknown270 = source.unknown248;
+            character.descriptionIds = source.descriptionStrID;
+            character.fileTimeLow = source.timeLow;
+            character.fileTimeHigh = source.timeHigh;
+            character.shipArch = source.ship;
+            character.money = source.money;
+            character.hullStatus = source.hullStatus;
+            character.system = source.system;
+            character.@base = source.@base;
+            character.room = source.room;
+            character.voice = source.voice;
+            character.rank = source.rank;
             if (source.costume != null)
             {
                 GetCostume(ref character.costume, source.costume);
@@ -885,7 +791,7 @@ public partial class IServerImpl
                 desc.set_id(item.id);
                 desc.set_equipped(item.equipped);
                 desc.set_status(item.status);
-                desc.set_temporary(item.unknown0F);
+                desc.set_temporary(item.temporary);
                 desc.set_hardpoint(CRuntime.FromAnsi(item.hardpoint));
                 character.equipment.equip.push_back(desc);
             }
@@ -893,29 +799,18 @@ public partial class IServerImpl
 
             info.characters.append(character);
         }
-        info.unknown14 = packet.unknown20;
+        info.failedSaves = packet.failedSaves;
 
-        client!.Send_FLPACKET_SERVER_CHARACTERINFO(client_id, info);
-        info.Delete();
-        return true;
+        g_pClient!.Send_FLPACKET_SERVER_CHARACTERINFO(1, info);
     }
 
-    public bool HandleDamageObject(CDAPDamageSpaceObj? packet, IClient? client, uint client_id)
+    internal static void HandleDamageObject(CDAPDamageSpaceObj packet)
     {
-        if (packet == null)
-        {
-            return false;
-        }
-
         DamageList damage = new();
         packet.GetDamage(damage);
-        client!.Send_FLPACKET_SERVER_DAMAGEOBJECT(client_id, packet.unknown20, damage);
-        return true;
+        g_pClient!.Send_FLPACKET_SERVER_DAMAGEOBJECT(1, packet.@object, damage);
     }
-}
 
-internal static partial class FLClientPacketHandler_cpp
-{
     internal const uint COSTUME_ACCESSORIES = 8;
 
     internal static void GetCostume(ref Costume costume, PacketCostume from)
@@ -950,12 +845,12 @@ internal static partial class FLClientPacketHandler_cpp
     {
         info.id = packet!.id;
         info.archID = packet.archID;
-        info.@base = packet.unknown28;
+        info.@base = packet.@base;
         info.vibe = packet.rep;
         GetCostume(ref info.costume, packet.costume);
         info.voiceID = packet.voiceID;
         info.hitPts = packet.hitPoints;
-        info.unknown6C = packet.unknown6C;
+        info.loadout = packet.loadout;
         info.pos = new Vector(packet.pos.x, packet.pos.y, packet.pos.z);
         info.orientation = new Quaternion(packet.dir.w, packet.dir.x, packet.dir.y, packet.dir.z);
         foreach (PacketEquipItem? item in packet.equipment.GetItems())
@@ -965,7 +860,6 @@ internal static partial class FLClientPacketHandler_cpp
             info.equipment.equip.push_back(desc);
         }
         info.collisionGroups.CopyFrom(packet.groups);
-        info.damage.CopyFrom(packet.damage);
     }
 
     internal static void SetReputation(int vibe, FmtStr firstName, FmtStr secondName, string? name, uint affiliation, float attitude)
@@ -989,51 +883,51 @@ internal static partial class FLClientPacketHandler_cpp
 
     internal static void HandlePlayerTrade(CDAPPlayerTrade? p)
     {
-        switch (p!.unknown20)
+        switch (p!.kind)
         {
             case PLAYERTRADE_INITIATE:
-                g_pClient!.PlayerInitiateTrade(1, p.unknown28);
+                g_pClient!.PlayerInitiateTrade(1, p.target);
                 break;
 
             case PLAYERTRADE_TERMINATE:
-                g_pClient!.PlayerTradeTarget(1, p.unknown24);
+                g_pClient!.PlayerTradeTarget(1, p.reason);
                 break;
 
             case PLAYERTRADE_ACCEPT:
-                g_pClient!.PlayerAcceptTrade(1, p.unknown28, p.unknown30);
+                g_pClient!.PlayerAcceptTrade(1, p.target, p.accept);
                 break;
 
             case PLAYERTRADE_SET_MONEY:
-                g_pClient!.PlayerSetTradeMoney(1, p.unknown28, p.unknown2C);
+                g_pClient!.PlayerSetTradeMoney(1, p.target, p.money);
                 break;
 
             case PLAYERTRADE_ADD_EQUIP:
                 {
                     EquipDesc item = new();
-                    item.set_arch_id(p.unknown34);
-                    item.set_count((int)p.unknown38);
-                    item.set_status(p.unknown3C);
-                    item.set_id(p.unknown40);
-                    g_pClient!.PlayerAddTradeEquip(1, p.unknown28, item);
+                    item.set_arch_id(p.archID);
+                    item.set_count((int)p.count);
+                    item.set_status(p.status);
+                    item.set_id(p.id);
+                    g_pClient!.PlayerAddTradeEquip(1, p.target, item);
                 }
                 break;
 
             case PLAYERTRADE_DEL_EQUIP:
                 {
                     EquipDesc item = new();
-                    item.set_arch_id(p.unknown34);
-                    item.set_count((int)p.unknown38);
-                    item.set_id(p.unknown40);
-                    g_pClient!.PlayerRemoveTradeEquip(1, p.unknown28, item);
+                    item.set_arch_id(p.archID);
+                    item.set_count((int)p.count);
+                    item.set_id(p.id);
+                    g_pClient!.PlayerRemoveTradeEquip(1, p.target, item);
                 }
                 break;
 
             case PLAYERTRADE_REQUEST:
-                g_pClient!.PlayerRequestTrade(1, p.unknown28);
+                g_pClient!.PlayerRequestTrade(1, p.target);
                 break;
 
             case PLAYERTRADE_STOP_REQUEST:
-                g_pClient!.PlayerStopTradeRequest(1, p.unknown28);
+                g_pClient!.PlayerStopTradeRequest(1, p.target);
                 break;
         }
     }
@@ -1049,24 +943,24 @@ internal static partial class FLClientPacketHandler_cpp
         int @out = 0;
         foreach (ref CDAPCreateLoot.Item item in p.items)
         {
-            items[@out].id = item.unknown00;
-            items[@out].contentsArchID = item.unknown04;
-            items[@out].contentsHitPts = item.unknown08;
-            items[@out].units = item.unknown0C;
-            items[@out].archID = item.unknown10;
-            items[@out].hitPts = item.unknown14;
-            items[@out].name = item.unknown18;
-            items[@out].position = new Vector(item.unknown1C.x, item.unknown1C.y, item.unknown1C.z);
-            items[@out].velocity = new Vector(item.unknown28.x, item.unknown28.y, item.unknown28.z);
-            items[@out].orientation = new Quaternion(item.unknown34.w, item.unknown34.x, item.unknown34.y, item.unknown34.z);
-            items[@out].flagged = item.unknown44;
-            items[@out].temporary = item.unknown45;
+            items[@out].id = item.id;
+            items[@out].contentsArchID = item.contentsArchID;
+            items[@out].contentsHitPts = item.contentsHitPts;
+            items[@out].units = item.units;
+            items[@out].archID = item.archID;
+            items[@out].hitPts = item.hitPts;
+            items[@out].name = item.name;
+            items[@out].position = new Vector(item.position.x, item.position.y, item.position.z);
+            items[@out].velocity = new Vector(item.velocity.x, item.velocity.y, item.velocity.z);
+            items[@out].orientation = new Quaternion(item.orientation.w, item.orientation.x, item.orientation.y, item.orientation.z);
+            items[@out].flagged = item.flagged;
+            items[@out].temporary = item.temporary;
             ++@out;
         }
 
         FLPACKET_CREATELOOT info = new();
-        info.ownerID = p.unknown20;
-        info.unknown04 = p.unknown24;
+        info.ownerID = p.ownerID;
+        info.kind = p.reason;
         info.count = (byte)items.Length;
         info.items = items;
         g_pClient!.Send_FLPACKET_SERVER_CREATELOOT(1, info);
@@ -1076,7 +970,7 @@ internal static partial class FLClientPacketHandler_cpp
     {
         FLPACKET_SETREPUTATION info = new();
         info.vibe = (int)p!.target;
-        info.attitude = p.unknown30;
+        info.attitude = p.attitude;
         info.affiliation = p.affiliation;
         info.rank = 0;
         info.firstName.CopyFrom(p.firstName);
@@ -1097,35 +991,19 @@ internal static partial class FLClientPacketHandler_cpp
         g_pClient!.Send_FLPACKET_SERVER_SETREPUTATION(1, info);
     }
 
-    internal static void HandleSetGroupFeelings(CDAPSetGroupFeelings? p)
-    {
-        FLPACKET_SETGROUPFEELINGS info = new();
-        if (p!.name != null)
-        {
-            string name = CRuntime.FromAnsi(p.name);
-            uint count = 16 - 1 < p.nameLength ? 16 - 1 : p.nameLength;
-            info.name = name.Length > count ? name.Substring(0, (int)count) : name;
-        }
-
-        StdVector<FLPACKET_REPRELATION> relations = GetRelations(p.relations);
-        info.relationCount = (byte)relations.size();
-        info.relations = relations.empty() ? null : relations.data().ToArray();
-        g_pClient!.Send_FLPACKET_SERVER_SETGROUPFEELINGS(1, info);
-    }
-
     internal static void HandleSetMissionObjectives(CDAPSetMissionObjectives? p)
     {
         FLPACKET_SETMISSIONOBJECTIVES info = new();
-        info.unknown00 = p!.unknown20;
-        info.unknown0C.CopyFrom(p.unknown28);
-        info.unknown24.CopyFrom(p.unknown30);
-        info.unknown3C = (byte)p.unknown24;
+        info.missionId = p!.mission;
+        info.title.CopyFrom(p.title);
+        info.text.CopyFrom(p.text);
+        info.missionType = (byte)p.missionType;
 
         FLPACKET_MISSIONOBJECTIVE[] objectives = Arrays.New<FLPACKET_MISSIONOBJECTIVE>(p.objectives.size());
         int @out = 0;
         foreach (CDAPSetMissionObjectives.Objective? objective in p.objectives)
         {
-            objectives[@out].unknown18 = objective!.unknown00;
+            objectives[@out].state = objective!.state;
             objectives[@out].text.CopyFrom(objective.text);
             ++@out;
         }
@@ -1137,9 +1015,9 @@ internal static partial class FLClientPacketHandler_cpp
     internal static void HandleRequestSpaceScript(CDAPRequestSpaceScript? p)
     {
         FLPACKET_REQUESTSPACESCRIPT info = new();
-        info.unknown000 = p!.unknown20;
-        info.unknown108 = p.unknown28;
-        info.unknown114 = p.unknown34 ? 1 : 2;
+        info.@object = p!.@object;
+        info.position = p.offset;
+        info.kind = p.withoutOffset ? 1 : 2;
         if (p.script != null)
         {
             info.script = CRuntime.FromAnsi(p.script);
@@ -1149,40 +1027,40 @@ internal static partial class FLClientPacketHandler_cpp
 
     internal static void HandleMiscObjUpdate(CDAPMiscObjUpdate? p)
     {
-        if ((p!.flags & MISCOBJ_UNKNOWN54) != 0)
+        if ((p!.flags & MISCOBJ_AFFILIATION) != 0)
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_2(1, p.unknown28, p.unknown54);
+            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(1, p.ship, p.affiliation);
         }
-        if ((p.flags & MISCOBJ_UNKNOWN34) != 0)
+        if ((p.flags & MISCOBJ_GROUP) != 0)
         {
-            if ((p.flags & MISCOBJ_UNKNOWN24) != 0)
+            if ((p.flags & MISCOBJ_PLAYER) != 0)
             {
-                g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_4(1, p.unknown24, p.unknown34);
+                g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(1, p.player, p.group);
             }
             else
             {
-                g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_6(1, p.unknown28, p.unknown34);
+                g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(1, p.ship, p.group);
             }
         }
-        if ((p.flags & MISCOBJ_UNKNOWN38) != 0)
+        if ((p.flags & MISCOBJ_MISSION) != 0)
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_7(1, p.unknown38, p.unknown3C);
+            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(1, p.mission, p.setBy);
         }
-        if ((p.flags & MISCOBJ_UNKNOWN40) != 0)
+        if ((p.flags & MISCOBJ_MOTD) != 0)
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE(1, p.unknown40);
+            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(1, p.motd);
         }
-        if ((p.flags & MISCOBJ_UNKNOWN2C) != 0)
+        if ((p.flags & MISCOBJ_RANK) != 0)
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_3(1, p.unknown24, p.unknown2C);
+            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(1, p.player, p.rank);
         }
-        if ((p.flags & MISCOBJ_UNKNOWN30) != 0)
+        if ((p.flags & MISCOBJ_SYSTEM) != 0)
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_5(1, p.unknown24, p.unknown30);
+            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(1, p.player, p.system);
         }
-        if ((p.flags & MISCOBJ_UNKNOWN58) != 0)
+        if ((p.flags & MISCOBJ_FORMATION) != 0)
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_8(1, p.unknown58);
+            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(1, p.formation);
         }
     }
 }

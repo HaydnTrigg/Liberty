@@ -25,11 +25,11 @@ public partial class NN_Pause
 
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         create_static("Pause_BlackPlane", "Interface\\NeuroNet\\MISC_bigblackplane.3db", new Vector(0.0f, 0.0f, -1.0f), null,
-            zero, false, false, false, true, true, false, true, 0, 0, false, zero);
+            zero, false, false, false, true, true, false, 0);
         create_static("PauseFrame", "Interface\\NeuroNet\\Options\\escapewindow2.cmp", new Vector(0.0f, 0.009000003f, -1.0f),
-            null, zero, false, false, false, true, true, false, true, 0, 0, false, zero);
+            null, zero, false, false, false, true, true, false, 0);
         title = create_text("PauseTitle", "PageHeader", new Vector(-1.4901161e-8f, 0.22000001f, -1.0f), null, 0.35f, 0.03f,
-            2.7f, 0, 1, 0, false);
+            0, 1, 0, false);
 
         int count;
         if (global::Liberty.Game.Common.Globals.SinglePlayer())
@@ -74,20 +74,19 @@ public partial class NN_Pause
             Vector position = start - new Vector(0.0f, i * spacing, 0.0f);
             name = Text.Fit(CFormat.Sprintf("PauseButtonBox%d", i), 255);
             buttons[i] = create_button(name, null, new Vector(0.0f, position.Y, -1.0f), new Vector(0.175f, 0.028f, 0.0f), false,
-                false, 0, 0, 0);
+                0, 0, 0);
             if (i == count - 1)
             {
                 buttons[i]!.flush = true;
             }
             name = Text.Fit(CFormat.Sprintf("PauseButtonText%d", i), 255);
             buttonTexts[i] = create_text(name, "ButtonText", new Vector(1.0244548e-8f, position.Y + 0.005f, -1.0f), null,
-                0.27f, 0.03f, 1.5f, 0, 1, 0, false);
+                0.27f, 0.03f, 0, 1, 0, false);
         }
         for (int i = count; i < 5; i++)
         {
             buttons[i] = null;
             buttonTexts[i] = null;
-            actions[i] = PAUSE_CLOSE;
         }
 
         title!.set_text_resource((uint)(global::Liberty.Game.Common.Globals.SinglePlayer() ? 0x71C : 0x724));
@@ -156,11 +155,11 @@ public partial class NN_Pause
         return false;
     }
 
-    public override bool handle_command(int message, MsgArg arg1, MsgArg arg2)
+    public override bool handle_command(int message, MsgArg wParam, MsgArg lParam)
     {
         if (message == CONFIRM_ANSWERED)
         {
-            handle_message(CONFIRM_ANSWERED, arg1, arg2);
+            handle_message(CONFIRM_ANSWERED, wParam, lParam);
         }
         return false;
     }
@@ -184,12 +183,12 @@ public partial class NN_Pause
         base.draw();
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
             case CONFIRM_ANSWERED:
-                if (arg1 == 1)
+                if (wParam == 1)
                 {
                     KeyMap_SendEvent(USER_EXIT_GAME, false);
                     Pause_Resume(mouseShown);
@@ -198,12 +197,12 @@ public partial class NN_Pause
                 }
                 break;
             case WIN_VENDOR_SHOW_AT:
-                set_offset((Vector)arg1.Ref!);
+                set_offset((Vector)wParam.Ref!);
                 move_to(transform.Translation);
                 return 0;
             case WIN_CLICKED:
             {
-                int button = find_button(arg1);
+                int button = find_button(wParam);
                 if (button != -1)
                 {
                     action(actions[button]);
@@ -220,7 +219,6 @@ public partial class NN_Pause
 
         switch (action)
         {
-            case PAUSE_CLOSE:
             case PAUSE_RESUME:
                 close();
                 break;
@@ -316,6 +314,5 @@ public static partial class Globals
 
 internal static partial class NN_Pause_cpp
 {
-    internal static WINFACTORY<NN_Pause> factory;
     internal const uint IDS_CONFIRM_LEAVE_SERVER = 0x76B;
 }

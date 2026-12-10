@@ -23,7 +23,7 @@ public sealed class EngineArchetype
 
     public List<ArchetypeJoint> Joints { get; } = [];
 
-    internal int AddReference(SceneEngine engine)
+    internal void AddReference(SceneEngine engine)
     {
         References++;
 
@@ -31,7 +31,6 @@ public sealed class EngineArchetype
         {
             engine.HoldArchetype(part.Archetype?.Id ?? SceneEngine.InvalidIndex);
         }
-        return References;
     }
 
     internal int ReleaseReference(SceneEngine engine)

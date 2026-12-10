@@ -7,11 +7,6 @@ public static partial class Sound
     public partial class Source : global::Liberty.Client.ISoundSource
     {
 
-        public virtual global::Liberty.Files.FileSystems.GenResult QueryInterface(string? name, ref object? instance)
-        {
-            return (global::Liberty.Files.FileSystems.GenResult)(-7);
-        }
-
         public virtual bool Is3D()
         {
             return false;

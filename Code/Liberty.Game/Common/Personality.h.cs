@@ -73,7 +73,6 @@ namespace Liberty.Game.Server
                     public float buzz_pass_by_time;
                     public bool buzz_drop_bomb_on_pass_by;
                     public float[] buzz_break_direction_weight = new float[4];
-                    public float buzz_break_direction_cone_angle;
                     public float buzz_break_turn_throttle;
                     public float buzz_pass_by_roll_throttle;
 
@@ -84,7 +83,6 @@ namespace Liberty.Game.Server
                         buzz_pass_by_time = other.buzz_pass_by_time;
                         buzz_drop_bomb_on_pass_by = other.buzz_drop_bomb_on_pass_by;
                         global::System.Array.Copy(other.buzz_break_direction_weight, buzz_break_direction_weight, 4);
-                        buzz_break_direction_cone_angle = other.buzz_break_direction_cone_angle;
                         buzz_break_turn_throttle = other.buzz_break_turn_throttle;
                         buzz_pass_by_roll_throttle = other.buzz_pass_by_roll_throttle;
                     }
@@ -119,8 +117,6 @@ namespace Liberty.Game.Server
                     public float fire_missiles_damage_trigger_time;
                     public float fire_guns_damage_trigger_percent;
                     public float fire_guns_damage_trigger_time;
-                    public uint unknown3C;
-                    public uint unknown40;
 
                     public void CopyFrom(DamageReactionStruct other)
                     {
@@ -139,8 +135,6 @@ namespace Liberty.Game.Server
                         fire_missiles_damage_trigger_time = other.fire_missiles_damage_trigger_time;
                         fire_guns_damage_trigger_percent = other.fire_guns_damage_trigger_percent;
                         fire_guns_damage_trigger_time = other.fire_guns_damage_trigger_time;
-                        unknown3C = other.unknown3C;
-                        unknown40 = other.unknown40;
                     }
                 }
 
@@ -339,7 +333,6 @@ namespace Liberty.Game.Server
 
                     public int range_threshold;
                     public Pub.AI.Personality.TOUGHNESS_TYPE scene_toughness_threshold;
-                    public Pub.AI.Personality.TOUGHNESS_TYPE target_toughness_preference;
                     public float combat_drift_distance;
                     public Pub.AI.Personality.JobStruct.AttackOrder[] attack_order = new Pub.AI.Personality.JobStruct.AttackOrder[13];
                     public int[] attack_subtarget_order = new int[8];
@@ -370,7 +363,6 @@ namespace Liberty.Game.Server
                     {
                         range_threshold = other.range_threshold;
                         scene_toughness_threshold = other.scene_toughness_threshold;
-                        target_toughness_preference = other.target_toughness_preference;
                         combat_drift_distance = other.combat_drift_distance;
                         global::System.Array.Copy(other.attack_order, attack_order, 13);
                         global::System.Array.Copy(other.attack_subtarget_order, attack_subtarget_order, 8);
@@ -394,13 +386,11 @@ namespace Liberty.Game.Server
 
                 public partial class MineUseStruct
                 {
-                    public float mine_launch_interval;
                     public float mine_launch_cone_angle;
                     public float mine_launch_range;
 
                     public void CopyFrom(MineUseStruct other)
                     {
-                        mine_launch_interval = other.mine_launch_interval;
                         mine_launch_cone_angle = other.mine_launch_cone_angle;
                         mine_launch_range = other.mine_launch_range;
                     }
@@ -425,7 +415,6 @@ namespace Liberty.Game.Server
                 public partial class MissileUseStruct
                 {
                     public float missile_launch_range;
-                    public bool missile_launch_allow_out_of_range;
                     public float missile_launch_interval_time;
                     public float missile_launch_interval_variance_percent;
                     public float missile_launch_cone_angle;
@@ -437,7 +426,6 @@ namespace Liberty.Game.Server
                     public void CopyFrom(MissileUseStruct other)
                     {
                         missile_launch_range = other.missile_launch_range;
-                        missile_launch_allow_out_of_range = other.missile_launch_allow_out_of_range;
                         missile_launch_interval_time = other.missile_launch_interval_time;
                         missile_launch_interval_variance_percent = other.missile_launch_interval_variance_percent;
                         missile_launch_cone_angle = other.missile_launch_cone_angle;

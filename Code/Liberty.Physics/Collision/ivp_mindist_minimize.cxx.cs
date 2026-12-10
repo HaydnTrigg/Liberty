@@ -82,8 +82,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 					;
 					if (qdist < min_qdist)
 					{
-						m_cache_A.tmp.synapse.update_synapse(pA, IVP_ST_POINT);
-						m_cache_B.tmp.synapse.update_synapse(pB, IVP_ST_POINT);
+						m_cache_A.synapse.update_synapse(pA, IVP_ST_POINT);
+						m_cache_B.synapse.update_synapse(pB, IVP_ST_POINT);
 						min_qdist = qdist;
 					}
 				}
@@ -114,8 +114,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 						qdist *= qdist;
 						if (qdist * (1 + P_DOUBLE_RES) < min_qdist)
 						{
-							cc_A[i].tmp.synapse.update_synapse(pA, IVP_ST_POINT);
-							cc_B[i].tmp.synapse.update_synapse(pB, IVP_ST_TRIANGLE);
+							cc_A[i].synapse.update_synapse(pA, IVP_ST_POINT);
+							cc_B[i].synapse.update_synapse(pB, IVP_ST_TRIANGLE);
 							min_qdist = qdist;
 						}
 					}
@@ -142,8 +142,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 						IVP_DOUBLE qdist = IVP_Compact_Ledge_Solver.quad_dist_edge_to_point_K_space(cc_A[i].get_compact_ledge(), pA, in pB_Aos);
 						if (qdist * (1 + P_DOUBLE_RES) < min_qdist)
 						{
-							cc_A[i].tmp.synapse.update_synapse(pA, IVP_ST_EDGE);
-							cc_B[i].tmp.synapse.update_synapse(pB, IVP_ST_POINT);
+							cc_A[i].synapse.update_synapse(pA, IVP_ST_EDGE);
+							cc_B[i].synapse.update_synapse(pB, IVP_ST_POINT);
 							min_qdist = qdist;
 						}
 					}
@@ -166,8 +166,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 					IVP_DOUBLE qdist = kkin.calc_quad_distance_edge_edge();
 					if (qdist * (1 + P_DOUBLE_RES) < min_qdist)
 					{
-						m_cache_A.tmp.synapse.update_synapse(pA, IVP_ST_EDGE);
-						m_cache_B.tmp.synapse.update_synapse(pB, IVP_ST_EDGE);
+						m_cache_A.synapse.update_synapse(pA, IVP_ST_EDGE);
+						m_cache_B.synapse.update_synapse(pB, IVP_ST_EDGE);
 						min_qdist = qdist;
 					}
 				}
@@ -175,8 +175,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 		}
 
 		IVP_Synapse_Real syn0, syn1, syn_h;
-		syn0 = m_cache_A.tmp.synapse;
-		syn1 = m_cache_B.tmp.synapse;
+		syn0 = m_cache_A.synapse;
+		syn1 = m_cache_B.synapse;
 		IVP_Cache_Ledge_Point m_cache_0, m_cache_1;
 
 		m_cache_0 = m_cache_A;
@@ -189,7 +189,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 			m_cache_1 = m_cache_A;
 		}
 
-		sort_synapses(m_cache_0.tmp.synapse, m_cache_1.tmp.synapse);
+		sort_synapses(m_cache_0.synapse);
 
 		IVP_Compact_Edge* e0 = syn0.edge;
 		IVP_Compact_Edge* e1 = syn1.edge;
@@ -259,8 +259,8 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 		IVP_Cache_Ledge_Point m_cache_0 = new IVP_Cache_Ledge_Point(poly_0, e0->get_compact_ledge());
 		IVP_Cache_Ledge_Point m_cache_1 = new IVP_Cache_Ledge_Point(poly_1, e1->get_compact_ledge());
 
-		m_cache_0.tmp.synapse = syn0;
-		m_cache_1.tmp.synapse = syn1;
+		m_cache_0.synapse = syn0;
+		m_cache_1.synapse = syn1;
 
 		IVP_MRC_TYPE ret_val = IVP_MRC_UNINITIALIZED;
 
@@ -309,16 +309,14 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 		IVP_Synapse_Real syn_B = mms.mindist.get_synapse(0);
 		IVP_Ball ball = syn_B.get_object().to_ball();
 		IVP_Cache_Ball m_cache_B = new IVP_Cache_Ball();
-		m_cache_B.@object = ball;
 		m_cache_B.cache_object = ball.get_cache_object();
-		m_cache_B.tmp.synapse = syn_B;
 
 		IVP_Synapse_Real syn_P = mms.mindist.get_synapse(1);
 		IVP_Polygon poly_P = syn_P.get_object().to_poly();
 		IVP_Compact_Edge* P = syn_P.edge;
 
 		IVP_Cache_Ledge_Point m_cache_P = new IVP_Cache_Ledge_Point(poly_P, P->get_compact_ledge());
-		m_cache_P.tmp.synapse = syn_P;
+		m_cache_P.synapse = syn_P;
 
 		IVP_MRC_TYPE ret_val;
 		switch (syn_P.get_status())
@@ -378,7 +376,7 @@ public unsafe partial class IVP_Mindist_Minimize_Solver
 		IVP_DOUBLE inv_len;
 		if (IVP_Inline_Math.fabsd(qlen) > P_DOUBLE_EPS)
 		{
-			inv_len = IVP_Fast_Math.isqrt(qlen, 3);
+			inv_len = IVP_Fast_Math.isqrt(qlen);
 		}
 		else
 		{

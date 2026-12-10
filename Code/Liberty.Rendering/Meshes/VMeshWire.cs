@@ -15,19 +15,18 @@ public sealed class VMeshWire(IEngineServices engine, RenderPipeline pipeline, V
 
     private readonly Dictionary<nint, VMeshWireframe> archetypes = [];
 
-    public bool CreateArchetype(nint archetype, UtfArchive archive, UtfEntry directory)
+    public void CreateArchetype(nint archetype, UtfEntry directory)
     {
         if (MeshFile.Directory(directory, DirectoryName) is not UtfEntry wireDirectory)
         {
-            return false;
+            return;
         }
         if (VWireData.Read(wireDirectory) is not VWireData data)
         {
             Log.Error("couldnt load vmeshwire persistant wire_data; bad version?");
-            return false;
+            return;
         }
         archetypes[archetype] = new VMeshWireframe(pipeline, library, data);
-        return true;
     }
 
     public void DestroyArchetype(nint archetype) => archetypes.Remove(archetype);
@@ -75,6 +74,6 @@ public sealed class VMeshWireframe : IWireframe
             pipeline.UnlockIndexBuffer(RenderPipeline.SpecialId);
         }
         pipeline.SelectIndexBuffer(RenderPipeline.SpecialId, baseVertex + Data.StartVertex);
-        pipeline.DrawSelected(D3D8Values.PrimitiveLineList, 0, Data.VertexRange, startIndex, indexCount);
+        pipeline.DrawSelected(D3D8Values.PrimitiveLineList, startIndex, indexCount);
     }
 }

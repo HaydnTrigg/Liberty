@@ -97,22 +97,22 @@ internal unsafe struct Attributes : IComInterface
         }
     }
 
-    public int SetUInt32(in Guid key, uint value)
+    public void SetUInt32(in Guid key, uint value)
     {
         fixed (Attributes* self = &this)
         fixed (Guid* keyPointer = &key)
         {
-            return ((delegate* unmanaged[Stdcall]<Attributes*, Guid*, uint, int>)Com.Method(self, SetUInt32Slot))(self, keyPointer, value);
+            ((delegate* unmanaged[Stdcall]<Attributes*, Guid*, uint, int>)Com.Method(self, SetUInt32Slot))(self, keyPointer, value);
         }
     }
 
-    public int SetGuid(in Guid key, in Guid value)
+    public void SetGuid(in Guid key, in Guid value)
     {
         fixed (Attributes* self = &this)
         fixed (Guid* keyPointer = &key)
         fixed (Guid* valuePointer = &value)
         {
-            return ((delegate* unmanaged[Stdcall]<Attributes*, Guid*, Guid*, int>)Com.Method(self, SetGuidSlot))(self, keyPointer, valuePointer);
+            ((delegate* unmanaged[Stdcall]<Attributes*, Guid*, Guid*, int>)Com.Method(self, SetGuidSlot))(self, keyPointer, valuePointer);
         }
     }
 }
@@ -203,11 +203,11 @@ internal unsafe struct MediaBuffer : IComInterface
         }
     }
 
-    public int Unlock()
+    public void Unlock()
     {
         fixed (MediaBuffer* self = &this)
         {
-            return ((delegate* unmanaged[Stdcall]<MediaBuffer*, int>)Com.Method(self, UnlockSlot))(self);
+            ((delegate* unmanaged[Stdcall]<MediaBuffer*, int>)Com.Method(self, UnlockSlot))(self);
         }
     }
 }

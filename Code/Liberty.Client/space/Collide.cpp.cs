@@ -40,10 +40,10 @@ public static partial class Globals
             info.position = @event.position;
             info.normal = -@event.normal;
             info.impulse = -@event.impulse;
-            a.collide(info, subA, b, subB);
+            a.collide(info, b, subB);
             info.normal = @event.normal;
             info.impulse = @event.impulse;
-            b.collide(info, subB, a, subA);
+            b.collide(info, a, subA);
         }
     }
 }

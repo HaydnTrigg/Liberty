@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CProjectile_cpp;
 
 public partial class CProjectile
 {
@@ -40,6 +39,3 @@ public partial class CProjectile
     }
 }
 
-internal static partial class CProjectile_cpp
-{
-}

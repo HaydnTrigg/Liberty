@@ -21,7 +21,6 @@ internal sealed class IKScriptLink : IVirtualChannel
     private readonly Func<Matrix3> orient;
     private readonly uint flags;
     private readonly float dampingFactor;
-    private readonly int numLockedJoints;
     private readonly bool childOffset;
 
     private int numBonesCalculated;
@@ -35,8 +34,6 @@ internal sealed class IKScriptLink : IVirtualChannel
         Joints = chain;
         Data = new Quaternion[chain.Length];
         Rmid = new Matrix3[chain.Length];
-        Locked = new bool[chain.Length];
-        numLockedJoints = desc.LockedChildren.Length;
         point = desc.Target;
         orient = desc.Orientation;
         flags = desc.Flags;
@@ -55,8 +52,6 @@ internal sealed class IKScriptLink : IVirtualChannel
     public Quaternion[] Data { get; }
 
     public Matrix3[] Rmid { get; }
-
-    public bool[] Locked { get; }
 
     public bool Done { get; set; }
 
@@ -80,7 +75,7 @@ internal sealed class IKScriptLink : IVirtualChannel
                 {
                     Span<float> state = stackalloc float[7];
                     destination.CopyTo(state);
-                    engine.GetJointState(Joints[i], JointStateType.Basic, state);
+                    engine.GetJointState(Joints[i], state);
                     state[..destination.Length].CopyTo(destination);
                     break;
                 }
@@ -319,20 +314,6 @@ internal sealed class IKScriptLink : IVirtualChannel
         int numDofs = lastJoint * 3;
         int numCoords = (computeOrientation ? 3 : 0) + (computePosition ? 3 : 0);
 
-        if (computeOrientation || (computePosition && childOffset))
-        {
-            numDofs -= numLockedJoints * 3;
-        }
-        else if (computePosition)
-        {
-            int lockedThatMatter = numLockedJoints;
-            if (numLockedJoints > 0 && Locked[NumJoints - 1])
-            {
-                lockedThatMatter--;
-            }
-            numDofs -= lockedThatMatter * 3;
-        }
-
         P[0] = PTemp[0] = engine.GetPosition(Root);
         R[0] = RTemp[0] = engine.GetOrientation(Root);
 
@@ -341,7 +322,7 @@ internal sealed class IKScriptLink : IVirtualChannel
         for (i = 0; i < NumJoints; i++)
         {
             Data[i].CopyTo(state);
-            engine.GetJointState(Joints[i], JointStateType.Basic, state);
+            engine.GetJointState(Joints[i], state);
             Data[i] = Quaternion.From(state);
 
             P[i + 1] = engine.GetPosition(Joints[i]);
@@ -415,32 +396,16 @@ internal sealed class IKScriptLink : IVirtualChannel
                 {
                     Vector r = i == NumJoints ? new Vector(0, 0, 0) : R[i] * engine.GetJointInfo(Joints[i])!.Value.ParentPoint;
 
-                    if (Locked[i - 1])
-                    {
-                        if (x >= 3)
-                        {
-                            int y = x - 3;
-                            jacobian.D[0, y + 1] += r.Z;
-                            jacobian.D[0, y + 2] += -r.Y;
-                            jacobian.D[1, y + 0] += -r.Z;
-                            jacobian.D[1, y + 2] += r.X;
-                            jacobian.D[2, y + 0] += r.Y;
-                            jacobian.D[2, y + 1] += -r.X;
-                        }
-                    }
-                    else
-                    {
-                        jacobian.D[0, x + 0] = jacobian.D[1, x + 1] = jacobian.D[2, x + 2] = 0;
-                        jacobian.D[0, x + 1] = r.Z;
-                        jacobian.D[0, x + 2] = -r.Y;
-                        jacobian.D[1, x + 0] = -r.Z;
-                        jacobian.D[1, x + 2] = r.X;
-                        jacobian.D[2, x + 0] = r.Y;
-                        jacobian.D[2, x + 1] = -r.X;
-                    }
+                    jacobian.D[0, x + 0] = jacobian.D[1, x + 1] = jacobian.D[2, x + 2] = 0;
+                    jacobian.D[0, x + 1] = r.Z;
+                    jacobian.D[0, x + 2] = -r.Y;
+                    jacobian.D[1, x + 0] = -r.Z;
+                    jacobian.D[1, x + 2] = r.X;
+                    jacobian.D[2, x + 0] = r.Y;
+                    jacobian.D[2, x + 1] = -r.X;
                 }
 
-                if (computeOrientation && !Locked[i - 1])
+                if (computeOrientation)
                 {
                     for (int row = 0; row < 3; row++)
                     {
@@ -451,10 +416,7 @@ internal sealed class IKScriptLink : IVirtualChannel
                     }
                 }
 
-                if (!Locked[i - 1])
-                {
-                    x += 3;
-                }
+                x += 3;
             }
 
             jacobian.GetTranspose(jacobianTransposed);
@@ -483,16 +445,13 @@ internal sealed class IKScriptLink : IVirtualChannel
                 int index = 0;
                 for (i = 0; i < lastJoint; i++)
                 {
-                    if (!Locked[i])
-                    {
-                        Matrix3 rSecondary = R[i] * Rmid[i];
-                        Vector omega = QRel(new Quaternion(R[i + 1]), new Quaternion(rSecondary));
+                    Matrix3 rSecondary = R[i] * Rmid[i];
+                    Vector omega = QRel(new Quaternion(R[i + 1]), new Quaternion(rSecondary));
 
-                        secondaryTask.D[index + 0] = omega.X;
-                        secondaryTask.D[index + 1] = omega.Y;
-                        secondaryTask.D[index + 2] = omega.Z;
-                        index += 3;
-                    }
+                    secondaryTask.D[index + 0] = omega.X;
+                    secondaryTask.D[index + 1] = omega.Y;
+                    secondaryTask.D[index + 2] = omega.Z;
+                    index += 3;
                 }
             }
 
@@ -544,11 +503,8 @@ internal sealed class IKScriptLink : IVirtualChannel
                 {
                     JointInfo joint = engine.GetJointInfo(Joints[i])!.Value;
 
-                    if (!Locked[i])
-                    {
-                        turn = new Vector(dTheta[th], dTheta[th + 1], dTheta[th + 2]);
-                        th += 3;
-                    }
+                    turn = new Vector(dTheta[th], dTheta[th + 1], dTheta[th + 2]);
+                    th += 3;
 
                     RTemp[i + 1] = new Matrix3(QExp(0.5f * turn)) * R[i + 1];
                     PTemp[i + 1] = PTemp[i] + RTemp[i] * joint.ParentPoint;
@@ -591,10 +547,7 @@ internal sealed class IKScriptLink : IVirtualChannel
 
         for (i = 0; i < lastJoint; i++)
         {
-            if (!Locked[i])
-            {
-                Data[i] = new Quaternion(RTemp[i].Transpose() * RTemp[i + 1]);
-            }
+            Data[i] = new Quaternion(RTemp[i].Transpose() * RTemp[i + 1]);
         }
     }
 }

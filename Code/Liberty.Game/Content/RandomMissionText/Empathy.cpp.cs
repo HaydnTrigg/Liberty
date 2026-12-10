@@ -6,7 +6,7 @@ public static partial class Globals
 {
     public static void LoadEmpathy(string? file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!OpenDataIni(file, ini))
         {
             return;
@@ -181,7 +181,7 @@ internal static partial class Empathy_cpp
 
     public partial class GroupCounter : Pub.Reputation.Enumerator
     {
-        public override bool process(uint arg0)
+        public override bool process(uint group)
         {
             count++;
             return true;

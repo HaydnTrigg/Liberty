@@ -319,7 +319,7 @@ public partial class CharacterObject
             {
                 libs.push_back(new Archetype_Client.MaterialLibRef(new UniqueCacheString(material), -1));
             }
-            accessories[i] = LoadModelInstance(item.get_mesh(), DALib.Data, null, 0, libs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+            accessories[i] = LoadModelInstance(item.get_mesh(), null, libs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
             accessory_hardpoints[i].analyze_instance(accessories[i]);
             if (accessories[i] != -1)
             {
@@ -339,7 +339,7 @@ public partial class CharacterObject
 
         hotspot = new CharacterHotspot();
         hotspot.target = this;
-        hotspot.set_owner(this, 0);
+        hotspot.set_owner(this);
         update_hotspot();
 
         name = null;
@@ -448,7 +448,6 @@ public partial class CharacterObject
             distance = (DALib.Engine.GetPosition(root) - camera.Position).Magnitude();
         }
         float fov = camera.FovX;
-        float width = (float)screenWidth;
 
         int count = 0;
         for (int i = 0; i < CHARACTER_PARTS; i++)
@@ -458,7 +457,7 @@ public partial class CharacterObject
                 continue;
             }
 
-            float d = model.tables[i].adjust_distance(distance, fov, width);
+            float d = model.tables[i].adjust_distance(distance, fov);
             int lod = -1;
             for (int j = 0; j < model.lods[i]; j++)
             {
@@ -747,7 +746,7 @@ public partial class CharacterObject
         hotspot.enabled = properties.behavior != -1 || type != VENDOR_NONE;
     }
 
-    public override void on_hotspot_enter(int id, global::Liberty.Platform.Interop.Point? point)
+    public override void on_hotspot_enter()
     {
         if (Win3D_HasCapture())
         {
@@ -787,7 +786,7 @@ public partial class CharacterObject
         Mouse_SetCursor(cursor, false);
     }
 
-    public override void on_hotspot_leave(int id, global::Liberty.Platform.Interop.Point? point)
+    public override void on_hotspot_leave()
     {
         if (!Win3D_HasCapture())
         {
@@ -813,14 +812,14 @@ public partial class CharacterObject
         }
     }
 
-    public override void on_hotspot_click(int id, global::Liberty.Platform.Interop.Point? point)
+    public override void on_hotspot_click()
     {
         if (Win3D_HasCapture())
         {
             return;
         }
 
-        on_hotspot_leave(id, point);
+        on_hotspot_leave();
 
         uint faction = (uint)properties.affiliation;
         if (faction != uint.MaxValue)

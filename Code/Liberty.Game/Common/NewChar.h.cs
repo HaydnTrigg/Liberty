@@ -15,7 +15,6 @@ public static partial class NewChar
     public partial class Package
     {
         public uint id;
-        public int stridName;
         public int stridDesc;
         public string ship = "";
         public string loadout = "";
@@ -30,7 +29,6 @@ public static partial class NewChar
         public string commCostume = "";
         public StdVector<string> commAnims = new();
         public string voice = "";
-        public string thumb = "";
     }
 
     public partial class Base
@@ -55,25 +53,15 @@ public static partial class NewChar
 
         public abstract void clear();
 
-        public abstract bool add_faction(NewChar.Faction faction);
+        public abstract void add_faction(NewChar.Faction faction);
 
-        public abstract bool add_package(NewChar.Package package);
+        public abstract void add_package(NewChar.Package package);
 
-        public abstract bool add_pilot(NewChar.Pilot pilot);
+        public abstract void add_pilot(NewChar.Pilot pilot);
 
-        public abstract bool add_base(NewChar.Base @base);
+        public abstract void add_base(NewChar.Base @base);
 
-        public abstract bool remove_faction(uint id);
-
-        public abstract bool remove_package(uint id);
-
-        public abstract bool remove_pilot(uint id);
-
-        public abstract bool remove_base(uint id);
-
-        public abstract bool load(string? file);
-
-        public abstract bool save(string? file);
+        public abstract void load(string? file);
     }
     public static NewChar.IDatabase? TheDB = NewCharDB_cpp.TheDatabase;
 }

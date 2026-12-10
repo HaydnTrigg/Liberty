@@ -7,8 +7,6 @@ public partial interface CPhysControllerEquip : PhySys.Controller
 
     ref bool enabled => ref CPhysControllerEquip_state.enabled;
 
-    bool EnableController();
-
     bool IsControllerEnabled()
     {
         return IsControllerEnabled(this);

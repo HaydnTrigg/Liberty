@@ -9,13 +9,10 @@ public unsafe partial class IVP_SurfaceBuilder_Ledge_Soup
 	private IVV_Sphere_Cluster[] spheres_cluster;
 	private IVP_U_Vector_Ptr<IVP_Compact_Ledge> c_ledge_vec = new IVP_U_Vector_Ptr<IVP_Compact_Ledge>();
 
-	private IVP_U_Vector<IVV_Sphere> rec_spheres = new IVP_U_Vector<IVV_Sphere>();
 	private IVP_U_Vector<IVV_Sphere> terminal_spheres = new IVP_U_Vector<IVV_Sphere>();
 
 	private IVP_U_Float_Point extents_min;
 	private IVP_U_Float_Point extents_max;
-
-	private IVP_Template_Surbuild_LedgeSoup parameters;
 
 	private IVP_Compact_Ledge* first_compact_ledge;
 	private IVP_Compact_Poly_Point* first_poly_point;

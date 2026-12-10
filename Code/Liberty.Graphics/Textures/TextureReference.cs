@@ -4,9 +4,6 @@ namespace Liberty.Graphics.Textures;
 
 internal sealed class TextureReference
 {
-    private float ownFramesPerSecond;
-    private bool hasOwnRate;
-    private float rateSign = 1;
     private double totalTime;
 
     public TextureReference(TextureObject texture)
@@ -28,7 +25,7 @@ internal sealed class TextureReference
 
     public TexturePlayMode PlayMode { get; set; } = TexturePlayMode.Looped;
 
-    public float FramesPerSecond => hasOwnRate ? ownFramesPerSecond : Texture.FramesPerSecond;
+    public float FramesPerSecond => Texture.FramesPerSecond;
 
     public void Update(float milliseconds)
     {
@@ -45,24 +42,6 @@ internal sealed class TextureReference
                 time = FrameTime % totalTime;
                 break;
 
-            case TexturePlayMode.PingPong:
-                FrameTime += rateSign * seconds;
-                if (rateSign < 0 && FrameTime < 0)
-                {
-                    time = 0 - FrameTime % totalTime;
-                    rateSign = -rateSign;
-                }
-                else if (rateSign > 0 && FrameTime > totalTime)
-                {
-                    time = totalTime - FrameTime % totalTime;
-                    rateSign = -rateSign;
-                }
-                else
-                {
-                    time = FrameTime;
-                }
-                break;
-
             case TexturePlayMode.OneTime:
                 FrameTime += seconds;
                 time = Math.Max(Math.Min(FrameTime, totalTime), 0);
@@ -71,21 +50,20 @@ internal sealed class TextureReference
         SetFrameTime((float)time);
     }
 
-    public bool TryGetFrame(uint frame, out TextureFrame result)
+    public void GetFrame(uint frame, out TextureFrame result)
     {
         int count = Texture.Frames.Count;
         if (count == 0)
         {
             result = TextureFrame.None;
-            return false;
+            return;
         }
         if (frame == TextureLibrary.FrameCurrent)
         {
             frame = count > 1 ? FrameNumber : 0;
         }
         frame = Math.Min(frame, (uint)count - 1);
-        Texture.TryGetFrame((int)frame, out result);
-        return true;
+        Texture.GetFrame((int)frame, out result);
     }
 
     public void SetFrameTime(float time)
@@ -95,23 +73,11 @@ internal sealed class TextureReference
         SetFrameNumber(FrameNumber);
     }
 
-    public bool SetFrameNumber(uint frame)
+    public void SetFrameNumber(uint frame)
     {
         if (frame < (uint)Texture.Frames.Count)
         {
             FrameNumber = frame;
-            return true;
-        }
-        return false;
-    }
-
-    public void SetFramesPerSecond(float framesPerSecond)
-    {
-        ownFramesPerSecond = framesPerSecond;
-        hasOwnRate = true;
-        if (Math.Abs(FramesPerSecond) > 0.00001)
-        {
-            totalTime = (double)(Texture.Frames.Count / FramesPerSecond) - 0.000001;
         }
     }
 }

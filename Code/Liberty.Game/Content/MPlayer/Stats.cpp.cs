@@ -24,16 +24,7 @@ public partial class MPlayerStats
         {
             CFile.fprintf(file!, "rm_completed = %u, %d\n", (int)completed.first, completed.second);
         }
-        foreach (ref StdPair<byte, int> aborted in rm_aborted)
-        {
-            CFile.fprintf(file!, "rm_aborted = %u, %d\n", (int)aborted.first, aborted.second);
-        }
-        foreach (ref StdPair<byte, int> failed in rm_failed)
-        {
-            CFile.fprintf(file!, "rm_failed = %u, %d\n", (int)failed.first, failed.second);
-        }
 
-        CFile.fprintf(file!, "total_cash_earned = %f\n", total_cash_earned);
         CFile.fprintf(file!, "total_time_played = %f\n", total_time_played);
 
         foreach (uint system in systems_visited)
@@ -63,22 +54,6 @@ public partial class MPlayerStats
             int count = ini.get_value_int(1);
             byte type = (byte)ini.get_value_int(0);
             rm_completed.insert(new StdPair<byte, int>(type, count));
-        }
-        else if (ini.is_value("rm_aborted"))
-        {
-            int count = ini.get_value_int(1);
-            byte type = (byte)ini.get_value_int(0);
-            rm_aborted.insert(new StdPair<byte, int>(type, count));
-        }
-        else if (ini.is_value("rm_failed"))
-        {
-            int count = ini.get_value_int(1);
-            byte type = (byte)ini.get_value_int(0);
-            rm_failed.insert(new StdPair<byte, int>(type, count));
-        }
-        else if (ini.is_value("total_cash_earned"))
-        {
-            total_cash_earned = ini.get_value_float(0);
         }
         else if (ini.is_value("total_time_played"))
         {
@@ -125,32 +100,10 @@ public partial class MPlayer
         stats.rm_completed[type]++;
     }
 
-    public void add_rm_aborted(byte type)
-    {
-        stats.rm_aborted[type]++;
-    }
-
-    public void add_rm_failed(byte type)
-    {
-        stats.rm_failed[type]++;
-    }
-
     public int get_rm_completed(byte type)
     {
         StdMap<byte, int>.Iterator it = stats.rm_completed.find(type);
         return it != stats.rm_completed.end() ? it.Value.second : 0;
-    }
-
-    public int get_rm_aborted(byte type)
-    {
-        StdMap<byte, int>.Iterator it = stats.rm_aborted.find(type);
-        return it != stats.rm_aborted.end() ? it.Value.second : 0;
-    }
-
-    public int get_rm_failed(byte type)
-    {
-        StdMap<byte, int>.Iterator it = stats.rm_failed.find(type);
-        return it != stats.rm_failed.end() ? it.Value.second : 0;
     }
 
     public int get_bases_visited()
@@ -166,11 +119,6 @@ public partial class MPlayer
     public int get_systems_visited()
     {
         return stats.systems_visited.size();
-    }
-
-    public int get_cash_earned()
-    {
-        return CRuntime.LegacyFtol(stats.total_cash_earned);
     }
 
     public int get_time_played()

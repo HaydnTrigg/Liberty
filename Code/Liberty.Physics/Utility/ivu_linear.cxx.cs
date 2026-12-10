@@ -4,12 +4,12 @@ public static partial class IVP_Inline_Math
 {
 	public static IVP_FLOAT isqrt_float(IVP_FLOAT quad)
 	{
-		return IVP_Fast_Math.isqrt(quad, 2);
+		return IVP_Fast_Math.isqrt(quad);
 	}
 
 	public static IVP_DOUBLE isqrt_double(IVP_DOUBLE quad)
 	{
-		return IVP_Fast_Math.isqrt(quad, 3);
+		return IVP_Fast_Math.isqrt(quad);
 	}
 }
 
@@ -40,7 +40,7 @@ public partial struct IVP_U_Float_Point
 		{
 			return 0.0f;
 		}
-		IVP_DOUBLE f = IVP_Fast_Math.isqrt(qlength, 3);
+		IVP_DOUBLE f = IVP_Fast_Math.isqrt(qlength);
 		this.mult(f);
 		return f * qlength;
 	}
@@ -49,7 +49,7 @@ public partial struct IVP_U_Float_Point
 	{
 		IVP_DOUBLE length = this.quad_length();
 		if (length < P_DOUBLE_EPS) return IVP_FAULT;
-		IVP_DOUBLE f = IVP_Fast_Math.isqrt(length, 2);
+		IVP_DOUBLE f = IVP_Fast_Math.isqrt(length);
 		this.mult(f);
 		return IVP_OK;
 	}
@@ -58,15 +58,9 @@ public partial struct IVP_U_Float_Point
 	{
 		IVP_DOUBLE length = this.quad_length();
 		if (length < P_DOUBLE_EPS) return IVP_FAULT;
-		IVP_DOUBLE f = IVP_Fast_Math.isqrt(length, 2);
+		IVP_DOUBLE f = IVP_Fast_Math.isqrt(length);
 		this.mult(f);
 		return IVP_OK;
-	}
-
-	public void set_orthogonal_part(in IVP_U_Float_Point vector, in IVP_U_Float_Point normal_v)
-	{
-		IVP_DOUBLE part_direction = vector.dot_product(in normal_v);
-		this.add_multiple(in vector, in normal_v, -part_direction);
 	}
 
 	public void calc_cross_product(in IVP_U_Float_Point v1, in IVP_U_Float_Point v2)

@@ -103,7 +103,6 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
 
     internal override void AppendToBatch()
     {
-        renderer.statistics.BasicFills++;
         if ((BasicProperties.Flags & FxAppearanceFlags.QuadTexture) != 0)
         {
             FillQuads();
@@ -118,7 +117,6 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
     {
         if (renderer.BasicBatch.End() != 0)
         {
-            renderer.statistics.Batches++;
             SetBatchState(BasicProperties.Blend, Texture.Frame, Transform.Identity);
             renderer.BasicBatch.Draw();
         }

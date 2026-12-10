@@ -185,7 +185,7 @@ public sealed class SkeletonInstance
 
     public int Root => Bones[0].Index;
 
-    public bool Create(SkeletonArchetype archetype)
+    public void Create(SkeletonArchetype archetype)
     {
         Archetype = archetype;
 
@@ -213,7 +213,6 @@ public sealed class SkeletonInstance
                 }
             }
         }
-        return true;
     }
 
     public void GetLooseInstances(List<int> loose)

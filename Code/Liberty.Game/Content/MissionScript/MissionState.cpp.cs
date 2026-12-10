@@ -104,8 +104,6 @@ public partial class MissionBase
                 CFile.fprintf(file!, "friendly_fire_excused = %s\n", name);
             }
 
-            CFile.fprintf(file!, "story_cue = %d\n", story_cue);
-
             foreach (StdMap<uint, MissionTrigger>.Iterator trigger in active_triggers)
             {
                 CFile.fprintf(file!, "\n[TriggerSave]\n");
@@ -272,6 +270,5 @@ internal static partial class MissionState_cpp
         text.destroy();
         text.Zero();
         text.begin_mad_lib((uint)ini.get_value_int(0));
-        text.end_mad_lib();
     }
 }

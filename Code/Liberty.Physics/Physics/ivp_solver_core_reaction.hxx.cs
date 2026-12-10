@@ -27,12 +27,9 @@ public unsafe partial class IVP_Solver_Core_Reaction
 	public IVP_U_Float_Point*[] direction_ws = new IVP_U_Float_Point*[3];
 	public IVP_Array3<IVP_U_Point_4> cross_direction_position_cs0;
 	public IVP_Array3<IVP_U_Point_4> cross_direction_position_cs1;
-	public IVP_Array2<IVP_Core> m_world_f_core_last_psi;
 	public IVP_Array3<IVP_U_Point_4> cr_mult_inv0;
 	public IVP_Array3<IVP_U_Point_4> cr_mult_inv1;
 
 	public IVP_U_Matrix3 m_velocity_ds_f_impulse_ds;
 	public IVP_U_Float_Point delta_velocity_ds;
-
-	public ref IVP_U_Matrix3 get_m_velocity_ds_f_impulse_ds() { return ref m_velocity_ds_f_impulse_ds; }
 }

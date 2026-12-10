@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.ScanLines_cpp;
 
 public partial class GcsScanAnnounce
 {
@@ -84,8 +83,4 @@ public partial class GcsScanLootDestroyed
     {
         AddSingleLine(this, VOICE_SCAN, "gcs_scan_lootdestroyed");
     }
-}
-
-internal static partial class ScanLines_cpp
-{
 }

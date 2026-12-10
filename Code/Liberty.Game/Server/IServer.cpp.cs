@@ -28,7 +28,6 @@ public partial class IServerImpl
         }
 
         RefreshLoadingProgress();
-        serverStats.Zero();
 
         bool result = DataConfig.startup(info.iniPath, null, null) == 0;
         if (result)
@@ -43,10 +42,10 @@ public partial class IServerImpl
             }
 
             RefreshLoadingProgress();
-            StartupBases((uint)info.maxPlayers);
+            StartupBases();
 
             RefreshLoadingProgress();
-            StartupSpace((uint)info.maxPlayers, info.allowPvp);
+            StartupSpace(info.allowPvp);
 
             RefreshLoadingProgress();
         }
@@ -70,17 +69,16 @@ public partial class IServerImpl
         if (pClient != null)
         {
             pClient.Shutdown();
-            FreeClient(pClient);
+            FreeClient();
             pClient = null;
         }
 
         Players.free();
     }
 
-    public override int Update()
+    public override void Update()
     {
         pClient!.DispatchMsgs();
-        return 1;
     }
 
     public override void ElapseTime(float seconds)
@@ -93,29 +91,16 @@ public partial class IServerImpl
         elapsedTime += delta;
 
         UpdateSpace(seconds);
-        UpdateBases(seconds);
+        UpdateBases();
         UpdateControllers(seconds);
         UpdateTimers(seconds);
     }
 
-    public override void SetActiveConnection(EFLConnection arg0)
+    public override void Connect(string? address, ref string password)
     {
     }
 
-    public override bool SwapConnections(EFLConnection arg0, EFLConnection arg1)
-    {
-        return true;
-    }
-
-    public override void Connect(string? arg0, ref string arg1)
-    {
-    }
-
-    public virtual void PushToServer(CDAPacket? arg0)
-    {
-    }
-
-    public override void DisConnect(uint client, EFLConnection arg1)
+    public override void DisConnect(uint client)
     {
         if (!Players.is_valid(client))
         {
@@ -138,7 +123,7 @@ public partial class IServerImpl
 
     public override void OnConnect(uint client)
     {
-        pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE(client, Players.GetMOTD());
+        pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(client, Players.GetMOTD());
     }
 
     public override void Login(SLoginInfo info, uint client)
@@ -149,22 +134,13 @@ public partial class IServerImpl
         }
 
         FLPACKET_LOGINRESPONSE response = new();
-        response.unknown00 = Players.login(info, client);
-        if (response.unknown00 == 3)
+        response.result = Players.login(info, client);
+        if (response.result == 3)
         {
             SendControllerMessage((int)CONTROLLER_MSG_LOGIN, client);
         }
 
         pClient!.Send_FLPACKET_SERVER_LOGINRESPONSE(client, response);
-
-        if (response.unknown00 == 3)
-        {
-            serverStats.logins++;
-        }
-        else
-        {
-            serverStats.failedLogins++;
-        }
     }
 
     public override void CharacterInfoReq(uint client, bool none)
@@ -180,10 +156,6 @@ public partial class IServerImpl
             Players[client].get_character_list(info);
         }
         pClient!.Send_FLPACKET_SERVER_CHARACTERINFO(client, info);
-    }
-
-    public override void NewCharacterInfoReq(uint arg0)
-    {
     }
 
     public override void CharacterSkipAutosave(uint client)
@@ -254,15 +226,14 @@ public partial class IServerImpl
         SendControllerMessage((int)CONTROLLER_MSG_CHARACTER_SELECTED, selected);
 
         FLPACKET_CHARSELECTVERIFIED verified = new();
-        verified.unknown00 = (uint)info.vibe;
-        verified.unknown08 = Globals.GetGameTime();
+        verified.vibe = (uint)info.vibe;
         verified.accepted = true;
         pClient!.Send_FLPACKET_SERVER_CHARSELECTVERIFIED(client, verified);
 
         uint affiliation = unchecked((uint)(-1));
         int vibe = Players[client].get_reputation();
         Reputation.Vibe.GetAffiliation(vibe, ref affiliation, false);
-        pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_2(client, Players[client].ship, affiliation);
+        pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(client, Players[client].ship, affiliation);
 
     }
 
@@ -294,40 +265,24 @@ public partial class IServerImpl
         SendControllerMessage((int)CONTROLLER_MSG_GF_OBJ_SELECTED, args);
     }
 
-    public override void MissionResponse(uint arg1, uint arg2, bool accept, uint client)
+    public override void MissionResponse(uint id, uint type, bool accept, uint client)
     {
         MissionResponseMessage args = new();
-        args.id = arg1;
-        args.type = arg2;
+        args.id = id;
+        args.type = type;
         args.accepted = accept;
         args.client = client;
         SendControllerMessage((int)CONTROLLER_MSG_MISSION_RESPONSE, args);
     }
 
-    public override void InterfaceItemUsed(uint arg1, uint arg2)
+    public override void RTCDone(uint scene)
     {
-        ControllerArgPair args = default;
-        args.arg1 = arg1;
-        args.arg2 = arg2;
-        SendControllerMessage((int)CONTROLLER_MSG_INTERFACE_ITEM_USED, args);
+        SendControllerMessage((int)CONTROLLER_MSG_RTC_DONE, scene);
     }
 
-    public override void RTCDone(uint arg1, uint arg2)
+    public override void AbortMission(uint client)
     {
-        ControllerArgPair args = default;
-        args.arg1 = arg1;
-        args.arg2 = arg2;
-        SendControllerMessage((int)CONTROLLER_MSG_RTC_DONE, args);
-    }
-
-    public override void AbortMission(uint client, uint arg2)
-    {
-        ControllerArgPair args = default;
-        args.arg1 = client;
-        args.arg2 = arg2;
-        SendControllerMessage((int)CONTROLLER_MSG_ABORT_MISSION, args);
-
-        serverStats.abortedMissions++;
+        SendControllerMessage((int)CONTROLLER_MSG_ABORT_MISSION, client);
     }
 
     public override void SaveGame(in CHARACTER_ID id, string? description, uint client)
@@ -356,16 +311,11 @@ public partial class IServerImpl
 
     public void GetServerStats(ServerStats stats)
     {
-        stats.CopyFrom(serverStats);
-
         uint count = 0;
         for (PlayerData? player = Players.traverse_active(null); player != null; player = Players.traverse_active(player))
         {
             count++;
         }
-        stats.unknown28 = 0;
-        stats.unknown24 = 0;
-        stats.unknown20 = 0;
         stats.players = count;
     }
 }
@@ -476,7 +426,7 @@ internal static partial class IServer_cpp
 
     internal static void ReadInitialWorld(string? ini_file)
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(ini_file, false))
         {
             return;
@@ -509,7 +459,7 @@ internal static partial class IServer_cpp
         directory = Text.Fit(DALib.Data!.GetFileName(), CRuntime.MAX_PATH - 1);
         path = CRuntime._makepath(null, directory, initialWorld, null);
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         ini.open(path, false);
         LoadGameTime(ini);
     }

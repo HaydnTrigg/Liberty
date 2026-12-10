@@ -7,7 +7,6 @@ public partial class SubObjectFlash
     public float time;
     public float duration;
     public float baseSize;
-    public float unknown10;
     public float cornerSize;
     public float triangleWidth;
     public float triangleDepth;

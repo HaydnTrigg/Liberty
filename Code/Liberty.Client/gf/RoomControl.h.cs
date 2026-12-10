@@ -70,7 +70,6 @@ public partial class RoomObject : SupportObject, Event.Handler
 
     public uint @base;
     public new uint room;
-    public BaseData? base_data;
     public RoomData? room_data;
     public int instance;
     public Liberty.Engine.Scene.Animation.ScriptSet? script_set;
@@ -110,7 +109,6 @@ public partial class RoomObject : SupportObject, Event.Handler
     public MsgArg user1;
     public MsgArg user2;
     public int track;
-    public uint unknown13A8;
 }
 
 public partial class RoomShips

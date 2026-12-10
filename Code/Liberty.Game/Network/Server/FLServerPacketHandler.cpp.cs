@@ -16,8 +16,6 @@ public partial class IClientImpl
             HandleClientPacket(packet, client);
             break;
         }
-
-        packet.Release();
     }
 }
 
@@ -36,50 +34,50 @@ internal static partial class FLServerPacketHandler_cpp
     {
         EquipDesc item = new EquipDesc();
 
-        item.set_arch_id(p.unknown34);
-        item.set_count((int)p.unknown38);
+        item.set_arch_id(p.archID);
+        item.set_count((int)p.count);
         if (status)
         {
-            item.set_status(p.unknown3C);
+            item.set_status(p.status);
         }
-        item.set_id(p.unknown40);
+        item.set_id(p.id);
         return item;
     }
 
     internal static void HandlePlayerTrade(CDAPPlayerTrade? p, uint client)
     {
-        switch (p.unknown20)
+        switch (p.kind)
         {
-        case 0x01:
-            g_pServer.InitiateTrade(client, p.unknown28);
+        case PLAYERTRADE_INITIATE:
+            g_pServer.InitiateTrade(client, p.target);
             break;
 
-        case 0x02:
-            g_pServer.TerminateTrade(client, (int)p.unknown24);
+        case PLAYERTRADE_TERMINATE:
+            g_pServer.TerminateTrade(client, (int)p.reason);
             break;
 
-        case 0x40:
-            g_pServer.AcceptTrade(client, p.unknown30);
+        case PLAYERTRADE_ACCEPT:
+            g_pServer.AcceptTrade(client, p.accept);
             break;
 
-        case 0x04:
-            g_pServer.SetTradeMoney(client, p.unknown2C);
+        case PLAYERTRADE_SET_MONEY:
+            g_pServer.SetTradeMoney(client, p.money);
             break;
 
-        case 0x08:
+        case PLAYERTRADE_ADD_EQUIP:
             g_pServer.AddTradeEquip(client, GetTradeItem(p, true));
             break;
 
-        case 0x10:
+        case PLAYERTRADE_DEL_EQUIP:
             g_pServer.DelTradeEquip(client, GetTradeItem(p, false));
             break;
 
-        case 0x20:
-            g_pServer.RequestTrade(client, p.unknown28);
+        case PLAYERTRADE_REQUEST:
+            g_pServer.RequestTrade(client, p.target);
             break;
 
-        case 0x80:
-            g_pServer.StopTradeRequest(p.unknown28);
+        case PLAYERTRADE_STOP_REQUEST:
+            g_pServer.StopTradeRequest(p.target);
             break;
         }
     }
@@ -94,7 +92,7 @@ internal static partial class FLServerPacketHandler_cpp
                 XTractorObjects info = new XTractorObjects();
 
                 info.ship = p.ship;
-                info.unknown04 = p.unknown24;
+                info.tractor = p.tractor;
                 info.objects.CopyFrom(p.objects);
                 g_pServer.TractorObjects(client, info);
             }
@@ -191,7 +189,7 @@ internal static partial class FLServerPacketHandler_cpp
 
                 info.ship = p.ship;
                 info.activate = p.activate;
-                info.unknown05 = p.unknown25;
+                info.disrupted = p.disrupted;
                 g_pServer.ActivateCruise(client, info);
             }
             break;
@@ -266,48 +264,18 @@ internal static partial class FLServerPacketHandler_cpp
         case FLPACKET_CLIENT_COMMCOMPLETE:
             {
                 CDAPCommComplete p = (CDAPCommComplete)packet;
-                g_pServer.CommComplete(p.unknown20, p.unknown24, p.unknown28, (CommResult)p.unknown2C);
+                g_pServer.CommComplete(p.sender, p.receiver, p.line, (CommResult)p.result);
             }
             break;
 
-        case FLPACKET_CLIENT_DBGDESTROYOBJECT:
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Network/Server/FLServerPacketHandler.cpp", 278,
-                "FLPACKET_CLIENT_DBGDESTROYOBJECT encountered in Final Release mode");
-            break;
-
-        case FLPACKET_CLIENT_DBGRELOCATE_SHIP:
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Network/Server/FLServerPacketHandler.cpp", 282,
-                "FLPACKET_CLIENT_DBGRELOCATE_SHIP encountered in Final Release mode");
-            break;
-
-        case FLPACKET_CLIENT_DBGCONSOLE:
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Network/Server/FLServerPacketHandler.cpp", 286,
-                "FLPACKET_CLIENT_DBGCONSOLE encountered in release mode");
-            break;
-
-        case FLPACKET_CLIENT_DBGLOADSYSTEM:
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Network/Server/FLServerPacketHandler.cpp", 290,
-                "FLPACKET_CLIENT_DBGLOADSYSTEM encountered in release mode");
-            break;
-
-        case FLPACKET_CLIENT_DBGFREESYSTEM:
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Network/Server/FLServerPacketHandler.cpp", 294,
-                "FLPACKET_CLIENT_DBGFREESYSTEM encountered in release mode");
-            break;
-
-        case FLPACKET_CLIENT_DBGCREATESHIP:
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Network/Server/FLServerPacketHandler.cpp", 298,
-                "FLPACKET_CLIENT_DBGCREATESHIP encountered in release mode");
-            break;
-
         case FLPACKET_CLIENT_DOCK:
-            g_pServer.Dock(((CDAPDock)packet).unknown20, client);
+            g_pServer.Dock(((CDAPDock)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_MINEASTEROID:
             {
                 CDAPMineAsteroid p = (CDAPMineAsteroid)packet;
-                g_pServer.MineAsteroid(p.systemID, new Vector(p.pos.x, p.pos.y, p.pos.z), p.crateID, p.lootID, p.count, client);
+                g_pServer.MineAsteroid(p.systemID, new Vector(p.pos.x, p.pos.y, p.pos.z), p.crateID, p.lootID, p.count);
             }
             break;
 
@@ -316,15 +284,15 @@ internal static partial class FLServerPacketHandler_cpp
                 CDAPSetManeuver p = (CDAPSetManeuver)packet;
                 XSetManeuver info = default;
 
-                info.unknown00 = p.unknown20;
-                info.unknown04 = p.unknown24;
-                info.unknown08 = p.unknown28;
+                info.target = p.first;
+                info.ship = p.second;
+                info.maneuver = p.third;
                 g_pServer.SetManeuver(client, info);
             }
             break;
 
         case FLPACKET_CLIENT_REQSHIPARCH:
-            g_pServer.ReqShipArch(((CDAPReqShipArch)packet).unknown20, client);
+            g_pServer.ReqShipArch(((CDAPReqShipArch)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQEQUIPMENT:
@@ -333,15 +301,6 @@ internal static partial class FLServerPacketHandler_cpp
 
                 GetEquipment(equipment, (CDAPReqEquipment)packet);
                 g_pServer.ReqEquipment(equipment, client);
-            }
-            break;
-
-        case FLPACKET_CLIENT_REQCARGO:
-            {
-                EquipDescList cargo = new EquipDescList();
-
-                GetEquipment(cargo, (CDAPReqCargo)packet);
-                g_pServer.ReqCargo(cargo, client);
             }
             break;
 
@@ -355,7 +314,7 @@ internal static partial class FLServerPacketHandler_cpp
         case FLPACKET_CLIENT_REQREMOVEITEM:
             {
                 CDAPReqRemoveItem p = (CDAPReqRemoveItem)packet;
-                g_pServer.ReqRemoveItem((ushort)p.unknown20, (int)p.unknown24, client);
+                g_pServer.ReqRemoveItem((ushort)p.first, (int)p.second, client);
             }
             break;
 
@@ -367,7 +326,7 @@ internal static partial class FLServerPacketHandler_cpp
             break;
 
         case FLPACKET_CLIENT_REQSETCASH:
-            g_pServer.ReqSetCash((int)((CDAPReqSetCash)packet).unknown20, client);
+            g_pServer.ReqSetCash((int)((CDAPReqSetCash)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_SAVEGAME:
@@ -383,11 +342,11 @@ internal static partial class FLServerPacketHandler_cpp
             break;
 
         case FLPACKET_CLIENT_MISSIONSAVEB:
-            g_pServer.MissionSaveB(client, ((CDAPMissionSaveB)packet).unknown20);
+            g_pServer.MissionSaveB(client, ((CDAPMissionSaveB)packet).value);
             break;
 
         case FLPACKET_CLIENT_REQCHANGECASH:
-            g_pServer.ReqChangeCash((int)((CDAPReqChangeCash)packet).unknown20, client);
+            g_pServer.ReqChangeCash((int)((CDAPReqChangeCash)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_LOGIN:
@@ -396,10 +355,8 @@ internal static partial class FLServerPacketHandler_cpp
                 SLoginInfo info = new SLoginInfo();
 
                 wcsncpy(info.account, data.account, 40);
-                wcsncpy(info.unknownA0, data.unknown200, 16);
-                info.unknownC0 = data.unknown400;
+                info.newAccount = data.newAccount;
                 info.account[39] = 0;
-                info.unknownA0[15] = 0;
                 g_pServer.Login(info, client);
             }
             break;
@@ -416,10 +373,6 @@ internal static partial class FLServerPacketHandler_cpp
             g_pServer.CharacterSelect(((CDAPSelectCharacter)packet).id, client);
             break;
 
-        case FLPACKET_CLIENT_REQUESTNEWCHARINFO:
-            g_pServer.NewCharacterInfoReq(client);
-            break;
-
         case FLPACKET_CLIENT_CREATENEWCHAR:
             g_pServer.CreateNewCharacter(((CDAPCreateNewChar)packet).data, client);
             break;
@@ -429,7 +382,7 @@ internal static partial class FLServerPacketHandler_cpp
             break;
 
         case FLPACKET_CLIENT_ENTERBASE:
-            g_pServer.BaseEnter(((CDAPEnterBase)packet).unknown20, client);
+            g_pServer.BaseEnter(((CDAPEnterBase)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_MUNCOLLISION:
@@ -437,61 +390,23 @@ internal static partial class FLServerPacketHandler_cpp
                 CDAPMunCollision p = (CDAPMunCollision)packet;
                 SSPMunitionCollisionInfo info = new SSPMunitionCollisionInfo();
 
-                info.unknown00 = p.unknown20;
-                info.unknown04 = p.unknown24;
-                info.unknown08 = p.unknown28;
-                info.unknown0C = p.unknown2C;
-                info.pos = new Vector(p.pos.x, p.pos.y, p.pos.z);
+                info.munition = p.munition;
+                info.attacker = p.attacker;
+                info.target = p.target;
+                info.targetSubObj = p.subObj;
                 g_pServer.SPMunitionCollision(info, client);
-            }
-            break;
-
-        case FLPACKET_CLIENT_GFGOODBUY:
-            {
-                CDAPGFGoodBuy p = (CDAPGFGoodBuy)packet;
-                SGFGoodBuyInfo info = default;
-
-                info.unknown00 = p.unknown20;
-                info.unknown04 = p.unknown24;
-                info.unknown08 = p.unknown28;
-                info.unknown0C = p.unknown2C;
-                g_pServer.GFGoodBuy(info, client);
             }
             break;
 
         case FLPACKET_CLIENT_MISSIONRESPONSE:
             {
                 CDAPMissionResponse p = (CDAPMissionResponse)packet;
-                g_pServer.MissionResponse(p.unknown20, p.unknown24, p.unknown28, client);
-            }
-            break;
-
-        case FLPACKET_CLIENT_GFGOODSELL:
-            {
-                CDAPGFGoodSell p = (CDAPGFGoodSell)packet;
-                SGFGoodSellInfo info = default;
-
-                info.unknown00 = p.unknown20;
-                info.unknown04 = p.unknown24;
-                info.unknown08 = p.unknown28;
-                g_pServer.GFGoodSell(info, client);
-            }
-            break;
-
-        case FLPACKET_CLIENT_GFGOODVAPORIZED:
-            {
-                CDAPGFGoodVaporized p = (CDAPGFGoodVaporized)packet;
-                SGFGoodVaporizedInfo info = default;
-
-                info.unknown00 = p.unknown20;
-                info.unknown04 = p.unknown24;
-                info.unknown08 = p.unknown28;
-                g_pServer.GFGoodVaporized(info, client);
+                g_pServer.MissionResponse(p.id, p.kind, p.accepted, client);
             }
             break;
 
         case FLPACKET_CLIENT_GFSELECTOBJECT:
-            g_pServer.GFObjSelect(((CDAPGFSelectObject)packet).unknown20, client);
+            g_pServer.GFObjSelect(((CDAPGFSelectObject)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_BADLANDSOBJCOLLISION:
@@ -499,10 +414,9 @@ internal static partial class FLServerPacketHandler_cpp
                 CDAPBadLandsObjCollision p = (CDAPBadLandsObjCollision)packet;
                 SSPBadLandsObjCollisionInfo info = default;
 
-                info.unknown00 = p.unknown28;
-                info.unknown04 = p.unknown20;
-                info.unknown08 = p.unknown24;
-                g_pServer.SPBadLandsObjCollision(info, client);
+                info.mine = p.killer;
+                info.@object = p.@object;
+                g_pServer.SPBadLandsObjCollision(info);
             }
             break;
 
@@ -511,52 +425,51 @@ internal static partial class FLServerPacketHandler_cpp
                 CDAPObjCollision p = (CDAPObjCollision)packet;
                 SSPObjCollisionInfo info = default;
 
-                info.unknown00 = p.unknown28;
-                info.unknown04 = p.unknown2C;
-                info.unknown08 = p.unknown20;
-                info.unknown0C = p.unknown24;
-                info.unknown10 = p.unknown30;
-                g_pServer.SPObjCollision(info, client);
+                info.attacker = p.attacker;
+                info.target = p.target;
+                info.targetSubObj = p.subObj;
+                info.damage = p.damage;
+                g_pServer.SPObjCollision(info);
             }
             break;
 
         case FLPACKET_CLIENT_EXITBASE:
-            g_pServer.BaseExit(((CDAPExitBase)packet).unknown20, client);
+            g_pServer.BaseExit(((CDAPExitBase)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_ENTERLOCATION:
-            g_pServer.LocationEnter(((CDAPEnterLocation)packet).unknown20, client);
+            g_pServer.LocationEnter(((CDAPEnterLocation)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_EXITLOCATION:
-            g_pServer.LocationExit(((CDAPExitLocation)packet).unknown20, client);
+            g_pServer.LocationExit(((CDAPExitLocation)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQUESTBASEINFO:
             {
                 CDAPRequestBaseInfo p = (CDAPRequestBaseInfo)packet;
-                g_pServer.BaseInfoRequest(p.unknown20, client, p.unknown24);
+                g_pServer.BaseInfoRequest(p.id, client, p.enter);
             }
             break;
 
         case FLPACKET_CLIENT_REQUESTLOCATIONINFO:
             {
                 CDAPRequestLocationInfo p = (CDAPRequestLocationInfo)packet;
-                g_pServer.LocationInfoRequest(p.unknown20, client, p.unknown24);
+                g_pServer.LocationInfoRequest(p.id, client, p.enter);
             }
             break;
 
         case FLPACKET_CLIENT_REQUEST_EVENT:
             {
                 CDAPRequestEvent p = (CDAPRequestEvent)packet;
-                g_pServer.RequestEvent(p.unknown20, p.unknown24, p.unknown28, p.unknown2C, (uint)p.unknown30, client);
+                g_pServer.RequestEvent(p.requestType, p.ship, p.target, p.param, (uint)p.noTimeout);
             }
             break;
 
         case FLPACKET_CLIENT_REQUEST_CANCEL:
             {
                 CDAPRequestCancel p = (CDAPRequestCancel)packet;
-                g_pServer.RequestCancel(p.unknown20, p.unknown24, p.unknown28, (uint)p.unknown2C, client);
+                g_pServer.RequestCancel(p.requestType, p.ship, p.target, (uint)p.param);
             }
             break;
 
@@ -565,9 +478,9 @@ internal static partial class FLServerPacketHandler_cpp
                 CDAPRequestUseItem p = (CDAPRequestUseItem)packet;
                 SSPUseItem info = default;
 
-                info.unknown00 = p.unknown20;
-                info.unknown04 = p.unknown24;
-                info.unknown06 = p.unknown26;
+                info.ship = p.ship;
+                info.id = p.id;
+                info.count = p.count;
                 g_pServer.SPRequestUseItem(info, client);
             }
             break;
@@ -575,59 +488,55 @@ internal static partial class FLServerPacketHandler_cpp
         case FLPACKET_CLIENT_REQINVINCIBILITY:
             {
                 CDAPReqInvincibility p = (CDAPReqInvincibility)packet;
-                g_pServer.SPRequestInvincibility(p.unknown20, p.unknown25, (InvincibilityReason)p.unknown24, client);
+                g_pServer.SPRequestInvincibility(p.ship, p.enable, (InvincibilityReason)p.reason, client);
             }
             break;
 
         case FLPACKET_CLIENT_CARGOSCAN:
             {
                 CDAPCargoScan p = (CDAPCargoScan)packet;
-                g_pServer.SPScanCargo(p.unknown20, p.unknown24, client);
+                g_pServer.SPScanCargo(p.first, p.second);
             }
             break;
 
         case FLPACKET_CLIENT_SYSTEM_SWITCH_OUT_COMPLETE:
-            g_pServer.SystemSwitchOutComplete(((CDAPSystemSwitchOutComplete)packet).unknown20, client);
+            g_pServer.SystemSwitchOutComplete(((CDAPSystemSwitchOutComplete)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQUESTLAUNCH:
-            g_pServer.PlayerLaunch(((CDAPRequestLaunch)packet).unknown20, client);
+            g_pServer.PlayerLaunch(((CDAPRequestLaunch)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQUESTCREATESHIP:
             g_pServer.RequestCreateShip(client);
             break;
 
-        case FLPACKET_CLIENT_INTERFACEITEMUSED:
-            g_pServer.InterfaceItemUsed(client, ((CDAPInterfaceItemUsed)packet).unknown20);
-            break;
-
         case FLPACKET_CLIENT_RTCDONE:
-            g_pServer.RTCDone(client, ((CDAPRTCDone)packet).unknown20);
+            g_pServer.RTCDone(((CDAPRTCDone)packet).value);
             break;
 
         case FLPACKET_CLIENT_ABORT_MISSION:
-            g_pServer.AbortMission(client, ((CDAPAbortMission)packet).unknown20);
+            g_pServer.AbortMission(client);
             break;
 
         case FLPACKET_CLIENT_LAUNCHCOMPLETE:
             {
                 CDAPLaunchComplete p = (CDAPLaunchComplete)packet;
-                g_pServer.LaunchComplete(p.unknown20, p.unknown24);
+                g_pServer.LaunchComplete(p.first, p.second);
             }
             break;
 
         case FLPACKET_CLIENT_JUMPINCOMPLETE:
             {
                 CDAPJumpInComplete p = (CDAPJumpInComplete)packet;
-                g_pServer.JumpInComplete(p.unknown20, p.unknown24);
+                g_pServer.JumpInComplete(p.first, p.second);
             }
             break;
 
         case FLPACKET_CLIENT_HAIL:
             {
                 CDAPHail p = (CDAPHail)packet;
-                g_pServer.Hail(p.unknown20, p.unknown24, p.unknown28);
+                g_pServer.Hail(p.first, p.second, p.third);
             }
             break;
 
@@ -636,11 +545,11 @@ internal static partial class FLServerPacketHandler_cpp
             break;
 
         case FLPACKET_CLIENT_REQHULLSTATUS:
-            g_pServer.ReqHullStatus(((CDAPReqHullStatus)packet).unknown20, client);
+            g_pServer.ReqHullStatus(((CDAPReqHullStatus)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQDIFFICULTYSCALE:
-            g_pServer.ReqDifficultyScale(((CDAPReqDifficultyScale)packet).unknown20, client);
+            g_pServer.ReqDifficultyScale(((CDAPReqDifficultyScale)packet).value, client);
             break;
         }
     }

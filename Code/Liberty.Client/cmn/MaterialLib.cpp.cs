@@ -161,21 +161,21 @@ public static partial class Globals
         return count;
     }
 
-    public static int MaterialLib_Activate(MaterialLibEntry? lib)
+    public static void MaterialLib_Activate(MaterialLibEntry? lib)
     {
         if (lib == null)
         {
-            return -1;
+            return;
         }
 
         lock (materialLibLock)
         {
             lib.activate();
-            return 0;
+            return;
         }
     }
 
-    public static int MaterialLib_Release(ref MaterialLibEntry? lib)
+    public static void MaterialLib_Release(ref MaterialLibEntry? lib)
     {
         int refs = -1;
         if (lib != null)
@@ -191,21 +191,18 @@ public static partial class Globals
             }
         }
         lib = null;
-        return refs;
     }
 
-    public static int MaterialLib_ReleaseAll()
+    public static void MaterialLib_ReleaseAll()
     {
         lock (materialLibLock)
         {
-            int count = materialLibs.size();
             foreach (ref var e in materialLibs)
             {
                 var entry = e.second;
                 entry.unload();
             }
             materialLibs.clear();
-            return count;
         }
     }
 

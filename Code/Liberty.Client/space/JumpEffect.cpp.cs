@@ -72,7 +72,6 @@ public partial class JumpGateEffect
         desc = null;
         time = 0.0f;
         closed = false;
-        position = new Vector(0.0f, 0.0f, 0.0f);
         if (solar == null)
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/JumpEffect.cpp", 283, "null solar passed to JumpGateEffect constructor");
@@ -100,11 +99,6 @@ public partial class JumpGateEffect
 
         int index = 0;
         global::Liberty.Engine.Scene.HardpointInfo info = default;
-        Archetype.Solar arch = (Archetype.Solar)CSolar.cast(solar)!.archetype!;
-        if (FindHardpoint_PS(solar.get_index(), arch.jumpOutHp.value, ref index, ref info))
-        {
-            position = info.Point;
-        }
         for (int i = 0; i < desc.count; i++)
         {
             if (FindHardpoint_PS(solar.get_index(), desc.glows[i].hp, ref index, ref info))
@@ -128,7 +122,6 @@ public partial class JumpGateEffect
         {
             glows[i].Delete();
         }
-        effect.Delete();
     }
 
     public void Delete() => Destruct();
@@ -171,7 +164,6 @@ public partial class JumpEffect
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/JumpEffect.cpp", 369, "no JumpShipEffect descriptor found");
         }
         tunnel = null;
-        unknown6C = false;
         tunnelEffectStopped = false;
         time = 0.0f;
         jumpingIn = false;
@@ -370,10 +362,6 @@ public partial class JumpEffect
         jumpingIn = true;
     }
 
-    public void in_tunnel()
-    {
-    }
-
     public void jump_done()
     {
         if (tunnel != null)
@@ -425,7 +413,7 @@ public static partial class Globals
 {
     public static void JumpEffect_Load()
     {
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         string path = "";
 
         GetFileSysPath(ref path, clientConfig.jump_effect, null);

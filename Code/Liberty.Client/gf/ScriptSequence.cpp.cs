@@ -26,7 +26,7 @@ public partial class SequenceScript
 
     public void Delete() => Destruct();
 
-    public ThornScript? load(RoomObject? room, ScriptSequence? sequence)
+    public void load(RoomObject? room, ScriptSequence? sequence)
     {
         if (script != null)
         {
@@ -38,7 +38,6 @@ public partial class SequenceScript
         script = new ThornScript();
         script.set_owner(room, sequence);
         script.csys.CopyFrom(csys);
-        return script;
     }
 }
 
@@ -233,7 +232,7 @@ public partial class ScriptSequence
 
             if (!offer_open)
             {
-                open_offer(accept, decline);
+                open_offer(decline);
                 if (letterbox)
                 {
                     SetLetterbox(false);
@@ -282,7 +281,6 @@ public partial class ScriptSequence
             bool music = false;
             ThornScript_RequestMotionScripts(engine, true);
             ThornScript_FindBackgroundSounds(engine, ref ambient, ref music);
-            ThornScript_VisitEntities(engine, true);
             if (ambient)
             {
                 plays_ambient = true;
@@ -300,12 +298,12 @@ public partial class ScriptSequence
         {
             if (fixed_fade)
             {
-                Sound_FadeAmbience(3, FADE_LEVEL, FADE_TIME);
+                Sound_FadeAmbience(FADE_LEVEL, FADE_TIME);
                 scriptSequences.set_fade(FADE_LEVEL, FADE_TIME);
             }
             else
             {
-                Sound_FadeAmbience(3, DUCKING, DUCKING);
+                Sound_FadeAmbience(DUCKING, DUCKING);
                 float level = 0;
                 Sound_GetDefaults(ref level, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>(), ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
                 scriptSequences.fade_volume(level, -1.0f);
@@ -316,11 +314,11 @@ public partial class ScriptSequence
         {
             if (fixed_fade)
             {
-                Sound_FadeMusic(3, FADE_LEVEL, FADE_TIME);
+                Sound_FadeMusic(FADE_LEVEL, FADE_TIME);
             }
             else
             {
-                Sound_FadeMusic(3, DUCKING, DUCKING);
+                Sound_FadeMusic(DUCKING, DUCKING);
             }
         }
 
@@ -385,18 +383,18 @@ public partial class ScriptSequence
         {
             if (fixed_fade)
             {
-                Sound_FadeAmbience(3, 0.0f, FADE_TIME);
+                Sound_FadeAmbience(0.0f, FADE_TIME);
                 scriptSequences.set_fade(0.0f, FADE_TIME);
             }
             else
             {
-                Sound_FadeAmbience(3, 0.0f, DUCKING);
+                Sound_FadeAmbience(0.0f, DUCKING);
                 scriptSequences.fade_volume(0.0f, -1.0f);
             }
         }
         if (fade_music && !leaving)
         {
-            Sound_FadeMusic(3, 0.0f, fixed_fade ? FADE_TIME : DUCKING);
+            Sound_FadeMusic(0.0f, fixed_fade ? FADE_TIME : DUCKING);
         }
 
         if (restore_camera && !leaving)
@@ -410,14 +408,13 @@ public partial class ScriptSequence
         for (int i = 0; i < count; i++)
         {
             global::Liberty.Engine.Thorn.ThornPlayer? engine = scripts[i].engine;
-            ThornScript_VisitEntities(engine, false);
             ThornScript_RequestMotionScripts(engine, false);
         }
 
         ended = true;
         if (rtc != 0)
         {
-            Globals.g_pServer.RTCDone(clientID, rtc);
+            Globals.g_pServer.RTCDone(rtc);
         }
         if (callback != null)
         {
@@ -448,7 +445,7 @@ public partial class ScriptSequence
         close_offer_dialog();
     }
 
-    public void open_offer(bool accept, bool decline)
+    public void open_offer(bool decline)
     {
         offer_dialog = (NN_OfferDialog?)Win3D_CreateWindow("ScriptSequence_OfferDialog", "NN_OfferDialog", null, 0);
 
@@ -668,14 +665,6 @@ public partial class ScriptSequence
 
 public partial class ScriptSequenceController
 {
-    protected virtual void Destruct()
-    {
-        clear();
-        Event.Handler.Destruct(this);
-    }
-
-    public void Delete() => Destruct();
-
     public void init()
     {
         ((Event.Handler)this).add(USER_CANCEL);

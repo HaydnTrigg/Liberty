@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CNudgeEngine_cpp;
 
 public partial class CNudgeEngine
 {
@@ -11,10 +10,9 @@ public partial class CNudgeEngine
         nudgeVec = new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public bool Activate(bool on)
+    public void Activate(bool on)
     {
         active = on;
-        return on;
     }
 
     public void SetOwner(CShip? ship)
@@ -22,9 +20,9 @@ public partial class CNudgeEngine
         owner = ship;
     }
 
-    public virtual bool EnableController()
+    public virtual void EnableController()
     {
-        return ((CPhysControllerEquip)this).ControlObject(owner);
+        ((CPhysControllerEquip)this).ControlObject(owner);
     }
 
     public void SetNudgeVec(in Vector nudge)
@@ -53,6 +51,3 @@ public partial class CNudgeEngine
     }
 }
 
-internal static partial class CNudgeEngine_cpp
-{
-}

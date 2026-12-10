@@ -27,9 +27,9 @@ public static partial class Font
 {
     public abstract partial class String
     {
-        public abstract int AddRef();
+        public abstract void AddRef();
 
-        public abstract int Release();
+        public abstract void Release();
 
         public abstract void set_font(IFont? font);
 
@@ -50,25 +50,17 @@ public static partial class Font
 
     public abstract partial class NumberString : Font.String
     {
-        public abstract void print_float(float value, int decimals, sbyte suffix);
-
-        public abstract void print_int(int value, sbyte suffix);
-
         public abstract void print(string? format, params object?[] args);
     }
 }
 
 public abstract partial class IFont
 {
-    public abstract string? get_name();
-
     public abstract string? get_nickname();
 
     public abstract float get_fixed_height();
 
     public abstract nint get_hfont();
-
-    public abstract global::Liberty.Platform.Gdi.LOGFONT? get_logfont();
 
     public abstract float get_char_width(char c);
 
@@ -80,7 +72,7 @@ public abstract partial class IFont
 
     public abstract int count_fit(uint width, string? text, int length);
 
-    public abstract int get_widths(string? text, int length, global::System.Span<int> widths);
+    public abstract void get_widths(string? text, int length, global::System.Span<int> widths);
 }
 
 public partial class TextBlock
@@ -120,16 +112,6 @@ public partial class TextBlock
             if (copy.str != null)
                 copy.str.AddRef();
             return copy;
-        }
-
-        public void CopyFrom(Line other)
-        {
-            if (other.str != null)
-                other.str.AddRef();
-            if (str != null)
-                str.Release();
-            str = other.str;
-            number = other.number;
         }
     }
 
@@ -177,19 +159,6 @@ public partial class TextBlock
     public int stamp;
     public uint max_width;
     public bool wrap;
-
-    public void Zero()
-    {
-        text.str = null;
-        text.size = 0;
-        max_lines = 0;
-        lines.clear();
-        font = null;
-        size = new TextSize(0, 0);
-        stamp = 0;
-        max_width = 0;
-        wrap = false;
-    }
 }
 
 public partial class TextBox

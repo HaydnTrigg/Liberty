@@ -4,5 +4,5 @@ namespace Liberty.Rendering.Meshes;
 
 public interface IMatHookUp
 {
-    GraphicsResult HookUp();
+    void HookUp();
 }

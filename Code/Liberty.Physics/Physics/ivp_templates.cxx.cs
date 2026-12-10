@@ -1,22 +1,6 @@
 
 namespace Liberty.Physics;
 
-public partial class IVP_Template_Object
-{
-	public IVP_Template_Object()
-	{
-		this.name = null;
-		return;
-	}
-
-	public void set_name(string s)
-	{
-		this.name = null;
-		this.name = p_strdup(s);
-		return;
-	}
-}
-
 public partial class IVP_Template_Real_Object
 {
 	public IVP_Template_Real_Object()
@@ -27,7 +11,6 @@ public partial class IVP_Template_Real_Object
 		this.auto_check_rot_inertia = 0.03f;
 		this.speed_damp_factor = 0.01f;
 		this.rot_speed_damp_factor.set(0.01f, 0.01f, 0.01f);
-		this.pinned = IVP_FALSE;
 		return;
 	}
 

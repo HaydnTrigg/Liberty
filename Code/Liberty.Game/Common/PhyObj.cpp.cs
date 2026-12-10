@@ -4,19 +4,9 @@ using static Liberty.Game.Common.PhyObj_cpp;
 
 public static partial class PhySys
 {
-    public static void SetMass(CObject? @object, float mass)
-    {
-        @object.physical.SetMass(mass);
-    }
-
     public static float GetMass(CObject? @object)
     {
         return @object.physical.GetMass();
-    }
-
-    public static void SetMomentOfInertia(CObject? @object, in Vector inertia)
-    {
-        @object.physical.SetInertia(inertia);
     }
 
     public static Vector GetMomentOfInertia(CObject? @object)
@@ -107,12 +97,6 @@ public static partial class PhySys
         }
     }
 
-    public static void DeactivatePhysicsR(CObject? @object)
-    {
-        DeactivatePhysics(@object);
-        DeactivateChildrenR(@object, @object.index);
-    }
-
     public static void GetDamping(CObject? @object, ref float linear, ref Vector angular)
     {
         @object.physical.GetDamping(out linear, out Vector p);
@@ -137,16 +121,6 @@ public static partial class PhySys
     public static void LinearImpulse(CObject? @object, in Vector impulse, float factor)
     {
         @object.physical.CenterPush(impulse, factor);
-    }
-
-    public static void AngularImpulse(CObject? @object, in Vector impulse, float factor)
-    {
-        @object.physical.RotPush(impulse, factor, false);
-    }
-
-    public static void AngularImpulseOS(CObject? @object, in Vector impulse, float factor)
-    {
-        @object.physical.RotPush(impulse, factor, true);
     }
 
     public static void AddToVelocity(CObject? @object, in Vector velocity)
@@ -204,7 +178,7 @@ public static partial class PhySys
         }
     }
 
-    public static void RCBegin(CSimple? simple, in Vector position, in Vector velocity, in Quaternion orientation, in Vector arg4)
+    public static void RCBegin(CSimple? simple, in Vector position, in Vector velocity, in Quaternion orientation)
     {
         global::Liberty.Physics.PhysicsGolemParms parms = default;
         parms.Force = 1.0f;
@@ -314,11 +288,11 @@ public static partial class PhySys
 
 internal static partial class PhyObj_cpp
 {
-    internal static bool GetIVPRadius(CObject? @object, ref float radius)
+    internal static void GetIVPRadius(CObject? @object, ref float radius)
     {
         if (@object.physical == null)
         {
-            return false;
+            return;
         }
 
         float own;
@@ -326,7 +300,6 @@ internal static partial class PhyObj_cpp
         {
             radius = own;
         }
-        return true;
     }
 
     internal static float RadiusR(CObject? @object, bool children, bool attached, ref Vector center)
@@ -553,24 +526,6 @@ internal static partial class PhyObj_cpp
             }
 
             BeamChildrenR(child_object, child, transform, inverse, optimize);
-        }
-    }
-
-    internal static void DeactivateChildrenR(CObject? owner, int instance)
-    {
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
-        {
-            CObject? @object = (CObject?)DALib.Engine.GetUserObject(child);
-
-            if (@object != owner)
-            {
-                PhySys.DeactivatePhysicsR(@object);
-            }
-            else
-            {
-                DeactivateChildrenR(@object, child);
-            }
         }
     }
 }

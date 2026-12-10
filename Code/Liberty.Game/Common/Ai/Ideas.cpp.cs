@@ -25,18 +25,17 @@ public partial class MoveIdea
         throttle = 1.0f;
         engine_kill_on_turn = true;
         approach = new Vector(0.0f, 0.0f, 0.0f);
-        unknown58 = false;
         max_speed = 0.0f;
         max_turn_speed = 0.0f;
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        bool ok = base.init(o, s, m);
+        bool ok = base.init(ship, pilotState, manager);
         if (ok)
         {
-            max_turn_speed = o.get_angular_speed_XY(0.0f, 1.0f);
-            max_speed = o.get_speed(1.0f, IObject.ThrustEquipType.ThrustEquipType_Normal);
+            max_turn_speed = ship.get_angular_speed_XY(0.0f, 1.0f);
+            max_speed = ship.get_speed(1.0f, IObject.ThrustEquipType.ThrustEquipType_Normal);
             stopper.init(owner, state, mgr);
         }
         return ok;
@@ -223,11 +222,6 @@ public partial class MoveIdea
         mgr.pathfindManager.goal_position = new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public override ushort get_type()
-    {
-        return 6;
-    }
-
     public void set_target(IObjRW? obj)
     {
         PathfindManager? pathfind = mgr.pathfindManager;
@@ -284,11 +278,6 @@ public partial class MoveIdea
             }
         }
         mode = m;
-    }
-
-    public void set_unknown58(bool on)
-    {
-        unknown58 = on;
     }
 
     public void set_speed_limit(float speed)
@@ -353,17 +342,16 @@ public partial class MatchThrottle2Idea
         angle = MathConstants.Pi / 4;
         overshoot_distance = -200.0f;
         overshoot_correction = -0.5f;
-        unknown48 = 0.05f;
         correction_dead_zone = 5.0f;
         catch_up_distance = 500.0f;
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        bool ok = base.init(o, s, m);
+        bool ok = base.init(ship, pilotState, manager);
         if (ok)
         {
-            float cruise_speed = TurnHelper.get_speed(o, 1.0f, 4);
+            float cruise_speed = TurnHelper.get_speed(ship, 1.0f, 4);
             cruise_correction_scale = TurnHelper.get_time_to_accelerate(owner, 0.0f, cruise_speed, 0.0f, 4) + 300.0f;
             float speed = TurnHelper.get_speed(owner, 1.0f, 1);
             engine_correction_scale = TurnHelper.get_time_to_accelerate(owner, 0.0f, speed, 0.0f, 1) + 50.0f;
@@ -371,7 +359,7 @@ public partial class MatchThrottle2Idea
         return ok;
     }
 
-    public override void update_cruise(float arg0)
+    public override void update_cruise()
     {
         if (target.get() == null || owner == null)
         {
@@ -550,11 +538,6 @@ public partial class MatchThrottle2Idea
         return 0;
     }
 
-    public override ushort get_type()
-    {
-        return 6;
-    }
-
     public override void stop()
     {
         state.thrust.set_nudge_vec(new Vector(0.0f, 0.0f, 0.0f));
@@ -623,23 +606,18 @@ public partial class FaceIdea
         orientation = default;
         tolerance = MathConstants.Pi / 32;
         ease_angle = 0.61f;
-        unknown9C = MathConstants.Pi / 16;
         face_mode = 0;
-        use_up = false;
-        speed_limit = TurnHelper.get_projected_turn_throttle(owner, 1.0f);
         max_throttle = 1.0f;
         angle = MathConstants.Pi;
-        unknownBC = 0.98f;
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        bool ok = base.init(o, s, m);
+        bool ok = base.init(ship, pilotState, manager);
         if (ok)
         {
-            float speed = TurnHelper.get_turn_speed(o, 1.0f, 0.0f);
+            float speed = TurnHelper.get_turn_speed(ship, 1.0f, 0.0f);
             ease_angle = TurnHelper.get_angular_distance_travelled(owner, 0.0f, 0.0f, speed, TURN_TIME_LIMIT);
-            unknown9C = MathConstants.Pi / 16;
             has_up = false;
         }
         return ok;
@@ -666,14 +644,8 @@ public partial class FaceIdea
                 {
                     return 2;
                 }
-                Vector w = target.get().get_angular_velocity();
                 Vector to = TurnHelper.get_center(target.get()) - state.info.get_center();
-                if (use_up && w.MagnitudeSquared() < 0.01)
-                {
-                    Vector up = TurnHelper.get_orientation(target.get()).GetJ();
-                    target_orient = TurnHelper.get_orientation(state.info.get_orientation(), to, in up);
-                }
-                else if (state.thrust.get_level_status())
+                if (state.thrust.get_level_status())
                 {
                     target_orient = TurnHelper.get_level_orientation(state.info.get_orientation(), to,
                         mgr.get_ship_up_direction());
@@ -689,12 +661,7 @@ public partial class FaceIdea
             case 2:
             {
                 Vector to = position - state.info.get_center();
-                if (use_up)
-                {
-                    Vector up = up_orientation.GetJ();
-                    target_orient = TurnHelper.get_orientation(state.info.get_orientation(), to, in up);
-                }
-                else if (state.thrust.get_level_status())
+                if (state.thrust.get_level_status())
                 {
                     target_orient = TurnHelper.get_level_orientation(state.info.get_orientation(), to,
                         mgr.get_ship_up_direction());
@@ -792,11 +759,6 @@ public partial class FaceIdea
         return angle < tolerance ? 1 : 0;
     }
 
-    public override ushort get_type()
-    {
-        return 0x10;
-    }
-
     public override void stop()
     {
         state.thrust.set_axis_throttle(new Vector(0.0f, 0.0f, 0.0f));
@@ -842,7 +804,6 @@ public partial class FaceIdea
 
     public void set_speed_limit(float speed)
     {
-        speed_limit = speed;
         max_throttle = TurnHelper.get_projected_turn_throttle(owner, speed);
     }
 
@@ -872,19 +833,14 @@ public partial class FaceIdea
 
 public partial class StopIdea
 {
-    public override bool init(IObjRW? arg0, PilotState? arg1, IBehaviorManager? arg2)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
         return true;
     }
 
-    public override int update(float arg0)
+    public override int update(float dt)
     {
         return 0;
-    }
-
-    public override ushort get_type()
-    {
-        return 2;
     }
 
     public override void stop()
@@ -950,19 +906,16 @@ public partial class DodgeIdea
         slide_direction = new Vector(0.0f, 0.0f, 0.0f);
         turn_throttle = 1.0f;
         slide_throttle = 1.0f;
-        use_axis = false;
         corkscrew_throttle = new Vector(0.1f, 0.0f, 1.0f);
         roll_flip = false;
-        unknownD9 = false;
         afterburner = false;
         speed_factor = 1.0f;
         style = 1;
-        unknownC4 = 30.0f;
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        return base.init(o, s, m);
+        return base.init(ship, pilotState, manager);
     }
 
     public override int update(float dt)
@@ -1186,11 +1139,6 @@ public partial class DodgeIdea
         return 0;
     }
 
-    public override ushort get_type()
-    {
-        return 0x12;
-    }
-
     public override void stop()
     {
         timer = 0.0f;
@@ -1294,7 +1242,6 @@ public partial class BreakAwayIdea
         interval_time = 100000.0f;
         timer = 100000.0f;
         style = 0;
-        unknown44 = false;
         reverse_time = 0.0f;
         reverse_timer = 0.0f;
         reversing = false;
@@ -1302,15 +1249,14 @@ public partial class BreakAwayIdea
         afterburner_timer = 0.0f;
         is_threat = true;
         break_distance = 350.0f;
-        unknown3C = true;
         attempt_reverse_time = 4.0f;
         max_reverse_time = 6.0f;
         reverse_distance = 100.0f;
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        return base.init(o, s, m);
+        return base.init(ship, pilotState, manager);
     }
 
     public override int update(float dt)
@@ -1504,11 +1450,6 @@ public partial class BreakAwayIdea
         afterburner_delay = delay;
     }
 
-    public override ushort get_type()
-    {
-        return 0x52;
-    }
-
     public override void stop()
     {
         timer = 100000.0f;
@@ -1569,12 +1510,12 @@ public partial class DodgeMissileIdea
     {
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        return base.init(o, s, m);
+        return base.init(ship, pilotState, manager);
     }
 
-    public override int update(float arg0)
+    public override int update(float dt)
     {
         if (owner == null)
         {
@@ -1651,11 +1592,6 @@ public partial class DodgeMissileIdea
         return 0;
     }
 
-    public override ushort get_type()
-    {
-        return 0x56;
-    }
-
     public override void stop()
     {
         state.thrust.set_nudge_vec(new Vector(0.0f, 0.0f, 0.0f));
@@ -1680,12 +1616,12 @@ public partial class IdleIdea
     {
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        return base.init(o, s, m);
+        return base.init(ship, pilotState, manager);
     }
 
-    public override int update(float arg0)
+    public override int update(float dt)
     {
         if (owner == null)
         {
@@ -1698,11 +1634,6 @@ public partial class IdleIdea
         state.thrust.set_strafe_dir((StrafeDir)0);
         state.thrust.engage_afterburner(false);
         return 0;
-    }
-
-    public override ushort get_type()
-    {
-        return 0x12;
     }
 
     public override void stop()
@@ -1721,13 +1652,13 @@ public partial class SplineMoveIdea
         throttle = 1.0f;
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        bool ok = base.init(o, s, m);
+        bool ok = base.init(ship, pilotState, manager);
         if (ok)
         {
-            move.init(o, s, m);
-            face.init(o, s, m);
+            move.init(ship, pilotState, manager);
+            face.init(ship, pilotState, manager);
             spline = null;
             set_target_object(0);
             t = 0.0f;
@@ -1819,11 +1750,6 @@ public partial class SplineMoveIdea
         return 0;
     }
 
-    public override ushort get_type()
-    {
-        return 0x16;
-    }
-
     public override void stop()
     {
         set_target_object(0);
@@ -1877,12 +1803,12 @@ public partial class AfterburnerIdea
     {
     }
 
-    public override bool init(IObjRW? o, PilotState? s, IBehaviorManager? m)
+    public override bool init(IObjRW? ship, PilotState? pilotState, IBehaviorManager? manager)
     {
-        return base.init(o, s, m);
+        return base.init(ship, pilotState, manager);
     }
 
-    public override int update(float arg0)
+    public override int update(float dt)
     {
         if (owner == null)
         {
@@ -1891,11 +1817,6 @@ public partial class AfterburnerIdea
         state.thrust.engage_afterburner(true);
         state.thrust.set_throttle(1.0f, 0);
         return 0;
-    }
-
-    public override ushort get_type()
-    {
-        return 2;
     }
 
     public override void stop()

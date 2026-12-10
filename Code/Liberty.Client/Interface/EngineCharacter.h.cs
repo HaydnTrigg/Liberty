@@ -33,7 +33,6 @@ public partial class BodyPartMesh
 {
     public string name { get; set => field = Text.Fit(value, 127); } = "";
     public global::Liberty.Rendering.Characters.DeformPartMeshDesc desc = new();
-    public int type;
 }
 
 public partial class Accessory
@@ -47,7 +46,7 @@ public partial class Accessory
 
     public int attach(int root)
     {
-        int instance = LoadModelInstance(mesh, DALib.Data, null, 0, materials, null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+        int instance = LoadModelInstance(mesh, null, materials, null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
         int part = -1;
         int result = -1;
         if (FindHardpoint(root, characterHardpoint, ref part))
@@ -102,11 +101,11 @@ public partial class BodyDesc : global::Liberty.Rendering.Characters.DeformDesc
                 shift();
                 index = 0;
             }
-            set(index, type, mesh);
+            set(index, mesh);
         }
     }
 
-    public void set(int index, int type, string? mesh)
+    public void set(int index, string? mesh)
     {
         meshes[index].name = mesh ?? "";
         meshes[index].desc.MeshParent = DALib.Data;
@@ -115,7 +114,6 @@ public partial class BodyDesc : global::Liberty.Rendering.Characters.DeformDesc
         partDescs[index].NumMeshes = 1;
         partDescs[index].FileName = null;
         partDescs[index].Flags = global::Liberty.Rendering.Characters.DeformPartDesc.SkipHighLods;
-        meshes[index].type = type;
     }
 
     public void shift()
@@ -123,7 +121,6 @@ public partial class BodyDesc : global::Liberty.Rendering.Characters.DeformDesc
         for (int i = MAX_PARTS - 1; i > 0; i--)
         {
             meshes[i].name = meshes[i - 1].name;
-            meshes[i].type = meshes[i - 1].type;
             meshes[i].desc.MeshParent = meshes[i - 1].desc.MeshParent;
             meshes[i].desc.MeshName = meshes[i - 1].desc.MeshName;
             meshes[i].desc.LodFraction = meshes[i - 1].desc.LodFraction;
@@ -220,11 +217,6 @@ public partial class EngineCharacter
         return root;
     }
 
-    public Transform get_transform()
-    {
-        return DALib.Engine.GetTransform(get_root());
-    }
-
     public bool is_idle()
     {
         uint count = 0;
@@ -292,10 +284,9 @@ public partial class EngineCharacter
         }
     }
 
-    public bool play(string? name, float start, float transition, float scale, uint flags)
+    public void play(string? name, float start, float transition, float scale, uint flags)
     {
         int result = -1;
-        transform = get_transform();
         if (name != null && name.Length != 0)
         {
             int slot = -1;
@@ -308,7 +299,7 @@ public partial class EngineCharacter
                 }
             }
             if (slot == -1)
-                return false;
+                return;
             scriptNames[slot] = Text.Fit(name, 127);
             global::Liberty.Engine.Scene.Animation.ScriptSet? set = CharacterInfo_GetManager()!.load_scripts(scriptNames[slot]);
             scripts[slot] = deformable?.StartMotion(set, name, start, transition, scale, 1.0f, flags, -1.0f) ?? -1;
@@ -319,7 +310,6 @@ public partial class EngineCharacter
                     "%s(%d) : *** WARNING: failed to play character animation '%s'\n", "Lancer/Interface/EngineCharacter.h", 366, name);
             }
         }
-        return result == 0;
     }
 
     public void advance(float time)
@@ -337,5 +327,4 @@ public partial class EngineCharacter
     public string[] scriptNames = Arrays.Text(4);
     public int[] scripts = new int[4];
     public float timeScale;
-    public Transform transform = Transform.Identity;
 }

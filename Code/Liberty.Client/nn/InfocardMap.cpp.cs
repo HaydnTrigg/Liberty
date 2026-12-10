@@ -22,7 +22,6 @@ public partial class ShipEquipmentModels
         hardpoints = null;
         count = 0;
         instances.clear();
-        equipment.clear();
     }
 
     public void release()
@@ -40,7 +39,6 @@ public partial class ShipEquipmentModels
                 DALib.Engine.DestroyInstance(instances[i]);
                 instances[i] = -1;
             }
-            equipment[i] = 0;
         }
 
         lights.clear();
@@ -62,26 +60,24 @@ public partial class ShipEquipmentModels
         hardpoints.analyze_instance(root);
         count = hardpoints.get_count();
         instances.assign(count, -1);
-        equipment.assign(count, 0);
     }
 
-    public bool mount(int hardpoint, Archetype.Equipment? arch)
+    public void mount(int hardpoint, Archetype.Equipment? arch)
     {
         if (instances[hardpoint] != -1)
         {
-            return false;
+            return;
         }
 
         uint id = arch!.archID.id;
-        equipment[hardpoint] = id;
         Archetype_Client.CliRoot? root = (Archetype_Client.CliRoot?)arch.cliObj;
         GoodInfo? good = GoodList.find_by_archetype(id);
         if (good == null || !good.has_visual_attachment())
         {
-            return false;
+            return;
         }
 
-        instances[hardpoint] = LoadModelInstance(good.attachmentArchetype, DALib.Data, null, 0, root!.materialLibs,
+        instances[hardpoint] = LoadModelInstance(good.attachmentArchetype, null, root!.materialLibs,
             materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
         string? childHp = good.hpChild;
         if (!string.IsNullOrEmpty(childHp))
@@ -97,7 +93,6 @@ public partial class ShipEquipmentModels
             joint.RelativeOrientation = info.Orientation;
             DALib.Engine.CreateJoint(hardpoints.get_instance(hardpoint), instances[hardpoint], joint);
         }
-        return true;
     }
 
     public void unmount(int hardpoint)
@@ -107,7 +102,6 @@ public partial class ShipEquipmentModels
             DALib.Engine.DestroyInstance(instances[hardpoint]);
             instances[hardpoint] = -1;
         }
-        equipment[hardpoint] = 0;
     }
 
     public void attach(EquipDescList? list)
@@ -206,9 +200,9 @@ public static partial class Globals
             var entry = e.second;
             using CensusScope scope = new(census, "infocard_map %u", ids);
             census.integer("infocard", entry.infocard);
-            census.integer("flag1", entry.flag1);
-            census.integer("flag2", entry.flag2);
-            census.integer("flag3", entry.flag3);
+            census.integer("flag1", entry.tradesEquipment);
+            census.integer("flag2", entry.tradesGoods);
+            census.integer("flag3", entry.tradesShips);
         }
         census.integer("infocard_map.count", (long)infocardMap.size());
         if (made)
@@ -227,7 +221,7 @@ internal static partial class InfocardMap_cpp
         string path = "";
         GetFileSysPath(ref path, "interface\\InfocardMap.ini", null);
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(path, false))
         {
             return;
@@ -249,20 +243,20 @@ internal static partial class InfocardMap_cpp
                 uint ids = (uint)FloatToInt(ini.get_value_float(0));
                 InfocardMapEntry entry = new();
                 entry.infocard = (uint)FloatToInt(ini.get_value_float(1));
-                entry.flag1 = 1;
-                entry.flag2 = 1;
-                entry.flag3 = 1;
+                entry.tradesEquipment = 1;
+                entry.tradesGoods = 1;
+                entry.tradesShips = 1;
                 if (!ini.is_value_empty(2))
                 {
-                    entry.flag1 = FloatToInt(ini.get_value_float(2));
+                    entry.tradesEquipment = FloatToInt(ini.get_value_float(2));
                 }
                 if (!ini.is_value_empty(3))
                 {
-                    entry.flag2 = FloatToInt(ini.get_value_float(3));
+                    entry.tradesGoods = FloatToInt(ini.get_value_float(3));
                 }
                 if (!ini.is_value_empty(4))
                 {
-                    entry.flag3 = FloatToInt(ini.get_value_float(4));
+                    entry.tradesShips = FloatToInt(ini.get_value_float(4));
                 }
                 entries.insert(new StdPair<uint, InfocardMapEntry>(ids, entry));
             }

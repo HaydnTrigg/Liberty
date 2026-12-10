@@ -65,7 +65,7 @@ public partial class IVP_Object_Attach
 			attached_object.flags.object_movement_state = parent.get_movement_state();
 		}
 
-		reposition_object_Ros(null, attached_object, in q_world_f_object, in shift_world_f_object, IVP_FALSE);
+		reposition_object_Ros(null, attached_object, in q_world_f_object, in shift_world_f_object);
 
 		ncore.values_changed_recalc_redundants();
 	}
@@ -113,7 +113,7 @@ public partial class IVP_Object_Attach
 		}
 		{
 			attached_object.flags.object_movement_state = IVP_MT_NOT_SIM;
-			attached_object.physical_core = new IVP_Core(attached_object, in q_world_f_object, in position_ws, IVP_FALSE , t.enable_piling_optimization);
+			attached_object.physical_core = new IVP_Core(attached_object, in q_world_f_object, in position_ws, IVP_FALSE );
 
 			attached_object.friction_core = attached_object.physical_core;
 			attached_object.original_core = attached_object.physical_core;
@@ -151,8 +151,8 @@ public partial class IVP_Object_Attach
 				IVP_Event_Sim es = new IVP_Event_Sim(env, delta_time_till_next_PSI);
 				IVP_Calc_Next_PSI_Solver nps = new IVP_Calc_Next_PSI_Solver(my_core);
 				nps.calc_next_PSI_matrix(es, active_hull_managers);
-				my_core.tmp_null.old_sync_info = null;
-				IVP_Calc_Next_PSI_Solver.commit_all_hull_managers(env, active_hull_managers);
+				my_core.old_sync_info = null;
+				IVP_Calc_Next_PSI_Solver.commit_all_hull_managers(active_hull_managers);
 				attached_object.recalc_exact_mindists_of_object();
 				attached_object.update_exact_mindist_events_of_object();
 			}
@@ -161,8 +161,7 @@ public partial class IVP_Object_Attach
 
 	public static IVP_RETURN_TYPE reposition_object_Ros(IVP_Real_Object parent, IVP_Real_Object attached_object,
 		in IVP_U_Quat q_Ros_f_Aos,
-		in IVP_U_Point shift_Ros_f_Aos,
-		IVP_BOOL check_before_moving)
+		in IVP_U_Point shift_Ros_f_Aos)
 	{
 		IVP_U_Matrix m_world_f_Ros = default;
 		if (parent != null)

@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CSimple_cpp;
 
 public partial class CSimple
 {
@@ -67,7 +66,7 @@ public partial class CSimple
         }
     }
 
-    protected void update_zones(float arg0, uint arg1)
+    protected void update_zones()
     {
         if (objectDB == null)
         {
@@ -194,6 +193,3 @@ public partial class CSimple
     }
 }
 
-internal static partial class CSimple_cpp
-{
-}

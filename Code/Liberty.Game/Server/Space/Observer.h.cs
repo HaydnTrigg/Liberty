@@ -47,9 +47,7 @@ public partial class RemoteObject : IClone<RemoteObject>
         to.sampleCount = from.sampleCount;
         to.simulationTime = from.simulationTime;
         to.convergeTime = from.convergeTime;
-        to.unknown2D0 = from.unknown2D0;
         to.syncInterval = from.syncInterval;
-        to.logging = from.logging;
     }
 
     private static void CopyDeadReckonedVector(CDeadReckonedVector to, CDeadReckonedVector from)

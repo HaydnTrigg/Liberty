@@ -35,16 +35,15 @@ public partial class CEquipManager
 
     public void Delete() => Destruct();
 
-    public bool Init(CEqObj? @object)
+    public void Init(CEqObj? @object)
     {
         if (owner == null)
         {
             owner = @object;
         }
-        return owner != null;
     }
 
-    public bool AddNewEquipment(CEquip? equipment)
+    public void AddNewEquipment(CEquip? equipment)
     {
         if ((equipment!.GetType() & CEquip.PASSIVE_TYPES) != 0)
         {
@@ -58,7 +57,6 @@ public partial class CEquipManager
         {
             decayingCargo++;
         }
-        return true;
     }
 
     public void Clear()
@@ -79,14 +77,14 @@ public partial class CEquipManager
         list.clear();
     }
 
-    public int CleanUp()
+    public void CleanUp()
     {
-        return CleanUp(others) + CleanUp(equip);
+        CleanUp(others);
+        CleanUp(equip);
     }
 
-    private int CleanUp(StdList<CEquip?> list)
+    private void CleanUp(StdList<CEquip?> list)
     {
-        int count = 0;
         StdList<CEquip?>.Iterator it = list.begin();
         while (it != list.end())
         {
@@ -99,14 +97,12 @@ public partial class CEquipManager
                 }
                 it = list.erase(it);
                 equipment!.Delete();
-                count++;
             }
             else
             {
                 ++it;
             }
         }
-        return count;
     }
 
     public ushort InstToSubObjID(int instance)
@@ -283,37 +279,6 @@ public partial class CEquipManager
     {
         CEquipTraverser traverser = new((int)types);
         return Traverse(traverser);
-    }
-
-    public bool VerifyListSync(EquipDescList list)
-    {
-        foreach (var desc in list.equip)
-        {
-            CEquip? equipment = FindByID(desc.get_id());
-            if (equipment == null || desc.get_arch_id() != equipment.EquipArch()!.get_id() ||
-                !(global::System.Math.Abs((double)(desc.get_status() - equipment.GetRelativeHealth())) < 0.001))
-            {
-                return false;
-            }
-
-            CExternalEquip? external = CExternalEquip.cast(equipment);
-            if (external != null && CRuntime.StrICmp(desc.get_hardpoint().get_string(), external.GetParentHPName().get_string()) != 0)
-            {
-                return false;
-            }
-        }
-
-        CEquipTraverser traverser = new();
-        CEquip? equipment2;
-        while ((equipment2 = Traverse(traverser)) != null)
-        {
-            EquipDesc desc = new();
-            if (equipment2.GetEquipDesc(desc) && list.find_equipment_item(equipment2.GetID()) == null)
-            {
-                return false;
-            }
-        }
-        return true;
     }
 }
 

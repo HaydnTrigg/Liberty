@@ -13,10 +13,9 @@ public partial struct ID_String
         id = CreateID(name);
     }
 
-    public ID_String CopyFrom(string? name)
+    public void CopyFrom(string? name)
     {
         id = CreateID(name);
-        return this;
     }
 
     public static implicit operator ID_String(string? name) => new(name);
@@ -24,16 +23,6 @@ public partial struct ID_String
     public readonly uint get_id()
     {
         return id;
-    }
-
-    public static bool operator ==(ID_String left, ID_String right)
-    {
-        return left.id == right.id;
-    }
-
-    public static bool operator !=(ID_String left, ID_String right)
-    {
-        return left.id != right.id;
     }
 
     public override readonly bool Equals(object? obj)

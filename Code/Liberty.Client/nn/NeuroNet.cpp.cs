@@ -85,7 +85,7 @@ public static partial class Globals
     internal static uint NeuroNet_OnClick_clickSound;
     internal static bool NeuroNet_OnClick_clickSound_guard;
 
-    public static void NeuroNet_OnClick(uint message, uint wParam, uint lParam)
+    public static void NeuroNet_OnClick(uint message)
     {
         if (!Mouse_IsEnabled() || neuroNetDialogOpen)
         {
@@ -94,7 +94,7 @@ public static partial class Globals
 
         if (!Player_InBase())
         {
-            HUD_WindowMessage(message, wParam, lParam);
+            HUD_WindowMessage(message);
             return;
         }
 
@@ -116,7 +116,7 @@ public static partial class Globals
         }
         tip.id = (int)tip.ids;
         Rollover_ShowTip(tip, 8.0f);
-        Messaging_Say(NeuroNet_OnClick_clickSound, false);
+        Messaging_Say(NeuroNet_OnClick_clickSound);
     }
 
     public static void NeuroNet_FlushControls()

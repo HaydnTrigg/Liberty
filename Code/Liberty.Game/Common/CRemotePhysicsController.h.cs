@@ -9,7 +9,5 @@ public partial class CRemotePhysicsController : PhySys.ObjectController, CRemote
         base.Destruct();
     }
 
-    public global::Liberty.Physics.PhysicsBody? @object;
-
     public CRemotePhysicsSimulation_State CRemotePhysicsSimulation_state { get; } = new();
 }

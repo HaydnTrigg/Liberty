@@ -47,21 +47,20 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult DestroyTexture(uint id)
+    public void DestroyTexture(uint id)
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         Texture? texture = id == 0 || id == SpecialId ? null : textures.Remove(id);
         if (texture == null)
         {
             Log.Warning("destroy_texture: invalid texture");
-            return GraphicsResult.Invalid;
+            return;
         }
         UnbindTexture(id);
         texture.Dispose();
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult IsTexture(uint id) => device != null && TextureOf(id) != null ? GraphicsResult.Ok : GraphicsResult.Failed;
@@ -96,7 +95,6 @@ public sealed unsafe partial class RenderPipeline
         }
         locked = new LockedLevel
         {
-            Width = (uint)texture.LevelWidth(level),
             Height = (uint)texture.LevelHeight(level),
             Pitch = (uint)pitch,
             Pixels = pixels,
@@ -105,23 +103,22 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult UnlockTexture(uint id, uint subsurface)
+    public void UnlockTexture(uint id, uint subsurface)
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         Texture? texture = TextureOf(id);
         if (texture == null)
         {
-            return GraphicsResult.Invalid;
+            return;
         }
         if (!TrySubsurface(texture, subsurface, out int face, out int level))
         {
-            return GraphicsResult.Failed;
+            return;
         }
         texture.Unlock(face, level);
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult GetTextureFormat(uint id, out PixelFormat format)
@@ -137,19 +134,17 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetTextureSize(uint id, out uint width, out uint height, out uint levels)
+    public void GetTextureSize(uint id, out uint width, out uint height)
     {
-        width = height = levels = 0;
+        width = height = 0;
         Texture? texture = device != null ? TextureOf(id) : null;
         if (texture == null)
         {
             Log.Warning("get_texture_dim: invalid texture");
-            return GraphicsResult.Failed;
+            return;
         }
         width = (uint)texture.Width;
         height = (uint)texture.Height;
-        levels = texture.IsCube ? 6u : (uint)texture.Levels;
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult SetTextureLevel(uint id, uint subsurface, int width, int height, int stride, PixelFormat format, void* pixels, void* alpha, byte* palette)
@@ -236,31 +231,29 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetTextureName(uint id, string? name)
+    public void SetTextureName(uint id, string? name)
     {
         Texture? texture = device != null ? TextureOf(id) : null;
         if (texture == null)
         {
-            return GraphicsResult.Invalid;
+            return;
         }
-        texture.Name = name;
         CensusTextureName(id, name);
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult SetTexture(uint stage, uint id)
+    public void SetTexture(uint stage, uint id)
     {
         if (device == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         if (stage >= StageCount)
         {
-            return GraphicsResult.Invalid;
+            return;
         }
         if (pipelineStates[(int)PipelineState.Texture] == 0)
         {
-            return GraphicsResult.Ok;
+            return;
         }
         id = id == SpecialId ? 0 : id;
         if (stageTextures[stage] != id)
@@ -268,22 +261,6 @@ public sealed unsafe partial class RenderPipeline
             stageTextures[stage] = id;
             StageTextureChanged(stage);
         }
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult GetTexture(uint stage, out uint id)
-    {
-        id = 0;
-        if (device == null)
-        {
-            return GraphicsResult.Failed;
-        }
-        if (stage >= StageCount)
-        {
-            return GraphicsResult.Invalid;
-        }
-        id = pipelineStates[(int)PipelineState.Texture] != 0 ? stageTextures[stage] : 0;
-        return GraphicsResult.Ok;
     }
 
     private void ResetStageTexture(uint stage)

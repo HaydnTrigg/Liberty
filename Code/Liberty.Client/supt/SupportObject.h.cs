@@ -3,11 +3,6 @@ namespace Liberty.Client;
 
 public abstract partial class SupportObject
 {
-    public virtual bool unknown04()
-    {
-        return false;
-    }
-
     public virtual bool is_ambient_lit()
     {
         return ambient_lit;
@@ -42,15 +37,15 @@ public abstract partial class SupportObject
     {
     }
 
-    public virtual void on_hotspot_enter(int id, global::Liberty.Platform.Interop.Point? point)
+    public virtual void on_hotspot_enter()
     {
     }
 
-    public virtual void on_hotspot_leave(int id, global::Liberty.Platform.Interop.Point? point)
+    public virtual void on_hotspot_leave()
     {
     }
 
-    public virtual void on_hotspot_click(int id, global::Liberty.Platform.Interop.Point? point)
+    public virtual void on_hotspot_click()
     {
     }
 

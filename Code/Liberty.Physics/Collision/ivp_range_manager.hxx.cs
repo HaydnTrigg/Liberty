@@ -2,8 +2,6 @@ namespace Liberty.Physics;
 
 public partial class IVP_Range_Manager
 {
-	private IVP_BOOL bound_to_environment;
-
 	public IVP_Environment environment;
 
 	public IVP_DOUBLE look_ahead_time_intra;

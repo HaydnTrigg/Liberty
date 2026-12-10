@@ -45,8 +45,6 @@ namespace Liberty.Game.Common
 
         public TargetManager()
         {
-            subtarget_distance = float.MaxValue;
-            subtarget = SUBOBJ_ID_NONE;
         }
 
         public IObjRW? get_target()
@@ -56,18 +54,11 @@ namespace Liberty.Game.Common
             return target;
         }
 
-        public ushort get_subtarget()
-        {
-            ushort id = SUBOBJ_ID_NONE;
-            state.ship.get().get_subtarget(ref id);
-            return id;
-        }
-
-        public bool init(PilotState? s)
+        public void init(PilotState? s)
         {
             if (s == null || s.ship.get() == null)
             {
-                return false;
+                return;
             }
             state = s;
             mode = 2;
@@ -76,7 +67,6 @@ namespace Liberty.Game.Common
             combat_position = default;
             drift_time = 0.0f;
             drifting = false;
-            return true;
         }
 
         public bool get_zone_density(IObjRW? obj, TargetManager.ZoneDensity density)
@@ -130,10 +120,6 @@ namespace Liberty.Game.Common
             return density.get_level() <= field_targeting;
         }
 
-        public void set_db(IObjDB? arg0)
-        {
-        }
-
         public void update(float dt)
         {
             if (drifting)
@@ -151,8 +137,6 @@ namespace Liberty.Game.Common
         public void choose_target()
         {
             PathfindManager? pathfind = state.manager.pathfindManager;
-
-            counts.clear();
 
             IObjRW? leader = state.formation.get_formation_leader();
             IObjRW? leader_target = null;
@@ -211,10 +195,8 @@ namespace Liberty.Game.Common
                 ship.get_attitude(ref mine, ref theirs);
                 if (mine <= Reputation.HOSTILE_REPUTATION)
                 {
-                    counts.hostile++;
                     if (mine <= Reputation.MIN_REPUTATION)
                     {
-                        counts.enemies++;
                         if (fast_length(ship.get_transform().Translation - pos) < state.personality.get_range_threshold_value())
                         {
                             limit = Reputation.MIN_REPUTATION;
@@ -238,15 +220,6 @@ namespace Liberty.Game.Common
             ShipInfo?[] candidates = new ShipInfo?[16];
             foreach (ShipInfo ship in ships)
             {
-                if (ship.is_player())
-                {
-                    CShip? cship = CShip.cast(ship.ship.cobject());
-                    if (cship != null)
-                    {
-                        counts.player_attackers = cship.get_targeted_enemy_count();
-                    }
-                }
-
                 for (int i = 0; i < forcedTargetCount; i++)
                 {
                     if (ship.ship.get_id() == forcedTargets[i] && count < 16)
@@ -289,7 +262,7 @@ namespace Liberty.Game.Common
                 {
                     continue;
                 }
-                if (anywhere || pathfind.in_user_zone(ship.get_center(), ship.get_radius()))
+                if (anywhere || pathfind.in_user_zone(ship.get_center()))
                 {
                     if (count < 16)
                     {
@@ -298,17 +271,12 @@ namespace Liberty.Game.Common
                 }
             }
 
-            counts.candidates = count;
             uint attack_weapons = 15;
             if (count > 0)
             {
                 ShipInfo? chosen = pick_target(candidates, count, get_target(), ref attack_weapons);
                 if (chosen != null)
                 {
-                    if (chosen.is_player())
-                    {
-                        counts.target_is_player = true;
-                    }
                     weapons = attack_weapons;
                     set_target(chosen.ship, SUBOBJ_ID_NONE);
                     set_mode(0);
@@ -481,12 +449,7 @@ namespace Liberty.Game.Common
                         global::System.Array.Copy(matches, k + 1, matches, k, n - (k + 1));
                         n--;
                         k--;
-                        counts.player_dropped = true;
                         continue;
-                    }
-                    else
-                    {
-                        counts.player_crowded = true;
                     }
                 }
                 if (attackers < player_enemy_clamp_min)
@@ -519,7 +482,7 @@ namespace Liberty.Game.Common
             return null;
         }
 
-        public bool set_target(IObjRW? target, ushort subtarget_id)
+        public void set_target(IObjRW? target, ushort subtarget_id)
         {
             IObjRW? current = get_target();
             if (current != target)
@@ -528,41 +491,11 @@ namespace Liberty.Game.Common
                 {
                     state.ship.get().set_target(target, subtarget_id, -1);
                 }
-                return true;
+                return;
             }
-            return false;
         }
 
-        public override bool equipment(ushort id, uint type)
-        {
-            float distance = float.MaxValue;
-            if (type == 0x80)
-            {
-                IObjRW? target = get_target();
-                ref readonly Vector center = ref state.info.get_center();
-                Vector position = new Vector(0.0f, 0.0f, 0.0f);
-                target.get_sub_obj_center_of_mass(id, ref position);
-                Vector target_center = TurnHelper.get_center(target);
-                if (TurnHelper.clamped_dot(position - target_center, target_center - center) < 0.0f)
-                {
-                    distance = (target_center - state.info.get_center()).MagnitudeSquared();
-                }
-            }
-
-            if (distance < subtarget_distance)
-            {
-                subtarget_distance = distance;
-                subtarget = id;
-            }
-            return true;
-        }
-
-        public override bool collision_group(ushort arg0, uint arg1)
-        {
-            return false;
-        }
-
-        public Pub.AI.ScanResponse get_scan_response(uint arg0)
+        public Pub.AI.ScanResponse get_scan_response()
         {
             state.surroundings.invalidate();
             if (get_threat() >= state.personality.get_toughness_ratio(state.personality.job.loot_flee_threshold))
@@ -587,23 +520,6 @@ namespace Liberty.Game.Common
             }
             forcedTargets[forcedTargetCount++] = target;
             return 1;
-        }
-
-        public int remove_forced_target(uint target)
-        {
-            for (int i = 0; i < forcedTargetCount; i++)
-            {
-                if (forcedTargets[i] == target)
-                {
-                    for (int j = i; j < forcedTargetCount - 1; j++)
-                    {
-                        forcedTargets[j] = forcedTargets[j + 1];
-                    }
-                    forcedTargetCount--;
-                    return 1;
-                }
-            }
-            return 0;
         }
     }
 
@@ -633,12 +549,5 @@ namespace Liberty.Game.Common
             }
             return orders;
         }
-    }
-}
-
-namespace Liberty.Game.Server
-{
-    public static partial class Pub
-    {
     }
 }

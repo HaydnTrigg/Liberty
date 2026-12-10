@@ -10,8 +10,6 @@ public static partial class ivp_hull_manager
 
 public partial class IVP_Hull_Manager : IVP_Hull_Manager_Base
 {
-	public IVP_FLOAT get_current_hull_time() { return hull_value_last_vpsi; }
-	public IVP_FLOAT get_current_center_hull_time() { return hull_center_value_last_vpsi; }
 	public IVP_U_Min_List get_sorted_synapses() { return sorted_synapses; }
 
 	public void check_for_reset()
@@ -31,7 +29,7 @@ public partial class IVP_Hull_Manager : IVP_Hull_Manager_Base
 		return (hull_value_last_vpsi - hull_center_value_last_vpsi) + (gradient - center_gradient) * dt;
 	}
 
-	public IVP_FLOAT insert_lazy_synapse(IVP_Listener_Hull syn, IVP_Time t_now, IVP_DOUBLE delta_valid_hull_time)
+	public IVP_FLOAT insert_lazy_synapse(IVP_Listener_Hull syn, IVP_DOUBLE delta_valid_hull_time)
 	{
 		IVP_FLOAT val = hull_value_next_psi;
 		syn.minlist_index = sorted_synapses.add(syn, val + delta_valid_hull_time);
@@ -48,13 +46,6 @@ public partial class IVP_Hull_Manager : IVP_Hull_Manager_Base
 		sorted_synapses.remove_minlist_elem(syn.minlist_index);
 		IVP_FLOAT dt = t_now - this.last_vpsi_time;
 		IVP_FLOAT val = hull_value_last_vpsi + gradient * dt;
-		syn.minlist_index = sorted_synapses.add(syn, val + delta_valid_hull_time);
-	}
-
-	public void update_lazy_synapse(IVP_Listener_Hull syn, IVP_Time t_now, IVP_DOUBLE delta_valid_hull_time)
-	{
-		sorted_synapses.remove_minlist_elem(syn.minlist_index);
-		IVP_FLOAT val = hull_value_next_psi;
 		syn.minlist_index = sorted_synapses.add(syn, val + delta_valid_hull_time);
 	}
 

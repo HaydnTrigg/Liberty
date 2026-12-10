@@ -36,10 +36,5 @@ public partial class AttribStackNode : RDLNode
     {
     }
 
-    public override AttribStackNode? ToAttribStackNode()
-    {
-        return this;
-    }
-
     private AttribStackNode.Op op;
 }

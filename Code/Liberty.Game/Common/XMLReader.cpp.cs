@@ -12,30 +12,8 @@ public partial class XMLReader
         return result;
     }
 
-    public override bool read_file(RenderDisplayList list, string? file_name)
+    public override void extract_text_from_buffer(ref string text, uint max_length, global::System.ReadOnlySpan<byte> buffer, uint size)
     {
-        RDLXParser parser = new(list);
-        bool result = parser.create() && parser.parse_file(file_name);
-        parser.Delete();
-        return result;
-    }
-
-    public override bool extract_text_from_buffer(ref string arg0, uint arg1, ref uint arg2, global::System.ReadOnlySpan<byte> arg3, uint arg4)
-    {
-        return false;
-    }
-}
-
-public partial class XMLWriter
-{
-    public override bool write_buffer(RenderDisplayList arg0, global::System.Span<byte> arg1, uint arg2, ref uint arg3)
-    {
-        return false;
-    }
-
-    public override bool write_file(RenderDisplayList arg0, string? arg1)
-    {
-        return false;
     }
 }
 
@@ -188,24 +166,6 @@ internal static partial class XMLReader_cpp
             return run() == S_OK;
         }
 
-        public bool parse_file(string? file_name)
-        {
-            string url = Text.Fit(file_name, 999);
-            global::System.IO.FileStream stream;
-            try
-            {
-                stream = new global::System.IO.FileStream(url, global::System.IO.FileMode.Open, global::System.IO.FileAccess.Read,
-                    global::System.IO.FileShare.Read);
-            }
-            catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException
-                or global::System.ArgumentException or global::System.NotSupportedException)
-            {
-                return false;
-            }
-            reader = global::System.Xml.XmlReader.Create(stream, settings);
-            return run() == S_OK;
-        }
-
         private int run()
         {
             global::System.Xml.XmlReader document = reader!;
@@ -219,9 +179,7 @@ internal static partial class XMLReader_cpp
                     {
                         case global::System.Xml.XmlNodeType.Element:
                             {
-                                string uri = document.NamespaceURI;
                                 string local = document.LocalName;
-                                string qualified = document.Name;
                                 bool empty = document.IsEmptyElement;
                                 StdVector<string> prefixes = new();
                                 StdVector<StdPair<string, string>> attributes = new();
@@ -232,8 +190,7 @@ internal static partial class XMLReader_cpp
                                         if (document.NamespaceURI == "http://www.w3.org/2000/xmlns/")
                                         {
                                             string prefix = document.Prefix == "xmlns" ? document.LocalName : "";
-                                            string target = document.Value;
-                                            startPrefixMapping(prefix, prefix.Length, target, target.Length);
+                                            startPrefixMapping();
                                             prefixes.push_back(prefix);
                                         }
                                         else
@@ -244,10 +201,10 @@ internal static partial class XMLReader_cpp
                                     while (document.MoveToNextAttribute());
                                     document.MoveToElement();
                                 }
-                                startElement(uri, uri.Length, local, local.Length, qualified, qualified.Length, attributes);
+                                startElement(local, local.Length, attributes);
                                 if (empty)
                                 {
-                                    endElement(uri, uri.Length, local, local.Length, qualified, qualified.Length);
+                                    endElement(local, local.Length);
                                     end_prefix_mappings(prefixes);
                                 }
                                 else
@@ -259,10 +216,8 @@ internal static partial class XMLReader_cpp
 
                         case global::System.Xml.XmlNodeType.EndElement:
                             {
-                                string uri = document.NamespaceURI;
                                 string local = document.LocalName;
-                                string qualified = document.Name;
-                                endElement(uri, uri.Length, local, local.Length, qualified, qualified.Length);
+                                endElement(local, local.Length);
                                 StdVector<string> prefixes = open.back();
                                 open.pop_back();
                                 end_prefix_mappings(prefixes);
@@ -281,9 +236,7 @@ internal static partial class XMLReader_cpp
 
                         case global::System.Xml.XmlNodeType.ProcessingInstruction:
                             {
-                                string target = document.Name;
-                                string data = document.Value;
-                                processingInstruction(target, target.Length, data, data.Length);
+                                processingInstruction();
                             }
                             break;
                     }
@@ -299,33 +252,29 @@ internal static partial class XMLReader_cpp
 
         private void end_prefix_mappings(StdVector<string> prefixes)
         {
-            foreach (string prefix in prefixes)
+            foreach (string _ in prefixes)
             {
-                endPrefixMapping(prefix, prefix.Length);
+                endPrefixMapping();
             }
         }
 
-        public virtual int startDocument()
+        public virtual void startDocument()
         {
-            return S_OK;
         }
 
-        public virtual int endDocument()
+        public virtual void endDocument()
         {
-            return S_OK;
         }
 
-        public virtual int startPrefixMapping(string? arg0, int arg1, string? arg2, int arg3)
+        public virtual void startPrefixMapping()
         {
-            return S_OK;
         }
 
-        public virtual int endPrefixMapping(string? arg0, int arg1)
+        public virtual void endPrefixMapping()
         {
-            return S_OK;
         }
 
-        public virtual int startElement(string? arg0, int arg1, string? name, int length, string? arg4, int arg5, StdVector<StdPair<string, string>> attributes)
+        public virtual void startElement(string? name, int length, StdVector<StdPair<string, string>> attributes)
         {
             if (@is(name, length, "RDL"))
             {
@@ -415,19 +364,17 @@ internal static partial class XMLReader_cpp
             {
                 list.nodes.push_back(new RDLNodePtr(new AttribStackNode(POP_DEFAULTS)));
             }
-            return S_OK;
         }
 
-        public virtual int endElement(string? arg0, int arg1, string? name, int length, string? arg4, int arg5)
+        public virtual void endElement(string? name, int length)
         {
             if (!@is(name, length, "RDL") && !@is(name, length, "TRA") && @is(name, length, "TEXT"))
             {
                 in_text = false;
             }
-            return S_OK;
         }
 
-        public virtual int characters(string? chars, int length)
+        public virtual void characters(string? chars, int length)
         {
             if (!list.nodes.empty() && in_text)
             {
@@ -437,22 +384,10 @@ internal static partial class XMLReader_cpp
                     node.append_text(chars, length);
                 }
             }
-            return S_OK;
         }
 
-        public virtual int ignorableWhitespace(string? arg0, int arg1)
+        public virtual void processingInstruction()
         {
-            return S_OK;
-        }
-
-        public virtual int processingInstruction(string? arg0, int arg1, string? arg2, int arg3)
-        {
-            return S_OK;
-        }
-
-        public virtual int skippedEntity(string? arg0, int arg1)
-        {
-            return S_OK;
         }
 
         private static void for_each_attribute(StdVector<StdPair<string, string>> attributes, global::System.Action<string, int, string, int> function)

@@ -27,8 +27,6 @@ public sealed partial class TextureLibrary
 
     public GraphicsResult LoadLibrary(UtfEntry directory, out uint libraryId) => LoadLibrary(directory, true, out libraryId);
 
-    public GraphicsResult LoadLibrary(UtfEntry directory) => LoadLibrary(directory, false, out _);
-
     public GraphicsResult LoadTexture(UtfEntry directory, string name) => LoadTexture(directory, name, out _, false);
 
     public GraphicsResult LoadLibrary(Liberty.Files.FileSystems.FileSystem? files, out uint libraryId)

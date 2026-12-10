@@ -25,10 +25,9 @@ public partial class InstanceBox
         return (min + max) * 0.5f;
     }
 
-    public float get_sphere(ref Vector center)
+    public void get_sphere(ref Vector center)
     {
         center = get_center();
-        return (max - center).Magnitude();
     }
 
     public ref readonly Vector get_max()

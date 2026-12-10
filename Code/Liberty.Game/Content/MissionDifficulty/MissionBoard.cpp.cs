@@ -11,7 +11,6 @@ public partial class RandomMissionInfo
         offer_group = unchecked((uint)-1);
         enemy_group = unchecked((uint)-1);
         offer_base = 0;
-        offer_ids = 0;
         reward = 0;
         rep_reward = 0.0f;
         rep_hit = 0.0f;
@@ -24,7 +23,6 @@ public partial class RandomMissionInfo
     {
         CFile.fprintf(file!, "offer_group = %d\n", offer_group);
         CFile.fprintf(file!, "offer_base = %u\n", offer_base);
-        CFile.fprintf(file!, "offer_ids = %d\n", offer_ids);
         CFile.fprintf(file!, "reward = %d\n", reward);
         WriteFloat(file, "rep_reward", rep_reward);
         WriteFloat(file, "rep_hit", rep_hit);
@@ -41,10 +39,6 @@ public partial class RandomMissionInfo
         else if (ini.is_value("offer_base"))
         {
             offer_base = (uint)ini.get_value_int(0);
-        }
-        else if (ini.is_value("offer_ids"))
-        {
-            offer_ids = ini.get_value_int(0);
         }
         else if (ini.is_value("reward"))
         {
@@ -71,7 +65,7 @@ public partial class RandomMissionInfo
 
 public static partial class Globals
 {
-    public static bool CreateMissionCreator(string? type, MissionCreateInfo info)
+    public static bool CreateMissionCreator(MissionCreateInfo info)
     {
         info.mission = new DestroyMissionCreator();
         return true;

@@ -36,7 +36,7 @@ public partial class Simple
         return CSimple.cast(((CBase)this).cobject())!.type;
     }
 
-    public void set_listed(uint unused, int state)
+    public void set_listed(int state)
     {
         listed = state == 1;
         if (listed)

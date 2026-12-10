@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CEThruster_cpp;
 
 public static partial class ThrusterEquipConsts
 {
@@ -45,14 +44,14 @@ public partial class CEThruster
         return result;
     }
 
-    public override bool EnableController()
+    public override void EnableController()
     {
-        return ((CPhysControllerEquip)this).ControlObject(owner);
+        ((CPhysControllerEquip)this).ControlObject(owner);
     }
 
-    public override bool DisableController()
+    public override void DisableController()
     {
-        return CPhysControllerEquip.DisableController(this);
+        CPhysControllerEquip.DisableController(this);
     }
 
     public override bool IsControllerEnabled()
@@ -98,6 +97,3 @@ public partial class CEThruster
     }
 }
 
-internal static partial class CEThruster_cpp
-{
-}

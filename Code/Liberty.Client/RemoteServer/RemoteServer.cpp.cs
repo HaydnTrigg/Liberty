@@ -13,7 +13,6 @@ public partial class CRemoteServer : IServerImpl
 {
     private global::Liberty.Client.DPClient? connection;
     private IClient? client;
-    private int activeConnection = 0;
 }
 
 public partial class CRemoteConnection : global::Liberty.Client.DPClient
@@ -60,12 +59,9 @@ public partial class CRemoteServer
         if (started)
         {
             factory = GetPacketFactory();
-            if (factory != null)
-            {
-                RegisterClientPackets(factory);
-                RegisterCommonPackets(factory);
-                RegisterServerPackets(factory);
-            }
+            RegisterClientPackets(factory);
+            RegisterCommonPackets(factory);
+            RegisterServerPackets(factory);
         }
         return started;
     }
@@ -93,7 +89,7 @@ public partial class CRemoteServer
         FreeClientDll();
     }
 
-    public override int Update()
+    public override void Update()
     {
         GiveServerRunPermission();
         if (connection != null)
@@ -101,24 +97,10 @@ public partial class CRemoteServer
             connection.DispatchMsgs();
         }
         WaitForClientRunPermission();
-        return 1;
     }
 
-    public override void ElapseTime(float arg0)
+    public override void ElapseTime(float seconds)
     {
-    }
-
-    public override void SetActiveConnection(EFLConnection active)
-    {
-        if ((int)active < 2)
-        {
-            activeConnection = (int)active;
-        }
-    }
-
-    public override bool SwapConnections(EFLConnection arg0, EFLConnection arg1)
-    {
-        return false;
     }
 
     public override void Connect(string? address, ref string password)
@@ -154,7 +136,7 @@ public partial class CRemoteServer
         connection.Connect(host, ports.data().ToArray(), ports.size(), passwordText);
     }
 
-    public override void DisConnect(uint arg0, EFLConnection arg1)
+    public override void DisConnect(uint client)
     {
         Disconnected();
     }
@@ -175,7 +157,6 @@ public partial class CRemoteServer
         {
             connection.Send(new global::System.ReadOnlySpan<byte>(buffer, 0, (int)written));
         }
-        packet!.Release();
     }
 
     public void Receive(byte[] data, uint size)
@@ -197,7 +178,6 @@ public partial class CRemoteServer
             uint read = 0;
             if (packet!.UnSerialize(global::System.MemoryExtensions.AsMemory(data, pos), left, ref read) != PACKET_OK)
             {
-                packet.Release();
                 continue;
             }
             pos += (int)read;
@@ -209,7 +189,7 @@ public partial class CRemoteServer
 
 public partial class IServerImpl
 {
-    public override bool Startup(SStartupInfo arg0)
+    public override bool Startup(SStartupInfo info)
     {
         return false;
     }
@@ -218,43 +198,28 @@ public partial class IServerImpl
     {
     }
 
-    public override int Update()
-    {
-        return 1;
-    }
-
-    public override void ElapseTime(float arg0)
+    public override void Update()
     {
     }
 
-    public override void SetActiveConnection(EFLConnection arg0)
+    public override void ElapseTime(float seconds)
     {
     }
 
-    public override bool SwapConnections(EFLConnection arg0, EFLConnection arg1)
-    {
-        return true;
-    }
-
-    public override void Connect(string? arg0, ref string arg1)
+    public override void Connect(string? address, ref string password)
     {
     }
 
-    public override void DisConnect(uint arg0, EFLConnection arg1)
+    public override void DisConnect(uint client)
     {
     }
 
-    public override void OnConnect(uint arg0)
+    public override void OnConnect(uint client)
     {
     }
 
-    public override void PushToServer(CDAPacket? arg0)
+    public override void PushToServer(CDAPacket? packet)
     {
-    }
-
-    public override void DumpPacketStats(string? file_name)
-    {
-        GetPacketFactory()!.DumpStats(file_name);
     }
 }
 

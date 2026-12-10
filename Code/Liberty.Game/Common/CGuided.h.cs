@@ -40,11 +40,6 @@ public partial class CGuided : CMunition
         return target.get();
     }
 
-    public bool motor_on()
-    {
-        return motor != null && age >= motor.delay && motor.lifetime + motor.delay >= age;
-    }
-
     public void set_sub_target(ushort id)
     {
         if (munitionarch().is_guided())

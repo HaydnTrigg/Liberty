@@ -226,7 +226,6 @@ public static unsafe partial class IVP_Compact_Ledge_Solver
 		IVP_DOUBLE q = (RR * sq - sr * QR);
 		IVP_DOUBLE r = (QQ * sr - sq * QR);
 
-		result.scale = Det;
 
 		ref byte res = ref Unsafe.As<IVP_FLOAT, byte>(ref result.checks[0]);
 		Unsafe.As<byte, IVP_FLOAT>(ref Unsafe.Add(ref res, ivp_uqr_mod_table[this_edge_index])) = r;
@@ -443,15 +442,11 @@ public static unsafe partial class IVP_Compact_Ledge_Solver
 			throw ivp_fatal_error();
 		}
 
-		IVP_Compact_Edge** pK = stackalloc IVP_Compact_Edge*[2];
 		IVP_Compact_Edge** pL = stackalloc IVP_Compact_Edge*[2];
-		pK[0] = K;
-		pK[1] = K->get_next();
 		pL[0] = L;
 		pL[1] = L->get_next();
 
 		IVP_DOUBLE min_len = P_DOUBLE_MAX;
-		IVP_Compact_Edge* min_Kp = null;
 		int i;
 		for (i = 0; i <= 1; i++)
 		{
@@ -461,13 +456,11 @@ public static unsafe partial class IVP_Compact_Ledge_Solver
 			if (h_len < min_len)
 			{
 				min_len = h_len;
-				min_Kp = pL[i];
 			}
 			IVP_DOUBLE h_len_2 = calc_qlen_PK_K_space(in kkin.K_Los[i], m_cache_L.get_compact_ledge(), L);
 			if (h_len_2 < min_len)
 			{
 				min_len = h_len_2;
-				min_Kp = pK[i];
 			}
 		}
 		return min_len;

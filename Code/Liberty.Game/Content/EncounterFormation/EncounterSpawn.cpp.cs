@@ -4,7 +4,7 @@ using static Liberty.Game.Content.EncounterSpawn_cpp;
 
 public partial class Encounter
 {
-    public bool update_factions(EncounterFormation formation)
+    public void update_factions(EncounterFormation formation)
     {
         formation.factions.clear();
 
@@ -50,12 +50,11 @@ public partial class Encounter
 
         if (both.empty())
         {
-            return false;
+            return;
         }
 
         formation.factions.reserve(this.factions.size() < both.size() ? this.factions.size() : both.size());
         SelectWeights(formation.factions, this.factions, both);
-        return !formation.factions.empty();
     }
 
     public bool pick_faction(EncounterFormation formation)
@@ -155,7 +154,7 @@ public partial class Encounter
         SystemZone? zone = sys!.find_zone(this.zone);
 
         make_ships(formation, ships, zone, spawn.controller);
-        if (Pub.SinglePlayer() && spawn.flag && !ships.empty())
+        if (Pub.SinglePlayer() && spawn.nearby && !ships.empty())
         {
             ships.front().despawn_timer = 76.0f;
         }
@@ -190,7 +189,7 @@ public partial class Encounter
                 }
 
                 weighted_vector<StdPair<uint, uint>> cargo = new();
-                PickCargo(sys, ships.front(), cargo);
+                PickCargo(ships.front(), cargo);
                 if (!cargo.empty())
                 {
                     for (StdList<NpcShipInfo>.Iterator it = Std.next(ships.begin()); it != ships.end(); ++it)
@@ -396,7 +395,7 @@ public partial class Encounter
                             else
                             {
                                 sys!.create_ships(ships, 0, created);
-                                if (spawn.flag)
+                                if (spawn.nearby)
                                 {
                                     GcsPhantomHandler handler = (GcsPhantomHandler)GetGcsHandler(0)!;
                                     foreach (NpcShip? npc in created)
@@ -408,7 +407,6 @@ public partial class Encounter
 
                             foreach (NpcShip? npc in created)
                             {
-                                npc!.encounter = nickname;
                                 formation.spawned.push_back(npc.get_id());
                             }
                         }
@@ -454,7 +452,7 @@ public partial class Encounter
                 }
             }
 
-            int near_count = CountShipsInView(GetSystemInfo(system), position, g_density_range, g_density_range2,
+            int near_count = CountShipsInView(GetSystemInfo(system), position, DENSITY_RANGE, DENSITY_VIEW_RANGE,
                 new global::System.ReadOnlySpan<uint>(in ship_class));
             if (count >= 1 && near_count + count > restriction.most)
             {
@@ -512,10 +510,10 @@ internal static partial class EncounterSpawn_cpp
             if (it == ships.begin())
             {
                 int first_name = (int)name.first_name;
-                GetFirstName(rep.name, rep.call_sign, ref first_name);
+                GetFirstName(rep.name, ref first_name);
                 name.first_name = (uint)first_name;
                 int last_name = (int)name.last_name;
-                GetLastName(rep.name, rep.call_sign, ref last_name);
+                GetLastName(rep.name, ref last_name);
                 name.last_name = (uint)last_name;
             }
             name.number++;

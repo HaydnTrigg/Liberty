@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.DamageList_cpp;
 
 public partial struct DamageEntry
 {
@@ -23,26 +22,11 @@ public partial struct DamageEntry
     {
         return !(right == left);
     }
-
-    public static bool operator <(DamageEntry left, DamageEntry right)
-    {
-        return right.subObj < left.subObj;
-    }
-
-    public static bool operator >(DamageEntry left, DamageEntry right)
-    {
-        return right.subObj > left.subObj;
-    }
-
-    public static string? FateToString(DamageEntry.SubObjFate arg0)
-    {
-        return "???";
-    }
 }
 
 public partial class DamageList
 {
-    public static string? DmgCauseToString(DamageCause arg0)
+    public static string? DmgCauseToString()
     {
         return "???";
     }
@@ -83,6 +67,3 @@ public partial class DamageList
     }
 }
 
-internal static partial class DamageList_cpp
-{
-}

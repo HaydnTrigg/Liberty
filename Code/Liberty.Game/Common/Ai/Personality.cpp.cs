@@ -1,11 +1,7 @@
 
 namespace Liberty.Game.Common
 {
-    using static Liberty.Game.Common.Personality_cpp;
 
-    internal static partial class Personality_cpp
-    {
-    }
 }
 
 namespace Liberty.Game.Server
@@ -138,7 +134,6 @@ namespace Liberty.Game.Server
                         buzz_break_direction_weight[1] = 0.0f;
                         buzz_break_direction_weight[2] = 0.0f;
                         buzz_break_direction_weight[3] = 0.0f;
-                        buzz_break_direction_cone_angle = 0.0f;
                         buzz_break_turn_throttle = 1.0f;
                         buzz_pass_by_roll_throttle = 0.0f;
                         buzz_drop_bomb_on_pass_by = false;
@@ -275,7 +270,6 @@ namespace Liberty.Game.Server
                 {
                     public MineUseStruct()
                     {
-                        mine_launch_interval = 0.0f;
                         mine_launch_cone_angle = 0.3926991f;
                         mine_launch_range = 400.0f;
                     }
@@ -298,7 +292,6 @@ namespace Liberty.Game.Server
                         missile_launch_interval_variance_percent = 0.4f;
                         missile_launch_cone_angle = 0.3926991f;
                         missile_launch_range = -1.0f;
-                        missile_launch_allow_out_of_range = false;
                         anti_cruise_missile_min_distance = 300.0f;
                         anti_cruise_missile_max_distance = 2500.0f;
                         anti_cruise_missile_pre_fire_delay = 2.0f;
@@ -334,8 +327,6 @@ namespace Liberty.Game.Server
                         fire_missiles_damage_trigger_time = 0.5f;
                         fire_guns_damage_trigger_percent = 1.0f;
                         fire_guns_damage_trigger_time = 1.0f;
-                        unknown3C = 0;
-                        unknown40 = 0;
                     }
                 }
             }
@@ -439,7 +430,6 @@ namespace Liberty.Game.Server
                         combat_drift_distance = 10000.0f;
                         range_threshold = 0;
                         scene_toughness_threshold = TOUGHNESS_TYPE.EQUAL;
-                        target_toughness_preference = TOUGHNESS_TYPE.EQUAL;
                         scan_chance = SCAN_CHANCE_DEFAULT;
                         attack_order[0].type = 11;
                         attack_order[0].distance = 5000.0f;
@@ -564,7 +554,6 @@ namespace Liberty.Game.Server
                     position = new Vector(0.0f, 0.0f, 0.0f);
                     thrust = -1.0f;
                     keepMoving = false;
-                    unknown59 = true;
                     forceCruise = false;
                     noCruise = false;
                     paceObject = 0;
@@ -636,8 +625,6 @@ namespace Liberty.Game.Server
                 {
                     target = 0;
                     distance = 150.0f;
-                    unknown14 = 0;
-                    unknown18 = 0;
                 }
 
                 public override bool validate()
@@ -701,31 +688,11 @@ namespace Liberty.Game.Server
     {
         public static partial class AI
         {
-            public partial class DirectiveRamOp
-            {
-                public DirectiveRamOp() : base(OP_TYPE.OP_DIRECTIVE_RAM)
-                {
-                    target = 0;
-                }
-
-                public override bool validate()
-                {
-                    return target != 0;
-                }
-            }
-        }
-    }
-
-    public static partial class Pub
-    {
-        public static partial class AI
-        {
             public partial class DirectiveTractorBeamOp
             {
                 public DirectiveTractorBeamOp() : base(OP_TYPE.OP_DIRECTIVE_TRACTOR_BEAM)
                 {
                     target = 0;
-                    unknown10 = true;
                 }
 
                 public override bool validate()
@@ -744,48 +711,6 @@ namespace Liberty.Game.Server
             {
                 public DirectiveFormationOp() : base(OP_TYPE.OP_DIRECTIVE_FORMATION)
                 {
-                }
-
-                public override bool validate()
-                {
-                    return true;
-                }
-            }
-        }
-    }
-
-    public static partial class Pub
-    {
-        public static partial class AI
-        {
-            public partial class DirectiveEvadeOp
-            {
-                public DirectiveEvadeOp() : base(OP_TYPE.OP_DIRECTIVE_EVADE)
-                {
-                    target = 0;
-                }
-
-                public override bool validate()
-                {
-                    return target != 0;
-                }
-            }
-        }
-    }
-
-    public static partial class Pub
-    {
-        public static partial class AI
-        {
-            public partial class DirectiveDrasticEvadeOp
-            {
-                public DirectiveDrasticEvadeOp() : base(OP_TYPE.OP_DIRECTIVE_DRASTIC_EVADE)
-                {
-                    unknown20 = 0;
-                    unknown24 = new Vector(0.0f, 0.0f, 0.0f);
-                    nudge = new Vector(0.0f, 0.0f, 0.0f);
-                    evadeType = 0;
-                    time = 1.0f;
                 }
 
                 public override bool validate()
@@ -877,7 +802,6 @@ namespace Liberty.Game.Server
                 {
                     target = 0;
                     nextRing = 0;
-                    position = 0.0f;
                 }
 
                 public override bool validate()
@@ -949,25 +873,6 @@ namespace Liberty.Game.Server
     {
         public static partial class AI
         {
-            public partial class DirectiveWaitForShip
-            {
-                public DirectiveWaitForShip() : base(OP_TYPE.OP_DIRECTIVE_WAIT_FOR_SHIP)
-                {
-                    target = 0;
-                }
-
-                public override bool validate()
-                {
-                    return target != 0;
-                }
-            }
-        }
-    }
-
-    public static partial class Pub
-    {
-        public static partial class AI
-        {
             public partial class DirectiveIdleOp
             {
                 public DirectiveIdleOp() : base(OP_TYPE.OP_DIRECTIVE_IDLE)
@@ -993,7 +898,6 @@ namespace Liberty.Game.Server
                     lead = true;
                     period = 10.0f;
                     maxAngle = MathConstants.Pi / 8;
-                    unknownAC = 3;
                     maxClosing = 10.0f;
                     minClosing = -10.0f;
                     range = 400.0f;

@@ -9,7 +9,6 @@ internal static partial class NN_NewsVendor_cpp
     internal const uint IDS_CLOSE_TIP = 0x42A;
     internal const uint IDS_HEADLINE_TIP = 0x42B;
     internal static readonly string? TICKER_FONT = "NewsTicker";
-    internal const float TICKER_SIZE = 2.7f;
     internal const float TICKER_SPEED = 50.0f;
     internal const float TICKER_WIDTH = 0.73125f;
     internal const int TICKER_MIN_LENGTH = 128;
@@ -89,8 +88,6 @@ internal static partial class NN_NewsVendor_cpp
         private StaticControl? background;
     }
 
-    internal static WINFACTORY<NN_News> factory;
-
     public partial class NN_News
     {
         protected override void Destruct()
@@ -120,25 +117,20 @@ internal static partial class NN_NewsVendor_cpp
             origin = new Vector(0.0f, -0.1f, -1.498f);
             Vector zero = new Vector(0.0f, 0.0f, 0.0f);
             background = create_static("NewsBackground", "Interface\\NeuroNet\\NewsVendor\\NEWS_background.cmp", origin,
-                null, zero, false, false, false, true, true, false, true, 0, 0, false, zero);
+                null, zero, false, false, false, true, true, false, 0);
             create_static("NewsHeadlinesFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineframe.3db",
-                origin + new Vector(-0.215f, 0.217f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-                false, zero);
+                origin + new Vector(-0.215f, 0.217f, 0.0f), null, zero, false, false, false, true, true, false, 0);
             create_static("NewsStoryFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_textframe.3db",
-                origin + new Vector(-0.006f, -0.149f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-                false, zero);
+                origin + new Vector(-0.006f, -0.149f, 0.0f), null, zero, false, false, false, true, true, false, 0);
             create_static("NewsVideoFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_videowindow.3db",
-                origin + new Vector(0.364f, 0.24f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-                false, zero);
-            create_text("NewsTitle", "PageHeader", origin + new Vector(-0.003f, 0.471f, 0.0f), null, 1.22f, 0.03f, 2.0f,
-                (int)IDS_TITLE, 1, 0, false);
+                origin + new Vector(0.364f, 0.24f, 0.0f), null, zero, false, false, false, true, true, false, 0);
+            create_text("NewsTitle", "PageHeader", origin + new Vector(-0.003f, 0.471f, 0.0f), null, 1.22f, 0.03f, (int)IDS_TITLE, 1, 0, false);
             materials = LoadMaterialLibrary("Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db");
             create_static("NewsVideoScreen", "Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db",
-                origin + new Vector(0.364f, 0.24f, 0.0f), null, zero, false, false, false, true, true, false, true, 0, 0,
-                false, zero);
+                origin + new Vector(0.364f, 0.24f, 0.0f), null, zero, false, false, false, true, true, false, 0);
             closeButton = create_button_control("NewsCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
                 "ui_select_item", null, origin + new Vector(0.591f, 0.461f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f),
-                false, false, false, false, (int)IDS_CLOSE_TIP, 0, 0);
+                false, false, (int)IDS_CLOSE_TIP, 0, 0);
 
             Vector top = origin + new Vector(-0.39f, 0.36f, 0.0f);
             for (int i = 0; i < ROW_COUNT; i++)
@@ -146,17 +138,16 @@ internal static partial class NN_NewsVendor_cpp
                 Vector row = top - new Vector(0.0f, i * 0.0615f, 0.0f);
                 name = CFormat.Sprintf("NewsHeadlineIcon%d", i);
                 rowIcons[i] = create_static(name, "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
-                    row + new Vector(-0.125f, 0.0f, 0.0f), null, zero, false, false, false, true, false, false, true, 0, 0,
-                    false, zero);
+                    row + new Vector(-0.125f, 0.0f, 0.0f), null, zero, false, false, false, true, false, false, 0);
                 name = CFormat.Sprintf("NewsHeadlineIconFrame%d", i);
                 rowIconFrames[i] = create_button(name, "ui_select_item", row + new Vector(-0.125f, 0.0f, 0.0f),
-                    new Vector(0.03f, 0.03f, 0.0f), false, false, (int)IDS_HEADLINE_TIP, 0, 0);
+                    new Vector(0.03f, 0.03f, 0.0f), false, (int)IDS_HEADLINE_TIP, 0, 0);
                 name = CFormat.Sprintf("NewsHeadlineBox%d", i);
                 rowBoxes[i] = create_button(name, null, row + new Vector(0.19f, 0.0f, 0.0f), new Vector(0.245f, 0.031f, 0.0f),
-                    false, false, (int)IDS_HEADLINE_TIP, 0, 0);
+                    false, (int)IDS_HEADLINE_TIP, 0, 0);
                 name = CFormat.Sprintf("NewsHeadlineHeadline%d", i);
                 rowPositions[i] = row + new Vector(-0.045f, 0.036f, 0.0f);
-                rowHeadlines[i] = create_text(name, "NewsMission", rowPositions[i], null, 0.475f, 0.03f, 1.5f, 0, 0, 0,
+                rowHeadlines[i] = create_text(name, "NewsMission", rowPositions[i], null, 0.475f, 0.03f, 0, 0, 0,
                     true);
                 rowHeadlines[i]!.block!.set_wrap(true);
             }
@@ -164,12 +155,12 @@ internal static partial class NN_NewsVendor_cpp
             scroll = create_scroll("NewsHeadlineScroll", origin + new Vector(0.09f, 0.39699998f, 0.0f), 0.019f, 0.317f, 0, 5,
                 5, false);
             ticker = create_text("NewsTicker", TICKER_FONT, origin + new Vector(0.10500002f, -0.342f, 0.0f), null, 1.35f,
-                0.03f, TICKER_SIZE, 0, 0, 0, false);
+                0.03f, 0, 0, 0, false);
             storyIcon = create_static("NewsStoryIcon", "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
                 new Vector(-0.535f, -0.111f, origin.Z), null, new Vector(0.03f, 0.03f, 0.0f), false, false, false, true, false,
-                false, true, 0, 0, false, zero);
+                false, 0);
             storyHeadline = create_text("NewsStoryHeadline", "Normal", origin + new Vector(0.02f, -0.006f, 0.0f), null,
-                1.18f, 0.03f, 1.8f, 0, 1, 0, false);
+                1.18f, 0.03f, 0, 1, 0, false);
             storyText = create_rich_text("NewsStoryText", 1.08f, 0.27f, origin + new Vector(-0.556f, -0.051f, 0.0f), true);
             zOrder = ORDER_CONTROLS;
             set_offset(zero);
@@ -178,7 +169,7 @@ internal static partial class NN_NewsVendor_cpp
             build_list();
             build_ticker();
             select_story();
-            ((Event.Handler)this).add_cancel(0);
+            ((Event.Handler)this).add_cancel();
 
             stop_sound();
             sound = new ID_String("news_vendor_open");
@@ -187,7 +178,7 @@ internal static partial class NN_NewsVendor_cpp
             return base.setup(parent, param);
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             switch (message)
             {
@@ -196,9 +187,9 @@ internal static partial class NN_NewsVendor_cpp
                     return 0;
 
                 case SCROLL_CHANGED:
-                    if (arg1 == MsgArg.Of(scroll) && arg2.AsInt() != firstRow)
+                    if (wParam == MsgArg.Of(scroll) && lParam.AsInt() != firstRow)
                     {
-                        firstRow = arg2.AsInt();
+                        firstRow = lParam.AsInt();
                         refresh();
                     }
                     return 0;
@@ -215,14 +206,14 @@ internal static partial class NN_NewsVendor_cpp
                         {
                             hoverRow = -1;
                         }
-                        if (arg1 == MsgArg.Of(rowIconFrames[i])
-                            || arg1 == MsgArg.Of(rowBoxes[i]))
+                        if (wParam == MsgArg.Of(rowIconFrames[i])
+                            || wParam == MsgArg.Of(rowBoxes[i]))
                         {
-                            if (arg1 != MsgArg.Of(rowIconFrames[i]))
+                            if (wParam != MsgArg.Of(rowIconFrames[i]))
                             {
                                 rowIconFrames[i]!.handle_message(message, 0, 0);
                             }
-                            if (arg1 != MsgArg.Of(rowBoxes[i]))
+                            if (wParam != MsgArg.Of(rowBoxes[i]))
                             {
                                 rowBoxes[i]!.handle_message(message, 0, 0);
                             }
@@ -231,13 +222,8 @@ internal static partial class NN_NewsVendor_cpp
                     }
                     return 0;
 
-                case WIN_VENDOR_SHOW_AT:
-                    set_offset((Vector)arg1.Ref!);
-                    move_to(transform.Translation);
-                    return 0;
-
                 case WIN_CLICKED:
-                    if (arg1 == MsgArg.Of(closeButton))
+                    if (wParam == MsgArg.Of(closeButton))
                     {
                         close();
                         return 0;
@@ -246,8 +232,8 @@ internal static partial class NN_NewsVendor_cpp
                     selectedRow = -1;
                     for (int i = 0; i < ROW_COUNT; i++)
                     {
-                        if (arg1 == MsgArg.Of(rowIconFrames[i])
-                            || arg1 == MsgArg.Of(rowBoxes[i]))
+                        if (wParam == MsgArg.Of(rowIconFrames[i])
+                            || wParam == MsgArg.Of(rowBoxes[i]))
                         {
                             selectedRow = i;
                             break;

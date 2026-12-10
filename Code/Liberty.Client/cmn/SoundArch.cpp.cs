@@ -259,18 +259,18 @@ public static partial class Archetype_Client
             }
         }
 
-        public bool read(INI_Reader ini)
+        public void read(INI_Reader ini)
         {
             if (ini.is_value("file"))
             {
                 file = new UniqueCacheString(ini.get_value_string());
-                return true;
+                return;
             }
 
             if (ini.is_value("attenuation"))
             {
                 attenuation = FloatToInt(ini.get_value_float(0));
-                return true;
+                return;
             }
 
             if (ini.is_value("range"))
@@ -285,7 +285,7 @@ public static partial class Archetype_Client
                     max_distance = ini.get_value_float(1);
                 }
 
-                return true;
+                return;
             }
 
             if (ini.is_value("persistent"))
@@ -304,7 +304,7 @@ public static partial class Archetype_Client
                     Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown 'persistent' value %s.\n", "Lancer/cmn/SoundArch.cpp", 399, value);
                 }
 
-                return true;
+                return;
             }
 
             if (ini.is_value("type"))
@@ -315,30 +315,30 @@ public static partial class Archetype_Client
                     if (CRuntime.StrICmp(value, entry.name) == 0)
                     {
                         type = entry.type;
-                        return true;
+                        return;
                     }
                 }
 
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown 'type' value %s.\n", "Lancer/cmn/SoundArch.cpp", 417, value);
-                return true;
+                return;
             }
 
             if (ini.is_value("streamer"))
             {
                 streamer = ini.get_bool(0);
-                return true;
+                return;
             }
 
             if (ini.is_value("is_2d"))
             {
                 is_2d = ini.get_value_bool(0);
-                return true;
+                return;
             }
 
             if (ini.is_value("pitch_bendable"))
             {
                 pitch_bendable = ini.get_bool(0);
-                return true;
+                return;
             }
 
             if (ini.is_value("crv_pitch"))
@@ -346,7 +346,7 @@ public static partial class Archetype_Client
                 random_pitch = true;
                 pitch_bendable = true;
                 crv_pitch = FloatToInt(ini.get_value_float(0));
-                return true;
+                return;
             }
 
             int level;
@@ -361,8 +361,7 @@ public static partial class Archetype_Client
             else
             {
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown [Sound] parameter %s.\n", "Lancer/cmn/SoundArch.cpp", 459, ini.get_name_ptr());
-                ini.log_link("");
-                return false;
+                return;
             }
 
             ID_String name = new();
@@ -371,8 +370,6 @@ public static partial class Archetype_Client
             {
                 lods[level] = name;
             }
-
-            return true;
         }
 
         public void assign(Archetype_Client.SoundImpl other, bool reload)
@@ -462,13 +459,12 @@ public static partial class Globals
         return sound;
     }
 
-    public static int SoundArch_Load(string? file, bool reload)
+    public static void SoundArch_Load(string? file, bool reload)
     {
-        int count = sounds.size();
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (!ini.open(file, false))
         {
-            return 0;
+            return;
         }
 
         while (ini.read_header())
@@ -494,7 +490,6 @@ public static partial class Globals
 
             if (sound.nickname.IsEmpty())
             {
-                ini.log_link("Sound has no nickname!");
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Sound has no nickname.  Skipping. Filename(%s) IniFile(%s).", "Lancer/cmn/SoundArch.cpp", 583, sound.file.value, file);
                 continue;
             }
@@ -520,7 +515,6 @@ public static partial class Globals
             Add(sound.nickname, sound, reload);
         }
 
-        return sounds.size() - count;
     }
 
     public static void SoundArch_Shutdown()
@@ -648,7 +642,7 @@ internal static partial class SoundArch_cpp
         return null;
     }
 
-    internal static Archetype_Client.SoundImpl? Add(in ID_String nickname, Archetype_Client.SoundImpl sound, bool reload)
+    internal static void Add(in ID_String nickname, Archetype_Client.SoundImpl sound, bool reload)
     {
         Archetype_Client.SoundImpl? existing = null;
         if (!nickname.IsEmpty())
@@ -662,13 +656,13 @@ internal static partial class SoundArch_cpp
             {
                 Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Redefining sound '%s'.\n", "Lancer/cmn/SoundArch.cpp", 182, nickname.get_string());
                 existing.assign(sound, reload);
-                return existing;
+                return;
             }
 
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Sound nickname collision (%s) and (%s)\n", "Lancer/cmn/SoundArch.cpp", 187, existing.nickname.get_string(), nickname.get_string());
-            return null;
+            return;
         }
 
-        return sounds.emplace(sound.nickname.id, sound.Clone()).first.Value.second;
+        sounds.emplace(sound.nickname.id, sound.Clone());
     }
 }

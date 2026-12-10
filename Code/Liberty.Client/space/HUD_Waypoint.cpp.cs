@@ -4,10 +4,9 @@ using static Liberty.Client.HUD_Waypoint_cpp;
 
 public partial class HUD_Waypoint
 {
-    public HUD_Waypoint(INI_Reader ini)
+    public HUD_Waypoint()
     {
         hudWaypoint = this;
-        HUDItem_state.name = "Waypoint";
         setup(null, 0);
         angle = 0.0f;
         name = "HUD_Waypoint";
@@ -35,7 +34,7 @@ public partial class HUD_Waypoint
         return base.setup(parent, param);
     }
 
-    public virtual void render(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
+    public virtual void render(float dt)
     {
         GameObject? ship = Space_GetPlayer();
         if (ship == null)
@@ -102,7 +101,7 @@ public partial class HUD_Waypoint
                 if (!reached && distance < 150.0f)
                 {
                     reached = true;
-                    Messaging_Say(ObjectiveReachedLine(), false);
+                    Messaging_Say(ObjectiveReachedLine());
                     if (player)
                     {
                         for (int i = index; i >= 0; i--)
@@ -131,7 +130,7 @@ public partial class HUD_Waypoint
                 PlayerWaypoint? waypoint = Player_GetWaypoint(i);
                 if (waypoint != null && (ship.get_position() - waypoint.pos).Magnitude() < 300.0f)
                 {
-                    Messaging_Say(ObjectiveReachedLine(), false);
+                    Messaging_Say(ObjectiveReachedLine());
                     for (int j = i; j >= 0; j--)
                     {
                         Player_RemoveWaypoint(j);
@@ -182,7 +181,7 @@ public partial class HUD_Waypoint
 
         Archetype.Solar? arch = Archetype.GetSolar(Archetype.GetSolarID(new ID_String("waypoint")));
         arch!.load();
-        arch.cliObj!.load(false);
+        arch.cliObj!.load();
 
         CSolar.CreateParms parms = new CSolar.CreateParms();
         string nickname;
@@ -196,7 +195,6 @@ public partial class HUD_Waypoint
         FmtStr name = new FmtStr();
         FmtStr none = new FmtStr();
         name.begin_mad_lib(IDS_WAYPOINT);
-        name.end_mad_lib();
         Reputation.Vibe.SetName(parms.vibe, name, none, null);
         Reputation.Vibe.SetInfocard(parms.vibe, 0);
         parms.position = position;
@@ -282,8 +280,6 @@ public static partial class Globals
 
 internal static partial class HUD_Waypoint_cpp
 {
-    internal static HUDFACTORY<HUD_Waypoint> factory;
-
     internal static uint ObjectiveReachedLine_id;
     internal static bool ObjectiveReachedLine_id_guard;
 

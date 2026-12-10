@@ -13,7 +13,6 @@ public partial class EffectArch
     public int effect_type;
     public ID_String nickname = new();
     public VisEffectArch? vis_effect;
-    public CacheString vis_effect_name = new();
     public VisEffectArch? vis_generic;
     public VisBeamArch? vis_beam;
     public Archetype_Client.ISound? snd_effect;

@@ -44,7 +44,7 @@ public static partial class Globals
         global::Liberty.Platform.Log.OpenFile(path, global::Liberty.Platform.LogSeverity.Error, true, header);
     }
 
-    public static int ServerLogf(uint code, string? format, params object?[] args)
+    public static void ServerLogf(uint code, string? format, params object?[] args)
     {
         lock (s_logMutex)
         {
@@ -70,11 +70,10 @@ public static partial class Globals
                 string message = Text.Fit(CFormat.Sprintf(format!, args), 0x400 - 1);
 
                 int style = message.Length > 5 && message[5] == '>' ? (int)global::Liberty.Platform.LogStyle.Chat : (int)global::Liberty.Platform.LogStyle.Normal;
-                global::Liberty.Platform.Log.Write((global::Liberty.Platform.LogSeverity)(int)(code & ((1u << Fdump.ERR_SEV_BITS) - 1)), kind,
+                global::Liberty.Platform.Log.Write((global::Liberty.Platform.LogSeverity)(int)(code & ((1u << Fdump.ERR_SEV_BITS) - 1)),
                     message.TrimEnd(' ', '\t', '\n', '\v', '\f', '\r'), (global::Liberty.Platform.LogStyle)style);
             }
         }
-        return 0;
     }
 }
 

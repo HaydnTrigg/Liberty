@@ -120,7 +120,6 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
         {
             return;
         }
-        renderer.statistics.Batches++;
         RenderPipeline pipeline = renderer.Pipeline;
         pipeline.GetRenderState(RenderState.FillMode, out uint savedFillMode);
         FLBeamAppearanceProperties properties = BeamProperties;
@@ -136,7 +135,6 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
 
     internal override void AppendToBatch()
     {
-        renderer.statistics.BeamFills++;
         BeamParticle newest = particles.Head!;
         bool hasStart = false;
         Vector start = default;

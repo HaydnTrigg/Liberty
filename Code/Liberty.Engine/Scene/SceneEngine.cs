@@ -16,16 +16,7 @@ public enum EngineFlags : uint
 
     UpdateComponents = 2,
 
-    UpdateWithoutDerivatives = 4,
-
     UpdateWithoutAncestors = 8,
-}
-
-public enum JointStateType
-{
-    Basic,
-
-    FirstDerivative,
 }
 
 public sealed class SceneEngine : IEngineServices
@@ -51,12 +42,12 @@ public sealed class SceneEngine : IEngineServices
 
     public FileSystem? SearchPath { get; set; }
 
-    public bool AddComponent(string name, ISceneComponent component)
+    public void AddComponent(string name, ISceneComponent component)
     {
         if (!component.Initialize(this))
         {
             Log.Warning($"ENGINE::load_engine_components: initialization of '{name}' failed, removing from aggregate");
-            return false;
+            return;
         }
 
         loadedComponents.Add((name, component));
@@ -64,7 +55,6 @@ public sealed class SceneEngine : IEngineServices
         {
             engineComponents.Add((name, engineComponent));
         }
-        return true;
     }
 
     public T? GetComponent<T>() where T : class
@@ -231,11 +221,11 @@ public sealed class SceneEngine : IEngineServices
 
     public bool IsArchetypeCompound(int archetype) => GetArchetype(archetype) is { Parts.Count: > 0 };
 
-    public bool EnumerateArchetypeParts(int archetype, Func<int, int, bool> callback)
+    public void EnumerateArchetypeParts(int archetype, Func<int, int, bool> callback)
     {
         if (archetype == InvalidIndex || GetArchetype(archetype) is not EngineArchetype found)
         {
-            return false;
+            return;
         }
         foreach (ArchetypePart part in found.Parts)
         {
@@ -244,7 +234,6 @@ public sealed class SceneEngine : IEngineServices
                 break;
             }
         }
-        return true;
     }
 
     public string? GetArchetypePartName(int archetype, int partArchetype)
@@ -663,12 +652,10 @@ public sealed class SceneEngine : IEngineServices
         IInstanceHandler newHandler;
         if (handler == null)
         {
-            found.HasLocalHandler = true;
             newHandler = new LocalInstanceHandler();
         }
         else
         {
-            found.HasLocalHandler = false;
             newHandler = handler;
         }
 
@@ -692,22 +679,6 @@ public sealed class SceneEngine : IEngineServices
         found.Handler = newHandler;
     }
 
-    public object? QueryInstanceInterface(int instance, string? interfaceName)
-    {
-        if (instance == InvalidIndex || interfaceName == null)
-        {
-            return null;
-        }
-        foreach ((string _, IEngineComponent component) in engineComponents)
-        {
-            if (component.QueryInstanceInterface(instance, interfaceName) is object found)
-            {
-                return found;
-            }
-        }
-        return null;
-    }
-
     public void SetUserData(int instance, nint data)
     {
         if (GetInstance(instance) is EngineInstance found)
@@ -715,8 +686,6 @@ public sealed class SceneEngine : IEngineServices
             found.UserData = data;
         }
     }
-
-    public uint GetInstanceFlags(int instance) => GetInstance(instance)?.Handler!.GetInstanceFlags(instance) ?? 0;
 
     public nint GetUserData(int instance) => GetInstance(instance)?.UserData ?? 0;
 
@@ -926,31 +895,25 @@ public sealed class SceneEngine : IEngineServices
         return found.Joint.Info;
     }
 
-    public bool GetJointState(int child, JointStateType type, Span<float> state)
+    public bool GetJointState(int child, Span<float> state)
     {
         EngineInstance? found = GetInstance(child);
         if (found?.Parent == null)
         {
             return false;
         }
-        if (type == JointStateType.Basic)
-        {
-            found.Joint.GetStateVector(state);
-        }
+        found.Joint.GetStateVector(state);
         return true;
     }
 
-    public bool SetJointState(int child, JointStateType type, ReadOnlySpan<float> state)
+    public bool SetJointState(int child, ReadOnlySpan<float> state)
     {
         EngineInstance? found = GetInstance(child);
         if (found?.Parent == null)
         {
             return false;
         }
-        if (type == JointStateType.Basic)
-        {
-            found.Joint.SetStateVector(state);
-        }
+        found.Joint.SetStateVector(state);
         return true;
     }
 
@@ -971,8 +934,6 @@ public sealed class SceneEngine : IEngineServices
     nint IEngineServices.GetParent(nint instance) => GetInstanceParent(IdOf(instance));
 
     nint IEngineServices.GetChildNext(nint parent, EngineFlags flags, nint previous) => GetInstanceChildNext(IdOf(parent), flags, IdOf(previous));
-
-    uint IEngineServices.GetFlags(nint instance) => GetInstanceFlags(IdOf(instance));
 
     object? IEngineServices.GetUserObject(nint instance) => GetUserObject(IdOf(instance));
 }

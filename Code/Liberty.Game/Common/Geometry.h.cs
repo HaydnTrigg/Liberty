@@ -27,11 +27,6 @@ public static partial class Geometry
             offset = 0.0f;
         }
 
-        public Plane(in Vector point, in Vector plane_normal)
-        {
-            set(point, plane_normal);
-        }
-
         public int classify(in Vector point, float sphere_radius)
         {
             float d = distance(point);

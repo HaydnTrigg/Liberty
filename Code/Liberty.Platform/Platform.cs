@@ -10,8 +10,6 @@ public sealed record PlatformOptions(string Program, bool Client);
 
 public static class Platform
 {
-    public static bool IsStarted { get; private set; }
-
     public static PlatformOptions? Options { get; private set; }
 
     public const string SpewFileName = "FLSpew.txt";
@@ -37,7 +35,6 @@ public static class Platform
                 Log.OpenFile(Path.Combine(folder, SpewFileName), LogSeverity.Trace4, append: false);
             }
         }
-        IsStarted = true;
     }
 
     public static void Stop()
@@ -53,7 +50,6 @@ public static class Platform
                 }
             }
         }
-        IsStarted = false;
         Log.CloseFiles();
     }
 

@@ -46,11 +46,6 @@ public partial struct UniqueCacheString
         value = StringAlloc(text, true);
     }
 
-    public readonly string get_string()
-    {
-        return value;
-    }
-
     public override readonly string ToString()
     {
         return value;

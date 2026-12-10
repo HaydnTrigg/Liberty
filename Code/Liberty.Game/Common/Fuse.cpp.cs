@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.Fuse_cpp;
 
 public partial class Fuse
 {
@@ -55,23 +54,6 @@ public partial class Fuse
         foreach (Burning burning in burnings)
         {
             if (burning.low <= 0.0f && burning.high >= 1.0f)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public bool IsSpentAt(float t)
-    {
-        if (t < 0.0f || t > 1.0f)
-        {
-            return false;
-        }
-
-        foreach (Burning burning in burnings)
-        {
-            if (burning.low <= t && t <= burning.high)
             {
                 return true;
             }
@@ -192,14 +174,13 @@ public partial class Fuse
         randomize = false;
     }
 
-    public bool OverrideLifetime(float time)
+    public void OverrideLifetime(float time)
     {
         if (IsBurning())
         {
-            return false;
+            return;
         }
         lifetime = time;
-        return true;
     }
 }
 
@@ -216,6 +197,3 @@ public partial class FuseDB
     }
 }
 
-internal static partial class Fuse_cpp
-{
-}

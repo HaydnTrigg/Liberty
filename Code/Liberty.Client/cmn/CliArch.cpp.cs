@@ -258,7 +258,6 @@ public static partial class Archetype_Client
             {
                 unload();
                 Delete();
-                return;
             }
         }
 
@@ -270,12 +269,11 @@ public static partial class Archetype_Client
             }
             else if (archetype.is_loaded())
             {
-                bool flag = archetype.get_class_type() == Archetype.AClassType.SHIP || archetype.get_class_type() == Archetype.AClassType.SOLAR;
-                ApplyLodsTo(archetype.engineIndex, src, flag);
+                ApplyLodsTo(archetype.engineIndex, src);
             }
         }
 
-        public void ApplyLodsTo(int arch, LodRanges? src, bool flag)
+        public void ApplyLodsTo(int arch, LodRanges? src)
         {
             if (lods == null)
             {
@@ -283,7 +281,7 @@ public static partial class Archetype_Client
             }
             else
             {
-                lodRange = ArchLod_Apply(arch, lods, src, flag);
+                lodRange = ArchLod_Apply(arch, lods, src);
             }
         }
 
@@ -348,9 +346,9 @@ public static partial class Archetype_Client
             return true;
         }
 
-        public override bool read_lod(INI_Reader ini)
+        public override void read_lod(INI_Reader ini)
         {
-            return ArchLod_ReadSection(ini, ref lods);
+            ArchLod_ReadSection(ini, ref lods);
         }
 
         public override void redefine(Archetype.ICliObj? other)
@@ -391,9 +389,9 @@ public static partial class Archetype_Client
             return true;
         }
 
-        public bool InitMaterials(bool preload)
+        public void InitMaterials(bool preload)
         {
-            return LoadMaterials(preload);
+            LoadMaterials(preload);
         }
 
         public virtual void activate()
@@ -417,7 +415,7 @@ public static partial class Archetype_Client
             }
         }
 
-        public override void load(bool arg0)
+        public override void load()
         {
             if (!materialsLoaded && LoadMaterials(false))
             {
@@ -426,7 +424,7 @@ public static partial class Archetype_Client
 
             if (!hitEffectsLoaded)
             {
-                load_hit_effects(false);
+                load_hit_effects();
             }
 
             if (!lodsApplied)
@@ -444,12 +442,12 @@ public static partial class Archetype_Client
             return PickHitEffect(surfaceHitEffects, hit);
         }
 
-        public virtual void load_hit_effects(bool param)
+        public virtual void load_hit_effects()
         {
             hitEffectsLoaded = true;
             foreach (Archetype_Client.HitEffect effect in surfaceHitEffects)
             {
-                effect.Load(param);
+                effect.Load();
             }
         }
 
@@ -473,7 +471,6 @@ public static partial class Archetype_Client
     {
         public CliShip()
         {
-            unknown54 = 0;
             cameraOffsetX = 0.0f;
             cameraOffsetY = 0.0f;
             cameraAngularAcceleration = 0.07f;
@@ -488,8 +485,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("bay_doors_open_snd"))
+
+            if (ini.is_value("bay_doors_open_snd"))
             {
                 bayDoorsOpenSnd = new ID_String(ini.get_value_string());
             }
@@ -572,22 +571,18 @@ public static partial class Archetype_Client
         public CliSolar()
         {
             shapeName = "DEFAULT_TEXTURE";
-            idsInfo = 0;
-            animatedTextures = false;
         }
 
         public override bool read(INI_Reader ini)
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("shape_name"))
+
+            if (ini.is_value("shape_name"))
             {
                 shapeName = ini.get_value_string();
-            }
-            else if (ini.is_value("infocard_ids") || ini.is_value("ids_info"))
-            {
-                idsInfo = ini.get_value_int(0);
             }
             else if (ini.is_value("open_sound"))
             {
@@ -596,10 +591,6 @@ public static partial class Archetype_Client
             else if (ini.is_value("close_sound"))
             {
                 closeSound = new ID_String(ini.get_value_string());
-            }
-            else if (ini.is_value("animated_textures"))
-            {
-                animatedTextures = ini.get_value_bool(0);
             }
             else
             {
@@ -637,8 +628,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("const_effect_delay"))
+
+            if (ini.is_value("const_effect_delay"))
             {
                 constEffectDelay = ini.get_value_float(0);
             }
@@ -677,13 +670,13 @@ public static partial class Archetype_Client
 {
     public partial class CliMunition
     {
-        public override void load(bool param)
+        public override void load()
         {
             bool loaded = materialsLoaded && hitEffectsLoaded;
-            base.load(param);
+            base.load();
             if (!loaded)
             {
-                LoadHitEffects(param);
+                LoadHitEffects();
             }
         }
 
@@ -691,8 +684,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("munition_hit_effect"))
+
+            if (ini.is_value("munition_hit_effect"))
             {
                 hitEffectIds.push_back(new ID_String(ini.get_value_string()).id);
             }
@@ -770,8 +765,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("particle_effect"))
+
+            if (ini.is_value("particle_effect"))
             {
                 particleEffect = ini.get_value_string();
                 hasParticleEffect = true;
@@ -811,8 +808,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("flame_effect"))
+
+            if (ini.is_value("flame_effect"))
             {
                 flameEffect = new ID_String(ini.get_value_string(0));
             }
@@ -846,11 +845,11 @@ public static partial class Archetype_Client
             }
             else if (ini.is_value("rumble_pitch_range"))
             {
-                ReadRange(ini, ref rumblePitchMin, ref rumblePitchMax, "rumble_pitch_range out of order!");
+                ReadRange(ini, ref rumblePitchMin, ref rumblePitchMax);
             }
             else if (ini.is_value("rumble_atten_range"))
             {
-                ReadRange(ini, ref rumbleAttenMin, ref rumbleAttenMax, "rumble_atten_range out of order!");
+                ReadRange(ini, ref rumbleAttenMin, ref rumbleAttenMax);
             }
             else if (ini.is_value("character_start_sound"))
             {
@@ -862,7 +861,7 @@ public static partial class Archetype_Client
             }
             else if (ini.is_value("character_pitch_range"))
             {
-                ReadRange(ini, ref characterPitchMin, ref characterPitchMax, "character_pitch_range out of order!");
+                ReadRange(ini, ref characterPitchMin, ref characterPitchMax);
             }
             else if (ini.is_value("cruise_start_sound"))
             {
@@ -927,8 +926,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("shield_collapse_particle"))
+
+            if (ini.is_value("shield_collapse_particle"))
             {
                 shieldCollapseParticle = new ID_String(ini.get_value_string());
             }
@@ -969,12 +970,12 @@ public static partial class Archetype_Client
             return PickHitEffect(shieldHitEffects, hit);
         }
 
-        public override void load_hit_effects(bool param)
+        public override void load_hit_effects()
         {
-            base.load_hit_effects(param);
+            base.load_hit_effects();
             foreach (Archetype_Client.HitEffect effect in shieldHitEffects)
             {
-                effect.Load(param);
+                effect.Load();
             }
         }
 
@@ -1001,8 +1002,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("particles"))
+
+            if (ini.is_value("particles"))
             {
                 particles = new ID_String(ini.get_value_string());
             }
@@ -1042,10 +1045,10 @@ public static partial class Archetype_Client
             flashRadius = 4.0f;
         }
 
-        public override void load(bool param)
+        public override void load()
         {
             bool loaded = materialsLoaded && hitEffectsLoaded;
-            base.load(param);
+            base.load();
             if (!loaded)
             {
                 Archetype.Launcher? launcher = (Archetype.Launcher?)archetype;
@@ -1054,7 +1057,7 @@ public static partial class Archetype_Client
                     Archetype.Equipment? projectile = Archetype.GetEquipment(launcher.projectileArchID.get_id());
                     if (projectile != null)
                     {
-                        projectile.cliObj.load(param);
+                        projectile.cliObj.load();
                     }
                 }
             }
@@ -1064,8 +1067,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("flash_radius"))
+
+            if (ini.is_value("flash_radius"))
             {
                 flashRadius = ini.get_value_float(0);
             }
@@ -1113,8 +1118,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("turret_sound"))
+
+            if (ini.is_value("turret_sound"))
             {
                 turretSound = new ID_String(ini.get_value_string());
             }
@@ -1155,8 +1162,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("color"))
+
+            if (ini.is_value("color"))
             {
                 color = ini.get_vector() / 255.0f;
                 if (glowColor.X == 0.0f && glowColor.Y == 0.0f && glowColor.Z == 0.0f)
@@ -1248,8 +1257,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("color"))
+
+            if (ini.is_value("color"))
             {
                 for (uint i = 0; i < 3; i++)
                 {
@@ -1302,8 +1313,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("particles"))
+
+            if (ini.is_value("particles"))
             {
                 particles = new ID_String(ini.get_value_string());
             }
@@ -1340,31 +1353,18 @@ public static partial class Archetype_Client
     {
         public CliEQInternalFX()
         {
-            insideSoundCone = 360.0f;
-            outsideSoundCone = 360.0f;
-            outsideConeAttenuation = 0.0f;
         }
 
         public override bool read(INI_Reader ini)
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("use_sound"))
+
+            if (ini.is_value("use_sound"))
             {
                 useSound = new ID_String(ini.get_value_string());
-            }
-            else if (ini.is_value("inside_sound_cone"))
-            {
-                insideSoundCone = ini.get_value_float(0);
-            }
-            else if (ini.is_value("outside_sound_cone"))
-            {
-                outsideSoundCone = ini.get_value_float(0);
-            }
-            else if (ini.is_value("outside_cone_attenuation"))
-            {
-                outsideConeAttenuation = ini.get_value_float(0);
             }
             else
             {
@@ -1379,9 +1379,6 @@ public static partial class Archetype_Client
 
             Archetype_Client.CliEQInternalFX? src = (Archetype_Client.CliEQInternalFX?)other;
             useSound = src.useSound;
-            insideSoundCone = src.insideSoundCone;
-            outsideSoundCone = src.outsideSoundCone;
-            outsideConeAttenuation = src.outsideConeAttenuation;
         }
 
         public override void copy(Archetype.ICliObj? other)
@@ -1422,10 +1419,9 @@ public static partial class Archetype_Client
             ("tl_ring_active", (self, value) => self.tlRingActive = value),
             ("tl_ring_shield", (self, value) => self.tlRingShield = value),
             ("tl_ring_tube", (self, value) => self.tlRingTube = value),
-            ("tl_ring_active_start", (self, value) => self.tlRingActiveStart = value),
-            ("tl_ring_active_loop", (self, value) => self.tlRingActiveLoop = value),
-            ("tl_ring_active_end", (self, value) => self.tlRingActiveEnd = value),
         ];
+
+        private static readonly string[] read_ignoredKeys = ["tl_ring_active_start", "tl_ring_active_loop", "tl_ring_active_end"];
 
         private static readonly (string name, global::System.Action<Archetype_Client.CliEQTradeLane, float> member)[] read_floatKeys =
         [
@@ -1457,6 +1453,13 @@ public static partial class Archetype_Client
                 if (ini.is_value(key.name))
                 {
                     key.member(this, ini.get_value_float(0));
+                    return true;
+                }
+            }
+            foreach (string key in read_ignoredKeys)
+            {
+                if (ini.is_value(key))
+                {
                     return true;
                 }
             }
@@ -1494,7 +1497,7 @@ public static partial class Archetype_Client
             CopyArchetype(this, other);
         }
 
-        public int load_effects()
+        public void load_effects()
         {
             if (effectRefs == 0)
             {
@@ -1509,14 +1512,14 @@ public static partial class Archetype_Client
                     }
                     if (effects[i] != null)
                     {
-                        effects[i].AddRef(false);
+                        effects[i].AddRef();
                     }
                 }
             }
-            return ++effectRefs;
+            ++effectRefs;
         }
 
-        public int unload_effects()
+        public void unload_effects()
         {
             if (--effectRefs == 0)
             {
@@ -1529,7 +1532,6 @@ public static partial class Archetype_Client
                     }
                 }
             }
-            return effectRefs;
         }
     }
 }
@@ -1542,8 +1544,10 @@ public static partial class Archetype_Client
         {
             if (base.read(ini))
             {
+                return true;
             }
-            else if (ini.is_value("active_effect"))
+
+            if (ini.is_value("active_effect"))
             {
                 activeEffect = new ID_String(ini.get_value_string());
             }
@@ -1573,7 +1577,7 @@ public static partial class Archetype_Client
 {
     public partial class CliFactory
     {
-        public override int create(Archetype.AClassType type, ref Archetype.ICliObj? obj)
+        public override void create(Archetype.AClassType type, ref Archetype.ICliObj? obj)
         {
             switch (type)
             {
@@ -1637,7 +1641,6 @@ public static partial class Archetype_Client
                     obj = CreateCliObj<Archetype_Client.CliRoot>();
                     break;
             }
-            return 0;
         }
     }
 }
@@ -1729,13 +1732,12 @@ internal static partial class CliArch_cpp
         return angle * MathConstants.DegreesToRadians;
     }
 
-    internal static void ReadRange(INI_Reader ini, ref int low, ref int high, string? message)
+    internal static void ReadRange(INI_Reader ini, ref int low, ref int high)
     {
         low = ini.get_value_int(0);
         high = ini.get_value_int(1);
         if (low > high)
         {
-            ini.log_link(message);
             high = low;
         }
     }
@@ -1810,8 +1812,6 @@ internal static partial class CliArch_cpp
             census.hex("open_sound", solar.openSound.id);
             census.hex("close_sound", solar.closeSound.id);
             census.text("shape_name", solar.shapeName);
-            census.integer("ids_info", solar.idsInfo);
-            census.flag("animated_textures", solar.animatedTextures);
         }
         else if (root is Archetype_Client.CliProj projectile)
         {
@@ -1927,9 +1927,6 @@ internal static partial class CliArch_cpp
         {
             census.text("type", "internal_fx");
             census.hex("use_sound", @internal.useSound.id);
-            census.real("inside_sound_cone", @internal.insideSoundCone);
-            census.real("outside_sound_cone", @internal.outsideSoundCone);
-            census.real("outside_cone_attenuation", @internal.outsideConeAttenuation);
         }
         else if (root is Archetype_Client.CliEQTradeLane lane)
         {
@@ -1938,14 +1935,13 @@ internal static partial class CliArch_cpp
             [
                 lane.tlPlayerEnter, lane.tlPlayerTravel, lane.tlPlayerSplash, lane.tlPlayerExit,
                 lane.tlPlayerDisrupt, lane.tlShipEnter, lane.tlShipTravel, lane.tlShipSplash, lane.tlShipExit,
-                lane.tlShipDisrupt, lane.tlRingActive, lane.tlRingShield, lane.tlRingTube,
-                lane.tlRingActiveStart, lane.tlRingActiveLoop, lane.tlRingActiveEnd
+                lane.tlShipDisrupt, lane.tlRingActive, lane.tlRingShield, lane.tlRingTube
             ];
             string[] names =
             [
                 "tl_player_enter", "tl_player_travel", "tl_player_splash", "tl_player_exit", "tl_player_disrupt",
                 "tl_ship_enter", "tl_ship_travel", "tl_ship_splash", "tl_ship_exit", "tl_ship_disrupt", "tl_ring_active",
-                "tl_ring_shield", "tl_ring_tube", "tl_ring_active_start", "tl_ring_active_loop", "tl_ring_active_end"
+                "tl_ring_shield", "tl_ring_tube"
             ];
             for (int i = 0; i < ids.Length; i++)
             {

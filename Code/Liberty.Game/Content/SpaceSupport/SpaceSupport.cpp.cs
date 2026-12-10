@@ -123,7 +123,7 @@ public partial class SpaceSupport
 
             if (system != null)
             {
-                system.cancel_comm(done.arg1, done.arg2, done.arg3);
+                system.cancel_comm(done.line);
             }
             GcsManager.instance.comm_done(done);
             break;
@@ -175,7 +175,7 @@ public partial class SpaceSupport
 
             if (docked.landed)
             {
-                CancelDock(docked.ship, 0, false);
+                CancelDock(docked.ship, false);
             }
             else
             {
@@ -250,7 +250,7 @@ public partial class SpaceSupport
         {
             ShipRequestMessage request = (ShipRequestMessage)data!;
 
-            CancelDock(request.ship, request.target, true);
+            CancelDock(request.ship, true);
             break;
         }
 
@@ -287,7 +287,7 @@ public partial class SpaceSupport
 
             if (system != null)
             {
-                system.player_changed(FindPlayer(destroyed.client));
+                system.player_changed();
             }
             break;
         }
@@ -311,7 +311,7 @@ public partial class SpaceSupport
 
                 if (PickDockPoint(classes, request.@object, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), ref terminal) == 4)
                 {
-                    Pub.ReportFreeTerminal(request.@object, terminal);
+                    Pub.ReportFreeTerminal(terminal);
                 }
             }
             break;
@@ -413,12 +413,12 @@ internal static partial class SpaceSupport_cpp
         }
         for (StdMap<uint, SystemInfo>.Iterator it = systems.begin(); it != systems.end(); ++it)
         {
-            it.Value.second.despawn_far_solars(HEARTBEAT_INTERVAL);
+            it.Value.second.despawn_far_solars();
         }
 
         UpdateDockReservations();
         CreateQueuedShips();
-        UpdateRepAttitudes(HEARTBEAT_INTERVAL);
+        UpdateRepAttitudes();
 
         for (StdMap<uint, MPlayer?>.Iterator it = g_players.begin(); it != g_players.end(); ++it)
         {
@@ -492,7 +492,7 @@ internal static partial class SpaceSupport_cpp
                     support!.on_kill(npc, player != 0 ? player : destroyed.killer);
                     if (npc_ship != null)
                     {
-                        replaced = support.replace_leader(system, npc_ship);
+                        replaced = support.replace_leader(npc_ship);
                     }
 
                     MPlayer? killer = FindPlayerByShip(destroyed.killer);
@@ -536,7 +536,7 @@ internal static partial class SpaceSupport_cpp
             system.remove_ship(ship, true);
             system.remove_solar(ship);
         }
-        CancelDock(ship, 0, false);
+        CancelDock(ship, false);
 
         for (StdVector<DockActivation>.Iterator it = DockState.pending_activations.begin();
             it != DockState.pending_activations.end(); ++it)
@@ -595,7 +595,6 @@ internal static partial class SpaceSupport_cpp
         @event.dock_type = terminal.type;
         @event.sender = reservation.target;
         @event.receiver = reservation.ship;
-        @event.number = reservation.index;
         GcsManager.instance.handle(@event);
     }
 

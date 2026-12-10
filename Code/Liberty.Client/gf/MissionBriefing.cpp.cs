@@ -29,46 +29,9 @@ internal static partial class MissionBriefing_cpp
 {
     public partial class MissionBriefing : IEnvironment
     {
-        public override bool key_message(uint window, uint message, uint wParam, uint lParam)
-        {
-            return true;
-        }
-
-        public override bool unknown04(uint window, uint message, uint wParam)
-        {
-            return true;
-        }
-
-        public override bool mouse_move(uint window, uint wParam, uint lParam)
-        {
-            return true;
-        }
-
-        public override bool mouse_button(uint window, uint message, uint wParam, uint lParam)
-        {
-            return true;
-        }
-
-        public override bool mouse_wheel(uint window, uint wParam, uint lParam)
-        {
-            return true;
-        }
-
-        public override void mouse_leave()
-        {
-        }
-
-        public override void unknown18(uint unknown)
-        {
-        }
-
         public override int get_type()
         {
             return 3;
-        }
-
-        public override void unknown28()
-        {
         }
 
         public override void refresh_view(uint width, uint height)
@@ -99,8 +62,7 @@ internal static partial class MissionBriefing_cpp
             if (parent_window != null)
             {
                 parent_window.init("Interface\\NeuroNet\\Inventory\\repairblackbox.3db", new Vector(0.0f, 0.0f, 0.0f), null,
-                    new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, true, 0, 0, false,
-                    new Vector(0.0f, 0.0f, 0.0f));
+                    new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
                 parent_window.move_to(new Vector(-0.62f, 0.3f, -1.25f));
                 parent_window.hide();
             }

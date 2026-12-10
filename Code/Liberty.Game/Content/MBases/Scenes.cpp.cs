@@ -13,7 +13,6 @@ public partial class BaseInfo
         scene.id = id;
         scene.client = client;
         scene.location = info.location;
-        scenes.insert(new StdPair<int, BaseInfo?>(id, this));
 
         CharacterBehaviorDescription behavior = new();
         behavior.location = info.location;
@@ -30,7 +29,6 @@ public partial class BaseInfo
         behavior.relocateLocation = (int)info.relocate_location;
         behavior.startRoom = info.start_room;
         behavior.text1.begin_mad_lib(info.text);
-        behavior.text1.end_mad_lib();
         behavior.offerType = info.get_string(3) != null ? 3 : 5;
         behavior.user = user;
         behavior.client = client;
@@ -107,7 +105,6 @@ public partial class BaseInfo
                 break;
             }
         }
-        scenes.erase(id);
     }
 }
 
@@ -139,7 +136,7 @@ public partial class Scene
 
         foreach (StdList<Character>.Iterator character in characters)
         {
-            @base!.release_character(id, character, keep);
+            @base!.release_character(character, keep);
         }
         characters.clear();
 

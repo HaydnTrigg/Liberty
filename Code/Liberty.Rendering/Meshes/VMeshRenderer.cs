@@ -26,7 +26,7 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
 
     internal VMeshLibrary Library { get; } = library;
 
-    public object? CreateArchetype(UtfArchive archive, UtfEntry directory)
+    public object? CreateArchetype(UtfEntry directory)
     {
         if (MeshFile.Directory(directory, DirectoryName) is not UtfEntry partDirectory)
         {
@@ -37,12 +37,6 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
         return part;
     }
 
-    public object? DuplicateArchetype(object archetype)
-    {
-        Log.Notice("VMPartArch clone: not implemented");
-        return null;
-    }
-
     public void DestroyArchetype(object archetype) => ((VMeshPart)archetype).Cleanup();
 
     public object? QueryArchetype(object archetype, Type type) => type.IsInstanceOfType(archetype) ? archetype : null;
@@ -51,12 +45,11 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
     {
         VMeshPart part = (VMeshPart)archetype;
         part.InstanceCount++;
-        Engine.GetBoundingSphere(instance, EngineFlags.DontRecurse, out float radius, out Vector center);
+        Engine.GetBoundingSphere(instance, EngineFlags.DontRecurse, out float radius, out _);
         if (radius <= 0.0f)
         {
-            center = part.Ref.Center;
             radius = part.Ref.Radius;
-            Engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, center);
+            Engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, part.Ref.Center);
         }
         return true;
     }
@@ -77,19 +70,19 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
 
     public object? QueryInstance(nint instance, object archetype, Type type) => QueryArchetype(archetype, type);
 
-    public bool GetBoundingBox(object archetype, float lod, Span<float> box)
+    public bool GetBoundingBox(object archetype, Span<float> box)
     {
         ((VMeshPart)archetype).Ref.BoundingBox.CopyTo(box);
         return true;
     }
 
-    public bool GetCentroid(object archetype, float lod, out Vector centroid)
+    public bool GetCentroid(object archetype, out Vector centroid)
     {
         centroid = ((VMeshPart)archetype).Ref.Center;
         return true;
     }
 
-    public bool RenderInstance(IRenderCamera camera, object archetype, nint instance, uint flags, Transform? modifier, IMaterial? material)
+    public void RenderInstance(IRenderCamera camera, nint instance, uint flags, Transform? modifier, IMaterial? material)
     {
         uint renderFlags = 0;
         if ((flags & RenderFlags.DontSort) == 0)
@@ -104,7 +97,7 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
         {
             renderFlags |= MaterialRenderFlags.NoVertexBuffer;
         }
-        return current?.Render(camera, instance, renderFlags, modifier, material) ?? false;
+        current?.Render(camera, instance, renderFlags, modifier, material);
     }
 
     public bool SetInstanceArchetype(nint instance, object archetype)
@@ -224,13 +217,13 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
         return true;
     }
 
-    public GraphicsResult HookUp()
+    public void HookUp()
     {
         if (Mesh == null)
         {
             if (owner.Library.Find(Ref.MeshCrc) is not VMeshEntry found)
             {
-                return GraphicsResult.Failed;
+                return;
             }
             found.AddReference();
             Mesh = found;
@@ -238,10 +231,9 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
         }
         if (owner.Materials == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
 
-        bool missing = false;
         for (int index = 0; index < Ref.GroupCount; index++)
         {
             int groupNumber = Ref.StartGroup + index;
@@ -253,10 +245,8 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
             else
             {
                 Log.Notice($" VMESH: couldnt find material {crc}");
-                missing = true;
             }
         }
-        return missing ? GraphicsResult.NotFound : GraphicsResult.Ok;
     }
 
     internal void Cleanup()
@@ -282,31 +272,28 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult UnlockFaceGroup()
+    public void UnlockFaceGroup()
     {
         if (lockedFaceGroup < 0)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         lockedFaceGroup = -1;
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetFaceGroupPrimitiveType(out uint primitiveType)
+    public void GetFaceGroupPrimitiveType(out uint primitiveType)
     {
         primitiveType = Mesh?.Data.PrimitiveType ?? 0;
-        return lockedFaceGroup < 0 || Mesh == null ? GraphicsResult.Failed : GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetFaceGroupMaterial(out IMaterial? material)
+    public void GetFaceGroupMaterial(out IMaterial? material)
     {
         material = null;
         if (lockedFaceGroup < 0 || Mesh == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         material = Mesh.Materials[Ref.StartGroup + lockedFaceGroup];
-        return GraphicsResult.Ok;
     }
 
     public GraphicsResult LockFaceGroupData(uint elements)
@@ -318,10 +305,10 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
         return VMeshData.HasElement(Mesh.Data.VertexFormat, elements) ? GraphicsResult.Ok : GraphicsResult.NotFound;
     }
 
-    public GraphicsResult GetFaceGroupData(uint element, out int offset, out int stride, out int size, out int count)
+    public GraphicsResult GetFaceGroupData(uint element, out int offset, out int count)
     {
-        offset = stride = size = count = 0;
-        if (lockedFaceGroup < 0 || Mesh == null || !Mesh.Data.GetElement(element, Ref.StartVertex, out offset, out size, out stride))
+        offset = count = 0;
+        if (lockedFaceGroup < 0 || Mesh == null || !Mesh.Data.GetElement(element, Ref.StartVertex, out offset, out _, out _))
         {
             return GraphicsResult.Failed;
         }
@@ -329,34 +316,31 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult GetFaceGroupIndices(out ReadOnlyMemory<ushort> indices)
+    public void GetFaceGroupIndices(out ReadOnlyMemory<ushort> indices)
     {
         indices = default;
         if (lockedFaceGroup < 0 || Mesh == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         int groupNumber = Ref.StartGroup + lockedFaceGroup;
         indices = Clamped(Mesh.Data.Indices, groupNumber * 3, Mesh.Data.Groups[groupNumber].IndexCount);
-        return GraphicsResult.Ok;
     }
 
-    GraphicsResult IMesh.LockFaceGroupIndices(uint elements) => LockFaceGroupData(elements);
+    void IMesh.LockFaceGroupIndices(uint elements) => LockFaceGroupData(elements);
 
-    GraphicsResult IMesh.GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint stride, out uint size, out uint count)
+    void IMesh.GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint count)
     {
-        GraphicsResult result = GetFaceGroupData(element, out int offset, out int itemStride, out int itemSize, out int itemCount);
+        GraphicsResult result = GetFaceGroupData(element, out int offset, out int itemCount);
         data = result == GraphicsResult.Ok ? MemoryMarshal.Cast<byte, T>(Mesh!.Data.Bytes.AsSpan(offset)) : default;
-        (stride, size, count) = ((uint)itemStride, (uint)itemSize, (uint)itemCount);
-        return result;
+        count = (uint)itemCount;
     }
 
-    GraphicsResult IMesh.GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count)
+    void IMesh.GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count)
     {
-        GraphicsResult result = GetFaceGroupIndices(out ReadOnlyMemory<ushort> memory);
+        GetFaceGroupIndices(out ReadOnlyMemory<ushort> memory);
         indices = memory.Span;
         count = (uint)memory.Length;
-        return result;
     }
 
     public bool TryGetEdges(int faceGroup, out MeshEdges? edges)
@@ -375,24 +359,22 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
 
     public int IndexCount => Ref.IndexCount;
 
-    public GraphicsResult CopyVertices(Span<byte> destination, uint vertexFormat, int start, int count)
+    public void CopyVertices(Span<byte> destination, uint vertexFormat, int start, int count)
     {
         if (Mesh == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         vertices.Copy(destination, vertexFormat, start, count);
-        return GraphicsResult.Ok;
     }
 
-    public GraphicsResult CopyIndices(Span<ushort> destination, int count)
+    public void CopyIndices(Span<ushort> destination, int count)
     {
         if (count != Ref.IndexCount || Mesh == null)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         Clamped(Mesh.Data.Indices, Ref.StartGroup * 3, count).Span.CopyTo(destination);
-        return GraphicsResult.Ok;
     }
 
     private static ReadOnlyMemory<ushort> Clamped(ushort[] indices, int start, int count)

@@ -143,9 +143,8 @@ public partial class ContactEntry
 
 public partial class HUD_ContactList
 {
-    public HUD_ContactList(INI_Reader ini)
+    public HUD_ContactList()
     {
-        HUDItem_state.name = "ContactList";
         setup(null, 0);
         name = "HUD_ContactList";
         type = "HUD_ContactList";
@@ -167,10 +166,10 @@ public partial class HUD_ContactList
     public override bool setup(Win3D? parent, MsgArg param)
     {
         foreach (string? model in CONTACT_MODELS)
-            modelCache.load(model, null);
+            modelCache.load(model);
 
         formationTitle = create_text("FormationTitle", "PageHeader", new Vector(-0.189f, 0.043f, 0.0f), null, 0.269f,
-            0.015f, 1.7f, 1549, 1, 0, true);
+            0.015f, 1549, 1, 0, true);
         formationTitle!.hide();
 
         for (int i = 0; i < ROW_COUNT; i++)
@@ -178,11 +177,11 @@ public partial class HUD_ContactList
             float y = 0.016f - (i + 1) * ROW_HEIGHT;
             string name = CFormat.Sprintf("ContactListRangeText%d", i);
             rangeTexts[i] = create_text(name, "HudSmall", new Vector(-0.126f, 0.0075f + y, 0.0f), null, 0.043f, 0.015f,
-                NAME_SCALE, 0, 1, 0, false);
+                0, 1, 0, false);
             rangeTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
             name = CFormat.Sprintf("ContactListNameText%d", i);
             Vector position = new Vector(-0.107f, 0.015f + y, 0.0f);
-            nameTexts[i] = create_text(name, "HudSmall", position, null, NAME_SIZE, ROW_HEIGHT, NAME_SCALE, 0, 0, 0,
+            nameTexts[i] = create_text(name, "HudSmall", position, null, NAME_SIZE, ROW_HEIGHT, 0, 0, 0,
                 true);
             nameTexts[i]!.homePosition = position;
             nameTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
@@ -193,25 +192,20 @@ public partial class HUD_ContactList
             string name = CFormat.Sprintf("ContactListIcon%d", i);
             iconButtons[i] = create_button_control(name, "Interface\\hud\\HUD_contactwaypoint.3db", null,
                 "ui_select_item", null, new Vector(-0.17f, 0.019f - (i + 1) * ROW_HEIGHT, 0.0f), null,
-                new Vector(0.006f, 0.006f, 0.0f), false, true, false, false, 1, 0, 0);
+                new Vector(0.006f, 0.006f, 0.0f), false, false, 1, 0, 0);
         }
 
         Vector buttonSize = new Vector(0.014f, 0.014f, 0.0f);
         importantButton = create_button_control("ImportantFilterButton", "interface\\HUD\\HUD_contactimportant.3db",
-            null, "ui_filter_select", null, new Vector(-0.128f, 0.024f, 0.0f), null, buttonSize, false, true,
-            false, false, 1571, 0, 0);
+            null, "ui_filter_select", null, new Vector(-0.128f, 0.024f, 0.0f), null, buttonSize, false, false, 1571, 0, 0);
         shipsButton = create_button_control("ShipsFilterButton", "interface\\HUD\\HUD_contactship.3db", null,
-            "ui_filter_select", null, new Vector(-0.094f, 0.024f, 0.0f), null, buttonSize, false, true, false, false,
-            1276, 0, 0);
+            "ui_filter_select", null, new Vector(-0.094f, 0.024f, 0.0f), null, buttonSize, false, false, 1276, 0, 0);
         solarButton = create_button_control("SolarFilterButton", "interface\\HUD\\HUD_contactstation.3db", null,
-            "ui_filter_select", null, new Vector(-0.06f, 0.024f, 0.0f), null, buttonSize, false, true, false, false,
-            1277, 0, 0);
+            "ui_filter_select", null, new Vector(-0.06f, 0.024f, 0.0f), null, buttonSize, false, false, 1277, 0, 0);
         lootButton = create_button_control("LootFilterButton", "interface\\HUD\\HUD_contactloot.3db", null,
-            "ui_filter_select", null, new Vector(-0.026f, 0.024f, 0.0f), null, buttonSize, false, true, false, false,
-            1312, 0, 0);
+            "ui_filter_select", null, new Vector(-0.026f, 0.024f, 0.0f), null, buttonSize, false, false, 1312, 0, 0);
         allButton = create_button_control("AllFilterButton", "interface\\HUD\\HUD_contactall.3db", null,
-            "ui_filter_select", null, new Vector(0.008f, 0.024f, 0.0f), null, buttonSize, false, true, false, false,
-            1572, 0, 0);
+            "ui_filter_select", null, new Vector(0.008f, 0.024f, 0.0f), null, buttonSize, false, false, 1572, 0, 0);
         allButton!.handle_message(WIN_HIDE, global::Liberty.Game.Common.Globals.SinglePlayer(), 0);
 
         scroll = create_scroll("ContactListScroll", new Vector(-0.267f, -0.234f, -1.0f), 0.016f, 0.118f, 0, 5, 8, false);
@@ -236,7 +230,7 @@ public partial class HUD_ContactList
         public int filter;
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
@@ -254,7 +248,7 @@ public partial class HUD_ContactList
                 };
                 foreach (handle_message_FilterButton entry in filters)
                 {
-                    if (arg1 == MsgArg.Of(entry.button))
+                    if (wParam == MsgArg.Of(entry.button))
                     {
                         filter = entry.filter;
                         changed = true;
@@ -263,9 +257,9 @@ public partial class HUD_ContactList
                 }
                 for (int i = 0; i < ROW_COUNT; i++)
                 {
-                    if (arg1 == MsgArg.Of(iconButtons[i]) ||
-                        arg1 == MsgArg.Of(rangeTexts[i]) ||
-                        arg1 == MsgArg.Of(nameTexts[i]))
+                    if (wParam == MsgArg.Of(iconButtons[i]) ||
+                        wParam == MsgArg.Of(rangeTexts[i]) ||
+                        wParam == MsgArg.Of(nameTexts[i]))
                     {
                         choose_entry(firstRow + i);
                         InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
@@ -278,9 +272,9 @@ public partial class HUD_ContactList
             case WIN_DOUBLE_CLICKED:
                 for (int i = 0; i < ROW_COUNT; i++)
                 {
-                    if (arg1 == MsgArg.Of(iconButtons[i]) ||
-                        arg1 == MsgArg.Of(rangeTexts[i]) ||
-                        arg1 == MsgArg.Of(nameTexts[i]))
+                    if (wParam == MsgArg.Of(iconButtons[i]) ||
+                        wParam == MsgArg.Of(rangeTexts[i]) ||
+                        wParam == MsgArg.Of(nameTexts[i]))
                     {
                         choose_entry(firstRow + i);
                         hudTarget!.set_mode(TARGET_MODE_TARGET);
@@ -291,8 +285,8 @@ public partial class HUD_ContactList
                 break;
 
             case SCROLL_CHANGED:
-                if (!NeuroNet_IsUnavailable() && arg1 == MsgArg.Of(scroll))
-                    firstRow = arg2.AsInt();
+                if (!NeuroNet_IsUnavailable() && wParam == MsgArg.Of(scroll))
+                    firstRow = lParam.AsInt();
                 break;
         }
         return 0;
@@ -329,7 +323,7 @@ public partial class HUD_ContactList
         }
     }
 
-    public virtual void render(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
+    public virtual void render(float dt)
     {
         int mode = hudTarget!.get_mode(false);
         if (mode != TARGET_MODE_CONTACT_LIST && mode != TARGET_MODE_FORMATION)
@@ -911,7 +905,6 @@ public partial class HUD_ContactList
             swap_blocks();
             base.draw();
             swap_blocks();
-            post_draw();
             return;
         }
 
@@ -1110,7 +1103,6 @@ public partial class HUD_ContactList
         swap_blocks();
         base.draw();
         swap_blocks();
-        post_draw();
     }
 
     public override void update()
@@ -1314,7 +1306,6 @@ internal static partial class HUD_ContactList_cpp
     internal const int ROW_COUNT = 8;
     internal const float ROW_HEIGHT = 0.018f;
     internal const float NAME_SIZE = 0.16f;
-    internal const float NAME_SCALE = 0.9f;
     internal const float NAME_WIDTH_800 = 125.0f;
     internal static readonly string? CHAT_MODEL = "interface\\HUD\\HUD_chat.3db";
     internal static readonly string?[] CONTACT_MODELS = new string?[] { "interface\\HUD\\HUD_contactship.3db", "interface\\HUD\\HUD_contactplanet.3db", "interface\\HUD\\HUD_contactstation.3db", "interface\\HUD\\HUD_contactwaypoint.3db", "interface\\HUD\\HUD_contactwaypoint.3db", "interface\\HUD\\HUD_contactbattleship.3db", "interface\\HUD\\HUD_contactjumpgate.3db", "interface\\HUD\\HUD_contacttradelane.3db", "interface\\HUD\\HUD_contactfrieghter.3db", "interface\\HUD\\HUD_contacttransport.3db", "interface\\HUD\\HUD_contactnomad.3db", "interface\\HUD\\HUD_contactloot.3db", "interface\\HUD\\HUD_contactweaponplat.3db", "interface\\HUD\\HUD_contactlootabledepot.3db", "interface\\HUD\\HUD_contactotherplayers.3db", "interface\\HUD\\HUD_contactgroup.3db" };
@@ -1407,6 +1398,4 @@ internal static partial class HUD_ContactList_cpp
         }
         block.set_text(name);
     }
-
-    internal static HUDFACTORY<HUD_ContactList> factory;
 }

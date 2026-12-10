@@ -6,26 +6,20 @@ public partial class StaticControl
 {
     public StaticControl()
     {
-        start = new Vector(0.0f, 0.0f, 0.0f);
         noMeshRender = false;
         noWireRender = false;
         noColoring = false;
-        selected = false;
         forceRadius = 0.0f;
         customColors = false;
         renderToWindow = false;
-        yaw = pitch = roll = 0.0f;
-        enableRotation = false;
-        rotationSpeed = 0.0f;
         zclear = false;
-        noClearRender = true;
     }
 
     public override bool setup(Win3D? parent, MsgArg param)
     {
         INI_Reader? ini = param.AsObject<INI_Reader>();
 
-        setup_Own(parent, param);
+        setup_Own(parent);
 
         if (ini != null)
         {
@@ -87,26 +81,14 @@ public partial class StaticControl
                 }
                 else if (ini.is_value("no_clear_render"))
                 {
-                    noClearRender = ini.value_num(0) != 0;
                 }
                 else if (ini.is_value("force_radius"))
                 {
                     forceRadius = (float)ini.value_num(0);
                 }
-                else if (ini.is_value("rotation_speed"))
+                else if (ini.is_value("rotation_speed") || ini.is_value("enable_rotation") ||
+                    ini.is_value("starting_yaw_pitch_roll"))
                 {
-                    rotationSpeed = (float)ini.value_num(0);
-                }
-                else if (ini.is_value("enable_rotation"))
-                {
-                    enableRotation = ini.value_num(0) != 0;
-                }
-                else if (ini.is_value("starting_yaw_pitch_roll"))
-                {
-                    start = ini.get_vector();
-                    yaw = start.X;
-                    pitch = start.Y;
-                    roll = start.Z;
                 }
             }
         }
@@ -118,7 +100,7 @@ public partial class StaticControl
         return true;
     }
 
-    public void init(string? model, in Vector position, string? hardpoint, in Vector size, bool zEnable, bool zclear, bool noMeshRender, bool noWireRender, bool noColoring, bool renderToWindow, bool noClearRender, int forceRadius, int rotationSpeed, bool enableRotation, in Vector start)
+    public void init(string? model, in Vector position, string? hardpoint, in Vector size, bool zEnable, bool zclear, bool noMeshRender, bool noWireRender, bool noColoring, bool renderToWindow, int forceRadius)
     {
         if (model != null)
         {
@@ -152,14 +134,7 @@ public partial class StaticControl
         this.noWireRender = noWireRender;
         this.noColoring = noColoring;
         this.renderToWindow = renderToWindow;
-        this.noClearRender = noClearRender;
         this.forceRadius = (float)forceRadius;
-        this.rotationSpeed = (float)rotationSpeed;
-        this.enableRotation = enableRotation;
-        this.start = start;
-        yaw = this.start.X;
-        pitch = this.start.Y;
-        roll = this.start.Z;
     }
 
     public override void draw()
@@ -195,7 +170,7 @@ public partial class StaticControl
             }
 
             DALib.Engine.GetInstanceBoundingSphere(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None,
-                out float radius, out Vector center);
+                out float radius, out _);
             float scale = 1.0f;
             if (forceRadius != 0.0f)
             {
@@ -238,10 +213,10 @@ public partial class StaticControl
 
                 @object.set_position(RENDER_TO_WINDOW_POSITION);
                 DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
-                camera.set_pane(pane, true);
+                camera.set_pane(pane);
                 camera.set_clip(interfaceCamera.znear, interfaceCamera.zfar);
                 camera.set_fovy(RENDER_TO_WINDOW_FOVY);
-                glViewportCamera(camera, "Lancer/Interface/StaticControl.cpp", 322);
+                glViewportCamera(camera);
                 glPerspectiveCamera(camera);
                 view = camera;
             }
@@ -289,12 +264,11 @@ public partial class StaticControl
             if (renderToWindow)
             {
                 glCamera(interfaceCamera);
-                glViewport(viewport[0], viewport[1], viewport[2], viewport[3], "Lancer/Interface/StaticControl.cpp", 364);
+                glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
                 @object.set_position(position);
             }
             glDisable(GL_DEPTH_TEST);
         }
-        post_draw();
     }
 
     public override void turn_to(in Matrix3 orientation)
@@ -303,32 +277,8 @@ public partial class StaticControl
         transform.Orientation = m;
         if (@object.instance != -1)
         {
-            RotateX(ref m, pitch);
-            RotateY(ref m, yaw);
-            RotateZ(ref m, roll);
             DALib.Engine.SetOrientation(@object.instance, m);
             DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
-        }
-    }
-
-    public override void update()
-    {
-        base.update();
-        if (@object.instance != -1 && rotationSpeed != 0.0f)
-        {
-            Matrix3 identity = Matrix3.Identity;
-            if (enableRotation)
-            {
-                yaw = (float)(yaw + Timing_GetDelta() * rotationSpeed);
-                turn_to(identity);
-            }
-            else if (!start.Equal(new Vector(yaw, pitch, roll), 0.01f))
-            {
-                yaw = start.X;
-                pitch = start.Y;
-                roll = start.Z;
-                turn_to(identity);
-            }
         }
     }
 
@@ -343,31 +293,24 @@ public partial class StaticControl
         return true;
     }
 
-    public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
     {
         switch (message)
         {
-            case STATIC_SET_FORCE_RADIUS:
-                forceRadius = (float)arg1.AsUInt();
-                return 0;
-
             case WIN_SET_RENDER_FLAGS:
-                noMeshRender = (ushort)arg1.Value != 0;
-                noWireRender = (ushort)(arg1.Value >> 16) != 0;
-                zEnable = (ushort)arg2.Value != 0;
-                noColoring = (ushort)(arg2.Value >> 16) != 0;
+                noMeshRender = (ushort)wParam.Value != 0;
+                noWireRender = (ushort)(wParam.Value >> 16) != 0;
+                zEnable = (ushort)lParam.Value != 0;
+                noColoring = (ushort)(lParam.Value >> 16) != 0;
                 return 0;
 
             case WIN_SET_SELECTED:
-                selected = arg1 != 0;
                 return 0;
 
             case STATIC_SET_INSTANCE:
             {
                 @object.release();
-                @object.instance = arg1.AsInt();
-                yaw = pitch = roll = 0.0f;
-                start = new Vector(0.0f, 0.0f, 0.0f);
+                @object.instance = wParam.AsInt();
                 if (@object.instance != -1)
                 {
                     Transform t = Transform.Identity;
@@ -380,65 +323,19 @@ public partial class StaticControl
 
             case STATIC_SET_COLORS:
                 customColors = true;
-                meshColor = (RGBA)arg1.Ref!;
-                wireColor = (RGBA)arg2.Ref!;
-                return 0;
-
-            case STATIC_SET_ROLL:
-                if (@object.instance != -1)
-                {
-                    TurnInstance(@object.instance, static (ref Matrix3 m, float angle) => m.ZRotateRight(angle), roll,
-                        global::System.BitConverter.UInt32BitsToSingle(arg1.AsUInt()));
-                }
-                start.Z = roll = global::System.BitConverter.UInt32BitsToSingle(arg1.AsUInt());
-                return 0;
-
-            case STATIC_GET_ROLL:
-                return global::System.BitConverter.SingleToInt32Bits(roll);
-
-            case STATIC_SET_PITCH:
-                if (@object.instance != -1)
-                {
-                    TurnInstance(@object.instance, static (ref Matrix3 m, float angle) => m.XRotateRight(angle), pitch,
-                        global::System.BitConverter.UInt32BitsToSingle(arg1.AsUInt()));
-                }
-                start.Y = pitch = global::System.BitConverter.UInt32BitsToSingle(arg1.AsUInt());
-                return 0;
-
-            case STATIC_GET_PITCH:
-                return global::System.BitConverter.SingleToInt32Bits(pitch);
-
-            case STATIC_SET_YAW:
-                if (@object.instance != -1)
-                {
-                    TurnInstance(@object.instance, static (ref Matrix3 m, float angle) => m.YRotateRight(angle), yaw,
-                        global::System.BitConverter.UInt32BitsToSingle(arg1.AsUInt()));
-                }
-                start.X = yaw = global::System.BitConverter.UInt32BitsToSingle(arg1.AsUInt());
-                return 0;
-
-            case STATIC_GET_YAW:
-                return global::System.BitConverter.SingleToInt32Bits(yaw);
-
-            case STATIC_ENABLE_ROTATION:
-                enableRotation = arg1 == 1;
-                if (!enableRotation)
-                {
-                    Matrix3 identity = Matrix3.Identity;
-                    turn_to(identity);
-                }
+                meshColor = (RGBA)wParam.Ref!;
+                wireColor = (RGBA)lParam.Ref!;
                 return 0;
         }
-        return base.handle_message(message, arg1, arg2);
+        return base.handle_message(message, wParam, lParam);
     }
 
     public override void move_to(in Vector position)
     {
-        this.position = position;
-        transform.Translation = attached ? get_hardpoint_position() + position : position;
+        transform.Translation = get_hardpoint_position() + position;
         if (@object.instance != -1)
         {
-            Vector at = attached ? transform.Translation + offset : transform.Translation;
+            Vector at = transform.Translation + offset;
             DALib.Engine.SetPosition(@object.instance, at);
             DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
@@ -468,54 +365,6 @@ public partial class StaticControl
 
 internal static partial class StaticControl_cpp
 {
-    internal static WINFACTORY<StaticControl> factory;
     internal static readonly Vector RENDER_TO_WINDOW_POSITION = new(0.0f, 0.0f, -87.0f);
     internal const float RENDER_TO_WINDOW_FOVY = 35.0f;
-
-    internal static void RotateX(ref Matrix3 m, float angle)
-    {
-        float c = global::System.MathF.Cos(angle);
-        float s = global::System.MathF.Sin(angle);
-        for (int i = 0; i < 3; i++)
-        {
-            float y = m[i, 1];
-            m[i, 1] = c * y + s * m[i, 2];
-            m[i, 2] = c * m[i, 2] - s * y;
-        }
-    }
-
-    internal static void RotateY(ref Matrix3 m, float angle)
-    {
-        float c = global::System.MathF.Cos(angle);
-        float s = global::System.MathF.Sin(angle);
-        for (int i = 0; i < 3; i++)
-        {
-            float x = m[i, 0];
-            m[i, 0] = c * x - s * m[i, 2];
-            m[i, 2] = c * m[i, 2] + s * x;
-        }
-    }
-
-    internal static void RotateZ(ref Matrix3 m, float angle)
-    {
-        float c = global::System.MathF.Cos(angle);
-        float s = global::System.MathF.Sin(angle);
-        for (int i = 0; i < 3; i++)
-        {
-            float x = m[i, 0];
-            m[i, 0] = c * x + s * m[i, 1];
-            m[i, 1] = c * m[i, 1] - s * x;
-        }
-    }
-
-    internal delegate void MatrixRotation(ref Matrix3 m, float angle);
-
-    internal static void TurnInstance(int instance, MatrixRotation rotate, float from, float to)
-    {
-        Transform t = DALib.Engine.GetTransform(instance);
-        rotate(ref t.Orientation, -from);
-        rotate(ref t.Orientation, to);
-        DALib.Engine.SetTransform(instance, t);
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
-    }
 }

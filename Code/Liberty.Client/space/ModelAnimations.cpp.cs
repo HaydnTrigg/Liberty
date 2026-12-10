@@ -35,11 +35,7 @@ public partial class ModelAnimations
         names = null;
         durations = null;
         count = 0;
-        if (scripts != null)
-        {
-            DALib.Anim.ReleaseScriptSetArchetype(scripts);
-            scripts = null;
-        }
+        scripts = null;
         init();
     }
 
@@ -55,14 +51,14 @@ public partial class ModelAnimations
         return -1;
     }
 
-    public int set_scripts(Liberty.Engine.Scene.Animation.ScriptSet? scriptSet)
+    public void set_scripts(Liberty.Engine.Scene.Animation.ScriptSet? scriptSet)
     {
         scripts = scriptSet;
         loading = scriptSet;
         if (scriptSet != null)
         {
             count = 0;
-            DALib.Anim.EnumerateScripts(name => CountScript(name, this), scriptSet);
+            DALib.Anim.EnumerateScripts(name => CountScript(this), scriptSet);
             names = new string?[count];
             durations = new float[count];
             index = 0;
@@ -70,7 +66,6 @@ public partial class ModelAnimations
         }
         loading = null;
         index = 0;
-        return count;
     }
 
     public int create(int root, int index)
@@ -91,14 +86,14 @@ public partial class ModelAnimations
 
 internal static partial class ModelAnimations_cpp
 {
-    internal static void CountScript(string? name, object? misc)
+    internal static void CountScript(object? context)
     {
-        ((ModelAnimations)misc!).count++;
+        ((ModelAnimations)context!).count++;
     }
 
-    internal static void AddScript(string? name, object? misc)
+    internal static void AddScript(string? name, object? context)
     {
-        ModelAnimations? animations = (ModelAnimations?)misc;
+        ModelAnimations? animations = (ModelAnimations?)context;
         malloc_strcpy(ref animations!.names![animations.index], name);
         animations.durations![animations.index] = DALib.Anim.GetDuration(animations.loading, name);
         animations.index++;

@@ -6,14 +6,6 @@ public partial class CDAPCharacterInfo
 {
     public partial class Character
     {
-        protected virtual void Destruct()
-        {
-            costume?.Delete();
-            commCostume?.Delete();
-            equipment.Delete();
-        }
-
-        public void Delete() => Destruct();
     }
 }
 
@@ -22,26 +14,6 @@ public partial class CDAPCharacterInfo
     public CDAPCharacterInfo()
     {
         SetType(FLPACKET_SERVER_CHARACTERINFO);
-    }
-
-    protected override void Destruct()
-    {
-        foreach (CDAPCharacterInfo.Character? character in characters)
-        {
-            character?.Delete();
-        }
-        base.Destruct();
-    }
-
-    public void GetCharacters(StdList<CDAPCharacterInfo.Character?> list)
-    {
-        foreach (CDAPCharacterInfo.Character? character in characters)
-        {
-            if (character != null)
-            {
-                list.push_back(CopyCharacter(character));
-            }
-        }
     }
 
     public void SetCharacters(StdList<CDAPCharacterInfo.Character?> list)
@@ -78,28 +50,24 @@ public partial class CDAPCharacterInfo
                 ushort descriptionLength = (ushort)character.description.Length;
                 if (!Write<ushort>(fileLength) ||
                     !WriteBytes<sbyte>((global::System.ReadOnlySpan<sbyte>)character.id.charFilename, fileLength) ||
-                    !Write<byte>(character.unknown200) ||
-                    !Write<byte>(character.unknown201) ||
+                    !Write<byte>(character.isNewGame) ||
+                    !Write<byte>(character.isAutoSave) ||
                     !Write<byte>(character.inUse) ||
                     !Write<ushort>(nameLength) ||
                     !WriteBytes(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes((global::System.ReadOnlySpan<char>)character.name), WideBytes(nameLength)) ||
                     !Write<ushort>(descriptionLength) ||
                     !WriteBytes(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes((global::System.ReadOnlySpan<char>)character.description), WideBytes(descriptionLength)) ||
-                    !Write<uint>(character.unknown224) ||
-                    !Write<uint>(character.unknown22C) ||
-                    !Write<uint>(character.unknown228) ||
-                    !Write<uint>(character.unknown230) ||
-                    !Write<uint>(character.unknown234) ||
-                    !Write<uint>(character.unknown238) ||
-                    !Write<uint>(character.unknown23C) ||
-                    !Write<uint>(character.unknown240) ||
-                    !Write<uint>(character.unknown244) ||
-                    !Write<uint>(character.unknown248) ||
-                    !Write<uint>(character.unknown24C) ||
-                    !Write<float>(character.unknown250) ||
-                    !Write<uint>(character.unknown254) ||
-                    !Write<uint>(character.unknown258) ||
-                    !Write<uint>(character.unknown25C))
+                    !Write<uint>(character.descriptionStrID) ||
+                    !Write<uint>(character.timeHigh) ||
+                    !Write<uint>(character.timeLow) ||
+                    !Write<uint>(character.ship) ||
+                    !Write<uint>(character.money) ||
+                    !Write<uint>(character.system) ||
+                    !Write<uint>(character.@base) ||
+                    !Write<uint>(character.room) ||
+                    !Write<uint>(character.voice) ||
+                    !Write<uint>(character.rank) ||
+                    !Write<float>(character.hullStatus))
                 {
                     return PACKET_E_WRITE;
                 }
@@ -125,7 +93,7 @@ public partial class CDAPCharacterInfo
                     }
                 }
 
-                if (!Write<byte>(character.unknown260))
+                if (!Write<byte>((byte)character.equipment.GetItems().size()))
                 {
                     return PACKET_E_WRITE;
                 }
@@ -152,7 +120,7 @@ public partial class CDAPCharacterInfo
             }
         }
 
-        if (!Write<uint>(unknown20))
+        if (!Write<uint>(failedSaves))
         {
             return PACKET_E_WRITE;
         }
@@ -190,8 +158,8 @@ public partial class CDAPCharacterInfo
             ushort nameLength = 0;
             ushort descriptionLength = 0;
             ushort[]? text = null;
-            if (!Read<byte>(ref character.unknown200) ||
-                !Read<byte>(ref character.unknown201) ||
+            if (!Read<byte>(ref character.isNewGame) ||
+                !Read<byte>(ref character.isAutoSave) ||
                 !Read<byte>(ref character.inUse) ||
                 !Read<ushort>(ref nameLength) ||
                 !ReadArray(ref text, nameLength))
@@ -207,21 +175,17 @@ public partial class CDAPCharacterInfo
             }
             character.description = new string(global::System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, char>(new global::System.Span<ushort>(text, 0, descriptionLength)));
 
-            if (!Read<uint>(ref character.unknown224) ||
-                !Read<uint>(ref character.unknown22C) ||
-                !Read<uint>(ref character.unknown228) ||
-                !Read<uint>(ref character.unknown230) ||
-                !Read<uint>(ref character.unknown234) ||
-                !Read<uint>(ref character.unknown238) ||
-                !Read<uint>(ref character.unknown23C) ||
-                !Read<uint>(ref character.unknown240) ||
-                !Read<uint>(ref character.unknown244) ||
-                !Read<uint>(ref character.unknown248) ||
-                !Read<uint>(ref character.unknown24C) ||
-                !Read<float>(ref character.unknown250) ||
-                !Read<uint>(ref character.unknown254) ||
-                !Read<uint>(ref character.unknown258) ||
-                !Read<uint>(ref character.unknown25C))
+            if (!Read<uint>(ref character.descriptionStrID) ||
+                !Read<uint>(ref character.timeHigh) ||
+                !Read<uint>(ref character.timeLow) ||
+                !Read<uint>(ref character.ship) ||
+                !Read<uint>(ref character.money) ||
+                !Read<uint>(ref character.system) ||
+                !Read<uint>(ref character.@base) ||
+                !Read<uint>(ref character.room) ||
+                !Read<uint>(ref character.voice) ||
+                !Read<uint>(ref character.rank) ||
+                !Read<float>(ref character.hullStatus))
             {
                 return stream.error;
             }
@@ -252,11 +216,12 @@ public partial class CDAPCharacterInfo
                 }
             }
 
-            if (!Read<byte>(ref character.unknown260))
+            byte equipmentCount = 0;
+            if (!Read<byte>(ref equipmentCount))
             {
                 return stream.error;
             }
-            for (uint e = 0; e < character.unknown260; e++)
+            for (uint e = 0; e < equipmentCount; e++)
             {
                 PacketEquipItem item = new PacketEquipItem();
                 if (!ReadItem(item))
@@ -285,7 +250,7 @@ public partial class CDAPCharacterInfo
             characters.push_back(character);
         }
 
-        if (!Read<uint>(ref unknown20))
+        if (!Read<uint>(ref failedSaves))
         {
             return stream.error;
         }
@@ -323,30 +288,25 @@ internal static partial class CharacterInfoPacket_cpp
     {
         CDAPCharacterInfo.Character to = new CDAPCharacterInfo.Character();
         to.id = from.id;
-        to.unknown200 = from.unknown200;
-        to.unknown201 = from.unknown201;
+        to.isNewGame = from.isNewGame;
+        to.isAutoSave = from.isAutoSave;
         to.inUse = from.inUse;
         to.name = from.name;
         to.description = from.description;
-        to.unknown224 = from.unknown224;
-        to.unknown228 = from.unknown228;
-        to.unknown22C = from.unknown22C;
-        to.unknown230 = from.unknown230;
-        to.unknown234 = from.unknown234;
-        to.unknown238 = from.unknown238;
-        to.unknown23C = from.unknown23C;
-        to.unknown240 = from.unknown240;
-        to.unknown244 = from.unknown244;
-        to.unknown248 = from.unknown248;
-        to.unknown24C = from.unknown24C;
-        to.unknown250 = from.unknown250;
-        to.unknown254 = from.unknown254;
-        to.unknown258 = from.unknown258;
-        to.unknown25C = from.unknown25C;
+        to.descriptionStrID = from.descriptionStrID;
+        to.timeLow = from.timeLow;
+        to.timeHigh = from.timeHigh;
+        to.ship = from.ship;
+        to.money = from.money;
+        to.system = from.system;
+        to.@base = from.@base;
+        to.room = from.room;
+        to.voice = from.voice;
+        to.rank = from.rank;
+        to.hullStatus = from.hullStatus;
         to.costume = CopyCostume(from.costume);
         to.commCostume = CopyCostume(from.commCostume);
         to.equipment.Copy(from.equipment);
-        to.unknown260 = (byte)to.equipment.GetItems().size();
         to.collisionGroups.CopyFrom(from.collisionGroups);
         return to;
     }

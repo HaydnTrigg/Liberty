@@ -23,13 +23,12 @@ public partial class ClientConfig
         display.height = 768;
         display.present_interval = 1;
         display.buffer_count = 2;
-        display.unknown24 = true;
-        display.refresh_rate = 60;
+        display.flip = true;
         display.adapter = -1;
         display.fullscreen = true;
 
         int movies = 0;
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         if (ini.open(ini_file, false))
         {
             while (ini.read_header())

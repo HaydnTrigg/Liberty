@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.SetpointProperties_cpp;
 
 public partial class SetpointProperties
 {
@@ -183,6 +182,3 @@ public partial class SetpointProperties
     }
 }
 
-internal static partial class SetpointProperties_cpp
-{
-}

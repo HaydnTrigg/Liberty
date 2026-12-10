@@ -21,7 +21,6 @@ public partial struct NpcNameInfo
         last_name = 0;
         kind = 1;
         number = 0;
-        unknown14 = false;
         level = 0;
         ship_arch = 0;
     }
@@ -38,11 +37,10 @@ public partial struct NpcNameInfo
 
 public partial class NpcRep
 {
-    public NpcRep(NpcRepInfo info) : base(info)
+    public NpcRep(NpcRepInfo info)
     {
         Pub.Reputation.Alloc(ref rep, info.name, info.call_sign);
         Pub.Reputation.SetAffiliation(rep, info.affiliation);
-        count++;
     }
 
     protected override void Destruct()
@@ -57,11 +55,11 @@ public partial class NpcRep
             FmtStr name = new();
             FmtStr call_sign = new();
             Pub.Reputation.GetName(rep, name, call_sign);
-            GetCallSign(name, call_sign, ref letter, ref number);
-            GetLargeShipName(name, call_sign, ref ship_name);
-            GetFirstName(name, call_sign, ref first);
-            GetLastName(name, call_sign, ref last);
-            GetWingNumber(name, call_sign, ref wing_number);
+            GetCallSign(call_sign, ref letter, ref number);
+            GetLargeShipName(call_sign, ref ship_name);
+            GetFirstName(name, ref first);
+            GetLastName(name, ref last);
+            GetWingNumber(ref wing_number);
         }
 
         FactionNames? names = FindFactionNames(get_affiliation());
@@ -82,7 +80,6 @@ public partial class NpcRep
         {
             Pub.Reputation.Free(rep);
         }
-        count--;
         base.Destruct();
     }
 
@@ -91,7 +88,7 @@ public partial class NpcRep
         FmtStr name = new();
         FmtStr call_sign = new();
         Pub.Reputation.GetName(rep, name, call_sign);
-        return GetFirstName(name, call_sign, ref first);
+        return GetFirstName(name, ref first);
     }
 
     public bool get_last_name(ref int last)
@@ -99,15 +96,12 @@ public partial class NpcRep
         FmtStr name = new();
         FmtStr call_sign = new();
         Pub.Reputation.GetName(rep, name, call_sign);
-        return GetLastName(name, call_sign, ref last);
+        return GetLastName(name, ref last);
     }
 
-    public bool get_wing_number(ref int value)
+    public void get_wing_number(ref int value)
     {
-        FmtStr name = new();
-        FmtStr call_sign = new();
-        Pub.Reputation.GetName(rep, name, call_sign);
-        return GetWingNumber(name, call_sign, ref value);
+        GetWingNumber(ref value);
     }
 }
 
@@ -185,17 +179,12 @@ public partial class NpcCharacter
         }
         return true;
     }
-
-    public bool is_valid()
-    {
-        return costume.body != 0 && voice != 0 && individual_name != 0;
-    }
 }
 
 public static partial class Globals
 {
 
-    public static bool ReadSpaceCostume(ref Costume costume, INI_Reader ini)
+    public static void ReadSpaceCostume(ref Costume costume, INI_Reader ini)
     {
         costume.head = (uint)Pub.GF.GetBodyPart(ini.get_value_string(0), 1);
         costume.body = (uint)Pub.GF.GetBodyPart(ini.get_value_string(1), 0);
@@ -204,10 +193,9 @@ public static partial class Globals
             costume.accessory[costume.accessories] = (uint)Pub.GF.GetAccessory(ini.get_value_string(i));
             costume.accessories++;
         }
-        return costume.head != 0 && costume.body != 0;
     }
 
-    public static bool ReadSpaceNpc(ref ID_String nickname, SpaceNpc npc, INI_Reader ini)
+    public static void ReadSpaceNpc(ref ID_String nickname, SpaceNpc npc, INI_Reader ini)
     {
         npc.voice = 0;
         while (ini.read_value())
@@ -215,7 +203,6 @@ public static partial class Globals
             if (ini.is_value("nickname"))
             {
                 nickname.id = CreateID(ini.get_value_string());
-                npc.nickname = nickname;
             }
             else if (ini.is_value("space_costume"))
             {
@@ -238,30 +225,29 @@ public static partial class Globals
                 npc.individual_name = ini.get_value_int(0);
             }
         }
-        return !nickname.IsEmpty();
     }
 
-    public static bool CreateNpcRep(NpcRepInfo info, ref RepInstance? rep)
+    public static void CreateNpcRep(NpcRepInfo info, ref RepInstance? rep)
     {
         rep = new NpcRep(info);
-        return rep != null;
     }
 
-    public static bool CreateNpcRep(SpaceNpc npc, ref RepInstance? rep)
+    public static void CreateNpcRep(SpaceNpc npc, ref RepInstance? rep)
     {
         NpcRepInfo info = new();
         info.call_sign.begin_mad_lib((uint)npc.individual_name);
-        info.call_sign.end_mad_lib();
         info.affiliation = npc.affiliation;
 
         rep = new NpcRep(info);
-        return rep != null;
     }
 
-    public static bool PickNpcGender(uint faction, NpcRepInfo info)
+    public static void PickNpcGender(uint faction, NpcRepInfo info)
     {
         FactionProps? props = FindFactionProps(faction);
-        return props != null && props.pick_gender(ref info.gender);
+        if (props != null)
+        {
+            props.pick_gender(ref info.gender);
+        }
     }
 
     public static bool CreateNpcName(uint faction, in NpcNameInfo name, NpcRepInfo info, bool personal)
@@ -276,7 +262,6 @@ public static partial class Globals
                 info.name.begin_mad_lib((uint)NameMadLib.NAME_PERSONAL);
                 info.name.append_string(names.get_short_name());
                 AppendFormation(info.name, names, in name);
-                info.name.end_mad_lib();
             }
 
             if (name.level != 0)
@@ -294,7 +279,6 @@ public static partial class Globals
             names.pick_name(ref first, ref last, info.gender, true);
             info.call_sign.append_string(first);
             info.call_sign.append_string(last);
-            info.call_sign.end_mad_lib();
             return true;
         }
 
@@ -317,7 +301,6 @@ public static partial class Globals
         info.name.append_string(names.get_short_name());
         info.name.append_string(names.get_text((int)name.rank));
         AppendFormation(info.name, names, in name);
-        info.name.end_mad_lib();
 
         FmtStr call_sign = info.call_sign;
         if (fighter)
@@ -348,7 +331,6 @@ public static partial class Globals
                 names.pick_name(ref global::System.Runtime.CompilerServices.Unsafe.NullRef<uint>(), ref last, info.gender, true);
                 call_sign.append_string(last);
             }
-            call_sign.end_mad_lib();
             return true;
         }
 
@@ -360,11 +342,10 @@ public static partial class Globals
         uint ship_name = 0;
         names.pick_large_ship_name(ref ship_name, true);
         call_sign.append_string(ship_name);
-        call_sign.end_mad_lib();
         return true;
     }
 
-    public static bool GetCallSign(FmtStr name, FmtStr call_sign, ref int letter, ref int number)
+    public static void GetCallSign(FmtStr call_sign, ref int letter, ref int number)
     {
         number = 1;
         letter = 1;
@@ -376,21 +357,20 @@ public static partial class Globals
             case (uint)NameMadLib.CALLSIGN_RANKED:
                 letter = ValueOf(call_sign.vals.next);
                 number = ValueOf(call_sign.vals.next.next);
-                return true;
+                return;
 
             case (uint)NameMadLib.CALLSIGN_PLAIN:
                 letter = ValueOf(call_sign.vals);
                 number = ValueOf(call_sign.vals.next);
-                return true;
+                return;
 
             case (uint)NameMadLib.CALLSIGN_FIGHTER_NUMBERED:
                 number = ValueOf(call_sign.vals.next.next.next);
-                return true;
+                return;
         }
-        return false;
     }
 
-    public static bool GetLargeShipName(FmtStr name, FmtStr call_sign, ref int ship_name)
+    public static void GetLargeShipName(FmtStr call_sign, ref int ship_name)
     {
         ship_name = 1;
 
@@ -399,12 +379,11 @@ public static partial class Globals
             case (uint)NameMadLib.CALLSIGN_LARGE_SHIP:
             case (uint)NameMadLib.CALLSIGN_LARGE_SHIP_WING:
                 ship_name = ValueOf(call_sign.vals.next.next);
-                return true;
+                return;
         }
-        return false;
     }
 
-    public static bool GetFirstName(FmtStr name, FmtStr call_sign, ref int first)
+    public static bool GetFirstName(FmtStr name, ref int first)
     {
         first = 1;
 
@@ -425,7 +404,7 @@ public static partial class Globals
         return false;
     }
 
-    public static bool GetLastName(FmtStr name, FmtStr call_sign, ref int last)
+    public static bool GetLastName(FmtStr name, ref int last)
     {
         last = -1;
 
@@ -446,10 +425,9 @@ public static partial class Globals
         return false;
     }
 
-    public static bool GetWingNumber(FmtStr name, FmtStr call_sign, ref int value)
+    public static void GetWingNumber(ref int value)
     {
         value = RandomIndex(5) + 1;
-        return false;
     }
 
     public static NpcShipArch? FindNpcShipArch(uint nickname, StdMap<uint, NpcShipArch> archs)
@@ -536,13 +514,12 @@ public static partial class Globals
         g_npc_ship_archs.clear();
     }
 
-    public static bool ReadNpcCharacter(ref ID_String nickname, NpcCharacter npc, INI_Reader ini)
+    public static void ReadNpcCharacter(ref ID_String nickname, NpcCharacter npc, INI_Reader ini)
     {
         while (ini.read_value())
         {
             npc.read_value(ini, ref nickname);
         }
-        return !nickname.IsEmpty() && npc.is_valid();
     }
 }
 

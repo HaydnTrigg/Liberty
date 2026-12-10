@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.CLoot_cpp;
 
 public partial class CLoot
 {
@@ -14,7 +13,6 @@ public partial class CLoot
         ownerSafeTime = 0.0f;
         canAiTractor = true;
         temporary = false;
-        unknown100 = 0;
         type = 0x10000000;
     }
 
@@ -57,7 +55,7 @@ public partial class CLoot
 
     public override int update(float delta, uint flags)
     {
-        update_zones(delta, flags);
+        update_zones();
         if (ownerSafeTime > 0.0f)
         {
             ownerSafeTime -= delta;
@@ -89,6 +87,3 @@ public partial class CLoot
     }
 }
 
-internal static partial class CLoot_cpp
-{
-}

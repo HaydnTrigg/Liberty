@@ -26,7 +26,7 @@ public static partial class Exclusion
         public override void push_back(Universe.IZone? zone, Universe.IZone? field_zone)
         {
             zones.push_back(new Exclusion.AsteroidExclusionZone());
-            zones.back()!.set_zone(zone, field_zone);
+            zones.back()!.set_zone(zone);
         }
 
         public Exclusion.AsteroidExclusionZone? back()
@@ -34,27 +34,27 @@ public static partial class Exclusion
             return zones.back();
         }
 
-        public override bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type, ref float data)
+        public override bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type, ref float density)
         {
             switch ((int)type)
             {
                 case 0:
-                    return is_cliasteroid_excluded(position, ref data);
+                    return is_cliasteroid_excluded(position, ref density);
                 case 1:
-                    return is_cmnasteroid_excluded(position, ref data);
+                    return is_cmnasteroid_excluded(position, ref density);
                 case 2:
-                    return is_billboard_excluded(position, ref data);
+                    return is_billboard_excluded(position, ref density);
                 case 3:
                     return is_dynamic_asteroid_excluded(position);
             }
             return false;
         }
 
-        public override void sort(object? data)
+        public override void sort(in Vector viewpoint)
         {
             foreach (Exclusion.AsteroidExclusionZone? zone in zones)
             {
-                zone!.update_dist((Vector)data!);
+                zone!.update_dist(viewpoint);
             }
             Std.sort<Exclusion.AsteroidExclusionZone?>(zones.begin(), zones.end(), nearer);
         }
@@ -194,11 +194,6 @@ public static partial class Exclusion
 
         public void Delete() => Destruct();
 
-        public Universe.IZone? get_zone()
-        {
-            return zone;
-        }
-
         public void update_dist(in Vector position)
         {
             if (zone == null)
@@ -238,14 +233,9 @@ public static partial class Exclusion
             }
         }
 
-        public bool set_zone(Universe.IZone? new_zone, Universe.IZone? field_zone)
+        public void set_zone(Universe.IZone? new_zone)
         {
             zone = new_zone;
-            if (zone != null)
-            {
-                return field_zone!.get_immersion(zone.get_position()) > 0.0;
-            }
-            return false;
         }
     }
 }
@@ -289,7 +279,7 @@ public static partial class Exclusion
             }
         }
 
-        public override bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type, ref float arg2)
+        public override bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type, ref float density)
         {
             if ((int)type != 4)
             {
@@ -306,11 +296,11 @@ public static partial class Exclusion
             return false;
         }
 
-        public override void sort(object? data)
+        public override void sort(in Vector viewpoint)
         {
             foreach (Exclusion.NebulaExclusionZone? zone in zones)
             {
-                zone!.update_dist((Vector)data!);
+                zone!.update_dist(viewpoint);
             }
             Std.sort<Exclusion.NebulaExclusionZone?>(zones.begin(), zones.end(), nearer);
         }
@@ -356,21 +346,6 @@ public static partial class Exclusion
         }
 
         public void Delete() => Destruct();
-
-        public Universe.IZone? get_zone()
-        {
-            return zone;
-        }
-
-        public float get_fog_far()
-        {
-            return fogFar;
-        }
-
-        public void set_fog_far(float fog_far)
-        {
-            fogFar = fog_far;
-        }
 
         public void update_dist(in Vector position)
         {

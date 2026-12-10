@@ -80,7 +80,7 @@ public partial class Thorn_SoundReference : Thorn_Component
         return -1;
     }
 
-    public override void StopSound(global::Liberty.Engine.Thorn.ThornSoundEvent sound)
+    public override void StopSound()
     {
     }
 

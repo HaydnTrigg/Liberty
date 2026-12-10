@@ -18,7 +18,7 @@ public static partial class Globals
         MissionOffer? offer = character.offer.mission;
         FmtStr text = new();
         int reason = 0;
-        if (offer!.mission!.accept(offer.parms, text, ref reason))
+        if (offer!.mission!.accept(text, ref reason))
         {
             AddMissionAcceptScripts(character, desc, posture, player, offer);
             return;

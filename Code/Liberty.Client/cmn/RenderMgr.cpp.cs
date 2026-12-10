@@ -4,9 +4,8 @@ using static Liberty.Client.RenderMgr_cpp;
 
 public partial class DisplayMode
 {
-    public bool parse(CommandLine command_line)
+    public void parse(CommandLine command_line)
     {
-        bool found = false;
         for (uint i = 0; i < command_line.count; i++)
         {
             string word = command_line.words[i]!;
@@ -22,22 +21,18 @@ public partial class DisplayMode
             switch (option)
             {
                 case 'F':
-                    found = true;
                     fullscreen = !on;
                     break;
 
                 case 'W':
-                    found = true;
                     fullscreen = false;
                     break;
 
                 case 'B':
-                    found = true;
-                    unknown24 = !on;
+                    flip = !on;
                     break;
 
                 case 'M':
-                    found = true;
                     switch (CRuntime.atoi(word))
                     {
                         case 320:
@@ -68,8 +63,6 @@ public partial class DisplayMode
                     break;
             }
         }
-
-        return found;
     }
 }
 
@@ -92,7 +85,7 @@ public static partial class Globals
         {
             shuttingDown = true;
             nint hwnd = mainWindow;
-            SetWindowMode(hwnd, false, 10, 10);
+            SetWindowMode(false, 10, 10);
             if (ClientDALib.Pipeline != null && release)
             {
                 if (clientConfig.display.width > 0 && clientConfig.display.height > 0 && clientConfig.display.fullscreen)
@@ -126,13 +119,13 @@ public static partial class Globals
         return IsDrawn() && deviceReady && sceneBegun;
     }
 
-    public static bool RenderMgr_SetDisplayMode(nint hwnd, DisplayMode requested)
+    public static void RenderMgr_SetDisplayMode(nint hwnd, DisplayMode requested)
     {
         DisplayMode mode = requested.Clone();
         bool result = CreateBuffers(hwnd, mode, clientConfig.display);
         if (result)
         {
-            return result;
+            return;
         }
 
         if (!mode.fullscreen && clientConfig.display.width > 0 && clientConfig.display.height > 0)
@@ -145,18 +138,17 @@ public static partial class Globals
                 result = CreateBuffers(hwnd, mode, clientConfig.display);
                 if (result)
                 {
-                    return result;
+                    return;
                 }
             }
         }
 
         if (clientConfig.display.width > 0 && clientConfig.display.height > 0)
         {
-            return CreateBuffers(hwnd, clientConfig.display, clientConfig.display);
+            CreateBuffers(hwnd, clientConfig.display, clientConfig.display);
         }
 
-        SetWindowMode(hwnd, false, 640, 480);
-        return result;
+        SetWindowMode(false, 640, 480);
     }
 
     public static bool RenderMgr_Init(nint hwnd, DisplayMode requested, bool fullscreen)
@@ -178,7 +170,7 @@ public static partial class Globals
             width = 800;
             height = 600;
             bpp = 16;
-            ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.Ability3, out version);
+            ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out version);
             version >>= 20;
             if (version >= 0x11)
             {
@@ -220,11 +212,6 @@ public static partial class Globals
             return sceneBegun;
         }
 
-        if (devicePrecision != gamePrecision)
-        {
-            SetPrecision(devicePrecision);
-        }
-
         if (deviceReady)
         {
             sceneBegun = ClientDALib.Pipeline.BeginScene() >= global::Liberty.Graphics.GraphicsResult.Ok;
@@ -263,11 +250,6 @@ public static partial class Globals
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(global::Liberty.Graphics.D3D8Values.CompareLessEqual);
         glEnable(GL_CULL_FACE);
-
-        if (devicePrecision != gamePrecision)
-        {
-            SetPrecision(gamePrecision);
-        }
     }
 
     public static void RenderMgr_SwapBuffers()
@@ -281,12 +263,12 @@ public static partial class Globals
         return deviceReady;
     }
 
-    public static int RenderMgr_ScreenShot()
+    public static void RenderMgr_ScreenShot()
     {
         string path = "";
         if (!GetScreenShotPath(ref path))
         {
-            return -1;
+            return;
         }
 
         string file;
@@ -303,15 +285,11 @@ public static partial class Globals
         {
             texture.CaptureNextFrame(file);
         }
-
-        return screenShotCount;
     }
 }
 
 internal static partial class RenderMgr_cpp
 {
-    internal static int gamePrecision = 53;
-    internal static int devicePrecision = 24;
     internal static float gamma = 1.3f;
     internal static int dither = 1;
     internal static int mipFilter = (int)global::Liberty.Graphics.D3D8Values.FilterPoint;
@@ -327,24 +305,16 @@ internal static partial class RenderMgr_cpp
         return windowActive || (!windowFullscreen && clientConfig.runInactive);
     }
 
-    internal static void SetPrecision(int bits)
+    internal static void SetGamma()
     {
-    }
-
-    internal static bool SetGamma()
-    {
-        bool result = false;
         if (ClientDALib.Pipeline != null)
         {
             global::Liberty.Graphics.RenderPipeline? control;
             if ((control = ClientDALib.Pipeline) != null)
             {
-                control.SetGammaCalibration(clientConfig.display.fullscreen);
-                result = control.SetGammaFunction(7u, gamma, 0.0f, 1.0f, 0.0f) >= global::Liberty.Graphics.GraphicsResult.Ok;
+                control.SetGammaFunction(7u, gamma, 0.0f, 1.0f, 0.0f);
             }
         }
-
-        return result;
     }
 
     public partial class GammaCallback : PerfOptions.CallbackClass
@@ -364,8 +334,6 @@ internal static partial class RenderMgr_cpp
         }
     }
 
-    internal static PerfOptions.Registrar gammaOption;
-
     public partial class DitherControlCallback : PerfOptions.CallbackClass
     {
         public DitherControlCallback() : base("DitherControl")
@@ -379,8 +347,6 @@ internal static partial class RenderMgr_cpp
         }
     }
 
-    internal static PerfOptions.Registrar ditherControlOption;
-
     public partial class MipFilterControlCallback : PerfOptions.CallbackClass
     {
         public MipFilterControlCallback() : base("MipFilterControlCallback")
@@ -393,9 +359,7 @@ internal static partial class RenderMgr_cpp
         }
     }
 
-    internal static PerfOptions.Registrar mipFilterControlOption;
-
-    internal static void SetWindowMode(nint hwnd, bool fullscreen, uint width, uint height)
+    internal static void SetWindowMode(bool fullscreen, uint width, uint height)
     {
         screenWidth = (int)width;
         screenHeight = (int)height;
@@ -439,14 +403,13 @@ internal static partial class RenderMgr_cpp
         bool windowSet = false;
         if (mode.fullscreen)
         {
-            SetWindowMode(hwnd, mode.fullscreen, mode.width, mode.height);
+            SetWindowMode(mode.fullscreen, mode.width, mode.height);
             windowSet = true;
         }
 
         global::Liberty.Graphics.BuffersInfo requestedInfo = new global::Liberty.Graphics.BuffersInfo
         {
             Adapter = (uint)mode.adapter,
-            RefreshRate = (uint)mode.refresh_rate,
             Width = mode.width,
             Height = mode.height,
             Format = (uint)mode.color_bpp,
@@ -454,7 +417,7 @@ internal static partial class RenderMgr_cpp
             StencilBits = (uint)mode.stencil_bpp,
             PresentationInterval = (uint)mode.present_interval,
             BufferCount = (uint)mode.buffer_count,
-            Flip = (byte)(mode.unknown24 ? 1 : 0),
+            Flip = (byte)(mode.flip ? 1 : 0),
             Fullscreen = (byte)(mode.fullscreen ? 1 : 0),
         };
         if (ClientDALib.Pipeline.CreateBuffers(hwnd, in requestedInfo, out global::Liberty.Graphics.BuffersInfo made) != global::Liberty.Graphics.GraphicsResult.Ok)
@@ -464,7 +427,6 @@ internal static partial class RenderMgr_cpp
         }
 
         result.adapter = (int)made.Adapter;
-        result.refresh_rate = (int)made.RefreshRate;
         result.width = made.Width;
         result.height = made.Height;
         result.color_bpp = (int)made.Format;
@@ -472,27 +434,21 @@ internal static partial class RenderMgr_cpp
         result.stencil_bpp = (int)made.StencilBits;
         result.present_interval = (int)made.PresentationInterval;
         result.buffer_count = (int)made.BufferCount;
-        result.unknown24 = made.Flip != 0;
+        result.flip = made.Flip != 0;
         result.fullscreen = made.Fullscreen != 0;
 
         SetGamma();
 
         if (!windowSet)
         {
-            SetWindowMode(hwnd, result.fullscreen, result.width, result.height);
+            SetWindowMode(result.fullscreen, result.width, result.height);
         }
 
-        devicePrecision = 53;
-        if (devicePrecision != gamePrecision)
-        {
-            SetPrecision(gamePrecision);
-        }
-
-        glViewport(0, 0, screenWidth, screenHeight, "Lancer/cmn/RenderMgr.cpp", 236);
+        glViewport(0, 0, screenWidth, screenHeight);
         InitializeRichText(screenHeight);
         ReinitializeRichTextFonts();
-        glInit(screenWidth, screenHeight);
-        Font_Reset(screenWidth, screenHeight);
+        glInit();
+        Font_Reset();
         Win3D_Resize(screenWidth, screenHeight);
         if (currentEnvironment != null)
         {

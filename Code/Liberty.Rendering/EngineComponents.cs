@@ -13,8 +13,13 @@ public sealed class RenderManagerComponent(RenderManager renderer) : IEngineComp
 
     public bool Initialize(SceneEngine engine) => true;
 
-    public bool CreateArchetype(int archetype, FileSystem files) =>
-        files is UtfFileSystem utf && renderer.CreateArchetype(archetype, utf.Archive, utf.CurrentEntry);
+    public void CreateArchetype(int archetype, FileSystem files)
+    {
+        if (files is UtfFileSystem utf)
+        {
+            renderer.CreateArchetype(archetype, utf.CurrentEntry);
+        }
+    }
 
     public void DestroyArchetype(int archetype) => renderer.DestroyArchetype(archetype);
 
@@ -22,15 +27,11 @@ public sealed class RenderManagerComponent(RenderManager renderer) : IEngineComp
         MeshEntryPoints.InterfaceOf(interfaceName) is int iface and not 0
             ? MeshEntryPoints.AnswerObject(renderer.QueryArchetype(archetype, typeof(object)), iface) : null;
 
-    public bool CreateInstance(int instance, int archetype) => renderer.CreateInstance(instance, archetype);
+    public void CreateInstance(int instance, int archetype) => renderer.CreateInstance(instance, archetype);
 
     public void DestroyInstance(int instance) => renderer.DestroyInstance(instance);
 
     public void UpdateInstance(int instance, float dt) => renderer.UpdateInstance(instance, dt);
-
-    public object? QueryInstanceInterface(int instance, string interfaceName) =>
-        MeshEntryPoints.InterfaceOf(interfaceName) is int iface and not 0
-            ? MeshEntryPoints.AnswerObject(renderer.QueryInstance(instance, typeof(object)), iface) : null;
 }
 
 public sealed class VMeshWireComponent(VMeshWire wires) : IEngineComponent
@@ -39,14 +40,21 @@ public sealed class VMeshWireComponent(VMeshWire wires) : IEngineComponent
 
     public bool Initialize(SceneEngine engine) => true;
 
-    public bool CreateArchetype(int archetype, FileSystem files) =>
-        files is UtfFileSystem utf && wires.CreateArchetype(archetype, utf.Archive, utf.CurrentEntry);
+    public void CreateArchetype(int archetype, FileSystem files)
+    {
+        if (files is UtfFileSystem utf)
+        {
+            wires.CreateArchetype(archetype, utf.CurrentEntry);
+        }
+    }
 
     public void DestroyArchetype(int archetype) => wires.DestroyArchetype(archetype);
 
     public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
 
-    public bool CreateInstance(int instance, int archetype) => false;
+    public void CreateInstance(int instance, int archetype)
+    {
+    }
 
     public void DestroyInstance(int instance)
     {
@@ -55,9 +63,6 @@ public sealed class VMeshWireComponent(VMeshWire wires) : IEngineComponent
     public void UpdateInstance(int instance, float dt)
     {
     }
-
-    public object? QueryInstanceInterface(int instance, string interfaceName) =>
-        interfaceName == "IVMeshWire" ? wires.QueryInstance(instance) : null;
 }
 
 public sealed class FLAppearanceComponent(FLAppearance appearance) : IEngineComponent
@@ -66,7 +71,9 @@ public sealed class FLAppearanceComponent(FLAppearance appearance) : IEngineComp
 
     public bool Initialize(SceneEngine engine) => true;
 
-    public bool CreateArchetype(int archetype, FileSystem files) => false;
+    public void CreateArchetype(int archetype, FileSystem files)
+    {
+    }
 
     public void DestroyArchetype(int archetype)
     {
@@ -74,13 +81,13 @@ public sealed class FLAppearanceComponent(FLAppearance appearance) : IEngineComp
 
     public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
 
-    public bool CreateInstance(int instance, int archetype) => false;
+    public void CreateInstance(int instance, int archetype)
+    {
+    }
 
     public void DestroyInstance(int instance) => appearance.Restore(instance);
 
     public void UpdateInstance(int instance, float dt)
     {
     }
-
-    public object? QueryInstanceInterface(int instance, string interfaceName) => null;
 }

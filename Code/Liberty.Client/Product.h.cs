@@ -9,7 +9,6 @@ public static partial class Globals
     public const string PRODUCT_CONFIG_ERROR = "%s(%d) : *** ERROR: Unable to read Liberty config file (%s)";
     public const string PRODUCT_ENVIRONMENT_ERROR = "ComputeInitialEnvironment() failed - exiting Liberty";
     public const string PRODUCT_KEYMAP_HEADER = "; Liberty - User Key Commands\n";
-    public const string PRODUCT_ERROR_TITLE = "Liberty Encountered an Error";
     public const string PRODUCT_FATAL_CAPTION = "Liberty Fatal Error";
     public const string PRODUCT_FATAL_MESSAGE = "Liberty has encountered a fatal error and will now terminate.\n";
     public const string PRODUCT_WARNING_CAPTION = "Liberty Critical Warning";

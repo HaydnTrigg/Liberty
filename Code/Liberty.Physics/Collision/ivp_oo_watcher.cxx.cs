@@ -5,12 +5,12 @@ namespace Liberty.Physics;
 
 public partial class IVP_Synapse_OO
 {
-	public override void hull_limit_exceeded_event(IVP_Hull_Manager hull_manager, IVP_HTIME hull_intrusion_value)
+	public override void hull_limit_exceeded_event(IVP_HTIME hull_intrusion_value)
 	{
 		watcher.hull_limit_exceeded_event();
 	}
 
-	public override void hull_manager_is_going_to_be_deleted_event(IVP_Hull_Manager hull_manager)
+	public override void hull_manager_is_going_to_be_deleted_event()
 	{
 		watcher.hull_manager_is_going_to_be_deleted_event();
 	}
@@ -38,7 +38,6 @@ public unsafe partial class IVP_OO_Watcher
 
 		IVP_DOUBLE dist0 = 0, dist1 = 0;
 		IVP_Environment env = obj0.get_environment();
-		env.get_statistic_manager().range_intra_exceeded++;
 		env.get_range_manager().get_coll_range_intra_objects(obj0, obj1, ref dist0, ref dist1);
 
 		IVP_Mindist_Manager.create_exact_mindists(obj0, obj1, dist0 + dist1, mindists, null, null, null, null, this);

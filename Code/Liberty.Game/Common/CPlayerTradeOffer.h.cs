@@ -8,7 +8,6 @@ public partial class CPlayerTradeOffer
         return accepted;
     }
 
-    public uint sourcePlayer;
     public uint targetPlayer;
     public CPlayerTradeOffer? targetOffer;
     public EquipDescList equipment = new();

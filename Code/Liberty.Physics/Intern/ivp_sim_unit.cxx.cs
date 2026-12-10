@@ -121,7 +121,7 @@ public partial class IVP_Simulation_Unit
 		for (int i = sim_unit_cores.len() - 1; i >= 0; i--)
 		{
 			my_core = sim_unit_cores.element_at(i);
-			my_core.tmp.union_find_father = null;
+			my_core.union_find_father = null;
 		}
 
 		for (int i2 = controller_cores.len() - 1; i2 >= 0; i2--)
@@ -140,7 +140,7 @@ public partial class IVP_Simulation_Unit
 					IVP_Core test_father = test_core.union_find_get_father();
 					if (father_core != test_father)
 					{
-						test_father.tmp.union_find_father = father_core;
+						test_father.union_find_father = father_core;
 					}
 				}
 			}
@@ -168,7 +168,6 @@ public partial class IVP_Simulation_Unit
 		int i;
 		for (i = controller_cores.len() - 1; i >= 0; i--)
 		{
-			IVP_Sim_Unit_Controller_Core_List c_info = controller_cores.element_at(i);
 		}
 		controller_cores.clear();
 	}
@@ -252,7 +251,6 @@ public partial class IVP_Simulation_Unit
 	{
 		int pos = get_pos_of_controller(rem_controller);
 
-		IVP_Sim_Unit_Controller_Core_List c_info = controller_cores.element_at(pos);
 		controller_cores.remove_at(pos);
 	}
 
@@ -427,7 +425,6 @@ public partial class IVP_Simulation_Unit
 
 		for (int d = sim_unit_cores.len() - 1; d >= 1; d--)
 		{
-			IVP_Core next_core = sim_unit_cores.element_at(d - 1);
 
 			IVP_Core my_core = sim_unit_cores.element_at(d);
 			this.init_moving_core_for_psi(my_core, in current_time);
@@ -475,7 +472,7 @@ public partial class IVP_Simulation_Unit
 		for (int c = sim_unit_cores.len() - 1; c >= 0; c--)
 		{
 			IVP_Core core = sim_unit_cores.element_at(c);
-			core.calc_next_PSI_matrix(touched_cores, es);
+			core.calc_next_PSI_matrix(touched_cores);
 		}
 
 		if (check_movement_state == IVP_TRUE)
@@ -613,13 +610,10 @@ public partial class IVP_Core
 
 public partial class IVP_Sim_Units_Manager
 {
-	public IVP_Sim_Units_Manager(IVP_Environment env)
+	public IVP_Sim_Units_Manager()
 	{
-		l_environment = env;
 		sim_units_slots[0] = null;
 		still_slot = null;
-		nb = new IVP_Time(9.73f);
-		bt = new IVP_Time(0.3f);
 	}
 
 	public void add_unit_to_slot(IVP_Simulation_Unit sim_u, ref IVP_Simulation_Unit slot)
@@ -734,12 +728,9 @@ public partial class IVP_Standard_Gravity_Controller
 		{
 			IVP_Core my_core = core_list.element_at(i);
 
-			if (my_core.pinned == IVP_FALSE)
-			{
-				my_core.global_damp_core(es.delta_time);
-				my_core.commit_all_async_pushes();
-				my_core.speed.add_multiple(in this.grav_vec, es.delta_time);
-			}
+			my_core.global_damp_core(es.delta_time);
+			my_core.commit_all_async_pushes();
+			my_core.speed.add_multiple(in this.grav_vec, es.delta_time);
 		}
 	}
 }

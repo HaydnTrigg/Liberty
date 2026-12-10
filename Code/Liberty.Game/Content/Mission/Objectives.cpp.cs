@@ -11,7 +11,7 @@ public partial class MissionObjective
         index = -1;
         this.mission = mission;
         player = null;
-        objective.unknown00 = 4;
+        objective.state = 4;
         if (mission != null)
         {
             player = mission.owner_player;
@@ -51,7 +51,6 @@ public partial class BaseObjective
         objective.text.clear();
         objective.text.begin_mad_lib(ids);
         objective.text.append_base(@base);
-        objective.text.end_mad_lib();
         return true;
     }
 }
@@ -73,7 +72,6 @@ public partial class NavMarkerObjective
         objective.text.clear();
         objective.text.begin_mad_lib(ids);
         objective.text.append_nav_marker(marker);
-        objective.text.end_mad_lib();
         return true;
     }
 }
@@ -95,7 +93,6 @@ public partial class IdsObjective
         objective.text.clear();
         objective.text.begin_mad_lib(ids);
         objective.text.append_string(ids);
-        objective.text.end_mad_lib();
         return true;
     }
 }
@@ -129,7 +126,6 @@ public partial class RepInstObjective
         objective.text.begin_mad_lib(ids);
         objective.text.append_rep_instance(rep);
         objective.text.append_nav_marker(marker);
-        objective.text.end_mad_lib();
         return true;
     }
 }
@@ -170,7 +166,6 @@ public partial class ObjectObjective
             objective.text.append_rep_instance(rep);
         }
         objective.text.append_nav_marker(marker);
-        objective.text.end_mad_lib();
         return true;
     }
 }
@@ -192,17 +187,12 @@ public partial class NumberObjective
         objective.text.clear();
         objective.text.begin_mad_lib(ids);
         objective.text.append_int(number);
-        objective.text.end_mad_lib();
         return true;
     }
 }
 
 public partial class ObjectiveList
 {
-    public ObjectiveList()
-    {
-    }
-
     public void delete_all()
     {
         for (StdList<MissionObjective?>.Iterator it = begin(); it != end(); it = erase(it))
@@ -265,8 +255,8 @@ public partial class MissionPlayer
 {
     protected virtual void Destruct()
     {
-        objectives28.delete_all();
-        objectives28.Delete();
+        sent_objectives.delete_all();
+        sent_objectives.Delete();
         objectives.Delete();
     }
 
@@ -331,11 +321,11 @@ public partial class MissionPlayer
                 continue;
             }
 
-            ref uint state = ref objective.objective.unknown00;
+            ref uint state = ref objective.objective.state;
             if (!resending && (state & 0x10) != 0)
             {
                 bool known = false;
-                foreach (MissionObjective? sent in objectives28)
+                foreach (MissionObjective? sent in sent_objectives)
                 {
                     if (sent!.equals(objective))
                     {
@@ -372,7 +362,7 @@ public partial class MissionPlayer
                     {
                         state &= ~0x40u;
                     }
-                    objectives28.push_back(objective.clone());
+                    sent_objectives.push_back(objective.clone());
                 }
             }
 
@@ -389,12 +379,12 @@ public partial class MissionPlayer
             mission.mission_offer);
     }
 
-    public virtual void set_resending(bool flag)
+    public virtual void set_resending(bool resending)
     {
-        resending = flag;
-        if (!flag)
+        this.resending = resending;
+        if (!resending)
         {
-            objectives28.delete_all();
+            sent_objectives.delete_all();
         }
     }
 
@@ -642,7 +632,7 @@ public static partial class Globals
             CFile.fprintf(file!, "type = %d, ", objective.get_type());
             objective.write(file);
             CFile.fprintf(file!, "\n");
-            CFile.fprintf(file!, "state = %d\n", objective.objective.unknown00);
+            CFile.fprintf(file!, "state = %d\n", objective.objective.state);
             CFile.fprintf(file!, "hidden = %d\n", objective.hidden ? 1 : 0);
             CFile.fprintf(file!, "\n");
         }

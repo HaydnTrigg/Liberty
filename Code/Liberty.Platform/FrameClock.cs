@@ -7,14 +7,9 @@ namespace Liberty.Platform;
 
 public static class FrameClock
 {
-    private static readonly long Start = Stopwatch.GetTimestamp();
     private static readonly nint Timer = Kernel32.CreateWaitableTimerExW(0, 0, Kernel32.CreateWaitableTimerHighResolution,
         Kernel32.TimerAllAccess);
-    private static long frameStart = Start;
-
-    public static double Seconds => Stopwatch.GetElapsedTime(Start).TotalSeconds;
-
-    public static long Milliseconds => (long)Stopwatch.GetElapsedTime(Start).TotalMilliseconds;
+    private static long frameStart = Stopwatch.GetTimestamp();
 
     public static double WaitFrame(double minimumSeconds)
     {

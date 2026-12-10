@@ -13,13 +13,12 @@ public sealed class MD5Hash
 
     public Span<byte> GetStatePtr() => MemoryMarshal.AsBytes(state.AsSpan());
 
-    public bool AddData(ReadOnlySpan<byte> data)
+    public void AddData(ReadOnlySpan<byte> data)
     {
         message.Write(data);
-        return true;
     }
 
-    public bool CalcValue()
+    public void CalcValue()
     {
         Span<byte> digest = stackalloc byte[16];
         MD5.HashData(message.GetBuffer().AsSpan(0, (int)message.Length), digest);
@@ -27,7 +26,6 @@ public sealed class MD5Hash
         {
             state[index] = BinaryPrimitives.ReadUInt32LittleEndian(digest[(index * 4)..]);
         }
-        return true;
     }
 
     public string AsString() => CFormat.Sprintf("%08lx-%08lx-%08lx-%08lx", state[0], state[1], state[2], state[3]);

@@ -34,15 +34,12 @@ public static partial class Archetype_Client
 
     public abstract partial class CliLoadThread
     {
-        public abstract void run();
-
         protected virtual void Destruct()
         {
         }
 
         public void Delete() => Destruct();
 
-        public int unknown04;
         public object? handle;
     }
 
@@ -86,7 +83,6 @@ public static partial class Archetype_Client
 
     public partial class CliShip : Archetype_Client.CliRoot
     {
-        public int unknown54;
         public ID_String bayDoorsOpenSnd = new();
         public ID_String bayDoorsCloseSnd = new();
         public CacheString cockpit = new();
@@ -103,7 +99,6 @@ public static partial class Archetype_Client
         public void CopyFrom(Archetype_Client.CliShip other)
         {
             base.CopyFrom(other);
-            unknown54 = other.unknown54;
             bayDoorsOpenSnd = other.bayDoorsOpenSnd;
             bayDoorsCloseSnd = other.bayDoorsCloseSnd;
             cockpit = other.cockpit;
@@ -124,8 +119,6 @@ public static partial class Archetype_Client
         public ID_String openSound = new();
         public ID_String closeSound = new();
         public string shapeName { get; set => field = Text.Fit(value, 31); } = "";
-        public int idsInfo;
-        public bool animatedTextures;
 
         public void CopyFrom(Archetype_Client.CliSolar other)
         {
@@ -133,8 +126,6 @@ public static partial class Archetype_Client
             openSound = other.openSound;
             closeSound = other.closeSound;
             shapeName = other.shapeName;
-            idsInfo = other.idsInfo;
-            animatedTextures = other.animatedTextures;
         }
     }
 
@@ -155,7 +146,7 @@ public static partial class Archetype_Client
 
     public partial class CliMunition : Archetype_Client.CliProj
     {
-        public void LoadHitEffects(bool param)
+        public void LoadHitEffects()
         {
             if (!hitEffects.empty())
             {
@@ -168,7 +159,7 @@ public static partial class Archetype_Client
                 EffectArch? effect = EffectArch_Find(id);
                 if (effect != null)
                 {
-                    effect.AddRef(param);
+                    effect.AddRef();
                     hitEffects.push_back(effect);
                 }
             }
@@ -386,17 +377,11 @@ public static partial class Archetype_Client
     public partial class CliEQInternalFX : Archetype_Client.CliRoot
     {
         public ID_String useSound = new();
-        public float insideSoundCone;
-        public float outsideSoundCone;
-        public float outsideConeAttenuation;
 
         public void CopyFrom(Archetype_Client.CliEQInternalFX other)
         {
             base.CopyFrom(other);
             useSound = other.useSound;
-            insideSoundCone = other.insideSoundCone;
-            outsideSoundCone = other.outsideSoundCone;
-            outsideConeAttenuation = other.outsideConeAttenuation;
         }
     }
 
@@ -415,9 +400,6 @@ public static partial class Archetype_Client
         public ID_String tlRingActive = new();
         public ID_String tlRingShield = new();
         public ID_String tlRingTube = new();
-        public ID_String tlRingActiveStart = new();
-        public ID_String tlRingActiveLoop = new();
-        public ID_String tlRingActiveEnd = new();
         public float secsBeforeEnter;
         public float secsBeforeExit;
         public float secsBeforeSplash;
@@ -444,9 +426,6 @@ public static partial class Archetype_Client
             tlRingActive = other.tlRingActive;
             tlRingShield = other.tlRingShield;
             tlRingTube = other.tlRingTube;
-            tlRingActiveStart = other.tlRingActiveStart;
-            tlRingActiveLoop = other.tlRingActiveLoop;
-            tlRingActiveEnd = other.tlRingActiveEnd;
             secsBeforeEnter = other.secsBeforeEnter;
             secsBeforeExit = other.secsBeforeExit;
             secsBeforeSplash = other.secsBeforeSplash;

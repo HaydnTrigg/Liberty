@@ -44,27 +44,26 @@ public partial class StateTrigger
                 on_delay(@event, state);
                 break;
             case (int)TriggerState.TRIGGER_DONE:
-                on_done(@event, state);
+                on_done();
                 break;
         }
         return false;
     }
 
-    public virtual bool on_start(SMEventData? @event, int state)
+    public virtual void on_start(SMEventData? @event, int state)
     {
         if (state != (int)TriggerState.TRIGGER_START || !IsEnterEvent(@event))
         {
-            return false;
+            return;
         }
         set_state((int)TriggerState.TRIGGER_WAIT);
-        return true;
     }
 
-    public virtual bool on_fire(SMEventData? @event, int state)
+    public virtual void on_fire(SMEventData? @event, int state)
     {
         if (state != (int)TriggerState.TRIGGER_FIRE || !IsEnterEvent(@event))
         {
-            return false;
+            return;
         }
 
         fire();
@@ -80,25 +79,22 @@ public partial class StateTrigger
         {
             set_state((int)TriggerState.TRIGGER_WAIT);
         }
-        return true;
     }
 
-    public virtual bool on_delay(SMEventData? @event, int state)
+    public virtual void on_delay(SMEventData? @event, int state)
     {
         if (state != (int)TriggerState.TRIGGER_DELAY || !IsHeartbeat(@event))
         {
-            return false;
+            return;
         }
         if (delay < GetTimeDifference(Globals.GetGameTime(), fire_time))
         {
             set_state((int)TriggerState.TRIGGER_WAIT);
         }
-        return true;
     }
 
-    public virtual bool on_done(SMEventData? @event, int state)
+    public virtual void on_done()
     {
-        return false;
     }
 
     public virtual void fire()
@@ -120,11 +116,11 @@ public partial class PlayerNearTrigger
         this.players = players;
     }
 
-    public override bool on_wait(SMEventData? @event, int state)
+    public override void on_wait(SMEventData? @event, int state)
     {
         if (state != (int)TriggerState.TRIGGER_WAIT || !IsHeartbeat(@event))
         {
-            return false;
+            return;
         }
 
         foreach (MPlayer? player in players!)
@@ -137,7 +133,6 @@ public partial class PlayerNearTrigger
                 break;
             }
         }
-        return true;
     }
 }
 
@@ -148,26 +143,25 @@ public partial class TimerTrigger
         this.time = time;
     }
 
-    public override bool on_wait(SMEventData? @event, int state)
+    public override void on_wait(SMEventData? @event, int state)
     {
         if (state != (int)TriggerState.TRIGGER_WAIT)
         {
-            return false;
+            return;
         }
 
         if (IsEnterEvent(@event))
         {
             StateMachineMessage timeout = new(SMM_TIMEOUT);
             send_delayed_message_to_me(timeout, time, SM_SCOPE_CURRENT_STATE, 0);
-            return true;
+            return;
         }
 
         if (GetStateMessage(@event, get_state(), SMM_TIMEOUT) == null)
         {
-            return false;
+            return;
         }
         set_state((int)TriggerState.TRIGGER_FIRE);
-        return true;
     }
 }
 
@@ -181,11 +175,11 @@ public partial class PlayerFarTrigger
         this.players = players;
     }
 
-    public override bool on_wait(SMEventData? @event, int state)
+    public override void on_wait(SMEventData? @event, int state)
     {
         if (state != (int)TriggerState.TRIGGER_WAIT || !IsHeartbeat(@event))
         {
-            return false;
+            return;
         }
 
         MPlayer? last = null;
@@ -198,7 +192,7 @@ public partial class PlayerFarTrigger
             }
             if (distance_sq <= radius_sq)
             {
-                return true;
+                return;
             }
             if (distance_sq < 1.0e10f)
             {
@@ -211,7 +205,6 @@ public partial class PlayerFarTrigger
             set_object(last.get_ship_id());
         }
         set_state((int)TriggerState.TRIGGER_FIRE);
-        return true;
     }
 }
 

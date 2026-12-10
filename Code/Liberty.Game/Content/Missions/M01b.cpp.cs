@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.M01b_cpp;
 
 public partial class Mission01b
 {
@@ -9,12 +8,10 @@ public partial class Mission01b
         state_num = 4;
         new_state_num = 4;
         started = false;
-        unknown2B4 = 4;
         story_state = 4;
-        unknown2C0 = 22000;
         save_strid = 32100;
 
-        using INI_Reader ini = new();
+        INI_Reader ini = new();
         OpenDataIni("Missions\\M01b\\m01b.ini", ini);
         base.read_ini(ini);
         ini.close();
@@ -107,8 +104,4 @@ public partial class Mission01b
             }
         }
     }
-}
-
-internal static partial class M01b_cpp
-{
 }

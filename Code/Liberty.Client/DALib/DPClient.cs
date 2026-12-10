@@ -72,19 +72,22 @@ public class DPClient
         m_bConnected = false;
     }
 
-    public bool Connect(string host, ushort[] ports, int portCount, string? password)
+    public void Connect(string host, ushort[] ports, int portCount, string? password)
     {
         if (m_bConnected || m_hClient == null)
         {
-            return false;
+            return;
         }
 
-        return m_hClient.Connect(host, portCount > 0 ? ports[..portCount] : [], password ?? "", (ushort)m_dwSourcePort);
+        m_hClient.Connect(host, portCount > 0 ? ports[..portCount] : [], password ?? "", (ushort)m_dwSourcePort);
     }
 
-    public bool Send(global::System.ReadOnlySpan<byte> data)
+    public void Send(global::System.ReadOnlySpan<byte> data)
     {
-        return m_bConnected && m_hClient!.Send(data.ToArray());
+        if (m_bConnected)
+        {
+            m_hClient!.Send(data.ToArray());
+        }
     }
 
     public void SetGUID(global::System.Guid guid)
@@ -99,9 +102,9 @@ public class DPClient
         m_guidApplication = guid;
     }
 
-    public bool EnumerateHosts()
+    public void EnumerateHosts()
     {
-        return m_hClient != null && m_hClient.EnumerateLan();
+        m_hClient?.EnumerateLan();
     }
 
     public bool IsEnumeratingHosts()

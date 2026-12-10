@@ -43,8 +43,6 @@ public class StdVector<T> : IEnumerable<T>
         assign(values);
     }
 
-    public Func<T>? Factory => factory;
-
     public ref T this[int index]
     {
         get
@@ -56,8 +54,6 @@ public class StdVector<T> : IEnumerable<T>
             return ref items[index];
         }
     }
-
-    public ref T at(int index) => ref this[index];
 
     public ref T front() => ref this[0];
 
@@ -76,14 +72,6 @@ public class StdVector<T> : IEnumerable<T>
         if (capacity > items.Length)
         {
             Reallocate(capacity);
-        }
-    }
-
-    public void shrink_to_fit()
-    {
-        if (count != items.Length)
-        {
-            Reallocate(count);
         }
     }
 
@@ -212,14 +200,6 @@ public class StdVector<T> : IEnumerable<T>
         return new Iterator(this, start);
     }
 
-    public void swap(StdVector<T> other)
-    {
-        (items, other.items) = (other.items, items);
-        (count, other.count) = (other.count, count);
-        Reallocated();
-        other.Reallocated();
-    }
-
     public Iterator begin() => new(this, 0);
 
     public Iterator end() => new(this, count);
@@ -310,7 +290,6 @@ public class StdVector<T> : IEnumerable<T>
     private void Truncate(int newSize)
     {
         Array.Clear(items, newSize, count - newSize);
-        int old = count;
         count = newSize;
         Edited(newSize);
     }

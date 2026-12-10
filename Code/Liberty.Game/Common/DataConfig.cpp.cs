@@ -12,7 +12,7 @@ public static partial class DataConfig
             return 0;
         }
 
-        using INI_Reader ini = new INI_Reader();
+        INI_Reader ini = new INI_Reader();
         if (!ini.open(file, false))
         {
             return 0;
@@ -27,7 +27,7 @@ public static partial class DataConfig
             }
             while (ini.read_value() && !cancelled)
             {
-                if (progress != null && progress.progress(ini.get_value_string()) != 0)
+                if (progress != null && progress.progress() != 0)
                 {
                     cancelled = true;
                 }
@@ -62,7 +62,7 @@ public static partial class DataConfig
                 else if (ini.is_value("loadouts"))
                 {
                     GetFileSysPath(ref path, ini.get_value_string(), null);
-                    warn_if_nothing_new(Loadout.Load(path, false) != 0, "LOADOUTS", path);
+                    warn_if_nothing_new(Loadout.Load(path) != 0, "LOADOUTS", path);
                 }
                 else if (ini.is_value("bodyparts"))
                 {
@@ -153,12 +153,11 @@ internal static partial class DataConfig_cpp
 {
     internal static int startup_count = 0;
 
-    internal static bool warn_if_nothing_new(bool loaded, string? kind, string? path)
+    internal static void warn_if_nothing_new(bool loaded, string? kind, string? path)
     {
         if (!loaded)
         {
             COMMON_WARNING("Common/DataConfig.cpp", 34, "%s file '%s' contains no new definitions.\n", kind, path);
         }
-        return loaded;
     }
 }

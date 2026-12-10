@@ -7,9 +7,7 @@ public partial class Hotspot
     public Hotspot()
     {
         owner = null;
-        id = -1;
         enabled = false;
-        hot = false;
         rect.init(0, 0, 0, 0);
         Hotspots().push_back(this);
     }
@@ -22,7 +20,7 @@ public partial class Hotspot
 
     public void Delete() => Destruct();
 
-    public void notify(int @event, global::Liberty.Platform.Interop.Point? point)
+    public void notify(int @event)
     {
         if (owner == null)
         {
@@ -32,13 +30,13 @@ public partial class Hotspot
         switch (@event)
         {
             case MOUSE_ENTER:
-                owner.on_hotspot_enter(id, point);
+                owner.on_hotspot_enter();
                 break;
             case MOUSE_LEAVE:
-                owner.on_hotspot_leave(id, point);
+                owner.on_hotspot_leave();
                 break;
             case MOUSE_CLICK:
-                owner.on_hotspot_click(id, point);
+                owner.on_hotspot_click();
                 break;
         }
     }
@@ -46,10 +44,9 @@ public partial class Hotspot
     public void update_rect(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         Vector position = DALib.Engine.GetPosition(target!.get_instance());
-        float x = 0, y = 0, radius = 0, depth = 0;
-        if (get_projected_bounding_sphere(camera, position, 1.0f, ref x, ref y, ref radius, ref depth) != 0)
+        float x = 0, y = 0, radius = 0;
+        if (get_projected_bounding_sphere(camera, position, 1.0f, ref x, ref y, ref radius) != 0)
         {
-            offscreen = false;
             int left = DoubleToInt(global::System.Math.Floor(x - radius * (1.2f * 0.5) + 0.5));
             int top = DoubleToInt(global::System.Math.Floor(y - radius + 0.5));
             int width = DoubleToInt(global::System.Math.Floor(radius * 1.2f + 0.5));
@@ -58,12 +55,11 @@ public partial class Hotspot
         }
         else
         {
-            offscreen = true;
             rect = new Rect();
         }
     }
 
-    public static bool find(global::Liberty.Platform.Interop.Point? point, ref Hotspot? found)
+    public static void find(global::Liberty.Platform.Interop.Point? point, ref Hotspot? found)
     {
         Hotspot? best = null;
         float best_distance = 0.0f;
@@ -93,17 +89,15 @@ public partial class Hotspot
         }
 
         found = best;
-        return best != null;
     }
 
-    public static bool report_leaks()
+    public static void report_leaks()
     {
         foreach (var hotspot in Hotspots())
         {
             Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: hotspot = %p id = %d not freed\n", "Lancer/supt/Hotspot.cpp",
-                133, hotspot, hotspot!.id);
+                133, hotspot, -1);
         }
-        return Hotspots().empty();
     }
 }
 

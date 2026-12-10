@@ -11,8 +11,6 @@ public partial class GotoGuideBehavior
         radius = def.radius;
         target_name = def.target;
         target = 0;
-        cruise = def.cruise;
-        no_cruise = def.no_cruise;
         lead = def.lead;
         state = 1;
         last_state = 0;
@@ -74,7 +72,7 @@ public partial class GotoGuideBehavior
         }
     }
 
-    public override void refresh()
+    public virtual void refresh()
     {
         refresh_Own();
     }
@@ -562,7 +560,7 @@ public partial class GotoGuideBehavior
             {
                 using ComPtr<NpcGuideDirective> go = new();
                 NewDirective(NPC_DIRECTIVE_GUIDE, go, priority);
-                go.ptr.setup(target, offset, waypoint.start, 500.0f, no_cruise, cruise, lead, false);
+                go.ptr.setup(target, offset, waypoint.start, 500.0f, lead, false);
                 directive.Assign(go.ptr);
                 directives.add(directive.ptr);
                 break;
@@ -578,7 +576,7 @@ public partial class GotoGuideBehavior
                 object? created = go.Out();
                 CreateDirective(NPC_DIRECTIVE_GUIDE, ref created);
                 go.ptr = (NpcGuideDirective?)created;
-                go.ptr.setup(target, offset, lane_entry, 500.0f, no_cruise, cruise, lead, false);
+                go.ptr.setup(target, offset, lane_entry, 500.0f, lead, false);
                 directive.Assign(go.ptr);
                 directives.add(directive.ptr);
                 break;
@@ -588,7 +586,7 @@ public partial class GotoGuideBehavior
             {
                 using ComPtr<NpcGuideDirective> go = new();
                 NewDirective(NPC_DIRECTIVE_GUIDE, go, priority);
-                go.ptr.setup(target, offset, waypoint.end, 500.0f, no_cruise, cruise, lead, true);
+                go.ptr.setup(target, offset, waypoint.end, 500.0f, lead, true);
                 directive.Assign(go.ptr);
                 directives.add(directive.ptr);
                 break;
@@ -619,7 +617,7 @@ public partial class GotoGuideBehavior
                 SystemInfo? system = owner.get_system();
                 if (system != null)
                 {
-                    PlanRoute(system, owner.get_position(), lane_entry, directives, 25, radius);
+                    PlanRoute(system, owner.get_position(), lane_entry, directives, radius);
                 }
                 break;
             }
@@ -628,7 +626,7 @@ public partial class GotoGuideBehavior
             {
                 using ComPtr<NpcGuideDirective> go = new();
                 NewDirective(NPC_DIRECTIVE_GUIDE, go, priority);
-                go.ptr.setup(target, offset, destination, radius, no_cruise, cruise, lead, false);
+                go.ptr.setup(target, offset, destination, radius, lead, false);
                 directive.Assign(go.ptr);
                 directives.add(directive.ptr);
                 break;
@@ -826,7 +824,7 @@ internal static partial class GuideBehaviors_cpp
     internal static void PlanGuideWaypoints(SystemInfo? system, in Vector from, in Vector to, StdList<GuideWaypoint> waypoints)
     {
         waypoints.clear();
-        PlanWaypoints(system, from, to, waypoints, 25, 1000.0f, false);
+        PlanWaypoints(system, from, to, waypoints, 1000.0f);
     }
 
     internal static void SayGuideLine(NpcShip? owner, uint target, string? line)

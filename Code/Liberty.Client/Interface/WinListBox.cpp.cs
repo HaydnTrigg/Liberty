@@ -20,16 +20,10 @@ public partial class TextWin
 
     public void init()
     {
-        unknownE0 = false;
-        unknownE3 = false;
-        background = false;
-        unknownE2 = true;
-        enabled = true;
         halign = 0;
         size = DEFAULT_TEXT_SIZE;
         color = colorLightBlue;
         blinkColor = colorYellow;
-        disabledColor = colorGrey;
     }
 
     public virtual void set_text(string? str)
@@ -50,21 +44,10 @@ public partial class TextWin
             return;
         }
 
-        bottom = -height;
-        left = 0.0f;
-        right = width;
-        top = 0.0f;
 
         bool mouseOver = Win3D_GetMouseOver() == this;
         RGBA blink = BlinkColor(blinkColor);
-        if (enabled)
-        {
-            Font.SetColor(mouseOver ? blink : color);
-        }
-        else
-        {
-            Font.SetColor(disabledColor);
-        }
+        Font.SetColor(mouseOver ? blink : color);
 
         Vector position = transform.Translation;
         ScreenPoint extent = Font.SizeToScreen(width, height, position.Z);
@@ -82,11 +65,11 @@ public partial class TextWin
 
 public partial class ListBox
 {
-    public bool set_text(int index, string? str)
+    public void set_text(int index, string? str)
     {
         if (index >= count || index >= MAX_ITEMS)
         {
-            return false;
+            return;
         }
 
         if (items[index].str == null)
@@ -98,7 +81,6 @@ public partial class ListBox
             items[index].str!.set_font(font);
             items[index].str!.set_text(str);
         }
-        return true;
     }
 
     public MsgArg get_value(int index)
@@ -110,17 +92,16 @@ public partial class ListBox
         return 0;
     }
 
-    public int add(string? str, MsgArg value)
+    public void add(string? str, MsgArg value)
     {
         if (count >= MAX_ITEMS)
         {
-            return -1;
+            return;
         }
 
         int index = count++;
         set_text(index, str);
         set_value(index, value);
-        return index;
     }
 
     protected override void Destruct()
@@ -142,14 +123,11 @@ public partial class ListBox
     {
         reset();
         font = Font.FindFont("ListText");
-        textSize = DEFAULT_TEXT_SIZE;
     }
 
     public override void update()
     {
         base.update();
-
-        clocks.advance((float)Timing_GetDelta());
 
         Vector origin = transform.Translation;
         ScreenPoint pos = Font.ToScreen(origin);
@@ -218,7 +196,6 @@ public partial class ListBox
             cur.y += (uint)font!.get_height();
         }
 
-        glMatrixMode(GL_PROJECTION);
         glPushProjection();
         glOrthoScreen();
 
@@ -254,7 +231,6 @@ public partial class ListBox
             }
             glEnd();
         }
-        glMatrixMode(GL_PROJECTION);
         glPopProjection();
 
         base.draw();

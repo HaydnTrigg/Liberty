@@ -13,10 +13,8 @@ public sealed class SphereMeshRenderer(MaterialServices services, IEngineService
 {
     private readonly Dictionary<nint, SphereMeshInstance> instances = [];
 
-    public object? CreateArchetype(UtfArchive archive, UtfEntry directory) =>
+    public object? CreateArchetype(UtfEntry directory) =>
         SphereMeshData.Load(directory) is SphereMeshData data ? new SphereMeshArchetype(data, services.Library) : null;
-
-    public object? DuplicateArchetype(object archetype) => null;
 
     public void DestroyArchetype(object archetype)
     {
@@ -43,20 +41,25 @@ public sealed class SphereMeshRenderer(MaterialServices services, IEngineService
     public object? QueryInstance(nint instance, object archetype, Type type) =>
         instances.TryGetValue(instance, out SphereMeshInstance? sphere) && type.IsInstanceOfType(sphere) ? sphere : null;
 
-    public bool GetBoundingBox(object archetype, float lod, Span<float> box)
+    public bool GetBoundingBox(object archetype, Span<float> box)
     {
         ((SphereMeshArchetype)archetype).Data.GetBoundingBox(box);
         return true;
     }
 
-    public bool GetCentroid(object archetype, float lod, out Vector centroid)
+    public bool GetCentroid(object archetype, out Vector centroid)
     {
         centroid = default;
         return true;
     }
 
-    public bool RenderInstance(IRenderCamera camera, object archetype, nint instance, uint flags, Transform? modifier, IMaterial? material) =>
-        instances.TryGetValue(instance, out SphereMeshInstance? sphere) && sphere.Render(services.Pipeline, engine, camera, material);
+    public void RenderInstance(IRenderCamera camera, nint instance, uint flags, Transform? modifier, IMaterial? material)
+    {
+        if (instances.TryGetValue(instance, out SphereMeshInstance? sphere))
+        {
+            sphere.Render(services.Pipeline, engine, camera, material);
+        }
+    }
 
     public bool SetInstanceArchetype(nint instance, object archetype) => false;
 }

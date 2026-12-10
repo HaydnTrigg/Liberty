@@ -11,5 +11,4 @@ public enum SM_MESSAGE_SCOPE
 
 public partial interface StateMachineMessageHandler : StateMachine, MessageHandler
 {
-    void send_delayed_message_to_me(StateMachineMessage? message, float delay, SM_MESSAGE_SCOPE scope, int state);
 }

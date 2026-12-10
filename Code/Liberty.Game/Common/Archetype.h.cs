@@ -122,7 +122,7 @@ public static partial class Archetype
 
         public abstract bool read(INI_Reader ini);
 
-        public abstract bool read_lod(INI_Reader ini);
+        public abstract void read_lod(INI_Reader ini);
 
         public abstract void redefine(Archetype.ICliObj? other);
 
@@ -132,12 +132,12 @@ public static partial class Archetype
 
         public abstract void copy(Archetype.ICliObj? other);
 
-        public abstract void load(bool param);
+        public abstract void load();
     }
 
     public abstract partial class ICliObjFactory
     {
-        public abstract int create(Archetype.AClassType type, ref Archetype.ICliObj? obj);
+        public abstract void create(Archetype.AClassType type, ref Archetype.ICliObj? obj);
     }
 
     public partial interface ArchEnumerator
@@ -244,13 +244,6 @@ public static partial class Archetype
 
     public partial class FuseIgnitionList : StdList<Archetype.FuseIgnition>
     {
-        public new FuseIgnitionList Clone()
-        {
-            FuseIgnitionList copy = new();
-            copy.CopyFromDeep(this);
-            return copy;
-        }
-
         public void CopyFrom(FuseIgnitionList other)
         {
             CopyFromDeep(other);
@@ -327,13 +320,6 @@ public static partial class Archetype
         public bool nomad;
         public bool dockingCamera;
         public StdVector<Archetype.DockHardpointInfo> dockInfo = new(() => new Archetype.DockHardpointInfo());
-
-        public new EqObj Clone()
-        {
-            EqObj copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(EqObj other)
         {
@@ -465,7 +451,6 @@ public static partial class Archetype
         }
 
         public bool destructible;
-        public bool unknown95;
         public float solarRadius;
         public int toughness;
         public CacheString openAnim = new();
@@ -483,7 +468,6 @@ public static partial class Archetype
         {
             base.CopyFrom(other);
             destructible = other.destructible;
-            unknown95 = other.unknown95;
             solarRadius = other.solarRadius;
             toughness = other.toughness;
             openAnim = other.openAnim;
@@ -520,7 +504,6 @@ public static partial class Archetype
         }
 
         public float volume;
-        public bool useCount;
         public uint unitsPerContainer;
         public ID_String tractoredExplosion = new();
         public bool lootable;
@@ -529,7 +512,6 @@ public static partial class Archetype
         {
             base.CopyFrom(other);
             volume = other.volume;
-            useCount = other.useCount;
             unitsPerContainer = other.unitsPerContainer;
             tractoredExplosion = other.tractoredExplosion;
             lootable = other.lootable;
@@ -866,7 +848,6 @@ public static partial class Archetype
             return AClassType.CLOAKING_DEVICE;
         }
 
-        public float powerUsage;
         public float cloakinTime;
         public float cloakoutTime;
         public ID_String cloakinFx = new();
@@ -875,7 +856,6 @@ public static partial class Archetype
         public void CopyFrom(Archetype.CloakingDevice other)
         {
             base.CopyFrom(other);
-            powerUsage = other.powerUsage;
             cloakinTime = other.cloakinTime;
             cloakoutTime = other.cloakoutTime;
             cloakinFx = other.cloakinFx;
@@ -958,7 +938,6 @@ public static partial class Archetype
             return AClassType.LAUNCHER;
         }
 
-        public float damagePerFire;
         public float powerUsage;
         public float refireDelay;
         public float muzzleVelocity;
@@ -968,7 +947,6 @@ public static partial class Archetype
         public void CopyFrom(Archetype.Launcher other)
         {
             base.CopyFrom(other);
-            damagePerFire = other.damagePerFire;
             powerUsage = other.powerUsage;
             refireDelay = other.refireDelay;
             muzzleVelocity = other.muzzleVelocity;
@@ -987,8 +965,6 @@ public static partial class Archetype
         public float dispersionAngle;
         public float turnRate;
         public float[] turretLimits = new float[4];
-        public bool limitedAzimuth;
-        public bool limitedElevation;
         public bool autoTurret;
         public StdVector<HpAttachmentType> hpGunTypes = new();
         public bool munitionRangeValid;
@@ -1000,8 +976,6 @@ public static partial class Archetype
             dispersionAngle = other.dispersionAngle;
             turnRate = other.turnRate;
             global::System.Array.Copy(other.turretLimits, turretLimits, turretLimits.Length);
-            limitedAzimuth = other.limitedAzimuth;
-            limitedElevation = other.limitedElevation;
             autoTurret = other.autoTurret;
             hpGunTypes.CopyFrom(other.hpGunTypes);
             munitionRangeValid = other.munitionRangeValid;
@@ -1182,26 +1156,6 @@ public static partial class Archetype
         public DamageObjInfo Clone()
         {
             return new DamageObjInfo { dmgHp = dmgHp, dmgObj = dmgObj };
-        }
-
-        public bool Equal(Archetype.DamageObjInfo other)
-        {
-            return dmgObj.id == other.dmgObj.id;
-        }
-
-        public bool CompareTo(Archetype.DamageObjInfo other)
-        {
-            return dmgObj.id < other.dmgObj.id;
-        }
-
-        public bool NotEqual(Archetype.DamageObjInfo other)
-        {
-            return !Equal(other);
-        }
-
-        public bool Greater(Archetype.DamageObjInfo other)
-        {
-            return !CompareTo(other) && !Equal(other);
         }
 
         public DamageObjInfo()

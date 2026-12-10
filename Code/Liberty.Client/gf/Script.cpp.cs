@@ -80,7 +80,7 @@ public partial class ThornScript
         stopped = true;
     }
 
-    public Thorn_Component? create_scene(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_scene(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         return new Thorn_Scene(csys, this, entity);
     }
@@ -118,7 +118,7 @@ public partial class ThornScript
         }
     }
 
-    public Thorn_Component? create_marker(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_marker(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         if (!IsReference(entity))
         {
@@ -152,7 +152,7 @@ public partial class ThornScript
         return marker3;
     }
 
-    public Thorn_Component? create_monitor(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_monitor(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         if (IsReference(entity))
         {
@@ -192,14 +192,14 @@ public partial class ThornScript
         camera.SetFarPlaneDistance(props.FarPlane);
     }
 
-    public Thorn_Component? create_camera(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_camera(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         Thorn_Camera camera = new Thorn_Camera(csys, this, entity);
         camera.create(room.camera, camera_priority, false);
         return camera;
     }
 
-    public Thorn_Component? create_camera_reference(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_camera_reference(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         Thorn_Component? found = scriptSequences.find(global::Liberty.Engine.Thorn.ThornEntityType.Camera, entity.Label);
         if (found != null)
@@ -249,13 +249,12 @@ public partial class ThornScript
         compound.@object = @object;
         compound.set_instance(instance);
         compound.scripts = scripts;
-        compound.category = object_category;
         compound.owned = owned;
         if (@object != null)
         {
             @object.light_group = entity.LightGroup;
             @object.sort_group = entity.SortGroup;
-            @object.render_type = ThornGetRenderType(entity, name);
+            @object.render_type = ThornGetRenderType(entity);
         }
         return compound;
     }
@@ -330,27 +329,27 @@ public partial class ThornScript
         return sound;
     }
 
-    public Thorn_Component? create_player_engine_sound(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_player_engine_sound(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         return new Thorn_PlayerEngineSound(csys, this, entity);
     }
 
-    public Thorn_Component? create_sound_reference(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_sound_reference(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         return new Thorn_SoundReference(csys, this, entity);
     }
 
-    public Thorn_Component? create_light(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_light(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         return new Thorn_Light(csys, this, entity);
     }
 
-    public Thorn_Component? create_light_reference(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_light_reference(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         return new Thorn_LightReference(csys, this, entity);
     }
 
-    public Thorn_Component? create_psys(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_psys(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         if (IsReference(entity))
         {
@@ -362,7 +361,7 @@ public partial class ThornScript
         return psys;
     }
 
-    public Thorn_Component? create_player_engine_psys(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public Thorn_Component? create_player_engine_psys(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         return new Thorn_PlayerEnginePsys(csys, this, entity);
     }
@@ -542,18 +541,18 @@ public partial class ThornScript
                         {
                             camera_priority = CRuntime.atoi(priority);
                         }
-                        component = scene = create_scene(i, entity);
+                        component = scene = create_scene(entity);
                     }
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Marker:
-                    component = create_marker(i, entity);
+                    component = create_marker(entity);
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Sound:
                     if (reference)
                     {
-                        component = create_sound_reference(i, entity);
+                        component = create_sound_reference(entity);
                     }
                     else if (CRuntime.StrICmp(entity.TemplateName, PlayerShipSound) != 0)
                     {
@@ -561,7 +560,7 @@ public partial class ThornScript
                     }
                     else
                     {
-                        component = create_player_engine_sound(i, entity);
+                        component = create_player_engine_sound(entity);
                     }
                     break;
 
@@ -574,15 +573,15 @@ public partial class ThornScript
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Monitor:
-                    component = create_monitor(i, entity);
+                    component = create_monitor(entity);
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Camera:
-                    component = reference ? create_camera_reference(i, entity) : create_camera(i, entity);
+                    component = reference ? create_camera_reference(entity) : create_camera(entity);
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Light:
-                    component = reference ? create_light_reference(i, entity) : create_light(i, entity);
+                    component = reference ? create_light_reference(entity) : create_light(entity);
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.PSys:
@@ -591,11 +590,11 @@ public partial class ThornScript
                         string? template_name = entity.TemplateName;
                         if (CRuntime.StrICmp(template_name, PlayerShipEngines) == 0)
                         {
-                            component = create_player_engine_psys(i, entity);
+                            component = create_player_engine_psys(entity);
                         }
                         else if (CRuntime.StrICmp(template_name, PlayerShipHover) != 0 || ShipObject_GetPlayer() != null)
                         {
-                            component = create_psys(i, entity);
+                            component = create_psys(entity);
                         }
                     }
                     break;
@@ -625,7 +624,6 @@ public partial class ThornScript
             if (components[i] != null)
             {
                 engine.Bind(i, components[i]);
-                components[i].entity_index = i;
             }
         }
 
@@ -694,7 +692,6 @@ public partial class ThornScript
             return false;
         }
 
-        info.start = @event.EventTime;
         info.end = @event.EventTime + (uint)@event.Duration;
         info.loop = (@event.Flags & global::Liberty.Engine.Thorn.ThornFlags.LoopSound) != 0;
 
@@ -734,7 +731,6 @@ public partial class ThornScript
             global::Liberty.Engine.Thorn.ThornEvent? @event = engine.GetEventDataByIndex(i);
             ScriptSoundInfo info = new ScriptSoundInfo();
             info.entity = null;
-            info.start = 0;
             info.end = 0;
             if (get_sound_info(@event.EventId, info))
             {
@@ -1071,20 +1067,6 @@ public static partial class Globals
                     music = true;
                 }
             }
-        }
-    }
-
-    public static void ThornScript_VisitEntities(global::Liberty.Engine.Thorn.ThornPlayer? engine, bool value)
-    {
-        if (engine == null)
-        {
-            return;
-        }
-
-        int count = engine.EntityCount;
-        for (int i = 0; i < count; i++)
-        {
-            engine.GetEntityData(i);
         }
     }
 }

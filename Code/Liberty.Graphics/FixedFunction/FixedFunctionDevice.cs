@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Liberty.Graphics.Interop;
 using Liberty.Graphics.Shaders;
-using Liberty.Platform;
 using Liberty.Platform.Interop;
 
 namespace Liberty.Graphics.FixedFunction;
@@ -19,13 +18,11 @@ internal readonly record struct SamplerKey(uint MinFilter, uint MagFilter, uint 
 
 internal sealed unsafe class FixedFunctionDevice : IDisposable
 {
-    private const uint DefaultWeights = 0;
-    private const uint DefaultIndices = 16;
-    private const uint DefaultNormal = 20;
-    private const uint DefaultDiffuse = 32;
-    private const uint DefaultSpecular = 36;
-    private const uint DefaultTexture = 40;
-    private const uint DefaultsSize = 56;
+    private const uint DefaultNormal = 0;
+    private const uint DefaultDiffuse = 12;
+    private const uint DefaultSpecular = 16;
+    private const uint DefaultTexture = 20;
+    private const uint DefaultsSize = 36;
 
     private const uint VertexRingSize = 4 << 20;
     private const uint IndexRingSize = 1 << 20;
@@ -126,21 +123,10 @@ internal sealed unsafe class FixedFunctionDevice : IDisposable
 
         InputElementDescription* elements = stackalloc InputElementDescription[14];
         int count = 0;
-        fixed (byte* position = "POSITION"u8, weights = "BLENDWEIGHT"u8, indices = "BLENDINDICES"u8, normal = "NORMAL"u8, color = "COLOR"u8, texture = "TEXCOORD"u8)
+        fixed (byte* position = "POSITION"u8, normal = "NORMAL"u8, color = "COLOR"u8, texture = "TEXCOORD"u8)
         {
             bool rhw = (format & 0xE) == VertexFormat.XyzRhw;
             Add(elements, ref count, position, 0, rhw ? DxgiFormat.R32G32B32A32Float : DxgiFormat.R32G32B32Float, true, 0);
-
-            int betas = VertexFormat.BlendValues(format);
-            bool byteIndices = (format & VertexFormat.LastBetaUByte4) != 0 && betas > 0;
-            int weightCount = byteIndices ? betas - 1 : betas;
-            if (weightCount > 4)
-            {
-                Log.Once(LogSeverity.Warning, "Fixed function 5 weights", "Liberty.Graphics: a vertex format with five blend weights (the fifth is not used)");
-            }
-            Add(elements, ref count, weights, 0, weightCount > 0 ? FloatFormat(Math.Min(4, weightCount)) : DxgiFormat.R32G32B32A32Float, weightCount > 0,
-                weightCount > 0 ? 12 : DefaultWeights);
-            Add(elements, ref count, indices, 0, DxgiFormat.R8G8B8A8Uint, byteIndices, byteIndices ? 12 + (uint)weightCount * 4 : DefaultIndices);
 
             uint offset = (uint)VertexFormat.PositionSize(format);
             bool hasNormal = (format & VertexFormat.Normal) != 0;

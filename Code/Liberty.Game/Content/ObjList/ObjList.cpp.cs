@@ -15,7 +15,7 @@ public partial class NpcDirective
 
 public static partial class Globals
 {
-    public static bool CreateDirective(int type, ref object? directive)
+    public static void CreateDirective(int type, ref object? directive)
     {
         NpcDirective? result = null;
 
@@ -96,7 +96,6 @@ public static partial class Globals
         }
 
         directive = result;
-        return result != null;
     }
 
     public static void ReadObjList(INI_Reader ini, RefList list, ref ID_String nickname)

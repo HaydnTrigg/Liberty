@@ -17,9 +17,6 @@ public static partial class PlanetaryRings
         public ShapeMap shapes = new();
         public Universe.IZone? zone;
         public int numSegments;
-        public float thicknessEdge;
-        public float innerEdge;
-        public float outerEdge;
         public float transitionDistance;
         public int vertexCount;
         public Vector[]? vertices;
@@ -43,7 +40,6 @@ public static partial class PlanetaryRings
     {
         public PlanetRing()
         {
-            thicknessEdge = innerEdge = outerEdge = 0.1f;
             loaded = false;
             zone = null;
             fade = 0.0f;
@@ -75,16 +71,15 @@ public static partial class PlanetaryRings
                 unload();
             }
 
-            zone = Universe.get_zone(StarSys_GetSystem(), zoneName);
+            zone = Universe.get_zone(zoneName);
 
-            thicknessEdge = innerEdge = outerEdge = 0.1f;
             opacity = 1.0f;
             shape = null;
             detailShape = null;
             numSegments = 32;
             transitionDistance = 150.0f;
 
-            using INI_Reader ini = new();
+            INI_Reader ini = new();
             string path = "";
             GetFileSysPath(ref path, file, DALib.Data);
             if (ini.open(path, false))
@@ -135,18 +130,6 @@ public static partial class PlanetaryRings
                             else if (ini.is_value("opacity"))
                             {
                                 opacity = ini.get_value_float(0);
-                            }
-                            else if (ini.is_value("thickness_edge"))
-                            {
-                                thicknessEdge = ini.get_value_float(0);
-                            }
-                            else if (ini.is_value("inner_edge"))
-                            {
-                                innerEdge = ini.get_value_float(0);
-                            }
-                            else if (ini.is_value("outer_edge"))
-                            {
-                                outerEdge = ini.get_value_float(0);
                             }
                             else if (ini.is_value("num_segments"))
                             {
@@ -486,26 +469,9 @@ public static partial class PlanetaryRings
             return fade * vertical;
         }
 
-        public override float get_fade()
-        {
-            return fade;
-        }
-
         public override Universe.IZone? get_zone()
         {
             return zone;
-        }
-
-        public override float get_sphere(ref Vector center)
-        {
-            if (zone == null)
-            {
-                center = new Vector(0.0f, 0.0f, 0.0f);
-                return 0.0f;
-            }
-
-            center = zone.get_position();
-            return zone.get_radius();
         }
 
         public override void set_intensity(float intensity)

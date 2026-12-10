@@ -1,6 +1,5 @@
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
-using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Characters;
 
@@ -21,8 +20,6 @@ public sealed class DeformablePart
     public int NumMeshes => meshes.Length;
 
     public DeformableMesh GetMesh(int index) => meshes[index];
-
-    public int MeshIndex { get; private set; }
 
     public DfmVertex[] Vertices { get; private set; } = [];
 
@@ -118,21 +115,19 @@ public sealed class DeformablePart
             Mesh = null;
         }
 
-        MeshIndex = index;
         return oldMesh != Mesh;
     }
 
-    internal bool Deform(float dt)
+    internal void Deform()
     {
         poseChanged = true;
-        return true;
     }
 
-    internal bool Render(IRenderCamera camera)
+    internal void Render(IRenderCamera camera)
     {
         if (Mesh == null)
         {
-            return true;
+            return;
         }
 
         IDeformableGraphics? graphics = component.Graphics;
@@ -143,12 +138,12 @@ public sealed class DeformablePart
         {
             if (!Mesh.FillVertices(Skeleton!, this, all))
             {
-                return false;
+                return;
             }
 
             if (!(graphics?.SelectVertices(this) ?? true))
             {
-                return false;
+                return;
             }
         }
 
@@ -157,12 +152,12 @@ public sealed class DeformablePart
         {
             if (!Mesh.FillIndices(this))
             {
-                return false;
+                return;
             }
 
             if (!(graphics?.SelectIndices(this) ?? true))
             {
-                return false;
+                return;
             }
         }
 
@@ -170,6 +165,5 @@ public sealed class DeformablePart
 
         meshChanged = false;
         poseChanged = false;
-        return true;
     }
 }

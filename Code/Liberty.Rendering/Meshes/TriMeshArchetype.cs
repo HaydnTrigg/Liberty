@@ -69,10 +69,10 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
 
     internal List<TriMeshFaceGroup> FaceGroups { get; private set; }
 
-    internal TriMeshArchetype Clone() =>
-        new(Data.Clone(), null, [.. FaceGroups.Select(group => new TriMeshFaceGroup(group.Data) { Material = group.Material, RenderOrder = group.RenderOrder })]);
-
-    GraphicsResult IMatHookUp.HookUp() => HookUp() ? GraphicsResult.Ok : GraphicsResult.Failed;
+    void IMatHookUp.HookUp()
+    {
+        HookUp();
+    }
 
     public bool HookUp()
     {
@@ -89,7 +89,7 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
             {
                 null => TriMeshFaceGroup.NoMaterial,
                 uint flags when (flags & MaterialFlags.TwoSided) != 0 => TriMeshFaceGroup.TwoSided,
-                uint flags when (flags & MaterialFlags.Unknown08) == 0 => 3,
+                uint flags when (flags & MaterialFlags.OpacityPass) == 0 => 3,
                 uint flags when (flags & (MaterialFlags.Translucent | MaterialFlags.Batched)) != 0 => 1,
                 _ => 0,
             };
@@ -104,14 +104,13 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
 
     public int IndexCount => FaceGroups.Count != 0 ? FaceGroups[0].FaceIndices.Length : 0;
 
-    public bool CopyIndices(Span<ushort> destination)
+    public void CopyIndices(Span<ushort> destination)
     {
         if (FaceGroups.Count == 0 || destination.Length != FaceGroups[0].FaceIndices.Length)
         {
-            return false;
+            return;
         }
         FaceGroups[0].FaceIndices.CopyTo(destination);
-        return true;
     }
 
     public int FaceGroupCount => FaceGroups.Count;
@@ -126,42 +125,39 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
         return true;
     }
 
-    public bool UnlockFaceGroup()
+    public void UnlockFaceGroup()
     {
         if (locked < 0)
         {
-            return false;
+            return;
         }
         UnlockFaceGroupIndices();
         locked = -1;
-        return true;
     }
 
-    public bool GetFaceGroupPrimitiveType(out uint primitiveType)
+    public void GetFaceGroupPrimitiveType(out uint primitiveType)
     {
         primitiveType = locked >= 0 ? FaceGroups[locked].PrimitiveType : 0;
-        return locked >= 0;
     }
 
-    public bool GetFaceGroupMaterial(out IMaterial? material)
+    public void GetFaceGroupMaterial(out IMaterial? material)
     {
         material = locked >= 0 && FaceGroups[locked].Data.MaterialId != 0 ? FaceGroups[locked].Material : null;
-        return locked >= 0;
     }
 
     public GraphicsResult LockFaceGroupData(uint elements) =>
         locked < 0 ? GraphicsResult.Failed : HasElements(FaceGroups[locked], elements) ? GraphicsResult.Ok : GraphicsResult.NotFound;
 
-    public GraphicsResult LockFaceGroupIndices(uint elements)
+    public void LockFaceGroupIndices(uint elements)
     {
         if (locked < 0)
         {
-            return GraphicsResult.Failed;
+            return;
         }
         TriMeshFaceGroup group = FaceGroups[locked];
         if (!HasElements(group, elements))
         {
-            return GraphicsResult.NotFound;
+            return;
         }
         for (int i = 0; i < IndexedElements.Length; i++)
         {
@@ -189,49 +185,46 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
             }
             lockedElements |= MeshElements.EdgeAngles;
         }
-        return (lockedElements & elements) == elements ? GraphicsResult.Ok : GraphicsResult.Failed;
     }
 
-    public bool UnlockFaceGroupIndices()
+    public void UnlockFaceGroupIndices()
     {
         if (locked < 0)
         {
-            return false;
+            return;
         }
         Array.Clear(lockedIndices);
         lockedAngleIndices = null;
         lockedElements = 0;
-        return true;
     }
 
-    public bool GetFaceGroupData(uint element, out Array? data, out int stride, out int size, out int count)
+    public void GetFaceGroupData(uint element, out Array? data, out int count)
     {
-        (data, stride, size, count) = (null, 0, 0, 0);
+        (data, count) = (null, 0);
         if (locked < 0 || !HasElements(FaceGroups[locked], element))
         {
-            return false;
+            return;
         }
         if (element == MeshElements.EdgeAngles)
         {
             TriMeshFaceGroupData group = FaceGroups[locked].Data;
-            (data, stride, size, count) = (group.EdgeAngles, sizeof(float), sizeof(float), (group.EdgeIndices?.Length ?? 0) / 2);
-            return true;
+            (data, count) = (group.EdgeAngles, (group.EdgeIndices?.Length ?? 0) / 2);
+            return;
         }
         if (element != MeshElements.Edges && Array.IndexOf(IndexedElements, element) < 0)
         {
-            return false;
+            return;
         }
-        TriMeshItem item = ItemOf(element == MeshElements.Edges ? MeshElements.Points : element);
-        (data, stride, size, count) = (item.Data, item.Size, item.Size, item.Count);
-        return true;
+        TriMeshItem elementData = ItemOf(element == MeshElements.Edges ? MeshElements.Points : element);
+        (data, count) = (elementData.Data, elementData.Count);
     }
 
-    public bool GetFaceGroupIndices(uint element, out ushort[]? indices, out int count)
+    public void GetFaceGroupIndices(uint element, out ushort[]? indices, out int count)
     {
         (indices, count) = (null, 0);
         if (locked < 0)
         {
-            return false;
+            return;
         }
         TriMeshFaceGroup group = FaceGroups[locked];
         int index = Array.IndexOf(IndexedElements, element);
@@ -242,48 +235,53 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
             _ when index >= 0 => (lockedIndices[index], group.FaceIndices.Length),
             _ => (null, 0),
         };
-        return element == MeshElements.Edges || element == MeshElements.EdgeAngles || index >= 0;
     }
 
     GraphicsResult IMesh.LockFaceGroup(int faceGroup) => LockFaceGroup(faceGroup) ? GraphicsResult.Ok : GraphicsResult.Failed;
 
-    GraphicsResult IMesh.UnlockFaceGroup() => UnlockFaceGroup() ? GraphicsResult.Ok : GraphicsResult.Failed;
-
-    GraphicsResult IMesh.GetFaceGroupPrimitiveType(out uint primitiveType) =>
-        GetFaceGroupPrimitiveType(out primitiveType) ? GraphicsResult.Ok : GraphicsResult.Failed;
-
-    GraphicsResult IMesh.GetFaceGroupMaterial(out IMaterial? material) =>
-        GetFaceGroupMaterial(out material) ? GraphicsResult.Ok : GraphicsResult.Failed;
-
-    GraphicsResult IMesh.GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint stride, out uint size, out uint count)
+    void IMesh.UnlockFaceGroup()
     {
-        bool found = GetFaceGroupData(element, out Array? array, out int itemStride, out int itemSize, out int itemCount);
+        UnlockFaceGroup();
+    }
+
+    void IMesh.GetFaceGroupPrimitiveType(out uint primitiveType)
+    {
+        GetFaceGroupPrimitiveType(out primitiveType);
+    }
+
+    void IMesh.GetFaceGroupMaterial(out IMaterial? material)
+    {
+        GetFaceGroupMaterial(out material);
+    }
+
+    void IMesh.GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint count)
+    {
+        GetFaceGroupData(element, out Array? array, out int itemCount);
         data = array switch
         {
             byte[] bytes => MemoryMarshal.Cast<byte, T>(bytes),
             float[] floats => MemoryMarshal.Cast<float, T>(floats),
             _ => default,
         };
-        (stride, size, count) = ((uint)itemStride, (uint)itemSize, (uint)itemCount);
-        return found ? GraphicsResult.Ok : GraphicsResult.Failed;
+        count = (uint)itemCount;
     }
 
-    GraphicsResult IMesh.GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count)
+    void IMesh.GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count)
     {
-        bool found = GetFaceGroupIndices(element, out ushort[]? array, out int itemCount);
+        GetFaceGroupIndices(element, out ushort[]? array, out int itemCount);
         indices = array;
         count = (uint)itemCount;
-        return found ? GraphicsResult.Ok : GraphicsResult.Failed;
     }
 
-    GraphicsResult IRenderableMesh.CopyVertices(Span<byte> destination, uint vertexFormat, int start, int count)
+    void IRenderableMesh.CopyVertices(Span<byte> destination, uint vertexFormat, int start, int count)
     {
         CopyVertices(destination, vertexFormat, start, count);
-        return GraphicsResult.Ok;
     }
 
-    GraphicsResult IRenderableMesh.CopyIndices(Span<ushort> destination, int count) =>
-        CopyIndices(destination.Slice(0, count)) ? GraphicsResult.Ok : GraphicsResult.Failed;
+    void IRenderableMesh.CopyIndices(Span<ushort> destination, int count)
+    {
+        CopyIndices(destination.Slice(0, count));
+    }
 
     internal Vector[] EdgePoints => edgePoints ??= MemoryMarshal.Cast<byte, Vector>(Data.Points.Data.AsSpan(0, Data.Points.Count * 12)).ToArray();
 
@@ -302,7 +300,7 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
         _ => Data.Colors,
     };
 
-    private static VertexItem Item(TriMeshItem item) => new(item.Data, item.Size, item.Size, item.Indices, item.Count);
+    private static VertexItem Item(TriMeshItem source) => new(source.Data, source.Size, source.Size, source.Indices, source.Count);
 
     private static uint VertexFormatOf(TriMeshData data)
     {

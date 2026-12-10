@@ -20,21 +20,6 @@ public static partial class UIPage
             base.Destruct();
         }
 
-        public virtual int get_count()
-        {
-            return page != null ? page.get_count() : 0;
-        }
-
-        public virtual string? get_name(int index)
-        {
-            return page != null ? page.get_name(index) : null;
-        }
-
-        public virtual Win3D? get_window(int index)
-        {
-            return page != null ? page.get_window(index) : null;
-        }
-
         public virtual Win3D? find(string? name)
         {
             return page != null ? page.find(name) : null;
@@ -131,9 +116,9 @@ public static partial class UIPage
                             break;
                         }
 
-                        UIPage.TextParams @params = AddControl<UIPage.TextParams>(allocations, controls, type, name, x, y, width,
+                        UIPage.TextParams @params = AddControl<UIPage.TextParams>(controls, type, name, x, y, width,
                             height);
-                        @params.text = CopyWideString(allocations, text);
+                        @params.text = CopyWideString(text);
                     }
                     else if (string.CompareOrdinal(type, "UITextMsgButton") == 0)
                     {
@@ -157,15 +142,15 @@ public static partial class UIPage
                             break;
                         }
 
-                        UIPage.TextMsgButtonParams @params = AddControl<UIPage.TextMsgButtonParams>(allocations, controls, type, name,
+                        UIPage.TextMsgButtonParams @params = AddControl<UIPage.TextMsgButtonParams>(controls, type, name,
                             x, y, width, height);
-                        @params.text = CopyWideString(allocations, text);
+                        @params.text = CopyWideString(text);
                         @params.message = FloatToInt(message);
                         @params.ids = (uint)ids;
                         if (string.CompareOrdinal(model, NO_MODEL) == 0)
                             @params.model = null;
                         else if (model.Length != 0 && string.CompareOrdinal(model, DEFAULT_MODEL) != 0)
-                            @params.model = CopyString(allocations, model);
+                            @params.model = model;
                         else
                             @params.model = DEFAULT_MODEL;
                     }
@@ -185,7 +170,7 @@ public static partial class UIPage
                             break;
                         }
 
-                        AddControl<UIPage.SizeParams>(allocations, controls, type, name, x, y, width, height);
+                        AddControl<UIPage.SizeParams>(controls, type, name, x, y, width, height);
                     }
                     else if (string.CompareOrdinal(type, "UIWinObject") == 0)
                     {
@@ -205,12 +190,12 @@ public static partial class UIPage
                             break;
                         }
 
-                        UIPage.WinObjectParams @params = AddControl<UIPage.WinObjectParams>(allocations, controls, type, name, x, y,
+                        UIPage.WinObjectParams @params = AddControl<UIPage.WinObjectParams>(controls, type, name, x, y,
                             width, height);
-                        @params.file = CopyString(allocations, text);
+                        @params.file = text;
                         @params.distance = distance;
                     }
-                    else if (string.CompareOrdinal(type, "UITable") == 0 || string.CompareOrdinal(type, "UIFastTable") == 0)
+                    else if (string.CompareOrdinal(type, "UIFastTable") == 0)
                     {
                         float rows = 0.0f, columns = 0.0f;
                         int count = CFormat.Sscanf(line, "%s %s %f %f %f %f %f %f", out values);
@@ -228,7 +213,7 @@ public static partial class UIPage
                             break;
                         }
 
-                        UIPage.TableParams @params = AddControl<UIPage.TableParams>(allocations, controls, type, name, x, y, width,
+                        UIPage.TableParams @params = AddControl<UIPage.TableParams>(controls, type, name, x, y, width,
                             height);
                         @params.columns = (uint)FloatToLong(columns);
                         @params.rows = (uint)FloatToLong(rows);
@@ -255,7 +240,7 @@ public static partial class UIPage
                             break;
                         }
 
-                        UIPage.ScrollParams @params = AddControl<UIPage.ScrollParams>(allocations, controls, type, name, x, y, width,
+                        UIPage.ScrollParams @params = AddControl<UIPage.ScrollParams>(controls, type, name, x, y, width,
                             height);
                         @params.first = first;
                         @params.last = last;
@@ -272,9 +257,7 @@ public static partial class UIPage
 
                 if (result)
                 {
-                    page.aspect = PAGE_ASPECT;
                     page.controls = new UIPage.ControlDesc?[controls.size() + 1];
-                    allocations.add(page.controls);
 
                     int control = 0;
                     foreach (UIPage.ControlDesc? desc in controls)
@@ -313,7 +296,6 @@ public static partial class Globals
             bool loaded = loader.load(file);
             using CensusScope scope = new CensusScope(census, "page %s", file);
             census.flag("loaded", loaded);
-            census.real("aspect", loader.page.aspect);
             int index = 0;
             foreach (UIPage.ControlDesc? control in loader.controls)
             {
@@ -322,8 +304,6 @@ public static partial class Globals
                 census.text("name", control.name);
                 census.real("x", control.x);
                 census.real("y", control.y);
-                census.real("width", control.width);
-                census.real("height", control.height);
 
                 UIPage.SizeParams size = (UIPage.SizeParams)control.@params!;
                 census.real("params.width", size.width);
@@ -347,7 +327,7 @@ public static partial class Globals
                     census.text("params.file", @object.file);
                     census.real("params.distance", @object.distance);
                 }
-                else if (string.CompareOrdinal(type, "UITable") == 0 || string.CompareOrdinal(type, "UIFastTable") == 0)
+                else if (string.CompareOrdinal(type, "UIFastTable") == 0)
                 {
                     UIPage.TableParams table = (UIPage.TableParams)control.@params!;
                     census.integer("params.rows", table.rows);
@@ -371,7 +351,6 @@ public static partial class Globals
 internal static partial class UIPage_cpp
 {
     internal const float PAGE_DEPTH_OFFSET = -1e-8f;
-    internal const float PAGE_ASPECT = 1.3333f;
     internal static string DEFAULT_MODEL { get; set => field = Text.Fit(value, 9); } = "<default>";
     internal static string NO_MODEL { get; set => field = Text.Fit(value, 6); } = "<none>";
 
@@ -384,23 +363,6 @@ internal static partial class UIPage_cpp
 
         public void Delete() => Destruct();
 
-        public virtual int get_count()
-        {
-            return windows.size();
-        }
-
-        public virtual string? get_name(int index)
-        {
-            StdMap<string, Win3D?>.Iterator it = at(index);
-            return it != windows.end() ? it.Value.first : null;
-        }
-
-        public virtual Win3D? get_window(int index)
-        {
-            StdMap<string, Win3D?>.Iterator it = at(index);
-            return it != windows.end() ? it.Value.second : null;
-        }
-
         public virtual Win3D? find(string? name)
         {
             StdMap<string, Win3D?>.Iterator it = windows.find(name!);
@@ -410,16 +372,7 @@ internal static partial class UIPage_cpp
         public bool init(UIPage.PageDesc? desc, in Transform transform, Win3D? parent)
         {
             clear();
-            aspect = desc!.aspect;
             return create(desc.controls, parent, transform);
-        }
-
-        private StdMap<string, Win3D?>.Iterator at(int index)
-        {
-            StdMap<string, Win3D?>.Iterator it = windows.begin();
-            while (it != windows.end() && index-- != 0)
-                ++it;
-            return it;
         }
 
         private void clear()
@@ -431,9 +384,8 @@ internal static partial class UIPage_cpp
 
         private bool create(UIPage.ControlDesc?[]? descs, Win3D? parent, in Transform transform)
         {
-            bool result = true;
             if (descs == null)
-                return result;
+                return true;
 
             for (int p = 0; descs[p] != null; p++)
             {
@@ -447,13 +399,11 @@ internal static partial class UIPage_cpp
                 place.Translation = new Vector(desc.x, desc.y, 0.0f);
                 window.place(transform * place);
                 windows[desc.name!] = window;
-                result = create(desc.children, window, transform);
             }
-            return result;
+            return true;
         }
 
         private StdMap<string, Win3D?> windows = new();
-        private float aspect = 1.0f;
     }
 
     internal static UIPage.IUIPage? CreatePage(UIPage.PageDesc? desc, in Transform transform, Win3D? parent)
@@ -467,44 +417,25 @@ internal static partial class UIPage_cpp
         return page;
     }
 
-    internal static T Allocate<T>(UIPage.Allocations allocations) where T : class, new()
-    {
-        T p = new T();
-        allocations.add(p);
-        return p;
-    }
-
-    internal static string? CopyString(UIPage.Allocations allocations, string? str)
-    {
-        string copy = str!;
-        allocations.add(copy);
-        return copy;
-    }
-
-    internal static string? CopyWideString(UIPage.Allocations allocations, string? str)
+    internal static string? CopyWideString(string? str)
     {
         int length = str!.Length;
         char[] copy = new char[length];
         for (int i = 0; i < length; i++)
             copy[i] = (char)(sbyte)str[i];
-        string result = new string(copy);
-        allocations.add(result);
-        return result;
+        return new string(copy);
     }
 
-    internal static Params AddControl<Params>(UIPage.Allocations allocations, StdList<UIPage.ControlDesc?> controls, string? type,
+    internal static Params AddControl<Params>(StdList<UIPage.ControlDesc?> controls, string? type,
         string? name, float x, float y, float width, float height) where Params : UIPage.SizeParams, new()
     {
-        UIPage.ControlDesc desc = Allocate<UIPage.ControlDesc>(allocations);
-        desc.height = height;
-        desc.width = width;
+        UIPage.ControlDesc desc = new UIPage.ControlDesc();
         desc.x = x;
         desc.y = y;
-        desc.children = null;
-        desc.type = CopyString(allocations, type);
-        desc.name = CopyString(allocations, name);
+        desc.type = type;
+        desc.name = name;
 
-        Params @params = Allocate<Params>(allocations);
+        Params @params = new Params();
         desc.@params = @params;
         @params.width = width;
         @params.height = height;

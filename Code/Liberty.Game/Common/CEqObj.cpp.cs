@@ -50,7 +50,7 @@ public partial class CEqObj
         notifier = notify;
     }
 
-    public virtual void disconnect(INotify? arg0)
+    public virtual void disconnect()
     {
         notifier = null;
     }
@@ -100,11 +100,6 @@ public partial class CEqObj
             archGroupManager.AddNewArchGroup(group);
         }
         archGroupManager.DestroyDeadGroups();
-    }
-
-    public void clear_arch_groups()
-    {
-        archGroupManager.Clear();
     }
 
     public void get_collision_group_description(StdList<CollisionGroupDesc> groups)
@@ -202,7 +197,7 @@ public partial class CEqObj
         return true;
     }
 
-    public bool sync_cargo(EquipDescList list)
+    public void sync_cargo(EquipDescList list)
     {
         CEquipTraverser traverser = new((int)CEquip.CARGO_TYPE);
         CECargo? cargo;
@@ -226,7 +221,6 @@ public partial class CEqObj
                 add_cargo_item(desc);
             }
         }
-        return true;
     }
 
     protected virtual CEquip? alloc_equip(ushort id, Archetype.Equipment? arch, bool temporary)
@@ -383,11 +377,9 @@ public partial class CEqObj
         }
         if (behaviorManager != null && !dead && (flags & CObject.NO_BEHAVIOR) == 0 && (controlExclusion & 1) == 0)
         {
-            ToggleIceCap(true);
             behaviorManager.update(delta);
-            ToggleIceCap(false);
         }
-        update_docking_animations(delta);
+        update_docking_animations();
         return 0;
     }
 
@@ -410,22 +402,21 @@ public partial class CEqObj
         return attitude;
     }
 
-    public bool launch_pos(ref Vector position, ref Matrix3 orientation, int dock)
+    public void launch_pos(ref Vector position, ref Matrix3 orientation, int dock)
     {
         if (dock != -1 && (uint)dock < (uint)eqobjarch().dockInfo.size())
         {
             HardpointPosition(get_index(), eqobjarch().dockInfo[dock].hardpoint.get_string(), ref position, ref orientation);
             Matrix3 rotation = new(new Quaternion(orientation.GetJ(), MathConstants.Pi));
             orientation = rotation * orientation;
-            return true;
+            return;
         }
         position = get_position();
         orientation = get_orientation();
         orientation.YRotateLeft(MathConstants.Pi);
-        return false;
     }
 
-    private void update_docking_animations(float arg0)
+    private void update_docking_animations()
     {
         foreach (var info in dockAnimations)
         {
@@ -496,7 +487,6 @@ public partial class CEqObj
         DockAnimInfo info = new();
         foreach (var dock in docks)
         {
-            info.dockPoint = dock;
             if (dock.animation.get_string().Length != 0)
             {
                 info.index = DALib.Anim.CreateScriptInstance(eqobjarch().get_script_index(), get_index(), dock.animation.get_string());
@@ -512,15 +502,6 @@ public partial class CEqObj
             }
             dockAnimations.push_back(info.Clone());
         }
-    }
-
-    public uint get_base_name()
-    {
-        if ((@base & 0x3FFFFFFF) != 0)
-        {
-            return Universe.get_base(@base).get_name();
-        }
-        return 0;
     }
 
     public virtual ObjActivateResult activate(bool on, uint index)
@@ -598,27 +579,6 @@ public partial class CEqObj
         return false;
     }
 
-    public virtual float get_total_hit_pts()
-    {
-        float total = get_hit_pts();
-        CEquipTraverser equip_traverser = new((int)HEALTH_EQUIP_TYPES);
-        CEquip? equip;
-        while ((equip = equipManager.Traverse(equip_traverser)) != null)
-        {
-            total += equip.GetHitPoints();
-        }
-        CArchGrpTraverser group_traverser = new();
-        CArchGroup? group;
-        while ((group = archGroupManager.Traverse(group_traverser)) != null)
-        {
-            if (!group.IsDead())
-            {
-                total += group.GetHitPoints();
-            }
-        }
-        return total;
-    }
-
     public virtual float get_total_max_hit_pts()
     {
         float total = get_max_hit_pts();
@@ -638,34 +598,6 @@ public partial class CEqObj
             }
         }
         return total;
-    }
-
-    public virtual float get_total_relative_health()
-    {
-        float hit_pts = get_hit_pts();
-        float max_hit_pts = get_max_hit_pts();
-        CEquipTraverser equip_traverser = new((int)HEALTH_EQUIP_TYPES);
-        CEquip? equip;
-        while ((equip = equipManager.Traverse(equip_traverser)) != null)
-        {
-            hit_pts += equip.GetHitPoints();
-            max_hit_pts += equip.GetMaxHitPoints();
-        }
-        CArchGrpTraverser group_traverser = new();
-        CArchGroup? group;
-        while ((group = archGroupManager.Traverse(group_traverser)) != null)
-        {
-            if (!group.IsDead())
-            {
-                hit_pts += group.GetHitPoints();
-                max_hit_pts += group.GetMaxHitPoints();
-            }
-        }
-        if (max_hit_pts <= 0.0f)
-        {
-            return 0.0f;
-        }
-        return hit_pts / max_hit_pts;
     }
 
     public virtual bool get_sub_obj_hit_pts(ushort sub_obj, ref float hit_pts)
@@ -692,7 +624,7 @@ public partial class CEqObj
         return false;
     }
 
-    public virtual bool set_sub_obj_hit_pts(ushort sub_obj, float hit_pts)
+    public virtual void set_sub_obj_hit_pts(ushort sub_obj, float hit_pts)
     {
         if (SubObjectID.IsEquipID(sub_obj))
         {
@@ -700,7 +632,7 @@ public partial class CEqObj
             if (equip != null)
             {
                 equip.SetHitPoints(hit_pts);
-                return true;
+                return;
             }
         }
         else if (SubObjectID.IsArchGroupID(sub_obj))
@@ -709,13 +641,12 @@ public partial class CEqObj
             if (group != null)
             {
                 group.SetHitPoints(hit_pts);
-                return true;
+                return;
             }
         }
-        return false;
     }
 
-    public virtual bool get_sub_obj_max_hit_pts(ushort sub_obj, ref float hit_pts)
+    public virtual void get_sub_obj_max_hit_pts(ushort sub_obj, ref float hit_pts)
     {
         hit_pts = 0.0f;
         if (SubObjectID.IsEquipID(sub_obj))
@@ -724,7 +655,7 @@ public partial class CEqObj
             if (equip != null)
             {
                 hit_pts = equip.GetMaxHitPoints();
-                return true;
+                return;
             }
         }
         else if (SubObjectID.IsArchGroupID(sub_obj))
@@ -733,10 +664,9 @@ public partial class CEqObj
             if (group != null)
             {
                 hit_pts = group.GetMaxHitPoints();
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     public virtual bool get_sub_obj_relative_health(ushort sub_obj, ref float health)
@@ -819,12 +749,7 @@ public partial class CEqObj
     public virtual void destroy_sub_objs(DamageList damage, bool explode)
     {
         destroy_equipment(damage, explode);
-        archGroupManager.DestroyGroups(damage, explode);
-    }
-
-    public virtual int enumerate_sub_objs()
-    {
-        return archGroupManager.Size() + equipManager.Size();
+        archGroupManager.DestroyGroups(damage);
     }
 
     private void destroy_equipment(DamageList damage, bool explode)
@@ -904,7 +829,7 @@ public partial class CEqObj
         }
     }
 
-    public bool get_explosion_dmg_bounding_sphere(ref float radius, ref Vector center)
+    public void get_explosion_dmg_bounding_sphere(ref float radius, ref Vector center)
     {
         if (!explosionSphereValid)
         {
@@ -913,7 +838,6 @@ public partial class CEqObj
         }
         radius = explosionRadius;
         center = get_transform() * explosionCenter;
-        return true;
     }
 
     protected void compute_explosion_dmg_bounding_sphere(ref float radius, ref Vector center)
@@ -1027,10 +951,6 @@ public static partial class Globals
             }
             away = -axis;
         }
-    }
-
-    public static void ToggleIceCap(bool arg0)
-    {
     }
 }
 

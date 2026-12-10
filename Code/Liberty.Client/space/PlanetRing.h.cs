@@ -19,11 +19,7 @@ public abstract partial class IPlanetRing : Universe.IZoneImmersion
 
     public abstract float get_piece_radius(int piece);
 
-    public abstract float get_fade();
-
     public abstract Universe.IZone? get_zone();
-
-    public abstract float get_sphere(ref Vector center);
 
     public abstract void set_intensity(float intensity);
 

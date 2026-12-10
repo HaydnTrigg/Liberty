@@ -11,16 +11,14 @@ public partial class DisplayMode : IClone<DisplayMode>
         stencil_bpp = 0;
         present_interval = 1;
         buffer_count = 2;
-        unknown24 = true;
+        flip = true;
         fullscreen = false;
-        refresh_rate = 60;
         adapter = -1;
         height = 0;
         width = 0;
     }
 
     public int adapter;
-    public int refresh_rate;
     public uint width;
     public uint height;
     public int color_bpp;
@@ -28,7 +26,7 @@ public partial class DisplayMode : IClone<DisplayMode>
     public int stencil_bpp;
     public int present_interval;
     public int buffer_count;
-    public bool unknown24;
+    public bool flip;
     public bool fullscreen;
 
     public DisplayMode Clone()
@@ -41,7 +39,6 @@ public partial class DisplayMode : IClone<DisplayMode>
     public void CopyFrom(DisplayMode other)
     {
         adapter = other.adapter;
-        refresh_rate = other.refresh_rate;
         width = other.width;
         height = other.height;
         color_bpp = other.color_bpp;
@@ -49,7 +46,7 @@ public partial class DisplayMode : IClone<DisplayMode>
         stencil_bpp = other.stencil_bpp;
         present_interval = other.present_interval;
         buffer_count = other.buffer_count;
-        unknown24 = other.unknown24;
+        flip = other.flip;
         fullscreen = other.fullscreen;
     }
 }

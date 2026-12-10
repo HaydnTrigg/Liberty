@@ -24,7 +24,6 @@ internal static unsafe class ivp_mindist_cxx
 
 	internal sealed class IVP_MM_CMP_Key
 	{
-		public IVP_Array2<IVP_Real_Object> @object;
 		public IVP_Array2<nint> ledge;
 	}
 
@@ -193,13 +192,13 @@ public unsafe partial class IVP_Synapse
 		md.hull_manager_is_reset(dt, center_dt);
 	}
 
-	public override void hull_limit_exceeded_event(IVP_Hull_Manager hull_manager, IVP_HTIME hull_intrusion_value)
+	public override void hull_limit_exceeded_event(IVP_HTIME hull_intrusion_value)
 	{
 		IVP_Mindist md = (IVP_Mindist)this.get_synapse_mindist();
 		md.mindist_hull_limit_exceeded_event(hull_intrusion_value);
 	}
 
-	public override void hull_manager_is_going_to_be_deleted_event(IVP_Hull_Manager hull_manager)
+	public override void hull_manager_is_going_to_be_deleted_event()
 	{
 		this.get_synapse_mindist().Delete();
 	}
@@ -211,16 +210,11 @@ public unsafe partial class IVP_Mindist
 	{
 		ivp_serial = my_env.get_next_serial();
 		recalc_time_stamp = 0;
-		last_visited_triangle = null;
-		my_env.get_statistic_manager().sum_of_mindists++;
-		my_env.get_statistic_manager().mindists_generated++;
 	}
 
 	protected override void Destruct()
 	{
 		IVP_Environment l_environment = get_mindist_synapse(0).get_object().get_environment();
-		l_environment.get_statistic_manager().sum_of_mindists--;
-		l_environment.get_statistic_manager().mindists_deleted++;
 
 		IVP_Mindist_Manager mm = l_environment.get_mindist_manager();
 		IVP_Mindist md = (IVP_Mindist)this;
@@ -246,8 +240,8 @@ public unsafe partial class IVP_Mindist
 				break;
 		}
 
-		md.get_synapse(0).get_object().get_surface_manager().remove_reference_to_ledge(md.get_synapse(0).get_ledge());
-		md.get_synapse(1).get_object().get_surface_manager().remove_reference_to_ledge(md.get_synapse(1).get_ledge());
+		md.get_synapse(0).get_object().get_surface_manager().remove_reference_to_ledge();
+		md.get_synapse(1).get_object().get_surface_manager().remove_reference_to_ledge();
 
 		delegator.collision_is_going_to_be_deleted_event(this);
 
@@ -263,7 +257,7 @@ public unsafe partial class IVP_Mindist
 		{
 			case IVP_POLYGON:
 				syn1.init_synapse(this, pop1, e1, IVP_ST_POINT);
-				pop1.get_surface_manager().add_reference_to_ledge(e1->get_compact_ledge());
+				pop1.get_surface_manager().add_reference_to_ledge();
 				break;
 			case IVP_BALL:
 				if (pop0.get_type() == IVP_BALL)
@@ -286,7 +280,7 @@ public unsafe partial class IVP_Mindist
 		{
 			case IVP_POLYGON:
 				syn0.init_synapse(this, pop0, e0, IVP_ST_POINT);
-				pop0.get_surface_manager().add_reference_to_ledge(e0->get_compact_ledge());
+				pop0.get_surface_manager().add_reference_to_ledge();
 				break;
 			case IVP_BALL:
 				syn0.init_synapse(this, pop0, e0, IVP_ST_BALL);
@@ -375,9 +369,6 @@ public unsafe partial class IVP_Mindist
 
 		if (mim.max_coll_speed < ivp_mindist_settings.speed_after_keeper_dist)
 		{
-			if (len < ivp_mindist_settings.keeper_dist)
-			{
-			}
 			if (mim.max_coll_speed < P_DOUBLE_EPS)
 			{
 				return;
@@ -399,7 +390,6 @@ public unsafe partial class IVP_Mindist
 		}
 
 		mim.mindist = this;
-		mim.environment = env;
 
 		if (coll_dist_selector > 0)
 		{
@@ -498,7 +488,6 @@ public unsafe partial class IVP_Mindist
 		IVP_U_Point center1 = default; core1.inline_calc_at_position(current_time, ref center1);
 
 		IVP_U_Point diff = default; diff.subtract(in center0, in center1);
-		IVP_DOUBLE qdistance = diff.quad_length();
 
 		IVP_DOUBLE speed0 = core0.current_speed + core0.max_surface_rot_speed + P_DOUBLE_EPS;
 		IVP_DOUBLE speed1 = core1.current_speed + core1.max_surface_rot_speed + P_DOUBLE_EPS;
@@ -544,48 +533,6 @@ public unsafe partial class IVP_Mindist
 		else
 		{
 			mgr.insert_and_recalc_phantom_mindist(this);
-		}
-	}
-
-	public void create_cp_in_advance_pretension(IVP_Real_Object robject, float gap_len)
-	{
-		IVP_Synapse_Friction old_fr_syn = robject.get_first_friction_synapse();
-		if (old_fr_syn != null)
-		{
-			robject.environment.sim_unit_mem.start_memory_transaction();
-
-			IVP_Friction_System associated_fs = null;
-			IVP_BOOL success = IVP_FALSE;
-			IVP_Simulation_Unit sim_unit_not_destroy = null;
-			IVP_BOOL call_recalc_svals = IVP_TRUE;
-
-			IVP_Contact_Point new_cp = try_to_generate_managed_friction(ref associated_fs, ref success, sim_unit_not_destroy, call_recalc_svals);
-
-			if (success == IVP_TRUE)
-			{
-				IVP_Contact_Point old_cp = old_fr_syn.get_contact_point();
-				IVP_Time old_time = old_cp.last_time_of_recalc_friction_s_vals;
-				old_cp.last_time_of_recalc_friction_s_vals = robject.environment.get_current_time();
-				old_cp.recalc_friction_s_vals();
-
-				new_cp.now_friction_pressure = old_cp.now_friction_pressure;
-				old_cp.now_friction_pressure = 0.0f;
-				new_cp.last_gap_len = gap_len;
-				new_cp.last_time_of_recalc_friction_s_vals = old_time;
-				old_cp.last_time_of_recalc_friction_s_vals = old_time;
-
-				IVP_U_Float_Point world_friction_vec = default;
-				world_friction_vec.set_multiple(in old_cp.tmp_contact_info.span_friction_v[0], old_cp.span_friction_s[0]);
-				world_friction_vec.add_multiple(in old_cp.tmp_contact_info.span_friction_v[1], old_cp.span_friction_s[1]);
-
-				float s1, s2;
-				s1 = new_cp.tmp_contact_info.span_friction_v[0].dot_product(in world_friction_vec);
-				s2 = new_cp.tmp_contact_info.span_friction_v[1].dot_product(in world_friction_vec);
-				new_cp.span_friction_s[0] = s1;
-				new_cp.span_friction_s[1] = s2;
-			}
-
-			robject.environment.sim_unit_mem.end_memory_transaction();
 		}
 	}
 
@@ -648,7 +595,7 @@ public unsafe partial class IVP_Mindist_Manager
 			search_radius_0 = core1.upper_limit_radius + pop0.get_extra_radius() + scan_radius;
 			IVP_Cache_Object cache0 = pop0.get_cache_object_no_lock();
 			cache0.m_world_f_object.vimult4(in pos1, ref visitor_position_os0);
-			pop0.get_surface_manager().get_all_ledges_within_radius(in visitor_position_os0, search_radius_0, root_ledge0, null, single_ledge1, ledges0);
+			pop0.get_surface_manager().get_all_ledges_within_radius(in visitor_position_os0, search_radius_0, root_ledge0, single_ledge1, ledges0);
 		}
 		else
 		{
@@ -664,7 +611,7 @@ public unsafe partial class IVP_Mindist_Manager
 			search_radius_1 = core0.upper_limit_radius + pop1.get_extra_radius() + scan_radius;
 			IVP_Cache_Object cache1 = pop1.get_cache_object_no_lock();
 			cache1.m_world_f_object.vimult4(in pos0, ref visitor_position_os1);
-			pop1.get_surface_manager().get_all_ledges_within_radius(in visitor_position_os1, search_radius_1, root_ledge1, null, single_ledge0, ledges1);
+			pop1.get_surface_manager().get_all_ledges_within_radius(in visitor_position_os1, search_radius_1, root_ledge1, single_ledge0, ledges1);
 		}
 		else
 		{
@@ -688,12 +635,12 @@ public unsafe partial class IVP_Mindist_Manager
 		{
 			IVP_Compact_Ledge* l0 = ledges0.element_at(i);
 			IVP_Compact_Triangle* tri0 = l0->get_first_triangle();
-			ivp_mindist_cxx.IVP_MM_CMP_Key key = new ivp_mindist_cxx.IVP_MM_CMP_Key(); key.ledge[0] = (nint)l0; key.@object[0] = pop0;
+			ivp_mindist_cxx.IVP_MM_CMP_Key key = new ivp_mindist_cxx.IVP_MM_CMP_Key(); key.ledge[0] = (nint)l0;
 
 			for (int j = ledges1.len() - 1; j >= 0; j--)
 			{
 				IVP_Compact_Ledge* l1 = ledges1.element_at(j);
-				key.ledge[1] = (nint)l1; key.@object[1] = pop1;
+				key.ledge[1] = (nint)l1;
 
 				if (diff_hash.check_element(key, null) != null)
 				{
@@ -748,11 +695,6 @@ public unsafe partial class IVP_Mindist_Manager
 
 		syn0.insert_exact_synapse_in_object();
 		syn1.insert_exact_synapse_in_object();
-
-		if ((syn0.get_core().car_wheel != null || syn1.get_core().car_wheel != null))
-		{
-			wheel_look_ahead_mindists.add(new_mindist);
-		}
 	}
 
 	public void insert_invalid_mindist(IVP_Mindist new_mindist)
@@ -791,11 +733,6 @@ public unsafe partial class IVP_Mindist_Manager
 
 		this.exact_mindists = new_mindist;
 		new_mindist.recalc_mindist();
-
-		if ((syn0.get_core().car_wheel != null || syn1.get_core().car_wheel != null))
-		{
-			wheel_look_ahead_mindists.add(new_mindist);
-		}
 
 		if (new_mindist.recalc_result == IVP_MDRR_OK)
 		{
@@ -872,7 +809,7 @@ public unsafe partial class IVP_Mindist_Manager
 		{
 			if (new_mindist.is_recursive() != IVP_FALSE)
 			{
-				((IVP_Mindist_Recursive)new_mindist).exact_phantom_mindist_went_invalid(this);
+				((IVP_Mindist_Recursive)new_mindist).exact_phantom_mindist_went_invalid();
 				return;
 			}
 		}
@@ -897,7 +834,6 @@ public unsafe partial class IVP_Mindist_Manager
 
 		environment.ov_tree_manager.remove_ov_element(elem);
 
-		environment.get_statistic_manager().range_world_exceeded++;
 
 		elem.center.set(in object_position);
 
@@ -905,34 +841,14 @@ public unsafe partial class IVP_Mindist_Manager
 
 		IVP_Hull_Manager hm = @object.get_hull_manager();
 
-		if (scanning_universe == IVP_FALSE)
 		{
 			IVP_DOUBLE hull_time = environment.range_manager.get_coll_range_in_world(@object);
 			IVP_DOUBLE real_check_sphere = hull_time + core.upper_limit_radius;
 
-			IVP_Universe_Manager um = environment.get_universe_manager();
-			if (um != null)
-			{
-				IVP_Movement_Type mt = @object.get_movement_state();
-				if (IVP_MTIS_CAN_COLLIDE(mt) != 0)
-				{
-					scanning_universe = IVP_TRUE;
-					um.ensure_objects_in_environment(@object, ref elem.center, real_check_sphere);
-					scanning_universe = IVP_FALSE;
-				}
-			}
 			radius = environment.ov_tree_manager.insert_ov_element(elem, real_check_sphere, real_check_sphere, colliding_elements);
 
 			IVP_DOUBLE real_hull_time = radius - core.upper_limit_radius;
 			elem.add_to_hull_manager(hm, real_hull_time);
-		}
-		else
-		{
-			IVP_DOUBLE real_check_sphere = core.upper_limit_radius;
-			radius = environment.ov_tree_manager.insert_ov_element(elem, real_check_sphere, real_check_sphere, null);
-			IVP_DOUBLE real_hull_time = P_DOUBLE_EPS;
-			elem.add_to_hull_manager(hm, real_hull_time);
-			return;
 		}
 
 		IVP_Collision_Filter coll_filter = environment.get_collision_filter();
@@ -961,11 +877,6 @@ public unsafe partial class IVP_Mindist_Manager
 					continue;
 				}
 				if (obj0.friction_core == obj1.friction_core)
-					continue;
-
-				if ((obj0.get_core().pinned != IVP_FALSE && obj1.get_core().pinned != IVP_FALSE) ||
-					(obj0.get_core().pinned != IVP_FALSE && obj1.get_core().physical_unmoveable != IVP_FALSE) ||
-					(obj0.get_core().physical_unmoveable != IVP_FALSE && obj1.get_core().pinned != IVP_FALSE))
 					continue;
 
 				if (coll_filter.check_objects_for_collision_detection(obj0, obj1) == IVP_FALSE) continue;
@@ -1021,43 +932,6 @@ public unsafe partial class IVP_Mindist_Manager
 		}
 	}
 
-	public void recalc_all_exact_wheel_mindist()
-	{
-		for (int i = wheel_look_ahead_mindists.len() - 1; i >= 0; i--)
-		{
-			IVP_Mindist mdist = wheel_look_ahead_mindists.element_at(i);
-
-			this.recalc_exact_mindist(mdist);
-
-			IVP_Synapse_Real syn0 = mdist.get_sorted_synapse(0);
-			IVP_Synapse_Real syn1 = mdist.get_sorted_synapse(1);
-
-			if (syn0.get_status() != IVP_ST_BALL)
-			{
-				IVP_Synapse_Real temp = syn0;
-				syn0 = syn1;
-				syn1 = temp;
-			}
-
-			if (syn1.get_edge() == mdist.last_visited_triangle)
-				continue;
-
-			if ((syn1.get_status() == IVP_ST_TRIANGLE) && (syn0.get_status() == IVP_ST_BALL))
-			{
-				IVP_FLOAT md_len = mdist.get_length();
-				if (md_len < ivp_mindist_settings.max_distance_for_friction)
-				{
-					if (syn1.get_ledge()->is_terminal() != IVP_FALSE)
-					{
-						mdist.create_cp_in_advance_pretension(syn0.l_obj, md_len);
-
-						mdist.last_visited_triangle = syn1.get_edge();
-					}
-				}
-			}
-		}
-	}
-
 	public void recalc_all_exact_mindists()
 	{
 		IVP_Mindist mdist, mdist_next;
@@ -1092,12 +966,6 @@ public unsafe partial class IVP_Mindist_Manager
 
 		del_mindist.get_synapse(0).remove_exact_synapse_from_object();
 		del_mindist.get_synapse(1).remove_exact_synapse_from_object();
-
-		int i = wheel_look_ahead_mindists.index_of(del_mindist);
-		if (i >= 0)
-		{
-			wheel_look_ahead_mindists.remove_at_and_allow_resort(i);
-		}
 	}
 
 	public void remove_invalid_mindist(IVP_Mindist del_mindist)
@@ -1246,7 +1114,6 @@ public unsafe partial class IVP_Mindist_Manager
 
 	public IVP_Mindist_Manager(IVP_Environment i_env)
 	{
-		scanning_universe = IVP_FALSE;
 		environment = null;
 		exact_mindists = null;
 		invalid_mindists = null;

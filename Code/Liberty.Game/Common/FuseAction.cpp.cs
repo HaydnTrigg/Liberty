@@ -1,6 +1,5 @@
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.FuseAction_cpp;
 
 public partial class FuseAction
 {
@@ -35,7 +34,7 @@ public partial class FuseAction
         return true;
     }
 
-    public virtual float Randomize()
+    public virtual void Randomize()
     {
         float high = triggerTimeMax;
         float low = triggerTime;
@@ -43,10 +42,6 @@ public partial class FuseAction
 
         triggerTimeMax = -1.0f;
         triggerTime = low + fraction * (high - low);
-        return triggerTime;
     }
 }
 
-internal static partial class FuseAction_cpp
-{
-}

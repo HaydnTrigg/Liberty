@@ -19,16 +19,16 @@ public static partial class Globals
         }
     }
 
-    internal static RenderDisplayList? Chat_NewLogLine_unused;
+    internal static RenderDisplayList? chatLogFallbackLine;
 
     public static RenderDisplayList? Chat_NewLogLine()
     {
-        Chat_NewLogLine_unused ??= new RenderDisplayList();
+        chatLogFallbackLine ??= new RenderDisplayList();
         if (chatLog != null)
         {
             return chatLog.new_line();
         }
-        return Chat_NewLogLine_unused;
+        return chatLogFallbackLine;
     }
 
     public static void Chat_RebuildLog()
@@ -156,11 +156,6 @@ public static partial class Globals
         {
             chatLog.rebuild();
         }
-    }
-
-    public static bool Chat_IsInputOpen()
-    {
-        return Win3D_Find("CTID") != null;
     }
 
     public static void Chat_ShowMessageWindow(bool show)
@@ -741,13 +736,6 @@ internal static partial class NN_Chat_cpp
         public int rank = 0;
         public uint system = 0;
 
-        protected virtual void Destruct()
-        {
-            name.Delete();
-        }
-
-        public void Delete() => Destruct();
-
         public GroupMember Clone()
         {
             GroupMember copy = new();
@@ -1097,8 +1085,6 @@ internal static partial class NN_Chat_cpp
 
         internal GroupMembers? members;
         public int changes = 0;
-        public bool showBackground = false;
-        public bool closeAfterSend = false;
         internal ChatImage background = new();
         public CHAT_ID to = new();
         public RenderDisplayList systemName = new();
@@ -1151,15 +1137,6 @@ internal static partial class NN_Chat_cpp
         public RenderDisplayList newAffiliation = new();
         public RenderDisplayList lostAffiliation = new();
 
-        protected virtual void Destruct()
-        {
-            lostAffiliation.Delete();
-            newAffiliation.Delete();
-            departingPlayer.Delete();
-            newPlayer.Delete();
-        }
-
-        public void Delete() => Destruct();
     }
 
     internal static ChatPrefixes? Prefixes_prefixes;
@@ -1197,7 +1174,6 @@ internal static partial class NN_Chat_cpp
                 }
                 input.move_to(new Vector(INPUT_X, INPUT_Y, -1.0f));
             }
-            input.closeAfterSend = true;
             input.set_target(ChatTarget());
             input.focus();
             input.set_max_length(80);
@@ -1251,11 +1227,6 @@ internal static partial class NN_Chat_cpp
         }
     }
 
-    internal static ChatHandler chatHandler;
-    internal static WINFACTORY<ChatTextInputDisplay> textInputFactory;
-    internal static WINFACTORY<NN_GroupControl> groupControlFactory;
-    internal static WINFACTORY<MsgWin> msgWinFactory;
-    internal static WINFACTORY<ChatControl> chatControlFactory;
 
     internal static int CompareName(object? a, object? b)
     {
@@ -1324,11 +1295,11 @@ internal static partial class NN_Chat_cpp
     public partial class ChatImage
     {
 
-        public bool draw(in Transform transform, float w, float h)
+        public void draw(in Transform transform, float w, float h)
         {
             if (width == 0.0f || height == 0.0f || !loaded)
             {
-                return false;
+                return;
             }
 
             set_render_states(ClientDALib.Pipeline, flat_blend_states);
@@ -1357,7 +1328,6 @@ internal static partial class NN_Chat_cpp
             builder.Vertex2f(0.0f, -h);
             builder.End();
             builder.Delete();
-            return true;
         }
     }
 
@@ -1368,8 +1338,6 @@ internal static partial class NN_Chat_cpp
         {
             bool result = base.setup(parent, 0);
             outline = true;
-            showBackground = true;
-            closeAfterSend = false;
             background.width = 0.08f;
             background.height = 0.05333333f;
             background.name = "ChatBackground";
@@ -1572,14 +1540,11 @@ internal static partial class NN_Chat_cpp
         public override void draw()
         {
             NeuroNet_FlushControls();
-            if (showBackground)
+            if (!background.loaded)
             {
-                if (!background.loaded)
-                {
-                    background.load();
-                }
-                background.draw(transform, width, height);
+                background.load();
             }
+            background.draw(transform, width, height);
             base.draw();
         }
 
@@ -1607,11 +1572,7 @@ internal static partial class NN_Chat_cpp
                             Chat_Send(text, to);
                         }
                         clear_text();
-                        if (closeAfterSend)
-                        {
-                            Chat_OpenInput(false);
-                            closeAfterSend = false;
-                        }
+                        Chat_OpenInput(false);
                         return true;
 
                     case VK_ESCAPE:
@@ -1698,7 +1659,6 @@ internal static partial class NN_Chat_cpp
             }
             offset = new Vector(0.0f, 0.052f, 0.0f);
             set_model("Interface\\intro\\objects\\MULTI_attentionreq'd.cmp", null);
-            unknown2D2 = true;
 
             ReadText(invitedText, 0, 0x60064, "DEBUG - You have received a group invitation from:");
             ReadText(tradeRequestText, 0, 0x6006F, "DEBUG - You have received a trade request from:");
@@ -1742,17 +1702,16 @@ internal static partial class NN_Chat_cpp
                 requestDisplay.set_has_tip(true);
             }
             acceptButton = create_rich_text_button("BtnAccept", "ui_select_item", ACCEPT_POSITION, GROUP_BUTTON_SIZE, false,
-                false, (int)IDS_TIP_ACCEPT, 0, 0, 0);
+                (int)IDS_TIP_ACCEPT, 0, 0, 0);
             acceptButton!.richTextRef!.append(new RDLRefNode(acceptText));
             declineButton = create_rich_text_button("BtnDecline", "ui_select_item", DECLINE_POSITION, GROUP_BUTTON_SIZE, false,
-                false, (int)IDS_TIP_DECLINE, 0, 0, 0);
+                (int)IDS_TIP_DECLINE, 0, 0, 0);
             declineButton!.richTextRef!.append(new RDLRefNode(declineText));
             leaveButton = create_rich_text_button("BtnLeave", "ui_select_item", LEAVE_POSITION, GROUP_BUTTON_SIZE, false,
-                false, (int)IDS_TIP_LEAVE, 0, 0, 0);
+                (int)IDS_TIP_LEAVE, 0, 0, 0);
             leaveButton!.richTextRef!.append(new RDLRefNode(leaveText));
             closeButton = create_button_control("BtnClose", "Interface\\NeuroNet\\Inventory\\X.3db", null,
-                "ui_select_item", null, new Vector(0.23f, 0.23f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false,
-                false, false, (int)IDS_CLOSE, 0, 0);
+                "ui_select_item", null, new Vector(0.23f, 0.23f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)IDS_CLOSE, 0, 0);
             attentionTitle = create_rich_text("AttentionTitle", REQUEST_WIDTH, ATTENTION_TITLE_HEIGHT,
                 new Vector(REQUEST_X, ATTENTION_TITLE_HEIGHT + REQUEST_Y, 0.0f), false);
             attentionTitle!.append(new StyleNode(RICHTEXT_TEXT_STYLE));
@@ -1772,7 +1731,7 @@ internal static partial class NN_Chat_cpp
             return true;
         }
 
-        public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+        public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
         {
             switch (command)
             {
@@ -1793,7 +1752,7 @@ internal static partial class NN_Chat_cpp
                     show_first_request();
                     return true;
             }
-            return base.handle_command(command, arg1, arg2);
+            return base.handle_command(command, wParam, lParam);
         }
 
         public override void update_disabled()
@@ -1830,11 +1789,11 @@ internal static partial class NN_Chat_cpp
             update_Own();
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
             if (message == WIN_CLICKED)
             {
-                if (arg1 == MsgArg.Of(acceptButton))
+                if (wParam == MsgArg.Of(acceptButton))
                 {
                     if (requestClient != CHATID_CONSOLE)
                     {
@@ -1861,7 +1820,7 @@ internal static partial class NN_Chat_cpp
                     }
                     return 0;
                 }
-                if (arg1 == MsgArg.Of(declineButton))
+                if (wParam == MsgArg.Of(declineButton))
                 {
                     if (requestClient != CHATID_CONSOLE)
                     {
@@ -1877,17 +1836,17 @@ internal static partial class NN_Chat_cpp
                         }
                     }
                 }
-                else if (arg1 == MsgArg.Of(leaveButton))
+                else if (wParam == MsgArg.Of(leaveButton))
                 {
                     Chat_SendGroupMessage(GROUP_LEAVE, new CHAT_ID(clientID));
                     return 0;
                 }
-                else if (arg1 == MsgArg.Of(closeButton))
+                else if (wParam == MsgArg.Of(closeButton))
                 {
                     NeuroNet_CloseWindow();
                 }
             }
-            return base.handle_message(message, arg1, arg2);
+            return base.handle_message(message, wParam, lParam);
         }
 
         public void show_first_request()
@@ -2654,7 +2613,6 @@ internal static partial class NN_Chat_cpp
             }
             offset = new Vector(0.0f, 0.056f, 0.0f);
             set_model("Interface\\NeuroNet\\Chat\\CHAT_background.cmp", null);
-            unknown2D2 = true;
             ReadText(broadcastTitleText, STYLE_WINDOW_TITLE, 0x6002C, "DEBUG - Broadcast Channels");
             ReadText(historyTitleText, STYLE_WINDOW_TITLE, 0x60032, "DEBUG - Chat History");
             ReadText(privateTitleText, STYLE_WINDOW_TITLE, 0x60033, "DEBUG - Private Channels");
@@ -2681,8 +2639,7 @@ internal static partial class NN_Chat_cpp
                 history.set_has_tip(true);
             }
             closeButton = create_button_control("BtnCCClose", "Interface\\NeuroNet\\Inventory\\X.3db", null,
-                "ui_select_item", null, new Vector(0.44f, 0.23f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false,
-                false, false, (int)IDS_CLOSE, 0, 0);
+                "ui_select_item", null, new Vector(0.44f, 0.23f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)IDS_CLOSE, 0, 0);
 
             UIFastTable.Create create = new();
             create.width = LIST_WIDTH;
@@ -2695,7 +2652,7 @@ internal static partial class NN_Chat_cpp
             {
                 broadcastList.set_position(new Vector(LIST_X, BROADCAST_Y, 0.0f));
                 broadcastList.set_line_color(colorLightBlueAlpha);
-                broadcastList.set_resizable(false, false);
+                broadcastList.set_resizable(false);
                 broadcastList.set_single_line(true);
                 broadcastList.set_border(false, false, false, true);
                 broadcastList.set_selection_bar(false);
@@ -2724,7 +2681,7 @@ internal static partial class NN_Chat_cpp
             {
                 privateList.set_position(new Vector(LIST_X, PRIVATE_Y, 0.0f));
                 privateList.set_line_color(colorLightBlueAlpha);
-                privateList.set_resizable(false, false);
+                privateList.set_resizable(false);
                 privateList.set_single_line(true);
                 privateList.set_column_lines(false);
                 privateList.set_border(false, false, false, true);
@@ -2778,10 +2735,10 @@ internal static partial class NN_Chat_cpp
             return true;
         }
 
-        public override bool handle_command(int command, MsgArg arg1, MsgArg arg2)
+        public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
         {
-            bool fromList = arg1 == MsgArg.Of(broadcastList) ||
-                arg1 == MsgArg.Of(privateList);
+            bool fromList = wParam == MsgArg.Of(broadcastList) ||
+                wParam == MsgArg.Of(privateList);
             switch (command)
             {
                 case WIN_COMMAND_SHOW:
@@ -2810,7 +2767,7 @@ internal static partial class NN_Chat_cpp
                 case TABLE_SELECTED:
                     if (fromList)
                     {
-                        select(arg1.AsObject<UIScrollTable>());
+                        select(wParam.AsObject<UIScrollTable>());
                         return true;
                     }
                     break;
@@ -2818,10 +2775,10 @@ internal static partial class NN_Chat_cpp
                 case TABLE_CLICKED:
                     if (fromList)
                     {
-                        if (arg1 == MsgArg.Of(privateList))
+                        if (wParam == MsgArg.Of(privateList))
                         {
-                            uint column = (uint)(arg2.Value & 0xFFFF);
-                            if ((arg2.Value & 0xFFFF0000) == 0 && column < (uint)COLUMN_COUNT)
+                            uint column = (uint)(lParam.Value & 0xFFFF);
+                            if ((lParam.Value & 0xFFFF0000) == 0 && column < (uint)COLUMN_COUNT)
                             {
                                 if (column == sortColumn)
                                 {
@@ -2845,17 +2802,17 @@ internal static partial class NN_Chat_cpp
                     }
                     break;
             }
-            return base.handle_command(command, arg1, arg2);
+            return base.handle_command(command, wParam, lParam);
         }
 
-        public override int handle_message(uint message, MsgArg arg1, MsgArg arg2)
+        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
         {
-            if (message == WIN_CLICKED && arg1 == MsgArg.Of(closeButton))
+            if (message == WIN_CLICKED && wParam == MsgArg.Of(closeButton))
             {
                 NeuroNet_CloseWindow();
                 return 1;
             }
-            return base.handle_message(message, arg1, arg2);
+            return base.handle_message(message, wParam, lParam);
         }
 
         public override void update()

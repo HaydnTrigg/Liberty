@@ -6,12 +6,9 @@ public partial class SystemPatrolPath
 {
     public SystemPatrolPath(StdVector<SystemPathLabel> labels, int first, int last, SystemInfo? system)
     {
-        this.system = system;
         loop = false;
 
-        path = labels[first].label;
         usage = labels[first].usage;
-        mission_eligible = labels[first].mission_eligible;
 
         int count = 0;
         for (int label = first; label != last; ++label)
@@ -111,9 +108,8 @@ public partial class SystemPatrolPath
         }
     }
 
-    public bool add_object(uint @object, in Vector position)
+    public void add_object(uint @object, in Vector position)
     {
-        bool added = false;
         for (int i = 0; i < points.size(); i++)
         {
             if ((points[i] - position).MagnitudeSquared() < PATH_OBJECT_RANGE_SQUARED)
@@ -129,10 +125,8 @@ public partial class SystemPatrolPath
                     entry.points.push_back(i);
                     objects.insert(entry);
                 }
-                added = true;
             }
         }
-        return added;
     }
 
     public void collect(VectorSet<PatrolPathObject> targets, int min, int max, uint type)
@@ -183,14 +177,14 @@ public partial class SystemPatrolPath
         }
     }
 
-    public bool get_zone_segments(uint zone, StdVector<StdPair<uint, uint>> segments)
+    public void get_zone_segments(uint zone, StdVector<StdPair<uint, uint>> segments)
     {
         segments.clear();
 
         StdMap<uint, StdVector<uint>>.Iterator it = zones.find(zone);
         if (it == zones.end())
         {
-            return false;
+            return;
         }
 
         segments.reserve(it.Value.second.size() * 2);
@@ -198,10 +192,9 @@ public partial class SystemPatrolPath
         {
             segments.push_back(new StdPair<uint, uint>(index, index + 1));
         }
-        return true;
     }
 
-    public int get_zones(StdVector<uint> zones)
+    public void get_zones(StdVector<uint> zones)
     {
         zones.clear();
         zones.reserve(this.zones.size());
@@ -209,7 +202,6 @@ public partial class SystemPatrolPath
         {
             zones.push_back(entry.first);
         }
-        return zones.size();
     }
 }
 

@@ -11,7 +11,7 @@ public sealed class PlanetWaterMaterial : StandardMaterial
 
     public override string TypeName => "PlanetWaterMaterial";
 
-    public override uint Flags => MaterialFlags.Unknown08;
+    public override uint Flags => MaterialFlags.OpacityPass;
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
