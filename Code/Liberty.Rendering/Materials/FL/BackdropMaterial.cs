@@ -1,0 +1,33 @@
+using Liberty.Graphics;
+
+namespace Liberty.Rendering.Materials.FL;
+
+public sealed class BackdropMaterial(bool backdrop) : MaterialBase
+{
+    public override string TypeName => backdrop ? "BackdropMaterial" : "StarsphereMaterial";
+
+    public override uint Flags => MaterialFlags.Unknown08;
+
+    public override bool Apply(MaterialContext? context)
+    {
+        if (context?.Material != null)
+        {
+            GroupMaterial.Apply(context);
+        }
+        return false;
+    }
+
+    public override bool Unapply(MaterialContext? context) => context?.Material != null && GroupMaterial.Unapply(context);
+
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    {
+        if (context.Material == null)
+        {
+            return false;
+        }
+        using ScopedRenderState zEnable = new(pipeline, RenderState.ZEnable, 0);
+        using ScopedRenderState zWriteEnable = new(pipeline, RenderState.ZWriteEnable, 0);
+        using ScopedRenderState zFunction = new(pipeline, RenderState.ZFunction, D3D8Values.CompareAlways);
+        return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+    }
+}

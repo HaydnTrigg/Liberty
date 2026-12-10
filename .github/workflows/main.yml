@@ -1,4 +1,4 @@
-name: VS2022 and ClangCL
+name: Build
 
 on:
   push:
@@ -6,55 +6,102 @@ on:
       - main
       - master
       - untested
+      - csharp
   pull_request:
     branches:
       - main
       - master
       - untested
+      - csharp
+
+permissions:
+  contents: read
 
 jobs:
-  debug-build:
-    name: Debug Build
-    runs-on: windows-2022
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-        with:
-          submodules: 'recursive'
-
-      - name: Configure CMake for Debug
-        run: cmake -S . -B Build -G "Visual Studio 17 2022" -T ClangCL -A Win32
-
-      - name: Build Debug
-        run: cmake --build Build --config Debug
-
-  release-build:
-    name: Release Build
-    runs-on: windows-2022
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-        with:
-          submodules: 'recursive'
-
-      - name: Configure CMake for Release
-        run: cmake -S . -B Build -G "Visual Studio 17 2022" -T ClangCL -A Win32
-
-      - name: Build Release
-        run: cmake --build Build --config Release
-
-      - name: Prepare Artifacts Directory on Windows
-        run: |
-          New-Item -ItemType Directory -Force -Path Artifacts
-          Copy-Item -Recurse Exe -Destination Artifacts\Exe
+  build:
+    name: ${{ matrix.arch }} ${{ matrix.config }}
+    # The .NET 10 SDK, and the Windows SDK, whose fxc compiles the shaders.
+    runs-on: windows-2025-vs2026
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64]
+        config: [Debug, Release]
+    env:
+      EXE: Exe-${{ matrix.arch }}-${{ matrix.config }}
+      OBJ: build/obj/${{ matrix.arch }}
+    defaults:
+      run:
         shell: pwsh
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # The image's newest SDK may be a later .NET than the one the build is made for.
+      - name: Use the .NET 10 SDK
+        run: |
+          Set-Content global.json '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }'
+
+      # A changed SDK or Windows SDK rebuilds everything, so it starts a new cache.
+      - name: Identify the toolchain
+        id: toolchain
+        run: |
+          $kits = (Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/10.*" -Directory | Sort-Object Name | Select-Object -Last 1).Name
+          "id=dotnet$(dotnet --version)-sdk$kits" >> $env:GITHUB_OUTPUT
+
+      # The intermediate files and the outputs from the last build with this toolchain, so that MSBuild
+      # compiles only what changed. A fresh checkout makes every source newer than the restored
+      # outputs, so the next step sets back to an old time the sources that are as they were in the
+      # cached build (the same blob in the list it saved). There is no NuGet cache: the build restores
+      # no packages (the SDK's packs serve it).
+      - name: Restore build cache
+        id: build-cache
+        uses: actions/cache/restore@v6
         with:
-          name: build-artifacts
-          path: Artifacts
+          path: |
+            ${{ env.OBJ }}
+            ${{ env.EXE }}
+          key: build-${{ matrix.arch }}-${{ matrix.config }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Liberty.slnx', 'Directory.Build.*', 'Code/**') }}
+          restore-keys: build-${{ matrix.arch }}-${{ matrix.config }}-${{ steps.toolchain.outputs.id }}-
+
+      - name: Date unchanged sources before the cached build
+        if: steps.build-cache.outputs.cache-matched-key != ''
+        run: |
+          $manifest = "$env:OBJ/sources-${{ matrix.config }}.txt"
+          if (-not (Test-Path $manifest)) { exit 0 }
+          $built = [Collections.Generic.HashSet[string]]::new([string[]](Get-Content $manifest))
+          $old = [DateTime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+          $count = 0
+          foreach ($entry in git -c core.quotepath=off ls-files -s) {
+            if ($built.Contains($entry)) {
+              (Get-Item -LiteralPath ($entry -split "`t", 2)[1]).LastWriteTimeUtc = $old
+              $count++
+            }
+          }
+          "$count unchanged sources"
+
+      - name: Build
+        run: dotnet build Liberty.slnx -c ${{ matrix.config }} -p:Platform=${{ matrix.arch }}
+
+      - name: Record the sources built
+        run: git -c core.quotepath=off ls-files -s | Set-Content "$env:OBJ/sources-${{ matrix.config }}.txt"
+
+      # Saved from pushes only: a pull request's cache could serve only that pull request.
+      - name: Save build cache
+        if: github.event_name == 'push' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.OBJ }}
+            ${{ env.EXE }}
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
+
+      - name: Upload build artifacts
+        if: matrix.config == 'Release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Liberty-${{ matrix.arch }}-Release
+          path: ${{ env.EXE }}
           retention-days: 30
           compression-level: 9

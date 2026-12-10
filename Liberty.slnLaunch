@@ -1,0 +1,21 @@
+[
+  {
+    "Name": "Lancer",
+    "Projects": [
+      { "Path": "Code\Lancer.Host\Lancer.Host.csproj", "Action": "Start" }
+    ]
+  },
+  {
+    "Name": "LibertyServer",
+    "Projects": [
+      { "Path": "Code\LibertyServer.Host\LibertyServer.Host.csproj", "Action": "Start" }
+    ]
+  },
+  {
+    "Name": "Lancer + LibertyServer",
+    "Projects": [
+      { "Path": "Code\Lancer.Host\Lancer.Host.csproj", "Action": "Start" },
+      { "Path": "Code\LibertyServer.Host\LibertyServer.Host.csproj", "Action": "Start" }
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>annotations</Nullable>
+    <LangVersion>14</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Liberty.Game\Liberty.Game.csproj" />
+    <ProjectReference Include="..\Liberty.Network\Liberty.Network.csproj" />
+    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
+    <ProjectReference Include="..\Liberty.Files\Liberty.Files.csproj" />
+  </ItemGroup>
+</Project>

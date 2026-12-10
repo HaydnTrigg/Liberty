@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS0169;CS0414</NoWarn>
+    <Nullable>annotations</Nullable>
+    <LangVersion>14</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+    <LibertyStaticsNamespace>Liberty.Game.Runtime</LibertyStaticsNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <LibertyModuleStatics Include="Server=Server;Content=Content;Network=Network" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
+    <ProjectReference Include="..\Liberty.Files\Liberty.Files.csproj" />
+    <ProjectReference Include="..\Liberty.Engine\Liberty.Engine.csproj" />
+    <ProjectReference Include="..\Liberty.Physics\Liberty.Physics.csproj" />
+    <ProjectReference Include="..\Liberty.Network\Liberty.Network.csproj" />
+  </ItemGroup>
+</Project>

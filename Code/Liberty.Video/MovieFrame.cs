@@ -1,0 +1,23 @@
+using System;
+
+namespace Liberty.Video;
+
+public sealed class MovieFrame
+{
+    internal MovieFrame(int width, int height)
+    {
+        Width = width;
+        Height = height;
+        Pixels = GC.AllocateArray<byte>(Stride * height, pinned: true);
+    }
+
+    public byte[] Pixels { get; }
+
+    public int Width { get; }
+
+    public int Height { get; }
+
+    public int Stride => Width * 4;
+
+    public double Time { get; internal set; }
+}

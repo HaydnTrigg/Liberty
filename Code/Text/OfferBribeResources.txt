@@ -1,0 +1,1270 @@
+# OfferBribeResources: the text of OfferBribeResources.dll. S <id> <text>: a string table entry; H <id> <text>: an infocard
+# (its byte order mark not written). Escapes: \\ \n \r \t \0 \uXXXX.
+S 0 Random Mission Resources
+S 1 %!0%!1%!2%!3%!4%!5%!6%!7%!8%!9%!10%!11%!12%!13%!14%!15%!16%!17%!18%!19%!20%!21%!22%!23
+S 2 Difficulty : %d0\nReward : %d1\n
+S 50 You have severely disappointed %F0v1.
+S 51 You have made %F0v1 very pleased.
+S 54 Destroy %F0v1 installation at the mission waypoint.
+S 55 Find your target, %s0 %s1, by the mission waypoint.
+S 56 Find your target, %s0 %s1, by the mission waypoint.
+S 57 Hunt down your target, %s0 %s2, at the mission waypoint.
+S 58 Hunt down your target, %s0 %s2, at the mission waypoint.
+S 59 Kill all %F0v2 ships near the mission waypoint.
+S 60 Don't let %s0 %s1 get away! Follow him to the new waypoint.
+S 61 Look for %s0 %s1 at the new waypoint.
+S 62 There are more %F0v2 ships by the waypoint. Go get 'em!
+S 63 Destroy %I0v2.
+S 64 Destroy %I0v2.
+S 65 Kill all %F0v2 ships!
+S 66 Hold off %s0 %s1's cronies until he's located.
+S 67 Kill %s0 %s1.
+S 68 Don't worry about the %F0v2 ships.
+S 69 Kill all %F0v2 ships!
+S 70 Hold off %s0 %s1's cronies until he arrives.
+S 71 Kill %s0 %s1.
+S 72 Don't worry about the %F0v2 ships.
+S 73 You have %d seconds to return to battle!
+S 74 Destroy %L0v3!
+S 75 Tractor in %L0v3!
+S 76 Return %L0v3 to %B.
+S 77 RM bad_strid!
+S 101 We've been keeping a close watch on %F0v1 recently. 
+S 102 We've been keeping a close watch on %F0v1 recently. 
+S 103 Our most recent scans of %Z0v1 uncovered something very interesting. 
+S 104 We found %I0v1 and %I1v1 in an area that was previously empty. Your mission is to mount a quick surgical strike to remove this new threat. 
+S 105 Surveillance indicates that %F0v1 is up to something. 
+S 106 Surveillance indicates that %F0v1 are up to something. 
+S 107 Our analysts have scanned %Z0v1 and have found something suspicious. 
+S 108 We believe they are building what appears to be %I0v1 there. We can't allow that to continue. Your mission is to fly there and put a stop to their operation. 
+S 109 Our scouts have informed us that more territory has fallen under the influence of %F0v1. 
+S 110 Our scouts have informed us that more territory has fallen under the influence of %F0v1. 
+S 111 A new base of theirs has recently been spotted in %Z0v1. We want it removed. 
+S 112 Your mission is to make your way to that area and eliminate %I0v2 you will find there. Understand, your primary objective is their installation, not %I1v2. 
+S 113 Recon has discovered a small installation run by %F0v1. 
+S 114 Recon has discovered a small installation run by %F0v1. 
+S 115 Currently it consists of %I0v1. 
+S 116 Despite its significance, this is far too minor a target for us to trifle with. However, we are looking for a third party willing to travel to %Z0v1 to deal with this problem for us. 
+S 117 Upon successful destruction of all targets, we will compensate this third party with %d0 credits. 
+S 118 One more thing, we also want you to eliminate all %F0v2 ships you encounter on your mission. 
+S 119 It is entirely your option to eliminate whatever hostile contacts you may encounter. Even if you do not, your compensation is assured with the completion of your main objective. 
+S 120 A more detailed scan hasn't revealed any %F0v2 ships near their installation, so this may be a clean go. 
+S 121 We have already dispatched a wing of ships to %Z0v1. Meet up with them and they will assist you. 
+S 122 Once you've engaged %F0v1, we will send in other units for support. 
+S 123 Be advised that we can't spare any other pilots to help you, so this will be a solo mission. 
+S 124 We have tracked down the wanted criminal, %s0 %s1. 
+S 125 This menace's last known location was in %Z0v1. 
+S 126 Find him, destroy his ship, and tractor in his %L0v1. 
+S 127 Once it's secured in your cargo hold, bring it back to %B so we can deal with him appropriately. 
+S 128 It appears there's been a lot of activity from %F0v1 lately. 
+S 129 It appears there's been a lot of activity from %F0v1 lately. 
+S 130 We've singled out one of their operatives, %s0 %s1. 
+S 131 It appears he is transporting %L0v2 in his ship. We are willing to pay to have him intercepted. 
+S 132 You are directed to destroy his ship and tractor in %L0v3. 
+S 133 We have reports that our old friend %s0 %s1 is up to some new tricks. 
+S 134 His ties to %F0v1 are apparently as strong as ever. 
+S 135 His ties to %F0v1 are apparently as strong as ever. 
+S 136 He recently acquired %L0v2 from an unnamed source. This is unacceptable to us. 
+S 137 Your mission is to find him and destroy %L0v3 at all costs. 
+S 138 We have tolerated %F0v1 long enough. 
+S 139 We have tolerated %F0v1 long enough. 
+S 140 One of their more active leaders, %s0 %s1, has been spotted. 
+S 141 He was last seen in %Z0v1 and we have reason to believe he's still there. 
+S 142 You are hereby authorized to track him down and assassinate him. With his termination, perhaps they will learn some respect for %F0v1. 
+S 143 You are hereby authorized to track him down and assassinate him. With his termination, perhaps they will learn some respect for %F0v1. 
+S 144 Move cautiously however, we believe that %I0v1 may be operating in the area. 
+S 145 A group of %F0v2 ships have been spotted. 
+S 146 A group of %F0v2 ships have been spotted. 
+S 147 We think they're still in %Z0v1 where they were last seen. This is a simple housecleaning mission; get out there and make the area safe again. 
+S 148 We also understand that in addition to these ships there may be %I0v1 operating nearby. 
+S 149 In advance of your accepting this mission, we took the liberty of sending out some people to get the ball rolling. 
+S 150 In any case, once you've made it out there you will be joined by some of our ships who will then act as your support. 
+S 151 We will dispatch a wing of our ships to %Z0v1 to assist you as soon as we can. Until then you will be solo on this one. 
+S 152 We're being pressured by attacks from %F0v1. 
+S 153 We're being pressured by attacks from %F0v1. 
+S 154 Our own sources have found they are attacking from %I0v1 and %I1v1. 
+S 155 Your job is to fly out to %Z0v1 and take them out - completely. 
+S 156 It appears %F0v1 has been very busy lately. 
+S 157 It appears %F0v1 have been very busy lately. 
+S 158 We've discovered that they're building %I0v1. 
+S 159 We cannot afford for this to reach completion. Please fly to %Z0v1 and take care of this matter discreetly. 
+S 160 We've been informed that %F0v1 has just built a new installation. 
+S 161 We've been informed that the %F0v1 have just built a new installation. 
+S 162 This move in %Z0v1 now threatens our interests. 
+S 163 We want you to fly out there and destroy %I0v2. However do not concern yourself with %I1v2, that is merely an obstacle. Your main goal is their base. 
+S 164 We have discovered a new %F0v2 presence. 
+S 165 We have discovered a new %F0v2 presence. 
+S 166 They have set up a new base in %Z0v1. 
+S 167 This is of some concern, but rather than undertake an expensive operation just to remove %I0v1, we are looking for a third party to help our cause. 
+S 168 We are offering %d0 credits for its removal. 
+S 169 Needless to say, we would also want you to terminate any and all %F0v2 ships you may come in contact with. 
+S 170 Naturally you may eliminate any hostiles you may encounter in the service of your mission. However, don't be concerned if you stay expressly to task since you'll be paid just the same. 
+S 171 Scans reveal an astonishing absence of %F0v2 ships near their base. This is odd, so proceed with caution. However, you may also be catching them at a weak moment. 
+S 172 A group of our ships is already on the way to %Z0v1 to help out. Link up with them and they'll be your backup. 
+S 173 Once you have engaged %F0v1, we'll send in some ships to act as backup. 
+S 174 Understand that we do not have the resources to call in anyone else to help you out, so you'll be working alone. 
+S 175 %s0 %s1 of %F0v1 is a renegade and must be stopped. 
+S 176 %s0 %s1 of %F0v1 is a renegade and must be stopped. 
+S 177 He has been spotted in %Z0v1. 
+S 178 You are to track him down, destroy his ship, and tractor in his %L0v1. 
+S 179 Then, deliver it back to %B so we may give him what's coming to him. 
+S 180 We've just received an update regarding %s0 %s1. 
+S 181 He's just gotten into a ship carrying %L0v2. 
+S 182 We see this as a golden opportunity to get back at %F0v1. 
+S 183 We see this as a golden opportunity to get back at %F0v1. 
+S 184 We would like you to track him down, eliminate him and pick up %L0v3. 
+S 185 We understand that %F0v1 has hired a new operative to do some of their dirty work. 
+S 186 We understand that %F0v1 have hired an operative to do some of their dirty work. 
+S 187 %s0 %s1 is his name, and he's good. 
+S 188 He was sent to acquire %L0v2, which he has done. Now the goods are on him, and he's on his way to the drop. It's the perfect time to strike. 
+S 189 You are to track him down and eliminate all evidence of %L0v3. 
+S 190 %s0 %s1, one of our more troublesome enemies, has just been spotted. 
+S 191 At the time of this sighting, he was just entering %Z0v1. We would like you to follow him and assassinate him quickly and quietly. 
+S 192 We want his death to linger in the minds of %F0v1. 
+S 193 We want his death to linger in the minds of %F0v1. 
+S 194 Be aware though, we think that %I0v1 may also be in the area where he was last seen. 
+S 195 We understand some %F0v2 ships have been causing a lot of trouble. We can't allow that to continue. 
+S 196 We understand some %F0v2 ships have been causing a lot of trouble. We can't allow that to continue. 
+S 197 Please fly out to %Z0v1 and rid us of those pests. 
+S 198 We aren't sure but there may also be %I0v1 out there as well, so be prepared. 
+S 199 In order to make your job easier, we sent out a few of our own people to prepare for your arrival. 
+S 200 We thought you could use some help so once you get out there, a group of %F0v2 ships will be dispatched to hook up with you. 
+S 201 Our ships will join you in %Z0v1 to act as backup. However until they arrive you are on your own. 
+S 202 It's clear %F0v1 has gone too far this time. 
+S 203 It's clear %F0v1 have gone too far this time. 
+S 204 We've just identified %I0v1 and %I1v1 of theirs dangerously close to our own interests. 
+S 205 Your job is to go to %Z0v1 and to terminate that base at once. 
+S 206 Underground sources say that %F0v1 is finishing construction on a new base. 
+S 207 Underground sources say that %F0v1 are finishing construction on a new base. 
+S 208 We think they're working on %I0v1. 
+S 209 We would like you to travel to %Z0v1 and prevent this from succeeding. Do whatever you have to. 
+S 210 We have noticed that %F0v1 is trying to increase their territory. It's a feeble attempt. 
+S 211 We have noticed that %F0v1 are trying to increase their territory. It's a feeble attempt. 
+S 212 Regardless, you are to fly to %Z0v1 and destroy their base. 
+S 213 Be sure to take out %I0v2. However, leave %I1v2 intact to serve as a painful reminder. 
+S 214 Between us, a new base belonging to %F0v1 has been sighted. 
+S 215 Between us, a new base belonging to %F0v1 has been sighted. 
+S 216 They only have %I0v1, but still it can't be tolerated. 
+S 217 The deal is: We are willing to shell out %d0 credits for its removal by a third party. 
+S 218 We suggest you take it. Fly out to %Z0v1 and get to work. 
+S 219 We do, of course, want you to kill all %F0v2 ships in that area, just to be sure. 
+S 220 Of course we wouldn't deprive you of additional kills. However, if you're clever you'll realize that you're just being paid for this one sanction, not the collateral damage. Why waste your talents? 
+S 221 A scan of the area reveals a noticeable absence of %F0v2 ships around your target. Fools. They'll never know what hit 'em. 
+S 222 We have already sent a few of our ships to %Z0v1. Rendezvous with them and they will help you accomplish your task. 
+S 223 Once you have engaged %F0v1, we will send in other ships to cover you. 
+S 224 Bear in mind that we will not be sending anyone else in to assist you. You will be operating on your own, so don't do anything stupid. 
+S 225 %s0 %s1 of %F0v1 is a wanted man and has just been ratted out. 
+S 226 %s0 %s1 of %F0v1 is a wanted man and has just been ratted out. 
+S 227 One of his associates has informed us that he's in %Z0v1. 
+S 228 We want you to track him down and smash his ship but salvage his %L0v1. 
+S 229 That way when you bring him back to %B, we will have something alive to start with when we exact retribution. 
+S 230 I am pleased to report that %F0v1 has finally made a critical mistake. 
+S 231 I am pleased to report that %F0v1 have finally made a critical mistake. 
+S 232 It appears that one of their number, %s0 %s1, has just been seen boarding a ship in an effort to move %L0v2. 
+S 233 At its last sighting, this ship was headed to %Z0v1. 
+S 234 We want you to find him, kill him, and pick up %L0v3 while you're at it. 
+S 235 It seems %F0v1 has recently acquired something it shouldn't have. 
+S 236 It seems %F0v1 have recently acquired something they shouldn't have. 
+S 237 Apparently, %L0v2 fell into their hands. 
+S 238 More specifically, into %s0 %s1's hands. 
+S 239 Too bad for him. We want you to find him, follow him, and then kill him. Destroy %L0v3 right then and there. We can't afford to let that kind of cargo fall into enemy hands. 
+S 240 %F0v3 has been a thorn in our side for far too long. 
+S 241 %F0v3 have been a thorn in our side for far too long. 
+S 242 We've decided to make an example of one of their leaders, and we've chosen %s0 %s1. 
+S 243 He's been tracked down to %Z0v1. 
+S 244 Fly out there and show him, and everyone else, what happens to people who cross %F0v1. 
+S 245 Fly out there and show him, and everyone else, what happens to people who cross %F0v1. 
+S 246 One final note, there is the possibility that your target has %I0v1 in the area. Move carefully. 
+S 247 Word from %Z0v1 is that there is a new infestation of scum out there. 
+S 248 This time it's %F0v1. Time to call the exterminator, and that's you. 
+S 249 This time it's %F0v1. Time to call the exterminator, and that's you. 
+S 250 Watch yourself though, there may also be %I0v1 operating out there as well. 
+S 251 In any case, we've already sent out some of our agents to act as your support on this mission. 
+S 252 So once you're out there, a group of our ships will meet up with you and act as your cover. 
+S 253 We realize you may need some backup. However, until we can send a group of our ships to run interference for you in %Z0v1, you'll be on your own out there. 
+S 254 Based on intelligence reports, we've been monitoring %F0v1 very closely lately. 
+S 255 Based on intelligence reports, we've been monitoring %F0v1 very closely lately. 
+S 256 Thanks to these efforts, we've noticed a lot of recent activity in %Z0v1. 
+S 257 Recon has identified %I0v1 and %I1v1 in this area. We cannot afford to let this group continue to expand their influence there. We want you to cut them down to size. 
+S 258 It's no surprise that we've been having trouble with %F0v1, now more than ever. 
+S 259 It's no surprise that we've been having trouble with %F0v1, now more than ever. 
+S 260 It seems every time we relax our grasp it's perceived as a weakness, and others try to take advantage of it. Now there's a new situation in %Z0v1. 
+S 261 We've just discovered that this group has completed the construction of %I0v1 there. Our position is simple: Now that we've found it, we need to take it down. Your mission is to strike this target and destroy it completely. 
+S 262 We need to strike a blow to the continued expansion of %F0v1. Hit them where it hurts. 
+S 263 We need to strike a blow to the continued expansion of %F0v1. Hit them where it hurts. 
+S 264 Intelligence reports that they have a new base in %Z0v1. This seems like the perfect target of opportunity for us. 
+S 265 Your mission objective is to fly there and destroy their installation. Repeat: Only destroy %I0v2. You will leave %I1v2 untouched for now. 
+S 266 We've just discovered that %F0v1 has a new presence. 
+S 267 We've just discovered that %F0v1 have a new presence. 
+S 268 It's a minor presence, I'll grant you - just %I0v1. 
+S 269 However, we do still need it dealt with - and fairly soon. We are willing to pay you to fly to %Z0v1 and take care of this matter for us personally. 
+S 270 Once you are successful, you will receive %d0 credits and will have done us a great service. 
+S 271 As a side note, you are to engage all %F0v2 ships that you may encounter along the way. 
+S 272 You are also hereby authorized to destroy any other %F0v2 ships in the course of your mission. However, this is your option - you will be paid regardless. 
+S 273 In addition, Intelligence says that there doesn't appear to be any additional %F0v2 ships in the area, so you may be in luck. 
+S 274 Our ships will rendezvous with you on the way to %Z0v1. They will act as your support to help you complete your mission. 
+S 275 Once you engage %F0v1, we will dispatch a backup contingent of ships to act as your support should you need them. 
+S 276 You will be acting alone on this mission. Unfortunately, we can't spare any other pilots to back you up, so be careful. 
+S 277 One of our informants has identified the whereabouts of %s0 %s1, one of our most-wanted. 
+S 278 Our confidence is high that he is in %Z0v1. 
+S 279 We want you to track him down there, destroy his ship, and retrieve his %L0v1. 
+S 280 Once he is in your custody, head to %B. We will take it from there. 
+S 281 Intelligence has just published its new findings on %F0v1. 
+S 282 Intelligence has just published its new findings on %F0v1. 
+S 283 Based on our analysis of this data, we have identified one of their operatives, %s0 %s1, as a valuable target. 
+S 284 He is currently between destinations -- exposed -- moving %L0v2. We want him intercepted. 
+S 285 You are authorized to track him down, destroy his ship and tractor in %L0v3. 
+S 286 It appears that our old friend %s0 %s1 hasn't learned his lesson. 
+S 287 His activities with %F0v1 have now become a larger problem for us. 
+S 288 His activities with %F0v1 have now become a problem for us. 
+S 289 It appears that he has somehow acquired %L0v2. The time has come for us to act. 
+S 290 You are directed to locate him and eliminate %L0v3 once and for all. 
+S 291 Our patience with %F0v1 has grown thin. We can't tolerate their actions any longer. 
+S 292 Our patience with %F0v1 has grown thin. We can't tolerate their actions any longer. 
+S 293 Our profilers have identified one of their operatives, %s0 %s1, as a viable target. 
+S 294 We believe him to be vulnerable, in %Z0v1, right now. 
+S 295 You have orders to terminate him with extreme prejudice. His execution will send a clear message from %F0v1. 
+S 296 You have orders to terminate him with extreme prejudice. His execution will send a clear message from %F0v1. 
+S 297 Use caution, though. We believe that %I0v1 may be in the same area as your target and could be a danger. 
+S 298 We have word that a number of %F0v2 ships have just been identified. 
+S 299 We have word that a number of %F0v2 ships have just been identified. 
+S 300 You are to fly to %Z0v1 and engage them at once. Eliminate all hostile ships. 
+S 301 As a side note, it is possible that %I0v1 may be operating nearby, so approach with caution. 
+S 302 Meanwhile, we already have advance ships in the area. Hook up with them once you are out there. 
+S 303 Meanwhile, once you've made it to your destination, you will be joined by our support units. They will help you complete your mission. 
+S 304 Meanwhile, given our situation in %Z0v1, there is every likelihood that you will be acting alone. Stay frosty out there. 
+S 305 We're starting to feel the pressure from %F0v1. 
+S 306 We're starting to feel the pressure from %F0v1. 
+S 307 We've only now just discovered the source of our trouble to be %I0v1 and %I1v1, from which they are staging their attacks. 
+S 308 We want you to make your way to %Z0v1 and bring this incident to a close. Take them down. 
+S 309 We understand %F0v1 has embarked on a new plan. 
+S 310 We understand %F0v1 have embarked on a new plan. 
+S 311 They intend to construct %I0v1 from which they hope to sustain more effective assaults on our interests. 
+S 312 We can't allow this to happen. The time to act is now. Your mission is to head to %Z0v1 and take down their installation. 
+S 313 We understand that %F0v1 has just installed a new base of operations. 
+S 314 We understand that the %F0v1 have just installed a new base of operations. 
+S 315 Now our own interests in and around %Z0v1 appear to be at risk. 
+S 316 Please go there and close down their operation. We think you can ignore %I1v2. Concentrate your fire on %I0v2, which is our main concern. 
+S 317 A new %F0v2 presence has just recently been discovered. 
+S 318 A new %F0v2 presence has just recently been discovered. 
+S 319 Apparently, they've set up a new base of operations in %Z0v1. 
+S 320 This may not seem like a problem for us now -- it's just %I0v1 after all -- but it might be in the near future. So rather than undertake the unnecessary risk of removal ourselves, we'd rather pay you to do it for us. 
+S 321 For this favor, we are offering you %d0 credits. 
+S 322 Of course, we would also want you to destroy any %F0v2 ships you encounter along the way. It's neater that way. 
+S 323 Of course, you may also engage and destroy any hostiles you encounter along the way. Either way, it won't impact our deal. 
+S 324 We have it on good authority that there are no %F0v2 ships near this installation right now . Excellent. This may be the right time to strike. 
+S 325 You'll find that a group of our ships have already been sent to %Z0v1 to back you up. That should give you an edge. 
+S 326 You will engage %F0v1 first, then expect a group of our ships to act as backup -- purely a precaution. 
+S 327 You understand of course that you'll be working completely alone on this. There'll be no one to call for backup. 
+S 328 %s0 %s1 of %F0v1 has caused us trouble for the last time. 
+S 329 %s0 %s1 of %F0v1 has caused us trouble for the last time. 
+S 330 He has just been seen in %Z0v1. We want him badly. 
+S 331 Please go after him and destroy his ship. Once you have done this, tractor in his %L0v1. 
+S 332 Then return to %B... He will pay for his transgressions. 
+S 333 We have just received information on the whereabouts of %s0 %s1. 
+S 334 Apparently, he's currently in a ship carrying %L0v2. Now he's vulnerable. 
+S 335 This is the best time to strike a blow against %F0v1. 
+S 336 This is the best time to strike a blow against %F0v1. 
+S 337 We want you to hunt him down, eliminate him, and tractor in %L0v3. 
+S 338 We understand that %F0v1 has someone new working for them. 
+S 339 We understand that %F0v1 have someone new working for them. 
+S 340 %s0 %s1 has been identified as a major player in a series of crimes. 
+S 341 He has now stolen %L0v2 and is looking to offload them quickly to his handlers. 
+S 342 We want you to act as a cleaner, eliminating him and all traces of %L0v3. 
+S 343 %s0 %s1, one of the most dangerous operatives we know, has just been betrayed by a turncoat. 
+S 344 We are told that he is in %Z0v1. Your job is to make sure that he doesn't see another day. Eliminate him. 
+S 345 Under a new initiative, this will be the first of many such moves against %F0v1. 
+S 346 Under a new initiative, this will be the first of many such moves against %F0v1. 
+S 347 Be advised, there may be %I0v1 at work in the area as well, so keep your eyes open. 
+S 348 We've been enduring one attack after the another from %F0v1. Now we have had enough. 
+S 349 We've been enduring one attack after another from %F0v1. Now we have had enough. 
+S 350 Make your way to %Z0v1 and kill them. Kill them all. 
+S 351 Be advised that %I0v1 may be operating out there as well, so be cautious. 
+S 352 To help you accomplish your task, we have already dispatched some ships to assist you. 
+S 353 To help you accomplish your task, a group of %F0v2 ships will be dispatched once you reach your destination. 
+S 354 Our ships will rendezvous with you in %Z0v1 to be your support, but until they get there, you will be solo. 
+S 355 The actions of %F0v1 can no longer be tolerated. 
+S 356 The actions of %F0v1 can no longer be tolerated. 
+S 357 Now we've discovered %I0v1 and %I1v1 of theirs, in a very sensitive area. 
+S 358 We want you to go to %Z0v1 and destroy this operation once and for all. 
+S 359 Our informants say that %F0v1 is about to activate a new installation of some sort. 
+S 360 Our informants say that %F0v1 are about to activate a new installation of some sort. 
+S 361 We believe that this installation is %I0v1. This could spell trouble for us. 
+S 362 We want you to go to %Z0v1 and prevent this from happening. Destroy everything. 
+S 363 We've noticed that %F0v1 is sadly trying to increase their influence. 
+S 364 We've noticed that %F0v1 are sadly trying to increase their influence. 
+S 365 Your mission it to fly to %Z0v1 and destroy this attempt. 
+S 366 We want you to eliminate %I0v2. However leave %I1v2 to remind them of their mistake. 
+S 367 Our sources have identified a new base belonging to %F0v1. 
+S 368 Our sources have identified a new base belonging to %F0v1. 
+S 369 There's not much to it. They only have %I0v1. Still, we cannot afford to be lenient. 
+S 370 We think we can pay you %d0 credits for the removal of this irritation. 
+S 371 It's a generous rate, so you should accept the work. Once you do, get right on it and head for %Z0v1. Don't fail us. 
+S 372 Naturally, we want you to kill all %F0v2 ships in the area, just to be thorough. 
+S 373 You can kill what you like out there, but we're only paying you for your actual work. 
+S 374 To our knowledge there are no %F0v2 ships around your target. Great. Now's your chance. 
+S 375 Rendezvous with our ships in %Z0v1. They will help you accomplish your mission. 
+S 376 Once you've drawn first blood from %F0v1, we'll send in additional ships to cover you. 
+S 377 You should realize that it's just you out there: there's no one else coming. If you die or fail, that's it. 
+S 378 %s0 %s1 of %F0v1 is owed some payback. 
+S 379 %s0 %s1 of %F0v1 is owed some payback. 
+S 380 One of his men has told us that he is in %Z0v1 now. 
+S 381 We want you to get on his trail and take him out, but then scoop up his %L0v1. 
+S 382 Then we want you to make your way back to %B, so vengeance can be properly satisfied. 
+S 383 It seems %F0v1 has finally blundered. 
+S 384 It seems %F0v1 have finally blundered. 
+S 385 One of their men, %s0 %s1, has just boarded a ship to shift %L0v2. 
+S 386 Now's our chance. The ship is heading into %Z0v1 -- and our trap. 
+S 387 We want you to find him, kill him, and snag %L0v3 to boot. 
+S 388 So, %F0v1 has now done something new. 
+S 389 So, %F0v1 have now done something new. 
+S 390 Apparently, they've managed to snag %L0v2. 
+S 391 It's clear however, that %s0 %s1's the mastermind behind this affront. 
+S 392 That makes him a very popular corpse in our book. Your mission is to acquire and then terminate him. Meanwhile, destroy %L0v3 while you're at it, just to be on the safe side. 
+S 393 %F0v3 has been on our death list for a long time. 
+S 394 %F0v3 have been on our death list for a long time. 
+S 395 We've finally decided to assassinate one of their more visible leaders, %s0 %s1. 
+S 396 Fortunately, we've managed to locate him in %Z0v1. 
+S 397 We want you to go out there and give him a love letter from %F0v1 -- one he won't ever recover from. 
+S 398 We want you to go out there and give him a love letter from %F0v1 -- one he won't ever recover from. 
+S 399 One small detail: There is the chance that your target might be near %I0v1 in the area. Keep an eye out. 
+S 400 We've heard recently from %Z0v1, and there appears to be a problem out there. 
+S 401 It seems %F0v1 has overstepped its bounds. Time to teach them a lesson they won't forget. 
+S 402 It seems %F0v1 have overstepped their bounds. Time to teach them a lesson they won't forget. 
+S 403 However, be careful. There may also be %I0v1 operating out there as well. 
+S 404 In any case, we've already sent out some of our agents to serve as your backup. Hook up with them along the way. 
+S 405 In any case, a group of our ships will meet up with you once you arrive. They will act as your cover in this operation. 
+S 406 Unfortunately, we can only do so much right now. If you get into trouble in %Z0v1, you're on your own out there. 
+S 407 Military Intelligence has had the movements of %F0v1 under close surveillance recently. 
+S 408 Military Intelligence has had the movements of %F0v1 under close surveillance recently. 
+S 409 We noticed increased comm. traffic and a jump in activity in %Z0v1, so we sent a recon team in to investigate. 
+S 410 They have reported that %I0v1 and %I1v1 have just come online in that area. Now we need you to go there and take down the installation. 
+S 411 Things have gone from bad to worse with %F0v1. 
+S 412 Things have gone from bad to worse with %F0v1. 
+S 413 Despite our best efforts, they have violated what little trust we had by building a new installation in %Z0v1. 
+S 414 The presence of %I0v1 out there changes everything. We can't allow this kind of escalation. Therefore, your mission is to eliminate this problem for us. 
+S 415 We need to do something that will stop %F0v1 in its tracks. 
+S 416 We need to do something that will stop %F0v1 in their tracks. 
+S 417 We have identified one of their installations in %Z0v1 that should make a good target. 
+S 418 We want you to go there and take out that base. However, be sure to eliminate only %I0v2. We want you to leave %I1v2 alone to serve as a reminder to them. 
+S 419 Foolishly, %F0v1 has been making some minor attempts to move again. 
+S 420 Foolishly, %F0v1 have been making some minor attempts to move again. 
+S 421 We have just identified %I0v1 of theirs in a brand new area. 
+S 422 This is a minor annoyance for us. However, we still can't allow them to get a better foothold in that region. We are therefore willing to hire you to head to %Z0v1 and eliminate this nuisance for us. 
+S 423 Once you have completed this task, you will receive %d0 credits and our gratitude. Both are worth having, I assure you. 
+S 424 Naturally, we will also require you to destroy any %F0v2 ships that you may encounter along the way. 
+S 425 Naturally, feel free to destroy any other %F0v2 ships that you may encounter along the way. However, this is entirely up to you. 
+S 426 The area appears to be clear of any additional %F0v2 ships, so this may be a clean mission. Take advantage of it. 
+S 427 You will rendezvous with a support group of ships as you head to %Z0v1. Rely on them to help you complete your mission. 
+S 428 As you engage %F0v1, we will direct a support group of ships to meet you. Rely on them to help you complete your mission. 
+S 429 You will also be flying solo on this one, so don't take any unnecessary risks. 
+S 430 After days of interrogation, one of our sources has finally told us where %s0 %s1 is. We've been after him for a long time... 
+S 431 We are now fairly certain that he has been hiding out in %Z0v1. 
+S 432 Your mission is to track him down out there, destroy his ship, and recover his %L0v1. 
+S 433 Once you have custody, set your course for %B. We will take delivery there. 
+S 434 We've had our eye on %F0v1 for sometime now. 
+S 435 We've had our eye on %F0v1 for sometime now. 
+S 436 We think the time is right to take out one of their more senior operatives, %s0 %s1. 
+S 437 We understand that he is in transit right now, carrying %L0v2. We don't want him to reach his destination. 
+S 438 You are to find and eliminate this target, then tractor in %L0v3. Be discreet and be accurate. We can't afford to blow this. 
+S 439 We have a problem that requires some immediate attention, and its name is %s0 %s1. 
+S 440 He has been very busy lately with %F0v1. 
+S 441 He has been very busy lately with %F0v1. 
+S 442 Now that he's acquired %L0v2, he's become more trouble than he is worth. 
+S 443 Your mission is to locate this irritant and eliminate %L0v3 once and for all. 
+S 444 The time has come to move against %F0v1. 
+S 445 The time has come to move against %F0v1. 
+S 446 Intelligence has identified the whereabouts of one of their more high-profile members, %s0 %s1. 
+S 447 As near as we can tell, he is going to be in %Z0v1 shortly. This will provide the perfect opportunity for us to act. 
+S 448 Your mission is to hunt him down and execute him on the spot. They will learn to respect %F0v1. 
+S 449 Your mission is to hunt him down and execute him on the spot. They will learn to respect %F0v1. 
+S 450 However, we also understand that there may be %I0v1 operating in the area, so use caution. 
+S 451 A reconnaissance unit has reported that a number of %F0v2 ships have just been spotted. 
+S 452 A reconnaissance unit has reported that a number of %F0v2 ships have just been spotted. 
+S 453 We need you to fly to %Z0v1 and eliminate them all. 
+S 454 Be advised, there may also be %I0v1 operating in the area. 
+S 455 Meanwhile, some advance ships have already been dispatched. They will be expecting you. 
+S 456 Meanwhile, support units will rendezvous with you once you've made it to your destination. Count on them to help you complete your mission. 
+S 457 Meanwhile, you will be operating completely alone out in %Z0v1. Do not fail us. 
+S 458 We're getting a lot of heat from %F0v1 now. 
+S 459 We're getting a lot of heat from %F0v1 now. 
+S 460 We just got word that they've been staging their assaults from %I0v1 and %I1v1. It's time to take them out. 
+S 461 Go to %Z0v1 at once and clean house. Leave no trace. 
+S 462 We've just received some worrying news about %F0v1. 
+S 463 We've just received some worrying news about %F0v1. 
+S 464 We understand that they're in the process of constructing %I0v1. 
+S 465 Naturally, we cannot allow this shift in the balance of power. We want you to fly to %Z0v1 and eliminate this problem before it gets out of control. 
+S 466 We now know that %F0v1 has just established a new base of operations. 
+S 467 We now know that %F0v1 have just established a new base of operations. 
+S 468 This raises grave concerns for us in %Z0v1. 
+S 469 We want you to fly out there and eliminate %I0v2. Don't bother with %I1v2, focus only on your main objective. 
+S 470 We've just been informed of a new %F0v2 situation. 
+S 471 We've just been informed of a new %F0v2 situation. 
+S 472 They have apparently set up a new facility in %Z0v1. 
+S 473 This facility is minor, merely %I0v1. However just to be safe, we want you to dismantle this operation as soon as possible. 
+S 474 In return for this quick, discreet intervention, you will be paid %d0 credits. 
+S 475 Additionally, we want you to eliminate all %F0v2 ships you come in contact with. 
+S 476 Additionally, feel free to take on any other hostiles you run into along the way. You'll be paid regardless. 
+S 477 There appear to be no %F0v2 ships in the area. That could be a good sign, so move quickly while you have the advantage. 
+S 478 We've already alerted a group of our ships to head to %Z0v1. They will rendezvous with you and serve as your backup. 
+S 479 Once you have engaged %F0v1, a group of our ships will arrive and serve as your backup. 
+S 480 Understand that under the circumstances, you'll be on your own out there. 
+S 481 %s0 %s1 of %F0v1 is a danger to society and must be taken down. 
+S 482 %s0 %s1 of %F0v1 is a danger to society and must be taken down. 
+S 483 He has just been seen in %Z0v1. This is our chance. 
+S 484 We want you to track him down, destroy his ship and pick up his %L0v1. 
+S 485 Then, return to %B so he can face justice. 
+S 486 We've just received information regarding the criminal %s0 %s1. 
+S 487 We now understand that he is en route to a new destination, carrying %L0v2. 
+S 488 This is the moment we've been waiting for. This should send a message straight to %F0v1. 
+S 489 This is the moment we've been waiting for. This should send a message straight to %F0v1. 
+S 490 We want you to find him, eliminate him and pick up %L0v3. 
+S 491 We are told that %F0v1 has brought in a specialist for something big. 
+S 492 We are told that %F0v1 have brought in a specialist for something big. 
+S 493 %s0 %s1 is his name and he's supposed to be good -- very good. 
+S 494 His target was %L0v2, which he has now already acquired. We think that if we act fast, we can stop him from turning over the goods. 
+S 495 We want you to find him and destroy every trace of %L0v3. 
+S 496 %s0 %s1, a long-time thorn in our side, has just been seen. 
+S 497 He is headed into %Z0v1, the perfect place to disappear. We want you to help him do so, by finding and killing him before he resurfaces somewhere else. 
+S 498 We want %F0v1 to suspect that we did it, but we don't want them to have any physical proof. Take every precaution. 
+S 499 We want %F0v1 to suspect that we did it, but we don't want them to have any physical proof. Take every precaution. 
+S 500 Of course, it is entirely possible that %I0v1 may also be at work in the area too, so be very careful. 
+S 501 A group of %F0v2 ships appears to have been causing a lot of hassle lately. 
+S 502 A group of %F0v2 ships appears to have been causing a lot of hassle lately. 
+S 503 We want you to head to %Z0v1 and put a stop to them -- permanently. 
+S 504 There may also be %I0v1 out there too, so take extra precautions. 
+S 505 To help you, we've sent out a few of our ships to prepare for your arrival. 
+S 506 Once you get out there, a group of %F0v2 ships will arrive to back you up. 
+S 507 Even though our ships will join you in %Z0v1, you'll be without backup and totally alone until they arrive, so be careful. 
+S 508 Well %F0v1 has crossed the line now. 
+S 509 Well %F0v1 have crossed the line now. 
+S 510 We've just ID'd %I0v1 and %I1v1 of theirs. They are not in a good place. 
+S 511 You're to go at once to %Z0v1 and terminate that operation post haste. 
+S 512 The underground says %F0v1 has nearly finished building a new installation. 
+S 513 The underground says %F0v1 have nearly finished building a new installation. 
+S 514 We didn't know what it was at first, but now all evidence points to it being %I0v1. 
+S 515 You are to go to %Z0v1 and prevent this from happening. 
+S 516 We believe %F0v1 is trying to increase their presence. 
+S 517 We believe %F0v1 are trying to increase their presence. 
+S 518 Fly to %Z0v1 at once and destroy their new installation. 
+S 519 Take out %I0v2, but leave %I1v2 as a monument to their failure. 
+S 520 It appears a new installation belonging to %F0v1 has just been identified. Well, it's at least part of an installation anyway. 
+S 521 It appears a new installation belonging to %F0v1 has been identified. Well, at least it's part of an installation anyway. 
+S 522 Though it may only be %I0v1, that's enough to cause us concern. 
+S 523 In any case, we will pay you %d0 credits to eliminate this problem for us. Make it go away. 
+S 524 You should fly to %Z0v1 at once and get to work as soon as possible. 
+S 525 Just to be sure, we do want you to kill all %F0v2 ships you encounter. 
+S 526 Our deal covers this kill and this kill alone. Any other fighting you do, you are doing for free. 
+S 527 We've noticed an unusual ebb in %F0v2 ships around your intended target. Excellent. That will work in your favor. 
+S 528 Rendezvous with our ships in %Z0v1. They will act as your support and help you complete your mission. 
+S 529 Once you have engaged %F0v1, a group of our ships will arrive to assist you in mopping up. 
+S 530 You'll have no backup on this mission. Remember, you will be operating on your own, so be careful. 
+S 531 %s0 %s1 of %F0v1 has finally been betrayed! 
+S 532 %s0 %s1 of %F0v1 has finally been betrayed! 
+S 533 We now know, thanks to one of his associates, that he's traveling in %Z0v1 at this moment. 
+S 534 We want you to track him down, destroy his ship, and pick up his %L0v1. 
+S 535 That way when you report back to %B, we can administer our own brand of justice. 
+S 536 It looks like %F0v1 just blew it. 
+S 537 It looks like %F0v1 just blew it. 
+S 538 Seems that one of their guys, %s0 %s1, has just been seen boarding a ship in an effort to shift %L0v2. 
+S 539 He's on his way into %Z0v1, we are told. This is a great opportunity for us to act. 
+S 540 We want you to find him, knock him off him and scoop up %L0v3. 
+S 541 It looks like %F0v1 has just stuck its nose in too deep. Now it'll get cut off. 
+S 542 It looks like %F0v1 have just stuck their nose in too deep. Now it'll get cut off. 
+S 543 Apparently, they've somehow managed to get their hands on %L0v2 . 
+S 544 Or rather, they were %s0 %s1's hands. 
+S 545 In response to this, we want you to find and then kill him. Also destroy %L0v3 on the spot. We can't afford to let that kind of cargo just float around. 
+S 546 %F0v3 has been a great source of pain for us recently. 
+S 547 %F0v3 have been a great source of pain for us recently. 
+S 548 We've managed to identify and isolate the whereabouts of their leader, %s0 %s1. 
+S 549 Apparently, he is in %Z0v1. That's a lucky break for us, and one we won't waste. 
+S 550 Your mission is to fly out there and give him a message from %F0v1 -- a final message. 
+S 551 Your mission is to fly out there and give him a message from %F0v1 -- a final message. 
+S 552 Bear in mind that there is every possibility that %I0v1 may be at work there too. Watch yourself. 
+S 553 Word has it from %Z0v1 that there is an undesirable presence there now. 
+S 554 This time it's %F0v1. We need a cleaner out there to fix this problem and we need him fast. 
+S 555 This time it's %F0v1. We need a cleaner out there to fix this problem and we need him fast. 
+S 556 However, be careful. There may also be %I0v1 operating out there as well. Just be cautious and you should be alright. 
+S 557 Meanwhile, we've already sent out some units to act as your support on this mission. They'll help you out. 
+S 558 So once you're out there, a group of our ships will meet up with you and serve as your cover. They'll help you out. 
+S 559 You might need some help out there. However, until we have another wing free, you'll be acting on your own. Basically you're solo on this one, so take it easy. Do your job and do it right. 
+S 1000 Liberty Navy
+S 1001 Liberty Security Force
+S 1002 Liberty Police Inc.
+S 1003 Bretonia Armed Forces
+S 1004 Bretonia Police Authority
+S 1005 Kusari Naval Forces
+S 1006 Kusari State Police
+S 1007 Rheinland Military
+S 1008 Rheinland Federal Police
+S 1009 Samura Heavy Industries
+S 1010 Daumann Heavy Construction
+S 1011 Kishiro Technologies
+S 1012 Bretonia Mining and Metals
+S 1013 Deep Space Engineering
+S 1014 Borderworld Exports
+S 1015 Republican Shipping
+S 1016 Ageira Technologies
+S 1017 SynthFoods Inc.
+S 1018 Kruger Mining
+S 1019 Planetform Inc.
+S 1020 Interspace Commerce
+S 1021 Universal Shipping
+S 1022 Cryer Pharmaceuticals
+S 1023 ALG Waste Disposal
+S 1024 Orbital Spa and Cruise Lines
+S 1025 Gateway Shipping
+S 1026 Corsairs
+S 1027 n/a
+S 1028 Outcasts
+S 1029 Red Hessians
+S 1030 Blood Dragons
+S 1031 Junkers
+S 1032 Hogosha
+S 1033 Mollys
+S 1034 Xenos
+S 1035 Bundschuh
+S 1036 Gaians
+S 1037 Lane Hackers
+S 1038 Unioners
+S 1039 Golden Chrysanthemums
+S 1040 LWB
+S 1041 Farmers Alliance
+S 1042 Liberty Rogues
+S 1043 The Order
+S 1044 Gas Miners Guild
+S 1045 Nomads
+S 1046 Independent Miners Guild
+S 1047 Zoners
+S 1048 Bounty Hunters Guild
+S 1049 Kress's Men
+S 1050 Unknown Faction
+S 1051 Fugitive
+S 1052 Quintaine's Men
+S 1100 the Liberty Navy
+S 1101 the LSF
+S 1102 the Liberty Police
+S 1103 the Bretonia Armed Forces
+S 1104 the Bretonia Police Authority
+S 1105 the Kusari Naval Forces
+S 1106 the Kusari State Police
+S 1107 the Rheinland Military
+S 1108 the Rheinland Federal Police
+S 1109 Samura Heavy Industries
+S 1110 Daumann Heavy Construction
+S 1111 Kishiro Technologies
+S 1112 Bretonia Mining and Metals
+S 1113 Deep Space Engineering
+S 1114 Borderworld Exports
+S 1115 Republican Shipping
+S 1116 Ageira Technologies
+S 1117 SynthFoods
+S 1118 Kruger Mining
+S 1119 Planetform Inc
+S 1120 Interspace Commerce
+S 1121 Universal Shipping
+S 1122 Cryer Pharmaceuticals
+S 1123 ALG Waste Disposal
+S 1124 Orbital Spa and Cruise Lines
+S 1125 Gateway Shipping
+S 1126 the Corsairs
+S 1127 n/a
+S 1128 the Outcasts
+S 1129 the Red Hessians
+S 1130 the Blood Dragons
+S 1131 the Junkers
+S 1132 the Hogosha
+S 1133 the Mollys
+S 1134 the Xenos
+S 1135 the Bundschuh
+S 1136 the Gaians
+S 1137 the Lane Hackers
+S 1138 the Unioners
+S 1139 the Golden Chrysanthemums
+S 1140 the LWB
+S 1141 the Farmers Alliance
+S 1142 the Liberty Rogues
+S 1143 The Order
+S 1144 the Gas Miners Guild
+S 1145 the Nomads
+S 1146 the Independent Miners Guild
+S 1147 the Zoners
+S 1148 the Bounty Hunters Guild
+S 1149 Kress's Men
+S 1150 the Unknown Faction
+S 1151 Fugitive
+S 1152 Quintaine's Men
+S 1200 Liberty Navy
+S 1201 Liberty Security Force
+S 1202 Liberty Police
+S 1203 Bretonia Armed Forces
+S 1204 Bretonia Police
+S 1205 Kusari Naval
+S 1206 Kusari Police
+S 1207 Rheinland Military
+S 1208 Rheinland Police
+S 1209 Samura
+S 1210 Daumann
+S 1211 Kishiro
+S 1212 Bretonia Mining and Metals
+S 1213 Deep Space Engineering
+S 1214 Borderworld Exports
+S 1215 Republican Shipping
+S 1216 Ageira
+S 1217 SynthFoods
+S 1218 Kruger Mining
+S 1219 Planetform
+S 1220 Interspace Commerce
+S 1221 Universal Shipping
+S 1222 Cryer Pharmaceuticals
+S 1223 ALG Waste Disposal
+S 1224 Orbital Spa and Cruise Lines
+S 1225 Gateway Shipping
+S 1226 Corsair
+S 1227 n/a
+S 1228 Outcast
+S 1229 Red Hessian
+S 1230 Blood Dragon
+S 1231 Junker
+S 1232 Hogosha
+S 1233 Molly
+S 1234 Xeno
+S 1235 Bundschuh
+S 1236 Gaian
+S 1237 Lane Hacker
+S 1238 Unioner
+S 1239 Golden Chrysanthemum
+S 1240 LWB
+S 1241 Farmers Alliance
+S 1242 Liberty Rogue
+S 1243 Order
+S 1244 Gas Miners Guild
+S 1245 Nomad
+S 1246 Independent Miners Guild
+S 1247 Zoner
+S 1248 Bounty Hunters Guild
+S 1249 Kress's
+S 1250 Unknown Faction
+S 1251 Fugitive
+S 1252 Quintaine's
+S 1300 The Liberty Navy
+S 1301 The LSF
+S 1302 The Liberty Police
+S 1303 The Bretonia Armed Forces
+S 1304 The Bretonia Police Authority
+S 1305 The Kusari Naval Forces
+S 1306 The Kusari State Police
+S 1307 The Rheinland Military
+S 1308 The Rheinland Federal Police
+S 1309 Samura Heavy Industries
+S 1310 Daumann Heavy Construction
+S 1311 Kishiro Technologies
+S 1312 Bretonia Mining and Metals
+S 1313 Deep Space Engineering
+S 1314 Borderworld Exports
+S 1315 Republican Shipping
+S 1316 Ageira Technologies
+S 1317 SynthFoods
+S 1318 Kruger Mining
+S 1319 Planetform Inc
+S 1320 Interspace Commerce
+S 1321 Universal Shipping
+S 1322 Cryer Pharmaceuticals
+S 1323 ALG Waste Disposal
+S 1324 Orbital Spa and Cruise Lines
+S 1325 Gateway Shipping
+S 1326 The Corsairs
+S 1327 n/a
+S 1328 The Outcasts
+S 1329 The Red Hessians
+S 1330 The Blood Dragons
+S 1331 The Junkers
+S 1332 The Hogosha
+S 1333 The Mollys
+S 1334 The Xenos
+S 1335 The Bundschuh
+S 1336 The Gaians
+S 1337 The Lane Hackers
+S 1338 The Unioners
+S 1339 The Golden Chrysanthemums
+S 1340 The LWB
+S 1341 The Farmers Alliance
+S 1342 The Liberty Rogues
+S 1343 The Order
+S 1344 The Gas Miners Guild
+S 1345 The Nomads
+S 1346 The Independent Miners Guild
+S 1347 The Zoners
+S 1348 The Bounty Hunters Guild
+S 1349 Kress's Men
+S 1350 The Unknown Faction
+S 1351 Fugitive
+S 1352 Quintaine's Men
+S 2000 Weapons Platform
+S 2001 Weapons Platforms
+S 2002 Depot
+S 2003 Bretonia Battleship
+S 2004 Kusari Battleship
+S 2005 Liberty Dreadnought
+S 2006 Rheinland Battleship
+S 2007 Asteroid Miner
+S 2008 Outpost
+S 2009 Large Space Station
+S 2010 Battle Station
+S 2011 Observation Post
+S 2100 a Weapons Platform
+S 2101 some Weapons Platforms
+S 2102 a Depot
+S 2103 a Bretonia Battleship
+S 2104 a Kusari Battleship
+S 2105 a Liberty Dreadnought
+S 2106 a Rheinland Battleship
+S 2107 an Asteroid Miner
+S 2108 an Outpost
+S 2109 a Large Space Station
+S 2110 a Battle Station
+S 2111 an Observation Post
+S 2200 the Weapons Platform
+S 2201 the Weapons Platforms
+S 2202 the Depot
+S 2203 the Bretonia Battleship
+S 2204 the Kusari Battleship
+S 2205 the Liberty Dreadnought
+S 2206 the Rheinland Battleship
+S 2207 the Asteroid Miner
+S 2208 the Outpost
+S 2209 the Large Space Station
+S 2210 the Battle Station
+S 2211 the Observation Post
+S 3000 Escape Pod
+S 3001 Fusion Weapon Components
+S 3002 Biotoxic Nanobots
+S 3003 Anti-Personnel Weapons
+S 3004 Neophage Weapons
+S 3005 Dangerous Alien Artifacts
+S 3006 Harvested Human Organs
+S 3007 Experimental Cloning Materials
+S 3008 Nerve Toxin
+S 3009 Old Fashioned Nuclear Device
+S 3010 Heavy Water
+S 3011 Genetically Enhanced Bacteria
+S 3012 Incendiary Planet Bombs
+S 3013 Biohazardous Material
+S 3014 Biowarfare Ampules
+S 3015 Antimatter Bomb Components
+S 3016 Quantum Bomb Components
+S 3017 Hunter-Killer Robots
+S 3018 Unstable Isotopes
+S 3019 Blistering Agents
+S 3020 Holstein Sea Serpent Venom
+S 3021 Poisonous Plants
+S 3022 Infectious Waste
+S 3023 Carnivorous Insectoids
+S 3024 Human Bomb Implants
+S 3025 Genetically enhanced phage
+S 3026 Viroids
+S 3027 Hazardous single-cell innoculin
+S 3028 Mutagens
+S 3029 Chemical waste
+S 3030 Water poisoning supplies
+S 3031 Holoviral counterfeiting technology
+S 3032 Classified defense plans
+S 3033 Secret military codes
+S 3034 Military scramble codes
+S 3035 Government agents list
+S 3036 Alias list
+S 3037 Station blueprints
+S 3038 Hidden base map
+S 3039 List of double agents
+S 3040 Stolen industrial secrets
+S 3041 Smuggled military secrets
+S 3042 Classified alien research
+S 3043 Classified military research
+S 3044 Secret industrial research
+S 3045 List of defense network backdoors
+S 3046 List of civilians under surveillance
+S 3047 Secret files on government officials
+S 3048 Experimental ship research
+S 3049 Experimental weapon research
+S 3050 Experimental troop enhancement research
+S 3051 Military arms data
+S 3052 Stolen financial codes
+S 3053 Commodity exchange access codes
+S 3054 Classified base plans
+S 3055 Classified battleship specs
+S 3056 Government research on Jump Holes
+S 3057 Classified Artifact reports
+S 3058 Classified Artifact research
+S 3059 Military troop assignments
+S 3060 Military threat assessments
+S 3061 Military defensive weakness profiles
+S 3100 escape pod
+S 3101 fusion weapon components
+S 3102 biotoxic nanobots
+S 3103 anti-personnel weapons
+S 3104 neophage weapons
+S 3105 dangerous Alien Artifacts
+S 3106 harvested human organs
+S 3107 experimental cloning materials
+S 3108 nerve toxin
+S 3109 old-fashioned nuclear device
+S 3110 heavy water
+S 3111 genetically enhanced bacteria
+S 3112 incendiary planet bombs
+S 3113 biohazardous material
+S 3114 biowarfare ampules
+S 3115 antimatter bomb components
+S 3116 quantum bomb components
+S 3117 hunter-killer robots
+S 3118 unstable isotopes
+S 3119 blistering agents
+S 3120 Holstein sea serpent venom
+S 3121 poisonous plants
+S 3122 infectious waste
+S 3123 carnivorous insectoids
+S 3124 human bomb implants
+S 3125 genetically enhanced phage
+S 3126 viroids
+S 3127 hazardous single-cell innoculin
+S 3128 mutagens
+S 3129 chemical waste
+S 3130 water poisoning supplies
+S 3131 holoviral counterfeiting technology
+S 3132 classified defense plans
+S 3133 secret military codes
+S 3134 military scramble codes
+S 3135 government agents list
+S 3136 alias list
+S 3137 station blueprints
+S 3138 hidden base map
+S 3139 list of double agents
+S 3140 stolen industrial secrets
+S 3141 smuggled military secrets
+S 3142 classified alien research
+S 3143 classified military research
+S 3144 secret industrial research
+S 3145 list of defense network backdoors
+S 3146 list of civilians under surveillance
+S 3147 secret files on government officials
+S 3148 experimental ship research
+S 3149 experimental weapon research
+S 3150 experimental troop enhancement research
+S 3151 military arms data
+S 3152 stolen financial codes
+S 3153 commodity exchange access codes
+S 3154 classified base plans
+S 3155 classified battleship specs
+S 3156 government research on Jump Holes
+S 3157 classified Artifact reports
+S 3158 classified Artifact research
+S 3159 military troop assignments
+S 3160 military threat assessments
+S 3161 military defensive weakness profiles
+S 3200 an escape pod
+S 3201 some fusion weapon components
+S 3202 some biotoxic nanobots
+S 3203 some anti-personnel weapons
+S 3204 some neophage weapons
+S 3205 some dangerous Alien Artifacts
+S 3206 some harvested human organs
+S 3207 some experimental cloning materials
+S 3208 some nerve toxin
+S 3209 an old-fashioned nuclear device
+S 3210 some heavy water
+S 3211 some genetically enhanced bacteria
+S 3212 some incendiary planet bombs
+S 3213 some biohazardous material
+S 3214 some biowarfare ampules
+S 3215 some antimatter bomb components
+S 3216 some quantum bomb components
+S 3217 some hunter-killer robots
+S 3218 some unstable isotopes
+S 3219 some blistering agents
+S 3220 some Holstein sea serpent venom
+S 3221 some poisonous plants
+S 3222 some infectious waste
+S 3223 some carnivorous insectoids
+S 3224 some human bomb implants
+S 3225 some genetically enhanced phage
+S 3226 some viroids
+S 3227 a hazardous single-cell innoculin
+S 3228 some mutagens
+S 3229 some chemical waste
+S 3230 some water poisoning supplies
+S 3231 some holoviral counterfeiting technology
+S 3232 some classified defense plans
+S 3233 some secret military codes
+S 3234 some military scramble codes
+S 3235 a government agents list
+S 3236 an alias list
+S 3237 some station blueprints
+S 3238 a hidden base map
+S 3239 a list of double agents
+S 3240 some stolen industrial secrets
+S 3241 some smuggled military secrets
+S 3242 some classified alien research
+S 3243 some classified military research
+S 3244 some secret industrial research
+S 3245 a list of defense network backdoors
+S 3246 a list of civilians under surveillance
+S 3247 some secret files on government officials
+S 3248 some experimental ship research
+S 3249 some experimental weapon research
+S 3250 some experimental troop enhancement research
+S 3251 some military arms data
+S 3252 some stolen financial codes
+S 3253 some commodity exchange access codes
+S 3254 some classified base plans
+S 3255 some classified battleship specs
+S 3256 some government research on Jump Holes
+S 3257 some classified Artifact reports
+S 3258 some classified Artifact research
+S 3259 some military troop assignments
+S 3260 some military threat assessments
+S 3261 some military defensive weakness profiles
+S 3300 the escape pod
+S 3301 the weapon components
+S 3302 the nanobots
+S 3303 the weapons
+S 3304 the weapons
+S 3305 the artifacts
+S 3306 the organs
+S 3307 the cloning materials
+S 3308 the toxin
+S 3309 the nuclear device
+S 3310 the water
+S 3311 the bacteria
+S 3312 the bombs
+S 3313 the material
+S 3314 the ampules
+S 3315 the bomb components
+S 3316 the bomb components
+S 3317 the robots
+S 3318 the isotopes
+S 3319 the agents
+S 3320 the venom
+S 3321 the plants
+S 3322 the waste
+S 3323 the insectoids
+S 3324 the implants
+S 3325 the phage
+S 3326 the viroids
+S 3327 the innoculin
+S 3328 the mutagens
+S 3329 the waste
+S 3330 the supplies
+S 3331 the technology
+S 3332 the plans
+S 3333 the codes
+S 3334 the codes
+S 3335 the list
+S 3336 the list
+S 3337 the blueprints
+S 3338 the map
+S 3339 the list
+S 3340 the documents
+S 3341 the documents
+S 3342 the research
+S 3343 the research
+S 3344 the research
+S 3345 the list
+S 3346 the list
+S 3347 the files
+S 3348 the research
+S 3349 the research
+S 3350 the research
+S 3351 the data
+S 3352 the codes
+S 3353 the access codes
+S 3354 the plans
+S 3355 the specs
+S 3356 the research
+S 3357 the reports
+S 3358 the research
+S 3359 the assignments
+S 3360 the assessments
+S 3361 the profiles
+S 4000 Sector
+S 4001 Badlands
+S 4002 Detroit Debris Field
+S 4003 Jersey Debris Field
+S 4004 Pittsburgh Debris Field
+S 4005 Zone-21
+S 4006 Sierra Asteroid Field
+S 4007 Tahoe Ice Cloud
+S 4008 Whitney Ice Field
+S 4009 Alamosa Asteroid Field
+S 4010 Cheyenne Asteroid Field
+S 4011 Copperton Asteroid Field
+S 4012 Silverton Asteroid Field
+S 4013 East Dallas Debris Field
+S 4014 West Dallas Debris Field
+S 4015 North Dallas Debris Field
+S 4016 South Dallas Debris Field
+S 4017 Grande Negra
+S 4018 Pequena Negra
+S 4019 Texas Anomaly
+S 4020 Cornwall Asteroid Field
+S 4021 Cumbria Asteroid Field
+S 4022 Devon Asteroid Field
+S 4023 Somerset Asteroid Field
+S 4024 Southampton Debris Field
+S 4025 Birmingham Ice Field
+S 4026 Newgate Minefield
+S 4027 Sheffield North Ice Field
+S 4028 Sheffield South Ice Field
+S 4029 Cardiff Asteroid Field
+S 4030 Grasmere Ice Cloud
+S 4031 Keswick Ice Cloud
+S 4032 Newcastle Asteroid Field
+S 4033 East Leeds Smog Cloud
+S 4034 LD-14 Uranium Asteroid Field
+S 4035 Radioactive Dust Cloud
+S 4036 Stokes Asteroid Field
+S 4037 West Leeds Smog Cloud
+S 4038 BMM Gold Field
+S 4039 Hood Asteroid Field
+S 4040 Independent Gold Field
+S 4041 Molly Asteroid Field
+S 4042 Arran Ice Cloud
+S 4043 Islay Ice Cloud
+S 4044 Tain Asteroid Field
+S 4045 Chiba Field
+S 4046 Kanto Field
+S 4047 Keiun Cloud
+S 4048 Saiun Cloud
+S 4049 Shiun Cloud
+S 4050 Hayate Dust Field
+S 4051 Ohka Dust Field
+S 4052 Seiran Dust Field
+S 4053 Chuyu Cloud
+S 4054 Hiryo Cloud
+S 4055 Hiyo Cloud
+S 4056 Kayo Cloud
+S 4057 Kyofu
+S 4058 Shiden Cloud
+S 4059 Unyo Cloud
+S 4060 Aachenfeld
+S 4061 Harzfeld
+S 4062 Ruhrfeld
+S 4063 Saarfeld
+S 4064 Alsterfeld
+S 4065 Kielfeld
+S 4066 Nordheide
+S 4067 Südheide
+S 4068 Ostnebel
+S 4069 Westnebel
+S 4070 Westerwald
+S 4071 Taunusfeld
+S 4072 Weisser Ring
+S 4073 Daumann Lavafeld
+S 4074 Kruger Lavafeld
+S 4075 Giftnebel
+S 4076 Schwefelnebel
+S 4077 Lavafeld
+S 4078 Kenai Field
+S 4079 Sitka Field
+S 4080 Wrangell Field
+S 4081 The Barrier
+S 4082 Wendell Ice Field
+S 4083 Corcovado Ice Field
+S 4084 Paloma Ice Cloud
+S 4085 Roatan Ice Cloud
+S 4086 Denko Cloud
+S 4087 Kuryo Cloud
+S 4088 Matsuo Cloud
+S 4089 Komatsu Cloud
+S 4090 Raiden Cloud
+S 4091 Reppu Cloud
+S 4092 Burgess Ice Field
+S 4093 Coombe Asteroid Field
+S 4094 Graham Ice Cloud
+S 4095 Roth Asteroid Field
+S 4096 Wilkes Ice Field
+S 4097 Hammen Hole
+S 4098 Ebersfeld Cloud
+S 4099 Ebersfelde Cloud
+S 4100 Furstenfelde Cloud
+S 4101 Gubenfelde Cloud
+S 4102 Abgrund
+S 4103 Kraft Fragment
+S 4104 Franke Fragment
+S 4105 Madsack Fragment
+S 4106 Von Rohe Belt
+S 4107 Jeschke Fragment
+S 4108 Yanagi Debris Field
+S 4109 Yanagi Pocket
+S 4110 Kunashir Cloud
+S 4111 Nemuro Dust Field
+S 4112 Donryu Cloud
+S 4113 Gikka Dust Cloud
+S 4114 Hiryu Cloud
+S 4115 Samura Ice Asteroid Field
+S 4116 Nago Hydrocarbon Asteroid Field
+S 4117 Oxygen Asteroid Field
+S 4118 Freeport 6 Ice Crystal Field
+S 4119 Bermejo Cloud
+S 4120 Malvinas Cloud
+S 4121 Torres Ice Crystal Field
+S 4122 High Radiation/Gravity Zone
+S 4123 Amarus Cloud
+S 4124 Napo Cloud
+S 4125 Orinoco Cloud
+S 4126 Sabana Fragments
+S 4127 Hispania Debris Field
+S 4128 Mahon Dust Cloud
+S 4129 Siniestre Cloud
+S 4130 Tenereife Asteroid Field
+S 4131 Malvada Cloud
+S 4132 Gredos cloud
+S 4133 Tau-23 Barrier Asteroid Field
+S 4134 Sigma-13 Crow Nebula
+S 4135 Tanner Asteroid Belt
+S 4136 Tau-31 Ice Crystal Field
+S 4137 Omega-7 Walker Cloud
+S 4138 Omicron Beta Edge Nebula
+S 4139 Planetary Fragments Field
+S 4140 Explosive Gas Zone
+S 4141 Radioactive Zone
+S 4200 Sector
+S 4201 the Badlands
+S 4202 the Detroit Debris Field
+S 4203 the Jersey Debris Field
+S 4204 the Pittsburgh Debris Field
+S 4205 Zone-21
+S 4206 the Sierra Asteroid Field
+S 4207 the Tahoe Ice Cloud
+S 4208 the Whitney Ice Field
+S 4209 the Alamosa Asteroid Field
+S 4210 the Cheyenne Asteroid Field
+S 4211 the Copperton Asteroid Field
+S 4212 the Silverton Asteroid Field
+S 4213 the East Dallas Debris Field
+S 4214 the West Dallas Debris Field
+S 4215 the North Dallas Debris Field
+S 4216 the South Dallas Debris Field
+S 4217 the Grande Negra
+S 4218 the Pequena Negra
+S 4219 the Texas Anomaly
+S 4220 the Cornwall Asteroid Field
+S 4221 the Cumbria Asteroid Field
+S 4222 the Devon Asteroid Field
+S 4223 the Somerset Asteroid Field
+S 4224 the Southampton Debris Field
+S 4225 the Birmingham Ice Field
+S 4226 the Newgate Minefield
+S 4227 the Sheffield North Ice Field
+S 4228 the Sheffield South Ice Field
+S 4229 the Cardiff Asteroid Field
+S 4230 the Grasmere Ice Cloud
+S 4231 the Keswick Ice Cloud
+S 4232 the Newcastle Asteroid Field
+S 4233 the East Leeds Smog Cloud
+S 4234 the LD-14 Uranium Asteroid Field
+S 4235 the Radioactive Dust Cloud
+S 4236 the Stokes Asteroid Field
+S 4237 the West Leeds Smog Cloud
+S 4238 the BMM Gold Field
+S 4239 the Hood Asteroid Field
+S 4240 the Independent Gold Field
+S 4241 the Molly Asteroid Field
+S 4242 the Arran Ice Cloud
+S 4243 the Islay Ice Cloud
+S 4244 the Tain Asteroid Field
+S 4245 the Chiba Field
+S 4246 the Kanto Field
+S 4247 the Keiun Cloud
+S 4248 the Saiun Cloud
+S 4249 the Shiun Cloud
+S 4250 the Hayate Dust Field
+S 4251 the Ohka Dust Field
+S 4252 the Seiran Dust Field
+S 4253 the Chuyu Cloud
+S 4254 the Hiryo Cloud
+S 4255 the Hiyo Cloud
+S 4256 the Kayo Cloud
+S 4257 the Kyofu
+S 4258 the Shiden Cloud
+S 4259 the Unyo Cloud
+S 4260 the Aachenfeld
+S 4261 the Harzfeld
+S 4262 the Ruhrfeld
+S 4263 the Saarfeld
+S 4264 the Alsterfeld
+S 4265 the Kielfeld
+S 4266 the Nordheide
+S 4267 the Südheide
+S 4268 the Ostnebel
+S 4269 the Westnebel
+S 4270 the Westerwald
+S 4271 the Taunusfeld
+S 4272 the Weisser Ring
+S 4273 the Daumann Lavafeld
+S 4274 the Kruger Lavafeld
+S 4275 the Giftnebel
+S 4276 the Schwefelnebel
+S 4277 the Lavafeld
+S 4278 the Kenai Field
+S 4279 the Sitka Field
+S 4280 the Wrangell Field
+S 4281 The Barrier
+S 4282 the Wendell Ice Field
+S 4283 the Corcovado Ice Field
+S 4284 the Paloma Ice Cloud
+S 4285 the Roatan Ice Cloud
+S 4286 the Denko Cloud
+S 4287 the Kuryo Cloud
+S 4288 the Matsuo Cloud
+S 4289 the Komatsu Cloud
+S 4290 the Raiden Cloud
+S 4291 the Reppu Cloud
+S 4292 the Burgess Ice Field
+S 4293 the Coombe Asteroid Field
+S 4294 the Graham Ice Cloud
+S 4295 the Roth Asteroid Field
+S 4296 the Wilkes Ice Field
+S 4297 the Hammen Hole
+S 4298 the Ebersfeld Cloud
+S 4299 the Ebersfelde Cloud
+S 4300 the Furstenfelde Cloud
+S 4301 the Gubenfelde Cloud
+S 4302 the Abgrund
+S 4303 the Kraft Fragment
+S 4304 the Franke Fragment
+S 4305 the Madsack Fragment
+S 4306 the Von Rohe Belt
+S 4307 the Jeschke Fragment
+S 4308 the Yanagi Debris Field
+S 4309 the Yanagi Pocket
+S 4310 the Kunashir Cloud
+S 4311 the Nemuro Dust Field
+S 4312 the Donryu Cloud
+S 4313 the Gikka Dust Cloud
+S 4314 the Hiryu Cloud
+S 4315 the Samura Ice Asteroid Field
+S 4316 the Nago Hydrocarbon Asteroid Field
+S 4317 the Oxygen Asteroid Field
+S 4318 the Freeport 6 Ice Crystal Field
+S 4319 the Bermejo Cloud
+S 4320 the Malvinas Cloud
+S 4321 the Torres Ice Crystal Field
+S 4322 the High Radiation/Gravity Zone
+S 4323 the Amarus Cloud
+S 4324 the Napo Cloud
+S 4325 the Orinoco Cloud
+S 4326 the Sabana Fragments
+S 4327 the Hispania Debris Field
+S 4328 the Mahon Dust Cloud
+S 4329 the Siniestre Cloud
+S 4330 the Tenereife Asteroid Field
+S 4331 the Malvada Cloud
+S 4332 the Gredos cloud
+S 4333 the Tau-23 Barrier Asteroid Field
+S 4334 the Sigma-13 Crow Nebula
+S 4335 the Tanner Asteroid Belt
+S 4336 the Tau-31 Ice Crystal Field
+S 4337 the Omega-7 Walker Cloud
+S 4338 the Omicron Beta Edge Nebula
+S 4339 the Planetary Fragments Field
+S 4340 the Explosive Gas Zone
+S 4341 the Radioactive Zone
