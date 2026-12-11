@@ -53,7 +53,7 @@ public partial class UIScroll : WinControl
         {
             WinControl? control = parent.as_control();
             if (control != null)
-                control.handle_message(message, MsgArg.Of(as_control()), 0);
+                control.handle_message(message, as_control(), 0);
         }
     }
 
@@ -61,11 +61,11 @@ public partial class UIScroll : WinControl
     {
         if (parent != null)
         {
-            parent.handle_command(SCROLL_MOVED, MsgArg.Of(this), 0);
+            parent.handle_command(SCROLL_MOVED, this, 0);
             WinControl? control = parent.as_control();
             if (control != null)
             {
-                control.handle_message(SCROLL_CHANGED, MsgArg.Of(this),
+                control.handle_message(SCROLL_CHANGED, this,
                     FloatToInt(scrollPosition));
             }
         }
@@ -81,7 +81,7 @@ public partial class UIScroll : WinControl
     public ScrollRect before = new();
     public ScrollRect after = new();
     public ScrollRect thumb = new();
-    public StdVector<ScrollRect?> parts = new();
+    public ScrollRect?[] parts = [];
     public float arrow;
     public bool discrete;
     public int repeat;
@@ -109,9 +109,6 @@ public partial class UICycle : UIScroll
 
 public static partial class UIScroll_h
 {
-    public const int SCROLL_SET_RANGE = 0x37;
-    public const int SCROLL_SET_POS = 0x38;
-    public const int SCROLL_GET_POS = 0x3B;
     public const int SCROLL_CHANGED = 0x3E;
     public const int SCROLL_MOVED = 0xF005;
 }

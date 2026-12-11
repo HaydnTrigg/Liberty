@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class TargetablePlace
@@ -20,7 +21,7 @@ public partial class TargetablePlace
         waypoint = false;
     }
 
-    public uint flags;
+    public ObjectType flags;
     public Vector position;
     public Vector worldPosition;
     public uint id;
@@ -60,7 +61,7 @@ public partial class HUD_Targetable_Objects : WinControl, HUDItem, Event.Handler
 {
     public CEScanner? scanner;
     public ScanList? list;
-    public StdVector<TargetablePlace> places = new(() => new TargetablePlace());
+    public List<TargetablePlace> places = [];
     public TargetablePlace waypointPlace = new();
     public TargetablePlace objectivePlace = new();
     public int hoverIndex;
@@ -137,8 +138,8 @@ public partial class HUD_Targetable_Objects : WinControl, HUDItem, Event.Handler
     public TextBlock rankLabel = new();
     public IFont? smallFont;
     public IFont? playerNameFont;
-    public StdMap<uint, TextBlock> playerLabels = new(() => new TextBlock());
-    public StdList<LeadMark> leadMarks = new();
+    public SortedDictionary<uint, TextBlock> playerLabels = [];
+    public List<LeadMark> leadMarks = [];
     public Vector aim;
     public bool aimAtMark;
     public int aimAttitude;

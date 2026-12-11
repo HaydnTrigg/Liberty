@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.EngineLight_cpp;
 
@@ -14,7 +15,7 @@ public partial class EngineLight
     {
         for (EngineLight? light = activeLights.first; light != null; light = light.next)
         {
-            ClientDALib.Pipeline!.EnableLight(light.lightKey, false);
+            RenderHost.Pipeline.EnableLight(light.lightKey, false);
             light.active = false;
         }
         activeLights.first = null;
@@ -23,7 +24,7 @@ public partial class EngineLight
 
     public static void set_ambient(global::Liberty.Client.RGB color)
     {
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFF000000u | ((uint)color.r << 16) | ((uint)color.g << 8) | color.b);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFF000000u | ((uint)color.r << 16) | ((uint)color.g << 8) | color.b);
     }
 
     public static void get_ambient(byte[] color)
@@ -31,19 +32,19 @@ public partial class EngineLight
         if (color != null)
         {
             uint value;
-            ClientDALib.Pipeline!.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out value);
+            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out value);
             color[0] = (byte)(value >> 16);
             color[1] = (byte)(value >> 8);
             color[2] = (byte)value;
         }
     }
 
-    public static void update_all(global::System.Span<EngineLight?> lights, uint count, global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector viewer)
+    public static void update_all(global::System.Span<EngineLight?> lights, uint count, global::Liberty.Engine.Cameras.IRenderCamera? camera, Vector? viewer)
     {
-        if (GetConfigOption(24) == 0)
+        if (!ConfigOptionOn(CONFIG_LIGHTING))
         {
             disable_all();
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
             return;
         }
 
@@ -79,7 +80,7 @@ public partial class EngineLight
             }
             prev = last;
             next = null;
-            ClientDALib.Pipeline!.EnableLight(lightKey, true);
+            RenderHost.Pipeline.EnableLight(lightKey, true);
         }
         else
         {
@@ -99,7 +100,7 @@ public partial class EngineLight
             {
                 next.prev = prev;
             }
-            ClientDALib.Pipeline!.EnableLight(lightKey, false);
+            RenderHost.Pipeline.EnableLight(lightKey, false);
         }
     }
 
@@ -114,7 +115,7 @@ public partial class EngineLight
         ambient += c * f;
     }
 
-    public void update(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector viewer, ref Vector ambient)
+    public void update(global::Liberty.Engine.Cameras.IRenderCamera? camera, Vector? viewer, ref Vector ambient)
     {
         bool lit = false;
 
@@ -123,7 +124,7 @@ public partial class EngineLight
             Vector direction;
             if (@fixed)
             {
-                direction = get_direction(global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
+                direction = get_direction();
                 lit = true;
             }
             else
@@ -151,7 +152,7 @@ public partial class EngineLight
                 lit = !IsBlack(c);
             }
 
-            if (viewspaceLights != 0)
+            if (viewspaceLights != false)
             {
                 if (type != DIRECTIONAL)
                 {
@@ -161,7 +162,7 @@ public partial class EngineLight
                 {
                     SetD3DVector(ref light.Direction, camera.InverseTransform.Rotate(direction));
                 }
-                global::Liberty.Rendering.PipelineExtensions.SetLight(ClientDALib.Pipeline!, lightKey, light);
+                global::Liberty.Rendering.PipelineExtensions.SetLight(RenderHost.Pipeline, lightKey, light);
             }
         }
 
@@ -238,13 +239,13 @@ public partial class EngineLight
             {
                 set_active(false);
             }
-            if (viewspaceLights == 0)
+            if (viewspaceLights == false)
             {
-                ClientDALib.Pipeline!.DestroyLight(lightKey);
+                RenderHost.Pipeline.DestroyLight(lightKey);
             }
             else
             {
-                ClientDALib.Pipeline!.DestroyLight(lightKey);
+                RenderHost.Pipeline.DestroyLight(lightKey);
             }
             added = false;
         }
@@ -258,12 +259,12 @@ public partial class EngineLight
         light = default;
         light.Attenuation1 = 1.0f;
         set_type(_type, false);
-        if (viewspaceLights == -1)
+        if (viewspaceLights == null)
         {
-            viewspaceLights = 1;
-            if (ClientDALib.Pipeline!.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) == global::Liberty.Graphics.GraphicsResult.Ok)
+            viewspaceLights = true;
+            if (RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) == global::Liberty.Graphics.GraphicsResult.Ok)
             {
-                viewspaceLights = (int)value;
+                viewspaceLights = value != 0;
             }
         }
         color = new Vector(1.0f, 1.0f, 1.0f);
@@ -278,9 +279,9 @@ public partial class EngineLight
         if (!added)
         {
             added = true;
-            if (viewspaceLights == 0)
+            if (viewspaceLights == false)
             {
-                global::Liberty.Rendering.PipelineExtensions.SetLight(ClientDALib.Pipeline!, lightKey, light);
+                global::Liberty.Rendering.PipelineExtensions.SetLight(RenderHost.Pipeline, lightKey, light);
             }
         }
         on = true;
@@ -298,9 +299,9 @@ public partial class EngineLight
 
     public void update_light()
     {
-        if (viewspaceLights == 0 && added)
+        if (viewspaceLights == false && added)
         {
-            global::Liberty.Rendering.PipelineExtensions.UpdateLight(ClientDALib.Pipeline!, lightKey, light);
+            global::Liberty.Rendering.PipelineExtensions.UpdateLight(RenderHost.Pipeline, lightKey, light);
         }
     }
 
@@ -319,7 +320,7 @@ public partial class EngineLight
         transform.Orientation = _orientation;
         if (type != POINT)
         {
-            SetD3DVector(ref light.Direction, get_direction(global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>()));
+            SetD3DVector(ref light.Direction, get_direction());
         }
         update_light();
     }
@@ -374,12 +375,12 @@ public partial class EngineLight
         {
             if (light.Phi > MathConstants.Pi)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/cmn/EngineLight.cpp", 452, "invalid light detected: phi > pi");
+                GameLog.Warning("Lancer/cmn/EngineLight.cpp(452) : WARNING:General:invalid light detected: phi > pi");
                 light.Phi = MathConstants.Pi;
             }
             if (light.Attenuation0 <= 0.0f && light.Attenuation1 <= 0.0f && light.Attenuation2 <= 0.0f)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/cmn/EngineLight.cpp", 457, "invalid light detected: atten all zero");
+                GameLog.Warning("Lancer/cmn/EngineLight.cpp(457) : WARNING:General:invalid light detected: atten all zero");
                 light.Attenuation0 = 0.1f;
             }
         }
@@ -407,24 +408,25 @@ public partial class EngineLight
         update_light();
     }
 
-    public Vector get_direction(in Vector point, ref float distance)
+    public Vector get_direction(Vector? point, ref float distance)
     {
         bool positional = type == POINT || (animated && (type == DIRECTIONAL || type == SPOT));
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in point) &&
-            (positional || !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref distance)))
+        if (point is Vector at)
         {
-            Vector d = point - transform.Translation;
+            Vector d = at - transform.Translation;
             float length = d.Magnitude();
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref distance))
-            {
-                distance = length;
-            }
+            distance = length;
             if (positional)
             {
                 return d * (float)(1.0 / length);
             }
         }
+        return get_direction();
+    }
+
+    public Vector get_direction()
+    {
         return -transform.Orientation.GetK();
     }
 
@@ -462,38 +464,38 @@ public partial class EngineLight
 
     public void read(string? name, string? value)
     {
-        if (CRuntime.StrICmp(name, "pos") == 0)
+        if (string.Equals(name, "pos", StringComparison.OrdinalIgnoreCase))
         {
             set_position(ValueVector(value));
         }
-        else if (CRuntime.StrICmp(name, "range") == 0)
+        else if (string.Equals(name, "range", StringComparison.OrdinalIgnoreCase))
         {
             set_range((float)ValueNum(value, 0));
         }
-        else if (CRuntime.StrICmp(name, "color") == 0)
+        else if (string.Equals(name, "color", StringComparison.OrdinalIgnoreCase))
         {
             set_color(new RGBA(ValueVector(value)));
         }
-        else if (CRuntime.StrICmp(name, "type") == 0)
+        else if (string.Equals(name, "type", StringComparison.OrdinalIgnoreCase))
         {
             set_type(type_from_name(value), false);
         }
-        else if (CRuntime.StrICmp(name, "attenuation") == 0)
+        else if (string.Equals(name, "attenuation", StringComparison.OrdinalIgnoreCase))
         {
             Vector a = ValueVector(value);
             set_attenuation(a.X, a.Y, a.Z);
         }
-        else if (CRuntime.StrICmp(name, "direction") == 0)
+        else if (string.Equals(name, "direction", StringComparison.OrdinalIgnoreCase))
         {
             Vector direction = ValueVector(value);
             direction.Normalize();
             set_direction(direction);
         }
-        else if (CRuntime.StrICmp(name, "ambient_curve") == 0)
+        else if (string.Equals(name, "ambient_curve", StringComparison.OrdinalIgnoreCase))
         {
             set_ambient_curve(value);
         }
-        else if (CRuntime.StrICmp(name, "atten_curve") == 0)
+        else if (string.Equals(name, "atten_curve", StringComparison.OrdinalIgnoreCase))
         {
             string? type_name = StringIndex(value, 1);
             if (type_name != null && type_name.Length != 0)
@@ -502,32 +504,32 @@ public partial class EngineLight
             }
             set_curve(StringIndex(value, 0));
         }
-        else if (CRuntime.StrICmp(name, "color_curve") == 0)
+        else if (string.Equals(name, "color_curve", StringComparison.OrdinalIgnoreCase))
         {
-            string curve = Text.Fit(StringIndex(value, 0), 128 - 1);
+            string curve = StringIndex(value, 0);
             set_color_curve(curve, (float)ValueNum(value, 1));
         }
     }
 
     public static int type_from_name(string? name)
     {
-        if (CRuntime.StrICmp(name, "AMBIENT") == 0)
+        if (string.Equals(name, "AMBIENT", StringComparison.OrdinalIgnoreCase))
         {
             return AMBIENT;
         }
-        if (CRuntime.StrICmp(name, "POINT") == 0)
+        if (string.Equals(name, "POINT", StringComparison.OrdinalIgnoreCase))
         {
             return POINT;
         }
-        if (CRuntime.StrICmp(name, "CONE") == 0)
+        if (string.Equals(name, "CONE", StringComparison.OrdinalIgnoreCase))
         {
             return SPOT;
         }
-        if (CRuntime.StrICmp(name, "DIRECTIONAL") == 0)
+        if (string.Equals(name, "DIRECTIONAL", StringComparison.OrdinalIgnoreCase))
         {
             return DIRECTIONAL;
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: invalid [LightSource] type = '%s'", "Lancer/cmn/EngineLight.cpp", 613, name);
+        GameLog.Error($"Lancer/cmn/EngineLight.cpp(613) : *** ERROR: invalid [LightSource] type = '{name}'");
         return INVALID;
     }
 
@@ -548,7 +550,7 @@ public partial class EngineLight
         {
             if (type != POINT && type != SPOT && type != DIRECTIONAL)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Invalid dynamic light type (%s)", "Lancer/cmn/EngineLight.cpp", 635, name);
+                GameLog.Error($"Lancer/cmn/EngineLight.cpp(635) : *** ERROR: Invalid dynamic light type ({name})");
             }
             atten_curve = graph;
             animated = true;
@@ -582,7 +584,7 @@ public partial class EngineLight
 internal static partial class EngineLight_cpp
 {
     internal static EngineLightList activeLights = new();
-    internal static int viewspaceLights = -1;
+    internal static bool? viewspaceLights = null;
 
     internal static bool IsBlack(in Vector color)
     {

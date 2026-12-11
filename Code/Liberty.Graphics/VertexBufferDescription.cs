@@ -11,15 +11,19 @@ public readonly partial record struct VertexItem(ReadOnlyMemory<byte> Data, int 
     }
 }
 
+[Flags]
+public enum VertexDescriptionFlags : uint
+{
+    None = 0,
+
+    ArrayOfStructures = 1 << 1,
+
+    Indexed = 1 << 2,
+}
+
 public sealed class VertexBufferDescription
 {
-    public const uint ArrayOfStructures = 1 << 1;
-
-    public const uint Indexed = 1 << 2;
-
     public const int MapChannels = 2;
-
-    private const uint SameFormat = 1 << 0;
 
     private const int Rhw = 1 << 0;
     private const int NormalBit = 1 << 1;
@@ -27,15 +31,15 @@ public sealed class VertexBufferDescription
     private const int Map0 = 1 << 4;
     private const int Map1 = 1 << 5;
 
-    private const uint FormatPN = VertexFormat.Xyz | VertexFormat.Normal;
-    private const uint FormatPNU = FormatPN | 0x100;
-    private const uint FormatPNCU = FormatPN | VertexFormat.Diffuse | 0x100;
-    private const uint FormatPNUU = FormatPN | 0x200;
-    private const uint FormatPNCUU = FormatPN | VertexFormat.Diffuse | 0x200;
+    private const VertexFormat FormatPN = VertexFormat.Xyz | VertexFormat.Normal;
+    private const VertexFormat FormatPNU = FormatPN | VertexFormat.Texture1;
+    private const VertexFormat FormatPNCU = FormatPN | VertexFormat.Diffuse | VertexFormat.Texture1;
+    private const VertexFormat FormatPNUU = FormatPN | VertexFormat.Texture2;
+    private const VertexFormat FormatPNCUU = FormatPN | VertexFormat.Diffuse | VertexFormat.Texture2;
 
     private readonly VertexItem[] mapCoordinates = new VertexItem[MapChannels];
 
-    public uint Flags { get; set; }
+    public VertexDescriptionFlags Flags { get; set; }
 
     public VertexItem Positions { get; set; }
 
@@ -45,50 +49,54 @@ public sealed class VertexBufferDescription
 
     public Span<VertexItem> MapCoordinates => mapCoordinates;
 
-    public uint Format { get; set; }
+    public VertexFormat Format { get; set; }
 
     public int VertexCount { get; set; }
 
-    public void Copy(Span<byte> destination, uint format, int start, int count)
+    public void Copy(Span<byte> destination, VertexFormat format, int start, int count) => Copy(destination, format, start, count, 0);
+
+    public void CopyTo(Span<byte> destination, VertexFormat format, int start, int count) => Copy(destination, format, start, count, start);
+
+    private void Copy(Span<byte> destination, VertexFormat format, int start, int count, int first)
     {
-        uint path = Format == format ? SameFormat : 0;
-        path |= Flags & (ArrayOfStructures | Indexed);
-        switch (path)
+        const VertexDescriptionFlags ArrayOfStructures = VertexDescriptionFlags.ArrayOfStructures;
+        const VertexDescriptionFlags Indexed = VertexDescriptionFlags.Indexed;
+        switch (Flags & (ArrayOfStructures | Indexed), Format == format)
         {
-            case 0:
-                if (!CopyConversion(destination, format, start, count, false))
+            case (0, false):
+                if (!CopyConversion(destination, format, start, count, false, first))
                 {
-                    CopyItems(destination, format, start, count, false);
+                    CopyItems(destination, format, start, count, false, first);
                 }
                 break;
-            case SameFormat:
-                CopySameFormat(destination, format, start, count, false);
+            case (0, true):
+                CopySameFormat(destination, format, start, count, false, first);
                 break;
-            case ArrayOfStructures:
-                CopyItems(destination, format, start, count, false);
+            case (ArrayOfStructures, false):
+                CopyItems(destination, format, start, count, false, first);
                 break;
-            case ArrayOfStructures | SameFormat:
+            case (ArrayOfStructures, true):
             {
-                int size = VertexFormat.Size(format);
-                Positions.Data.Span.Slice(start * Positions.Stride, count * size).CopyTo(destination[(start * size)..]);
+                int size = format.Size();
+                Positions.Data.Span.Slice(start * Positions.Stride, count * size).CopyTo(destination[((start - first) * size)..]);
                 break;
             }
-            case Indexed:
-                if (!CopyConversion(destination, format, start, count, true))
+            case (Indexed, false):
+                if (!CopyConversion(destination, format, start, count, true, first))
                 {
-                    CopyItems(destination, format, start, count, true);
+                    CopyItems(destination, format, start, count, true, first);
                 }
                 break;
-            case Indexed | SameFormat:
-                CopySameFormat(destination, format, start, count, true);
+            case (Indexed, true):
+                CopySameFormat(destination, format, start, count, true, first);
                 break;
-            case Indexed | ArrayOfStructures | SameFormat:
-                CopyItems(destination, format, start, count, true);
+            case (Indexed | ArrayOfStructures, true):
+                CopyItems(destination, format, start, count, true, first);
                 break;
         }
     }
 
-    private bool CopyConversion(Span<byte> destination, uint format, int start, int count, bool indexed)
+    private bool CopyConversion(Span<byte> destination, VertexFormat format, int start, int count, bool indexed, int first)
     {
         (bool color, int sets) = (Format, format, indexed) switch
         {
@@ -105,16 +113,16 @@ public sealed class VertexBufferDescription
         {
             return false;
         }
-        CopyFixed(destination, format, start, count, indexed, color, sets);
+        CopyFixed(destination, format, start, count, indexed, color, sets, first);
         return true;
     }
 
-    private void CopySameFormat(Span<byte> destination, uint format, int start, int count, bool indexed)
+    private void CopySameFormat(Span<byte> destination, VertexFormat format, int start, int count, bool indexed, int first)
     {
         int index = TableIndex(format);
         if (index == 64)
         {
-            CopyItems(destination, format, start, count, indexed);
+            CopyItems(destination, format, start, count, indexed, first);
             return;
         }
         if ((index & Rhw) != 0 || ((index & Color1) != 0 && (index & (Color1 >> 1)) == 0) || ((index & Map1) != 0 && (index & Map0) == 0))
@@ -129,39 +137,40 @@ public sealed class VertexBufferDescription
             : (!color && sets == 1));
         if (fixedLayout)
         {
-            CopyFixed(destination, format, start, count, indexed, color, sets);
+            CopyFixed(destination, format, start, count, indexed, color, sets, first);
         }
         else
         {
-            CopyItems(destination, format, start, count, indexed);
+            CopyItems(destination, format, start, count, indexed, first);
         }
     }
 
-    private static int TableIndex(uint format)
+    private static int TableIndex(VertexFormat format)
     {
-        if (VertexFormat.TextureSets(format) > 2 && (format & VertexFormat.XyzRhw) == 0)
+        if (format.TextureSets() > 2 && (format & VertexFormat.XyzRhw) == 0)
         {
             return 64;
         }
-        int index = (int)((format >> 8) & 0x03) << 4;
+        uint bits = (uint)format;
+        int index = (int)((bits >> 8) & 0x03) << 4;
         if (index == Map1)
         {
             index = Map1 | Map0;
         }
-        index |= (int)((format >> 6) & 0x03) << 2;
-        index |= (int)((format >> 4) & 0x01) << 1;
-        index |= (int)((format >> 2) & 0x01);
+        index |= (int)((bits >> 6) & 0x03) << 2;
+        index |= (int)((bits >> 4) & 0x01) << 1;
+        index |= (int)((bits >> 2) & 0x01);
         return index;
     }
 
-    private void CopyFixed(Span<byte> destination, uint format, int start, int count, bool indexed, bool color, int sets)
+    private void CopyFixed(Span<byte> destination, VertexFormat format, int start, int count, bool indexed, bool color, int sets, int first)
     {
-        int size = VertexFormat.Size(format);
+        int size = format.Size();
         int colorOffset = 24;
         int mapOffset = (format & VertexFormat.Diffuse) != 0 ? 28 : 24;
         for (int vertex = start; vertex < start + count; vertex++)
         {
-            Span<byte> output = destination.Slice(vertex * size, size);
+            Span<byte> output = destination.Slice((vertex - first) * size, size);
             Positions.Of(vertex, indexed, 12, 12).CopyTo(output);
             Normals.Of(vertex, indexed, 12, 12).CopyTo(output[12..]);
             if (color)
@@ -175,20 +184,20 @@ public sealed class VertexBufferDescription
         }
     }
 
-    private void CopyItems(Span<byte> destination, uint format, int start, int count, bool indexed)
+    private void CopyItems(Span<byte> destination, VertexFormat format, int start, int count, bool indexed, int first)
     {
         bool sourceNormal = (Format & VertexFormat.Normal) != 0;
         bool sourceColor = (Format & VertexFormat.Diffuse) != 0;
-        int sourceSets = Math.Min(VertexFormat.TextureSets(Format), MapChannels);
-        int positionSize = VertexFormat.PositionSize(format);
+        int sourceSets = Math.Min(Format.TextureSets(), MapChannels);
+        int positionSize = format.PositionSize();
         bool normal = (format & VertexFormat.Normal) != 0;
         bool color = (format & VertexFormat.Diffuse) != 0;
         bool specular = (format & VertexFormat.Specular) != 0;
-        int sets = VertexFormat.TextureSets(format);
-        int size = VertexFormat.Size(format);
+        int sets = format.TextureSets();
+        int size = format.Size();
         for (int vertex = start; vertex < start + count; vertex++)
         {
-            Span<byte> output = destination.Slice(vertex * size, size);
+            Span<byte> output = destination.Slice((vertex - first) * size, size);
             Positions.Of(vertex, indexed, Positions.Stride, 12).CopyTo(output);
             int offset = positionSize;
             if (normal)
@@ -213,7 +222,7 @@ public sealed class VertexBufferDescription
             }
             for (int set = 0; set < sets; set++)
             {
-                int slot = VertexFormat.TextureSetSize(format, set) * 4;
+                int slot = format.TextureSetSize(set) * 4;
                 if (set < sourceSets)
                 {
                     VertexItem coordinates = mapCoordinates[set];

@@ -217,12 +217,12 @@ public sealed class DeformableObject : IAnimationEventHandler
                 {
                     if (level == 0)
                     {
-                        if ((description.Flags & DeformPartDesc.SkipFirstLod) == DeformPartDesc.SkipFirstLod)
+                        if ((description.Flags & DeformPartFlags.SkipFirstLod) == DeformPartFlags.SkipFirstLod)
                         {
                             continue;
                         }
                     }
-                    else if ((description.Flags & DeformPartDesc.SkipHighLods) == DeformPartDesc.SkipHighLods)
+                    else if ((description.Flags & DeformPartFlags.SkipHighLods) == DeformPartFlags.SkipHighLods)
                     {
                         break;
                     }
@@ -343,7 +343,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         return a;
     }
 
-    public void Render(IRenderCamera camera, IMaterial? material, uint flags)
+    public void Render(IRenderCamera camera, IMaterial? material, Meshes.RenderFlags flags)
     {
         Visibility visibility = Visibility.Undetermined;
 
@@ -370,15 +370,14 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         if (visibility >= Visibility.PartiallyVisible && component.Graphics != null)
         {
-            const uint DontCullFrustum = 0x0100;
-            const uint RelativeLod = 0x0008;
-            Visibility childVisibility = component.Graphics.RenderInstance(camera, Root, 1.0f, flags | DontCullFrustum | RelativeLod, material);
+            Visibility childVisibility = component.Graphics.RenderInstance(camera, Root, 1.0f,
+                flags | Meshes.RenderFlags.DontCullFrustum | Meshes.RenderFlags.RelativeLod, material);
             visibility = CombineVisibility(visibility, childVisibility);
         }
     }
 
     public int StartMotion(ScriptSet? set, string scriptName, float startTime, float transitionDuration, float timeScale = 1.0f,
-        float weight = 1.0f, uint flags = AnimationFlags.Forward, float heading = -1.0f, nint motionUserData = 0)
+        float weight = 1.0f, AnimationFlags flags = AnimationFlags.Forward, float heading = -1.0f, nint motionUserData = 0)
     {
         int result = -1;
 
@@ -726,10 +725,10 @@ public sealed class DeformableObject : IAnimationEventHandler
         StartParameters parameters = new()
         {
             TransitionDuration = transitionDuration,
-            Flags = (description.Flags & AimDesc.Overlay) != 0 ? AnimationFlags.Overlay : 0,
+            Flags = (description.Flags & AimFlags.Overlay) != 0 ? AnimationFlags.Overlay : 0,
         };
 
-        Span<float> state = stackalloc float[7];
+        Span<float> state = new float[7];
         for (int i = 0; i < joints.Length; i++)
         {
             Target target = new() { Type = TargetType.Joint, Instance = joints[i] };

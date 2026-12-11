@@ -1,5 +1,5 @@
 global using Liberty.Engine.Mathematics;
-global using Liberty.Game.Runtime;
+global using Liberty.Engine.Components;
 global using static Liberty.Platform.FloatConversion;
 global using Liberty.Game.Common;
 global using static Liberty.Game.Common.Globals;

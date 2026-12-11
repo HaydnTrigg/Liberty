@@ -1,6 +1,7 @@
 global using static Liberty.Game.Content.EncounterStateMachine_h;
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class SolarStateMessage : StateMachineMessage
 {
@@ -176,8 +177,8 @@ public partial class EncounterObjectsObjective : EncounterObjective
         return 3;
     }
 
-    public StdVector<uint> ids = new();
-    public StdVector<MPlayer?>? players;
+    public List<uint> ids = new();
+    public List<MPlayer?>? players;
 }
 
 public partial class EncounterTimedObjective : EncounterObjective
@@ -196,8 +197,20 @@ public partial class EncounterTimedObjective : EncounterObjective
     public int time;
 }
 
-public partial class EncounterRuleTable : StdMap<int, EncounterObjective?>
+public partial class EncounterRuleTable : SortedDictionary<int, EncounterObjective?>
 {
+    public new EncounterObjective? this[int type]
+    {
+        get
+        {
+            if (!TryGetValue(type, out EncounterObjective? objective))
+            {
+                Add(type, null);
+            }
+            return objective;
+        }
+        set => base[type] = value;
+    }
 }
 
 public partial class EncounterCommLine : GcsPlayerLine
@@ -213,7 +226,7 @@ public partial class EncounterCommLine : GcsPlayerLine
 
     public int speaker;
     public int audience;
-    public string line { get; set => field = Text.Fit(value ?? "", 63); } = "";
+    public string line = "";
     public bool ready;
 
     public new EncounterCommLine Clone()
@@ -233,7 +246,7 @@ public partial class EncounterCommLine : GcsPlayerLine
     }
 }
 
-public partial class EncounterCondition : GcsCopyableSequence, IClone<EncounterCondition>
+public partial class EncounterCondition : GcsCopyableSequence
 {
     public EncounterCondition()
     {
@@ -255,7 +268,8 @@ public partial class EncounterCondition : GcsCopyableSequence, IClone<EncounterC
 
     public void CopyFrom(EncounterCondition other)
     {
-        lines.CopyFrom(other.lines);
+        lines.Clear();
+        lines.AddRange(other.lines);
         done = other.done;
         started = other.started;
         delay = other.delay;
@@ -263,7 +277,7 @@ public partial class EncounterCondition : GcsCopyableSequence, IClone<EncounterC
     }
 }
 
-public partial class EncounterObjectPart : MissionLoot, IClone
+public partial class EncounterObjectPart : MissionLoot
 {
     public EncounterObjectPart()
     {
@@ -290,8 +304,6 @@ public partial class EncounterObjectPart : MissionLoot, IClone
         goal = other.goal;
         critical_loot = other.critical_loot;
     }
-
-    object IClone.CloneObject() => Clone();
 }
 
 public partial class EncounterShipSpawn : MissionShip
@@ -299,15 +311,15 @@ public partial class EncounterShipSpawn : MissionShip
     public EncounterShipSpawn()
     {
         name = null;
-        flags = OBJECT_TARGET;
+        flags = EncounterObjectFlags.Target;
         role = SHIP_ROLE_DEFENSIVE;
     }
 
     public SpaceNpc npc = new();
     public NpcRepInfo? name;
-    public uint flags;
+    public EncounterObjectFlags flags;
     public int role;
-    public StdVector<EncounterObjectPart> parts = new(() => new EncounterObjectPart());
+    public List<EncounterObjectPart> parts = new();
 
     public new EncounterShipSpawn Clone()
     {
@@ -323,11 +335,7 @@ public partial class EncounterShipSpawn : MissionShip
         name = other.name;
         flags = other.flags;
         role = other.role;
-        parts.clear();
-        foreach (EncounterObjectPart part in other.parts)
-        {
-            parts.push_back(part.Clone());
-        }
+        EncounterObject.CopyParts(parts, other.parts);
     }
 }
 
@@ -346,13 +354,12 @@ public partial class EncounterShipGroup
     public SystemInfo? system;
     public Transform transform = Transform.Identity;
     public float attitude;
-    public string launch_solar { get; set => field = Text.Fit(value ?? "", 47); } = "";
     public ID_String formation = new();
-    public StdVector<EncounterShipSpawn> ships = new(() => new EncounterShipSpawn());
+    public List<EncounterShipSpawn> ships = new();
     public int id;
 }
 
-public partial class EncounterShipGroups : StdVector<EncounterShipGroup>
+public partial class EncounterShipGroups : List<EncounterShipGroup>
 {
     public bool has_waiting()
     {
@@ -375,7 +382,7 @@ public partial class EncounterSolarGroup : MissionSolar
         solar = null;
         kind = -1;
         system = 0;
-        flags = OBJECT_INVINCIBLE;
+        flags = EncounterObjectFlags.Invincible;
         hit_points = -1;
     }
 
@@ -383,9 +390,9 @@ public partial class EncounterSolarGroup : MissionSolar
     public KillableSolar? solar;
     public int kind;
     public new uint system;
-    public uint flags;
+    public EncounterObjectFlags flags;
     public int hit_points;
-    public StdVector<EncounterObjectPart> parts = new(() => new EncounterObjectPart());
+    public List<EncounterObjectPart> parts = new();
 }
 
 public partial class EncounterSpawner : MessageHandler
@@ -395,7 +402,7 @@ public partial class EncounterSpawner : MessageHandler
     }
 
     public bool active;
-    public StdList<EncounterCondition> conditions = new(() => new EncounterCondition());
+    public List<EncounterCondition> conditions = new();
     public EncounterRuleTable table = new();
 
     public MessageHandler_State MessageHandler_state { get; } = new();
@@ -450,7 +457,7 @@ public partial class PreBattleSpawner : BattleShipSpawner
 public partial class MainBattleSolarSpawner : EncounterSpawner
 {
     public Vector position;
-    public StdList<EncounterSolarGroup> groups = new(() => new EncounterSolarGroup());
+    public List<EncounterSolarGroup> groups = new();
 
     protected override void Destruct()
     {
@@ -482,7 +489,7 @@ public partial class EncounterObject
     {
         hostile = true;
         state = OBJECT_ALIVE;
-        flags = 0;
+        flags = EncounterObjectFlags.None;
         attitude = ENCOUNTER_NO_ATTITUDE;
         @object = 0;
         npc = null;
@@ -500,28 +507,35 @@ public partial class EncounterObject
     }
 
     public bool hostile;
-    public string name { get; set => field = Text.Fit(value ?? "", 47); } = "";
     public int state;
-    public uint flags;
+    public EncounterObjectFlags flags;
     public float attitude;
     public uint @object;
     public NpcShip? npc;
-    public StdVector<EncounterObjectPart> parts = new(() => new EncounterObjectPart());
+    public List<EncounterObjectPart> parts = new();
 
     public void CopyFrom(EncounterObject other)
     {
         hostile = other.hostile;
-        name = other.name;
         state = other.state;
         flags = other.flags;
         attitude = other.attitude;
         @object = other.@object;
         npc = other.npc;
-        parts.CopyFromDeep(other.parts);
+        CopyParts(parts, other.parts);
+    }
+
+    public static void CopyParts(List<EncounterObjectPart> parts, List<EncounterObjectPart> other)
+    {
+        parts.Clear();
+        foreach (EncounterObjectPart part in other)
+        {
+            parts.Add(part.Clone());
+        }
     }
 }
 
-public partial class EncounterSolar : EncounterObject, IClone<EncounterSolar>
+public partial class EncounterSolar : EncounterObject
 {
     public EncounterSolar()
     {
@@ -547,7 +561,7 @@ public partial class EncounterSolar : EncounterObject, IClone<EncounterSolar>
     }
 }
 
-public partial class EncounterLoot : EncounterObject, IClone<EncounterLoot>
+public partial class EncounterLoot : EncounterObject
 {
     public EncounterLoot()
     {
@@ -588,7 +602,7 @@ public partial class EncounterLoot : EncounterObject, IClone<EncounterLoot>
     }
 }
 
-public partial class EncounterShip : EncounterObject, IClone<EncounterShip>
+public partial class EncounterShip : EncounterObject
 {
     public EncounterShip()
     {
@@ -614,7 +628,7 @@ public partial class EncounterShip : EncounterObject, IClone<EncounterShip>
     }
 }
 
-public partial class EncounterObjectList : StdList<EncounterObject?>
+public partial class EncounterObjectList : List<EncounterObject?>
 {
 }
 
@@ -622,7 +636,7 @@ public abstract partial class EncounterObjectMachine : StateMachineMessageHandle
 {
     public EncounterObjectMachine(uint owner)
     {
-        StateMachineMessageHandler.Construct(this, g_message_router);
+        StateMachineMessageHandler.Construct(this, ContentModule.Current.g_message_router);
         this.owner = owner;
     }
 
@@ -665,7 +679,7 @@ public partial class EncounterSolarMachine : EncounterObjectMachine
 
     public void add(EncounterSolar record)
     {
-        solars.push_back(record.Clone());
+        solars.Add(record.Clone());
     }
 
     public EncounterObjectList solars = new();
@@ -698,7 +712,7 @@ public partial class EncounterShipMachine : EncounterObjectMachine
 
     public void add(EncounterShip record)
     {
-        ships.push_back(record.Clone());
+        ships.Add(record.Clone());
     }
 
     public EncounterObjectList ships = new();
@@ -748,6 +762,14 @@ public partial class BattleEncounter : EncounterGroup
     }
 }
 
+[global::System.Flags]
+public enum EncounterObjectFlags : uint
+{
+    None = 0,
+    Invincible = 1,
+    Target = 2,
+}
+
 public static partial class Globals
 {
     public const float ENCOUNTER_NO_ATTITUDE = -2.0f;
@@ -763,23 +785,22 @@ public static partial class Globals
     public const float BATTLE_RETURN_TIME_MP = 45.0f;
     public const float BATTLE_END_DELAY = 5.0f;
     public const float BATTLE_END_FLAGS_TIME = 120.0f;
-    public static float g_battle_return_time = 30.0f;
-    public static uint MSG_SHIP_DESTROYED;
-    public static uint MSG_SHIP_GROUP_DESTROYED;
-    public static uint MSG_SHIP_LAST_DESTROYED;
-    public static uint MSG_SOLAR_DESTROYED;
-    public static uint MSG_LOOT_CREATED;
-    public static uint MSG_LOOT_DESTROYED;
-    public static uint MSG_LOOT_TRACTORED;
-    public static uint MSG_LOOT_ALL_GONE;
-    public static uint MSG_LOOT_DOCKED;
-    public static uint MSG_LOOT_DROPPED;
-    public static uint MSG_LOOT_VANISHED;
-    public static uint MSG_DROP_LOOT;
-    public static uint MSG_RETURN_TIME;
-    public static uint MSG_SPAWN_GROUP;
-    public static uint MSG_ENCOUNTER_RULE;
-    public static uint MSG_ENCOUNTER_EVENT;
+    public const uint MSG_SHIP_DESTROYED = 7;
+    public const uint MSG_SHIP_GROUP_DESTROYED = 8;
+    public const uint MSG_SHIP_LAST_DESTROYED = 9;
+    public const uint MSG_SOLAR_DESTROYED = 10;
+    public const uint MSG_LOOT_CREATED = 11;
+    public const uint MSG_LOOT_DESTROYED = 12;
+    public const uint MSG_LOOT_TRACTORED = 13;
+    public const uint MSG_LOOT_ALL_GONE = 14;
+    public const uint MSG_LOOT_DOCKED = 15;
+    public const uint MSG_LOOT_DROPPED = 16;
+    public const uint MSG_LOOT_VANISHED = 17;
+    public const uint MSG_DROP_LOOT = 22;
+    public const uint MSG_RETURN_TIME = 18;
+    public const uint MSG_SPAWN_GROUP = 19;
+    public const uint MSG_ENCOUNTER_RULE = 20;
+    public const uint MSG_ENCOUNTER_EVENT = 21;
 }
 
 public static partial class EncounterStateMachine_h
@@ -852,10 +873,13 @@ public static partial class EncounterStateMachine_h
     public const int OBJECT_ALIVE = 2;
     public const int OBJECT_DESTROYED = 3;
     public const int OBJECT_CARRIED = 4;
-    public const int OBJECT_INVINCIBLE = 1;
-    public const int OBJECT_TARGET = 2;
     public const int SPAWN_WITH_PREVIOUS = 0;
     public const int SPAWN_AFTER_START = 1;
     public const int SPAWN_AFTER_PREVIOUS = 2;
     public const int SPAWN_SHIPS_LEFT = 3;
+}
+
+public sealed partial class ContentModule
+{
+    internal float g_battle_return_time = 30.0f;
 }

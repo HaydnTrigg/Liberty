@@ -9,7 +9,7 @@ public partial class ArchetypeCache
         for (int i = 0; i < count; i++)
         {
             MaterialLib_Release(ref materials[i]);
-            DALib.Engine.ReleaseArchetype(archetype[i]);
+            EngineHost.Engine.ReleaseArchetype(archetype[i]);
         }
         reset();
     }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -30,11 +31,6 @@ public partial class StateMachineMessage
     public virtual StateMachineMessage? clone()
     {
         return Clone();
-    }
-
-    public static uint GenerateUniqueMessageType()
-    {
-        return ++s_unique_message_type_generator;
     }
 
     public float get_delivery_time()
@@ -203,28 +199,27 @@ public partial interface StateMachineGroup
 
     static void Destruct(StateMachineGroup self)
     {
-        StdList<StateMachineMessageHandler?>.Iterator it = self.machines.begin();
-        while (it != self.machines.end())
+        while (self.machines.First is LinkedListNode<StateMachineMessageHandler?> node)
         {
-            it.Value!.Delete();
-            it = self.machines.erase(it);
+            node.Value!.Delete();
+            self.machines.Remove(node);
         }
         StateMachineMessageHandler.Destruct(self);
     }
 
     static void add_state_machine(StateMachineGroup self, StateMachineMessageHandler? machine)
     {
-        self.machines.push_back(machine);
+        self.machines.AddLast(machine);
         machine!.start();
     }
 
     static void remove_state_machine(StateMachineGroup self, StateMachineMessageHandler? machine)
     {
-        for (StdList<StateMachineMessageHandler?>.Iterator it = self.machines.begin(); it != self.machines.end(); ++it)
+        for (LinkedListNode<StateMachineMessageHandler?>? node = self.machines.First; node != null; node = node.Next)
         {
-            if (it.Value == machine)
+            if (node.Value == machine)
             {
-                self.dying.push_back(it);
+                self.dying.Add(node);
                 return;
             }
         }
@@ -241,10 +236,9 @@ public partial interface StateMachineGroup
         self.remove_dying_machines();
         if (@event!.get_event_type() != SM_EVENT_MESSAGE)
         {
-            for (StdList<StateMachineMessageHandler?>.Iterator it = self.machines.begin(); it != self.machines.end(); ++it)
+            for (LinkedListNode<StateMachineMessageHandler?>? node = self.machines.First; node != null; node = node.Next)
             {
-                StateMachineMessageHandler? machine = it.Value;
-                machine!.process(@event);
+                node.Value!.process(@event);
             }
             self.remove_dying_machines();
         }
@@ -252,12 +246,12 @@ public partial interface StateMachineGroup
 
     static void remove_dying_machines(StateMachineGroup self)
     {
-        StdList<StdList<StateMachineMessageHandler?>.Iterator>.Iterator it = self.dying.begin();
-        while (it != self.dying.end())
+        while (self.dying.Count != 0)
         {
-            it.Value.Value!.Delete();
-            self.machines.erase(it.Value);
-            it = self.dying.erase(it);
+            LinkedListNode<StateMachineMessageHandler?> node = self.dying[0];
+            node.Value!.Delete();
+            self.machines.Remove(node);
+            self.dying.RemoveAt(0);
         }
     }
 }

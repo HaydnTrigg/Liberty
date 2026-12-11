@@ -92,8 +92,8 @@ internal sealed class TransitionNode : MotionNode
             return;
         }
 
-        Span<float> u0 = stackalloc float[7];
-        Span<float> u1 = stackalloc float[7];
+        Span<float> u0 = new float[7];
+        Span<float> u1 = new float[7];
 
         m0.Evaluate(u0, stack);
         m1.Evaluate(u1, stack);

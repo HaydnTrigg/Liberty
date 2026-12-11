@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.Script_cpp;
 
@@ -100,15 +101,14 @@ public partial class ThornScript
         SetpointInfo? info = room.room_data.find_setpoint_generic(setpoint, name);
         if (info == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Generic script %s applied on trigger %s uses special marker %s mapping to %s which not exist in setpoint layer\n",
-                "Lancer/gf/Script.cpp", 179, name, trigger, label, setpoint);
+            GameLog.Error($"Lancer/gf/Script.cpp(179) : *** ERROR: Generic script {name} applied on trigger {trigger} uses special marker {label} mapping to {setpoint} which not exist in setpoint layer\n");
             return;
         }
 
         Csys frame = csys.trans_to_frame(info.csys);
         marker.SetPosition(frame.pos);
         marker.SetOrientation(frame.orient);
-        if (CRuntime.StrICmp(label, "special/p") == 0)
+        if (string.Equals(label, "special/p", StringComparison.OrdinalIgnoreCase))
         {
             SupportObject? player = room.find_player_character();
             if (player != null)
@@ -179,8 +179,7 @@ public partial class ThornScript
         RoomCameraInfo? info = room.room_data.find_camera_generic(remapped, name);
         if (info == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot find remapped special camera %s implied by special camera name %s and character hardpoint name %s\n",
-                "Lancer/gf/Script.cpp", 258, remapped, label, trigger);
+            GameLog.Error($"Lancer/gf/Script.cpp(258) : *** ERROR: Cannot find remapped special camera {remapped} implied by special camera name {label} and character hardpoint name {trigger}\n");
             return;
         }
 
@@ -232,7 +231,7 @@ public partial class ThornScript
     public Thorn_Component? create_compound(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         int category = PetalInterfaceDatabase.get_category(ThornGetUserString(engine, index, "category"));
-        if (category == PROP_SHIP && CRuntime.StrICmp(entity.TemplateName, PlayerShip) == 0 && ShipObject_GetPlayer() == null)
+        if (category == PROP_SHIP && string.Equals(entity.TemplateName, PlayerShip, StringComparison.OrdinalIgnoreCase) && ShipObject_GetPlayer() == null)
         {
             return null;
         }
@@ -270,7 +269,7 @@ public partial class ThornScript
         string? value = ThornGetUserString(engine, index, "Actor");
         if (value != null)
         {
-            actor = CRuntime._strlwr(value);
+            actor = value.ToLowerInvariant();
         }
 
         CharacterObject? character = load_character(entity, actor);
@@ -285,7 +284,7 @@ public partial class ThornScript
         character.sort_group = entity.SortGroup;
         character.render_type = 0;
         malloc_strcpy(ref actor_entity.name, entity.Label);
-        if (actor != null && CRuntime.StrICmp(actor, "player") == 0)
+        if (actor != null && string.Equals(actor, "player", StringComparison.OrdinalIgnoreCase))
         {
             player_bound = true;
             player = character;
@@ -304,7 +303,7 @@ public partial class ThornScript
         }
 
         Thorn_Sound sound = new Thorn_Sound(csys, this, entity);
-        bool spatial = (entity.Flags & global::Liberty.Engine.Thorn.ThornFlags.Sound3D) != 0;
+        bool spatial = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.Sound3D) != 0;
 
         string? template_name = entity.TemplateName;
         bool voice = HasPrefix(template_name, VoiceProfileName);
@@ -319,8 +318,7 @@ public partial class ThornScript
             string? speaker = ThornGetUserString(engine, index, "speaker");
             if (speaker == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Voice profile sound %s in script %s needs a speaker property",
-                    "Lancer/gf/Script.cpp", 407, entity.TemplateName, name);
+                GameLog.Error($"Lancer/gf/Script.cpp(407) : *** ERROR: Voice profile sound {entity.TemplateName} in script {name} needs a speaker property");
             }
             sound.set_speaker(speaker);
         }
@@ -381,7 +379,7 @@ public partial class ThornScript
             PropObject? prop = room.find_prop(entity.Label);
             if (prop == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot find referenced prop %s in the set layer", "Lancer/gf/Script.cpp", 471, entity.Label);
+                GameLog.Error($"Lancer/gf/Script.cpp(471) : *** ERROR: Cannot find referenced prop {entity.Label} in the set layer");
                 return;
             }
             @object = prop;
@@ -391,12 +389,12 @@ public partial class ThornScript
         }
 
         category = PetalInterfaceDatabase.get_category(ThornGetUserString(engine, index, "category"));
-        if (category == PROP_SHIP && CRuntime.StrICmp(entity.TemplateName, PlayerShip) == 0)
+        if (category == PROP_SHIP && string.Equals(entity.TemplateName, PlayerShip, StringComparison.OrdinalIgnoreCase))
         {
             ShipObject? ship = ShipObject_GetPlayer();
             if (ship == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/gf/Script.cpp", 488, "No player ship");
+                GameLog.Error("Lancer/gf/Script.cpp(488) : ERROR:General:No player ship");
             }
             @object = ship;
             instance = ship.get_instance();
@@ -438,9 +436,9 @@ public partial class ThornScript
         bool is_vendor = false;
         if (actor != null)
         {
-            is_player = CRuntime.StrICmp(actor, "player") == 0;
-            is_vendor = CRuntime.StrICmp(actor, "bartender") == 0 || CRuntime.StrICmp(actor, "trader") == 0 || CRuntime.StrICmp(actor, "shipdealer") == 0
-                || CRuntime.StrICmp(actor, "equipment") == 0;
+            is_player = string.Equals(actor, "player", StringComparison.OrdinalIgnoreCase);
+            is_vendor = string.Equals(actor, "bartender", StringComparison.OrdinalIgnoreCase) || string.Equals(actor, "trader", StringComparison.OrdinalIgnoreCase) || string.Equals(actor, "shipdealer", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(actor, "equipment", StringComparison.OrdinalIgnoreCase);
         }
 
         CharacterObject? character = null;
@@ -449,7 +447,7 @@ public partial class ThornScript
             character = room.find_player_character();
             if (character == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/gf/Script.cpp", 543, "Player hardpoint is missing, so script cannot connect to the player.\n");
+                GameLog.Error("Lancer/gf/Script.cpp(543) : ERROR:General:Player hardpoint is missing, so script cannot connect to the player.\n");
                 return null;
             }
         }
@@ -476,7 +474,7 @@ public partial class ThornScript
             }
             else if (binding_method != 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/gf/Script.cpp", 570, "Invalid character binding method\n");
+                GameLog.Error("Lancer/gf/Script.cpp(570) : ERROR:General:Invalid character binding method\n");
             }
 
             if (character == null)
@@ -514,8 +512,8 @@ public partial class ThornScript
         {
             global::Liberty.Engine.Thorn.ThornEntity? entity = engine.GetEntityData(i);
             bool reference = IsReference(entity);
-            bool lit_ambient = (entity.Flags & global::Liberty.Engine.Thorn.ThornFlags.LitAmbient) != 0;
-            bool lit_dynamic = (entity.Flags & global::Liberty.Engine.Thorn.ThornFlags.LitDynamic) != 0;
+            bool lit_ambient = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.LitAmbient) != 0;
+            bool lit_dynamic = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.LitDynamic) != 0;
             bool fog = ThornGetUserString(engine, i, "nofog") == null;
             bool running_lights = ThornGetUserString(engine, i, "running_lights") != null;
             string? priority = ThornGetUserString(engine, i, "priority");
@@ -539,7 +537,7 @@ public partial class ThornScript
                         }
                         if (priority != null)
                         {
-                            camera_priority = CRuntime.atoi(priority);
+                            camera_priority = LeadingNumber.Integer(priority);
                         }
                         component = scene = create_scene(entity);
                     }
@@ -554,7 +552,7 @@ public partial class ThornScript
                     {
                         component = create_sound_reference(entity);
                     }
-                    else if (CRuntime.StrICmp(entity.TemplateName, PlayerShipSound) != 0)
+                    else if (!string.Equals(entity.TemplateName, PlayerShipSound, StringComparison.OrdinalIgnoreCase))
                     {
                         component = create_sound(i, entity);
                     }
@@ -588,11 +586,11 @@ public partial class ThornScript
                     if (priority != null || RtcSlider.is_enabled("script_particles"))
                     {
                         string? template_name = entity.TemplateName;
-                        if (CRuntime.StrICmp(template_name, PlayerShipEngines) == 0)
+                        if (string.Equals(template_name, PlayerShipEngines, StringComparison.OrdinalIgnoreCase))
                         {
                             component = create_player_engine_psys(entity);
                         }
-                        else if (CRuntime.StrICmp(template_name, PlayerShipHover) != 0 || ShipObject_GetPlayer() != null)
+                        else if (!string.Equals(template_name, PlayerShipHover, StringComparison.OrdinalIgnoreCase) || ShipObject_GetPlayer() != null)
                         {
                             component = create_psys(entity);
                         }
@@ -651,7 +649,7 @@ public partial class ThornScript
             }
             else if (type == global::Liberty.Engine.Thorn.ThornEntityType.Sound)
             {
-                component.SetProperties(((global::Liberty.Engine.Thorn.ThornSoundEntity)entity).Props, unchecked((uint)-1));
+                component.SetProperties(((global::Liberty.Engine.Thorn.ThornSoundEntity)entity).Props, global::Liberty.Engine.Thorn.AudioProperties.All);
             }
 
             if (place_entities)
@@ -693,7 +691,7 @@ public partial class ThornScript
         }
 
         info.end = @event.EventTime + (uint)@event.Duration;
-        info.loop = (@event.Flags & global::Liberty.Engine.Thorn.ThornFlags.LoopSound) != 0;
+        info.loop = (@event.Flags & global::Liberty.Engine.Thorn.ThornEventFlags.LoopSound) != 0;
 
         int index = @event.EntityIndex1;
         global::Liberty.Engine.Thorn.ThornEntity? entity = engine.GetEntityData(index);
@@ -702,8 +700,8 @@ public partial class ThornScript
             return false;
         }
 
-        info.spatial = (entity.Flags & global::Liberty.Engine.Thorn.ThornFlags.Sound3D) != 0;
-        if (CRuntime.StrICmp(entity.TemplateName, PlayerShipSound) == 0)
+        info.spatial = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.Sound3D) != 0;
+        if (string.Equals(entity.TemplateName, PlayerShipSound, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -739,7 +737,7 @@ public partial class ThornScript
                 sound.event_id = @event.EventId;
                 sound.instance = null;
                 sound.loaded = false;
-                sounds.push_back(sound);
+                sounds.Add(sound);
             }
         }
     }
@@ -824,13 +822,10 @@ public partial class ThornScript
             return;
         }
 
-        for (StdList<ScriptSound>.Iterator it = sounds.begin(); it != sounds.end(); ++it)
+        int index = sounds.FindIndex(entry => entry.instance == sound);
+        if (index >= 0)
         {
-            if (it.Value.instance == sound)
-            {
-                sounds.erase(it);
-                break;
-            }
+            sounds.RemoveAt(index);
         }
     }
 
@@ -999,7 +994,7 @@ public static partial class Globals
     {
         for (; levels > 0; levels--)
         {
-            instance = DALib.Engine.GetInstanceParent(instance);
+            instance = EngineHost.Engine.GetInstanceParent(instance);
         }
         return instance;
     }
@@ -1030,16 +1025,10 @@ public static partial class Globals
         }
     }
 
-    public static void ThornScript_FindBackgroundSounds(global::Liberty.Engine.Thorn.ThornPlayer? engine, ref bool ambient, ref bool music)
+    public static void ThornScript_FindBackgroundSounds(global::Liberty.Engine.Thorn.ThornPlayer? engine, out bool ambient, out bool music)
     {
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref ambient))
-        {
-            ambient = false;
-        }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref music))
-        {
-            music = false;
-        }
+        ambient = false;
+        music = false;
         if (engine == null)
         {
             return;
@@ -1053,19 +1042,13 @@ public static partial class Globals
             {
                 continue;
             }
-            if (CRuntime.StrICmp(entity.TemplateName, BackgroundAmbient) == 0)
+            if (string.Equals(entity.TemplateName, BackgroundAmbient, StringComparison.OrdinalIgnoreCase))
             {
-                if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref ambient))
-                {
-                    ambient = true;
-                }
+                ambient = true;
             }
-            else if (CRuntime.StrICmp(entity.TemplateName, BackgroundMusic) == 0)
+            else if (string.Equals(entity.TemplateName, BackgroundMusic, StringComparison.OrdinalIgnoreCase))
             {
-                if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref music))
-                {
-                    music = true;
-                }
+                music = true;
             }
         }
     }
@@ -1078,20 +1061,20 @@ internal static partial class Script_cpp
 
     internal static bool IsReference(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
-        return (entity.Flags & global::Liberty.Engine.Thorn.ThornFlags.EntityReference) != 0;
+        return (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.EntityReference) != 0;
     }
 
     internal static bool HasPrefix(string? text, string? prefix)
     {
-        return CRuntime.StrICmp(text, prefix, prefix.Length) == 0;
+        return (text ?? "").StartsWith(prefix!, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static SoundParams GetSoundParams(ScriptSoundInfo info, int offset)
     {
         SoundParams @params = new SoundParams();
-        @params.streamed = info.arch.is_streamed() ? (byte)1 : (byte)0;
-        @params.is_3d = info.spatial ? (byte)1 : (byte)0;
-        @params.loop = info.loop ? (byte)1 : (byte)0;
+        @params.streamed = info.arch.is_streamed();
+        @params.is_3d = info.spatial;
+        @params.loop = info.loop;
         @params.offset = offset;
         return @params;
     }

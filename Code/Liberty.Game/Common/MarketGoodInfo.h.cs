@@ -6,7 +6,7 @@ public enum TransactionType
 {
 }
 
-public partial class MarketGoodInfo : IClone<MarketGoodInfo>
+public partial class MarketGoodInfo
 {
     public uint goodID;
     public float price;
@@ -15,13 +15,6 @@ public partial class MarketGoodInfo : IClone<MarketGoodInfo>
     public TransactionType transType;
     public float rep;
     public float rank;
-
-    public MarketGoodInfo Clone()
-    {
-        MarketGoodInfo copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(MarketGoodInfo other)
     {

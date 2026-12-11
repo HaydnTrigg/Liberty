@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class DestroyMissionInfo : RandomMissionInfo
 {
@@ -12,9 +13,9 @@ public partial class DestroyMissionInfo : RandomMissionInfo
 
     public Vector objective_position;
     public uint objective_zone;
-    public uint random_seed;
+    public int random_seed;
     public VignetteTreePath tree_path = new();
-    public StdList<RefPtr<EncounterDesc>> encounters = new(() => new RefPtr<EncounterDesc>());
+    public List<RefPtr<EncounterDesc>> encounters = new();
 }
 
 public partial class DestroyMissionCreator : IMissionCreator
@@ -27,7 +28,7 @@ public partial class DestroyMissionCreator : IMissionCreator
 
     protected override void Destruct()
     {
-        info.Delete();
+        info.release();
         base.Destruct();
     }
 }

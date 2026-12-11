@@ -100,7 +100,7 @@ public static partial class Pub
             PRIORITY_NORMAL = 2,
         }
 
-        public partial class TimerExpired : IClone<TimerExpired>
+        public partial class TimerExpired
         {
             public TimerExpired()
             {
@@ -115,13 +115,6 @@ public static partial class Pub
             public uint id;
             public object? data;
 
-            public TimerExpired Clone()
-            {
-                TimerExpired copy = new();
-                copy.CopyFrom(this);
-                return copy;
-            }
-
             public void CopyFrom(TimerExpired other)
             {
                 id = other.id;
@@ -132,15 +125,41 @@ public static partial class Pub
 
     public static partial class Player
     {
-        public partial class MissionObjective : IClone<MissionObjective>
+        public enum ObjectiveKind : uint
         {
-            public MissionObjective()
-            {
-                state = 1;
-            }
+            Done = 3,
+            Hidden = 9,
+            Step = 10,
+        }
 
-            public uint state;
+        [global::System.Flags]
+        public enum ObjectiveChanges : uint
+        {
+            None = 0,
+            Queued = 0x10,
+            Logged = 0x20,
+            QueueAgain = 0x40,
+            Reset = 0x80,
+            RepeatChanges = 0x100,
+        }
+
+        public partial class MissionObjective
+        {
+            public const uint KIND_MASK = 0x0F;
+
+            public ObjectiveKind kind = (ObjectiveKind)1;
+            public ObjectiveChanges changes;
             public FmtStr text = new();
+
+            public uint State
+            {
+                get => (uint)kind | (uint)changes;
+                set
+                {
+                    kind = (ObjectiveKind)(value & KIND_MASK);
+                    changes = (ObjectiveChanges)(value & ~KIND_MASK);
+                }
+            }
 
             protected virtual void Destruct()
             {
@@ -149,16 +168,10 @@ public static partial class Pub
 
             public void Delete() => Destruct();
 
-            public MissionObjective Clone()
-            {
-                MissionObjective copy = new();
-                copy.CopyFrom(this);
-                return copy;
-            }
-
             public void CopyFrom(MissionObjective other)
             {
-                state = other.state;
+                kind = other.kind;
+                changes = other.changes;
                 text.CopyFrom(other.text);
             }
         }
@@ -199,7 +212,7 @@ public static partial class Pub
             public void Delete() => Destruct();
         }
 
-        public partial class LootInfo : IClone<LootInfo>
+        public partial class LootInfo
         {
             public LootInfo()
             {
@@ -232,13 +245,6 @@ public static partial class Pub
             public bool isMissionLoot;
             public uint flaggedClient;
 
-            public LootInfo Clone()
-            {
-                LootInfo copy = new();
-                copy.CopyFrom(this);
-                return copy;
-            }
-
             public void CopyFrom(LootInfo other)
             {
                 system = other.system;
@@ -259,7 +265,7 @@ public static partial class Pub
 
         public partial class TerminalInfo
         {
-            public string hardpoint { get; set => field = Text.Fit(value, 31); } = "";
+            public string hardpoint = "";
             public int type;
         }
 
@@ -272,7 +278,7 @@ public static partial class Pub
     {
         public partial class SysObj
         {
-            public string nickname { get; set => field = Text.Fit(value, 31); } = "";
+            public string nickname = "";
             public Vector position;
             public uint dockWith;
         }
@@ -355,7 +361,7 @@ public static partial class Pub
                 vibe = -1;
                 voiceID = 0;
                 @base = 0;
-                visit = true;
+                visit = VisitFlags.SEEN;
                 hitPts = -1;
                 flaggedClient = 0;
                 nickname = "";
@@ -371,9 +377,9 @@ public static partial class Pub
             public int vibe;
             public uint voiceID;
             public uint @base;
-            public bool visit;
+            public VisitFlags visit;
             public int hitPts;
-            public string nickname { get; set => field = Text.Fit(value, 63); } = "";
+            public string nickname = "";
             public uint flaggedClient;
         }
     }

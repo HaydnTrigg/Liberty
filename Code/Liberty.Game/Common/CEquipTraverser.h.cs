@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -8,8 +9,8 @@ public partial class CEquipTraverser
         state = 0;
     }
 
-    public int typeMask;
+    public EquipType typeMask;
     public bool includeDestroyed;
     public int state;
-    public StdList<CEquip?>.Iterator current = new();
+    public LinkedListNode<CEquip?>? current;
 }

@@ -1,14 +1,13 @@
 using System;
 using System.Drawing;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Liberty.Platform.Interop;
 
 namespace Liberty.Platform;
 
-public delegate int WindowMessageHandler(nint window, uint message, long wParam, long lParam, ref long result);
+public delegate bool WindowMessageHandler(nint window, uint message, long wParam, long lParam, ref long result);
 
-public delegate int KeyMessageHandler(nint window, uint message, long wParam, long lParam);
+public delegate bool KeyMessageHandler(nint window, uint message, long wParam, long lParam);
 
 public sealed class WindowHandlers(WindowMessageHandler? message, KeyMessageHandler? keyMessage, Action? beforePump)
 {
@@ -19,7 +18,7 @@ public sealed class WindowHandlers(WindowMessageHandler? message, KeyMessageHand
     public Action? BeforePump { get; } = beforePump;
 }
 
-public sealed unsafe class GameWindow
+public sealed class GameWindow
 {
     public const string Name = "Liberty";
 
@@ -73,46 +72,33 @@ public sealed unsafe class GameWindow
         handlers = windowHandlers;
 
         nint instance = Kernel32.GetModuleHandleW(null);
-        fixed (char* className = Name)
+        User32.RegisterWindowClass(Name, User32.ClassDoubleClicks, instance, icon, User32.LoadCursorW(0, User32.IdcArrow),
+            Gdi32.GetStockObject(Gdi32.BlackBrush), WindowProcedure);
+
+        width = width != 0 ? width : 640;
+        height = height != 0 ? height : 480;
+        int x = 0;
+        int y = 0;
+        if (!fullscreen)
         {
-            WindowClass windowClass = new()
+            x = y = User32.UseDefault;
+            Rect frame = new() { Right = width, Bottom = height };
+            if (User32.AdjustWindowRectExForDpi(ref frame, WindowStyle, false, 0, User32.GetDpiForSystem()))
             {
-                Size = (uint)sizeof(WindowClass),
-                Style = User32.ClassDoubleClicks,
-                Procedure = &WindowProcedure,
-                Instance = instance,
-                Icon = icon,
-                Cursor = User32.LoadCursorW(0, User32.IdcArrow),
-                Background = Gdi32.GetStockObject(Gdi32.BlackBrush),
-                ClassName = className,
-            };
-            User32.RegisterClassExW(&windowClass);
-
-            width = width != 0 ? width : 640;
-            height = height != 0 ? height : 480;
-            int x = 0;
-            int y = 0;
-            if (!fullscreen)
-            {
-                x = y = User32.UseDefault;
-                Rect frame = new() { Right = width, Bottom = height };
-                if (User32.AdjustWindowRectExForDpi(&frame, WindowStyle, 0, 0, User32.GetDpiForSystem()) != 0)
-                {
-                    width = frame.Right - frame.Left;
-                }
-                height = frame.Bottom - frame.Top;
+                width = frame.Right - frame.Left;
             }
-
-            nint handle = User32.CreateWindowExW(0, className, className, WindowStyle, x, y, width, height, 0, 0, instance, null);
-            if (handle == 0)
-            {
-                throw new InvalidOperationException($"The game window could not be made ({Marshal.GetLastPInvokeError()}).");
-            }
-            Main = new GameWindow(handle);
-            Input.Mouse.Attach(Main);
-            Ime.Enable(false);
-            return Main;
+            height = frame.Bottom - frame.Top;
         }
+
+        nint handle = User32.CreateWindowExW(0, Name, Name, WindowStyle, x, y, width, height, 0, 0, instance, 0);
+        if (handle == 0)
+        {
+            throw new InvalidOperationException($"The game window could not be made ({Marshal.GetLastPInvokeError()}).");
+        }
+        Main = new GameWindow(handle);
+        Input.Mouse.Attach(Main);
+        Ime.Enable(false);
+        return Main;
     }
 
     public void SetMode(bool fullscreen, int width, int height, bool hidden)
@@ -123,8 +109,8 @@ public sealed unsafe class GameWindow
 
         if (fullscreen)
         {
-            MonitorInfo monitor = new() { Size = (uint)sizeof(MonitorInfo) };
-            User32.GetMonitorInfoW(User32.MonitorFromWindow(Handle, User32.MonitorDefaultToNearest), &monitor);
+            MonitorInfo monitor = new() { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+            User32.GetMonitorInfoW(User32.MonitorFromWindow(Handle, User32.MonitorDefaultToNearest), ref monitor);
             int monitorWidth = monitor.Monitor.Right - monitor.Monitor.Left;
             int monitorHeight = monitor.Monitor.Bottom - monitor.Monitor.Top;
 
@@ -139,12 +125,12 @@ public sealed unsafe class GameWindow
         User32.SetWindowLongW(Handle, User32.StyleIndex, unchecked((int)WindowStyle));
         User32.SetWindowPos(Handle, 0, 0, 0, 0, 0, User32.SwpNoSize | User32.SwpNoMove | User32.SwpNoZOrder | User32.SwpFrameChanged);
         Rect frame = new() { Right = width, Bottom = height };
-        User32.AdjustWindowRectExForDpi(&frame, (uint)User32.GetWindowLongW(Handle, User32.StyleIndex), User32.GetMenu(Handle) != 0 ? 1 : 0,
+        User32.AdjustWindowRectExForDpi(ref frame, (uint)User32.GetWindowLongW(Handle, User32.StyleIndex), User32.GetMenu(Handle) != 0,
             (uint)User32.GetWindowLongW(Handle, User32.ExtendedStyleIndex), User32.GetDpiForWindow(Handle));
         User32.SetWindowPos(Handle, User32.NotTopmost, 0, 0, frame.Right - frame.Left, frame.Bottom - frame.Top,
             User32.SwpNoMove | User32.SwpNoCopyBits);
         User32.ShowWindow(Handle, hidden ? User32.ShowHide : User32.ShowNormal);
-        User32.InvalidateRect(0, null, 1);
+        User32.InvalidateRect(0, 0, true);
     }
 
     internal static bool FilterMessage(in Message message)
@@ -153,15 +139,14 @@ public sealed unsafe class GameWindow
         {
             Main?.KeyDown?.Invoke((int)message.WParam);
         }
-        return handlers?.KeyMessage != null && handlers.KeyMessage(message.Window, message.Id, (long)message.WParam, message.LParam) != 0;
+        return handlers?.KeyMessage != null && handlers.KeyMessage(message.Window, message.Id, (long)message.WParam, message.LParam);
     }
 
     internal static void BeforePump() => handlers?.BeforePump?.Invoke();
 
     private Rect ClientRectangle()
     {
-        Rect client;
-        User32.GetClientRect(Handle, &client);
+        User32.GetClientRect(Handle, out Rect client);
         return client;
     }
 
@@ -176,7 +161,6 @@ public sealed unsafe class GameWindow
         ActiveChanged?.Invoke(active);
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint WindowProcedure(nint window, uint message, nuint wParam, nint lParam)
     {
         try
@@ -187,7 +171,7 @@ public sealed unsafe class GameWindow
             }
 
             long handled = 0;
-            if (handlers?.Message != null && handlers.Message(window, message, (long)wParam, lParam, ref handled) != 0)
+            if (handlers?.Message != null && handlers.Message(window, message, (long)wParam, lParam, ref handled))
             {
                 return (nint)handled;
             }

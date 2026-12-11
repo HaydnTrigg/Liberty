@@ -1,8 +1,8 @@
-using System.Runtime.CompilerServices;
+using System;
 
 namespace Liberty.Physics;
 
-public static unsafe partial class qhull_poly
+public static partial class qhull_poly
 {
 
 	public static void qh_appendfacet(facetT? facet)
@@ -30,7 +30,7 @@ public static unsafe partial class qhull_poly
 
 		if (tail == qh.newvertex_list)
 			qh.newvertex_list = vertex;
-		vertex.newlist = True;
+		vertex.newlist = true;
 		vertex.previous = tail.previous;
 		vertex.next = tail;
 		if (tail.previous != null)
@@ -41,21 +41,19 @@ public static unsafe partial class qhull_poly
 		qh.num_vertices++;
 	}
 
-	public static boolT qh_checkflipped(facetT? facet, ref realT distp, boolT allerror)
+	public static bool qh_checkflipped(facetT? facet, bool allerror)
 	{
 		realT dist = 0;
 
-		if (facet.flipped != 0 && Unsafe.IsNullRef(ref distp))
-			return False;
+		if (facet.flipped)
+			return false;
 		qh_distplane(qh.interior_point, facet, ref dist);
-		if (!Unsafe.IsNullRef(ref distp))
-			distp = dist;
-		if ((allerror != 0 && dist > -qh.DISTround) || (allerror == 0 && dist >= 0.0))
+		if ((allerror && dist > -qh.DISTround) || (!allerror && dist >= 0.0))
 		{
-			facet.flipped = True;
-			return False;
+			facet.flipped = true;
+			return false;
 		}
-		return True;
+		return true;
 	}
 
 	public static void qh_delfacet(facetT? facet)
@@ -63,15 +61,6 @@ public static unsafe partial class qhull_poly
 		if (facet == qh.GOODclosest)
 			qh.GOODclosest = null;
 		qh_removefacet(facet);
-		qh_memfree(facet.normal, qh.normal_size);
-		if (qh.CENTERtype == qh_ASvoronoi)
-		{
-			qh_memfree(facet.center, qh.center_size);
-		}
-		else
-		{
-			qh_memfree(facet.center, qh.normal_size);
-		}
 		qh_setfree(ref facet.neighbors);
 		if (facet.ridges != null)
 			qh_setfree(ref facet.ridges);
@@ -90,7 +79,7 @@ public static unsafe partial class qhull_poly
 		int vertexp;
 		int numvisible = 0;
 
-		for (visible = qh.visible_list; visible != null && visible.visible != 0;
+		for (visible = qh.visible_list; visible != null && visible.visible;
 					visible = nextfacet)
 		{
 			nextfacet = visible.next;
@@ -207,7 +196,7 @@ public static unsafe partial class qhull_poly
 
 	private static ptr_intT qh_ptr_intT(object? elem) => elem == null ? 0 : (ptr_intT)((vertexT)elem).id;
 
-	public static facetT? qh_makenewfacet(setT? vertices, boolT toporient, facetT? horizon)
+	public static facetT? qh_makenewfacet(setT? vertices, bool toporient, facetT? horizon)
 	{
 		facetT? newfacet;
 		vertexT? vertex;
@@ -215,7 +204,7 @@ public static unsafe partial class qhull_poly
 
 		vertex = null; if (vertices != null) for (vertexp = 0; (vertex = (vertexT?)vertices.e[vertexp++].p) != null;)
 		{
-			if (vertex.newlist == 0)
+			if (!vertex.newlist)
 			{
 				qh_removevertex(vertex);
 				qh_appendvertex(vertex);
@@ -236,7 +225,7 @@ public static unsafe partial class qhull_poly
 
 		for (newfacet = qh.newfacet_list; newfacet != null && newfacet.next != null; newfacet = newfacet.next)
 		{
-			if (newfacet.mergehorizon == 0)
+			if (!newfacet.mergehorizon)
 				qh_setfacetplane(newfacet);
 		}
 		if (qh.JOGGLEmax < REALmax / 2)
@@ -249,12 +238,12 @@ public static unsafe partial class qhull_poly
 		int ridgep;
 		facetT? neighbor, newfacet = null, samecycle;
 		setT? vertices;
-		boolT toporient;
+		bool toporient;
 
 		ridge = null; if (visible.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)visible.ridges.e[ridgep++].p) != null;)
 		{
 			neighbor = otherfacet_(ridge, visible);
-			if (neighbor.visible != 0)
+			if (neighbor.visible)
 			{
 				if (neighbor.visitid == qh.visit_id)
 				{
@@ -263,15 +252,15 @@ public static unsafe partial class qhull_poly
 			}
 			else
 			{
-				toporient = (boolT)ivp_int(ridge.top == visible);
+				toporient = ridge.top == visible;
 				vertices = qh_setnew(qh_DIM);
 				qh_setappend(ref vertices, apex);
 				qh_setappend_set(ref vertices, ridge.vertices);
 				newfacet = qh_makenewfacet(vertices, toporient, neighbor);
-				if (neighbor.coplanar != 0)
+				if (neighbor.coplanar)
 				{
-					newfacet.mergehorizon = True;
-					if (neighbor.seen == 0)
+					newfacet.mergehorizon = true;
+					if (!neighbor.seen)
 					{
 						newfacet.f.samecycle = newfacet;
 						neighbor.f.newcycle = newfacet;
@@ -283,9 +272,9 @@ public static unsafe partial class qhull_poly
 						samecycle.f.samecycle = newfacet;
 					}
 				}
-				if (neighbor.seen != 0)
+				if (neighbor.seen)
 				{
-					if (neighbor.simplicial != 0)
+					if (neighbor.simplicial)
 					{
 						ivp_message($"qhull internal error (qh_makenew_nonsimplicial): simplicial f{neighbor.id} sharing two ridges with f{visible.id}\n");
 						qh_errexit2(qh_ERRqhull);
@@ -294,7 +283,7 @@ public static unsafe partial class qhull_poly
 				}
 				else
 					qh_setreplace(neighbor.neighbors, visible, newfacet);
-				if (neighbor.simplicial != 0)
+				if (neighbor.simplicial)
 				{
 					qh_setdel(neighbor.ridges, ridge);
 					qh_setfree(ref ridge.vertices);
@@ -302,13 +291,13 @@ public static unsafe partial class qhull_poly
 				else
 				{
 					qh_setappend(ref newfacet.ridges, ridge);
-					if (toporient != 0)
+					if (toporient)
 						ridge.top = newfacet;
 					else
 						ridge.bottom = newfacet;
 				}
 			}
-			neighbor.seen = True;
+			neighbor.seen = true;
 		}
 		visible.ridges.e[0].p = null;
 		return newfacet;
@@ -319,24 +308,24 @@ public static unsafe partial class qhull_poly
 		facetT? neighbor, newfacet = null;
 		int neighborp;
 		setT? vertices;
-		boolT toporient;
+		bool toporient;
 		int horizonskip = 0;
 
 		neighbor = null; if (visible.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)visible.neighbors.e[neighborp++].p) != null;)
 		{
-			if (neighbor.seen == 0 && neighbor.visible == 0)
+			if (!neighbor.seen && !neighbor.visible)
 			{
 				vertices = qh_facetintersect(neighbor, visible, ref horizonskip, 1);
 				vertices.e[0].p = apex;
-				if (neighbor.toporient != 0)
-					toporient = (boolT)(horizonskip & 0x1);
+				if (neighbor.toporient)
+					toporient = (horizonskip & 0x1) != 0;
 				else
-					toporient = (boolT)((horizonskip & 0x1) ^ 0x1);
+					toporient = ((horizonskip & 0x1) ^ 0x1) != 0;
 				newfacet = qh_makenewfacet(vertices, toporient, neighbor);
-				if (neighbor.coplanar != 0)
+				if (neighbor.coplanar)
 				{
 					newfacet.f.samecycle = newfacet;
-					newfacet.mergehorizon = True;
+					newfacet.mergehorizon = true;
 				}
 				neighbor.neighbors.e[horizonskip].p = newfacet;
 			}
@@ -346,8 +335,8 @@ public static unsafe partial class qhull_poly
 
 	public static void qh_matchneighbor(facetT? newfacet, int newskip, int hashsize, ref int hashcount)
 	{
-		boolT newfound = False;
-		boolT same = False, ismatch;
+		bool newfound = false;
+		bool same = false, ismatch;
 		int hash, scan;
 		facetT? facet, matchfacet;
 		int skip = 0, matchskip;
@@ -359,10 +348,10 @@ public static unsafe partial class qhull_poly
 		{
 			if (facet == newfacet)
 			{
-				newfound = True;
+				newfound = true;
 				continue;
 			}
-			if (qh_matchvertices(1, newfacet.vertices, newskip, facet.vertices, ref skip, ref same) != 0)
+			if (qh_matchvertices(1, newfacet.vertices, newskip, facet.vertices, ref skip, ref same))
 			{
 				if (SETelem_(newfacet.vertices, newskip) ==
 					SETelem_(facet.vertices, skip))
@@ -370,9 +359,9 @@ public static unsafe partial class qhull_poly
 					ivp_message($"qhull precision error: Vertex sets are the same for f{facet.id} and f{newfacet.id}.  Can not force output.\n");
 					qh_errexit2(qh_ERRprec);
 				}
-				ismatch = (boolT)ivp_int(same == (newfacet.toporient ^ facet.toporient));
+				ismatch = same == (newfacet.toporient ^ facet.toporient);
 				matchfacet = (facetT?)facet.neighbors.e[skip].p;
-				if (ismatch != 0 && matchfacet == null)
+				if (ismatch && matchfacet == null)
 				{
 					facet.neighbors.e[skip].p = newfacet;
 					newfacet.neighbors.e[newskip].p = facet;
@@ -380,7 +369,7 @@ public static unsafe partial class qhull_poly
 					return;
 				}
 				newfacet.neighbors.e[newskip].p = qh_DUPLICATEridge;
-				newfacet.dupridge = True;
+				newfacet.dupridge = true;
 				if (newfacet.normal == null)
 					qh_setfacetplane(newfacet);
 				qh_addhash(newfacet, qh.hash_table, hashsize, (uint)hash);
@@ -390,14 +379,14 @@ public static unsafe partial class qhull_poly
 				if (matchfacet != qh_DUPLICATEridge)
 				{
 					facet.neighbors.e[skip].p = qh_DUPLICATEridge;
-					facet.dupridge = True;
+					facet.dupridge = true;
 					if (facet.normal == null)
 						qh_setfacetplane(facet);
 					if (matchfacet != null)
 					{
 						matchskip = qh_setindex(matchfacet.neighbors, facet);
 						matchfacet.neighbors.e[matchskip].p = qh_DUPLICATEridge;
-						matchfacet.dupridge = True;
+						matchfacet.dupridge = true;
 						if (matchfacet.normal == null)
 							qh_setfacetplane(matchfacet);
 						qh_addhash(matchfacet, qh.hash_table, hashsize, (uint)hash);
@@ -407,7 +396,7 @@ public static unsafe partial class qhull_poly
 				return;
 			}
 		}
-		if (newfound == 0)
+		if (!newfound)
 			qh.hash_table.e[scan].p = newfacet;
 		hashcount++;
 	}
@@ -440,7 +429,7 @@ public static unsafe partial class qhull_poly
 		{
 			for (newfacet = qh.newfacet_list; newfacet != null && newfacet.next != null; newfacet = newfacet.next)
 			{
-				if (newfacet.dupridge != 0)
+				if (newfacet.dupridge)
 				{
 					neighbor = null; if (newfacet.neighbors != null) for (neighbor_i = 0, neighbor = (facetT?)newfacet.neighbors.e[0].p,
 						neighbor_n = qh_setsize(newfacet.neighbors); neighbor_i < neighbor_n; neighbor = (facetT?)newfacet.neighbors.e[++neighbor_i].p)
@@ -462,12 +451,12 @@ public static unsafe partial class qhull_poly
 		for (newfacet = qh.newfacet_list; newfacet != null && newfacet.next != null; newfacet = newfacet.next)
 		{
 			if (newfacet.normal != null)
-				qh_checkflipped(newfacet, ref Unsafe.NullRef<realT>(), qh_ALL);
+				qh_checkflipped(newfacet, qh_ALL);
 		}
 	}
 
 
-	public static boolT qh_matchvertices(int firstindex, setT? verticesA, int skipA, setT? verticesB, ref int skipB, ref boolT same)
+	public static bool qh_matchvertices(int firstindex, setT? verticesA, int skipA, setT? verticesB, ref int skipB, ref bool same)
 	{
 		int elemAp, elemBp, skipBp = -1 , skipAp;
 
@@ -479,15 +468,15 @@ public static unsafe partial class qhull_poly
 			while (verticesA.e[elemAp].p != verticesB.e[elemBp++].p)
 			{
 				if (skipBp != -1)
-					return False;
+					return false;
 				skipBp = elemBp;
 			}
 		} while (verticesA.e[++elemAp].p != null);
 		if (skipBp == -1)
 			skipBp = ++elemBp;
 		skipB = (skipBp - 1);
-		same = (boolT)ivp_int((((ptr_intT)skipA & 0x1) ^ ((ptr_intT)skipB & 0x1)) == 0);
-		return True;
+		same = (((ptr_intT)skipA & 0x1) ^ ((ptr_intT)skipB & 0x1)) == 0;
+		return true;
 	}
 
 	public static facetT? qh_newfacet()
@@ -499,8 +488,8 @@ public static unsafe partial class qhull_poly
 		facet.neighbors = qh_setnew(qh_DIM);
 		facet.furthestdist = 0.0;
 		facet.maxoutside = qh.DISTround;
-		facet.simplicial = True;
-		facet.newfacet = True;
+		facet.simplicial = true;
+		facet.newfacet = true;
 		return facet;
 	}
 
@@ -569,13 +558,13 @@ public static unsafe partial class qhull_poly
 		vertexT? vertex;
 		int vertexp;
 
-		if (qh.VERTEXneighbors != 0)
+		if (qh.VERTEXneighbors)
 		{
 			for (vertex = qh.newvertex_list; vertex != null && vertex.next != null; vertex = vertex.next)
 			{
 				neighbor = null; if (vertex.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)vertex.neighbors.e[neighborp++].p) != null;)
 				{
-					if (neighbor.visible != 0)
+					if (neighbor.visible)
 						vertex.neighbors.e[neighborp - 1].p = null;
 				}
 				qh_setcompact(vertex.neighbors);
@@ -585,22 +574,22 @@ public static unsafe partial class qhull_poly
 				vertex = null; if (newfacet.vertices != null) for (vertexp = 0; (vertex = (vertexT?)newfacet.vertices.e[vertexp++].p) != null;)
 					qh_setappend(ref vertex.neighbors, newfacet);
 			}
-			for (visible = qh.visible_list; visible != null && visible.visible != 0; visible = visible.next)
+			for (visible = qh.visible_list; visible != null && visible.visible; visible = visible.next)
 			{
 				vertex = null; if (visible.vertices != null) for (vertexp = 0; (vertex = (vertexT?)visible.vertices.e[vertexp++].p) != null;)
 				{
-					if (vertex.newlist == 0 && vertex.deleted == 0)
+					if (!vertex.newlist && !vertex.deleted)
 					{
 						neighbor = null; if (vertex.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)vertex.neighbors.e[neighborp++].p) != null;)
 						{
-							if (neighbor.visible == 0)
+							if (!neighbor.visible)
 								break;
 						}
 						if (neighbor != null)
 							qh_setdel(vertex.neighbors, visible);
 						else
 						{
-							vertex.deleted = True;
+							vertex.deleted = true;
 							qh_setappend(ref qh.del_vertices, vertex);
 						}
 					}
@@ -609,13 +598,13 @@ public static unsafe partial class qhull_poly
 		}
 		else
 		{
-			for (visible = qh.visible_list; visible != null && visible.visible != 0; visible = visible.next)
+			for (visible = qh.visible_list; visible != null && visible.visible; visible = visible.next)
 			{
 				vertex = null; if (visible.vertices != null) for (vertexp = 0; (vertex = (vertexT?)visible.vertices.e[vertexp++].p) != null;)
 				{
-					if (vertex.newlist == 0 && vertex.deleted == 0)
+					if (!vertex.newlist && !vertex.deleted)
 					{
-						vertex.deleted = True;
+						vertex.deleted = true;
 						qh_setappend(ref qh.del_vertices, vertex);
 					}
 				}
@@ -624,22 +613,19 @@ public static unsafe partial class qhull_poly
 	}
 }
 
-public static unsafe partial class qhull
+public static partial class qhull
 {
 
-	public static int qh_pointid(pointT* point)
+	public static int qh_pointid(pointT[] point)
 	{
-		int offset, id;
+		int id;
 
 		if (point == null)
 			id = -3;
 		else if (point == qh.interior_point)
 			id = -2;
-		else if (point >= qh.first_point
-		&& point < qh.first_point + qh.num_points * qh_DIM)
+		else if ((id = Array.IndexOf(qh.first_point, point, 0, qh.num_points)) >= 0)
 		{
-			offset = (int)(point - qh.first_point);
-			id = offset / qh_DIM;
 		}
 		else if ((id = qh_setindex(qh.other_points, qh_pointelem(point))) != -1)
 			id += qh.num_points;

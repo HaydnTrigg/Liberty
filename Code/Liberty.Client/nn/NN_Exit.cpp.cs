@@ -21,11 +21,11 @@ public partial class NN_Exit : WinControl, Event.Handler
     {
     }
 
-    private int find_button(MsgArg button)
+    private int find_button(WinControl? button)
     {
         for (int i = 0; i < 2; i++)
         {
-            if (button == MsgArg.Of(buttons[i]))
+            if (button == buttons[i])
             {
                 return i;
             }
@@ -54,7 +54,7 @@ public partial class NN_Exit : WinControl, Event.Handler
 
 public partial class NN_Exit
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         if (!interfaceMoving)
         {
@@ -80,10 +80,10 @@ public partial class NN_Exit
         for (int i = 0; i < 2; i++)
         {
             float x = i * 0.2f - 0.22999999f;
-            name = Text.Fit(CFormat.Sprintf("ExitButtonBox%d", i), 255);
+            name = $"ExitButtonBox{i}";
             buttons[i] = create_button(name, "ui_select_item", new Vector(x + 0.13f, -0.075f, -1.0f),
                 new Vector(0.089f, 0.021f, 0.0f), false, 0, 0, 0);
-            name = Text.Fit(CFormat.Sprintf("ExitButtonText%d", i), 255);
+            name = $"ExitButtonText{i}";
             buttonTexts[i] = create_text(name, "ButtonText", new Vector(x + 0.13000001f, -0.071f, -1.0f), null, 0.27f, 0.03f,
                 0, 1, 0, false);
         }
@@ -129,27 +129,29 @@ public partial class NN_Exit
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void show_at(Vector offset)
+    {
+        set_offset(offset);
+        move_to(transform.Translation);
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
-            case WIN_VENDOR_SHOW_AT:
-                set_offset((Vector)wParam.Ref!);
-                move_to(transform.Translation);
-                return 0;
             case WIN_CLICKED:
-                switch (find_button(wParam))
+                switch (find_button(sender))
                 {
                     case 0:
                         quit();
-                        return 0;
+                        return false;
                     case 1:
                         close();
                         break;
                 }
                 break;
         }
-        return 0;
+        return false;
     }
 }
 
@@ -169,11 +171,11 @@ public static partial class Globals
             return;
         }
 
-        NN_Exit? window = (NN_Exit?)Win3D_CreateWindow("NN_Exit", "NN_Exit", null, 0);
+        NN_Exit? window = (NN_Exit?)Win3D_CreateWindow("NN_Exit", "NN_Exit", null, null);
         if (window != null)
         {
             Vector position = new Vector(0.0f, 0.0f, 0.0f);
-            window.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(position), 0);
+            window.show_at(position);
             window.capture_mouse();
         }
     }

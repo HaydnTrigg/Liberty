@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.NpcCreate_cpp;
 
 public partial class NpcShipInfo
@@ -33,7 +34,7 @@ public partial class NpcShip
         despawn_time = info.despawn_time;
         despawn_timer = info.despawn_timer;
 
-        ((IRefCounted)info.rep.ptr).AddRef();
+        ((RefCounted)info.rep.@object).AddRef();
 
         Pub.SpaceObj.ShipInfo ship = new();
         ship.loadout = info.loadout;
@@ -46,19 +47,20 @@ public partial class NpcShip
         ship.controller = controller;
         ship.@base = info.@base != null ? info.@base.@base : 0;
 
-        foreach (StdPair<uint, uint> good in info.cargo)
+        foreach (GoodCount good in info.cargo)
         {
             Pub.SpaceObj.CargoDesc cargo = new();
-            cargo.count = good.second;
-            cargo.good = good.first;
+            cargo.count = good.count;
+            cargo.good = good.id;
             ship.cargo.append(cargo);
         }
 
         ship.costume = info.costume;
-        ship.vibe = info.rep.ptr.get_rep();
+        ship.vibe = info.rep.@object.get_rep();
         ship.voiceID = info.voice;
         ship.rank = (uint)info.level;
-        labels.CopyFrom(info.labels);
+        labels.Clear();
+        labels.AddRange(info.labels);
         creation_type = info.creation_type;
         Pub.SpaceObj.Create(ref id, ship);
 
@@ -82,27 +84,27 @@ public partial class NpcShip
         set_priority((Pub.AI.DirectivePriority)0);
         set_directives(info.directives, (Pub.AI.DirectivePriority)0);
 
-        if (info.behavior.ptr != null)
+        if (info.behavior != null)
         {
-            if (info.behavior.ptr.type == MB_NONE)
+            if (info.behavior.type == MB_NONE)
             {
-                behavior.free();
+                behavior.release();
             }
             else
             {
-                info.behavior.ptr.owner = this;
+                info.behavior.owner = this;
 
                 bool start = true;
                 if (info.spawn_object != 0)
                 {
-                    uint type = 0;
+                    ObjectType type = OBJ_NONE;
                     Pub.SpaceObj.GetType(info.spawn_object, ref type);
                     if ((type & OBJ_GATES) == 0)
                     {
                         start = false;
                     }
                 }
-                set_behavior(info.behavior.ptr, start);
+                set_behavior(info.behavior, start);
             }
         }
 
@@ -111,7 +113,7 @@ public partial class NpcShip
 
     protected override void Destruct()
     {
-        ((IRefCounted)rep).Release();
+        ((RefCounted)rep).Release();
         behavior.Dispose();
         base.Destruct();
     }
@@ -164,9 +166,9 @@ public partial class NpcShip
     public override void directive_event()
     {
         base.directive_event();
-        if (directives_done() && behavior.ptr != null)
+        if (directives_done() && behavior.@object != null)
         {
-            behavior.ptr.directive_event();
+            behavior.@object.directive_event();
         }
     }
 
@@ -175,7 +177,7 @@ public partial class NpcShip
         this.quiet = quiet;
         if (quiet)
         {
-            NpcShipEvents.instance.cancel(this);
+            ContentModule.Current.npc_ship_events.cancel(this);
         }
     }
 
@@ -190,7 +192,7 @@ public partial class NpcShip
         message.ship = id;
         message.@object = @object;
         message.system = get_system().get_id();
-        SendContentMessage(g_space_support_id, CONTENT_MSG_INSIGHTS, message);
+        SendContentMessage(ContentModule.Current.g_space_support_id, CONTENT_MSG_INSIGHTS, message);
     }
 
     public virtual void combat_drift_event()
@@ -198,7 +200,7 @@ public partial class NpcShip
         ShipSystemMessage message = new();
         message.ship = id;
         message.system = get_system().get_id();
-        SendContentMessage(g_space_support_id, CONTENT_MSG_COMBAT_DRIFT, message);
+        SendContentMessage(ContentModule.Current.g_space_support_id, CONTENT_MSG_COMBAT_DRIFT, message);
     }
 
     public virtual void combat_state_notification(Pub.AI.ContentCallback.CSNType type, uint sender, uint receiver)
@@ -222,9 +224,9 @@ public partial class NpcShip
 
         ShipTargetMessage message = new();
         message.target = 1;
-        if (!directives.empty())
+        if (directives.Count != 0)
         {
-            NpcDirective? directive = directives.front();
+            NpcDirective? directive = directives[0];
             switch (directive.get_type())
             {
                 case NPC_DIRECTIVE_GOTO_SHIP:
@@ -257,20 +259,20 @@ public partial class NpcShip
             return 0;
         }
         int count = 0;
-        for (VectorSet<ScanCargo>.Iterator entry = props.scan.cargo.begin(); entry != props.scan.cargo.end(); ++entry)
+        foreach (ScanCargo entry in props.scan.cargo)
         {
             if (count >= max)
             {
                 break;
             }
-            list[count++] = entry.Value.archetype;
+            list[count++] = entry.archetype;
         }
         return count;
     }
 
     public virtual void tether_object_event(uint ship, uint @object, Pub.AI.ContentCallback.TetherStatusType status, in Vector position)
     {
-        if (quiet || NpcShipEvents.instance.last_tether == status)
+        if (quiet || ContentModule.Current.npc_ship_events.last_tether == status)
         {
             return;
         }
@@ -287,24 +289,24 @@ public partial class NpcShip
         {
             case 1:
                 line = GetBehaviorLine(2, voice);
-                NpcShipEvents.instance.delay(this, 1.0f);
+                ContentModule.Current.npc_ship_events.delay(this, 1.0f);
                 break;
 
             case 2:
                 line = GetBehaviorLine(3, voice);
-                NpcShipEvents.instance.delay(this, 1.0f);
+                ContentModule.Current.npc_ship_events.delay(this, 1.0f);
                 break;
 
             case 3:
                 line = GetBehaviorLine(4, voice);
-                NpcShipEvents.instance.set_report_line(this, (int)line);
-                NpcShipEvents.instance.delay_tether(this, @object, status, in position);
+                ContentModule.Current.npc_ship_events.set_report_line(this, (int)line);
+                ContentModule.Current.npc_ship_events.delay_tether(this, @object, status, in position);
                 break;
         }
 
         if (!IsNullID(line))
         {
-            sys.send_comm(id, @object, line, 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), 0.5f);
+            sys.send_comm(id, @object, line, 0, 0, null, 0.5f);
         }
 
         ShipTetherMessage message = new();
@@ -316,7 +318,7 @@ public partial class NpcShip
     public virtual void lead_object_event(uint @object, Pub.AI.ContentCallback.LeadProgressType status, float distance, in Vector position)
     {
         SystemInfo? sys = get_system();
-        if (!quiet && NpcShipEvents.instance.last_lead != status && sys != null)
+        if (!quiet && ContentModule.Current.npc_ship_events.last_lead != status && sys != null)
         {
             uint line = 0;
             uint voice = 0;
@@ -327,14 +329,14 @@ public partial class NpcShip
             {
                 case 1:
                     line = GetBehaviorLine(5, voice);
-                    NpcShipEvents.instance.delay(this, 1.0f);
+                    ContentModule.Current.npc_ship_events.delay(this, 1.0f);
                     break;
 
                 case 2:
-                    if ((int)NpcShipEvents.instance.last_lead != 7)
+                    if ((int)ContentModule.Current.npc_ship_events.last_lead != 7)
                     {
                         line = GetBehaviorLine(6, voice);
-                        NpcShipEvents.instance.delay(this, 1.0f);
+                        ContentModule.Current.npc_ship_events.delay(this, 1.0f);
                     }
                     break;
 
@@ -344,7 +346,7 @@ public partial class NpcShip
 
                 case 4:
                 case 5:
-                    NpcShipEvents.instance.delay(this, 1.0f);
+                    ContentModule.Current.npc_ship_events.delay(this, 1.0f);
                     break;
 
                 case 6:
@@ -352,7 +354,7 @@ public partial class NpcShip
                     break;
 
                 case 7:
-                    if ((int)NpcShipEvents.instance.last_lead != 2)
+                    if ((int)ContentModule.Current.npc_ship_events.last_lead != 2)
                     {
                         queued = 9;
                     }
@@ -366,13 +368,13 @@ public partial class NpcShip
             if (queued != -1)
             {
                 line = GetBehaviorLine(queued, voice);
-                NpcShipEvents.instance.set_report_line(this, (int)line);
-                NpcShipEvents.instance.delay_lead(this, @object, status, distance, in position);
+                ContentModule.Current.npc_ship_events.set_report_line(this, (int)line);
+                ContentModule.Current.npc_ship_events.delay_lead(this, @object, status, distance, in position);
             }
 
             if (!IsNullID(line))
             {
-                sys.send_comm(id, @object, line, 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), 0.5f);
+                sys.send_comm(id, @object, line, 0, 0, null, 0.5f);
             }
         }
     }
@@ -382,7 +384,7 @@ public partial class NpcShip
         Pub.SpaceObj.Destroy(id, VANISH);
     }
 
-    public void relocate(SystemInfo? sys, in Vector position, in Matrix3 orientation)
+    public void relocate(SystemInfo? sys, Vector? position, Matrix3? orientation)
     {
         if (system != null)
         {
@@ -402,16 +404,8 @@ public partial class NpcShip
             SendContentMessage(get_controller(), CONTENT_MSG_NPC_SYSTEM_EXIT, message);
         }
 
-        Vector pos = new Vector(0.0f, 0.0f, 0.0f);
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in position))
-        {
-            pos = position;
-        }
-        Matrix3 orient = default;
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in orientation))
-        {
-            orient = orientation;
-        }
+        Vector pos = position ?? new Vector(0.0f, 0.0f, 0.0f);
+        Matrix3 orient = orientation ?? default;
 
         RelocateShip(id, system_id, in pos, in orient);
         if (sys != null)
@@ -426,27 +420,27 @@ public partial class NpcShip
 
     public virtual void scan_state_change(bool scanning)
     {
-        if (behavior.ptr != null)
+        if (behavior.@object != null)
         {
-            behavior.ptr.scan_state_change(scanning);
+            behavior.@object.scan_state_change(scanning);
         }
     }
 
     public void set_behavior(MetaBehaviorInfo info, bool start)
     {
-        if (behavior.ptr != null)
+        if (behavior.@object != null)
         {
             Pub.AI.DirectiveCancelOp cancel = new();
             submit_directive(cancel);
-            behavior.free();
+            behavior.release();
         }
 
         if (info.type != MB_NONE)
         {
             CreateMetaBehavior(info, behavior);
-            if (start && directives.empty())
+            if (start && directives.Count == 0)
             {
-                behavior.ptr.apply();
+                behavior.@object.apply();
             }
         }
     }
@@ -455,52 +449,52 @@ public partial class NpcShip
     {
         if (new_behavior != null)
         {
-            behavior.Assign(new_behavior);
-            behavior.ptr.set_owner(this);
+            behavior.CopyFrom(new_behavior);
+            behavior.@object.set_owner(this);
             if (reset)
             {
-                behavior.ptr.reset();
+                behavior.@object.reset();
             }
-            if (start && directives.empty())
+            if (start && directives.Count == 0)
             {
-                behavior.ptr.apply();
+                behavior.@object.apply();
             }
         }
         else
         {
-            if (behavior.ptr != null)
+            if (behavior.@object != null)
             {
                 Pub.AI.DirectiveCancelOp cancel = new();
                 submit_directive(cancel);
             }
-            behavior.free();
+            behavior.release();
         }
     }
 
     public void update_behavior(uint @event, object? data)
     {
-        if (behavior.ptr != null)
+        if (behavior.@object != null)
         {
-            behavior.ptr.handle_event((int)@event, data);
-            if (behavior.ptr.is_done())
+            behavior.@object.handle_event((int)@event, data);
+            if (behavior.@object.is_done())
             {
-                behavior.free();
+                behavior.release();
             }
         }
     }
 
     public int get_behavior_type()
     {
-        if (behavior.ptr != null)
+        if (behavior.@object != null)
         {
-            return behavior.ptr.get_type();
+            return behavior.@object.get_type();
         }
         return MB_NONE;
     }
 
     public MetaBehavior? get_behavior()
     {
-        return behavior.ptr;
+        return behavior.@object;
     }
 
     public virtual Pub.AI.ContentCallback.CreationType get_creation_type()
@@ -548,10 +542,10 @@ public partial class NpcShip
                     break;
             }
         }
-        else if (behavior.ptr != null)
+        else if (behavior.@object != null)
         {
             int kind = type;
-            result = behavior.ptr.get_destination(ref kind, ref position, ref @object, ref distance);
+            result = behavior.@object.get_destination(ref kind, ref position, ref @object, ref distance);
             type = kind;
             if (result)
             {
@@ -571,13 +565,9 @@ public partial class NpcShip
                         break;
                 }
 
-                using ComPtr<NpcGotoDirective> directive = new();
-                ref NpcGotoDirective? slot = ref directive.Out();
-                object? created = slot;
-                CreateDirective(NPC_DIRECTIVE_GOTO_VEC, ref created);
-                slot = (NpcGotoDirective?)created;
-                directive.ptr.set_target(in target, distance, -1.0f, 0, false, false);
-                current.Assign(directive.ptr);
+                NpcGotoDirective? directive = (NpcGotoDirective?)CreateDirective(NPC_DIRECTIVE_GOTO_VEC);
+                directive.set_target(in target, distance, -1.0f, 0, false, false);
+                current = directive;
             }
         }
 
@@ -585,7 +575,7 @@ public partial class NpcShip
         message.ship = id;
         message.@object = (uint)reason;
         message.system = get_system().get_id();
-        SendContentMessage(g_space_support_id, CONTENT_MSG_FLEE, message);
+        SendContentMessage(ContentModule.Current.g_space_support_id, CONTENT_MSG_FLEE, message);
         return result;
     }
 }
@@ -594,13 +584,13 @@ public partial class NpcDirectives
 {
     public bool is_space_pop()
     {
-        return controller == g_space_pop_controller;
+        return controller == ContentModule.Current.g_space_pop_controller;
     }
 }
 
 public static partial class Globals
 {
-    public static void ApplyNpcShipArch(NpcShipInfo info, NpcShipArch? arch, in ID_String pilot, in ID_String job_block)
+    public static void ApplyNpcShipArch(NpcShipInfo info, NpcShipArch? arch, ID_String? pilot, ID_String? job_block)
     {
         if (arch == null)
         {
@@ -615,13 +605,9 @@ public static partial class Globals
             info.nickname = arch.nickname.get_string();
         }
         info.state_graph = arch.state_graph;
-        info.members.insert(arch.npc_class.begin(), arch.npc_class.end());
+        info.members.AddUnique(arch.npc_class);
 
-        ID_String job = new();
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in job_block))
-        {
-            job = job_block;
-        }
+        ID_String job = job_block ?? new();
 
         if (!arch.pilot.IsEmpty())
         {
@@ -630,17 +616,17 @@ public static partial class Globals
         }
 
         info.level = arch.level;
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in pilot) && !pilot.IsEmpty())
+        if (pilot is ID_String given && !given.IsEmpty())
         {
-            info.pilot = pilot;
-            LoadPilot(in pilot, in job, info.personality);
+            info.pilot = given;
+            LoadPilot(in given, in job, info.personality);
         }
     }
 
-    public static bool SetNpcShipArch(NpcShipInfo info, uint arch, in ID_String pilot, in ID_String job_block)
+    public static bool SetNpcShipArch(NpcShipInfo info, uint arch)
     {
-        NpcShipArch? record = FindNpcShipArch(arch, g_npc_ship_archs);
-        ApplyNpcShipArch(info, record, in pilot, in job_block);
+        NpcShipArch? record = FindNpcShipArch(arch, ContentModule.Current.g_npc_ship_archs);
+        ApplyNpcShipArch(info, record, null, null);
         return record != null;
     }
 
@@ -652,14 +638,14 @@ public static partial class Globals
             return;
         }
         props.pick_costume(gender, ref info.costume);
-        props.pick_voice(gender != 1 ? VOICE_FEMALE : VOICE_MALE, ref info.voice);
+        props.pick_voice(gender != 1 ? VoiceFlags.Female : VoiceFlags.Male, ref info.voice);
     }
 }
 
 internal static partial class NpcCreate_cpp
 {
-    internal static readonly string[] BEHAVIOR_LINES = new string[12]
-    {
+    internal static readonly ImmutableArray<string> BEHAVIOR_LINES =
+    [
         "bc_enter_dist_follow",
         "bc_exit_dist_follow",
         "bc_enter_near_teth",
@@ -672,12 +658,11 @@ internal static partial class NpcCreate_cpp
         "bc_follow_flat",
         "bc_follow_neg",
         "bc_giving_up",
-    };
+    ];
 
     internal static uint GetBehaviorLine(int line, uint voice)
     {
-        string text = "";
-        if (GetLineVariant(BEHAVIOR_LINES[line], "", voice, ref text) == 0)
+        if (GetLineVariant(BEHAVIOR_LINES[line], "", voice, out string text))
         {
             return Pub.GetNicknameId(text);
         }

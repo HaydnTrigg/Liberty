@@ -1,10 +1,11 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.PatrolPaths_cpp;
 
 public partial class SystemPatrolPath
 {
-    public SystemPatrolPath(StdVector<SystemPathLabel> labels, int first, int last, SystemInfo? system)
+    public SystemPatrolPath(List<SystemPathLabel> labels, int first, int last, SystemInfo? system)
     {
         loop = false;
 
@@ -13,14 +14,14 @@ public partial class SystemPatrolPath
         int count = 0;
         for (int label = first; label != last; ++label)
         {
-            count += labels[label].indices.size();
+            count += labels[label].indices.Count;
         }
 
-        StdVector<SystemPathLabel?> path_zones = new();
+        List<SystemPathLabel?> path_zones = new();
         for (int i = 1; i <= count; i++)
         {
             int zone = first;
-            while (zone != last && !labels[zone].indices.contains((uint)i))
+            while (zone != last && !labels[zone].indices.Contains((uint)i))
             {
                 ++zone;
             }
@@ -32,40 +33,40 @@ public partial class SystemPatrolPath
 
             SystemZone? system_zone = system.find_zone(labels[zone].zone);
             system_zone.get_ends(ref labels[zone].ends.start, ref labels[zone].ends.end);
-            path_zones.push_back(labels[zone]);
+            path_zones.Add(labels[zone]);
         }
 
-        if (path_zones.empty())
+        if (path_zones.Count == 0)
         {
             return;
         }
 
-        StdVector<SystemPathLabel?>.Iterator it = path_zones.begin();
-        StdVector<SystemPathLabel?>.Iterator next = it + 1;
-        if (next != path_zones.end())
+        if (path_zones.Count > 1)
         {
-            ref readonly Vector start = ref it.Value.ends.start;
-            ref readonly Vector end = ref it.Value.ends.end;
+            SystemPathLabel first_zone = path_zones[0]!;
+            SystemPathLabel second_zone = path_zones[1]!;
+            ref readonly Vector start = ref first_zone.ends.start;
+            ref readonly Vector end = ref first_zone.ends.end;
             Vector current = default;
 
             Vector nearest = default;
-            float start_distance = GetSegmentDistance(start, next.Value.ends.start, next.Value.ends.end, ref nearest);
-            float end_distance = GetSegmentDistance(end, next.Value.ends.start, next.Value.ends.end, ref nearest);
+            float start_distance = GetSegmentDistance(start, second_zone.ends.start, second_zone.ends.end, ref nearest);
+            float end_distance = GetSegmentDistance(end, second_zone.ends.start, second_zone.ends.end, ref nearest);
             Vector point = start_distance < end_distance ? start : end;
             if (!point.Equal(start, 1.0f))
             {
-                points.push_back(start);
+                points.Add(start);
                 current = end;
             }
             else
             {
-                points.push_back(end);
+                points.Add(end);
                 current = start;
             }
 
-            for (++it; it != path_zones.end(); ++it)
+            for (int next = 1; next < path_zones.Count; next++)
             {
-                SystemPathLabel? zone = it.Value;
+                SystemPathLabel? zone = path_zones[next];
                 Vector middle = default;
                 if ((current - zone.ends.start).MagnitudeSquared() < (current - zone.ends.end).MagnitudeSquared())
                 {
@@ -77,61 +78,66 @@ public partial class SystemPatrolPath
                     middle = (current + zone.ends.end) / 2.0f;
                     current = zone.ends.start;
                 }
-                points.push_back(middle);
+                points.Add(middle);
             }
 
             if ((points[0] - current).MagnitudeSquared() < PATH_LOOP_RANGE_SQUARED)
             {
                 loop = true;
                 Vector middle = (current + points[0]) * 0.5f;
-                points.push_back(middle);
+                points.Add(middle);
                 points[0] = middle;
             }
             else
             {
                 loop = false;
-                points.push_back(current);
+                points.Add(current);
             }
         }
         else
         {
             loop = false;
-            SystemPathLabel? only = path_zones.front();
-            points.push_back(only.ends.start);
-            points.push_back(only.ends.end);
+            SystemPathLabel? only = path_zones[0];
+            points.Add(only.ends.start);
+            points.Add(only.ends.end);
         }
 
-        uint index = 0;
-        for (it = path_zones.begin(); it != path_zones.end(); ++it, ++index)
+        for (int index = 0; index < path_zones.Count; index++)
         {
-            zones[it.Value.zone].push_back(index);
+            uint zone = path_zones[index]!.zone;
+            if (!zones.TryGetValue(zone, out List<uint>? segments))
+            {
+                segments = new List<uint>();
+                zones.Add(zone, segments);
+            }
+            segments.Add((uint)index);
         }
     }
 
     public void add_object(uint @object, in Vector position)
     {
-        for (int i = 0; i < points.size(); i++)
+        for (int i = 0; i < points.Count; i++)
         {
             if ((points[i] - position).MagnitudeSquared() < PATH_OBJECT_RANGE_SQUARED)
             {
                 PatrolPathObject entry = new PatrolPathObject(@object);
-                StdVector<PatrolPathObject>.Iterator it = objects.find(entry);
-                if (it != objects.end())
+                int it = objects.IndexOf(entry);
+                if (it != -1)
                 {
-                    it.Value.points.push_back(i);
+                    objects[it].points.Add(i);
                 }
                 else
                 {
-                    entry.points.push_back(i);
-                    objects.insert(entry);
+                    entry.points.Add(i);
+                    objects.AddUnique(entry);
                 }
             }
         }
     }
 
-    public void collect(VectorSet<PatrolPathObject> targets, int min, int max, uint type)
+    public void collect(VectorSet<PatrolPathObject> targets, int min, int max, ObjectType type)
     {
-        targets.clear();
+        targets.Clear();
 
         if (min == -1)
         {
@@ -139,12 +145,12 @@ public partial class SystemPatrolPath
         }
         if (max == -1)
         {
-            max = points.size() - 1;
+            max = points.Count - 1;
         }
 
         foreach (PatrolPathObject entry in objects)
         {
-            uint object_type = unchecked((uint)-1);
+            ObjectType object_type = OBJ_ALL;
             if (type != 0)
             {
                 Pub.SpaceObj.GetType(entry.@object, ref object_type);
@@ -159,49 +165,43 @@ public partial class SystemPatrolPath
                 bool inside = min <= max ? (min <= point && point <= max) : (min <= point || point <= max);
                 if (inside)
                 {
-                    targets.insert(entry);
+                    targets.AddUnique(entry);
                     break;
                 }
             }
         }
     }
 
-    public void get_object_points(uint @object, StdVector<int> indices)
+    public void get_object_points(uint @object, List<int> indices)
     {
-        indices.clear();
+        indices.Clear();
 
-        StdVector<PatrolPathObject>.Iterator it = objects.find(new PatrolPathObject(@object));
-        if (it != objects.end())
+        int it = objects.IndexOf(new PatrolPathObject(@object));
+        if (it != -1)
         {
-            indices.CopyFrom(it.Value.points);
+            indices.AddRange(objects[it].points);
         }
     }
 
-    public void get_zone_segments(uint zone, StdVector<StdPair<uint, uint>> segments)
+    public void get_zone_segments(uint zone, List<(uint start, uint end)> segments)
     {
-        segments.clear();
+        segments.Clear();
 
-        StdMap<uint, StdVector<uint>>.Iterator it = zones.find(zone);
-        if (it == zones.end())
+        if (!zones.TryGetValue(zone, out List<uint>? indices))
         {
             return;
         }
 
-        segments.reserve(it.Value.second.size() * 2);
-        foreach (uint index in it.Value.second)
+        foreach (uint index in indices)
         {
-            segments.push_back(new StdPair<uint, uint>(index, index + 1));
+            segments.Add((index, index + 1));
         }
     }
 
-    public void get_zones(StdVector<uint> zones)
+    public void get_zones(List<uint> zones)
     {
-        zones.clear();
-        zones.reserve(this.zones.size());
-        foreach (ref readonly StdPair<uint, StdVector<uint>> entry in this.zones)
-        {
-            zones.push_back(entry.first);
-        }
+        zones.Clear();
+        zones.AddRange(this.zones.Keys);
     }
 }
 

@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System;
 
 public partial class SystemZoneReader
 {
@@ -10,10 +11,10 @@ public partial class SystemZoneReader
 
         if (info.read(ini, point, full))
         {
-            zones!.push_back(info);
+            zones!.Add(info);
             if (points != null && point.zone != 0)
             {
-                points.push_back(point);
+                points.Add(point);
             }
         }
     }
@@ -50,10 +51,10 @@ public partial class SystemZone
             {
                 point.zone = zone;
                 point.label.id = CreateID(ini.get_value_string(0));
-                point.indices.insert((uint)ini.get_value_int(1));
+                point.indices.AddUnique((uint)ini.get_value_int(1));
                 for (uint i = 2; !ini.is_value_empty(i); i++)
                 {
-                    point.indices.insert((uint)ini.get_value_int(i));
+                    point.indices.AddUnique((uint)ini.get_value_int(i));
                 }
             }
             else if (ini.is_value("usage"))
@@ -61,13 +62,13 @@ public partial class SystemZone
                 for (uint i = 0; !ini.is_value_empty(i); i++)
                 {
                     string? usage = ini.get_value_string(i);
-                    if (CRuntime.StrICmp(usage, "trade") == 0)
+                    if (string.Equals(usage, "trade", StringComparison.OrdinalIgnoreCase))
                     {
-                        point.usage |= 0x10;
+                        point.usage |= PathUsage.Trade;
                     }
-                    else if (CRuntime.StrICmp(usage, "patrol") == 0)
+                    else if (string.Equals(usage, "patrol", StringComparison.OrdinalIgnoreCase))
                     {
-                        point.usage |= 1;
+                        point.usage |= PathUsage.Patrol;
                     }
                 }
             }
@@ -95,11 +96,11 @@ public partial class SystemZone
                 for (uint i = 0; !ini.is_value_empty(i); i++)
                 {
                     string? type = ini.get_value_string(i);
-                    if (CRuntime.StrICmp(type, "unlawful") == 0)
+                    if (string.Equals(type, "unlawful", StringComparison.OrdinalIgnoreCase))
                     {
                         unlawful_missions = true;
                     }
-                    else if (CRuntime.StrICmp(type, "lawful") == 0)
+                    else if (string.Equals(type, "lawful", StringComparison.OrdinalIgnoreCase))
                     {
                         lawful_missions = true;
                     }
@@ -112,11 +113,11 @@ public partial class SystemZone
             else if (ini.is_value("vignette_type"))
             {
                 string? type = ini.get_value_string(0);
-                if (CRuntime.StrICmp(type, "field") == 0)
+                if (string.Equals(type, "field", StringComparison.OrdinalIgnoreCase))
                 {
                     this.type = 2;
                 }
-                else if (CRuntime.StrICmp(type, "exclusion") == 0)
+                else if (string.Equals(type, "exclusion", StringComparison.OrdinalIgnoreCase))
                 {
                     this.type = 4;
                 }

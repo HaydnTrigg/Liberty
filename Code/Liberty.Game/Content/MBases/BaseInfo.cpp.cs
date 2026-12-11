@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System;
 using static Liberty.Game.Content.BaseInfo_cpp;
 
 public partial class BaseInfo
@@ -14,7 +16,7 @@ public partial class BaseInfo
     public SystemInfo? get_system()
     {
         uint system = 0;
-        if (Pub.GetSystem(ref system, @base) == 0)
+        if (Pub.GetSystem(ref system, @base))
         {
             return GetSystemInfo(system);
         }
@@ -63,15 +65,15 @@ public partial class BaseInfo
                         mission.max_difficulty = ini.get_value_float(2);
 
                         float mission_weight = !ini.is_value_empty(3) ? ini.get_value_float(3) : DEFAULT_MISSION_WEIGHT;
-                        faction.missions.push_back(new StdPair<NpcMission, float>(mission, mission_weight));
+                        faction.missions.Add((mission, mission_weight));
                     }
                     else if (ini.is_value("npc"))
                     {
-                        faction.npcs.insert(CreateID(ini.get_value_string()));
+                        faction.npcs.AddUnique(CreateID(ini.get_value_string()));
                     }
                 }
 
-                factions.push_back(new StdPair<BaseFaction, float>(faction, weight));
+                factions.Add((faction, weight));
             }
             else if (ini.is_header("mBase"))
             {
@@ -105,7 +107,7 @@ public partial class BaseInfo
                 NpcRecord npc = new();
                 ID_String nickname = new();
                 ReadNpc(ref nickname, npc, ini, @base);
-                npcs.insert(new StdPair<uint, NpcRecord>(nickname.id, npc));
+                npcs.TryAdd(nickname.id, npc);
             }
             else if (ini.is_header("mRoom"))
             {
@@ -123,28 +125,26 @@ public partial class BaseInfo
                     else if (ini.is_value("fixture"))
                     {
                         Fixture fixture = new();
-                        StdMap<uint, NpcRecord>.Iterator it = npcs.find(CreateID(ini.get_value_string(0)));
-                        if (it != npcs.end())
+                        if (npcs.TryGetValue(CreateID(ini.get_value_string(0)), out NpcRecord? record))
                         {
-                            fixture.npc = it.Value.second;
-                            if (Pub.GF.GetCharacterPlacementByName(mroom.room, ini.get_value_string(1), ref fixture.placement) == 0)
+                            fixture.npc = record;
+                            if (Pub.GF.GetCharacterPlacementByName(mroom.room, ini.get_value_string(1), ref fixture.placement))
                             {
                                 fixture.name = ini.get_value_string(2) ?? "";
                                 fixture.type = ini.get_value_string(3) ?? "";
-                                mroom.fixtures.add(fixture);
+                                mroom.fixtures.Add(fixture);
                             }
                         }
-                        ((IRefCounted)fixture).Release();
                     }
                 }
 
                 if ((mroom.room & 0x3FFFFFFF) != 0)
                 {
-                    mrooms.push_back(mroom);
+                    mrooms.Add(mroom);
                 }
                 else
                 {
-                    mroom.Delete();
+                    mroom.fixtures.Clear();
                 }
             }
             else if (ini.is_header("mBase"))
@@ -153,14 +153,13 @@ public partial class BaseInfo
             }
         }
 
-        foreach (ref StdPair<BaseFaction, float> faction in factions)
+        foreach ((BaseFaction faction, float _) in factions)
         {
-            foreach (uint npc in faction.first.npcs)
+            foreach (uint npc in faction.npcs)
             {
-                StdMap<uint, NpcRecord>.Iterator it = npcs.find(npc);
-                if (it != npcs.end())
+                if (npcs.TryGetValue(npc, out NpcRecord? record))
                 {
-                    it.Value.second.affiliation = faction.first.faction;
+                    record.affiliation = faction.faction;
                 }
             }
         }
@@ -170,70 +169,68 @@ public partial class BaseInfo
     {
         if (--users == 0)
         {
-            foreach (ref StdPair<uint, RoomInfo> room in rooms)
+            foreach (RoomInfo room in rooms.Values)
             {
-                foreach (Character character in room.second.characters)
+                foreach (Character character in room.characters)
                 {
                     character.Delete();
                 }
             }
-            rooms.clear();
+            rooms.Clear();
             foreach (MRoom mroom in mrooms)
             {
-                mroom.Delete();
+                mroom.fixtures.Clear();
             }
-            mrooms.clear();
-            npcs.clear();
+            mrooms.Clear();
+            npcs.Clear();
         }
     }
 
-    public void get_commodities_for_sale(StdVector<StdPair<uint, uint>> goods)
+    public void get_commodities_for_sale(List<GoodCount> goods)
     {
         int count = 0;
         Pub.Market.GetNumCommoditiesForSale(@base, ref count);
         if (count == 0)
         {
-            goods.clear();
+            goods.Clear();
             return;
         }
 
-        StdVector<uint> list = new(count);
-        Pub.Market.GetCommoditiesForSale(@base, list.data(), ref count);
-        goods.reserve(count);
+        uint[] list = new uint[count];
+        Pub.Market.GetCommoditiesForSale(@base, list, ref count);
         for (int i = 0; i < count; i++)
         {
-            goods.push_back(new StdPair<uint, uint>(list[i], 1));
+            goods.Add(new GoodCount(list[i], 1));
         }
     }
 
-    public void get_commodities_in_demand(StdVector<StdPair<uint, uint>> goods)
+    public void get_commodities_in_demand(List<GoodCount> goods)
     {
         int count = 0;
         Pub.Market.GetNumCommoditiesInDemand(@base, ref count);
         if (count == 0)
         {
-            goods.clear();
+            goods.Clear();
             return;
         }
 
-        StdVector<uint> list = new(count);
-        Pub.Market.GetCommoditiesInDemand(@base, list.data(), ref count);
-        goods.reserve(count);
+        uint[] list = new uint[count];
+        Pub.Market.GetCommoditiesInDemand(@base, list, ref count);
         for (int i = 0; i < count; i++)
         {
             int min_inventory = 0;
             Pub.Market.GetMinInventory(@base, list[i], ref min_inventory);
-            goods.push_back(new StdPair<uint, uint>(list[i], (uint)min_inventory));
+            goods.Add(new GoodCount(list[i], (uint)min_inventory));
         }
     }
 
     public BaseFaction? find_faction(uint faction)
     {
-        foreach (ref StdPair<BaseFaction, float> entry in factions)
+        foreach ((BaseFaction entry, float _) in factions)
         {
-            if (entry.first.faction == faction)
+            if (entry.faction == faction)
             {
-                return entry.first;
+                return entry;
             }
         }
         return null;
@@ -241,8 +238,7 @@ public partial class BaseInfo
 
     public RoomInfo? find_room(uint location)
     {
-        StdMap<uint, RoomInfo>.Iterator it = rooms.find(location);
-        return it != rooms.end() ? it.Value.second : null;
+        return rooms.GetValueOrDefault(location);
     }
 
     public int get_room_density(uint room)
@@ -270,11 +266,12 @@ public static partial class Globals
 {
     public static void ClearBaseInfos()
     {
-        foreach (ref StdPair<uint, BaseInfo> info in s_base_infos)
+        SortedDictionary<uint, BaseInfo> base_infos = ContentModule.Current.s_base_infos;
+        foreach (BaseInfo info in base_infos.Values)
         {
-            info.second.Delete();
+            info.Delete();
         }
-        s_base_infos.clear();
+        base_infos.Clear();
     }
 
     public static void LoadBaseInfos()
@@ -285,14 +282,12 @@ public static partial class Globals
 
     public static BaseInfo? FindBaseInfo(uint @base)
     {
-        StdMap<uint, BaseInfo>.Iterator it = s_base_infos.find(@base);
-        return it != s_base_infos.end() ? it.Value.second : null;
+        return ContentModule.Current.s_base_infos.GetValueOrDefault(@base);
     }
 }
 
 internal static partial class BaseInfo_cpp
 {
-    internal static StdMap<uint, BaseInfo> s_base_infos = new();
     internal const float DEFAULT_FACTION_WEIGHT = -1.0f;
     internal const float DEFAULT_MISSION_WEIGHT = 1.0f;
 
@@ -314,7 +309,7 @@ internal static partial class BaseInfo_cpp
 
             while (ini.read_value())
             {
-                if (ini.is_value("nickname") && CRuntime.StrICmp(nickname, ini.get_value_string()) == 0)
+                if (ini.is_value("nickname") && string.Equals(nickname, ini.get_value_string(), StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
@@ -327,7 +322,7 @@ internal static partial class BaseInfo_cpp
         uint @base = 0;
         while (Pub.NextBaseID(ref @base))
         {
-            s_base_infos.try_emplace(@base, new BaseInfo(@base));
+            ContentModule.Current.s_base_infos.TryAdd(@base, new BaseInfo(@base));
         }
 
         INI_Reader ini = new();
@@ -339,12 +334,11 @@ internal static partial class BaseInfo_cpp
         while (!ini.is_end() && ini.is_header("mBase"))
         {
             ini.read_value();
-            if (Pub.GetBaseID(ref @base, ini.get_value_string()) == 0)
+            if (Pub.GetBaseID(ref @base, ini.get_value_string()))
             {
-                StdMap<uint, BaseInfo>.Iterator it = s_base_infos.find(@base);
-                if (it != s_base_infos.end())
+                if (ContentModule.Current.s_base_infos.TryGetValue(@base, out BaseInfo? info))
                 {
-                    it.Value.second.read_mbase(ini);
+                    info.read_mbase(ini);
                     continue;
                 }
             }
@@ -378,4 +372,9 @@ internal static partial class BaseInfo_cpp
         public uint @object;
         public Vector position;
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly SortedDictionary<uint, BaseInfo> s_base_infos = new();
 }

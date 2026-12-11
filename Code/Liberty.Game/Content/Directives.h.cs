@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class NpcAvoidanceDirective : NpcDirective
 {
@@ -28,8 +29,8 @@ public partial class NpcGotoShipDirective : NpcGotoDirective
         return NPC_DIRECTIVE_GOTO_SHIP;
     }
 
-    public string target_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
-    public string pace_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string target_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
+    public string pace_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcGotoSplineDirective : NpcGotoDirective
@@ -39,7 +40,7 @@ public partial class NpcGotoSplineDirective : NpcGotoDirective
         return NPC_DIRECTIVE_GOTO_SPLINE;
     }
 
-    public string pace_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string pace_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcGotoVecDirective : NpcGotoDirective
@@ -49,7 +50,7 @@ public partial class NpcGotoVecDirective : NpcGotoDirective
         return NPC_DIRECTIVE_GOTO_VEC;
     }
 
-    public string pace_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string pace_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcTrailDirective : NpcDirective
@@ -60,7 +61,7 @@ public partial class NpcTrailDirective : NpcDirective
     }
 
     public Pub.AI.DirectiveTrailOp op = new();
-    public string target_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string target_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcFollowObjectDirective : NpcDirective
@@ -71,7 +72,7 @@ public partial class NpcFollowObjectDirective : NpcDirective
     }
 
     public int report = 0;
-    public string target_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string target_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public Pub.AI.DirectiveFollowOp op = new();
 }
 
@@ -84,7 +85,7 @@ public partial class NpcGuideDirective : NpcDirective
 
     public Pub.AI.DirectiveGuideOp op = new();
     public int report = 0;
-    public string object_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string object_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcGuideShipDirective : NpcDirective
@@ -96,8 +97,8 @@ public partial class NpcGuideShipDirective : NpcDirective
 
     public Pub.AI.DirectiveGuideOp op = new();
     public int report = 0;
-    public string object_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
-    public string guided_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string object_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
+    public string guided_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcFaceDirective : NpcDirective
@@ -108,7 +109,7 @@ public partial class NpcFaceDirective : NpcDirective
     }
 
     public Pub.AI.DirectiveFaceOp op = new();
-    public string target_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string target_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcSetLifeTimeDirective : NpcDirective
@@ -139,7 +140,7 @@ public partial class NpcStayInRangeDirective : NpcDirective
     }
 
     public Pub.AI.SetZoneBehaviorParams @params = new();
-    public string target_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string target_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcStayOutOfRangeDirective : NpcDirective
@@ -150,7 +151,7 @@ public partial class NpcStayOutOfRangeDirective : NpcDirective
     }
 
     public Pub.AI.SetZoneBehaviorParams @params = new();
-    public string target_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string target_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public partial class NpcMakeNewFormationDirective : NpcDirective
@@ -161,7 +162,7 @@ public partial class NpcMakeNewFormationDirective : NpcDirective
     }
 
     public Formation? formation;
-    public StdVector<string> members = new();
+    public List<string> members = new();
     public bool add_followers;
 }
 
@@ -173,7 +174,7 @@ public partial class NpcFollowPlayerDirective : NpcDirective
     }
 
     public Formation? formation;
-    public StdVector<string> members = new();
+    public List<string> members = new();
 }
 
 public partial class NpcBreakFormationDirective : NpcDirective
@@ -220,7 +221,7 @@ public partial class NpcWaitForPlayerManeuverDirective : NpcDirective
     }
 
     public Pub.AI.DirectiveWaitForPlayerManeuverOp op = new();
-    public string maneuver { get; set => field = Text.Fit(value ?? "", 31); } = "";
+    public string maneuver { get; set => field = CutText(value ?? "", MaxShortNameLength); } = "";
 }
 
 public partial class NpcTractorBeamDirective : NpcDirective

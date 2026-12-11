@@ -1,10 +1,7 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.GateTunnel_cpp;
-
-public partial class GateTunnelList : StdVector<GateTunnel?>
-{
-}
 
 public partial class SplineValues
 {
@@ -14,17 +11,17 @@ public partial class SplineValues
 
     public void set(int count, global::System.ReadOnlySpan<float> from, int stride)
     {
-        values.resize(count);
+        values = new float[count];
         for (int i = 0; i < count; i++)
         {
             values[i] = from[i * stride];
         }
-        BuildSpans(values.data(), count - 1, spans);
+        BuildSpans(values, count - 1, spans);
     }
 
     public float evaluate(float t)
     {
-        int count = spans.size();
+        int count = spans.Count;
         if (t == 1.0f)
         {
             return values[count];
@@ -41,7 +38,7 @@ public partial class GateTunnelSpline
 {
     public void init(int count, float min, float max, int zeroFirst, int zeroLast)
     {
-        StdVector<float> drawn = new(count);
+        float[] drawn = new float[count];
 
         tMin = min;
         tMax = max;
@@ -57,12 +54,12 @@ public partial class GateTunnelSpline
         {
             drawn[i] = 0.0f;
         }
-        set(count, drawn.data(), 1);
+        set(count, drawn, 1);
     }
 
     public void shift(int keep)
     {
-        int count = values.size();
+        int count = values.Length;
         if (keep < 8 || count < 8)
         {
             return;
@@ -77,7 +74,7 @@ public partial class GateTunnelSpline
         {
             values[i] = DrawValue(tMin, tMax);
         }
-        BuildSpans(values.data(), count - 1, spans);
+        BuildSpans(values, count - 1, spans);
     }
 }
 
@@ -210,12 +207,12 @@ public partial class GateTunnel
 
         centerX.init(controlPoints, xRange * -0.5f, xRange * 0.5f, 3, 0);
         centerY.init(controlPoints, yRange * -0.5f, yRange * 0.5f, 3, 0);
-        StdVector<float> z = new(controlPoints);
+        float[] z = new float[controlPoints];
         for (int i = 0; i < controlPoints; i++)
         {
             z[i] = -(i * zRange / controlPoints) - 5.0f;
         }
-        centerZ.set(controlPoints, z.data(), 1);
+        centerZ.set(controlPoints, z, 1);
     }
 
     public void make_colors(int keep)
@@ -291,7 +288,7 @@ public partial class GateTunnel
         {
             Vector color = new Vector(0.8f, 0.8f, 1.0f);
             float flicker = (float)frand();
-            color *= (float)(1.0 - CRuntime.rand() * flicker / 32768.0f);
+            color *= (float)(1.0 - GameRandom.NextSingle() * flicker);
             light.set_color(new RGBA(color * 255.0f));
 
             lightDirection *= lightDrift;
@@ -326,8 +323,8 @@ public partial class GateTunnel
         glDisable(GL_CULL_FACE);
         glDepthMask(writeDepthBuffer ? 1u : 0u);
         glEnable(GL_BLEND);
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressWrap);
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressWrap);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressWrap);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressWrap);
         for (int i = 0; i < layerCount; i++)
         {
             tSteps = -tSteps;
@@ -376,8 +373,7 @@ public partial class GateTunnel
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/space/GateTunnel.cpp", 694,
-                "Only two render layers in the jumpgate supported");
+            GameLog.Warning("Lancer/space/GateTunnel.cpp(694) : *** WARNING: Only two render layers in the jumpgate supported");
             return;
         }
 
@@ -472,13 +468,13 @@ public static partial class Globals
         {
             tunnel?.Delete();
         }
-        tunnels.clear();
+        tunnels.Clear();
     }
 
     public static void GateTunnel_Load(string? file)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -490,7 +486,7 @@ public static partial class Globals
             {
                 tunnel = new GateTunnel();
                 ReadTunnel(ini, tunnel);
-                tunnels.push_back(tunnel);
+                tunnels.Add(tunnel);
             }
             else if (ini.is_header("layer") && tunnel != null)
             {
@@ -500,8 +496,7 @@ public static partial class Globals
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: more than two layers specified in gate tunnel %s",
-                        "Lancer/space/GateTunnel.cpp", 385, tunnel.nickname.get_string());
+                    GameLog.Warning($"Lancer/space/GateTunnel.cpp(385) : *** WARNING: more than two layers specified in gate tunnel {tunnel.nickname.get_string()}");
                 }
             }
         }
@@ -517,13 +512,13 @@ public static partial class Globals
             }
         }
 
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: GateTunnel %s not found", "Lancer/space/GateTunnel.cpp", 402, name.get_string());
+        GameLog.Warning($"Lancer/space/GateTunnel.cpp(402) : *** WARNING: GateTunnel {name.get_string()} not found");
         return null;
     }
 
     public static void CensusGateTunnels(CensusWriter census)
     {
-        bool load = tunnels.empty();
+        bool load = tunnels.Count == 0;
         if (load)
         {
             string path = "";
@@ -532,10 +527,10 @@ public static partial class Globals
         }
 
         census.section("client.gate_tunnel");
-        for (int i = 0; i < tunnels.size(); i++)
+        for (int i = 0; i < tunnels.Count; i++)
         {
             GateTunnel tunnel = tunnels[i]!;
-            using CensusScope scope = new(census, "gate_tunnel[%u]", (uint)i);
+            using CensusScope scope = new(census, $"gate_tunnel[{(uint)i}]");
             census.hex("nickname", tunnel.nickname.id);
             census.flag("write_depth_buffer", tunnel.writeDepthBuffer);
             census.integer("num_spline_control_points", tunnel.controlPoints);
@@ -558,7 +553,7 @@ public static partial class Globals
             for (int j = 0; j < tunnel.layerCount; j++)
             {
                 GateTunnelLayer layer = tunnel.layers[j];
-                using CensusScope element = new(census, "layer[%d]", j);
+                using CensusScope element = new(census, $"layer[{j}]");
                 census.vector("color", layer.color);
                 census.real("near_alpha", layer.nearAlpha);
                 census.real("far_alpha", layer.farAlpha);
@@ -572,7 +567,7 @@ public static partial class Globals
         }
         {
             using CensusScope scope = new(census, "gate_tunnel");
-            census.integer("count", tunnels.size());
+            census.integer("count", tunnels.Count);
         }
 
         if (load)
@@ -592,20 +587,20 @@ internal static partial class GateTunnel_cpp
     internal const float lookAhead = 0.02f;
     internal const float stripGrowth = 1.1f;
     internal const float alphaAhead = 0.05f;
-    internal static GateTunnelList tunnels = new();
+    internal static List<GateTunnel> tunnels = [];
 
     internal static int SpansKept()
     {
         return spansAhead + spansExtra + spansBehind + 1;
     }
 
-    internal static void BuildSpans(global::System.ReadOnlySpan<float> x, int n, StdVector<SplineSpan> spans)
+    internal static void BuildSpans(global::System.ReadOnlySpan<float> x, int n, List<SplineSpan> spans)
     {
-        spans.clear();
+        spans.Clear();
 
-        StdVector<float> gamma = new(n + 1);
-        StdVector<float> delta = new(n + 1);
-        StdVector<float> d = new(n + 1);
+        float[] gamma = new float[n + 1];
+        float[] delta = new float[n + 1];
+        float[] d = new float[n + 1];
 
         gamma[0] = 0.5f;
         for (int i = 1; i < n; i++)
@@ -627,19 +622,21 @@ internal static partial class GateTunnel_cpp
             d[i] = delta[i] - gamma[i] * d[i + 1];
         }
 
-        spans.resize(n);
         for (int i = 0; i < n; i++)
         {
-            spans[i].c0 = x[i];
-            spans[i].c1 = d[i];
-            spans[i].c2 = (x[i + 1] - x[i]) * 3.0f - d[i] * 2.0f - d[i + 1];
-            spans[i].c3 = (x[i] - x[i + 1]) * 2.0f + d[i] + d[i + 1];
+            spans.Add(new SplineSpan
+            {
+                c0 = x[i],
+                c1 = d[i],
+                c2 = (x[i + 1] - x[i]) * 3.0f - d[i] * 2.0f - d[i + 1],
+                c3 = (x[i] - x[i + 1]) * 2.0f + d[i] + d[i + 1],
+            });
         }
     }
 
     internal static float DrawValue(float min, float max)
     {
-        return (max - min) * (CRuntime.rand() * (1.0f / CRuntime.RAND_MAX)) + min;
+        return GameRandom.NextSingle(min, max);
     }
 
     internal static Vector ReadColor(INI_Reader ini)
@@ -709,8 +706,7 @@ internal static partial class GateTunnel_cpp
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Couldn't find Effect shape %s for the Gate Tunnel",
-                        "Lancer/space/GateTunnel.cpp", 265, ini.get_value_string());
+                    GameLog.Warning($"Lancer/space/GateTunnel.cpp(265) : *** WARNING: Couldn't find Effect shape {ini.get_value_string()} for the Gate Tunnel");
                 }
             }
         }

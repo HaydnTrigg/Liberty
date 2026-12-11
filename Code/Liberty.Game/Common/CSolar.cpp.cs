@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CSolar_cpp;
@@ -40,7 +44,7 @@ public partial class CSolar
             Reputation.Vibe.Free(get_vibe());
         }
 
-        foreach (ref var animation in animations)
+        foreach (ref ContinualAnimHandle animation in CollectionsMarshal.AsSpan(animations))
         {
             animation.Destruct();
         }
@@ -73,18 +77,17 @@ public partial class CSolar
 
         @base = parms.@base;
         dockTarget = parms.dockBase;
-        if ((get_type() & DOCKABLE_TYPES) != 0 && (get_type() & PLANET_TYPE) == 0 && (parms.dockBase & 0x3FFFFFFF) == 0 &&
+        if ((get_type() & DOCKABLE_TYPES) != 0 && (get_type() & OBJ_PLANET) == 0 && (parms.dockBase & 0x3FFFFFFF) == 0 &&
             (get_dest_system() & 0x3FFFFFFF) == 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s is dockable, but doesn't have a valid base or system to go to ",
-                "Common/CSolar.cpp", 221, parms.nickname.get_string());
+            GameLog.Error($"Common/CSolar.cpp(221) : *** ERROR: {parms.nickname.get_string()} is dockable, but doesn't have a valid base or system to go to ");
         }
         if ((get_type() & VISITED_TYPES) != 0)
         {
-            SetVisitValue(1);
+            SetVisitValue(VisitFlags.SEEN);
         }
         init_docking_points(parms.dockBase);
-        foreach (ref var animation in parms.animations)
+        foreach (CacheString animation in parms.animations)
         {
             init_continual_anim(animation.get_string());
         }
@@ -94,7 +97,7 @@ public partial class CSolar
     public override void init_physics(in Vector velocity, in Vector angular_velocity)
     {
         PhySys.CreateParms parms = new();
-        parms.collisionGroup = CRuntime._itoa((int)id, 24);
+        parms.collisionGroup = PhySys.CollisionGroupOf(id);
         if (angular_velocity.MagnitudeSquared() > 0.0f)
         {
             parms.unmoveable = false;
@@ -111,9 +114,7 @@ public partial class CSolar
         parms.animTechnique = 1;
         parms.system = objectDB.get_system().get_id();
 
-        CRuntime._splitpath(solararch().archName.value, out _, out _, out _, out string extension);
-        extension = Text.Fit(extension, 256 - 1);
-        if (CRuntime.StrICmp(extension, ".sph") == 0)
+        if (string.Equals(Path.GetExtension(solararch().archName.value), ".sph", StringComparison.OrdinalIgnoreCase))
         {
             float radius = solararch().solarRadius;
             if (radius > 0.0f)
@@ -139,8 +140,7 @@ public partial class CSolar
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Common/CSolar.cpp", 288,
-                "Missing ivp_real in CSimple::cache_physical_props()");
+            GameLog.Error("Common/CSolar.cpp(288) : *** ERROR: Missing ivp_real in CSimple::cache_physical_props()");
             base.cache_physical_props();
         }
     }
@@ -179,15 +179,14 @@ public partial class CSolar
         {
             return;
         }
-        continualAnim.handle = DALib.Anim.CreateScriptInstance(archetype.get_script_index(), get_index(), animation);
+        continualAnim.handle = EngineHost.Anim.CreateScriptInstance(archetype.get_script_index(), get_index(), animation);
         if (continualAnim.handle == -1)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: failed to find animation (%s) in object (%s)\n",
-                "Common/CSolar.cpp", 338, animation, archetype.archID.get_string());
+            GameLog.Error($"Common/CSolar.cpp(338) : *** ERROR: failed to find animation ({animation}) in object ({archetype.archID.get_string()})\n");
         }
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
         base.update(delta, flags);
         if (is_system_gate())
@@ -233,7 +232,7 @@ public partial class CSolar
                     }
                     else if (continualAnim.handle != -1)
                     {
-                        DALib.Anim.ScriptStart(continualAnim.handle);
+                        EngineHost.Anim.ScriptStart(continualAnim.handle);
                         AnimDB.Add(continualAnim.handle);
                     }
                     break;
@@ -260,7 +259,7 @@ public partial class CSolar
                     {
                         if (continualAnim.handle != -1)
                         {
-                            DALib.Anim.ScriptStart(continualAnim.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards);
+                            EngineHost.Anim.ScriptStart(continualAnim.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards);
                             AnimDB.Add(continualAnim.handle);
                         }
                         notice = (int)GateNotice.GATE_NOTICE_CLOSING;
@@ -269,7 +268,7 @@ public partial class CSolar
                     }
                     break;
                 case (int)GateState.GATE_CLOSING:
-                    if (DALib.Anim.ScriptIsDone(continualAnim.handle))
+                    if (EngineHost.Anim.ScriptIsDone(continualAnim.handle))
                     {
                         gateState = (int)GateState.GATE_CLOSED;
                         notice = (int)GateNotice.GATE_NOTICE_CLOSED;
@@ -288,7 +287,7 @@ public partial class CSolar
         {
             if (index != 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Common/CSolar.cpp", 450, "UHH index not 0");
+                GameLog.Error("Common/CSolar.cpp(450) : *** ERROR: UHH index not 0");
             }
             bool changed = on != activated;
             activated = on;
@@ -301,11 +300,11 @@ public partial class CSolar
         return base.activate(on, index);
     }
 
-    public override bool get_activate_state(StdVector<bool> states)
+    public override bool get_activate_state(List<bool> states)
     {
         if (is_system_gate())
         {
-            states.push_back(activated);
+            states.Add(activated);
             return activated;
         }
         if (is_lane_ring())
@@ -317,18 +316,16 @@ public partial class CSolar
 
     protected void init_continual_anim(string? name)
     {
-        animations.push_front(new ContinualAnimHandle());
-        ref ContinualAnimHandle animation = ref animations.front();
-        animation.handle = DALib.Anim.CreateScriptInstance(solararch().get_script_index(), index, name);
+        ContinualAnimHandle animation = new();
+        animation.handle = EngineHost.Anim.CreateScriptInstance(solararch().get_script_index(), index, name);
         if (animation.handle == -1)
         {
-            animations.pop_front();
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: failed to find animation (%s) in object (%s)\n",
-                "Common/CSolar.cpp", 490, name, archetype.archID.get_string());
+            GameLog.Error($"Common/CSolar.cpp(490) : *** ERROR: failed to find animation ({name}) in object ({archetype.archID.get_string()})\n");
         }
         else
         {
-            DALib.Anim.ScriptStart(animation.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop);
+            animations.Insert(0, animation);
+            EngineHost.Anim.ScriptStart(animation.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop);
             AnimDB.Add(animation.handle);
         }
     }
@@ -344,7 +341,7 @@ public partial class CSolar
 
     public override void flush_animations()
     {
-        foreach (ref var animation in animations)
+        foreach (ContinualAnimHandle animation in animations)
         {
             if (animation.handle != -1)
             {
@@ -370,8 +367,7 @@ public partial class CSolar
                 arch = Archetype.GetSolar(Archetype.GetSolarID(archetype_name));
                 if (arch == null)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Archetype \"%s\" not found while reading Solar object \"%s\"\n",
-                        "Common/CSolar.cpp", 545, archetype_name.get_string(), parms.nickname.get_string());
+                    GameLog.Warning($"Common/CSolar.cpp(545) : *** WARNING: Archetype \"{archetype_name.get_string()}\" not found while reading Solar object \"{parms.nickname.get_string()}\"\n");
                     return;
                 }
                 arch.get_undamaged_collision_group_list(parms.collisionGroups);
@@ -395,7 +391,7 @@ public partial class CSolar
             }
             else if (ini.is_value("visit"))
             {
-                parms.visit = (byte)ini.get_value_int(0);
+                parms.visit = (VisitFlags)(byte)ini.get_value_int(0);
             }
             else if (ini.is_value("parent"))
             {
@@ -406,8 +402,7 @@ public partial class CSolar
                 parms.destSystem = Universe.get_system_id(ini.get_value_string(0));
                 if ((parms.destSystem & 0x3FFFFFFF) == 0)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Jumpgate has invalid destination: %s\n", "Common/CSolar.cpp", 580,
-                        ini.get_value_string(0));
+                    GameLog.Error($"Common/CSolar.cpp(580) : *** ERROR: Jumpgate has invalid destination: {ini.get_value_string(0)}\n");
                 }
                 parms.destGate = ini.get_value_string(1);
             }
@@ -417,7 +412,7 @@ public partial class CSolar
                 parms.@base = Universe.get_base_id(name);
                 if (parms.@base == 0)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Could not find base %s for solar object.", "Common/CSolar.cpp", 591, name);
+                    GameLog.Error($"Common/CSolar.cpp(591) : *** ERROR: Could not find base {name} for solar object.");
                 }
             }
             else if (ini.is_value("dock_with"))
@@ -426,8 +421,7 @@ public partial class CSolar
                 parms.dockBase = Universe.get_base_id(name);
                 if (parms.dockBase == 0)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Could not find docking target %s for solar object.", "Common/CSolar.cpp",
-                        601, name);
+                    GameLog.Error($"Common/CSolar.cpp(601) : *** ERROR: Could not find docking target {name} for solar object.");
                 }
             }
             else if (ini.is_value("loadout"))
@@ -441,7 +435,7 @@ public partial class CSolar
             }
             else if (ini.is_value("anim"))
             {
-                parms.animations.push_back(new CacheString(ini.get_value_string()));
+                parms.animations.Add(new CacheString(ini.get_value_string()));
             }
             else if (ini.is_value("prev_ring"))
             {
@@ -472,8 +466,7 @@ public partial class CSolar
                     }
                     else
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: space costume head %s does not exist\n", "Common/CSolar.cpp", 646,
-                            ini.get_value_string(0));
+                        GameLog.Error($"Common/CSolar.cpp(646) : *** ERROR: space costume head {ini.get_value_string(0)} does not exist\n");
                     }
                 }
                 if (!ini.is_value_empty(1) && ini.get_value_string(1).Length != 0)
@@ -485,27 +478,24 @@ public partial class CSolar
                     }
                     else
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: space costume body %s does not exist\n", "Common/CSolar.cpp", 659,
-                            ini.get_value_string(1));
+                        GameLog.Error($"Common/CSolar.cpp(659) : *** ERROR: space costume body {ini.get_value_string(1)} does not exist\n");
                     }
                 }
-                for (uint i = 2; !ini.is_value_empty(i) && parms.costume.accessories < 8; i++)
+                for (uint i = 2; !ini.is_value_empty(i) && parms.costume.accessories < Costume.MAX_ACCESSORIES; i++)
                 {
                     accessory? found = costumes.find_accessory(ini.get_value_string(i));
                     if (found != null)
                     {
-                        parms.costume.accessory[parms.costume.accessories++] = found.get_name_crc();
+                        parms.costume.add_accessory(found.get_name_crc());
                     }
                     else
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: space costume accessory %s does not exist\n", "Common/CSolar.cpp", 672,
-                            ini.get_value_string(i));
+                        GameLog.Error($"Common/CSolar.cpp(672) : *** ERROR: space costume accessory {ini.get_value_string(i)} does not exist\n");
                     }
                 }
                 if (parms.costume.body == 0)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: space costume malformed %s", "Common/CSolar.cpp", 678,
-                        ini.get_value_string());
+                    GameLog.Error($"Common/CSolar.cpp(678) : *** ERROR: space costume malformed {ini.get_value_string()}");
                 }
             }
             else if (ini.is_value("voice"))
@@ -520,26 +510,22 @@ public partial class CSolar
 
         if (atmosphere_read && arch != null && arch.solarRadius > parms.atmosphereRange)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Solar with Archetype(%s) is larger than atmosphere %df in INI File(%s)!",
-                "Common/CSolar.cpp", 695, arch.archID.get_string(), FloatToInt(parms.atmosphereRange), ini.get_file_name());
+            GameLog.Error($"Common/CSolar.cpp(695) : *** ERROR: Solar with Archetype({arch.archID.get_string()}) is larger than atmosphere {FloatToInt(parms.atmosphereRange)}f in INI File({ini.get_file_name()})!");
         }
         if (arch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Solar with Nickname(%s) missing archetype in INI File(%s)!",
-                "Common/CSolar.cpp", 700, parms.nickname.get_string(), ini.get_file_name());
+            GameLog.Error($"Common/CSolar.cpp(700) : *** ERROR: Solar with Nickname({parms.nickname.get_string()}) missing archetype in INI File({ini.get_file_name()})!");
             return;
         }
         if (parms.nickname.IsEmpty())
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Solar with Archetype(%s) missing nickname in INI File(%s)!",
-                "Common/CSolar.cpp", 706, arch.archID.get_string(), ini.get_file_name());
+            GameLog.Error($"Common/CSolar.cpp(706) : *** ERROR: Solar with Archetype({arch.archID.get_string()}) missing nickname in INI File({ini.get_file_name()})!");
             return;
         }
         parms.vibe = SolarReps.FindSolarRep(parms.nickname);
         if (parms.vibe == -1)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to read reputation information for solar(%s)!",
-                "Common/CSolar.cpp", 713, parms.nickname.get_string());
+            GameLog.Error($"Common/CSolar.cpp(713) : *** ERROR: Failed to read reputation information for solar({parms.nickname.get_string()})!");
             return;
         }
         if (loadout.IsEmpty())
@@ -555,8 +541,7 @@ public partial class CSolar
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s: Unable to find [Loadout] %s.", "Common/CSolar.cpp", 729,
-                    parms.nickname.get_string(), loadout.get_string());
+                GameLog.Error($"Common/CSolar.cpp(729) : *** ERROR: {parms.nickname.get_string()}: Unable to find [Loadout] {loadout.get_string()}.");
             }
         }
         if (!destructible_read)
@@ -565,12 +550,12 @@ public partial class CSolar
         }
     }
 
-    public byte GetVisitValue()
+    public VisitFlags GetVisitValue()
     {
         return visitValue;
     }
 
-    public void SetVisitValue(byte visit)
+    public void SetVisitValue(VisitFlags visit)
     {
         visitValue = visit;
     }
@@ -626,9 +611,8 @@ internal static partial class CSolar_cpp
 
     internal const float GATE_OPEN_TIME = 10.0f;
     internal const float GATE_CLOSE_DELAY = 5.0f;
-    internal const uint DOCKABLE_TYPES = 0x600D60;
-    internal const uint PLANET_TYPE = 0x2;
-    internal const uint VISITED_TYPES = 0x84;
+    internal const ObjectType DOCKABLE_TYPES = OBJ_DOCKING_RING | OBJ_JUMP_GATE | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_CAPITAL | OBJ_MINING;
+    internal const ObjectType VISITED_TYPES = OBJ_SUN | OBJ_TRADELANE_RING;
     internal const int BODY_PART = 0;
     internal const int HEAD_PART = 1;
 
@@ -675,7 +659,7 @@ internal static partial class CSolar_cpp
             }
             else if (ini.is_value("group"))
             {
-                group = Text.Fit(ini.get_value_string(), 16 - 1);
+                group = ini.get_value_string()!;
             }
             else if (ini.is_value("archetype"))
             {

@@ -1,5 +1,6 @@
 
 namespace Liberty.Server;
+using static System.FormattableString;
 using static Liberty.Server.FLServerApp_cpp;
 
 public partial class NullLoadingScreen : ILoadingScreen
@@ -33,7 +34,7 @@ public partial class FLServerApp
 
     private void ParseParam(string param)
     {
-        uint warning = Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING);
+        global::Liberty.Platform.LogSeverity warning = global::Liberty.Platform.LogSeverity.Warning;
         string? value;
 
         if ((value = MatchOption(param, "name")) != null)
@@ -53,7 +54,7 @@ public partial class FLServerApp
         }
         if ((value = MatchOption(param, "players")) != null)
         {
-            m_overrides.max_players = CRuntime._wtoi(value);
+            m_overrides.max_players = LeadingNumber.Integer(value);
             return;
         }
         if ((value = MatchOption(param, "newplayers")) != null)
@@ -72,10 +73,10 @@ public partial class FLServerApp
             return;
         }
 
-        string text = ToAnsi(param);
+        string text = param;
         string rest = text.Length > 0 ? text.Substring(1) : "";
 
-        switch (CRuntime.CharAt(text, 0))
+        switch (text.Length > 0 ? text[0] : '\0')
         {
             case 'B':
             case 'b':
@@ -85,38 +86,38 @@ public partial class FLServerApp
                 }
                 else
                 {
-                    string name = Text.Fit(CFormat.Sprintf("LibertyServerBWLog-%u.txt", (uint)global::System.DateTimeOffset.UtcNow.ToUnixTimeSeconds()), 256 - 1);
+                    string name = $"LibertyServerBWLog-{(uint)(global::System.DateTimeOffset.UtcNow.ToUnixTimeSeconds())}.txt";
                     m_settings.SetBandwidthLog(name);
                 }
                 return;
 
             case 'E':
             case 'e':
-                m_settings.AddLogKind(CRuntime.atoi(rest));
+                m_settings.AddLogKind(LeadingNumber.Integer(rest));
                 return;
 
             case 'L':
             case 'l':
                 {
-                    if (rest.Length >= CRuntime.MAX_PATH || !global::Liberty.Platform.Log.OpenFile(rest, global::Liberty.Platform.LogSeverity.Trace5, false, null))
+                    if (!global::Liberty.Platform.Log.OpenFile(rest, global::Liberty.Platform.LogSeverity.Trace5, false, null))
                     {
-                        ServerLogf(warning, "Could not open the log file: %s", rest);
+                        ServerLogf(warning, $"Could not open the log file: {rest}");
                     }
                 }
                 return;
 
             case 'P':
             case 'p':
-                m_settings.SetPort(CRuntime.atoi(rest));
+                m_settings.SetPort(LeadingNumber.Integer(rest));
                 return;
 
             case 'S':
             case 's':
             {
-                int level = CRuntime.atoi(rest);
+                int level = LeadingNumber.Integer(rest);
                 if (!m_settings.SetLogLevel(level))
                 {
-                    ServerLogf(warning, "Could not set the log severity: %d (bad value)", level);
+                    ServerLogf(warning, $"Could not set the log severity: {level} (bad value)");
                 }
                 return;
             }
@@ -130,7 +131,7 @@ public partial class FLServerApp
                 break;
         }
 
-        ServerLogf(warning, "Unknown command line parameter: %s", text);
+        ServerLogf(warning, $"Unknown command line parameter: {text}");
     }
 
     private FLServerApp.ParseResult ParseCommandLine(int argc, string[] argv)
@@ -138,19 +139,19 @@ public partial class FLServerApp
         for (int index = 1; index < argc; ++index)
         {
             string param = argv[index];
-            if (CRuntime.CharAt(param, 0) != '-' && CRuntime.CharAt(param, 0) != '/')
+            if (!param.StartsWith('-') && !param.StartsWith('/'))
             {
-                ServerLogf(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "Unknown command line parameter: %s", ToAnsi(param));
+                ServerLogf(global::Liberty.Platform.LogSeverity.Warning, $"Unknown command line parameter: {param}");
                 continue;
             }
 
             param = param.Substring(1);
-            if (CRuntime.WcsCmp(param, "?") == 0 || CRuntime.WcsICmp(param, "help") == 0)
+            if (param == "?" || string.Equals(param, "help", global::System.StringComparison.OrdinalIgnoreCase))
             {
                 PrintUsage();
                 return ParseResult.PARSE_EXIT;
             }
-            if (CRuntime.WcsICmp(param, "census") == 0 && index + 1 < argc)
+            if (string.Equals(param, "census", global::System.StringComparison.OrdinalIgnoreCase) && index + 1 < argc)
             {
                 m_censusPath = argv[++index];
                 continue;
@@ -164,7 +165,7 @@ public partial class FLServerApp
     {
         INI_Reader ini = new();
 
-        if (ini.open(path, false))
+        if (ini.open(path))
         {
             while (ini.read_header())
             {
@@ -174,7 +175,7 @@ public partial class FLServerApp
                     {
                         if (ini.is_value("Data path"))
                         {
-                            DALib.OpenData(ini.get_value_string()!);
+                            global::Liberty.Files.FileSystems.DataFolder.Open(ini.get_value_string()!);
                         }
                     }
                 }
@@ -184,41 +185,33 @@ public partial class FLServerApp
 
     private bool ConfigureSession()
     {
-        ServerConfig config = default;
-        DefaultServerConfig(ref config);
-        ReadServerConfig(ref config);
-        ApplyServerConfigOverrides(ref config, m_overrides);
+        ServerConfig config = ReadServerConfig();
+        ApplyServerConfigOverrides(config, m_overrides);
 
-        if (!ValidateServerConfig(in config))
+        if (!ValidateServerConfig(config))
         {
             return false;
         }
 
         m_settings.SetMaxPlayers(config.max_players);
-        m_settings.m_description = Text.FromWide(config.description);
-        m_settings.m_serverName = Text.FromWide(config.name);
-        m_settings.SetAllowNewPlayers(config.allow_new_players != 0);
-        m_settings.m_password = Text.FromWide(config.password);
-        m_settings.SetAllowPvp(config.allow_pvp != 0);
-        m_settings.SetMultipleCharacters(config.multiple_characters != 0);
+        m_settings.m_description = config.description;
+        m_settings.m_serverName = config.name;
+        m_settings.SetAllowNewPlayers(config.allow_new_players);
+        m_settings.m_password = config.password;
+        m_settings.SetAllowPvp(config.allow_pvp);
+        m_settings.SetMultipleCharacters(config.multiple_characters);
 
-        WriteServerConfig(in config);
+        WriteServerConfig(config);
 
         ServerLogf(
-            Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1),
-            "Session \"%S\": %d players, password %s, new players %s, PvP %s, several characters per account %s.",
-            Text.FromWide(config.name),
-            config.max_players,
-            config.password[0] != 0 ? "set" : "none",
-            config.allow_new_players != 0 ? "allowed" : "refused",
-            config.allow_pvp != 0 ? "on" : "off",
-            config.multiple_characters != 0 ? "on" : "off");
+            global::Liberty.Platform.LogSeverity.Trace1,
+            $"Session \"{config.name}\": {config.max_players} players, password {(config.password.Length != 0 ? "set" : "none")}, new players {(config.allow_new_players ? "allowed" : "refused")}, PvP {(config.allow_pvp ? "on" : "off")}, several characters per account {(config.multiple_characters ? "on" : "off")}.");
         return true;
     }
 
     private void StartWorkerThreads()
     {
-        global::System.Threading.Interlocked.Exchange(ref s_running, 1);
+        s_running = true;
         LogStatus("Starting logic thread...");
 
         s_logicThread = new global::System.Threading.Thread(() => LogicThreadProc()) { IsBackground = true };
@@ -226,8 +219,8 @@ public partial class FLServerApp
 
         SetRemoteClientSessionName(m_settings.m_serverName);
         SetRemoteClientPassword(m_settings.m_password);
-        string? server_sig = global::Liberty.Game.Server.Globals.Server.GetServerSig();
-        uint server_id = global::Liberty.Game.Server.Globals.Server.GetServerID();
+        string? server_sig = ServerModule.Current.Server.GetServerSig();
+        uint server_id = ServerModule.Current.Server.GetServerID();
         string description = m_settings.m_description;
         int version = VersionPacked();
         bool allow_new_players = m_settings.GetAllowNewPlayers();
@@ -245,9 +238,9 @@ public partial class FLServerApp
     {
         LogStatus("Please wait while the server shuts down...");
 
-        if (global::System.Threading.Volatile.Read(ref s_running) != 0)
+        if (s_running)
         {
-            global::System.Threading.Interlocked.Exchange(ref s_running, 0);
+            s_running = false;
 
             if (s_logicThread != null)
             {
@@ -268,16 +261,11 @@ public partial class FLServerApp
                 }
             }
 
-            string text = CFormat.Sprintf(
-                "Frame time: median %.3f ms, average %.3f ms, at most %.3f ms, over %d frames.",
-                median / 1000.0,
-                Timing.seconds(s_frameTicks) * 1000.0 / s_frame,
-                Timing.seconds(s_frameTicksMax) * 1000.0,
-                s_frame);
-            LogStatus(text);
+            LogStatus(global::System.FormattableString.Invariant(
+                $"Frame time: median {median / 1000.0:F3} ms, average {Timing.seconds(s_frameTicks) * 1000.0 / s_frame:F3} ms, at most {Timing.seconds(s_frameTicksMax) * 1000.0:F3} ms, over {s_frame} frames."));
         }
 
-        global::Liberty.Game.Server.Globals.Server.Shutdown();
+        ServerModule.Current.Server.Shutdown();
     }
 
     private void OpenBandwidthLog()
@@ -289,23 +277,28 @@ public partial class FLServerApp
             return;
         }
 
-        m_bandwidthLog = CFile.fopen(m_settings.m_bandwidthLog, "wt");
-        if (m_bandwidthLog != null)
+        try
         {
-            CFile.fprintf(m_bandwidthLog, "Timestamp,Connection Count");
-            for (int client = 1; client <= MAX_TRACKED_CLIENTS; ++client)
-            {
-                CFile.fprintf(m_bandwidthLog, ", Bytes Xmit %d, Bytes Recv %d, Packets Xmit %d, Packets Recv %d", client, client, client, client);
-            }
-            CFile.fprintf(m_bandwidthLog, "\n");
+            m_bandwidthLog = new global::System.IO.StreamWriter(m_settings.m_bandwidthLog, false, global::System.Text.Encoding.Latin1);
         }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException or
+            global::System.ArgumentException or global::System.NotSupportedException)
+        {
+            return;
+        }
+        m_bandwidthLog.Write("Timestamp,Connection Count");
+        for (int client = 1; client <= MAX_TRACKED_CLIENTS; ++client)
+        {
+            m_bandwidthLog.Write($", Bytes Xmit {client}, Bytes Recv {client}, Packets Xmit {client}, Packets Recv {client}");
+        }
+        m_bandwidthLog.WriteLine();
     }
 
     private void CloseBandwidthLog()
     {
         if (m_bandwidthLog != null)
         {
-            CFile.fclose(m_bandwidthLog);
+            m_bandwidthLog.Dispose();
             m_bandwidthLog = null;
         }
     }
@@ -323,21 +316,18 @@ public partial class FLServerApp
         }
 
         global::System.DateTimeOffset now = global::System.DateTimeOffset.UtcNow;
-        CFile.fprintf(m_bandwidthLog, "%d.%04d, %d", (int)now.ToUnixTimeSeconds(), (int)(now.ToUnixTimeMilliseconds() % 1000), clients);
+        m_bandwidthLog.Write($"{(int)now.ToUnixTimeSeconds()}.{(int)(now.ToUnixTimeMilliseconds() % 1000):D4}, {clients}");
 
         GetClientStats(SampleBandwidth_stats, ref clients);
         for (int client = 0; client < MAX_TRACKED_CLIENTS; ++client)
         {
-            CFile.fprintf(
-                m_bandwidthLog,
-                ", %u, %u, %u, %u",
-                (uint)(SampleBandwidth_stats[client].BytesSent - SampleBandwidth_previous[client].BytesSent),
-                (uint)(SampleBandwidth_stats[client].BytesReceived - SampleBandwidth_previous[client].BytesReceived),
-                (uint)(SampleBandwidth_stats[client].MessagesSent - SampleBandwidth_previous[client].MessagesSent),
-                (uint)(SampleBandwidth_stats[client].MessagesReceived - SampleBandwidth_previous[client].MessagesReceived));
+            global::Liberty.Network.ConnectionStats current = SampleBandwidth_stats[client];
+            global::Liberty.Network.ConnectionStats before = SampleBandwidth_previous[client];
+            m_bandwidthLog.Write($", {(uint)(current.BytesSent - before.BytesSent)}, {(uint)(current.BytesReceived - before.BytesReceived)}, " +
+                $"{(uint)(current.MessagesSent - before.MessagesSent)}, {(uint)(current.MessagesReceived - before.MessagesReceived)}");
         }
-        CFile.fprintf(m_bandwidthLog, "\n");
-        CFile.fflush(m_bandwidthLog);
+        m_bandwidthLog.WriteLine();
+        m_bandwidthLog.Flush();
 
         global::System.Array.Copy(SampleBandwidth_stats, SampleBandwidth_previous, MAX_TRACKED_CLIENTS);
     }
@@ -356,12 +346,7 @@ public partial class FLServerApp
             stats.CopyFrom(s_stats);
         }
 
-        string title = Text.Fit(CFormat.Swprintf(
-            "LibertyServer - %s - Players: %d/%d - Load: %d msec",
-            m_settings.m_serverName,
-            stats.players,
-            m_settings.m_startup.maxPlayers,
-            total / LOAD_SAMPLES), 256 - 1);
+        string title = $"LibertyServer - {m_settings.m_serverName} - Players: {stats.players}/{m_settings.m_startup.maxPlayers} - Load: {total / LOAD_SAMPLES} msec";
         global::Liberty.Platform.Platform.SetTitle(title);
     }
 
@@ -369,18 +354,19 @@ public partial class FLServerApp
     {
         InstallServerLog();
 
-        string module_path = Text.Fit(global::System.Environment.ProcessPath, CRuntime.MAX_PATH - 1);
+        string module_path = global::System.Environment.ProcessPath ?? "";
 
-        uint major = 0;
-        uint minor = 0;
-        uint build = 0;
-        if (!CRuntime.DACOM_GetDllVersion(module_path, ref major, ref minor, ref build))
+        global::System.Diagnostics.FileVersionInfo? version = global::System.IO.File.Exists(module_path) ?
+            global::System.Diagnostics.FileVersionInfo.GetVersionInfo(module_path) : null;
+        if (version == null || (version.FileVersion == null && version.ProductVersion == null && version.ProductMajorPart == 0 &&
+            version.ProductMinorPart == 0 && version.ProductBuildPart == 0 && version.ProductPrivatePart == 0))
         {
-            major = 1;
-            minor = 0;
-            build = 11;
+            SetVersion(1, 0, 11);
         }
-        SetVersion(major, minor, build);
+        else
+        {
+            SetVersion((uint)version.ProductMajorPart, (uint)version.ProductMinorPart, (uint)version.ProductPrivatePart);
+        }
         OpenServerErrorLog();
 
         SetIsMPServer(true);
@@ -395,24 +381,21 @@ public partial class FLServerApp
         }
         ApplyFloatingPointMode();
 
-        int versionBuild = VersionBuild();
-        int versionMinor = VersionMinor();
-        int versionMajor = VersionMajor();
-        string banner = Text.Fit(CFormat.Sprintf("LibertyServer Version %d.%d Build %d", versionMajor, versionMinor, versionBuild), 128 - 1);
-        LogStatus(banner);
+        LogStatus($"LibertyServer Version {VersionMajor()}.{VersionMinor()} Build {VersionBuild()}");
         global::Liberty.Platform.Platform.SetTitle("LibertyServer");
 
         RegisterLoadingScreen(s_loadingScreen);
         m_settings.SetIniPaths(module_path);
-        m_settings.SetRemoteClientDll("RemoteClient.dll");
+        m_settings.m_startup.client = Client;
+        m_settings.m_startup.chatClient = Client;
 
         LogStatus("Loading initial data...");
 
         int result = 1;
 
-        if (!DALib.StartupServer("DACOMsrv.ini"))
+        if (!StartupEngine("DACOMsrv.ini"))
         {
-            ServerLogf(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "Could not start the engine (DACOMsrv.ini).");
+            ServerLogf(global::Liberty.Platform.LogSeverity.Error, "Could not start the engine (DACOMsrv.ini).");
         }
         else
         {
@@ -423,7 +406,7 @@ public partial class FLServerApp
             {
                 SetServerLogFunction(ServerLogf);
 
-                if (global::Liberty.Game.Server.Globals.Server.Startup(m_settings.m_startup))
+                if (ServerModule.Current.Server.Startup(m_settings.m_startup))
                 {
                     result = 0;
                     if (m_censusPath.Length != 0)
@@ -446,20 +429,74 @@ public partial class FLServerApp
                 }
                 else
                 {
-                    ServerLogf(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "The server failed to start.");
+                    ServerLogf(global::Liberty.Platform.LogSeverity.Error, "The server failed to start.");
                 }
 
                 Shutdown();
             }
         }
 
-        DALib.CloseData();
-        DALib.ShutdownServer();
+        global::Liberty.Files.FileSystems.DataFolder.Close();
+        ShutdownEngine();
         CloseBandwidthLog();
 
         LogStatus("Server stopped.");
         RemoveServerLog();
         return result;
+    }
+
+    private static bool StartupEngine(string iniFile)
+    {
+        if (!global::System.IO.File.Exists(iniFile))
+        {
+            global::System.Diagnostics.Debug.Write("ERROR: creating DACOM with INI file\n");
+            return false;
+        }
+
+        EngineHost.Start(server: true);
+
+        global::Liberty.Engine.Scene.SceneEngine engine = new();
+        engine.AddComponent("Animation", new global::Liberty.Engine.Scene.Animation.AnimationComponent());
+        engine.AddComponent("Hardpoint", new global::Liberty.Engine.Scene.Hardpoints());
+        engine.AddComponent("RenderManager", new ServerRenderManager(engine));
+        EngineHost.Engine = engine;
+        EngineHost.FindComponents();
+        return true;
+    }
+
+    private static void ShutdownEngine()
+    {
+        global::System.Diagnostics.Debug.Write("DALib::Shutdown () ENTER\n");
+        EngineHost.Release();
+        EngineHost.Stop();
+        global::System.Diagnostics.Debug.Write("DALib::Shutdown () EXIT\n");
+    }
+
+    private sealed class ServerRenderManager(global::Liberty.Engine.Scene.SceneEngine engine) : global::Liberty.Engine.Scene.IEngineComponent
+    {
+        private readonly global::Liberty.Engine.Meshes.MeshBoundsComponent bounds = new(engine);
+
+        public bool Initialize(global::Liberty.Engine.Scene.SceneEngine scene) => true;
+
+        public void CreateArchetype(int archetype, global::Liberty.Files.FileSystems.FileSystem files)
+        {
+            if (files is global::Liberty.Files.Utf.UtfFileSystem utf)
+            {
+                bounds.CreateArchetype(archetype, utf.CurrentEntry);
+            }
+        }
+
+        public void DestroyArchetype(int archetype) => bounds.DestroyArchetype(archetype);
+
+        public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
+
+        public void CreateInstance(int instance, int archetype) => bounds.CreateInstance(instance, archetype);
+
+        public void DestroyInstance(int instance) => bounds.DestroyInstance(instance);
+
+        public void UpdateInstance(int instance, float dt)
+        {
+        }
     }
 }
 
@@ -478,7 +515,7 @@ internal static partial class FLServerApp_cpp
     public const int MAX_TRACKED_CLIENTS = 16;
     internal static readonly object s_serverMutex = new();
     internal static readonly global::System.Threading.ManualResetEventSlim s_stopEvent = new(false);
-    internal static int s_running = 0;
+    internal static volatile bool s_running;
     internal static global::System.Threading.Thread? s_logicThread = null;
     internal static int s_frame = 0;
     internal const float FRAME_PERIOD = (float)(1.0f / 30.0f);
@@ -500,15 +537,10 @@ internal static partial class FLServerApp_cpp
         lock (s_logMutex)
         {
             int level = g_app!.m_settings.m_logLevel;
-            g_app.m_settings.SetLogLevel(Fdump.SEV_TRACE_1);
-            ServerLogf(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "%s", text);
+            g_app.m_settings.SetLogLevel((int)global::Liberty.Platform.LogSeverity.Trace1);
+            ServerLogf(global::Liberty.Platform.LogSeverity.Trace1, text);
             g_app.m_settings.SetLogLevel(level);
         }
-    }
-
-    internal static string ToAnsi(string? text)
-    {
-        return CRuntime.AcpToWide(CRuntime.WideToAcp(text ?? ""));
     }
 
     internal static uint LogicThreadProc()
@@ -520,9 +552,9 @@ internal static partial class FLServerApp_cpp
         LogStatus("Server running, ready for log in.");
 
         long last = Timing.read_ticks();
-        CRuntime.srand(CRuntime.GetTickCount());
+        global::Liberty.Game.GameRandom.Seed(unchecked((int)global::System.Environment.TickCount64));
 
-        while (global::System.Threading.Volatile.Read(ref s_running) != 0)
+        while (s_running)
         {
             long now = Timing.read_ticks();
             long delta = now - last;
@@ -534,10 +566,10 @@ internal static partial class FLServerApp_cpp
             }
             else if (elapsed > FRAME_PERIOD_WARNING)
             {
-                ServerLogf(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "%d: %f", s_frame, elapsed);
+                ServerLogf(global::Liberty.Platform.LogSeverity.Trace1, Invariant($"{s_frame}: {elapsed:F6}"));
             }
 
-            uint frame_start = CRuntime.GetTickCount();
+            long frame_start = global::System.Environment.TickCount64;
             WaitForServerRunPermission();
             last = now;
             Timing.read();
@@ -546,9 +578,9 @@ internal static partial class FLServerApp_cpp
             lock (s_serverMutex)
             {
                 long work_start = Timing.read_ticks();
-                global::Liberty.Game.Server.Globals.Server.Update();
+                ServerModule.Current.Server.Update();
                 Timing.UpdateGlobalTime(elapsed);
-                global::Liberty.Game.Server.Globals.Server.ElapseTime((float)elapsed);
+                ServerModule.Current.Server.ElapseTime((float)elapsed);
                 work = Timing.read_ticks() - work_start;
             }
 
@@ -564,10 +596,10 @@ internal static partial class FLServerApp_cpp
             ++s_frame;
             GiveClientRunPermission();
 
-            uint frame_end = CRuntime.GetTickCount();
+            long frame_end = global::System.Environment.TickCount64;
 
             ServerStats stats = new();
-            global::Liberty.Game.Server.Globals.Server.GetServerStats(stats);
+            ServerModule.Current.Server.GetServerStats(stats);
 
             lock (s_statsLock)
             {
@@ -585,7 +617,7 @@ internal static partial class FLServerApp_cpp
 
     internal static void PrintUsage()
     {
-        global::System.Console.Write(CFormat.Sprintf(
+        global::System.Console.Write((
             "LibertyServer [options]\n" +
             "\n" +
             "Session (remembered in LibertyServer.cfg; given values replace the stored ones):\n" +
@@ -612,7 +644,7 @@ internal static partial class FLServerApp_cpp
     internal static string? MatchOption(string param, string option)
     {
         int length = option.Length;
-        if (CRuntime.WcsICmp(param, option, length) == 0 && CRuntime.CharAt(param, length) == ':')
+        if (param.StartsWith(option + ":", global::System.StringComparison.OrdinalIgnoreCase))
         {
             return param.Substring(length + 1);
         }
@@ -621,6 +653,8 @@ internal static partial class FLServerApp_cpp
 
     internal static bool ParseFlag(string value)
     {
-        return CRuntime.WcsICmp(value, "1") == 0 || CRuntime.WcsICmp(value, "yes") == 0 || CRuntime.WcsICmp(value, "on") == 0 || CRuntime.WcsICmp(value, "true") == 0;
+        return value == "1" || string.Equals(value, "yes", global::System.StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "on", global::System.StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "true", global::System.StringComparison.OrdinalIgnoreCase);
     }
 }

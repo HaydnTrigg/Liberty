@@ -4,7 +4,7 @@ using static Liberty.Game.Server.CounterMeasure_cpp;
 
 public partial class CounterMeasure
 {
-    public override uint get_object_type()
+    public override ObjectType get_object_type()
     {
         return OBJ_COUNTERMEASURE;
     }
@@ -13,7 +13,7 @@ public partial class CounterMeasure
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CCOUNTERMEASURE_OBJECT);
         archetype.create_instance(CBase_state.cobj);
-        DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
     }
 
@@ -29,7 +29,7 @@ public partial class CounterMeasure
         }
 
         CCounterMeasure? counterMeasure = CObjectCast<CCounterMeasure>(CBase_state.cobj);
-        counterMeasure.update(delta, CObject.UPDATE_DEFAULT);
+        counterMeasure.update(delta, UpdateFlags.DEFAULT);
         if (!counterMeasure.is_alive())
         {
             object_destroyed(VANISH, 0);
@@ -53,7 +53,7 @@ public partial class CounterMeasure
             GameObject? missile = starSystem.find(guided.get_id());
             if (missile != null)
             {
-                int chance = 100 * CRuntime.rand() / 0x8000;
+                int chance = GameRandom.Next(100);
                 if (chance <= archetype.diversionPctg)
                 {
                     missile.set_target(this, SUBOBJ_ID_NONE, 0);

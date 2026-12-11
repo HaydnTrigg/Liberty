@@ -116,7 +116,7 @@ public abstract partial class IObjInspect
 
     public abstract void get_subtarget(ref ushort sub_obj);
 
-    public abstract int get_type(ref uint type);
+    public abstract int get_type(ref ObjectType type);
 
     public abstract void get_base(ref uint @base);
 
@@ -137,6 +137,12 @@ public abstract partial class IObjInspect
     public abstract bool is_player();
 
     public abstract int get_hardpoint(string? name, ref Vector position, ref Matrix3 orientation);
+
+    public int get_hardpoint(string? name, ref Vector position)
+    {
+        Matrix3 orientation = default;
+        return get_hardpoint(name, ref position, ref orientation);
+    }
 
     public abstract bool has_dock_hardpoints();
 
@@ -166,7 +172,7 @@ public abstract partial class IObjInspect
 
     public abstract float get_max_bank_angle();
 
-    public abstract int get_scanlist(ref ScanList? list, uint types, bool all);
+    public abstract int get_scanlist(ref ScanList? list, ObjectType types, bool all);
 
     public abstract void get_tgt_lead_fire_pos(ushort gun, ref Vector position);
 
@@ -174,7 +180,7 @@ public abstract partial class IObjInspect
 
     public abstract void can_point_at(ref bool can, ushort gun, in Vector position, float tolerance);
 
-    public abstract int find_equipment(global::System.Span<ushort> ids, uint max_ids, uint types);
+    public abstract int find_equipment(global::System.Span<ushort> ids, uint max_ids, EquipType types);
 
     public abstract int get_equipment_status(EquipStatus status, ushort id);
 

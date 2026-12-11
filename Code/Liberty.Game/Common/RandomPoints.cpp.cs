@@ -95,7 +95,7 @@ internal static partial class RandomPoints_cpp
 {
     internal static float RandomFraction()
     {
-        return CRuntime.rand() / 32768.0f;
+        return GameRandom.NextSingle();
     }
 
     internal static double RandomUpTo(double scale)

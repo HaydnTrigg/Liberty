@@ -1,6 +1,6 @@
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Synapse_Real
+public partial class IVP_Synapse_Real
 {
 	protected internal void remove_exact_synapse_from_object()
 	{

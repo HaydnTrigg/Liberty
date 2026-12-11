@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 
 public partial class TriggerMessage : StateMachineMessage
 {
@@ -71,7 +73,7 @@ public partial class PlayerNearTrigger : StateTrigger
     public Vector position;
     public float radius_sq;
     public uint system;
-    public StdVector<MPlayer?>? players;
+    public List<MPlayer?>? players;
 }
 
 public partial class TimerTrigger : StateTrigger
@@ -84,23 +86,22 @@ public partial class PlayerFarTrigger : StateTrigger
     public Vector position;
     public float radius_sq;
     public uint system;
-    public StdVector<MPlayer?>? players;
+    public List<MPlayer?>? players;
 }
 
 public abstract partial class TriggerGroup : StateMachineGroup
 {
-    protected void remove_all(StdVector<uint> ids)
+    protected void remove_all(List<uint> ids)
     {
-        StdVector<uint>.Iterator it = ids.begin();
-        while (it != ids.end())
+        while (ids.Count > 0)
         {
-            remove_state_machine(it.Value);
-            it = ids.erase(it);
+            remove_state_machine(ids[0]);
+            ids.RemoveAt(0);
         }
     }
 
-    protected StdVector<uint> triggers = new();
-    protected StdVector<uint> state_triggers = new();
+    protected List<uint> triggers = new();
+    protected List<uint> state_triggers = new();
 
     public StateMachineGroup_State StateMachineGroup_state { get; } = new();
 
@@ -175,7 +176,7 @@ public partial interface IEncounterTextParams
     bool append_param(int param, FmtStr? text);
 }
 
-public partial class EncounterText : IClone<EncounterText>
+public partial class EncounterText
 {
     public EncounterText()
     {
@@ -191,20 +192,14 @@ public partial class EncounterText : IClone<EncounterText>
 
     public FmtStr text = new();
     public uint strid;
-    public StdVector<int> @params = new();
-
-    public EncounterText Clone()
-    {
-        EncounterText copy = new EncounterText();
-        copy.CopyFrom(this);
-        return copy;
-    }
+    public List<int> @params = new();
 
     public void CopyFrom(EncounterText other)
     {
         text.CopyFrom(other.text);
         strid = other.strid;
-        @params.CopyFrom(other.@params);
+        @params.Clear();
+        @params.AddRange(other.@params);
     }
 }
 
@@ -227,7 +222,7 @@ public partial class EncounterDesc : IEncounterTextParams, RefCounted
     public EncounterText reward_text = new();
     public EncounterText failure_text = new();
 
-    public RefCounted_State RefCounted_state { get; } = new();
+    public int refCount { get; set; } = 1;
 }
 
 public partial class EncounterDescRef
@@ -235,14 +230,14 @@ public partial class EncounterDescRef
     public EncounterDescRef(EncounterDesc? desc)
     {
         this.desc = desc;
-        ((IRefCounted)desc!).AddRef();
+        ((RefCounted)desc!).AddRef();
     }
 
     protected virtual void Destruct()
     {
         if (desc != null)
         {
-            ((IRefCounted)desc).Release();
+            ((RefCounted)desc).Release();
             desc = null;
         }
     }
@@ -265,7 +260,7 @@ public abstract partial class EncounterGroup : TriggerGroup, IEncounterTextParam
     public EncounterShipMachine? ships;
     public EncounterLootMachine? loot;
     public ObjectiveList tasks = new();
-    public StdVector<EncounterObjective?> objectives = new();
+    public List<EncounterObjective?> objectives = new();
     public RandomMission? mission;
     public EncounterDescRef description;
     public Vector position;
@@ -279,7 +274,7 @@ public abstract partial class EncounterGroup : TriggerGroup, IEncounterTextParam
     public abstract bool append_param(int param, FmtStr? text);
 }
 
-public partial class VignetteParams : IClone<VignetteParams>
+public partial class VignetteParams
 {
     public uint offer_group;
     public uint enemy_group;
@@ -316,11 +311,12 @@ public partial class VignetteParams : IClone<VignetteParams>
     }
 }
 
-public partial class VignetteTreePath : StdVector<bool>
+public partial class VignetteTreePath : List<bool>
 {
     public void CopyFrom(VignetteTreePath other)
     {
-        base.CopyFrom(other);
+        Clear();
+        AddRange(other);
     }
 }
 
@@ -328,13 +324,10 @@ public abstract partial class VignetteGenerator
 {
     public VignetteGenerator()
     {
-        g_vignette_generator = this;
+        ContentModule.Current.g_vignette_generator = this;
     }
 
     public abstract bool create(VignetteParams @params, RefPtr<EncounterDesc> desc, VignetteTreePath path);
-
-    public static StdMap<float, int> money = new();
-    public static StdMap<int, StdVector<float>> rank_difficulty = new(() => new StdVector<float>());
 }
 
 public partial class BonusLoot
@@ -378,17 +371,17 @@ public partial class SolarFormation
 
     public ID_String nickname = new();
     public int type;
-    public StdVector<SolarFormationEntry> entries = new();
+    public List<SolarFormationEntry> entries = new();
 }
 
 public static partial class Globals
 {
-    public static uint SMM_TRIGGER;
-    public static uint MSG_ENCOUNTER_START;
-    public static uint MSG_ENCOUNTER_STARTED;
-    public static uint MSG_ENCOUNTER_DONE;
-    public static uint MSG_ENCOUNTER_TIMER;
-    public static NamedValue[] g_comm_events =
+    public const uint SMM_TRIGGER = 23;
+    public const uint MSG_ENCOUNTER_START = 3;
+    public const uint MSG_ENCOUNTER_STARTED = 4;
+    public const uint MSG_ENCOUNTER_DONE = 5;
+    public const uint MSG_ENCOUNTER_TIMER = 6;
+    public static readonly ImmutableArray<NamedValue> g_comm_events =
     [
         new NamedValue { name = "NONE", value = 0 },
         new NamedValue { name = "IN_SPACE_IN_SYSTEM", value = COMM_IN_SPACE_IN_SYSTEM },
@@ -408,7 +401,7 @@ public static partial class Globals
         new NamedValue { name = "FIRST_BIG_SHIP_SPAWN", value = COMM_FIRST_BIG_SHIP_SPAWN },
         new NamedValue { name = "FIRST_DEFENSIVE_SHIP_SPAWN", value = COMM_FIRST_DEFENSIVE_SHIP_SPAWN },
     ];
-    public static NamedValue[] g_comm_receivers =
+    public static readonly ImmutableArray<NamedValue> g_comm_receivers =
     [
         new NamedValue { name = "NONE", value = 0 },
         new NamedValue { name = "BASE", value = COMM_BASE },
@@ -423,7 +416,7 @@ public static partial class Globals
         new NamedValue { name = "PLAYERS_IN_SYSTEM", value = COMM_PLAYERS_IN_SYSTEM },
         new NamedValue { name = "PLAYERS_OUT_OF_SYSTEM", value = COMM_PLAYERS_OUT_OF_SYSTEM },
     ];
-    public static NamedValue[] g_text_params =
+    public static readonly ImmutableArray<NamedValue> g_text_params =
     [
         new NamedValue { name = "FSTRING_PARAM_NONE", value = 0 },
         new NamedValue { name = "OFFER_GROUP", value = 1 },
@@ -441,5 +434,11 @@ public static partial class Globals
         new NamedValue { name = "TARGET_ZONE", value = 13 },
         new NamedValue { name = "TARGET_SYSTEM", value = 14 },
     ];
-    public static VignetteGenerator? g_vignette_generator;
+}
+
+public sealed partial class ContentModule
+{
+    internal VignetteGenerator? g_vignette_generator;
+    internal readonly SortedList<float, int> difficulty_money = new();
+    internal readonly SortedDictionary<int, List<float>> rank_difficulty = new();
 }

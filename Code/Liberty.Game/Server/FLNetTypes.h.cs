@@ -1,7 +1,7 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 4)]
 public partial struct CHAT_ID
 {
     public CHAT_ID()
@@ -49,8 +49,8 @@ public partial struct CHAT_ID
         return id | ((uint)(channel ? 1 : 0) << 16);
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort id;
-    [global::System.Runtime.InteropServices.FieldOffset(2)] public bool channel;
+    public ushort id;
+    public bool channel;
 }
 
 public partial class XFireWeaponInfo
@@ -63,87 +63,82 @@ public partial class XFireWeaponInfo
 
     public uint @object;
     public Vector target;
-    public StdVector<ushort> hpIds = new();
+    public global::System.Collections.Generic.List<ushort> hpIds = new();
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 24)]
 public partial struct GroupPosition
 {
     public GroupPosition()
     {
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public Vector position = new Vector(0.0f, 0.0f, 0.0f);
-    [global::System.Runtime.InteropServices.FieldOffset(12)] public uint @base = 0;
-    [global::System.Runtime.InteropServices.FieldOffset(16)] public uint system = 0;
-    [global::System.Runtime.InteropServices.FieldOffset(20)] public int reputation = 0;
+    public Vector position = new Vector(0.0f, 0.0f, 0.0f);
+    public uint @base = 0;
+    public uint system = 0;
+    public int reputation = 0;
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8)]
+public enum TradeResult : uint
+{
+    STOPPED = 0,
+    DONE = 1,
+    REFUSED = 2,
+    MISSING = 3,
+    ENDED = 4,
+    NO_ROOM = 5,
+    BUSY = 6,
+}
+
 public partial struct VisitEntry
 {
     public VisitEntry()
     {
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public uint id = 0;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public byte flags = 0;
+    public uint id = 0;
+    public VisitFlags flags = VisitFlags.NONE;
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 20)]
 public partial struct BestPathWaypoint
 {
     public BestPathWaypoint()
     {
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public Vector position = new Vector(0.0f, 0.0f, 0.0f);
-    [global::System.Runtime.InteropServices.FieldOffset(12)] public uint @object = 0;
-    [global::System.Runtime.InteropServices.FieldOffset(16)] public uint system = 0;
+    public Vector position = new Vector(0.0f, 0.0f, 0.0f);
+    public uint @object = 0;
+    public uint system = 0;
 }
 
-public partial class BestPath : IClone<BestPath>
+public partial class BestPath
 {
     public uint id = 0;
     public bool failed = false;
-    public StdVector<BestPathWaypoint> waypoints = new();
-
-    public BestPath Clone()
-    {
-        BestPath copy = new BestPath();
-        copy.CopyFrom(this);
-        return copy;
-    }
+    public global::System.Collections.Generic.List<BestPathWaypoint> waypoints = new();
 
     public void CopyFrom(BestPath other)
     {
         id = other.id;
         failed = other.failed;
-        waypoints.CopyFrom(other.waypoints);
+        waypoints.Clear();
+        waypoints.AddRange(other.waypoints);
     }
 }
 
-public partial class MissionLogData : IClone<MissionLogData>
+public partial class MissionLogData
 {
     public int type = 0;
-    public StdList<FmtStr> entries = new(() => new FmtStr());
-
-    public MissionLogData Clone()
-    {
-        MissionLogData copy = new MissionLogData();
-        copy.CopyFrom(this);
-        return copy;
-    }
+    public global::System.Collections.Generic.List<FmtStr> entries = new();
 
     public void CopyFrom(MissionLogData other)
     {
         type = other.type;
         if (!ReferenceEquals(entries, other.entries))
         {
-            entries.clear();
+            entries.Clear();
             foreach (FmtStr entry in other.entries)
             {
-                entries.push_back(entry.Clone());
+                entries.Add(entry.Clone());
             }
         }
     }
@@ -153,7 +148,7 @@ public partial class XTractorObjects
 {
     public uint ship;
     public ushort tractor;
-    public StdVector<uint> objects = new();
+    public global::System.Collections.Generic.List<uint> objects = new();
 }
 
 public partial class XActivateEquip
@@ -237,30 +232,21 @@ public partial struct SSPUseItem
 
 public partial class SLoginInfo
 {
-    public ushort[] account = new ushort[80];
+    public const int ACCOUNT_CHARS = 39;
+
+    public string account = "";
     public bool newAccount;
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 514)]
-public partial struct SLoginData
+public partial class SCreateCharacterInfo
 {
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public Array256<ushort> account;
-    [global::System.Runtime.InteropServices.FieldOffset(512)] public bool newAccount;
+    public const int NAME_CHARS = 23;
 
-    public void Zero()
-    {
-        this = default;
-    }
-}
-
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 64)]
-public partial struct SCreateCharacterInfo
-{
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public Array24<ushort> name;
-    [global::System.Runtime.InteropServices.FieldOffset(48)] public uint nickName;
-    [global::System.Runtime.InteropServices.FieldOffset(52)] public uint @base;
-    [global::System.Runtime.InteropServices.FieldOffset(56)] public uint package;
-    [global::System.Runtime.InteropServices.FieldOffset(60)] public uint pilot;
+    public string name = "";
+    public uint nickName;
+    public uint @base;
+    public uint package;
+    public uint pilot;
 }
 
 public partial class SSPObjUpdateInfo
@@ -351,7 +337,7 @@ public partial class FLPACKET_SYSTEM_SWITCH_OUT
 public partial class FLPACKET_SYSTEM_SWITCH_IN
 {
     public uint ship;
-    public uint gateType;
+    public ObjectType gateType;
     public Vector position;
     public Quaternion orientation;
 }
@@ -430,7 +416,7 @@ public partial class FLPACKET_BURNFUSE
         subObj = SUBOBJ_ID_NONE;
         time = 0.0f;
         lifetime = -1.0f;
-        ignite = 1;
+        ignite = true;
     }
 
     public uint inflictor;
@@ -439,7 +425,7 @@ public partial class FLPACKET_BURNFUSE
     public ushort subObj;
     public float time;
     public float lifetime;
-    public byte ignite;
+    public bool ignite;
 }
 
 public partial class FLPACKET_CREATELOOT_ITEM
@@ -485,25 +471,23 @@ public partial class FLPACKET_CREATELOOT
     public byte count;
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8)]
 public partial struct FLPACKET_REPRELATION
 {
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public uint group;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public float feeling;
+    public uint group;
+    public float feeling;
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8)]
 public partial struct ShipTypeKills
 {
     public ShipTypeKills()
     {
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public uint type = 0;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public int count = 0;
+    public uint type = 0;
+    public int count = 0;
 }
 
-public partial class PlayerStats : IClone<PlayerStats>
+public partial class PlayerStats
 {
     public int missionsCompleted = 0;
     public float timePlayed = 0.0f;
@@ -513,15 +497,8 @@ public partial class PlayerStats : IClone<PlayerStats>
     public int rank = 0;
     public int worth = 0;
     public int moneyToNextRank = 0;
-    public StdVector<ShipTypeKills> kills = new();
-    public StdVector<FLPACKET_REPRELATION> feelings = new();
-
-    public PlayerStats Clone()
-    {
-        PlayerStats copy = new PlayerStats();
-        copy.CopyFrom(this);
-        return copy;
-    }
+    public global::System.Collections.Generic.List<ShipTypeKills> kills = new();
+    public global::System.Collections.Generic.List<FLPACKET_REPRELATION> feelings = new();
 
     public void CopyFrom(PlayerStats other)
     {
@@ -533,18 +510,21 @@ public partial class PlayerStats : IClone<PlayerStats>
         rank = other.rank;
         worth = other.worth;
         moneyToNextRank = other.moneyToNextRank;
-        kills.CopyFrom(other.kills);
-        feelings.CopyFrom(other.feelings);
+        kills.Clear();
+        kills.AddRange(other.kills);
+        feelings.Clear();
+        feelings.AddRange(other.feelings);
     }
 }
 
 public partial class FLPACKET_SETREPUTATION
 {
+    public const int NAME_CHARS = 23;
+
     public FLPACKET_SETREPUTATION()
     {
         relations = null;
         relationCount = 0;
-        name[0] = 0;
     }
 
     public int vibe;
@@ -555,15 +535,14 @@ public partial class FLPACKET_SETREPUTATION
     public byte relationCount;
     public FmtStr firstName = new();
     public FmtStr secondName = new();
-    public ushort[] name = new ushort[24];
+    public string name = "";
 }
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 148)]
 public partial struct FLPACKET_SETDIRECTIVE
 {
     public FLPACKET_SETDIRECTIVE()
     {
-        dockUseIndex = 0;
+        dockUseIndex = false;
         delayTime = 0;
         dockTarget = 0;
         dockDirectionRing = 0;
@@ -584,44 +563,44 @@ public partial struct FLPACKET_SETDIRECTIVE
         gotoSpline3 = new Vector(0, 0, 0);
         gotoRange = 0;
         gotoThrust = 0;
-        gotoKeepMoving = 0;
-        gotoForceCruise = 0;
-        gotoNoCruise = 0;
-        gotoNoAvoidance = 0;
+        gotoKeepMoving = false;
+        gotoForceCruise = false;
+        gotoNoCruise = false;
+        gotoNoAvoidance = false;
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public uint kind;
-    [global::System.Runtime.InteropServices.FieldOffset(8)] public byte dockUseIndex;
-    [global::System.Runtime.InteropServices.FieldOffset(12)] public float delayTime;
-    [global::System.Runtime.InteropServices.FieldOffset(16)] public uint dockTarget;
-    [global::System.Runtime.InteropServices.FieldOffset(20)] public uint dockDirectionRing;
-    [global::System.Runtime.InteropServices.FieldOffset(24)] public int dockIndex;
-    [global::System.Runtime.InteropServices.FieldOffset(28)] public uint paceObject;
-    [global::System.Runtime.InteropServices.FieldOffset(32)] public float paceNearDistance;
-    [global::System.Runtime.InteropServices.FieldOffset(36)] public float paceFarDistance;
-    [global::System.Runtime.InteropServices.FieldOffset(40)] public uint followTarget;
-    [global::System.Runtime.InteropServices.FieldOffset(44)] public float followDistance;
-    [global::System.Runtime.InteropServices.FieldOffset(48)] public Vector followOffset;
-    [global::System.Runtime.InteropServices.FieldOffset(60)] public float followMaxRange;
-    [global::System.Runtime.InteropServices.FieldOffset(64)] public uint gotoType;
-    [global::System.Runtime.InteropServices.FieldOffset(68)] public Vector gotoPosition;
-    [global::System.Runtime.InteropServices.FieldOffset(80)] public uint gotoTarget;
-    [global::System.Runtime.InteropServices.FieldOffset(84)] public Vector gotoSpline0;
-    [global::System.Runtime.InteropServices.FieldOffset(96)] public Vector gotoSpline1;
-    [global::System.Runtime.InteropServices.FieldOffset(108)] public Vector gotoSpline2;
-    [global::System.Runtime.InteropServices.FieldOffset(120)] public Vector gotoSpline3;
-    [global::System.Runtime.InteropServices.FieldOffset(132)] public float gotoRange;
-    [global::System.Runtime.InteropServices.FieldOffset(136)] public float gotoThrust;
-    [global::System.Runtime.InteropServices.FieldOffset(140)] public byte gotoKeepMoving;
-    [global::System.Runtime.InteropServices.FieldOffset(142)] public byte gotoForceCruise;
-    [global::System.Runtime.InteropServices.FieldOffset(143)] public byte gotoNoCruise;
-    [global::System.Runtime.InteropServices.FieldOffset(144)] public byte gotoNoAvoidance;
+    public uint kind;
+    public bool dockUseIndex;
+    public float delayTime;
+    public uint dockTarget;
+    public uint dockDirectionRing;
+    public int dockIndex;
+    public uint paceObject;
+    public float paceNearDistance;
+    public float paceFarDistance;
+    public uint followTarget;
+    public float followDistance;
+    public Vector followOffset;
+    public float followMaxRange;
+    public uint gotoType;
+    public Vector gotoPosition;
+    public uint gotoTarget;
+    public Vector gotoSpline0;
+    public Vector gotoSpline1;
+    public Vector gotoSpline2;
+    public Vector gotoSpline3;
+    public float gotoRange;
+    public float gotoThrust;
+    public bool gotoKeepMoving;
+    public bool gotoForceCruise;
+    public bool gotoNoCruise;
+    public bool gotoNoAvoidance;
 }
 
 public partial class FLPACKET_REQUESTSPACESCRIPT
 {
     public uint @object;
-    public string script { get; set => field = Text.Fit(value, 259); } = "";
+    public string script = "";
     public Vector position;
     public int kind;
 }
@@ -678,8 +657,8 @@ public partial class CEqObjCreateInfo
         voiceID = 0;
         loadout = 0;
         flagged = false;
-        equipment.equip.clear();
-        collisionGroups.clear();
+        equipment.equip.Clear();
+        collisionGroups.Clear();
     }
 
     public uint id;
@@ -693,11 +672,11 @@ public partial class CEqObjCreateInfo
     public int hitPts;
     public uint loadout;
     public EquipDescVector equipment = new();
-    public StdList<CollisionGroupDesc> collisionGroups = new();
+    public List<CollisionGroupDesc> collisionGroups = new();
     public bool flagged;
 }
 
-public partial class CShipCreateInfo : CEqObjCreateInfo, IClone<CShipCreateInfo>
+public partial class CShipCreateInfo : CEqObjCreateInfo
 {
     public CShipCreateInfo()
     {
@@ -746,7 +725,8 @@ public partial class CShipCreateInfo : CEqObjCreateInfo, IClone<CShipCreateInfo>
         hitPts = other.hitPts;
         loadout = other.loadout;
         equipment.CopyFrom(other.equipment);
-        collisionGroups.CopyFrom(other.collisionGroups);
+        collisionGroups.Clear();
+        collisionGroups.AddRange(other.collisionGroups);
         flagged = other.flagged;
         ownerPlayer = other.ownerPlayer;
         rank = other.rank;
@@ -782,7 +762,7 @@ public partial class FLPACKET_CHARACTERINFO
 
 public partial struct CCharacterSet
 {
-    public partial class CharacterInfo : IClone<CharacterInfo>
+    public partial class CharacterInfo
     {
         public CharacterInfo()
         {
@@ -815,7 +795,7 @@ public partial struct CCharacterSet
         public uint money;
         public float hullStatus;
         public EquipDescList equipment = new();
-        public StdList<CollisionGroupDesc> collisionGroups = new();
+        public List<CollisionGroupDesc> collisionGroups = new();
         public uint system;
         public uint @base;
         public uint room;
@@ -823,13 +803,6 @@ public partial struct CCharacterSet
         public uint rank;
         public Costume costume = new();
         public Costume commCostume = new();
-
-        public CharacterInfo Clone()
-        {
-            CharacterInfo copy = new CharacterInfo();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(CharacterInfo other)
         {
@@ -846,7 +819,8 @@ public partial struct CCharacterSet
             money = other.money;
             hullStatus = other.hullStatus;
             equipment.CopyFrom(other.equipment);
-            collisionGroups.CopyFrom(other.collisionGroups);
+            collisionGroups.Clear();
+            collisionGroups.AddRange(other.collisionGroups);
             system = other.system;
             @base = other.@base;
             room = other.room;
@@ -860,6 +834,12 @@ public partial struct CCharacterSet
 
 public static partial class Globals
 {
+    public static string FieldText(string text, int limit)
+    {
+        int end = text.IndexOf('\0');
+        return text.Substring(0, global::System.Math.Min(end < 0 ? text.Length : end, limit));
+    }
+
     public static readonly CHAT_ID CHATID_CONSOLE = new(0, false);
     public static readonly CHAT_ID CHATID_UNIVERSE = new(0, true);
     public static readonly CHAT_ID CHATID_SYSTEM = new(1, true);

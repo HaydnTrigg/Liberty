@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.ScanTask_cpp;
 
 public partial class ScanTask
@@ -24,7 +25,7 @@ public partial class ScanTask
     protected override void Destruct()
     {
         release_target();
-        directives.Delete();
+        directives.Clear();
         base.Destruct();
     }
 
@@ -54,8 +55,8 @@ public partial class ScanTask
     public void cancel()
     {
         release_target();
-        loot.clear();
-        directives.release_all();
+        loot.Clear();
+        directives.Clear();
         if (state != 0)
         {
             state = 1;
@@ -94,7 +95,7 @@ public partial class ScanTask
         }
 
         FactionProps? props = FindFactionProps(owner.rep.get_affiliation());
-        if (!props.scan.cargo.empty() && Pub.SpaceObj.GetScannerRange(owner.get_id(), ref scan_range) == 0 &&
+        if (props.scan.cargo.Count != 0 && Pub.SpaceObj.GetScannerRange(owner.get_id(), ref scan_range) &&
             scan_range > 500)
         {
             scan_range = 500;
@@ -127,7 +128,7 @@ public partial class ScanTask
 
     public bool find_target()
     {
-        if (g_scan_clamp)
+        if (ContentModule.Current.g_scan_clamp)
         {
             return false;
         }
@@ -140,7 +141,7 @@ public partial class ScanTask
         for (uint i = 0; i < count; i++)
         {
             uint ship = ships[(int)i];
-            if (@checked.contains(ship) || owner.get_id() == ship)
+            if (@checked.Contains(ship) || owner.get_id() == ship)
             {
                 continue;
             }
@@ -151,11 +152,10 @@ public partial class ScanTask
                 continue;
             }
 
-            StdVector<NpcDirectives?> group = new();
-            CollectFollowers(group, npc.leader);
-            if (group.empty())
+            List<NpcDirectives?> group = CollectFollowers(npc.leader);
+            if (group.Count == 0)
             {
-                group.push_back(npc);
+                group.Add(npc);
             }
 
             npc = group[0];
@@ -167,11 +167,11 @@ public partial class ScanTask
             ship = npc.id;
             foreach (NpcDirectives? member in group)
             {
-                @checked.insert(member.id);
+                @checked.AddUnique(member.id);
             }
 
             int rep = 0;
-            if (Pub.SpaceObj.GetRep(ship, ref rep) != 0)
+            if (!Pub.SpaceObj.GetRep(ship, ref rep))
             {
                 continue;
             }
@@ -199,18 +199,16 @@ public partial class ScanTask
 
     public void follow(uint ship, DirectiveList directives)
     {
-        using ComPtr<NpcTractorBeamDirective> tractor = new();
-        NewDirective(NPC_DIRECTIVE_TRACTOR_BEAM, tractor, 0);
-        tractor.ptr.set_target(ship);
-        directives.add(tractor.ptr);
+        NewDirective(NPC_DIRECTIVE_TRACTOR_BEAM, out NpcTractorBeamDirective tractor, 0);
+        tractor.set_target(ship);
+        directives.Add(tractor);
     }
 
     public void attack(uint ship, DirectiveList directives)
     {
-        using ComPtr<NpcGotoDirective> go = new();
-        NewDirective(NPC_DIRECTIVE_GOTO_SHIP, go, 0);
-        go.ptr.set_target(ship, 50.0f, ATTACK_RANGE);
-        directives.add(go.ptr);
+        NewDirective(NPC_DIRECTIVE_GOTO_SHIP, out NpcGotoDirective go, 0);
+        go.set_target(ship, 50.0f, ATTACK_RANGE);
+        directives.Add(go);
         Pub.AI.submit_forced_target(owner.get_id(), ship);
     }
 
@@ -249,13 +247,12 @@ public partial class ScanTask
                                 break;
                             }
 
-                            if (@checked.empty())
+                            if (@checked.Count == 0)
                             {
-                                StdVector<NpcDirectives?> group = new();
-                                CollectFollowers(group, owner.leader);
+                                List<NpcDirectives?> group = CollectFollowers(owner.leader);
                                 foreach (NpcDirectives? member in group)
                                 {
-                                    @checked.insert(member.id);
+                                    @checked.AddUnique(member.id);
                                 }
                             }
 
@@ -264,10 +261,9 @@ public partial class ScanTask
                                 state = 2;
                                 stop = false;
 
-                                using ComPtr<NpcTrailDirective> trail = new();
-                                NewDirective(NPC_DIRECTIVE_TRAIL, trail, 1);
-                                trail.ptr.set_target(target, (float)scan_range);
-                                directives.add(trail.ptr);
+                                NewDirective(NPC_DIRECTIVE_TRAIL, out NpcTrailDirective trail, 1);
+                                trail.set_target(target, (float)scan_range);
+                                directives.Add(trail);
                                 continue;
                             }
                             stop = true;
@@ -360,7 +356,7 @@ public partial class ScanTask
                                     GcsScanEvent found = new GcsScanEvent(owner.get_system(), 19, owner.get_id());
                                     found.target = target;
                                     scanner = owner.get_id();
-                                    GcsManager.instance.handle(found);
+                                    ContentModule.Current.gcs_manager.handle(found);
                                     response = (int)Pub.AI.get_scan_response(owner.get_id(), target, good);
                                 }
 
@@ -395,7 +391,7 @@ public partial class ScanTask
                                 GcsScanEvent found = new GcsScanEvent(owner.get_system(), 19, owner.get_id());
                                 found.target = target;
                                 scanner = owner.get_id();
-                                GcsManager.instance.handle(found);
+                                ContentModule.Current.gcs_manager.handle(found);
                                 state = 7;
                                 stop = true;
                             }
@@ -433,7 +429,7 @@ public partial class ScanTask
                                 if (timer <= 0.0f)
                                 {
                                     timer = -1.0f;
-                                    if (!loot.empty())
+                                    if (loot.Count != 0)
                                     {
                                         if (state == 11)
                                         {
@@ -520,10 +516,10 @@ public partial class ScanTask
                 {
                     cancel();
                 }
-                else if (loot.contains(destroyed.@object))
+                else if (loot.Contains(destroyed.@object))
                 {
-                    loot.remove(destroyed.@object);
-                    if (loot.empty())
+                    loot.Remove(destroyed.@object);
+                    if (loot.Count == 0)
                     {
                         cancel();
                     }
@@ -548,7 +544,7 @@ public partial class ScanTask
             case (int)CONTROLLER_MSG_TRACTORED:
             {
                 TractoredMessage tractored = (TractoredMessage)data;
-                if ((state != 11 && state != 12) || !loot.contains(tractored.loot))
+                if ((state != 11 && state != 12) || !loot.Contains(tractored.loot))
                 {
                     break;
                 }
@@ -576,7 +572,7 @@ public partial class ScanTask
                 LootCreatedMessage created = (LootCreatedMessage)data;
                 if ((state == 11 || state == 12) && created.owner == target && created.good == good)
                 {
-                    loot.insert(created.id);
+                    loot.AddUnique(created.id);
                     if (state == 11)
                     {
                         float occupied = (float)owner.get_cargo_occupied();
@@ -588,7 +584,7 @@ public partial class ScanTask
                                 timer = SCAN_LOOT_DELAY;
                             }
                         }
-                        else if (loot.size() == 1 && timer < 0.0f)
+                        else if (loot.Count == 1 && timer < 0.0f)
                         {
                             timer = SCAN_LOOT_DELAY;
                         }
@@ -604,7 +600,7 @@ public partial class ScanTask
     public override int update(DirectiveList directives)
     {
         directives.CopyFrom(this.directives);
-        this.directives.release_all();
+        this.directives.Clear();
         return get_status();
     }
 }

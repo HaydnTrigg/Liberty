@@ -1,11 +1,13 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
 public partial interface ButtonMover
 {
     ButtonMover_State ButtonMover_state { get; }
 
-    ref StdVector<ButtonMover.Move> moves => ref ButtonMover_state.moves;
+    ref List<ButtonMover.Move> moves => ref ButtonMover_state.moves;
 
     ref float elapsed => ref ButtonMover_state.elapsed;
 
@@ -34,7 +36,7 @@ public partial interface ButtonMover
 
 public partial class ButtonMover_State
 {
-    public StdVector<ButtonMover.Move> moves = new();
+    public List<ButtonMover.Move> moves = [];
     public float elapsed;
     public bool moving;
     public float duration;
@@ -44,7 +46,7 @@ public partial interface ButtonScaler
 {
     ButtonScaler_State ButtonScaler_state { get; }
 
-    ref StdVector<ButtonScaler.Scale> scales => ref ButtonScaler_state.scales;
+    ref List<ButtonScaler.Scale> scales => ref ButtonScaler_state.scales;
 
     ref float elapsed => ref ButtonScaler_state.elapsed;
 
@@ -73,7 +75,7 @@ public partial interface ButtonScaler
 
 public partial class ButtonScaler_State
 {
-    public StdVector<ButtonScaler.Scale> scales = new();
+    public List<ButtonScaler.Scale> scales = [];
     public float elapsed;
     public bool scaling;
     public float duration;

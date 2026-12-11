@@ -1,38 +1,23 @@
 
 namespace Liberty.Physics;
 
-internal static class ivp_collision_filter_cxx
-{
-	internal static int strncmp(System.ReadOnlySpan<byte> s1, System.ReadOnlySpan<byte> s2, int n)
-	{
-		for (int i = 0; i < n; i++)
-		{
-			int c1 = s1[i];
-			int c2 = s2[i];
-			if (c1 != c2) return c1 - c2;
-			if (c1 == 0) return 0;
-		}
-		return 0;
-	}
-}
-
 public partial class IVP_Collision_Filter_Coll_Group_Ident
 {
-	public IVP_BOOL check_objects_for_collision_detection(IVP_Real_Object object0, IVP_Real_Object object1)
+	public bool check_objects_for_collision_detection(IVP_Real_Object object0, IVP_Real_Object object1)
 	{
-		System.ReadOnlySpan<byte> id0 = object0.nocoll_group_ident;
-		System.ReadOnlySpan<byte> id1 = object1.nocoll_group_ident;
-		if (id0[0] == 0 || id1[0] == 0)
+		string id0 = object0.nocoll_group_ident;
+		string id1 = object1.nocoll_group_ident;
+		if (id0.Length == 0 || id1.Length == 0)
 		{
-			return IVP_TRUE;
+			return true;
 		}
 
-		if (ivp_collision_filter_cxx.strncmp(id0, id1, IVP_NO_COLL_GROUP_STRING_LEN) == 0)
+		if (id0 == id1)
 		{
-			return (IVP_FALSE);
+			return (false);
 		}
 
-		return (IVP_TRUE);
+		return (true);
 	}
 
 	public IVP_Collision_Filter_Coll_Group_Ident()

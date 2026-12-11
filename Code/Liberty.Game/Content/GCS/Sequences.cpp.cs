@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Sequences_cpp;
 
 public partial class GcsSequence
@@ -16,24 +17,24 @@ public partial class GcsSequence
 
     public virtual void start()
     {
-        if (!lines.empty())
+        if (lines.Count != 0)
         {
-            lines.front().send();
+            lines[0].send();
         }
     }
 
     public virtual bool comm_done(CommCompleteMessage comm)
     {
-        for (StdVector<GcsLine?>.Iterator it = lines.begin(); it != lines.end(); ++it)
+        for (int index = 0; index < lines.Count; index++)
         {
-            if (it.Value.is_done(comm))
+            if (lines[index].is_done(comm))
             {
-                it.Value.Delete();
-                it = lines.erase(it);
+                lines[index].Delete();
+                lines.RemoveAt(index);
 
-                if (it != lines.end() && it.Value.can_send())
+                if (index < lines.Count && lines[index].can_send())
                 {
-                    it.Value.send();
+                    lines[index].send();
                 }
                 else
                 {
@@ -57,7 +58,7 @@ public static partial class Globals
             return false;
         }
 
-        sequence.lines.push_back(line);
+        sequence.lines.Add(line);
         return true;
     }
 }
@@ -70,7 +71,7 @@ public partial class GcsDockHailSequence
         sender = @event.sender;
         receiver = @event.receiver;
 
-        lines.reserve(4);
+        lines.EnsureCapacity(4);
 
         int rep = 0;
         Pub.SpaceObj.GetRep(receiver, ref rep);
@@ -122,7 +123,7 @@ public partial class GcsDockHailSequence
                     GcsLine cargo = new GcsTradeCargo(system, receiver, sender);
                     if (cargo.can_send())
                     {
-                        lines.push_back(cargo);
+                        lines.Add(cargo);
                     }
                     else
                     {
@@ -163,7 +164,7 @@ public partial class GcsPlayerHailSequence
         player = @event.player;
         npc = @event.npc;
 
-        lines.reserve(2);
+        lines.EnsureCapacity(2);
 
         NpcShip? speaker = npc;
         if (npc.leader != -1)
@@ -211,7 +212,7 @@ public partial class GcsPlayerHailSequence
                     GcsLine cargo = new GcsTradeCargo(system, speaker.get_id(), ship);
                     if (cargo.can_send())
                     {
-                        lines.push_back(cargo);
+                        lines.Add(cargo);
                     }
                     else
                     {
@@ -244,7 +245,7 @@ public partial class GcsScanSequence
         scanner = @event.receiver;
         target = @event.target;
 
-        lines.reserve(2);
+        lines.EnsureCapacity(2);
 
         GcsLine? line = null;
         switch (@event.get_type())
@@ -271,7 +272,7 @@ public partial class GcsScanSequence
                     line = new GcsScanComply(system, target, scanner);
                     if (line.can_send())
                     {
-                        lines.push_back(line);
+                        lines.Add(line);
                         line = new GcsScanHappy(system, scanner, target);
                     }
                 }
@@ -312,9 +313,9 @@ public partial class GcsDockSequence
         response = @event.response;
         cleared = @event.cleared;
 
-        lines.reserve(2);
+        lines.EnsureCapacity(2);
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.SpaceObj.GetType(station, ref type);
         switch (type)
         {
@@ -412,7 +413,7 @@ public partial class GcsTalkSequence
         npc = @event.npc;
         topic = @event.variant;
 
-        lines.reserve(1);
+        lines.EnsureCapacity(1);
 
         int type = npc.get_behavior_type();
         if (type == MB_TRADE)
@@ -435,9 +436,8 @@ public partial class GcsTalkSequence
 
                 case 1:
                 {
-                    StdVector<NpcDirectives?> wing = new();
-                    CollectWing(wing, npc.leader);
-                    if (wing.size() > 1)
+                    List<NpcDirectives?> wing = CollectWing(npc.leader);
+                    if (wing.Count > 1)
                     {
                         AddStatusLines(this, ref system, npc, wing);
                     }
@@ -463,9 +463,8 @@ public partial class GcsTalkSequence
 
                 case 1:
                 {
-                    StdVector<NpcDirectives?> wing = new();
-                    CollectWing(wing, npc.leader);
-                    if (wing.size() <= 1)
+                    List<NpcDirectives?> wing = CollectWing(npc.leader);
+                    if (wing.Count <= 1)
                     {
                         AddSequenceLine(this, ref system, new GcsFidgetPatrol(system, npc.get_id(), 0));
                     }
@@ -497,7 +496,7 @@ public partial class GcsLaunchSequence
         ship = @event.receiver;
         dock_type = @event.dock_type;
 
-        lines.reserve(2);
+        lines.EnsureCapacity(2);
 
         if (AddSequenceLine(this, ref system, new GcsDockLaunch(system, station, ship, dock_type)) &&
             FindPlayerByShip(ship) == null)
@@ -511,16 +510,16 @@ internal static partial class Sequences_cpp
 {
     internal const double HAIL_REPEAT_TIME = 15.0;
 
-    internal static void AddStatusLines(GcsSequence sequence, ref SystemInfo? system, NpcShip? npc, StdVector<NpcDirectives?> wing)
+    internal static void AddStatusLines(GcsSequence sequence, ref SystemInfo? system, NpcShip? npc, List<NpcDirectives?> wing)
     {
         if (!AddSequenceLine(sequence, ref system, new GcsAskStatus(system, npc.get_id(), 0)))
         {
             return;
         }
 
-        for (StdVector<NpcDirectives?>.Iterator it = wing.begin() + 1; it != wing.end(); ++it)
+        for (int index = 1; index < wing.Count; index++)
         {
-            if (!AddSequenceLine(sequence, ref system, new GcsSayStatus(system, it.Value.get_id(), npc.get_id())))
+            if (!AddSequenceLine(sequence, ref system, new GcsSayStatus(system, wing[index].get_id(), npc.get_id())))
             {
                 return;
             }

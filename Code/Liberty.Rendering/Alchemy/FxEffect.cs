@@ -286,23 +286,19 @@ public sealed class FxEffect
     public bool GetBounds(out FxSphere bounds)
     {
         bounds = default;
-        int found = 0;
+        bool found = false;
         foreach (Entry entry in nodes)
         {
-            if (found == 0)
+            if (!found)
             {
-                if (entry.Node.GetBoundingSphere(out bounds))
-                {
-                    found = 1;
-                }
+                found = entry.Node.GetBoundingSphere(out bounds);
             }
             else if (entry.Node.GetBoundingSphere(out FxSphere nodeBounds))
             {
-                found++;
                 FxMath.GrowSphere(ref bounds, nodeBounds);
             }
         }
-        return found != 0;
+        return found;
     }
 
     public bool LacksNodes(FxNodeKinds kinds)

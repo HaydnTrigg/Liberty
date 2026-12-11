@@ -29,7 +29,7 @@ internal static class Fnv
     }
 }
 
-public sealed unsafe partial class RenderPipeline
+public sealed partial class RenderPipeline
 {
     private uint frameNumber;
     private readonly uint traceFrame = GraphicsSettings.TraceFrame;
@@ -62,14 +62,14 @@ public sealed unsafe partial class RenderPipeline
         return Fnv.Append(hash, MemoryMarshal.AsBytes(indices));
     }
 
-    private void TraceDraw(string call, uint type, uint vertexFormat, uint primitives, ulong data)
+    private void TraceDraw(string call, uint type, VertexFormat vertexFormat, uint primitives, ulong data)
     {
         bool logged = traceFrame != 0 && frameNumber + 1 == traceFrame;
         if (Trace == null && !logged)
         {
             return;
         }
-        string line = $"{call} type {type} fvf 0x{vertexFormat:X} primitives {primitives} vb {selectedVertexBuffer} ib {selectedIndexBuffer}+{selectedBaseVertex} " +
+        string line = $"{call} type {type} fvf 0x{(uint)vertexFormat:X} primitives {primitives} vb {selectedVertexBuffer} ib {selectedIndexBuffer}+{selectedBaseVertex} " +
             $"textures {string.Join(',', stageTextures)} states {StateHashes()} data {data:X16}";
         Trace?.Record(line);
         if (logged)
@@ -132,11 +132,11 @@ public sealed unsafe partial class RenderPipeline
         return text.ToString();
     }
 
-    private static void CensusTextureLevel(uint id, Texture texture, int face, int level, byte* data, int size)
+    private static void CensusTextureLevel(uint id, Texture texture, int face, int level, ReadOnlySpan<byte> data, int size)
     {
         if (GraphicsSettings.TextureCensus)
         {
-            ulong hash = Fnv.Append(Fnv.Start, new ReadOnlySpan<byte>(data, size));
+            ulong hash = Fnv.Append(Fnv.Start, data[..size]);
             Log.Notice($"TEXTURE CENSUS #{id} {texture.Format} {texture.Width}x{texture.Height} face {face} level {level} {hash:X16}");
         }
     }

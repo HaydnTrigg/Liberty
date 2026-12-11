@@ -34,7 +34,7 @@ public partial class Thorn_Psys
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Thorn_Psys: Failed to find [VisEffect] %s.", "Lancer/gf/ScriptPsys.cpp", 48, name);
+            GameLog.Error($"Lancer/gf/ScriptPsys.cpp(48) : *** ERROR: Thorn_Psys: Failed to find [VisEffect] {name}.");
         }
     }
 

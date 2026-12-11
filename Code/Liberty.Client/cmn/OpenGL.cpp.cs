@@ -6,14 +6,14 @@ public partial struct GLTextureClamp
 {
     public GLTextureClamp()
     {
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressClamp);
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressClamp);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressClamp);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressClamp);
     }
 
     public void Destruct()
     {
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressWrap);
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressWrap);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressWrap);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressWrap);
     }
 }
 
@@ -26,30 +26,19 @@ public static partial class Globals
 
     public static void glFrameReset()
     {
-        cacheProjection = GetConfigOption((int)CONFIG_LIKE_PETAL) == 0;
+        cacheProjection = !ConfigOptionOn(CONFIG_LIKE_PETAL);
     }
 
     public static void glClearColor(float r, float g, float b, float a)
     {
         uint color = (uint)(((ColorComponent(a) & 0xff) << 24) | ((ColorComponent(r) & 0xff) << 16) | ((ColorComponent(g) & 0xff) << 8) | (ColorComponent(b) & 0xff));
-        ClientDALib.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.ClearColor, color);
+        RenderHost.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.ClearColor, color);
     }
 
-    public static void glClear(uint mask)
+    public static void glClear(global::Liberty.Graphics.ClearFlags flags)
     {
-        uint flags = 0;
-        if ((mask & GL_COLOR_BUFFER_BIT) != 0)
-        {
-            flags = (uint)global::Liberty.Graphics.ClearFlags.Color;
-        }
-
-        if ((mask & GL_DEPTH_BUFFER_BIT) != 0)
-        {
-            flags |= (uint)global::Liberty.Graphics.ClearFlags.Depth;
-        }
-
-        ClientDALib.Pipeline.SetDepthRange(0.0f, 1.0f);
-        ClientDALib.Pipeline.Clear((global::Liberty.Graphics.ClearFlags)flags, null);
+        RenderHost.Pipeline.SetDepthRange(0.0f, 1.0f);
+        RenderHost.Pipeline.Clear(flags, null);
     }
 
     public static void glViewport(int x, int y, int width, int height)
@@ -58,7 +47,7 @@ public static partial class Globals
         viewportY = y;
         viewportWidth = width;
         viewportHeight = height;
-        ClientDALib.Pipeline.SetViewport(x, screenHeight - y - height, width, height);
+        RenderHost.Pipeline.SetViewport(x, screenHeight - y - height, width, height);
     }
 
     public static void glBegin(uint mode)
@@ -73,60 +62,60 @@ public static partial class Globals
 
     public static void glEnd()
     {
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Clipping, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Clipping, 1u);
         ApplyTexture();
 
         if (gl.vertex_count > 0)
         {
-            set_render_states(ClientDALib.Pipeline, vertex_color_states);
+            set_render_states(RenderHost.Pipeline, vertex_color_states);
 
             uint lighting;
             ushort[] indices = new ushort[GL_LOCAL_INDICES];
-            ClientDALib.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Lighting, out lighting);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, gl.lighting ? 1u : 0u);
-            global::Liberty.Rendering.PipelineExtensions.SetModelView(ClientDALib.Pipeline!, gl.modelview);
+            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Lighting, out lighting);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, gl.lighting ? 1u : 0u);
+            global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, gl.modelview);
 
             switch (gl.mode)
             {
                 case GL_POINTS:
-                    ClientDALib.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitivePointList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
+                    RenderHost.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitivePointList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
                     break;
 
                 case GL_LINES:
                     if (gl.indexed)
                     {
-                        ClientDALib.Pipeline.DrawIndexed<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count, gl.indices, gl.index_count);
+                        RenderHost.Pipeline.DrawIndexed<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count, gl.indices, gl.index_count);
                     }
                     else
                     {
-                        ClientDALib.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
+                        RenderHost.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
                     }
                     break;
 
                 case GL_LINE_STRIP:
-                    ClientDALib.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineStrip, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
+                    RenderHost.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineStrip, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
                     break;
 
                 case GL_LINE_LOOP:
-                    ClientDALib.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineStrip, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
+                    RenderHost.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineStrip, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
                     indices[0] = (ushort)(gl.vertex_count - 1);
                     indices[1] = 0;
-                    ClientDALib.Pipeline.DrawIndexed<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count, indices, 2);
+                    RenderHost.Pipeline.DrawIndexed<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count, indices, 2);
                     break;
 
                 case GL_TRIANGLES:
                     if (gl.indexed)
                     {
-                        ClientDALib.Pipeline.DrawIndexed<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count, gl.indices, gl.index_count);
+                        RenderHost.Pipeline.DrawIndexed<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count, gl.indices, gl.index_count);
                     }
                     else
                     {
-                        ClientDALib.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
+                        RenderHost.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
                     }
                     break;
 
                 case GL_TRIANGLE_STRIP:
-                    ClientDALib.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleStrip, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
+                    RenderHost.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleStrip, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
                     break;
 
                 case GL_QUADS:
@@ -148,22 +137,22 @@ public static partial class Globals
                             indices[n + 5] = gl.indices[i + 3];
                         }
 
-                        ClientDALib.Pipeline.DrawIndexed<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count, indices, (uint)n);
+                        RenderHost.Pipeline.DrawIndexed<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count, indices, (uint)n);
                     }
                     break;
 
                 case GL_TRIANGLE_FAN:
                 case GL_POLYGON:
-                    ClientDALib.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleFan, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
+                    RenderHost.Pipeline.Draw<GLVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleFan, GL_VERTEX_FORMAT, gl.vertices, gl.vertex_count);
                     break;
 
                 default:
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: glEnd invalid vertex mode (0x%X)\n", "Lancer/cmn/OpenGL.cpp", 352, gl.mode);
+                    GameLog.Warning($"Lancer/cmn/OpenGL.cpp(352) : *** WARNING: glEnd invalid vertex mode (0x{gl.mode:X})\n");
                     break;
             }
 
-            set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, lighting);
+            set_render_states(RenderHost.Pipeline, no_vertex_color_states);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, lighting);
         }
 
         gl.mode = unchecked((uint)-1);
@@ -172,7 +161,7 @@ public static partial class Globals
         gl.indexed = false;
         gl.texture_enabled = false;
         gl.texture = 0;
-        ClientDALib.Pipeline.SetTexture(0, 0);
+        RenderHost.Pipeline.SetTexture(0, 0);
     }
 
     public static void glColor3ub(byte r, byte g, byte b)
@@ -248,7 +237,7 @@ public static partial class Globals
         switch (cap)
         {
             case GL_CULL_FACE:
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
                 break;
 
             case GL_LIGHTING:
@@ -262,7 +251,7 @@ public static partial class Globals
 
             case GL_BLEND:
                 gl.blend = 1;
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 1u);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 1u);
                 break;
 
             case GL_TEXTURE_2D:
@@ -280,7 +269,7 @@ public static partial class Globals
         switch (cap)
         {
             case GL_CULL_FACE:
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
                 break;
 
             case GL_LIGHTING:
@@ -288,13 +277,13 @@ public static partial class Globals
                 break;
 
             case GL_FOG:
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 0u);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogNone);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogNone);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, 0u);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, 0u);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, 0u);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogDensity, 0u);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 0u);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogNone);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogNone);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, 0u);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, 0u);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, 0u);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogDensity, 0u);
                 break;
 
             case GL_DEPTH_TEST:
@@ -304,12 +293,12 @@ public static partial class Globals
 
             case GL_BLEND:
                 gl.blend = 0;
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0u);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0u);
                 break;
 
             case GL_TEXTURE_2D:
                 gl.texture_enabled = false;
-                ClientDALib.Pipeline.SetTexture(0, 0);
+                RenderHost.Pipeline.SetTexture(0, 0);
                 break;
 
             default:
@@ -328,9 +317,9 @@ public static partial class Globals
     {
         gl.src_blend = src;
         gl.dst_blend = dst;
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.SourceBlend, gl.src_blend);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DestinationBlend, gl.dst_blend);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, gl.blend);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.SourceBlend, gl.src_blend);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DestinationBlend, gl.dst_blend);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, gl.blend);
     }
 
     public static void glDepthFunc(uint func)
@@ -351,18 +340,18 @@ public static partial class Globals
         gl.modelview = identity;
 
         uint viewspace = 1;
-        if (ClientDALib.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) == global::Liberty.Graphics.GraphicsResult.Ok)
+        if (RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) == global::Liberty.Graphics.GraphicsResult.Ok)
         {
             viewspace = value;
         }
         if (viewspace != 0)
         {
-            global::Liberty.Rendering.PipelineExtensions.SetModelView(ClientDALib.Pipeline!, identity);
+            global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, identity);
         }
         else
         {
-            global::Liberty.Rendering.PipelineExtensions.SetWorld(ClientDALib.Pipeline!, identity);
-            global::Liberty.Rendering.PipelineExtensions.SetView(ClientDALib.Pipeline!, identity);
+            global::Liberty.Rendering.PipelineExtensions.SetWorld(RenderHost.Pipeline, identity);
+            global::Liberty.Rendering.PipelineExtensions.SetView(RenderHost.Pipeline, identity);
         }
 
         if (cacheProjection)
@@ -374,7 +363,7 @@ public static partial class Globals
             }
         }
 
-        ClientDALib.Pipeline.SetOrtho(left, right, bottom, top, znear, zfar);
+        RenderHost.Pipeline.SetOrtho(left, right, bottom, top, znear, zfar);
     }
 
     public static void glGetIntegerv(uint pname, global::System.Span<int> @params)
@@ -395,23 +384,23 @@ public static partial class Globals
         byte b = ColorComponent(color[2]);
 
         uint fogw = 0;
-        ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.FogW, out fogw);
+        RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.FogW, out fogw);
         if (fogw == 0)
         {
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogNone);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogLinear);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogNone);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogLinear);
         }
         else
         {
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogLinear);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogNone);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.RangeFogEnable, 0u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogLinear);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogNone);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.RangeFogEnable, 0u);
         }
 
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, (uint)((0xff << 24) | ((r & 0xff) << 16) | ((g & 0xff) << 8) | (b & 0xff)));
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, FloatToDWORD(start));
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, FloatToDWORD(end));
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, (uint)((0xff << 24) | ((r & 0xff) << 16) | ((g & 0xff) << 8) | (b & 0xff)));
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, FloatToDWORD(start));
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, FloatToDWORD(end));
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 1u);
     }
 
     public static void glOrthoScreen()
@@ -453,33 +442,33 @@ public static partial class Globals
         }
 
         uint viewspace = 1;
-        if (ClientDALib.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) == global::Liberty.Graphics.GraphicsResult.Ok)
+        if (RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) == global::Liberty.Graphics.GraphicsResult.Ok)
         {
             viewspace = value;
         }
         if (viewspace != 0)
         {
-            global::Liberty.Rendering.PipelineExtensions.SetModelView(ClientDALib.Pipeline!, gl.modelview);
+            global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, gl.modelview);
         }
         else
         {
             if (camera != null)
             {
-                global::Liberty.Rendering.PipelineExtensions.SetView(ClientDALib.Pipeline!, camera.InverseTransform);
+                global::Liberty.Rendering.PipelineExtensions.SetView(RenderHost.Pipeline, camera.InverseTransform);
             }
             else
             {
-                global::Liberty.Rendering.PipelineExtensions.SetView(ClientDALib.Pipeline!, Transform.Identity);
+                global::Liberty.Rendering.PipelineExtensions.SetView(RenderHost.Pipeline, Transform.Identity);
             }
 
-            global::Liberty.Rendering.PipelineExtensions.SetWorld(ClientDALib.Pipeline!, world);
+            global::Liberty.Rendering.PipelineExtensions.SetWorld(RenderHost.Pipeline, world);
         }
     }
 
     public static void glBeginFlatDraw(in Transform transform)
     {
         glWorldTransform(null, transform);
-        set_render_states(ClientDALib.Pipeline, flat_blend_states);
+        set_render_states(RenderHost.Pipeline, flat_blend_states);
     }
 
     public static void glOrthoCamera(global::Liberty.Engine.Cameras.IRenderCamera? camera)
@@ -499,7 +488,7 @@ public static partial class Globals
             }
         }
 
-        ClientDALib.Pipeline.SetPerspective(fovy, aspect, znear, zfar);
+        RenderHost.Pipeline.SetPerspective(fovy, aspect, znear, zfar);
     }
 
     public static void glPerspectiveCamera(global::Liberty.Engine.Cameras.IRenderCamera? camera)
@@ -522,7 +511,7 @@ public static partial class Globals
         }
         else
         {
-            global::Liberty.Rendering.PipelineExtensions.GetProjection(ClientDALib.Pipeline!, out savedProjection);
+            global::Liberty.Rendering.PipelineExtensions.GetProjection(RenderHost.Pipeline, out savedProjection);
         }
     }
 
@@ -543,7 +532,7 @@ public static partial class Globals
         }
         else
         {
-            global::Liberty.Rendering.PipelineExtensions.SetProjection(ClientDALib.Pipeline!, savedProjection);
+            global::Liberty.Rendering.PipelineExtensions.SetProjection(RenderHost.Pipeline, savedProjection);
         }
     }
 }
@@ -561,7 +550,7 @@ internal static partial class OpenGL_cpp
         public float v;
     }
 
-    internal const uint GL_VERTEX_FORMAT = 322;
+    internal const global::Liberty.Graphics.VertexFormat GL_VERTEX_FORMAT = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Texture1;
     internal const uint GL_MAX_VERTICES = 0x3000;
     internal const int GL_LOCAL_INDICES = 0x1000;
     internal const int GL_MAX_QUAD_INDICES = 2730;
@@ -639,7 +628,7 @@ internal static partial class OpenGL_cpp
 
     internal static void GLWarning(string? file, int line, string? text)
     {
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: GL: %s\n", file, line, text);
+        GameLog.Warning($"{file}({line}) : *** WARNING: GL: {text}\n");
     }
 
     internal static byte ColorComponent(float component)
@@ -658,32 +647,32 @@ internal static partial class OpenGL_cpp
     {
         if (gl.texture_enabled)
         {
-            if (ClientDALib.Pipeline.IsTexture(gl.texture) == global::Liberty.Graphics.GraphicsResult.Ok)
+            if (RenderHost.Pipeline.IsTexture(gl.texture) == global::Liberty.Graphics.GraphicsResult.Ok)
             {
-                ClientDALib.Pipeline.SetTexture(0, gl.texture);
-                ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
-                set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
-                set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
+                RenderHost.Pipeline.SetTexture(0, gl.texture);
+                RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+                set_texture_stage_states(RenderHost.Pipeline, 0, modulate_stage_states);
+                set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
             }
             else
             {
-                ClientDALib.Pipeline.SetTexture(0, 0);
-                set_texture_stage_states(ClientDALib.Pipeline, 0, disabled_stage_states);
+                RenderHost.Pipeline.SetTexture(0, 0);
+                set_texture_stage_states(RenderHost.Pipeline, 0, disabled_stage_states);
                 gl.texture = 0;
             }
         }
         else
         {
-            ClientDALib.Pipeline.SetTexture(0, 0);
-            set_texture_stage_states(ClientDALib.Pipeline, 0, disabled_stage_states);
+            RenderHost.Pipeline.SetTexture(0, 0);
+            set_texture_stage_states(RenderHost.Pipeline, 0, disabled_stage_states);
         }
     }
 
     internal static void ApplyDepth()
     {
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, gl.depth_func);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, gl.depth_test ? 1u : 0u);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, gl.depth_mask);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, gl.depth_func);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, gl.depth_test ? 1u : 0u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, gl.depth_mask);
     }
 
     internal static bool CacheProjection(GLProjectionType type, global::System.ReadOnlySpan<float> @params, int count)

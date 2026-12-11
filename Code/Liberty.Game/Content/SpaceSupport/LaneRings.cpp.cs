@@ -1,10 +1,11 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.LaneRings_cpp;
 
 public partial class SpawnLocation
 {
-    public SpawnLocation(bool nearby, uint zone_kind, uint controller, ObjDistance? @object, Transform transform, Vector velocity, StdVector<SpawnObstacle> obstacles)
+    public SpawnLocation(bool nearby, uint zone_kind, uint controller, ObjDistance? @object, Transform transform, Vector velocity, List<SpawnObstacle> obstacles)
     {
         this.nearby = nearby;
         this.zone_kind = zone_kind;
@@ -12,7 +13,7 @@ public partial class SpawnLocation
         this.@object = @object;
         this.transform = transform;
         this.velocity = velocity;
-        this.obstacles.CopyFromDeep(obstacles);
+        this.obstacles.AddRange(obstacles);
     }
 }
 
@@ -20,13 +21,13 @@ public static partial class Globals
 {
     public static TradeLaneRing FindNearestLaneRing(SystemInfo? system, in Vector position)
     {
-        StdVector<TradeLane> lanes = system!.get_trade_lanes();
+        List<TradeLane> lanes = system!.get_trade_lanes();
         TradeLaneRing nearest = new();
         float nearest_distance = -1.0f;
 
-        for (StdVector<TradeLane>.Iterator it = lanes.begin(); it != lanes.end(); ++it)
+        foreach (TradeLane it in lanes)
         {
-            TradeLaneRing ring = FindNearestRing(position, it.Value.rings, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+            TradeLaneRing ring = FindNearestRing(position, it.rings, null);
             float distance = (ring.position - position).MagnitudeSquared();
 
             if (nearest_distance == -1.0f || distance < nearest_distance)
@@ -40,14 +41,14 @@ public static partial class Globals
 
     public static TradeLaneRing FindNearestLaneEnd(SystemInfo? system, in Vector position)
     {
-        StdVector<TradeLane> lanes = system!.get_trade_lanes();
+        List<TradeLane> lanes = system!.get_trade_lanes();
         TradeLaneRing nearest = new();
         float nearest_distance = -1.0f;
 
-        for (StdVector<TradeLane>.Iterator it = lanes.begin(); it != lanes.end(); ++it)
+        foreach (TradeLane it in lanes)
         {
-            TradeLaneRing first = it.Value.rings.front();
-            TradeLaneRing last = it.Value.rings.back();
+            TradeLaneRing first = it.rings[0];
+            TradeLaneRing last = it.rings[^1];
             float first_distance = (first.position - position).MagnitudeSquared();
             float last_distance = (last.position - position).MagnitudeSquared();
 
@@ -65,44 +66,44 @@ public static partial class Globals
         return nearest;
     }
 
-    public static TradeLaneRing FindNearestRing(in Vector position, StdVector<TradeLaneRing> rings, in Vector destination)
+    public static TradeLaneRing FindNearestRing(in Vector position, List<TradeLaneRing> rings, Vector? destination)
     {
         TradeLaneRing nearest = new();
         float nearest_distance = -1.0f;
         TradeLaneRing between = new();
         float between_distance = -1.0f;
 
-        for (StdVector<TradeLaneRing>.Iterator it = rings.begin(); it != rings.end(); ++it)
+        foreach (TradeLaneRing it in rings)
         {
-            float distance = (it.Value.position - position).MagnitudeSquared();
+            float distance = (it.position - position).MagnitudeSquared();
 
             if (distance < nearest_distance || nearest_distance == -1.0f)
             {
-                nearest.CopyFrom(it.Value);
+                nearest.CopyFrom(it);
                 nearest_distance = distance;
             }
 
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in destination))
+            if (destination is Vector target)
             {
-                Vector normal = it.Value.transform.Orientation * new Vector(0.0f, 0.0f, -1.0f);
+                Vector normal = it.transform.Orientation * new Vector(0.0f, 0.0f, -1.0f);
                 float length = normal.Magnitude();
 
                 normal.X /= length;
                 normal.Y /= length;
                 normal.Z /= length;
 
-                float plane = -Vector.Dot(normal, it.Value.position);
+                float plane = -Vector.Dot(normal, it.position);
 
-                if ((Vector.Dot(normal, destination) + plane) * (Vector.Dot(normal, position) + plane) < 0.0f &&
+                if ((Vector.Dot(normal, target) + plane) * (Vector.Dot(normal, position) + plane) < 0.0f &&
                     (distance < between_distance || between_distance == -1.0f))
                 {
-                    between.CopyFrom(it.Value);
+                    between.CopyFrom(it);
                     between_distance = distance;
                 }
             }
         }
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in destination) && !IsNullID(between.ring))
+        if (destination.HasValue && !IsNullID(between.ring))
         {
             nearest.CopyFrom(between);
         }
@@ -111,15 +112,15 @@ public static partial class Globals
 
     public static void GetLaneOfRing(SystemInfo? system, uint ring, TradeLaneRings lane)
     {
-        StdVector<TradeLane> lanes = system!.get_trade_lanes();
+        List<TradeLane> lanes = system!.get_trade_lanes();
 
-        for (StdVector<TradeLane>.Iterator it = lanes.begin(); it != lanes.end(); ++it)
+        foreach (TradeLane it in lanes)
         {
-            for (StdVector<TradeLaneRing>.Iterator r = it.Value.rings.begin(); r != it.Value.rings.end(); ++r)
+            foreach (TradeLaneRing r in it.rings)
             {
-                if (r.Value.ring == ring)
+                if (r.ring == ring)
                 {
-                    lane.CopyFrom(it.Value.rings);
+                    lane.CopyFrom(it.rings);
                     return;
                 }
             }
@@ -131,11 +132,11 @@ public static partial class Globals
         TradeLaneRings lane = new();
 
         GetLaneOfRing(system, ring, lane);
-        for (StdVector<TradeLaneRing>.Iterator it = lane.begin(); it != lane.end(); ++it)
+        foreach (TradeLaneRing it in lane)
         {
-            if (it.Value.ring == ring)
+            if (it.ring == ring)
             {
-                result.CopyFrom(it.Value);
+                result.CopyFrom(it);
                 break;
             }
         }
@@ -152,43 +153,33 @@ public static partial class Globals
         system!.find_lane_rings(spawn!.transform.Translation, LANE_SPAWN_RANGE, lanes);
         if (reverse)
         {
-            for (StdVector<TradeLaneRings>.Iterator it = lanes.begin(); it != lanes.end();)
-            {
-                if (Pub.Zone.ClassifyPoint(zone!.zone, it.Value.front().position) > 1.0f)
-                {
-                    it = lanes.erase(it);
-                }
-                else
-                {
-                    ++it;
-                }
-            }
+            lanes.RemoveAll(lane => Pub.Zone.ClassifyPoint(zone!.zone, lane[0].position) > 1.0f);
         }
 
-        if (lanes.empty())
+        if (lanes.Count == 0)
         {
             return;
         }
 
         for (;;)
         {
-            StdVector<TradeLaneRings>.Iterator it = RandomElement(ref lanes);
+            int it = RandomElementIndex(lanes);
             uint entry_index = 0;
             int exit_index = 0;
 
-            while (it != lanes.end() && !PickLaneEntry(system, it.Value, spawn, reverse, ref entry_index, ref exit_index))
+            while (it != -1 && !PickLaneEntry(system, lanes[it], spawn, reverse, ref entry_index, ref exit_index))
             {
-                lanes.erase(it);
-                it = RandomElement(ref lanes);
+                lanes.RemoveAt(it);
+                it = RandomElementIndex(lanes);
             }
 
-            if (it == lanes.end())
+            if (it == -1)
             {
                 entry = exit = 0;
                 return;
             }
 
-            StdVector<TradeLaneRing> lane = it.Value;
+            List<TradeLaneRing> lane = lanes[it];
             Vector entry_position = default;
             Matrix3 entry_orientation = new Matrix3();
             Vector exit_position = default;
@@ -199,7 +190,7 @@ public static partial class Globals
             Pub.SpaceObj.GetLocation(lane[exit_index].ring, ref exit_position, ref exit_orientation);
             exit = lane[exit_index].ring;
 
-            int size = lane.size();
+            int size = lane.Count;
             int entry_ring = (int)entry_index;
             bool near_end = (exit_index < entry_ring && (entry_ring == 1 || entry_ring == 2)) ||
                 (exit_index > entry_ring && (entry_ring == size - 2 || entry_ring == size - 3));
@@ -226,7 +217,7 @@ public static partial class Globals
                 }
                 return;
             }
-            lanes.erase(it);
+            lanes.RemoveAt(it);
         }
     }
 }
@@ -241,11 +232,11 @@ internal static partial class LaneRings_cpp
     internal const float LANE_IDLE_TIME = 7.0f;
     internal const float LANE_SPAWN_OFFSET = 255.0f;
 
-    internal static bool FindRingAway(StdVector<TradeLaneRing> lane, uint index, int direction, in Vector position, ref uint found, ref int previous)
+    internal static bool FindRingAway(List<TradeLaneRing> lane, uint index, int direction, in Vector position, ref uint found, ref int previous)
     {
-        for (; index < (uint)lane.size(); index += (uint)direction)
+        for (; index < (uint)lane.Count; index += (uint)direction)
         {
-            if ((direction == 1 && index > 0) || (direction == -1 && index < (uint)(lane.size() - 1)))
+            if ((direction == 1 && index > 0) || (direction == -1 && index < (uint)(lane.Count - 1)))
             {
                 if ((lane[(int)index].position - position).Magnitude() > MIN_LANE_SPAWN_DISTANCE)
                 {
@@ -270,16 +261,16 @@ internal static partial class LaneRings_cpp
             system.is_near_player_lane_end(position, PLAYER_NEAR_RANGE));
     }
 
-    internal static bool PickLaneEntry(SystemInfo? system, StdVector<TradeLaneRing> lane, SpawnLocation? spawn, bool reverse, ref uint entry, ref int exit)
+    internal static bool PickLaneEntry(SystemInfo? system, List<TradeLaneRing> lane, SpawnLocation? spawn, bool reverse, ref uint entry, ref int exit)
     {
         ref readonly Vector origin = ref spawn!.transform.Translation;
         float nearest_distance = -1.0f;
         int nearest = -1;
         int index = 0;
 
-        for (StdVector<TradeLaneRing>.Iterator it = lane.begin(); it != lane.end(); ++it, ++index)
+        for (; index < lane.Count; ++index)
         {
-            float distance = (origin - it.Value.position).MagnitudeSquared();
+            float distance = (origin - lane[index].position).MagnitudeSquared();
 
             if (nearest_distance == -1.0f || nearest_distance > distance)
             {
@@ -292,18 +283,18 @@ internal static partial class LaneRings_cpp
             }
         }
 
-        int last = lane.size() - 1;
+        int last = lane.Count - 1;
         bool reversed = spawn.zone_kind != 0 || (reverse && nearest != 0 && nearest != last);
 
         if (nearest == 0)
         {
             return FindRingAway(lane, 0, 1, origin, ref entry, ref exit) &&
-                reversed == IsHiddenFromPlayers(system, lane.front().position);
+                reversed == IsHiddenFromPlayers(system, lane[0].position);
         }
         if (nearest == last)
         {
             return FindRingAway(lane, (uint)nearest, -1, origin, ref entry, ref exit) &&
-                reversed == IsHiddenFromPlayers(system, lane.back().position);
+                reversed == IsHiddenFromPlayers(system, lane[^1].position);
         }
 
         int direction = RandomIndex(2) == 1 ? 1 : -1;
@@ -314,7 +305,7 @@ internal static partial class LaneRings_cpp
             return false;
         }
 
-        ref readonly Vector end = ref exit > (int)entry ? ref lane.back().position : ref lane.front().position;
+        ref readonly Vector end = ref exit > (int)entry ? ref lane[^1].position : ref lane[0].position;
 
         return reversed == IsHiddenFromPlayers(system, end);
     }

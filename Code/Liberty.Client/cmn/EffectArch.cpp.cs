@@ -1,5 +1,7 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
+using static System.FormattableString;
 using static Liberty.Client.EffectArch_cpp;
 
 public partial class EffectArch
@@ -14,7 +16,7 @@ public partial class EffectArch
         lgt_effect.range_scale = 1.0f;
         lgt_effect.time_scale = 1.0f;
         lgt_radius = 0.0f;
-        flags = 0;
+        looping = false;
         refs = 0;
         lgt_color_value = 0xFFFFFFFF;
     }
@@ -24,8 +26,7 @@ public partial class EffectArch
         int count = refs;
         if (count > 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Destroying effect archetype (%s) with %d dangling references. See SSTEVENS",
-                "Lancer/cmn/EffectArch.cpp", 38, nickname.get_string(), count);
+            GameLog.Warning($"Lancer/cmn/EffectArch.cpp(38) : *** WARNING: Destroying effect archetype ({nickname.get_string()}) with {count} dangling references. See SSTEVENS");
             for (int i = 0; i < count; i++)
             {
                 Release();
@@ -46,7 +47,7 @@ public partial class EffectArch
             effect_type = EffectType_FromName(ini.get_value_string());
             if (effect_type == EFT_NUMTYPES)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/cmn/EffectArch.cpp", 58, "unknown effect type");
+                GameLog.Error("Lancer/cmn/EffectArch.cpp(58) : ERROR:General:unknown effect type");
             }
             else
             {
@@ -57,7 +58,7 @@ public partial class EffectArch
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: EffectTypeInfo missing for EffectType (%d)", "Lancer/cmn/EffectArch.cpp", 69, effect_type);
+                    GameLog.Error($"Lancer/cmn/EffectArch.cpp(69) : *** ERROR: EffectTypeInfo missing for EffectType ({effect_type})");
                 }
             }
         }
@@ -109,52 +110,45 @@ public partial class EffectArch
     {
         if (other.vis_effect != vis_effect)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s: 'vis_effect' changed to %s", "Lancer/cmn/EffectArch.cpp", 146, nickname.get_string(),
-                other.vis_effect != null ? other.vis_effect.alchemy.value : "NULL");
+            GameLog.Warning($"Lancer/cmn/EffectArch.cpp(146) : *** WARNING: {nickname.get_string()}: 'vis_effect' changed to {(other.vis_effect != null ? other.vis_effect.alchemy.value : "NULL")}");
             vis_effect = other.vis_effect;
         }
 
         if (other.snd_effect != snd_effect)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s: 'snd_effect' changed to %s", "Lancer/cmn/EffectArch.cpp", 154, nickname.get_string(),
-                other.snd_effect != null ? other.snd_effect.get_file() : "NULL");
+            GameLog.Warning($"Lancer/cmn/EffectArch.cpp(154) : *** WARNING: {nickname.get_string()}: 'snd_effect' changed to {(other.snd_effect != null ? other.snd_effect.get_file() : "NULL")}");
             snd_effect = other.snd_effect;
         }
 
         if (!(other.lgt_effect.name == lgt_effect.name))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s: 'lgt_effect.name' changed to %s.", "Lancer/cmn/EffectArch.cpp", 163,
-                lgt_effect.name, other.lgt_effect.name);
+            GameLog.Warning($"Lancer/cmn/EffectArch.cpp(163) : *** WARNING: {lgt_effect.name}: 'lgt_effect.name' changed to {other.lgt_effect.name}.");
             lgt_effect.name = other.lgt_effect.name;
         }
         if (other.lgt_effect.range_scale != lgt_effect.range_scale)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %.2f: 'lgt_effect.range_scale' changed to %.2f.", "Lancer/cmn/EffectArch.cpp", 169,
-                lgt_effect.range_scale, other.lgt_effect.range_scale);
+            GameLog.Warning(Invariant($"Lancer/cmn/EffectArch.cpp(169) : *** WARNING: {lgt_effect.range_scale:F2}: 'lgt_effect.range_scale' changed to {other.lgt_effect.range_scale:F2}."));
             lgt_effect.range_scale = other.lgt_effect.range_scale;
         }
         if (other.lgt_effect.time_scale != lgt_effect.time_scale)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %.2f: 'lgt_effect.time_scale' changed to %.2f.", "Lancer/cmn/EffectArch.cpp", 175,
-                lgt_effect.time_scale, other.lgt_effect.time_scale);
+            GameLog.Warning(Invariant($"Lancer/cmn/EffectArch.cpp(175) : *** WARNING: {lgt_effect.time_scale:F2}: 'lgt_effect.time_scale' changed to {other.lgt_effect.time_scale:F2}."));
             lgt_effect.time_scale = other.lgt_effect.time_scale;
         }
         if (other.lgt_color_value != lgt_color_value)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %x: 'lgt_color_value' changed to %x.", "Lancer/cmn/EffectArch.cpp", 181,
-                lgt_color_value, other.lgt_color_value);
+            GameLog.Warning($"Lancer/cmn/EffectArch.cpp(181) : *** WARNING: {lgt_color_value:x}: 'lgt_color_value' changed to {other.lgt_color_value:x}.");
             lgt_color_value = other.lgt_color_value;
         }
         if (other.lgt_radius != lgt_radius)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %2.f: 'lgt_radius' changed to %2.f.", "Lancer/cmn/EffectArch.cpp", 187,
-                lgt_radius, other.lgt_radius);
+            GameLog.Warning(Invariant($"Lancer/cmn/EffectArch.cpp(187) : *** WARNING: {lgt_radius,2:F0}: 'lgt_radius' changed to {other.lgt_radius,2:F0}."));
             lgt_radius = other.lgt_radius;
         }
-        if (other.flags != flags)
+        if (other.looping != looping)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %x: 'flags' changed to %x.", "Lancer/cmn/EffectArch.cpp", 193, flags, other.flags);
-            flags = other.flags;
+            GameLog.Warning($"Lancer/cmn/EffectArch.cpp(193) : *** WARNING: {(looping ? 1 : 0):x}: 'flags' changed to {(other.looping ? 1 : 0):x}.");
+            looping = other.looping;
         }
     }
 
@@ -190,7 +184,7 @@ public static partial class Globals
     public static void EffectArch_Load(string? file, bool redefine)
     {
         INI_Reader ini = new();
-        if (ini.open(file, false))
+        if (ini.open(file))
         {
             while (ini.read_header())
             {
@@ -202,19 +196,15 @@ public static partial class Globals
                         arch.read(ini);
                     }
 
-                    StdPair<StdMap<uint, EffectArch?>.Iterator, bool> result = effects.emplace(arch.nickname.id, arch);
-                    StdMap<uint, EffectArch?>.Iterator it = result.first;
-                    bool inserted = result.second;
-                    if (!inserted)
+                    if (!effects.TryAdd(arch.nickname.id, arch))
                     {
                         if (redefine)
                         {
-                            it.Value.second.redefine(arch);
+                            effects[arch.nickname.id]!.redefine(arch);
                         }
                         else
                         {
-                            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: [Effect] nickname = %s value is not unique. Aborted second version.",
-                                "Lancer/cmn/EffectArch.cpp", 251, arch.nickname.get_string());
+                            GameLog.Warning($"Lancer/cmn/EffectArch.cpp(251) : *** WARNING: [Effect] nickname = {arch.nickname.get_string()} value is not unique. Aborted second version.");
                         }
                         arch.Delete();
                     }
@@ -242,30 +232,26 @@ public static partial class Globals
 
     public static void EffectArch_Shutdown()
     {
-        foreach (ref StdPair<uint, EffectArch?> e in effects)
+        foreach (EffectArch? arch in effects.Values)
         {
-            EffectArch? arch = e.second;
             arch.Delete();
         }
-        effects.clear();
+        effects.Clear();
 
         VisEffectArch_Shutdown();
     }
 
     public static EffectArch? EffectArch_Find(uint id)
     {
-        StdMap<uint, EffectArch?>.Iterator it = effects.find(id);
-        return it != effects.end() ? it.Value.second : null;
+        return effects.GetValueOrDefault(id);
     }
 
     public static void CensusEffects(CensusWriter census)
     {
         census.section("client.effect");
-        foreach (ref StdPair<uint, EffectArch?> e in effects)
+        foreach ((uint id, EffectArch? arch) in effects)
         {
-            uint id = e.first;
-            EffectArch? arch = e.second;
-            using CensusScope scope = new(census, "effect 0x%08x", id);
+            using CensusScope scope = new(census, $"effect 0x{id:x8}");
             census.text("nickname", arch.nickname.get_string());
             census.integer("effect_type", arch.effect_type);
             census.text("vis_effect", arch.vis_effect != null ? arch.vis_effect.nickname.value : null);
@@ -277,14 +263,14 @@ public static partial class Globals
             census.real("lgt_time_scale", arch.lgt_effect.time_scale);
             census.real("lgt_radius", arch.lgt_radius);
             census.hex("lgt_color", arch.lgt_color_value);
-            census.hex("flags", arch.flags);
+            census.hex("flags", arch.looping ? 1u : 0u);
         }
         using CensusScope scope2 = new(census, "effect");
-        census.integer("count", effects.size());
+        census.integer("count", effects.Count);
     }
 }
 
 internal static partial class EffectArch_cpp
 {
-    internal static StdMap<uint, EffectArch?> effects = new();
+    internal static SortedDictionary<uint, EffectArch?> effects = [];
 }

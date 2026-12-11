@@ -1,4 +1,5 @@
 
+using System.Globalization;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_Core_cpp;
 
@@ -34,7 +35,7 @@ public partial class HUD_Core
         thrust = -1;
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         Vector none = new Vector(0.0f, 0.0f, 0.0f);
         Vector barSize = new Vector(0.085f, 0.0055f, 0.0f);
@@ -44,13 +45,13 @@ public partial class HUD_Core
             null, none, false, false, false, true, false, false, 0);
         healthBar = create_static("HealthBar", "Interface\\hud\\HUD_hullgauge.3db", new Vector(0.005f, -0.376f, -1.0f), null,
             barSize, false, false, false, true, false, false, 0);
-        healthBar!.handle_message(WIN_SET_TOOLTIP, IDS_HULL_GAUGE, 0);
+        healthBar!.set_tool_tip(1136);
         shieldBar = create_static("ShieldBar", "Interface\\hud\\HUD_shieldgauge.3db", new Vector(0.005f, -0.366f, -1.0f),
             null, barSize, false, false, false, true, false, false, 0);
-        shieldBar!.handle_message(WIN_SET_TOOLTIP, IDS_SHIELD_GAUGE, 0);
+        shieldBar!.set_tool_tip((int)IDS_SHIELD_GAUGE);
         powerBar = create_static("PowerBar", "Interface\\hud\\HUD_energygauge.3db", new Vector(0.005f, -0.355f, -1.0f), null,
             barSize, false, false, false, true, false, false, 0);
-        powerBar!.handle_message(WIN_SET_TOOLTIP, IDS_POWER_GAUGE, 0);
+        powerBar!.set_tool_tip((int)IDS_POWER_GAUGE);
         velocityText = create_text("VelocityText", "Normal", new Vector(0.108f, 0.008f, 0.0f), null, 0.056f, 0.03f, 0,
             1, 0, true);
         thrustText = create_text("ThrustText", "Normal", new Vector(-0.16f, 0.008f, 0.0f), null, 0.056f, 0.03f, 0, 1,
@@ -116,15 +117,15 @@ public partial class HUD_Core
                 rect.x1 = end;
         }
 
-        using ScopedRenderState zfunc = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        QuadCache.Flush(ClientDALib.Pipeline, QuadCache.currentGroupKey);
+        using ScopedRenderState zfunc = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        QuadCache.Flush(RenderHost.Pipeline, QuadCache.currentGroupKey);
     }
 
     public override void draw()
     {
         string buffer;
 
-        if (Space_IsLoading() || GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_HUD) == 0 || !Mouse_IsEnabled() ||
+        if (Space_IsLoading() || !ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_HUD) || !Mouse_IsEnabled() ||
             Space_GetPlayer() == null || Letterbox_IsOn())
             return;
         background!.draw();
@@ -143,7 +144,7 @@ public partial class HUD_Core
         float strength = 0.0f;
         CEqObj? @object = CEqObj.cast(player.CBase_state.cobj);
         if (@object != null)
-            HUD_GetShieldPoints(@object, ref capacity, ref strength, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<bool>());
+            HUD_GetShieldPoints(@object, out capacity, out strength, out _);
         float shields = 0.0f;
         if (capacity > 0.0f)
         {
@@ -176,10 +177,10 @@ public partial class HUD_Core
         {
             velocity = value;
             if (value > 999)
-                velocityText!.handle_message(TEXT_SET_IDS, IDS_VELOCITY_HIGH, 0);
+                velocityText!.replace_text_ids(IDS_VELOCITY_HIGH);
             else
             {
-                buffer = CFormat.Sprintf("%d", value);
+                buffer = value.ToString(CultureInfo.InvariantCulture);
                 velocityText!.set_text_ascii(buffer);
             }
         }
@@ -189,8 +190,8 @@ public partial class HUD_Core
         {
             thrust = value;
             RGBA color = value < 25 ? colorRed : colorLightBlue;
-            thrustText!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
-            buffer = CFormat.Sprintf("%d%%%%", value);
+            thrustText!.set_custom_color(color, true);
+            buffer = $"{value}%";
             thrustText.set_text_ascii(buffer);
         }
 
@@ -201,14 +202,15 @@ public partial class HUD_Core
 
 public static partial class Globals
 {
-    public static void HUD_GetShieldPoints(CEqObj? @object, ref float capacity, ref float strength, ref bool active)
+    public static void HUD_GetShieldPoints(CEqObj? @object, out float capacity, out float strength, out bool active)
     {
         capacity = 0.0f;
         strength = 0.0f;
+        active = false;
         if (@object!.get_id() == NoShieldsID())
             return;
 
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.SHIELD_TYPE);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.SHIELD);
         for (CEquip? equip = @object.equipManager.Traverse(traverser); equip != null;
             equip = @object.equipManager.Traverse(traverser))
         {
@@ -222,7 +224,7 @@ public static partial class Globals
             if (points < 0.0f)
                 points = 0.0f;
             capacity += points;
-            if (shield.IsActive() && !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref active))
+            if (shield.IsActive())
                 active = true;
             if (shield.IsFunctioning())
             {
@@ -239,7 +241,7 @@ public static partial class Globals
         GameObject? client = ObjDB_FindByID(@object!.get_id(), (int)OBJDB_ANY);
         if (client != null)
         {
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             client.get_type(ref type);
             if ((type & (OBJ_SOLARS | OBJ_SHIPS | OBJ_LOOT)) != 0 && ((Simple)client).listed)
                 return false;
@@ -247,31 +249,31 @@ public static partial class Globals
         CSolar? solar = CSolar.cast((CObject?)@object);
         if (solar != null)
         {
-            byte visit = solar.GetVisitValue();
-            byte state = 0;
+            VisitFlags visit = solar.GetVisitValue();
+            VisitFlags state = VisitFlags.NONE;
             Player_GetVisitedState(@object.get_id(), ref state);
-            if (((state | visit) & VISITED_SEEN) == 0)
+            if (((state | visit) & VisitFlags.SEEN) == 0)
                 return true;
         }
         return false;
     }
 
-    public static byte HUD_GetVisitFlags(CSimple? @object)
+    public static VisitFlags HUD_GetVisitFlags(CSimple? @object)
     {
         CSolar? solar = CSolar.cast((CObject?)@object);
         if (solar != null)
         {
-            byte visit = solar.GetVisitValue();
-            byte state = 0;
+            VisitFlags visit = solar.GetVisitValue();
+            VisitFlags state = VisitFlags.NONE;
             Player_GetVisitedState(solar.get_id(), ref state);
-            return (byte)(state | visit);
+            return state | visit;
         }
-        return VISITED_SEEN;
+        return VisitFlags.SEEN;
     }
 
     public static uint HUD_GetTypeName(CSimple? @object)
     {
-        uint type = @object!.get_type();
+        ObjectType type = @object!.get_type();
         if ((type & OBJ_MOON) != 0)
             return IDS_TYPE_MOON;
         if ((type & OBJ_PLANET) != 0)

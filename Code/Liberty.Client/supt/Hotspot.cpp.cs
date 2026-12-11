@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 using static Liberty.Client.Hotspot_cpp;
@@ -9,13 +10,13 @@ public partial class Hotspot
         owner = null;
         enabled = false;
         rect.init(0, 0, 0, 0);
-        Hotspots().push_back(this);
+        Hotspots().Add(this);
     }
 
     protected virtual void Destruct()
     {
         SupportHandler_ReleaseHotspot(this);
-        Hotspots().remove(this);
+        Hotspots().Remove(this);
     }
 
     public void Delete() => Destruct();
@@ -43,9 +44,9 @@ public partial class Hotspot
 
     public void update_rect(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        Vector position = DALib.Engine.GetPosition(target!.get_instance());
+        Vector position = EngineHost.Engine.GetPosition(target!.get_instance());
         float x = 0, y = 0, radius = 0;
-        if (get_projected_bounding_sphere(camera, position, 1.0f, ref x, ref y, ref radius) != 0)
+        if (get_projected_bounding_sphere(camera, position, 1.0f, ref x, ref y, ref radius))
         {
             int left = DoubleToInt(global::System.Math.Floor(x - radius * (1.2f * 0.5) + 0.5));
             int top = DoubleToInt(global::System.Math.Floor(y - radius + 0.5));
@@ -70,8 +71,7 @@ public partial class Hotspot
                 continue;
             }
 
-            int cx = 0, cy = 0;
-            hotspot.rect.get_center(ref cx, ref cy);
+            hotspot.rect.get_center(out int cx, out int cy);
             float distance = 1.0f;
             int width = hotspot.rect.width();
             int height = hotspot.rect.height();
@@ -95,19 +95,18 @@ public partial class Hotspot
     {
         foreach (var hotspot in Hotspots())
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: hotspot = %p id = %d not freed\n", "Lancer/supt/Hotspot.cpp",
-                133, hotspot, -1);
+            GameLog.Warning($"Lancer/supt/Hotspot.cpp(133) : *** WARNING: hotspot = {hotspot} id = -1 not freed\n");
         }
     }
 }
 
 internal static partial class Hotspot_cpp
 {
-    internal static StdList<Hotspot?>? Hotspots_hotspots;
+    internal static List<Hotspot?>? Hotspots_hotspots;
 
-    internal static StdList<Hotspot?> Hotspots()
+    internal static List<Hotspot?> Hotspots()
     {
-        Hotspots_hotspots ??= new StdList<Hotspot?>();
+        Hotspots_hotspots ??= new List<Hotspot?>();
         return Hotspots_hotspots;
     }
 }

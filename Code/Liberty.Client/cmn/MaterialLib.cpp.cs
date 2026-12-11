@@ -1,4 +1,6 @@
 
+using System.Linq;
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.MaterialLib_cpp;
 
@@ -13,8 +15,8 @@ public partial class MaterialLibEntry
     {
         if (materials != NO_LIBRARY)
         {
-            ClientDALib.MaterialLib!.VerifyLibrary(materials, 0, 1.0f);
-            ClientDALib.MaterialLib!.UpdateLibrary(materials, 0.0f);
+            RenderHost.Batcher.VerifyLibrary(materials, 0, 1.0f);
+            RenderHost.Batcher.UpdateLibrary(materials, 0.0f);
         }
     }
 
@@ -31,22 +33,22 @@ public partial class MaterialLibEntry
     {
         if (textures != NO_LIBRARY)
         {
-            ClientDALib.TextureLib!.FreeLibrary(textures);
+            RenderHost.Textures!.FreeLibrary(textures);
             textures = NO_LIBRARY;
         }
         if (materials != NO_LIBRARY)
         {
-            ClientDALib.MaterialLib!.FreeLibrary(materials);
+            RenderHost.Batcher.FreeLibrary(materials);
             materials = NO_LIBRARY;
         }
         if (animations != null)
         {
-            ClientDALib.MatAnimLibrary!.FreeLibrary(animations);
+            RenderHost.Animations.FreeLibrary(animations);
             animations = null;
         }
         if (meshes != null)
         {
-            ClientDALib.VMeshLibrary!.FreeLibrary(meshes);
+            RenderHost.Meshes.FreeLibrary(meshes);
             meshes = null;
         }
     }
@@ -75,14 +77,14 @@ public partial class MaterialLibEntry
             {
                 max_size = 128;
             }
-            old = ClientDALib.TextureLib!.GetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin);
-            ClientDALib.TextureLib!.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, (uint)max_size);
+            old = RenderHost.Textures!.GetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin);
+            RenderHost.Textures!.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, (uint)max_size);
         }
 
-        global::Liberty.Graphics.GraphicsResult result = ClientDALib.TextureLib!.LoadLibrary(fs, out textures);
+        global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures!.LoadLibrary(fs, out textures);
         if (limited)
         {
-            ClientDALib.TextureLib!.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, old);
+            RenderHost.Textures!.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, old);
         }
         return result >= global::Liberty.Graphics.GraphicsResult.Ok;
     }
@@ -101,17 +103,24 @@ public static partial class Globals
         if (MaterialLib_Add(file, ref entry))
         {
             var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
-            using ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
-            if (DALib.Data!.CreateInstance(desc, out fs.Out()) < global::Liberty.Files.FileSystems.GenResult.Ok)
+            global::Liberty.Files.FileSystems.FileSystem? fs = null;
+            try
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: DATA: MaterialLib::Load(%s) couldn't load file.", "Lancer/cmn/MaterialLib.cpp", 180, file);
-                MaterialLib_Remove(entry);
-                return null;
+                if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out fs) < global::Liberty.Files.FileSystems.GenResult.Ok)
+                {
+                    GameLog.Error($"Lancer/cmn/MaterialLib.cpp(180) : *** ERROR: DATA: MaterialLib::Load({file}) couldn't load file.");
+                    MaterialLib_Remove(entry);
+                    return null;
+                }
+                else if (!MaterialLib_LoadLibraries(entry, fs, id))
+                {
+                    MaterialLib_Remove(entry);
+                    return null;
+                }
             }
-            else if (!MaterialLib_LoadLibraries(entry, fs.ptr, id))
+            finally
             {
-                MaterialLib_Remove(entry);
-                return null;
+                fs?.Release();
             }
         }
 
@@ -138,14 +147,14 @@ public static partial class Globals
         return entry;
     }
 
-    public static int MaterialLib_LoadList(StdVector<Archetype_Client.MaterialLibRef>? libs, global::System.Span<MaterialLibEntry?> loaded, uint max)
+    public static int MaterialLib_LoadList(IEnumerable<Archetype_Client.MaterialLibRef>? libs, global::System.Span<MaterialLibEntry?> loaded, uint max)
     {
         int count = 0;
         if (libs != null)
         {
-            if ((uint)libs.size() > max)
+            if ((uint)libs.Count() > max)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/cmn/MaterialLib.cpp", 221, "too many material files passed to the material loader");
+                GameLog.Error("Lancer/cmn/MaterialLib.cpp(221) : *** ERROR: too many material files passed to the material loader");
             }
 
             foreach (var lib in libs)
@@ -186,7 +195,7 @@ public static partial class Globals
                 refs = entry.release();
                 if (refs <= 0)
                 {
-                    materialLibs.erase(entry.id);
+                    materialLibs.Remove(entry.id);
                 }
             }
         }
@@ -197,19 +206,18 @@ public static partial class Globals
     {
         lock (materialLibLock)
         {
-            foreach (ref var e in materialLibs)
+            foreach (MaterialLibEntry entry in materialLibs.Values)
             {
-                var entry = e.second;
                 entry.unload();
             }
-            materialLibs.clear();
+            materialLibs.Clear();
         }
     }
 
     public static void MaterialLib_Update(float dt)
     {
-        ClientDALib.TextureLib!.Update(0, dt);
-        ClientDALib.MatAnimLibrary!.Update(dt);
+        RenderHost.Textures!.Update(0, dt);
+        RenderHost.Animations.Update(dt);
     }
 }
 
@@ -217,22 +225,22 @@ internal static partial class MaterialLib_cpp
 {
     internal const uint NO_LIBRARY = 4294967295;
     internal static readonly object materialLibLock = new();
-    internal static StdMap<uint, MaterialLibEntry> materialLibs = new();
+    internal static SortedDictionary<uint, MaterialLibEntry> materialLibs = [];
 
     internal static bool MaterialLib_Add(string? file, ref MaterialLibEntry? entry)
     {
         lock (materialLibLock)
         {
-            uint id = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi(file));
-            StdPair<StdMap<uint, MaterialLibEntry>.Iterator, bool> result = materialLibs.try_emplace(id, new MaterialLibEntry(id));
-            StdMap<uint, MaterialLibEntry>.Iterator it = result.first;
-            bool inserted = result.second;
-            entry = it.Value.second;
-            if (!inserted)
+            uint id = global::Liberty.Engine.Components.DacomCrc.Compute(file);
+            if (materialLibs.TryGetValue(id, out MaterialLibEntry? existing))
             {
+                entry = existing;
                 entry.refs++;
+                return false;
             }
-            return inserted;
+            entry = new MaterialLibEntry(id);
+            materialLibs.Add(id, entry);
+            return true;
         }
     }
 
@@ -240,7 +248,7 @@ internal static partial class MaterialLib_cpp
     {
         lock (materialLibLock)
         {
-            materialLibs.erase(entry.id);
+            materialLibs.Remove(entry.id);
         }
     }
 
@@ -248,17 +256,17 @@ internal static partial class MaterialLib_cpp
     {
         bool textures = entry.load_textures(fs, id);
         bool materials = false;
-        if (ClientDALib.MaterialLib != null)
+        if (RenderHost.Started)
         {
-            materials = ClientDALib.MaterialLib.LoadLibrary(fs, out entry.materials);
+            materials = RenderHost.Batcher.LoadLibrary(fs, out entry.materials);
         }
-        if (ClientDALib.MatAnimLibrary != null)
+        if (RenderHost.Started)
         {
-            entry.animations = ClientDALib.MatAnimLibrary.LoadLibrary(fs);
+            entry.animations = RenderHost.Animations.LoadLibrary(fs);
         }
-        if (ClientDALib.VMeshLibrary != null)
+        if (RenderHost.Started)
         {
-            entry.meshes = ClientDALib.VMeshLibrary.LoadLibrary(fs, -1);
+            entry.meshes = RenderHost.Meshes.LoadLibrary(fs, -1);
         }
         return textures || materials || entry.meshes != null || entry.animations != null;
     }

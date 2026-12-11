@@ -141,7 +141,7 @@ public static partial class Pub
             }
 
             uint client = simple.GetOwnerPlayer();
-            if (Players.is_valid_ship_owner(client, ship))
+            if (ServerModule.Current.Players.is_valid_ship_owner(client, ship))
             {
                 return SubmitPlayerDirective(client, op);
             }
@@ -343,9 +343,9 @@ public static partial class Pub
 
             CSimple? simple = CObjectCast<CSimple>(@object.cobject());
             uint client = simple != null ? simple.GetOwnerPlayer() : 0;
-            if (Players.is_valid_ship_owner(client, ship))
+            if (ServerModule.Current.Players.is_valid_ship_owner(client, ship))
             {
-                pClient.Send_FLPACKET_SERVER_SCANNOTIFY(client, scanner, good);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_SCANNOTIFY(client, scanner, good);
                 return (Pub.AI.ScanResponse)3;
             }
 
@@ -441,16 +441,16 @@ internal static partial class pubAI_cpp
             count = 16;
         }
 
-        StdVector<uint> formation = new();
+        global::System.Collections.Generic.List<uint> formation = new();
         if (without == null || count != 0)
         {
-            formation.push_back(leader.get_id());
+            formation.Add(leader.get_id());
         }
         for (uint i = 0; i < count; i++)
         {
             if (without == null || followers[i].get_id() != without.get_id())
             {
-                formation.push_back(followers[i].get_id());
+                formation.Add(followers[i].get_id());
             }
         }
 
@@ -459,13 +459,13 @@ internal static partial class pubAI_cpp
             CShip? ship = PlayerShip(followers[i]);
             if (ship != null)
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(ship.GetOwnerPlayer(), formation);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(ship.GetOwnerPlayer(), formation);
             }
         }
         CShip? ship2 = PlayerShip(leader);
         if (ship2 != null)
         {
-            pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(ship2.GetOwnerPlayer(), formation);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(ship2.GetOwnerPlayer(), formation);
         }
     }
 
@@ -493,7 +493,7 @@ internal static partial class pubAI_cpp
                 directive.kind = (uint)DirectiveKind.DIRECTIVE_DOCK;
                 directive.dockTarget = dock.target;
                 directive.dockDirectionRing = dock.directionRing;
-                directive.dockUseIndex = (byte)(dock.useIndex ? 1 : 0);
+                directive.dockUseIndex = dock.useIndex;
                 directive.dockIndex = dock.index;
                 directive.paceObject = dock.paceObject;
                 directive.paceNearDistance = dock.paceNearDistance;
@@ -529,13 +529,13 @@ internal static partial class pubAI_cpp
                 directive.gotoSpline3 = go.spline.points[3];
                 directive.gotoRange = go.range;
                 directive.gotoThrust = go.thrust;
-                directive.gotoKeepMoving = (byte)(go.keepMoving ? 1 : 0);
-                directive.gotoForceCruise = (byte)(go.forceCruise ? 1 : 0);
-                directive.gotoNoCruise = (byte)(go.noCruise ? 1 : 0);
+                directive.gotoKeepMoving = go.keepMoving;
+                directive.gotoForceCruise = go.forceCruise;
+                directive.gotoNoCruise = go.noCruise;
                 directive.paceObject = go.paceObject;
                 directive.paceNearDistance = go.paceNearDistance;
                 directive.paceFarDistance = go.paceFarDistance;
-                directive.gotoNoAvoidance = (byte)(go.noAvoidance ? 1 : 0);
+                directive.gotoNoAvoidance = go.noAvoidance;
                 break;
             }
 
@@ -543,7 +543,7 @@ internal static partial class pubAI_cpp
                 return OP_FAILED;
         }
 
-        pClient.Send_FLPACKET_SERVER_SETDIRECTIVE(client, ref directive);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_SETDIRECTIVE(client, directive);
         return OP_ACCEPTED;
     }
 }

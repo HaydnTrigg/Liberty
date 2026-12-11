@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.EncounterObjectives_cpp;
 
 public partial class EncounterText
@@ -12,7 +13,7 @@ public partial class EncounterText
         while (!ini.is_value_empty(first))
         {
             FindNamedValue(g_text_params, 15, ini.get_value_string(first++), ref param);
-            @params.push_back(param);
+            @params.Add(param);
         }
     }
 
@@ -60,7 +61,8 @@ public partial class EncounterObjective
     public EncounterObjective(EncounterText text)
     {
         strid = text.strid;
-        @params.CopyFrom(text.@params);
+        @params.Clear();
+        @params.AddRange(text.@params);
     }
 
     public bool get_system(ref uint system)
@@ -108,7 +110,8 @@ public partial class EncounterObjectsObjective
     {
         players = null;
         strid = text.strid;
-        @params.CopyFrom(text.@params);
+        @params.Clear();
+        @params.AddRange(text.@params);
     }
 
     protected override void Destruct()
@@ -128,21 +131,20 @@ public partial class EncounterObjectsObjective
         return get_text_Own(@params);
     }
 
-    public virtual void set_objects(EncounterObjectList? objects, StdVector<MPlayer?>? players, uint flags, uint system, Vector position)
+    public virtual void set_objects(EncounterObjectList? objects, List<MPlayer?>? players, EncounterObjectFlags flags, uint system, Vector position)
     {
-        StdVector<uint> alive = new();
-        alive.reserve(objects!.size());
+        List<uint> alive = new();
         foreach (EncounterObject? @object in objects)
         {
             if ((@object!.flags & flags) != 0 && @object.state == OBJECT_ALIVE)
             {
-                alive.push_back(@object.get_object());
+                alive.Add(@object.get_object());
             }
         }
         set_object_ids(alive, players, system, position);
     }
 
-    public virtual void set_object_ids(StdVector<uint> ids, StdVector<MPlayer?>? players, uint system, Vector position)
+    public virtual void set_object_ids(List<uint> ids, List<MPlayer?>? players, uint system, Vector position)
     {
         marker.system = system;
         marker.pos = position;
@@ -158,7 +160,7 @@ public partial class EncounterObjectsObjective
             }
         }
 
-        this.ids.CopyFrom(ids);
+        this.ids = new List<uint>(ids);
 
         foreach (uint id in ids)
         {
@@ -215,10 +217,10 @@ public partial class EncounterRuleTable
 {
     protected virtual void Destruct()
     {
-        foreach (ref StdPair<int, EncounterObjective?> rule in this)
+        foreach (int type in new List<int>(Keys))
         {
-            rule.second?.Delete();
-            rule.second = null;
+            this[type]?.Delete();
+            this[type] = null;
         }
     }
 

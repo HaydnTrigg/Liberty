@@ -1,4 +1,6 @@
 
+using System.IO;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.mouse_cpp;
 
@@ -16,7 +18,7 @@ public static partial class Globals
 
     public static bool Mouse_IsArrowCursor()
     {
-        return currentCursor != null && CRuntime.StrICmp(currentCursor.name, "Arrow") == 0;
+        return currentCursor != null && string.Equals(currentCursor.name, "Arrow", StringComparison.OrdinalIgnoreCase);
     }
 
     public static void Mouse_SetCursor(string? name, bool remember)
@@ -31,15 +33,15 @@ public static partial class Globals
             return;
         }
 
-        if (currentCursor != null && CRuntime.StrICmp(currentCursor.name, name) == 0)
+        if (currentCursor != null && string.Equals(currentCursor.name, name, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
         Cursor? cursor = FindCursor(name);
-        if (cursor == null && name != null && name.Length != 0 && CRuntime.StrICmp(name, "DEFAULT") != 0)
+        if (cursor == null && name != null && name.Length != 0 && !string.Equals(name, "DEFAULT", StringComparison.OrdinalIgnoreCase))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: missing cursor (%s)\n", "Lancer/cmn/mouse.cpp", 411, name);
+            GameLog.Warning($"Lancer/cmn/mouse.cpp(411) : *** WARNING: missing cursor ({name})\n");
         }
 
         if (cursor != currentCursor)
@@ -54,8 +56,8 @@ public static partial class Globals
 
     public static void Mouse_LoadCursors()
     {
-        cursorShapes.load("mouse.ini", DALib.Data);
-        LoadCursors("mouse.ini", DALib.Data);
+        cursorShapes.load("mouse.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
+        LoadCursors("mouse.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
         cursorsLoaded = true;
         Mouse_SetCursor("DEFAULT", false);
     }
@@ -114,7 +116,7 @@ public static partial class Globals
             currentCursor.update(cursorShapes, (float)Timing_GetTotalTime());
         }
 
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_DRAW_MOUSE) == 0)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_DRAW_MOUSE))
         {
             return;
         }
@@ -132,9 +134,9 @@ public static partial class Globals
         }
 
         glOrthoScreen();
-        using ScopedRenderState zenable = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
-        using ScopedRenderState cullmode = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-        using ScopedRenderState alphatest = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.AlphaTestEnable, 0);
+        using ScopedRenderState zenable = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
+        using ScopedRenderState cullmode = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+        using ScopedRenderState alphatest = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.AlphaTestEnable, 0);
         glBindTexture(shape.get_rp_handle(0));
 
         using GLTextureClamp clamp = new GLTextureClamp();
@@ -171,9 +173,9 @@ public static partial class Globals
                 break;
         }
 
-        using ScopedRenderState srcblend = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.SourceBlend, src);
-        using ScopedRenderState destblend = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.DestinationBlend, dst);
-        using ScopedRenderState alphablend = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, cursor.blend != 0 ? 1u : 0u);
+        using ScopedRenderState srcblend = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.SourceBlend, src);
+        using ScopedRenderState destblend = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.DestinationBlend, dst);
+        using ScopedRenderState alphablend = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, cursor.blend != 0 ? 1u : 0u);
 
         global::System.Span<float> corners = stackalloc float[8];
         if (cursor.get_corners(corners, MousePosition.X, MousePosition.Y))
@@ -204,7 +206,7 @@ public static partial class Globals
         for (uint i = 0; i < cursorCount; i++)
         {
             Cursor cursor = cursors[i]!;
-            using CensusScope scope = new CensusScope(census, "cursor[%u]", i);
+            using CensusScope scope = new CensusScope(census, $"cursor[{i}]");
             census.text("nickname", cursor.name);
             census.text("shape", cursor.shapeName);
             census.real("hotspot.x", cursor.hotspotX);
@@ -278,9 +280,9 @@ internal static partial class mouse_cpp
             return (byte)value;
         }
 
-        public string name { get; set => field = Text.Fit(value, 31); } = "";
+        public string name = "";
         public Shape? shape;
-        public string shapeName { get; set => field = Text.Fit(value, 23); } = "";
+        public string shapeName = "";
         public float hotspotX = 0.0f;
         public float hotspotY = 0.0f;
         public byte red = 255;
@@ -294,7 +296,7 @@ internal static partial class mouse_cpp
         public uint frames = 0;
         public uint frame = 0;
         public float fps = 0.0f;
-        public string animName { get; set => field = Text.Fit(value, 31); } = "";
+        public string animName = "";
     }
 
     public partial class MouseEvent : KeyMapState
@@ -331,7 +333,7 @@ internal static partial class mouse_cpp
 
     internal static bool cursorsLoaded = false;
     internal static Cursor? currentCursor;
-    internal static string cursorName { get; set => field = Text.Fit(value, 31); } = "";
+    internal static string cursorName = "";
     internal static uint cursorCount = 0;
     internal static Cursor?[] cursors = new Cursor?[20];
     internal static ShapeMap cursorShapes = new();
@@ -344,14 +346,14 @@ internal static partial class mouse_cpp
         }
 
         string find = name;
-        if (CRuntime.StrICmp(name, "DEFAULT") == 0)
+        if (string.Equals(name, "DEFAULT", StringComparison.OrdinalIgnoreCase))
         {
             find = cursorName;
         }
 
         for (uint i = 0; i < cursorCount; i++)
         {
-            if (CRuntime.StrICmp(cursors[i]!.name, find) == 0)
+            if (string.Equals(cursors[i]!.name, find, StringComparison.OrdinalIgnoreCase))
             {
                 return cursors[i];
             }
@@ -364,7 +366,7 @@ internal static partial class mouse_cpp
     {
         if (cursorCount >= MAX_CURSORS)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: too many cursors, %s skipped\n", "Lancer/cmn/mouse.cpp", 256, name);
+            GameLog.Warning($"Lancer/cmn/mouse.cpp(256) : *** WARNING: too many cursors, {name} skipped\n");
             return null;
         }
 
@@ -379,16 +381,15 @@ internal static partial class mouse_cpp
         string path;
         if (dir != null)
         {
-            string directory = Text.Fit(dir.GetFileName(), CRuntime.MAX_PATH - 1);
-            path = CRuntime._makepath(null, directory, file, null);
+            path = Path.Join(dir.GetFileName(), file);
         }
         else
         {
-            path = Text.Fit(file, CRuntime.MAX_PATH - 1);
+            path = file;
         }
 
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -484,7 +485,7 @@ internal static partial class mouse_cpp
             float s = screenWidth / 800.0f;
             if (shape == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: missing shape (%s)\n", "Lancer/cmn/mouse.cpp", 176, name);
+                GameLog.Warning($"Lancer/cmn/mouse.cpp(176) : *** WARNING: missing shape ({name})\n");
                 return false;
             }
 
@@ -515,7 +516,7 @@ internal static partial class mouse_cpp
                     frame = (uint)FloatToInt(time * fps) % frames;
                 }
 
-                shapeName = Text.Fit(CFormat.Sprintf(animName, frame), 255);
+                shapeName = Liberty.Game.ResourceFormat.Format(animName, frame);
                 shape = null;
             }
 
@@ -524,7 +525,7 @@ internal static partial class mouse_cpp
                 shape = shapes!.find_shape(shapeName);
                 if (shape == null)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: missing cursor shape (%s)\n", "Lancer/cmn/mouse.cpp", 216, shapeName);
+                    GameLog.Warning($"Lancer/cmn/mouse.cpp(216) : *** WARNING: missing cursor shape ({shapeName})\n");
                 }
             }
 

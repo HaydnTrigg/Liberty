@@ -1,32 +1,28 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.ShipClasses_cpp;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 
 public static partial class Globals
 {
     public static void ClearShipClasses()
     {
-        ship_classes.clear();
+        ContentModule.Current.ship_classes.Clear();
     }
 
     public static VectorSet<uint>? FindShipClass(uint ship_class)
     {
-        StdMap<uint, VectorSet<uint>>.Iterator it = ship_classes.find(ship_class);
-        if (it != ship_classes.end())
-        {
-            return it.Value.second;
-        }
-        return null;
+        return ContentModule.Current.ship_classes.GetValueOrDefault(ship_class);
     }
 
-    public static void PickShipClass(ref ID_String ship_class, StdVector<uint> archs)
+    public static void PickShipClass(ref ID_String ship_class, List<uint> archs)
     {
-        for (StdMap<uint, VectorSet<uint>>.Iterator it = ship_classes.begin();
-            it != ship_classes.end(); ++it)
+        foreach ((uint id, VectorSet<uint> members) in ContentModule.Current.ship_classes)
         {
-            if (global::System.MemoryExtensions.SequenceEqual(it.Value.second.data(), archs.data()))
+            if (members.SequenceEqual(archs))
             {
-                ship_class.id = it.Value.first;
+                ship_class.id = id;
                 return;
             }
         }
@@ -55,21 +51,21 @@ public static partial class Globals
                     VectorSet<uint>? member_class = FindShipClass(member);
                     if (member_class != null)
                     {
-                        members.insert(member_class.begin(), member_class.end());
+                        members.AddUnique(member_class);
                     }
                     else
                     {
-                        members.insert(member);
+                        members.AddUnique(member);
                     }
                 }
             }
-            ship_classes.insert(new StdPair<uint, VectorSet<uint>>(nickname.id, members));
+            ContentModule.Current.ship_classes.TryAdd(nickname.id, members);
         }
     }
 
     public static void LoadShipProperties(INI_Reader ini)
     {
-        if (ship_properties_read)
+        if (ContentModule.Current.ship_properties_read)
         {
             return;
         }
@@ -92,54 +88,50 @@ public static partial class Globals
                 else if (ini.is_value("mission_property"))
                 {
                     string? property = ini.get_value_string();
-                    if (CRuntime.StrICmp(property, "can_use_berths") == 0)
+                    if (string.Equals(property, "can_use_berths", StringComparison.OrdinalIgnoreCase))
                     {
-                        classes.insert(SHIPCLASS_CAN_USE_BERTHS);
+                        classes.AddUnique(SHIPCLASS_CAN_USE_BERTHS);
                     }
-                    else if (CRuntime.StrICmp(property, "can_use_med_moors") == 0)
+                    else if (string.Equals(property, "can_use_med_moors", StringComparison.OrdinalIgnoreCase))
                     {
-                        classes.insert(SHIPCLASS_CAN_USE_MEDIUM_MOORS);
+                        classes.AddUnique(SHIPCLASS_CAN_USE_MEDIUM_MOORS);
                     }
-                    else if (CRuntime.StrICmp(property, "can_use_large_moors") == 0)
+                    else if (string.Equals(property, "can_use_large_moors", StringComparison.OrdinalIgnoreCase))
                     {
-                        classes.insert(SHIPCLASS_CAN_USE_LARGE_MOORS);
+                        classes.AddUnique(SHIPCLASS_CAN_USE_LARGE_MOORS);
                     }
                 }
             }
-            ship_properties.insert(new StdPair<uint, StdVector<uint>>(archetype, classes.Clone()));
+            ContentModule.Current.ship_properties.TryAdd(archetype, classes);
         }
 
-        ship_properties_read = true;
+        ContentModule.Current.ship_properties_read = true;
     }
 
     public static bool GetShipClasses(uint ship_arch, VectorSet<uint> classes)
     {
-        StdMap<uint, StdVector<uint>>.Iterator it = ship_properties.find(ship_arch);
-        if (it == ship_properties.end())
+        if (!ContentModule.Current.ship_properties.TryGetValue(ship_arch, out List<uint>? properties))
         {
             return false;
         }
-        foreach (uint ship_class in it.Value.second)
-        {
-            classes.insert(ship_class);
-        }
+        classes.AddUnique(properties);
         return true;
     }
 
-    public static StdMap<uint, VectorSet<uint>> CensusShipClasses()
+    public static SortedDictionary<uint, VectorSet<uint>> CensusShipClasses()
     {
-        return ship_classes;
+        return ContentModule.Current.ship_classes;
     }
 
-    public static StdMap<uint, StdVector<uint>> CensusShipProperties()
+    public static SortedDictionary<uint, List<uint>> CensusShipProperties()
     {
-        return ship_properties;
+        return ContentModule.Current.ship_properties;
     }
 }
 
-internal static partial class ShipClasses_cpp
+public sealed partial class ContentModule
 {
-    internal static StdMap<uint, VectorSet<uint>> ship_classes = new(() => new VectorSet<uint>());
-    internal static StdMap<uint, StdVector<uint>> ship_properties = new();
-    internal static bool ship_properties_read = false;
+    internal readonly SortedDictionary<uint, VectorSet<uint>> ship_classes = new();
+    internal readonly SortedDictionary<uint, List<uint>> ship_properties = new();
+    internal bool ship_properties_read = false;
 }

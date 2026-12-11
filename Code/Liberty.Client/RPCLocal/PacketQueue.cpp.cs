@@ -1,7 +1,7 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client.RPCLocal;
 using Liberty.Game.Network.Client;
-using static Liberty.Game.Network.Client.Globals;
 using static Liberty.Client.RPCLocal.Globals;
 using static Liberty.Client.RPCLocal.PacketQueue_cpp;
 
@@ -9,12 +9,12 @@ public partial class CPacketQueue
 {
     public void PushToClient(CDAPacket? packet)
     {
-        toClient.push_back(packet);
+        toClient.Enqueue(packet);
     }
 
     public void PushToServer(CDAPacket? packet)
     {
-        toServer.push_back(packet);
+        toServer.Enqueue(packet);
     }
 
     public CDAPacket? PopForClient()
@@ -27,16 +27,9 @@ public partial class CPacketQueue
         return Pop(toServer);
     }
 
-    private static CDAPacket? Pop(StdList<CDAPacket?> queue)
+    private static CDAPacket? Pop(Queue<CDAPacket?> queue)
     {
-        if (queue.empty())
-        {
-            return null;
-        }
-
-        CDAPacket? packet = queue.front();
-        queue.pop_front();
-        return packet;
+        return queue.TryDequeue(out CDAPacket? packet) ? packet : null;
     }
 }
 

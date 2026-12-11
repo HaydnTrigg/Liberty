@@ -17,7 +17,7 @@ public partial class IVP_Anomaly_Limits
 	}
 }
 
-public unsafe partial class IVP_Anomaly_Manager
+public partial class IVP_Anomaly_Manager
 {
 	public IVP_Anomaly_Manager()
 	{
@@ -86,12 +86,12 @@ public unsafe partial class IVP_Anomaly_Manager
 		my_objects[1] = obj1;
 		int swapped = 0;
 
-		if (obj1.get_core().physical_unmoveable != IVP_FALSE)
+		if (obj1.get_core().physical_unmoveable)
 		{
 			swapped = 1;
 		}
 
-		if (my_objects[swapped].get_core().physical_unmoveable == IVP_FALSE)
+		if (!my_objects[swapped].get_core().physical_unmoveable)
 		{
 			solve_inter_penetration_simple(obj0, obj1);
 			return;
@@ -112,19 +112,19 @@ public unsafe partial class IVP_Anomaly_Manager
 		IVP_U_Point obj_pos_moving = default;
 		unmovable_cache.m_world_f_object.vimult4(in world_pos_moving, ref obj_pos_moving);
 
-		IVP_Compact_Ledge* my_compact_ledge = mindist.synapse[swapped].get_ledge();
-		IVP_Compact_Triangle* my_compact_triangle = my_compact_ledge->get_first_triangle();
+		IVP_Compact_Ledge my_compact_ledge = mindist.synapse[swapped].get_ledge();
+		IVP_Compact_Triangle my_compact_triangle = my_compact_ledge.get_first_triangle();
 
 		IVP_U_Point push_direction = default;
 		push_direction.set(1.0f, 0.0f, 0.0f);
 		IVP_DOUBLE biggest_dist = -P_DOUBLE_MAX;
 
-		for (int i = 0; i < my_compact_ledge->get_n_triangles(); i++)
+		for (int i = 0; i < my_compact_ledge.get_n_triangles(); i++)
 		{
 			IVP_Array3<IVP_U_Point> three_points = default;
-			three_points[0].set(in *my_compact_triangle->get_edge(0)->get_start_point(my_compact_ledge));
-			three_points[1].set(in *my_compact_triangle->get_edge(1)->get_start_point(my_compact_ledge));
-			three_points[2].set(in *my_compact_triangle->get_edge(2)->get_start_point(my_compact_ledge));
+			three_points[0].set(in my_compact_triangle.get_edge(0).get_start_point(my_compact_ledge));
+			three_points[1].set(in my_compact_triangle.get_edge(1).get_start_point(my_compact_ledge));
+			three_points[2].set(in my_compact_triangle.get_edge(2).get_start_point(my_compact_ledge));
 
 			IVP_U_Hesse hesse_plane = default;
 			hesse_plane.calc_hesse(in three_points[0], in three_points[2], in three_points[1]);
@@ -137,7 +137,7 @@ public unsafe partial class IVP_Anomaly_Manager
 				push_direction.set(in hesse_plane);
 			}
 
-			my_compact_triangle = my_compact_triangle->get_next_tri();
+			my_compact_triangle = my_compact_triangle.get_next_tri();
 		}
 
 		IVP_U_Point world_push_dir = default;
@@ -164,8 +164,8 @@ public unsafe partial class IVP_Anomaly_Manager
 		return speed_change;
 	}
 
-	public virtual IVP_BOOL max_collisions_exceeded_check_freezing()
+	public virtual bool max_collisions_exceeded_check_freezing()
 	{
-		return IVP_TRUE;
+		return true;
 	}
 }

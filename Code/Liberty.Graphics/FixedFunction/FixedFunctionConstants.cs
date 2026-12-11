@@ -96,18 +96,17 @@ internal struct PixelConstants
 [StructLayout(LayoutKind.Sequential, Size = 80)]
 internal struct DrawConstants
 {
-    public uint TextureSize0;
-    public uint TextureSize1;
-    public uint TextureSize2;
-    public uint TextureSize3;
-    public uint TextureSize4;
-    public uint TextureSize5;
-    public uint TextureSize6;
-    public uint TextureSize7;
+    public TextureSizeArray TextureSizes;
     public Vector4 Screen;
     public Vector4 DepthRange;
     public uint VertexFormat;
     public uint FogFromW;
+}
+
+[InlineArray(FixedFunctionConstants.Stages)]
+internal struct TextureSizeArray
+{
+    private uint element;
 }
 
 internal static class FixedFunctionConstants

@@ -287,12 +287,12 @@ internal sealed class SoundEntity : ScriptEntity
     public void SetProperties(in ThornAudioProperties props)
     {
         Props = props;
-        SoundControl?.SetProperties(Props, 0xFFFFFFFF);
+        SoundControl?.SetProperties(Props, AudioProperties.All);
     }
 
     public ThornAudioProperties GetProperties()
     {
-        SoundControl?.GetProperties(ref Props, 0xFFFFFFFF);
+        SoundControl?.GetProperties(ref Props, AudioProperties.All);
         return Props;
     }
 

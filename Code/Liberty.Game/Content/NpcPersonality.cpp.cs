@@ -55,7 +55,7 @@ public partial class NpcPersonality
         }
 
         id = Pub.GetNicknameId(nickname);
-        CommReferrable_state.msgIdPrefix = Text.Fit(info.CommReferrable_state.msgIdPrefix, 63);
+        CommReferrable_state.msgIdPrefix = CutText(info.CommReferrable_state.msgIdPrefix, MaxLongNameLength);
 
         if ((id & 0x3FFFFFFF) != 0 && info.rep_group != unchecked((uint)-1))
         {

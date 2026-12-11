@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.EquippedObj_cpp;
 
@@ -32,12 +33,11 @@ public partial class EquippedObj
 
     public void release_equipment()
     {
-        for (StdList<ClientEquip?>.Iterator it = equipment.begin(); it != equipment.end(); ++it)
+        foreach (ClientEquip client in equipment)
         {
-            it.Value?.Delete();
-            it.Value = null;
+            client.Delete();
         }
-        equipment.clear();
+        equipment.Clear();
     }
 
     public ClientEquip? get_client_equip(ushort sub_obj)
@@ -63,52 +63,52 @@ public partial class EquippedObj
         ClientEquip? client = null;
         switch (equip!.GetType())
         {
-            case CEquip.ENGINE_TYPE:
+            case EquipType.ENGINE:
                 client = new CliEngine(equip, this);
                 break;
-            case CEquip.LIGHT_TYPE:
+            case EquipType.LIGHT:
                 client = new CliRunningLight(equip, this);
                 break;
-            case CEquip.GUN_TYPE:
+            case EquipType.GUN:
                 client = new CliGun(equip, this);
                 break;
-            case CEquip.MINE_DROPPER_TYPE:
+            case EquipType.MINE_DROPPER:
                 client = new CliMineDropper(equip, this);
                 break;
-            case CEquip.COUNTERMEASURE_DROPPER_TYPE:
+            case EquipType.COUNTERMEASURE_DROPPER:
                 client = new CliCounterMeasureDropper(equip, this);
                 break;
-            case CEquip.TRACTOR_TYPE:
+            case EquipType.TRACTOR:
                 client = new CliTractor(equip, this);
                 break;
-            case CEquip.THRUSTER_TYPE:
+            case EquipType.THRUSTER:
                 client = new CliThruster(equip, this);
                 break;
-            case CEquip.SHIELD_TYPE:
+            case EquipType.SHIELD:
                 client = new CliShield(equip, this);
                 break;
-            case CEquip.SHIELD_GENERATOR_TYPE:
+            case EquipType.SHIELD_GENERATOR:
                 client = new CliShieldGenerator(equip, this);
                 break;
-            case CEquip.ATTACHED_FX_TYPE:
+            case EquipType.ATTACHED_FX:
                 client = new CliAttachedFX(equip, this);
                 break;
-            case CEquip.INTERNAL_FX_TYPE:
+            case EquipType.INTERNAL_FX:
                 client = new CliInternalFX(equip, this);
                 break;
-            case CEquip.TRADE_LANE_EQUIP_TYPE:
+            case EquipType.TRADE_LANE_EQUIP:
                 client = new CliTradeLaneEquip(equip, this);
                 break;
-            case CEquip.CLOAKING_DEVICE_TYPE:
+            case EquipType.CLOAKING_DEVICE:
                 client = new CliCloakingDevice(equip, this);
                 break;
-            case CEquip.REPAIR_DROID_TYPE:
+            case EquipType.REPAIR_DROID:
                 client = new CliRepairDroid(equip, this);
                 break;
             default:
                 return;
         }
-        equipment.push_back(client);
+        equipment.Add(client);
     }
 
     public override ObjectLod get_lod(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod? forced)
@@ -125,7 +125,7 @@ public partial class EquippedObj
         base.pre_draw();
     }
 
-    public override ObjectLod draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, in Transform modifier, global::Liberty.Rendering.Materials.IMaterial? appearance)
+    public override ObjectLod draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
     {
         float cloak = GetCEqObj(this)!.cloakPercentage;
         if (cloak > 0.0f)
@@ -152,7 +152,7 @@ public partial class EquippedObj
                 Appearance_Restore(index);
             }
         }
-        return base.draw(camera, lod, in modifier, appearance);
+        return base.draw(camera, lod, appearance);
     }
 
     public override void apply_damage(DamageList? damage)
@@ -160,7 +160,7 @@ public partial class EquippedObj
         CEqObj? eqobj = GetCEqObj(this);
         if (!global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            foreach (ref DamageEntry entry in damage!.damageEntries)
+            foreach (DamageEntry entry in damage!.damageEntries)
             {
                 if (entry.subObj == SUBOBJ_ID_ROOT)
                 {
@@ -179,7 +179,7 @@ public partial class EquippedObj
                         {
                             ((CEShield)equip).ShieldBatteryBoost(entry.health);
                         }
-                        else if (equip.GetType() == CEquip.CARGO_TYPE && ((CECargo)equip).GetCount() > 1 &&
+                        else if (equip.GetType() == EquipType.CARGO && ((CECargo)equip).GetCount() > 1 &&
                             entry.health == 0.0f)
                         {
                             ((CECargo)equip).RemoveFromStack(1);
@@ -201,14 +201,14 @@ public partial class EquippedObj
         eqobj.equipManager.CleanUp();
     }
 
-    public override void explode(in Vector position)
+    public override void explode(Vector? position)
     {
         CEqObj? eqobj = GetCEqObj(this);
 
         CEquipTraverser traverser = new();
         while (eqobj!.equipManager.Traverse(traverser) is CEquip equip)
         {
-            if (CAttachedEquip.cast(equip) != null && equip.GetType() != CEquip.SHIELD_TYPE)
+            if (CAttachedEquip.cast(equip) != null && equip.GetType() != EquipType.SHIELD)
             {
                 ((CAttachedEquip)equip).SetFate(DamageEntry.SubObjFate.SOF_DEBRIS);
             }
@@ -225,35 +225,33 @@ public partial class EquippedObj
         }
         eqobj.archGroupManager.DestroyDeadGroups();
 
-        base.explode(in position);
+        base.explode(position);
     }
 
-    public void make_debris(CObject? part, in ID_String debris_type, in ID_String explosion)
+    public void make_debris(CObject? part, in ID_String debris_type, ID_String? explosion)
     {
         DebrisArch? arch = Debris_FindArch(debris_type.id);
         if (arch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                "%s(%d) : *** WARNING: ID(0x%X) Exploding: Couldn't find debris_type[%s] with archetype[%s], using default.",
-                "Lancer/space/EquippedObj.cpp", 360, get_id(), debris_type.get_string(), part!.get_archetype()!.archID.get_string());
+            GameLog.Warning(
+                $"Lancer/space/EquippedObj.cpp(360) : *** WARNING: ID(0x{get_id():X}) Exploding: Couldn't find debris_type[{debris_type.get_string()}] with archetype[{part!.get_archetype()!.archID.get_string()}], using default.");
             arch = Debris_DefaultArch();
         }
 
         GameObject? debris = Debris_Create(part, arch);
         effects.transfer(part!.index, debris);
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in explosion) && !explosion.IsEmpty())
+        if (explosion is ID_String name && !name.IsEmpty())
         {
-            Archetype.Explosion? explosionArch = Archetype.GetExplosion(explosion);
+            Archetype.Explosion? explosionArch = Archetype.GetExplosion(name);
             if (explosionArch != null)
             {
                 debris!.actions.add(Explosion_CreateAction(explosionArch, debris, get_position()));
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                    "%s(%d) : *** WARNING: Couldn't find separation_explosion[%s], skipping.", "Lancer/space/EquippedObj.cpp", 377,
-                    explosion.get_string());
+                GameLog.Warning(
+                    $"Lancer/space/EquippedObj.cpp(377) : *** WARNING: Couldn't find separation_explosion[{name.get_string()}], skipping.");
             }
         }
     }
@@ -309,16 +307,17 @@ public partial class EquippedObj
     {
         base.update(dt);
 
-        for (StdList<ClientEquip?>.Iterator it = equipment.begin(); it != equipment.end();)
+        for (int i = 0; i < equipment.Count;)
         {
-            if (it.Value!.update(dt))
+            ClientEquip client = equipment[i];
+            if (client.update(dt))
             {
-                ++it;
+                i++;
             }
             else
             {
-                it.Value!.Delete();
-                it = equipment.erase(it);
+                client.Delete();
+                equipment.RemoveAt(i);
             }
         }
 
@@ -333,7 +332,7 @@ public partial class EquippedObj
         if (SubObjectID.IsShieldEquipID(sub_obj))
         {
             ClientEquip? shield = get_client_equip(sub_obj);
-            if (shield != null && shield.equip!.GetType() == CEquip.SHIELD_TYPE)
+            if (shield != null && shield.equip!.GetType() == EquipType.SHIELD)
             {
                 ((CliShield)shield).hit(info, other);
                 return;
@@ -347,7 +346,7 @@ public partial class EquippedObj
         if (SubObjectID.IsShieldEquipID(sub_obj))
         {
             ClientEquip? shield = get_client_equip(sub_obj);
-            if (shield != null && shield.equip!.GetType() == CEquip.SHIELD_TYPE)
+            if (shield != null && shield.equip!.GetType() == EquipType.SHIELD)
             {
                 ((CliShield)shield).hit_by_munition(info, munition);
                 return;
@@ -370,13 +369,12 @@ public partial class EquippedObj
         ClientFuse? proto = FindFuse(fuse);
         if (proto == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Fuse(%s) not found in FuseDB. Aborting.",
-                "Lancer/space/EquippedObj.cpp", 507, fuse.get_string());
+            GameLog.Warning($"Lancer/space/EquippedObj.cpp(507) : *** WARNING: Fuse({fuse.get_string()}) not found in FuseDB. Aborting.");
             return false;
         }
 
-        fuses.push_back(proto.Clone());
-        ClientFuse lit = fuses.back();
+        ClientFuse lit = proto.Clone();
+        fuses.Add(lit);
         lit.SetOwner(this);
         lit.RandomizeActions();
         if (lifetime != -1.0f)
@@ -457,7 +455,7 @@ public partial class EquippedObj
 
                     case ACTIVATE_ALONE:
                     {
-                        CEquipTraverser traverser = new((int)equip.GetType());
+                        CEquipTraverser traverser = new(equip.GetType());
                         while (manager.Traverse(traverser) is CEquip other)
                         {
                             if (other != equip)
@@ -478,7 +476,7 @@ public partial class EquippedObj
                     case ACTIVATE_ALL_ALIKE:
                     {
                         bool active = equip.IsActive();
-                        CEquipTraverser traverser = new((int)equip.GetType());
+                        CEquipTraverser traverser = new(equip.GetType());
                         while (manager.Traverse(traverser) is CEquip other)
                         {
                             if (other.IsActive() != active)
@@ -510,12 +508,7 @@ public partial class EquippedObj
                 CAttachedEquip equip = (CAttachedEquip)data!;
                 CObject? part = equip.RetrieveDebrisObject();
                 Archetype.AttachedEquipment? arch = equip.AttachedEquipArch();
-                ref readonly ID_String explosion = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>();
-                if (!is_fused())
-                {
-                    explosion = ref arch!.separationExplosion;
-                }
-                make_debris(part, arch!.debrisType, in explosion);
+                make_debris(part, arch!.debrisType, is_fused() ? null : arch.separationExplosion);
                 break;
             }
 
@@ -527,12 +520,7 @@ public partial class EquippedObj
             {
                 CArchGroup group = (CArchGroup)data!;
                 CObject? part = group.RetreiveDestroyedObj();
-                ref readonly ID_String explosion = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>();
-                if (!is_fused())
-                {
-                    explosion = ref group.ExplosionTypeName();
-                }
-                make_debris(part, group.DebrisTypeName(), in explosion);
+                make_debris(part, group.DebrisTypeName(), is_fused() ? null : group.ExplosionTypeName());
                 break;
             }
 
@@ -550,7 +538,7 @@ public partial class EquippedObj
         return is_fuse_burning();
     }
 
-    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
+    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, int client)
     {
         CliLauncher?[] fired = new CliLauncher?[MAX_VOLLEY];
         uint firedCount = 0;
@@ -559,23 +547,20 @@ public partial class EquippedObj
         {
             XFireWeaponInfo info = new();
             info.@object = get_id();
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in target))
+            if (target is Vector aim)
             {
-                info.target = target;
+                info.target = aim;
             }
-
-            bool hasTarget = !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in target);
-            Vector targetValue = hasTarget ? target : default;
 
             global::System.Action<CliLauncher?, CELauncher?, ushort> fire = (CliLauncher? launcher, CELauncher? cel, ushort id) =>
             {
                 bool ok;
-                if (hasTarget && !cel!.ProjectileArch()!.forceGunOri)
+                if (target is Vector at && !cel!.ProjectileArch()!.forceGunOri)
                 {
-                    ok = launcher!.fire(targetValue);
+                    ok = launcher!.fire(at);
                     if (ok)
                     {
-                        info.hpIds.push_back(id);
+                        info.hpIds.Add(id);
                     }
                 }
                 else
@@ -612,7 +597,7 @@ public partial class EquippedObj
                 }
             }
 
-            if (!info.hpIds.empty())
+            if (info.hpIds.Count != 0)
             {
                 Globals.g_pServer!.FireWeapon(clientID, info);
             }
@@ -620,7 +605,8 @@ public partial class EquippedObj
         else
         {
             bool transformed = false;
-            Vector position = target;
+            Vector point = target.Value;
+            Vector position = point;
             for (uint i = 0; i < count; i++)
             {
                 CliLauncher? launcher = (CliLauncher?)get_client_equip(guns[(int)i]);
@@ -644,13 +630,13 @@ public partial class EquippedObj
                             if (gunTarget != null)
                             {
                                 Transform transform = gunTarget.get_transform();
-                                position = transform.RotateTranslate(target);
+                                position = transform.RotateTranslate(point);
                             }
                             transformed = true;
                         }
                     }
                 }
-                launcher.fired(transformed ? position : target);
+                launcher.fired(transformed ? position : point);
 
                 if (firedCount < MAX_VOLLEY)
                 {
@@ -718,14 +704,14 @@ public partial class EquippedObj
                 XTractorObjects info = new();
                 info.ship = get_id();
                 info.tractor = tractor;
-                info.objects.push_back(@object.get_id());
+                info.objects.Add(@object.get_id());
                 Globals.g_pServer!.TractorObjects(clientID, info);
             }
         }
         return result;
     }
 
-    public override void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
+    public override void tractor_objects(ushort tractor, List<IObjRW> objects, int client)
     {
         bool local = IsLocal(client);
         if (global::Liberty.Game.Common.Globals.SinglePlayer() && !local)
@@ -740,10 +726,10 @@ public partial class EquippedObj
         }
 
         int count = 0;
-        foreach (IObjRW? @object in objects)
+        foreach (IObjRW @object in objects)
         {
             TractorFailureCode failure =
-                ((CETractor)equip).AddTarget(CLoot.cast(@object!.cobject()));
+                ((CETractor)equip).AddTarget(CLoot.cast(@object.cobject()));
             if (failure == TractorFailureCode.TRACTOR_OK)
             {
                 count++;
@@ -761,7 +747,7 @@ public partial class EquippedObj
             info.tractor = tractor;
             foreach (IObjRW? @object in objects)
             {
-                info.objects.push_back(@object!.get_id());
+                info.objects.Add(@object!.get_id());
             }
             Globals.g_pServer!.TractorObjects(clientID, info);
         }
@@ -809,7 +795,7 @@ public partial class EquippedObj
         {
             return;
         }
-        if (!on && equip.GetType() == CEquip.ENGINE_TYPE)
+        if (!on && equip.GetType() == EquipType.ENGINE)
         {
             CShip? ship = CShip.cast(CBase_state.cobj);
             if (ship!.get_strafe_dir() != 0 || ship.any_thrusters_on())
@@ -844,8 +830,7 @@ public partial class EquippedObj
         CECargo? cargo = CECargo.cast(eqobj!.equipManager.FindByID(id));
         if (cargo == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/space/EquippedObj.cpp", 1007,
-                "EqObj::use_item() couldn't find target item on Client request.");
+            GameLog.Warning("Lancer/space/EquippedObj.cpp(1007) : *** WARNING: EqObj::use_item() couldn't find target item on Client request.");
             return -2;
         }
 
@@ -860,7 +845,7 @@ public partial class EquippedObj
 
             case Archetype.AClassType.SHIELD_BATTERY:
             {
-                CEquipTraverser traverser = new((int)CEquip.SHIELD_TYPE);
+                CEquipTraverser traverser = new(EquipType.SHIELD);
                 while (eqobj.equipManager.Traverse(traverser) is CEquip shield)
                 {
                     if (shield.GetRelativeHealth() < 1.0f && shield.GetMaxHitPoints() > 0.0f)
@@ -899,15 +884,12 @@ public partial class EquippedObj
 
     public override void set_remote_gun_target(ushort gun, uint target, ushort sub_target)
     {
-        ref EquippedObj.GunTarget entry = ref targets[gun];
-        entry.target = target;
-        entry.subObj = sub_target;
+        targets[gun] = new EquippedObj.GunTarget { target = target, subObj = sub_target };
     }
 
     public void apply_remote_gun_target(ushort gun)
     {
-        ref readonly EquippedObj.GunTarget entry = ref targets[gun];
-        if (entry.target == 0)
+        if (!targets.TryGetValue(gun, out EquippedObj.GunTarget entry) || entry.target == 0)
         {
             return;
         }
@@ -956,7 +938,7 @@ public static partial class Globals
 {
     public static void Appearance_SetValue(int instance, global::Liberty.Rendering.Materials.Appearance.AppearanceValue value)
     {
-        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = ClientDALib.Appearance;
+        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = RenderHost.Appearance;
         if (appearance != null)
         {
             appearance.SetValue(instance, value);
@@ -965,7 +947,7 @@ public static partial class Globals
 
     public static bool Appearance_GetMaterial(int type, ref global::Liberty.Rendering.Materials.IMaterial? material)
     {
-        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = ClientDALib.Appearance;
+        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = RenderHost.Appearance;
         if (appearance != null)
         {
             return (material = appearance.GetMaterial((global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial)type)) != null;
@@ -985,9 +967,7 @@ internal static partial class EquippedObj_cpp
 
     internal static ClientFuse? FindFuse(in ID_String name)
     {
-        StdMap<uint, ClientFuse?> fuses = ClientFuseDB.GetFuses();
-        StdMap<uint, ClientFuse?>.Iterator found = fuses.find(name.id);
-        return found != fuses.end() ? found.Value.second : null;
+        return ClientFuseDB.GetFuses().GetValueOrDefault(name.id);
     }
 
     internal static void LoadFuses(Archetype.FuseIgnitionList ignitions, bool load)

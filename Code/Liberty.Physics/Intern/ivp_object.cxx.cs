@@ -1,33 +1,30 @@
 
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Real_Object
+public partial class IVP_Real_Object
 {
 	public void change_mass(IVP_FLOAT new_mass)
 	{
 		this.get_core().set_mass(new_mass);
 	}
 
-	public void enable_collision_detection(IVP_BOOL enable)
+	public void enable_collision_detection(bool enable)
 	{
-		if (enable != IVP_FALSE)
+		if (enable)
 		{
-			if (this.flags.collision_detection_enabled == IVP_FALSE)
+			if (!this.flags.collision_detection_enabled)
 			{
 				get_environment().get_mindist_manager().enable_collision_detection_for_object(this);
-				this.flags.collision_detection_enabled = IVP_TRUE;
+				this.flags.collision_detection_enabled = true;
 			}
 		}
 		else
 		{
-			if (this.flags.collision_detection_enabled != IVP_FALSE)
+			if (this.flags.collision_detection_enabled)
 			{
 				this.ov_element?.Delete(); this.ov_element = null;
-				this.flags.collision_detection_enabled = IVP_FALSE;
-				unlink_contact_points(IVP_TRUE);
+				this.flags.collision_detection_enabled = false;
+				unlink_contact_points(true);
 			}
 		}
 	}
@@ -45,24 +42,25 @@ public unsafe partial class IVP_Real_Object
 		IVP_U_Matrix new_m_core_f_object = default; new_m_core_f_object.set_transpose(in new_m_object_f_core);
 		if (new_m_core_f_object.vv.quad_length() < P_RES_EPS * P_RES_EPS)
 		{
-			flags.shift_core_f_object_is_zero = IVP_TRUE;
+			flags.shift_core_f_object_is_zero = true;
 			shift_core_f_object.set_to_zero();
 		}
 		else
 		{
 			shift_core_f_object.set(in new_m_core_f_object.vv);
-			flags.shift_core_f_object_is_zero = IVP_FALSE;
+			flags.shift_core_f_object_is_zero = false;
 		}
 		ref readonly IVP_U_Matrix m = ref new_m_object_f_core;
 		if (m.get_elem(0, 0) == 1.0f && m.get_elem(1, 1) == 1.0f && m.get_elem(2, 2) == 1.0f)
 		{
-			NativeMemory.Free(q_core_f_object); q_core_f_object = null;
+			q_core_f_object = null;
 		}
 		else
 		{
-			if (q_core_f_object == null) q_core_f_object = (IVP_U_Quat*)NativeMemory.AllocZeroed((nuint)sizeof(IVP_U_Quat));
-			q_core_f_object->set_quaternion(in new_m_core_f_object);
-			q_core_f_object->normize_quat();
+			IVP_U_Quat q_core = default;
+			q_core.set_quaternion(in new_m_core_f_object);
+			q_core.normize_quat();
+			q_core_f_object = q_core;
 		}
 		if (cache_object != null)
 		{
@@ -84,20 +82,20 @@ public unsafe partial class IVP_Real_Object
 				mindist.recalc_mindist();
 				if (mindist.recalc_result == IVP_MDRR_OK)
 				{
-					mindist.update_exact_mindist_events(IVP_FALSE, IVP_EH_BIG_DELAY);
+					mindist.update_exact_mindist_events(false, IVP_EH_BIG_DELAY);
 				}
 			}
 		}
 	}
 
-	public IVP_BOOL disable_simulation()
+	public bool disable_simulation()
 	{
 		IVP_Core core = get_core();
-		if (core.physical_unmoveable != IVP_FALSE)
+		if (core.physical_unmoveable)
 		{
-			return IVP_TRUE;
+			return true;
 		}
-		if (core.is_in_wakeup_vec != IVP_FALSE)
+		if (core.is_in_wakeup_vec)
 		{
 			core.environment.remove_revive_core(core);
 		}
@@ -108,7 +106,7 @@ public unsafe partial class IVP_Real_Object
 			{
 				IVP_Real_Object r_obj = core.objects.element_at(c);
 
-				r_obj.unlink_contact_points(IVP_TRUE);
+				r_obj.unlink_contact_points(true);
 			}
 
 			core.q_world_f_core_calm_reference[0].set(in core.q_world_f_core_next_psi);
@@ -121,7 +119,7 @@ public unsafe partial class IVP_Real_Object
 
 			return core.sim_unit_of_core.sim_unit_calc_movement_state(core.environment);
 		}
-		return IVP_TRUE;
+		return true;
 	}
 
 	public void revive_object_for_simulation()
@@ -137,13 +135,6 @@ public unsafe partial class IVP_Real_Object
 		: base(cluster)
 	{
 		ivp_serial = get_environment().get_next_serial();
-		IVP_U_Quat q_world_f_object_static = default;
-		scoped ref readonly IVP_U_Quat q_world_f_object_p = ref q_world_f_object;
-		if (Unsafe.IsNullRef(in q_world_f_object))
-		{
-			q_world_f_object_p = ref q_world_f_object_static;
-			q_world_f_object_static.init();
-		}
 
 		exact_synapses = null;
 		invalid_synapses = null;
@@ -156,17 +147,12 @@ public unsafe partial class IVP_Real_Object
 		cache_object = null;
 		controller_phantom = null;
 
-		{
-			System.ReadOnlySpan<byte> src = templ_obj.get_nocoll_group_ident();
-			int n;
-			for (n = 0; n < IVP_NO_COLL_GROUP_STRING_LEN && src[n] != 0; n++) nocoll_group_ident[n] = src[n];
-			for (; n < IVP_NO_COLL_GROUP_STRING_LEN; n++) nocoll_group_ident[n] = 0;
-		}
-		physical_core = new IVP_Core(this, in q_world_f_object_p, in position, templ_obj.physical_unmoveable);
+		nocoll_group_ident = templ_obj.get_nocoll_group_ident();
+		physical_core = new IVP_Core(this, in q_world_f_object, in position, templ_obj.physical_unmoveable);
 		this.friction_core = physical_core;
 		this.original_core = physical_core;
 
-		if (templ_obj.physical_unmoveable != IVP_FALSE)
+		if (templ_obj.physical_unmoveable)
 		{
 			this.set_movement_state(IVP_MT_STATIC);
 		}
@@ -209,7 +195,7 @@ public unsafe partial class IVP_Real_Object
 			friction_core.unlink_obj_from_core_and_maybe_destroy(this);
 		}
 
-		NativeMemory.Free(q_core_f_object); q_core_f_object = null;
+		q_core_f_object = null;
 
 		base.Destruct();
 	}
@@ -278,7 +264,7 @@ public unsafe partial class IVP_Real_Object
 		}
 	}
 
-	internal void unlink_contact_points(IVP_BOOL silent)
+	internal void unlink_contact_points(bool silent)
 	{
 		IVP_Synapse_Friction fr_synapse;
 		while ((fr_synapse = this.get_first_friction_synapse()) != null)
@@ -288,7 +274,7 @@ public unsafe partial class IVP_Real_Object
 			IVP_Core core0, core1;
 			core0 = fr_mindist.get_synapse(0).l_obj.friction_core;
 			core1 = fr_mindist.get_synapse(1).l_obj.friction_core;
-			if (silent == IVP_FALSE)
+			if (!silent)
 			{
 				core0.ensure_core_to_be_in_simulation();
 				core1.ensure_core_to_be_in_simulation();
@@ -303,7 +289,7 @@ public unsafe partial class IVP_Real_Object
 
 	internal void clear_internal_references()
 	{
-		unlink_contact_points(IVP_TRUE);
+		unlink_contact_points(true);
 
 		IVP_Synapse_Real fr_synapse;
 		while ((fr_synapse = this.get_first_exact_synapse()) != null)
@@ -331,14 +317,14 @@ public unsafe partial class IVP_Real_Object
 		core.inline_calc_at_position(current_time, ref m_world_f_object_out.vv);
 		q_world_f_object.set_matrix(ref m_world_f_object_out);
 
-		if (flags.shift_core_f_object_is_zero == IVP_FALSE)
+		if (!flags.shift_core_f_object_is_zero)
 		{
 			m_world_f_object_out.vmult4(in this.shift_core_f_object, ref m_world_f_object_out.vv);
 		}
 
-		if (this.q_core_f_object != null)
+		if (this.q_core_f_object is { } q_core)
 		{
-			q_world_f_object.inline_set_mult_quat(in q_world_f_object, in *this.q_core_f_object);
+			q_world_f_object.inline_set_mult_quat(in q_world_f_object, in q_core);
 			q_world_f_object.set_matrix(ref m_world_f_object_out);
 		}
 	}
@@ -351,7 +337,7 @@ public unsafe partial class IVP_Real_Object
 		core.inline_calc_at_quaternion(current_time, ref q_world_f_object_out);
 		core.inline_calc_at_position(current_time, ref position_out);
 
-		if (flags.shift_core_f_object_is_zero == IVP_FALSE)
+		if (!flags.shift_core_f_object_is_zero)
 		{
 			IVP_U_Matrix m_world_f_object = default;
 			q_world_f_object_out.set_matrix(ref m_world_f_object);
@@ -359,9 +345,9 @@ public unsafe partial class IVP_Real_Object
 			m_world_f_object.vmult4(in this.shift_core_f_object, ref position_out);
 		}
 
-		if (this.q_core_f_object != null)
+		if (this.q_core_f_object is { } q_core)
 		{
-			q_world_f_object_out.inline_set_mult_quat(in q_world_f_object_out, in *this.q_core_f_object);
+			q_world_f_object_out.inline_set_mult_quat(in q_world_f_object_out, in q_core);
 		}
 	}
 
@@ -374,9 +360,9 @@ public unsafe partial class IVP_Real_Object
 
 		IVP_OBJECT_TYPE type = get_type();
 
-		if (templ.mass_center_override != null)
+		if (templ.mass_center_override is { } mass_center_override)
 		{
-			center.set(in templ.mass_center_override->get_position());
+			center.set(in mass_center_override.get_position());
 		}
 		else
 		{
@@ -414,7 +400,7 @@ public unsafe partial class IVP_Real_Object
 		}
 		ref IVP_U_Float_Hesse rot_inertia = ref core.rot_inertia;
 
-		if (templ.rot_inertia_is_factor != IVP_FALSE)
+		if (templ.rot_inertia_is_factor)
 		{
 			IVP_U_Float_Point rot_in = default;
 			switch (type)
@@ -483,14 +469,14 @@ public unsafe partial class IVP_Real_Object
 
 	public IVP_RETURN_TYPE convert_phantom_to_object()
 	{
-		IVP_BOOL collision_was_enabled = flags.collision_detection_enabled;
-		enable_collision_detection(IVP_FALSE);
+		bool collision_was_enabled = flags.collision_detection_enabled;
+		enable_collision_detection(false);
 		this.controller_phantom?.Delete(); this.controller_phantom = null;
 		if (get_movement_state() == IVP_MT_STATIC_PHANTOM)
 		{
 			set_movement_state(IVP_MT_STATIC);
 		}
-		if (collision_was_enabled == IVP_TRUE)
+		if (collision_was_enabled)
 		{
 			enable_collision_detection(collision_was_enabled);
 		}
@@ -503,13 +489,13 @@ public unsafe partial class IVP_Real_Object
 		controller_phantom = new IVP_Controller_Phantom(this, tmpl);
 	}
 
-	public void beam_object_to_new_position(in IVP_U_Quat rotation_world_f_object, in IVP_U_Point position_w_f_o, IVP_BOOL optimize_for_repeated_calls)
+	public void beam_object_to_new_position(in IVP_U_Quat rotation_world_f_object, in IVP_U_Point position_w_f_o, bool optimize_for_repeated_calls)
 	{
 		IVP_Core core = this.get_core();
 		IVP_U_Quat rotation_world_f_core = rotation_world_f_object;
 		IVP_U_Point position_w_f_c = position_w_f_o;
 
-		if (flags.shift_core_f_object_is_zero == IVP_FALSE)
+		if (!flags.shift_core_f_object_is_zero)
 		{
 			IVP_U_Matrix m_world_f_object = default;
 			rotation_world_f_object.set_matrix(ref m_world_f_object);
@@ -520,9 +506,9 @@ public unsafe partial class IVP_Real_Object
 			m_world_f_object.vmult4(in inv_shift_core_f_object, ref position_w_f_c);
 		}
 
-		if (this.q_core_f_object != null)
+		if (this.q_core_f_object is { } q_core)
 		{
-			rotation_world_f_core.set_div_unit_quat(in rotation_world_f_object, in *this.q_core_f_object);
+			rotation_world_f_core.set_div_unit_quat(in rotation_world_f_object, in q_core);
 		}
 
 		IVP_Calc_Next_PSI_Solver nps = new IVP_Calc_Next_PSI_Solver(core);

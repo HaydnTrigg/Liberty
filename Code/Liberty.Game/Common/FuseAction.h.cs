@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -40,7 +41,7 @@ public abstract partial class FuseAction
     protected internal float triggerTimeMax;
     protected int loadCount;
     protected bool triggered;
-    protected StdVector<ushort> triggeredSubObjs = new();
+    protected List<ushort> triggeredSubObjs = [];
 }
 
 public partial class FuseAction
@@ -51,24 +52,20 @@ public partial class FuseAction
         {
             return false;
         }
-        return Std.find(triggeredSubObjs.begin(), triggeredSubObjs.end(), subObj) != triggeredSubObjs.end();
+        return triggeredSubObjs.Contains(subObj);
     }
 
     public virtual void Trigger(uint @object, ushort subObj)
     {
         triggered = true;
-        if (Std.find(triggeredSubObjs.begin(), triggeredSubObjs.end(), subObj) == triggeredSubObjs.end())
+        if (!triggeredSubObjs.Contains(subObj))
         {
-            triggeredSubObjs.push_back(subObj);
+            triggeredSubObjs.Add(subObj);
         }
     }
 
     public virtual void UnTrigger(ushort subObj)
     {
-        StdVector<ushort>.Iterator it = Std.find(triggeredSubObjs.begin(), triggeredSubObjs.end(), subObj);
-        if (it != triggeredSubObjs.end())
-        {
-            triggeredSubObjs.erase(it);
-        }
+        triggeredSubObjs.Remove(subObj);
     }
 }

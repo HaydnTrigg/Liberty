@@ -4,11 +4,11 @@ namespace Liberty.Client;
 
 public partial class NN_Pause : WinControl, Event.Handler
 {
-    public int find_button(MsgArg button)
+    public int find_button(WinControl? button)
     {
         for (int i = 0; i < 5; i++)
         {
-            if (button == MsgArg.Of(buttons[i]))
+            if (button == buttons[i])
             {
                 return i;
             }

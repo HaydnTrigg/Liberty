@@ -10,163 +10,146 @@ internal static class ivp_great_matrix_cxx
 	public const int IVP_NUMERIC_TEST_EVERY_N = 7;
 }
 
-public unsafe partial class IVP_VecFPU
+public static class IVP_VecFPU
 {
-	public static void fpu_add_multiple_row(IVP_DOUBLE* target_adress, IVP_DOUBLE* source_adress, IVP_DOUBLE factor, int size, IVP_BOOL adress_aligned)
+	public static void fpu_add_multiple_row(IVP_DOUBLE[] target, int target_index, IVP_DOUBLE[] source, int source_index, IVP_DOUBLE factor, int size, bool adress_aligned)
 	{
-		if (adress_aligned == IVP_FALSE)
+		if (!adress_aligned)
 		{
-			nint result_adress = (nint)source_adress & IVP_VECFPU_MEM_MASK;
-			target_adress = (IVP_DOUBLE*)((nint)target_adress & IVP_VECFPU_MEM_MASK);
-			size += (int)(((nint)source_adress - result_adress) >> IVP_VECFPU_MEMSHIFT);
-			source_adress = (IVP_DOUBLE*)result_adress;
+			int aligned_source_index = source_index & ~(IVP_VECFPU_SIZE - 1);
+			target_index &= ~(IVP_VECFPU_SIZE - 1);
+			size += source_index - aligned_source_index;
+			source_index = aligned_source_index;
 		}
 
 		for (int i = size; i > 0; i -= IVP_VECFPU_SIZE)
 		{
-			IVP_DOUBLE a = source_adress[0] * factor;
-			IVP_DOUBLE b = source_adress[1] * factor;
-			IVP_DOUBLE c = source_adress[2] * factor;
-			IVP_DOUBLE d = source_adress[3] * factor;
-			a += target_adress[0];
-			b += target_adress[1];
-			c += target_adress[2];
-			d += target_adress[3];
-			target_adress[0] = a;
-			target_adress[1] = b;
-			target_adress[2] = c;
-			target_adress[3] = d;
-			target_adress += IVP_VECFPU_SIZE;
-			source_adress += IVP_VECFPU_SIZE;
+			IVP_DOUBLE a = source[source_index + 0] * factor;
+			IVP_DOUBLE b = source[source_index + 1] * factor;
+			IVP_DOUBLE c = source[source_index + 2] * factor;
+			IVP_DOUBLE d = source[source_index + 3] * factor;
+			a += target[target_index + 0];
+			b += target[target_index + 1];
+			c += target[target_index + 2];
+			d += target[target_index + 3];
+			target[target_index + 0] = a;
+			target[target_index + 1] = b;
+			target[target_index + 2] = c;
+			target[target_index + 3] = d;
+			target_index += IVP_VECFPU_SIZE;
+			source_index += IVP_VECFPU_SIZE;
 		}
 	}
 
-	public static IVP_DOUBLE fpu_large_dot_product(IVP_DOUBLE* base_a, IVP_DOUBLE* base_b, int size, IVP_BOOL adress_aligned)
+	public static IVP_DOUBLE fpu_large_dot_product(IVP_DOUBLE[] a, int a_index, IVP_DOUBLE[] b, int b_index, int size, bool adress_aligned)
 	{
-		if (adress_aligned == IVP_FALSE)
+		if (!adress_aligned)
 		{
-			nint result_adress = (nint)base_a & IVP_VECFPU_MEM_MASK;
-			base_b = (IVP_DOUBLE*)((nint)base_b & IVP_VECFPU_MEM_MASK);
-			size += (int)(((nint)base_a - result_adress) >> IVP_VECFPU_MEMSHIFT);
-			base_a = (IVP_DOUBLE*)result_adress;
+			int aligned_a_index = a_index & ~(IVP_VECFPU_SIZE - 1);
+			b_index &= ~(IVP_VECFPU_SIZE - 1);
+			size += a_index - aligned_a_index;
+			a_index = aligned_a_index;
 		}
 		IVP_DOUBLE sum = 0.0f;
 		for (int i = size - 1; i >= 0; i--)
 		{
-			sum += base_a[i] * base_b[i];
+			sum += a[a_index + i] * b[b_index + i];
 		}
 		return sum;
 	}
 
-	public static void fpu_multiply_row(IVP_DOUBLE* target_adress, IVP_DOUBLE factor, int size, IVP_BOOL adress_aligned)
+	public static void fpu_multiply_row(IVP_DOUBLE[] target, int target_index, IVP_DOUBLE factor, int size, bool adress_aligned)
 	{
-		if (adress_aligned == IVP_FALSE)
+		if (!adress_aligned)
 		{
-			nint adress, result_adress;
-			adress = (nint)target_adress;
-			result_adress = adress & IVP_VECFPU_MEM_MASK;
-			size += (int)((adress - result_adress) >> IVP_VECFPU_MEMSHIFT);
-			target_adress = (IVP_DOUBLE*)result_adress;
+			int aligned_index = target_index & ~(IVP_VECFPU_SIZE - 1);
+			size += target_index - aligned_index;
+			target_index = aligned_index;
 		}
-		int i;
-		for (i = size; i > 0; i -= IVP_VECFPU_SIZE)
+		for (int i = size; i > 0; i -= IVP_VECFPU_SIZE)
 		{
-			IVP_DOUBLE a = target_adress[0] * factor;
-			IVP_DOUBLE b = target_adress[1] * factor;
-			IVP_DOUBLE c = target_adress[2] * factor;
-			IVP_DOUBLE d = target_adress[3] * factor;
-			target_adress[0] = a;
-			target_adress[1] = b;
-			target_adress[2] = c;
-			target_adress[3] = d;
-			target_adress += IVP_VECFPU_SIZE;
+			IVP_DOUBLE a = target[target_index + 0] * factor;
+			IVP_DOUBLE b = target[target_index + 1] * factor;
+			IVP_DOUBLE c = target[target_index + 2] * factor;
+			IVP_DOUBLE d = target[target_index + 3] * factor;
+			target[target_index + 0] = a;
+			target[target_index + 1] = b;
+			target[target_index + 2] = c;
+			target[target_index + 3] = d;
+			target_index += IVP_VECFPU_SIZE;
 		}
 	}
 
-	public static void fpu_exchange_rows(IVP_DOUBLE* target_adress1, IVP_DOUBLE* target_adress2, int size, IVP_BOOL adress_aligned)
+	public static void fpu_exchange_rows(IVP_DOUBLE[] target1, int target1_index, IVP_DOUBLE[] target2, int target2_index, int size, bool adress_aligned)
 	{
-		if (adress_aligned == IVP_FALSE)
+		if (!adress_aligned)
 		{
-			nint adress, result_adress;
-			adress = (nint)target_adress1;
-			result_adress = adress & IVP_VECFPU_MEM_MASK;
-			size += (int)((adress - result_adress) >> IVP_VECFPU_MEMSHIFT);
-			target_adress1 = (IVP_DOUBLE*)result_adress;
-			adress = (nint)target_adress2;
-			adress = adress & IVP_VECFPU_MEM_MASK;
-			target_adress2 = (IVP_DOUBLE*)adress;
+			int aligned_index = target1_index & ~(IVP_VECFPU_SIZE - 1);
+			size += target1_index - aligned_index;
+			target1_index = aligned_index;
+			target2_index &= ~(IVP_VECFPU_SIZE - 1);
 		}
-		int i;
-		for (i = size; i > 0; i -= IVP_VECFPU_SIZE)
+		for (int i = size; i > 0; i -= IVP_VECFPU_SIZE)
 		{
-			IVP_DOUBLE h;
-			h = target_adress1[0]; target_adress1[0] = target_adress2[0]; target_adress2[0] = h;
-			h = target_adress1[1]; target_adress1[1] = target_adress2[1]; target_adress2[1] = h;
-			h = target_adress1[2]; target_adress1[2] = target_adress2[2]; target_adress2[2] = h;
-			h = target_adress1[3]; target_adress1[3] = target_adress2[3]; target_adress2[3] = h;
-			target_adress1 += IVP_VECFPU_SIZE;
-			target_adress2 += IVP_VECFPU_SIZE;
-		}
-	}
-
-	public static void fpu_copy_rows(IVP_DOUBLE* target_adress, IVP_DOUBLE* source_adress, int size, IVP_BOOL adress_aligned)
-	{
-		if (adress_aligned == IVP_FALSE)
-		{
-			nint adress, result_adress;
-			adress = (nint)source_adress;
-			result_adress = adress & IVP_VECFPU_MEM_MASK;
-			size += (int)((adress - result_adress) >> IVP_VECFPU_MEMSHIFT);
-			source_adress = (IVP_DOUBLE*)result_adress;
-			adress = (nint)target_adress;
-			adress = adress & IVP_VECFPU_MEM_MASK;
-			target_adress = (IVP_DOUBLE*)adress;
-		}
-		int i;
-		for (i = size - 1; i >= 0; i -= IVP_VECFPU_SIZE)
-		{
-			int j;
-			for (j = 0; j < IVP_VECFPU_SIZE; j++)
+			for (int j = 0; j < IVP_VECFPU_SIZE; j++)
 			{
-				target_adress[j] = source_adress[j];
+				IVP_DOUBLE h = target1[target1_index + j];
+				target1[target1_index + j] = target2[target2_index + j];
+				target2[target2_index + j] = h;
 			}
-			target_adress += IVP_VECFPU_SIZE;
-			source_adress += IVP_VECFPU_SIZE;
+			target1_index += IVP_VECFPU_SIZE;
+			target2_index += IVP_VECFPU_SIZE;
 		}
 	}
 
-	public static void fpu_set_row_to_zero(IVP_DOUBLE* target_adress, int size, IVP_BOOL adress_aligned)
+	public static void fpu_copy_rows(IVP_DOUBLE[] target, int target_index, IVP_DOUBLE[] source, int source_index, int size, bool adress_aligned)
 	{
-		if (adress_aligned == IVP_FALSE)
+		if (!adress_aligned)
 		{
-			nint adress, result_adress;
-			adress = (nint)target_adress;
-			result_adress = adress & IVP_VECFPU_MEM_MASK;
-			size += (int)((adress - result_adress) >> IVP_VECFPU_MEMSHIFT);
-			target_adress = (IVP_DOUBLE*)result_adress;
+			int aligned_source_index = source_index & ~(IVP_VECFPU_SIZE - 1);
+			size += source_index - aligned_source_index;
+			source_index = aligned_source_index;
+			target_index &= ~(IVP_VECFPU_SIZE - 1);
 		}
-		int i;
-		for (i = size - 1; i >= 0; i -= IVP_VECFPU_SIZE)
+		for (int i = size - 1; i >= 0; i -= IVP_VECFPU_SIZE)
 		{
-			int j;
-			for (j = 0; j < IVP_VECFPU_SIZE; j++)
+			for (int j = 0; j < IVP_VECFPU_SIZE; j++)
 			{
-				target_adress[j] = 0.0f;
+				target[target_index + j] = source[source_index + j];
 			}
-			target_adress += IVP_VECFPU_SIZE;
+			target_index += IVP_VECFPU_SIZE;
+			source_index += IVP_VECFPU_SIZE;
+		}
+	}
+
+	public static void fpu_set_row_to_zero(IVP_DOUBLE[] target, int target_index, int size, bool adress_aligned)
+	{
+		if (!adress_aligned)
+		{
+			int aligned_index = target_index & ~(IVP_VECFPU_SIZE - 1);
+			size += target_index - aligned_index;
+			target_index = aligned_index;
+		}
+		for (int i = size - 1; i >= 0; i -= IVP_VECFPU_SIZE)
+		{
+			for (int j = 0; j < IVP_VECFPU_SIZE; j++)
+			{
+				target[target_index + j] = 0.0f;
+			}
+			target_index += IVP_VECFPU_SIZE;
 		}
 	}
 }
 
-public unsafe partial class IVP_Great_Matrix_Many_Zero
+public partial class IVP_Great_Matrix_Many_Zero
 {
 	public IVP_RETURN_TYPE matrix_check_unequation_line(int linenum)
 	{
-		IVP_DOUBLE* dline = &matrix_values[aligned_row_len * linenum];
+		int dline = aligned_row_len * linenum;
 		IVP_DOUBLE left_side = 0.0f;
 		for (int i = 0; i < columns; i++)
 		{
-			left_side += result_vector[i] * *dline++;
+			left_side += result_vector[i] * matrix_values[dline++];
 		}
 		IVP_DOUBLE eps = IVP_Inline_Math.fabsd(desired_vector[linenum] * IVP_STATIC_FRICTION_TEST_EPS);
 		if (left_side + eps >= desired_vector[linenum])
@@ -181,10 +164,10 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 
 	public void add_multiple_line(int first, int second, IVP_DOUBLE factor)
 	{
-		IVP_DOUBLE* first_line = &matrix_values[first * this.aligned_row_len + first];
-		IVP_DOUBLE* second_line = &matrix_values[second * this.aligned_row_len + first];
+		int first_line = first * this.aligned_row_len + first;
+		int second_line = second * this.aligned_row_len + first;
 
-		IVP_VecFPU.fpu_add_multiple_row(second_line, first_line, factor, columns - first, IVP_FALSE);
+		IVP_VecFPU.fpu_add_multiple_row(matrix_values, second_line, matrix_values, first_line, factor, columns - first, false);
 		desired_vector[second] += desired_vector[first] * factor;
 	}
 
@@ -193,15 +176,6 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 		transform_to_lower_null_triangle();
 		IVP_RETURN_TYPE rt = solve_lower_null_matrix();
 		return rt;
-	}
-
-	public void align_matrix_values()
-	{
-		nint adress, result_adress;
-		adress = (nint)matrix_values;
-		int maximal_shift = (IVP_VECFPU_SIZE - 1) << IVP_VECFPU_MEMSHIFT;
-		result_adress = (adress + maximal_shift) & IVP_VECFPU_MEM_MASK;
-		matrix_values = (IVP_DOUBLE*)result_adress;
 	}
 
 	public void find_pivot_in_column(int col)
@@ -226,7 +200,7 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 	public void exchange_rows(int a, int b)
 	{
 		IVP_DOUBLE h;
-		IVP_VecFPU.fpu_exchange_rows(&matrix_values[b * aligned_row_len], &matrix_values[a * aligned_row_len], columns, IVP_TRUE);
+		IVP_VecFPU.fpu_exchange_rows(matrix_values, b * aligned_row_len, matrix_values, a * aligned_row_len, columns, true);
 
 		h = desired_vector[a];
 		desired_vector[a] = desired_vector[b];
@@ -244,7 +218,7 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 			diagonal_elem = matrix_values[j * aligned_row_len + j];
 			if (IVP_Inline_Math.fabsd(diagonal_elem) < MATRIX_EPS)
 			{
-				goto column_done;
+				continue;
 			}
 
 			negativ_inv_diagonal = -1.0f / diagonal_elem;
@@ -256,7 +230,6 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 					add_multiple_line(j, i, col_down_elem * negativ_inv_diagonal);
 				}
 			}
-		column_done:;
 		}
 
 	}
@@ -266,15 +239,15 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 		int i;
 		for (i = columns - 1; i >= 0; i--)
 		{
-			IVP_DOUBLE* pointer_in_line = &matrix_values[i * aligned_row_len + columns - 1];
+			int pointer_in_line = i * aligned_row_len + columns - 1;
 
 			IVP_DOUBLE right_side = desired_vector[i];
 			for (int j = columns - 1; j > i; j--)
 			{
-				right_side -= desired_vector[j] * *pointer_in_line;
+				right_side -= desired_vector[j] * matrix_values[pointer_in_line];
 				pointer_in_line--;
 			}
-			IVP_DOUBLE left_side = *pointer_in_line;
+			IVP_DOUBLE left_side = matrix_values[pointer_in_line];
 			if (IVP_Inline_Math.fabsd(left_side) < MATRIX_EPS)
 			{
 				if (IVP_Inline_Math.fabsd(right_side) < MATRIX_EPS * 1000.0f)
@@ -318,16 +291,16 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 		columns = 0;
 	}
 
-	public void fill_from_bigger_matrix(IVP_Great_Matrix_Many_Zero big_matrix, int* original_pos, int n_column)
+	public void fill_from_bigger_matrix(IVP_Great_Matrix_Many_Zero big_matrix, int[] original_pos, int n_column)
 	{
 		if (n_column == 0) return;
 		if (original_pos[n_column - 1] == n_column - 1)
 		{
 			for (int i = 0; i < n_column; i++)
 			{
-				IVP_DOUBLE* source = &big_matrix.matrix_values[original_pos[i] * big_matrix.aligned_row_len];
-				IVP_DOUBLE* dest = &matrix_values[i * aligned_row_len];
-				IVP_VecFPU.fpu_copy_rows(dest, source, aligned_row_len, IVP_TRUE);
+				int source = original_pos[i] * big_matrix.aligned_row_len;
+				int dest = i * aligned_row_len;
+				IVP_VecFPU.fpu_copy_rows(matrix_values, dest, big_matrix.matrix_values, source, aligned_row_len, true);
 				this.desired_vector[i] = big_matrix.desired_vector[original_pos[i]];
 			}
 		}
@@ -335,12 +308,12 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 		{
 			for (int i = 0; i < n_column; i++)
 			{
-				IVP_DOUBLE* dest = &matrix_values[i * aligned_row_len];
+				int dest = i * aligned_row_len;
 
-				IVP_DOUBLE* source = &big_matrix.matrix_values[original_pos[i] * big_matrix.aligned_row_len];
+				int source = original_pos[i] * big_matrix.aligned_row_len;
 				for (int j = 0; j < n_column; j++)
 				{
-					dest[j] = source[original_pos[j]];
+					matrix_values[dest + j] = big_matrix.matrix_values[source + original_pos[j]];
 				}
 				this.desired_vector[i] = big_matrix.desired_vector[original_pos[i]];
 			}
@@ -355,17 +328,17 @@ public unsafe partial class IVP_Great_Matrix_Many_Zero
 		{
 			int i;
 			IVP_DOUBLE left_side = 0.0f;
-			IVP_DOUBLE* source = &matrix_values[j * aligned_row_len];
+			int source = j * aligned_row_len;
 			for (i = 0; i < columns; i++)
 			{
-				left_side += source[i] * desired_vector[i];
+				left_side += matrix_values[source + i] * desired_vector[i];
 			}
 			result_vector[j] = left_side;
 		}
 	}
 }
 
-public unsafe partial class IVP_Linear_Constraint_Solver
+public partial class IVP_Linear_Constraint_Solver
 {
 	private void mult_active_x_for_accel()
 	{
@@ -374,15 +347,16 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		{
 			IVP_DOUBLE sum = 0.0f;
 			int row_of_A = actives_inactives_ignored[i];
-			IVP_DOUBLE* row_vals = &full_solver_mat.matrix_values[row_of_A * aligned_size];
+			IVP_DOUBLE[] row_vals = full_solver_mat.matrix_values;
+			int row = row_of_A * aligned_size;
 			int real_pos;
 			for (j = 0; j < r_actives; j++)
 			{
 				real_pos = actives_inactives_ignored[j];
-				sum += delta_f[real_pos] * row_vals[real_pos];
+				sum += delta_f[real_pos] * row_vals[row + real_pos];
 			}
 			real_pos = actives_inactives_ignored[ignored_pos];
-			sum += row_vals[real_pos] * 1.0f;
+			sum += row_vals[row + real_pos] * 1.0f;
 			delta_accel[row_of_A] = sum;
 		}
 	}
@@ -391,13 +365,12 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 	{
 		for (int i = 0; i < n_variables; i++)
 		{
-			IVP_DOUBLE* base_a = &full_A[i * aligned_size];
-			IVP_DOUBLE sum = IVP_VecFPU.fpu_large_dot_product(base_a, full_x, n_variables, IVP_TRUE);
+			IVP_DOUBLE sum = IVP_VecFPU.fpu_large_dot_product(full_A, i * aligned_size, full_x, 0, n_variables, true);
 			temp[i] = sum - full_b[i];
 		}
 	}
 
-	private IVP_BOOL numerical_stability_ok()
+	private bool numerical_stability_ok()
 	{
 		mult_x_with_full_A_minus_b();
 		int k;
@@ -407,7 +380,7 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 			val = IVP_Inline_Math.fabsd(temp[actives_inactives_ignored[k]]);
 			if (val > TEST_EPS)
 			{
-				return IVP_FALSE;
+				return false;
 			}
 		}
 		for (k = r_actives; k < n_variables; k++)
@@ -415,44 +388,44 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 			val = IVP_Inline_Math.fabsd(temp[actives_inactives_ignored[k]] - accel[actives_inactives_ignored[k]]);
 			if (val > TEST_EPS)
 			{
-				return IVP_FALSE;
+				return false;
 			}
 		}
-		return IVP_TRUE;
+		return true;
 	}
 
-	private void alloc_memory(IVP_U_Memory my_mem)
+	private void alloc_memory()
 	{
-		actives_inactives_ignored = (int*)my_mem.get_mem((uint)(sizeof(int) * aligned_size));
+		actives_inactives_ignored = new int[aligned_size];
 
-		accel = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		delta_accel = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		delta_f = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		reset_x = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		reset_accel = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
+		accel = new IVP_DOUBLE[aligned_size];
+		delta_accel = new IVP_DOUBLE[aligned_size];
+		delta_f = new IVP_DOUBLE[aligned_size];
+		reset_x = new IVP_DOUBLE[aligned_size];
+		reset_accel = new IVP_DOUBLE[aligned_size];
 
-		lu_sub_solver.L_matrix = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size * n_variables));
-		lu_sub_solver.U_matrix = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size * n_variables));
-		lu_sub_solver.input_vec = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		lu_sub_solver.out_vec = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		lu_sub_solver.temp_vec = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		lu_sub_solver.mult_vec = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
+		lu_sub_solver.L_matrix = new IVP_DOUBLE[aligned_size * n_variables];
+		lu_sub_solver.U_matrix = new IVP_DOUBLE[aligned_size * n_variables];
+		lu_sub_solver.input_vec = new IVP_DOUBLE[aligned_size];
+		lu_sub_solver.out_vec = new IVP_DOUBLE[aligned_size];
+		lu_sub_solver.temp_vec = new IVP_DOUBLE[aligned_size];
+		lu_sub_solver.mult_vec = new IVP_DOUBLE[aligned_size];
 
-		sub_solver_mat.matrix_values = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size * n_variables));
-		sub_solver_mat.desired_vector = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		sub_solver_mat.result_vector = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
+		sub_solver_mat.matrix_values = new IVP_DOUBLE[aligned_size * n_variables];
+		sub_solver_mat.desired_vector = new IVP_DOUBLE[aligned_size];
+		sub_solver_mat.result_vector = new IVP_DOUBLE[aligned_size];
 
-		inv_mat.matrix_values = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size * n_variables));
-		inv_mat.desired_vector = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
-		inv_mat.result_vector = (IVP_DOUBLE*)my_mem.get_mem((uint)(sizeof(IVP_DOUBLE) * aligned_size));
+		inv_mat.matrix_values = new IVP_DOUBLE[aligned_size * n_variables];
+		inv_mat.desired_vector = new IVP_DOUBLE[aligned_size];
+		inv_mat.result_vector = new IVP_DOUBLE[aligned_size];
 	}
 
-	public IVP_RETURN_TYPE init_and_solve_lc(IVP_DOUBLE* A_in, IVP_DOUBLE* b_in, IVP_DOUBLE* result_vec_out, int var_num, int actives_at_begin, IVP_U_Memory my_mem)
+	public IVP_RETURN_TYPE init_and_solve_lc(IVP_DOUBLE[] A_in, IVP_DOUBLE[] b_in, IVP_DOUBLE[] result_vec_out, int var_num, int actives_at_begin)
 	{
 		n_variables = var_num;
 		aligned_size = (int)((uint)(n_variables + IVP_VECFPU_SIZE - 1) & IVP_VECFPU_MASK);
 
-		alloc_memory(my_mem);
+		alloc_memory();
 
 		r_actives = 0;
 		ignored_pos = 0;
@@ -614,19 +587,28 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		(step_count)++;
 	}
 
+	private enum lcs_step
+	{
+		perform_full_setup,
+		stability_tested,
+		move_ignored_to_active,
+		move_ignored_to_inactive,
+		next_step,
+	}
+
 	private IVP_RETURN_TYPE solve_lc()
 	{
 		int index;
 		int step_count = 0;
 		int nr_zero_steps = 0;
-		int did_real_step = 0;
+		bool did_real_step = false;
 		int next_numeric_stability_test = IVP_NUMERIC_TEST_EVERY_N;
 
 		IVP_DOUBLE solver_eps = SOLVER_EPS;
 
 		while (true)
 		{
-			if (did_real_step != 0)
+			if (did_real_step)
 			{
 				increase_step_count(ref step_count);
 			}
@@ -634,200 +616,220 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 			{
 				return IVP_FAULT;
 			}
-			int limiting_var;
+			int limiting_var = 0;
 
+			lcs_step step;
 			if (next_numeric_stability_test == 0)
 			{
-				if ((numerical_stability_ok() == IVP_FALSE))
+				if ((!numerical_stability_ok()))
 				{
-					goto perform_full_setup;
+					step = lcs_step.perform_full_setup;
 				}
-				next_numeric_stability_test = IVP_NUMERIC_TEST_EVERY_N;
+				else
+				{
+					next_numeric_stability_test = IVP_NUMERIC_TEST_EVERY_N;
+					step = lcs_step.stability_tested;
+				}
 			}
 			else
 			{
 				next_numeric_stability_test--;
-			}
-			goto stability_tested;
-
-		perform_full_setup:
-			increase_step_count(ref step_count);
-			if (step_count > IVP_UNILATERAL_SOLVER_MAX_STEP)
-			{
-				return IVP_FAULT;
-			}
-			nr_zero_steps = 0;
-			if (full_setup() == IVP_FAULT)
-			{
-				return IVP_FAULT;
-			}
-			next_numeric_stability_test = IVP_NUMERIC_TEST_EVERY_N;
-
-		stability_tested:
-			if (ignored_pos >= n_variables)
-			{
-				return IVP_OK;
+				step = lcs_step.stability_tested;
 			}
 
-			int ignored_full_index = actives_inactives_ignored[ignored_pos];
-
-			if ((sub_solver_status > 0))
+			while (step == lcs_step.perform_full_setup || step == lcs_step.stability_tested)
 			{
-				if ((sub_solver_status == 1) && (did_real_step != 0))
+				if (step == lcs_step.perform_full_setup)
 				{
-					do_a_little_random_permutation();
-					if (setup_l_u_solver() == IVP_OK)
+					increase_step_count(ref step_count);
+					if (step_count > IVP_UNILATERAL_SOLVER_MAX_STEP)
 					{
-						sub_solver_status = 0;
+						return IVP_FAULT;
+					}
+					nr_zero_steps = 0;
+					if (full_setup() == IVP_FAULT)
+					{
+						return IVP_FAULT;
+					}
+					next_numeric_stability_test = IVP_NUMERIC_TEST_EVERY_N;
+				}
+
+				if (ignored_pos >= n_variables)
+				{
+					return IVP_OK;
+				}
+
+				int ignored_full_index = actives_inactives_ignored[ignored_pos];
+
+				if ((sub_solver_status > 0))
+				{
+					if ((sub_solver_status == 1) && did_real_step)
+					{
+						do_a_little_random_permutation();
+						if (setup_l_u_solver() == IVP_OK)
+						{
+							sub_solver_status = 0;
+						}
+					}
+					else
+					{
+						sub_solver_status = 1;
 					}
 				}
-				else
-				{
-					sub_solver_status = 1;
-				}
-			}
 
-			if (IVP_Inline_Math.fabsd(accel[ignored_full_index]) < solver_eps)
-			{
-				limiting_var = ignored_pos;
-				if (IVP_Inline_Math.fabsd(full_x[ignored_full_index]) < solver_eps)
+				if (IVP_Inline_Math.fabsd(accel[ignored_full_index]) < solver_eps)
 				{
-					goto move_ignored_to_inactive;
-				}
-				else
-				{
-					goto move_ignored_to_active;
-				}
-			}
-
-			if (accel[ignored_full_index] < 0.0f)
-			{
-				IVP_DOUBLE smallest_step;
-
-				if (get_fdirection() == IVP_FAULT)
-				{
-					goto perform_full_setup;
-				}
-				delta_f[ignored_full_index] = 1.0f;
-
-				mult_active_x_for_accel();
-
-				int i;
-				for (i = 0; i < r_actives; i++)
-				{
-					int index_full = actives_inactives_ignored[i];
-					delta_accel[index_full] = 0.0f;
-				}
-
-				if (-accel[ignored_full_index] < delta_accel[ignored_full_index] * MAX_STEP_LEN)
-				{
-					smallest_step = -accel[ignored_full_index] / delta_accel[ignored_full_index];
 					limiting_var = ignored_pos;
-				}
-				else
-				{
-					limiting_var = -1;
-					smallest_step = P_DOUBLE_MAX;
-				}
-
-				for (i = 0; i < r_actives; i++)
-				{
-					index = actives_inactives_ignored[i];
-					IVP_DOUBLE del_f = delta_f[index];
-					if (del_f < -solver_eps)
+					if (IVP_Inline_Math.fabsd(full_x[ignored_full_index]) < solver_eps)
 					{
-						IVP_DOUBLE local_step = -full_x[index] / del_f;
-						if ((IVP_Inline_Math.fabsd(local_step) < solver_eps) && (full_x[index] < solver_eps))
-						{
-							limiting_var = i;
-							smallest_step = local_step;
-							goto limiting_var_found;
-						}
-						if (local_step < smallest_step + solver_eps)
-						{
-							smallest_step = local_step;
-							limiting_var = i;
-						}
+						step = lcs_step.move_ignored_to_inactive;
 					}
+					else
+					{
+						step = lcs_step.move_ignored_to_active;
+					}
+					continue;
 				}
 
-				for (i = r_actives; i < ignored_pos; i++)
+				if (accel[ignored_full_index] < 0.0f)
 				{
-					index = actives_inactives_ignored[i];
-					IVP_DOUBLE del_a = delta_accel[index];
-					if (del_a < -SOLVER_EPS)
+					IVP_DOUBLE smallest_step;
+
+					if (get_fdirection() == IVP_FAULT)
 					{
-						IVP_DOUBLE local_step = -accel[index] / del_a;
-						if (local_step < smallest_step - solver_eps)
+						step = lcs_step.perform_full_setup;
+						continue;
+					}
+					delta_f[ignored_full_index] = 1.0f;
+
+					mult_active_x_for_accel();
+
+					int i;
+					for (i = 0; i < r_actives; i++)
+					{
+						int index_full = actives_inactives_ignored[i];
+						delta_accel[index_full] = 0.0f;
+					}
+
+					if (-accel[ignored_full_index] < delta_accel[ignored_full_index] * MAX_STEP_LEN)
+					{
+						smallest_step = -accel[ignored_full_index] / delta_accel[ignored_full_index];
+						limiting_var = ignored_pos;
+					}
+					else
+					{
+						limiting_var = -1;
+						smallest_step = P_DOUBLE_MAX;
+					}
+
+					bool limiting_var_found = false;
+					for (i = 0; i < r_actives; i++)
+					{
+						index = actives_inactives_ignored[i];
+						IVP_DOUBLE del_f = delta_f[index];
+						if (del_f < -solver_eps)
 						{
-							if ((IVP_Inline_Math.fabsd(local_step) > solver_eps) || (limiting_var == ignored_pos) || true)
+							IVP_DOUBLE local_step = -full_x[index] / del_f;
+							if ((IVP_Inline_Math.fabsd(local_step) < solver_eps) && (full_x[index] < solver_eps))
+							{
+								limiting_var = i;
+								smallest_step = local_step;
+								limiting_var_found = true;
+								break;
+							}
+							if (local_step < smallest_step + solver_eps)
 							{
 								smallest_step = local_step;
 								limiting_var = i;
 							}
 						}
 					}
-				}
 
-				if (smallest_step < 0.0f)
-				{
-					smallest_step = 0.0f;
-				}
-
-				if (limiting_var < 0)
-				{
-					return IVP_FAULT;
-				}
-
-			limiting_var_found:
-				if (smallest_step > MAX_STEP_LEN)
-				{
-					goto perform_full_setup;
-				}
-				if (smallest_step < SOLVER_EPS)
-				{
-					nr_zero_steps++;
-					if (nr_zero_steps > (n_variables >> 1) + 2)
+					if (!limiting_var_found)
 					{
-						goto perform_full_setup;
-					}
-				}
-				else
-				{
-					nr_zero_steps = 0;
-				}
-				did_real_step = 1;
-				update_step_vars(smallest_step);
+						for (i = r_actives; i < ignored_pos; i++)
+						{
+							index = actives_inactives_ignored[i];
+							IVP_DOUBLE del_a = delta_accel[index];
+							if (del_a < -SOLVER_EPS)
+							{
+								IVP_DOUBLE local_step = -accel[index] / del_a;
+								if (local_step < smallest_step - solver_eps)
+								{
+									if ((IVP_Inline_Math.fabsd(local_step) > solver_eps) || (limiting_var == ignored_pos) || true)
+									{
+										smallest_step = local_step;
+										limiting_var = i;
+									}
+								}
+							}
+						}
 
-				if (limiting_var < r_actives)
-				{
+						if (smallest_step < 0.0f)
+						{
+							smallest_step = 0.0f;
+						}
 
-					int indx = actives_inactives_ignored[limiting_var];
-					full_x[indx] = 0.0f;
-					r_actives--;
-					exchange_lcs_variables(r_actives, limiting_var);
-					decrement_sub_solver(limiting_var);
-					continue;
-				}
-				if (limiting_var < ignored_pos)
-				{
-					if (smallest_step > SOLVER_EPS)
-					{
-						move_not_necessary_actives_to_inactives();
+						if (limiting_var < 0)
+						{
+							return IVP_FAULT;
+						}
 					}
 
-					int indx = actives_inactives_ignored[limiting_var];
-					accel[indx] = 0.0f;
-					exchange_lcs_variables(r_actives, limiting_var);
-					r_actives++;
-					increment_sub_solver();
+					if (smallest_step > MAX_STEP_LEN)
+					{
+						step = lcs_step.perform_full_setup;
+						continue;
+					}
+					if (smallest_step < SOLVER_EPS)
+					{
+						nr_zero_steps++;
+						if (nr_zero_steps > (n_variables >> 1) + 2)
+						{
+							step = lcs_step.perform_full_setup;
+							continue;
+						}
+					}
+					else
+					{
+						nr_zero_steps = 0;
+					}
+					did_real_step = true;
+					update_step_vars(smallest_step);
+
+					if (limiting_var < r_actives)
+					{
+
+						int indx = actives_inactives_ignored[limiting_var];
+						full_x[indx] = 0.0f;
+						r_actives--;
+						exchange_lcs_variables(r_actives, limiting_var);
+						decrement_sub_solver(limiting_var);
+						step = lcs_step.next_step;
+						continue;
+					}
+					if (limiting_var < ignored_pos)
+					{
+						if (smallest_step > SOLVER_EPS)
+						{
+							move_not_necessary_actives_to_inactives();
+						}
+
+						int indx = actives_inactives_ignored[limiting_var];
+						accel[indx] = 0.0f;
+						exchange_lcs_variables(r_actives, limiting_var);
+						r_actives++;
+						increment_sub_solver();
+						step = lcs_step.next_step;
+						continue;
+					}
+					step = lcs_step.move_ignored_to_active;
 					continue;
 				}
-				goto move_ignored_to_active;
+				step = lcs_step.move_ignored_to_inactive;
 			}
-			goto move_ignored_to_inactive;
 
-		move_ignored_to_active:
+			if (step == lcs_step.move_ignored_to_active)
 			{
 				move_not_necessary_actives_to_inactives();
 				int indx = actives_inactives_ignored[limiting_var];
@@ -848,11 +850,9 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 					next_numeric_stability_test = 0;
 				}
 			}
-			continue;
-
-		move_ignored_to_inactive:
+			else if (step == lcs_step.move_ignored_to_inactive)
 			{
-				did_real_step = 0;
+				did_real_step = false;
 				int indx = actives_inactives_ignored[ignored_pos];
 
 				full_x[indx] = 0.0f;
@@ -972,12 +972,12 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		{
 			int index = actives_inactives_ignored[i];
 			lu_sub_solver.input_vec[i] = full_b[index];
-			IVP_DOUBLE* source = &this.full_A[index * aligned_size];
-			IVP_DOUBLE* dest = &lu_sub_solver.U_matrix[i * lu_sub_solver.aligned_row_len];
+			int source = index * aligned_size;
+			int dest = i * lu_sub_solver.aligned_row_len;
 			for (int j = 0; j < r_actives; j++)
 			{
 				int index2 = actives_inactives_ignored[j];
-				dest[j] = source[index2];
+				lu_sub_solver.U_matrix[dest + j] = this.full_A[source + index2];
 			}
 		}
 
@@ -1052,9 +1052,11 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 		{
 			sub_solver_status = 0;
 
-			while (true)
+			bool fast_setup_failed = false;
+			bool begin_of_while = true;
+			while (begin_of_while)
 			{
-			begin_of_while:
+				begin_of_while = false;
 				lu_sub_solver.solve_lin_equ();
 				for (i = 0; i < r_actives; i++)
 				{
@@ -1081,7 +1083,7 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 								accel[i] = 0.0f;
 								full_x[i] = 0.0f;
 							}
-							goto fast_setup_failed;
+							fast_setup_failed = true;
 						}
 						else
 						{
@@ -1090,15 +1092,17 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 								index = actives_inactives_ignored[i];
 								lu_sub_solver.input_vec[i] = full_b[index];
 							}
-							goto begin_of_while;
+							begin_of_while = true;
 						}
+						break;
 					}
 				}
-				break;
 			}
-			return;
+			if (!fast_setup_failed)
+			{
+				return;
+			}
 		}
-	fast_setup_failed:
 		r_actives = 0;
 		ignored_pos = 0;
 		lu_sub_solver.n_sub = 0;
@@ -1218,21 +1222,21 @@ public unsafe partial class IVP_Linear_Constraint_Solver
 	}
 }
 
-public unsafe partial class IVP_Incr_L_U_Matrix
+public partial class IVP_Incr_L_U_Matrix
 {
 	public IVP_RETURN_TYPE normize_row_L(int row_nr)
 	{
-		IVP_DOUBLE* @base = &L_matrix[row_nr * aligned_row_len];
-		IVP_DOUBLE val = @base[row_nr];
+		int @base = row_nr * aligned_row_len;
+		IVP_DOUBLE val = L_matrix[@base + row_nr];
 		if (IVP_Inline_Math.fabsd(val) < MATRIX_EPS)
 		{
 			return IVP_FAULT;
 		}
 		IVP_DOUBLE inv_val = 1.0f / val;
 
-		IVP_VecFPU.fpu_multiply_row(&@base[0], inv_val, n_sub, IVP_FALSE);
+		IVP_VecFPU.fpu_multiply_row(L_matrix, @base, inv_val, n_sub, false);
 
-		@base[row_nr] = 1.0f;
+		L_matrix[@base + row_nr] = 1.0f;
 		return IVP_OK;
 	}
 
@@ -1245,8 +1249,8 @@ public unsafe partial class IVP_Incr_L_U_Matrix
 			return IVP_FAULT;
 		}
 		IVP_DOUBLE inv_val = 1.0f / val;
-		IVP_VecFPU.fpu_multiply_row(&L_matrix[row_base], inv_val, n_sub, IVP_FALSE);
-		IVP_VecFPU.fpu_multiply_row(&U_matrix[row_base + row_nr + 1], inv_val, n_sub - row_nr - 1, IVP_FALSE);
+		IVP_VecFPU.fpu_multiply_row(L_matrix, row_base, inv_val, n_sub, false);
+		IVP_VecFPU.fpu_multiply_row(U_matrix, row_base + row_nr + 1, inv_val, n_sub - row_nr - 1, false);
 
 		U_matrix[row_base + row_nr] = 1.0f;
 		return IVP_OK;
@@ -1257,8 +1261,8 @@ public unsafe partial class IVP_Incr_L_U_Matrix
 		int base_a = pivot_col * aligned_row_len;
 		int base_b = exchange * aligned_row_len;
 
-		IVP_VecFPU.fpu_exchange_rows(&U_matrix[base_a + pivot_col], &U_matrix[base_b + pivot_col], n_sub - pivot_col, IVP_FALSE);
-		IVP_VecFPU.fpu_exchange_rows(&L_matrix[base_a], &L_matrix[base_b], n_sub, IVP_FALSE);
+		IVP_VecFPU.fpu_exchange_rows(U_matrix, base_a + pivot_col, U_matrix, base_b + pivot_col, n_sub - pivot_col, false);
+		IVP_VecFPU.fpu_exchange_rows(L_matrix, base_a, L_matrix, base_b, n_sub, false);
 	}
 
 	public void pivot_search_l_u(int col_nr)
@@ -1287,18 +1291,18 @@ public unsafe partial class IVP_Incr_L_U_Matrix
 		int base_a = pivot_row * aligned_row_len;
 		int base_b = dest_row * aligned_row_len;
 
-		IVP_VecFPU.fpu_add_multiple_row(&U_matrix[base_b + pivot_row + 1], &U_matrix[base_a + pivot_row + 1], -factor, n_sub - pivot_row - 1, IVP_FALSE);
-		IVP_VecFPU.fpu_add_multiple_row(&L_matrix[base_b], &L_matrix[base_a], -factor, n_sub, IVP_FALSE);
+		IVP_VecFPU.fpu_add_multiple_row(U_matrix, base_b + pivot_row + 1, U_matrix, base_a + pivot_row + 1, -factor, n_sub - pivot_row - 1, false);
+		IVP_VecFPU.fpu_add_multiple_row(L_matrix, base_b, L_matrix, base_a, -factor, n_sub, false);
 		U_matrix[base_b + pivot_row] = 0.0f;
 	}
 
 	public void subtract_row_L(int from, int dest, IVP_DOUBLE factor)
 	{
-		IVP_DOUBLE* base_a = &L_matrix[from * aligned_row_len];
-		IVP_DOUBLE* base_b = &L_matrix[dest * aligned_row_len];
-		IVP_VecFPU.fpu_add_multiple_row(&base_b[0], &base_a[0], -factor, n_sub, IVP_FALSE);
+		int base_a = from * aligned_row_len;
+		int base_b = dest * aligned_row_len;
+		IVP_VecFPU.fpu_add_multiple_row(L_matrix, base_b, L_matrix, base_a, -factor, n_sub, false);
 
-		base_b[from] = 0.0f;
+		L_matrix[base_b + from] = 0.0f;
 	}
 
 	public IVP_RETURN_TYPE l_u_decomposition_with_pivoting()
@@ -1311,9 +1315,9 @@ public unsafe partial class IVP_Incr_L_U_Matrix
 		int i;
 		for (i = n_sub - 1; i >= 0; i--)
 		{
-			IVP_DOUBLE* @base = &L_matrix[i * aligned_row_len];
-			IVP_VecFPU.fpu_set_row_to_zero(&@base[0], n_sub, IVP_FALSE);
-			@base[i] = 1.0f;
+			int @base = i * aligned_row_len;
+			IVP_VecFPU.fpu_set_row_to_zero(L_matrix, @base, n_sub, false);
+			L_matrix[@base + i] = 1.0f;
 		}
 
 		int rows_to_do;
@@ -1362,7 +1366,7 @@ public unsafe partial class IVP_Incr_L_U_Matrix
 		{
 			L_matrix[i * aligned_row_len + n_sub] = 0.0f;
 		}
-		IVP_VecFPU.fpu_set_row_to_zero(&L_matrix[n_sub * aligned_row_len], n_sub, IVP_FALSE);
+		IVP_VecFPU.fpu_set_row_to_zero(L_matrix, n_sub * aligned_row_len, n_sub, false);
 
 		L_matrix[n_sub * aligned_row_len + n_sub] = 1.0f;
 
@@ -1460,7 +1464,7 @@ public unsafe partial class IVP_Incr_L_U_Matrix
 		int i;
 		for (i = n_sub - 1; i >= 0; i--)
 		{
-			IVP_DOUBLE sum = IVP_VecFPU.fpu_large_dot_product(&L_matrix[i * aligned_row_len], &mult_vec[0], n_sub, IVP_TRUE);
+			IVP_DOUBLE sum = IVP_VecFPU.fpu_large_dot_product(L_matrix, i * aligned_row_len, mult_vec, 0, n_sub, true);
 			temp_vec[i] = sum;
 		}
 	}
@@ -1498,6 +1502,6 @@ public unsafe partial class IVP_Incr_L_U_Matrix
 		int base_a = source_row * aligned_row_len;
 		int base_b = dest_row * aligned_row_len;
 
-		IVP_VecFPU.fpu_add_multiple_row(&L_matrix[base_b], &L_matrix[base_a], -factor, n_sub, IVP_FALSE);
+		IVP_VecFPU.fpu_add_multiple_row(L_matrix, base_b, L_matrix, base_a, -factor, n_sub, false);
 	}
 }

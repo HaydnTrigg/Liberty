@@ -1,4 +1,7 @@
 
+using System;
+using System.Linq;
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.Sound_cpp;
 
@@ -7,15 +10,15 @@ public static partial class Sound
     public partial class Source
     {
 
-        public Source(int managed)
+        public Source(bool managed)
         {
             type = 0;
             paused = 0;
-            looping = 0;
-            inside = 0;
-            this.managed = (byte)(managed != 0 ? 1 : 0);
-            started = 0;
-            timed = 0;
+            looping = false;
+            inside = false;
+            this.managed = managed;
+            started = false;
+            timed = false;
             pitch = 0.0f;
             start_time = 0;
             arch = null;
@@ -50,29 +53,29 @@ public static partial class Sound
 
         public virtual void Start()
         {
-            if (started != 0)
+            if (started)
             {
                 return;
             }
 
-            if (managed != 0 && timed == 0)
+            if (managed && !timed)
             {
-                uint time = ClientDALib.Sound!.GetCurrentTimeMs();
+                uint time = ClientSoundManager.Current!.GetCurrentTimeMs();
                 if (start_time != 0)
                 {
                     time -= start_time;
                 }
 
                 start_time = time;
-                timed = 1;
+                timed = true;
             }
 
-            started = 1;
+            started = true;
         }
 
         public virtual uint GetStartTime()
         {
-            if (timed == 0)
+            if (!timed)
             {
                 Start();
             }
@@ -82,12 +85,12 @@ public static partial class Sound
 
         public virtual bool IsOn()
         {
-            return node.HasValue;
+            return node != null;
         }
 
         public virtual bool IsLooping()
         {
-            return looping != 0;
+            return looping;
         }
 
         public virtual int GetArchetype()
@@ -176,7 +179,7 @@ public static partial class Sound
                 }
 
                 stop();
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: attempted to re-play active sound (%s)", "Lancer/cmn/Sound.cpp", 1037, sound.get_file());
+                GameLog.Warning($"Lancer/cmn/Sound.cpp(1037) : *** WARNING: attempted to re-play active sound ({sound.get_file()})");
             }
 
             arch = sound.get_lod_sound();
@@ -187,15 +190,15 @@ public static partial class Sound
 
             type = arch.get_type();
             start_time = (uint)offset;
-            started = 0;
-            timed = 0;
-            if (managed == 0)
+            started = false;
+            timed = false;
+            if (!managed)
             {
                 AddSource(this);
                 return true;
             }
 
-            if (ClientDALib.Sound == null || !arch.AddRef())
+            if (ClientSoundManager.Current == null || !arch.AddRef())
             {
                 return false;
             }
@@ -211,9 +214,9 @@ public static partial class Sound
 
         public virtual void set_offset(int offset)
         {
-            if (timed != 0)
+            if (timed)
             {
-                start_time = ClientDALib.Sound!.GetCurrentTimeMs() - (uint)offset;
+                start_time = ClientSoundManager.Current!.GetCurrentTimeMs() - (uint)offset;
             }
             else
             {
@@ -223,30 +226,30 @@ public static partial class Sound
 
         public virtual void pause()
         {
-            if (ClientDALib.Sound != null)
+            if (ClientSoundManager.Current != null)
             {
-                paused = ClientDALib.Sound.GetCurrentTimeMs();
-                ClientDALib.Sound.PauseSound(this);
+                paused = ClientSoundManager.Current.GetCurrentTimeMs();
+                ClientSoundManager.Current.PauseSound(this);
             }
         }
 
         public virtual void resume()
         {
-            if (ClientDALib.Sound != null)
+            if (ClientSoundManager.Current != null)
             {
-                if (timed != 0)
+                if (timed)
                 {
-                    start_time += ClientDALib.Sound.GetCurrentTimeMs() - paused;
+                    start_time += ClientSoundManager.Current.GetCurrentTimeMs() - paused;
                 }
 
-                ClientDALib.Sound.ResumeSound(this);
+                ClientSoundManager.Current.ResumeSound(this);
                 paused = 0;
             }
         }
 
         public virtual bool is_finished()
         {
-            if (looping != 0)
+            if (looping)
             {
                 return false;
             }
@@ -268,7 +271,7 @@ public static partial class Sound
                 return (int)length;
             }
 
-            global::Liberty.Audio.SoundArchetype? archetype = ClientDALib.Sound!.GetArchetype(handle);
+            global::Liberty.Audio.SoundArchetype? archetype = ClientSoundManager.Current!.GetArchetype(handle);
             if (archetype != null)
             {
                 length = archetype.DurationMs;
@@ -381,14 +384,14 @@ public static partial class Sound
         {
             if (view == VIEW_COCKPIT)
             {
-                if (inside == 0)
+                if (!inside)
                 {
                     return cockpitAttenuation;
                 }
             }
             else if (view == VIEW_OUTSIDE)
             {
-                if (inside != 0)
+                if (inside)
                 {
                     return INAUDIBLE;
                 }
@@ -408,7 +411,7 @@ public static partial class Sound
         {
             if (instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
-                this.position = DALib.Engine.GetTransform(instance).InverseRotateTranslate(position);
+                this.position = EngineHost.Engine.GetTransform(instance).InverseRotateTranslate(position);
             }
             else
             {
@@ -420,7 +423,7 @@ public static partial class Sound
         {
             if (instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
-                position = DALib.Engine.GetTransform(instance).RotateTranslate(this.position);
+                position = EngineHost.Engine.GetTransform(instance).RotateTranslate(this.position);
             }
             else
             {
@@ -439,7 +442,7 @@ public static partial class Sound
         {
             if (instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
-                CObject? @object = (CObject?)DALib.Engine.GetUserObject(instance);
+                CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(instance);
                 if (@object != null)
                 {
                     velocity = @object.get_velocity();
@@ -510,7 +513,7 @@ public static partial class Sound
 
             if (instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
-                orientation = DALib.Engine.GetOrientation(instance) * cone_orientation;
+                orientation = EngineHost.Engine.GetOrientation(instance) * cone_orientation;
             }
             else
             {
@@ -546,12 +549,12 @@ public static partial class Sound
 
         public override bool preload(Archetype_Client.ISound? sound)
         {
-            if (ClientDALib.StreamerStarted)
+            if (ClientStreamer.Started)
             {
-                stream = ClientStreamer.Open(sound!.get_file()!, DALib.Data, (uint)(IsLooping() ? 2 : 0));
+                stream = ClientStreamer.Open(sound!.get_file()!, global::Liberty.Files.FileSystems.DataFolder.Files, (uint)(IsLooping() ? 2 : 0));
                 if (!IsOpen(stream))
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to start streamer sound %s", "Lancer/cmn/Sound.cpp", 1411, sound.get_file());
+                    GameLog.Warning($"Lancer/cmn/Sound.cpp(1411) : *** WARNING: Failed to start streamer sound {sound.get_file()}");
                     return false;
                 }
             }
@@ -575,7 +578,7 @@ public static partial class Sound
 
         public override void pause()
         {
-            if (this != music && ClientDALib.StreamerStarted && IsOpen(stream))
+            if (this != music && ClientStreamer.Started && IsOpen(stream))
             {
                 paused = 1;
                 global::Liberty.Audio.Streamer.Stop(stream);
@@ -584,7 +587,7 @@ public static partial class Sound
 
         public override void resume()
         {
-            if (this != music && ClientDALib.StreamerStarted && IsOpen(stream))
+            if (this != music && ClientStreamer.Started && IsOpen(stream))
             {
                 global::Liberty.Audio.Streamer.Restart(stream);
                 paused = 0;
@@ -641,10 +644,10 @@ public static partial class Sound
 
             if (IsOn() && loop)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: streamed source %s attributes changing _after_ the stream was started", "Lancer/cmn/Sound.cpp", 1504, arch!.get_file());
+                GameLog.Error($"Lancer/cmn/Sound.cpp(1504) : *** ERROR: streamed source {arch!.get_file()} attributes changing _after_ the stream was started");
             }
 
-            looping = (byte)(loop ? 1 : 0);
+            looping = loop;
         }
 
         public override bool is_faded_out()
@@ -672,13 +675,13 @@ public static partial class Sound
 
         public void start(Archetype_Client.ISound? sound, int offset)
         {
-            if (ClientDALib.StreamerStarted && IsOpen(stream) && base.play(sound, offset))
+            if (ClientStreamer.Started && IsOpen(stream) && base.play(sound, offset))
             {
                 update_volume();
                 global::Liberty.Audio.Streamer.Restart(stream);
                 if (global::Liberty.Audio.Streamer.GetStatus(stream) == global::Liberty.Audio.StreamStatus.Invalid)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Bad streamer status upon starting sound %s", "Lancer/cmn/Sound.cpp", 1542, sound!.get_file());
+                    GameLog.Warning($"Lancer/cmn/Sound.cpp(1542) : *** WARNING: Bad streamer status upon starting sound {sound!.get_file()}");
                 }
             }
         }
@@ -767,7 +770,7 @@ public static partial class Globals
     public static void Sound_ReadConfig(string? file)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -835,16 +838,16 @@ public static partial class Globals
                 }
                 else if (ini.is_value("ear_doppler_factor"))
                 {
-                    if (ClientDALib.Sound != null)
+                    if (ClientSoundManager.Current != null)
                     {
-                        ClientDALib.Sound.SetEarDopplerFactor(ini.get_value_float(0));
+                        ClientSoundManager.Current.SetEarDopplerFactor(ini.get_value_float(0));
                     }
                 }
                 else if (ini.is_value("ear_rolloff_factor"))
                 {
-                    if (ClientDALib.Sound != null)
+                    if (ClientSoundManager.Current != null)
                     {
-                        ClientDALib.Sound.SetEarRolloffFactor(ini.get_value_float(0));
+                        ClientSoundManager.Current.SetEarRolloffFactor(ini.get_value_float(0));
                     }
                 }
             }
@@ -854,9 +857,9 @@ public static partial class Globals
     public static int Sound_CountPlaying(Archetype_Client.ISound? sound)
     {
         int count = 0;
-        foreach (var source in sounds)
+        foreach (Sound.Source source in sounds)
         {
-            if (source!.arch == sound)
+            if (source.arch == sound)
             {
                 count++;
             }
@@ -880,25 +883,25 @@ public static partial class Globals
         if (camera != null)
         {
             Sound_Update_ear = camera.Position;
-            if (ClientDALib.Sound != null)
+            if (ClientSoundManager.Current != null)
             {
-                ClientDALib.Sound.SetEarOrientation(camera.Orientation);
-                ClientDALib.Sound.SetEarPosition(Sound_Update_ear);
+                ClientSoundManager.Current.SetEarOrientation(camera.Orientation);
+                ClientSoundManager.Current.SetEarPosition(Sound_Update_ear);
                 EngineCamera? current = (EngineCamera?)GetCurrentCamera();
                 if (current != null)
                 {
                     Vector velocity = current.get_look_pos();
-                    ClientDALib.Sound.SetEarVelocity(velocity);
+                    ClientSoundManager.Current.SetEarVelocity(velocity);
                 }
             }
         }
-        else if (ClientDALib.Sound != null)
+        else if (ClientSoundManager.Current != null)
         {
-            Sound_Update_ear = ClientDALib.Sound.GetEarPosition();
+            Sound_Update_ear = ClientSoundManager.Current.GetEarPosition();
         }
 
         int max_sounds = (int)MAX_ACTIVE_SOUNDS;
-        if (GetConfigOption((int)CONFIG_AUDIO) != 0)
+        if (ConfigOptionOn(CONFIG_AUDIO))
         {
             int count = PerfOptions.GetMaxSubmittedSounds();
             max_sounds = (int)(count < (int)MAX_ACTIVE_SOUNDS ? (uint)count : MAX_ACTIVE_SOUNDS);
@@ -908,29 +911,26 @@ public static partial class Globals
             }
         }
 
-        for (var it = sounds.rbegin(); it != sounds.rend(); )
+        for (LinkedListNode<Sound.Source>? node = sounds.Last; node != null; )
         {
-            Sound.Source? source = it.Value;
-            ++it;
-            if (!source!.is_paused() && source.update(Sound_Update_ear, dt) && source.managed != 0)
+            Sound.Source source = node.Value;
+            node = node.Previous;
+            if (!source.is_paused() && source.update(Sound_Update_ear, dt) && source.managed)
             {
                 if (source.priority != maxPriority && activeCount < MAX_ACTIVE_SOUNDS)
                 {
                     activeSounds[activeCount++] = source;
                 }
-                else if (source.started == 0)
+                else if (!source.started)
                 {
                     source.Start();
                 }
             }
         }
 
-        if (ClientDALib.Sound != null)
+        if (ClientSoundManager.Current != null)
         {
-            Std.sort(new global::System.Span<Sound.Source?>(activeSounds, 0, (int)activeCount), (Sound.Source? a, Sound.Source? b) =>
-            {
-                return a!.get_priority() > b!.get_priority();
-            });
+            ListSort.SortAsVisualCpp(activeSounds.AsSpan(0, (int)activeCount), (a, b) => a!.get_priority() > b!.get_priority());
 
             if (activeCount > (uint)max_sounds)
             {
@@ -940,7 +940,7 @@ public static partial class Globals
             ISoundSource?[] active = new ISoundSource?[MAX_ACTIVE_SOUNDS];
             for (uint i = 0; i < activeCount; i++)
             {
-                if (activeSounds[i]!.started == 0)
+                if (!activeSounds[i]!.started)
                 {
                     activeSounds[i]!.Start();
                 }
@@ -948,15 +948,15 @@ public static partial class Globals
                 active[i] = activeSounds[i];
             }
 
-            ClientDALib.Sound.SetActiveSounds(active, activeCount);
-            ClientDALib.Sound.Update();
+            ClientSoundManager.Current.SetActiveSounds(active, activeCount);
+            ClientSoundManager.Current.Update();
         }
 
-        for (var it = sounds.begin(); it != sounds.end(); )
+        for (LinkedListNode<Sound.Source>? node = sounds.First; node != null; )
         {
-            Sound.Source? source = it.Value;
-            ++it;
-            if (!source!.is_paused() && source.is_finished())
+            Sound.Source source = node.Value;
+            node = node.Next;
+            if (!source.is_paused() && source.is_finished())
             {
                 source.stop();
             }
@@ -979,19 +979,19 @@ public static partial class Globals
             ambience = null;
         }
 
-        for (var it = sounds.begin(); it != sounds.end(); )
+        for (LinkedListNode<Sound.Source>? node = sounds.First; node != null; )
         {
-            Sound.Source? source = it.Value;
-            ++it;
-            if (sound != source!.arch)
+            Sound.Source source = node.Value;
+            node = node.Next;
+            if (sound != source.arch)
             {
                 source.stop();
             }
         }
 
-        if (ClientDALib.Sound != null)
+        if (ClientSoundManager.Current != null)
         {
-            ClientDALib.Sound.Update();
+            ClientSoundManager.Current.Update();
         }
 
         duckTarget = 0.0f;
@@ -1005,24 +1005,24 @@ public static partial class Globals
         Sound_StopAllBut(null);
         if (sourceCount != 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: sound reference count leaks detected: %d sounds", "Lancer/cmn/Sound.cpp", 612, sourceCount);
+            GameLog.Warning($"Lancer/cmn/Sound.cpp(612) : *** WARNING: sound reference count leaks detected: {sourceCount} sounds");
         }
 
     }
 
     public static void Sound_PauseAll()
     {
-        foreach (var source in sounds)
+        foreach (Sound.Source source in sounds)
         {
-            source!.pause();
+            source.pause();
         }
     }
 
     public static void Sound_ResumeAll()
     {
-        foreach (var source in sounds)
+        foreach (Sound.Source source in sounds)
         {
-            if (source!.is_paused())
+            if (source.is_paused())
             {
                 source.resume();
             }
@@ -1031,11 +1031,11 @@ public static partial class Globals
 
     public static void Sound_StopAll(Archetype_Client.ISound? sound)
     {
-        for (var it = sounds.begin(); it != sounds.end(); )
+        for (LinkedListNode<Sound.Source>? node = sounds.First; node != null; )
         {
-            Sound.Source? source = it.Value;
-            ++it;
-            if (source!.arch == sound)
+            Sound.Source source = node.Value;
+            node = node.Next;
+            if (source.arch == sound)
             {
                 source.stop();
             }
@@ -1052,37 +1052,66 @@ public static partial class Globals
         Sound_Play(sound, @params, ref instance, false);
     }
 
-    public static void Sound_PlayOrRestart(Archetype_Client.ISound? sound, SoundParams? @params, ref Sound.Source? instance)
+    public static void Sound_PlayOnce(Archetype_Client.ISound? sound, SoundParams? @params)
     {
-        foreach (var source in sounds)
+        if (Sound_CountPlaying(sound) != 0)
         {
-            if (source!.arch == sound)
+            return;
+        }
+
+        Sound_Play(sound, @params, false);
+    }
+
+    public static void Sound_PlayOrRestart(Archetype_Client.ISound? sound, SoundParams? @params)
+    {
+        foreach (Sound.Source source in sounds)
+        {
+            if (source.arch == sound)
             {
                 source.set_offset(0);
                 return;
             }
         }
 
-        Sound_Play(sound, @params, ref instance, false);
+        Sound_Play(sound, @params, false);
     }
 
     public static bool Sound_Play(Archetype_Client.ISound? sound, SoundParams? @params, ref Sound.Source? instance, bool preload)
     {
-        if (sound == null)
+        Sound.Source? source = StartSource(sound, @params, preload);
+        if (source == null)
         {
             return false;
         }
 
-        Sound.Source source;
-        if (!sound.is_streamed() && !(@params != null && @params.streamed != 0))
+        instance = source;
+        return true;
+    }
+
+    public static bool Sound_Play(Archetype_Client.ISound? sound, SoundParams? @params, bool preload)
+    {
+        Sound.Source? source = StartSource(sound, @params, preload);
+        source?.Release();
+        return source != null;
+    }
+
+    private static Sound.Source? StartSource(Archetype_Client.ISound? sound, SoundParams? @params, bool preload)
+    {
+        if (sound == null)
         {
-            if (@params != null && @params.is_3d != 0)
+            return null;
+        }
+
+        Sound.Source source;
+        if (!sound.is_streamed() && !(@params != null && @params.streamed))
+        {
+            if (@params != null && @params.is_3d)
             {
                 source = new Sound.Source3D();
             }
             else
             {
-                source = new Sound.Source(1);
+                source = new Sound.Source(true);
             }
         }
         else
@@ -1111,14 +1140,13 @@ public static partial class Globals
             played = source.preload(sound);
         }
 
-        if (played && !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref instance))
+        if (!played)
         {
-            source.AddRef();
-            instance = source;
+            source.Release();
+            return null;
         }
 
-        source.Release();
-        return played;
+        return source;
     }
 
     public static void Sound_PlayMusic(in ID_String nickname, bool loop, float fade_time)
@@ -1154,23 +1182,12 @@ public static partial class Globals
         ambience.AddRef();
     }
 
-    public static void Sound_GetDefaults(ref float level, ref float fade_time, ref float music_fade_time)
+    public static void Sound_GetDefaults(out float level, out float fade_time, out float music_fade_time)
     {
         bool cutScene = viewMode == VIEW_CUT_SCENE;
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref level))
-        {
-            level = cutScene ? duckingRtcDownBy : duckingSpaceflightDownBy;
-        }
-
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref fade_time))
-        {
-            fade_time = cutScene ? duckingRtcDownTime : duckingSpaceflightDownTime;
-        }
-
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref music_fade_time))
-        {
-            music_fade_time = musicFadeTime;
-        }
+        level = cutScene ? duckingRtcDownBy : duckingSpaceflightDownBy;
+        fade_time = cutScene ? duckingRtcDownTime : duckingSpaceflightDownTime;
+        music_fade_time = musicFadeTime;
     }
 
     public static void Sound_FadeMusic(float level, float time)
@@ -1281,7 +1298,7 @@ internal static partial class Sound_cpp
     internal static float sfxVolume;
     internal static float interfaceVolume;
     internal static float voiceVolume;
-    internal static StdList<Sound.Source?> sounds = new();
+    internal static LinkedList<Sound.Source> sounds = [];
     internal static Sound.Source?[] activeSounds = new Sound.Source?[128];
     internal static uint activeCount = 0;
 
@@ -1351,13 +1368,13 @@ internal static partial class Sound_cpp
             return;
         }
 
-        if (source.managed != 0)
+        if (source.managed)
         {
             source.arch!.Release();
-            ClientDALib.Sound!.RemoveActiveSound(source);
+            ClientSoundManager.Current!.RemoveActiveSound(source);
         }
 
-        sounds.erase(source.node!.Value);
+        sounds.Remove(source.node!);
         source.node = null;
         source.Release();
     }
@@ -1365,7 +1382,7 @@ internal static partial class Sound_cpp
     internal static void AddSource(Sound.Source? source)
     {
         source!.AddRef();
-        source.node = sounds.insert(sounds.end(), source);
+        source.node = sounds.AddLast(source);
     }
 
     internal static void CrossFade(ref Sound.StreamedSource? stream, int type, in ID_String nickname, bool loop, float fade_time)
@@ -1396,8 +1413,8 @@ internal static partial class Sound_cpp
         }
 
         SoundParams @params = new();
-        @params.loop = (byte)(loop ? 1 : 0);
-        @params.streamed = 1;
+        @params.loop = loop;
+        @params.streamed = true;
         @params.volume = silence;
         Sound.Source? source = null;
         if (!Sound_Play(SoundArch_Find(nickname), @params, ref source, false))
@@ -1432,12 +1449,12 @@ internal static partial class Sound_cpp
 
     internal static bool HasEnded(Sound.Source? source)
     {
-        if (source!.arch == null || (ClientDALib.Sound == null && source.managed != 0))
+        if (source!.arch == null || (ClientSoundManager.Current == null && source.managed))
         {
             return true;
         }
 
-        if (source.started == 0 || source.managed == 0)
+        if (!source.started || !source.managed)
         {
             return false;
         }
@@ -1447,7 +1464,7 @@ internal static partial class Sound_cpp
             return true;
         }
 
-        uint now = ClientDALib.Sound!.GetCurrentTimeMs();
+        uint now = ClientSoundManager.Current!.GetCurrentTimeMs();
         uint length = (uint)source.get_length();
         return source.start_time + length < now;
     }

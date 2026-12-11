@@ -2,8 +2,6 @@ global using static Liberty.Physics.ivu_min_list;
 global using IVP_U_MINLIST_FIXED_POINT = float;
 global using IVP_U_MINLIST_INDEX = uint;
 
-using System.Runtime.CompilerServices;
-
 namespace Liberty.Physics;
 
 public static class ivu_min_list
@@ -39,9 +37,9 @@ public partial class IVP_U_Min_List
 		return elems[first_element].element;
 	}
 
-	public IVP_BOOL has_elements()
+	public bool has_elements()
 	{
-		return ivp_bool(counter > 0);
+		return (counter > 0);
 	}
 
 	public IVP_U_MINLIST_FIXED_POINT find_min_value()
@@ -76,17 +74,15 @@ public class IVP_U_Min_List_Enumerator
 		return e;
 	}
 
+	public bool has_next_element()
+	{
+		return loop_elem != IVP_U_MINLIST_UNUSED;
+	}
+
 	public ref IVP_U_Min_List_Element get_next_element_header()
 	{
-		if (loop_elem != IVP_U_MINLIST_UNUSED)
-		{
-			ref IVP_U_Min_List_Element el = ref min_list.elems[loop_elem];
-			loop_elem = el.next;
-			return ref el;
-		}
-		else
-		{
-			return ref Unsafe.NullRef<IVP_U_Min_List_Element>();
-		}
+		ref IVP_U_Min_List_Element el = ref min_list.elems[loop_elem];
+		loop_elem = el.next;
+		return ref el;
 	}
 }

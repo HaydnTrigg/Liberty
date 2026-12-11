@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CObject_cpp;
@@ -20,27 +21,16 @@ public partial class CObject
 
     protected override void Destruct()
     {
-        StdList<CObject?>? list = get_list(objectClass);
-        if (list != null)
-        {
-            for (StdList<CObject?>.Iterator it = list.begin(); it != list.end(); ++it)
-            {
-                if (it.Value == this)
-                {
-                    list.erase(it);
-                    break;
-                }
-            }
-        }
+        get_list(objectClass)?.Remove(this);
 
         if (index != -1)
         {
-            DALib.Engine.DestroyInstance(index);
+            EngineHost.Engine.DestroyInstance(index);
         }
 
-        while (!phantoms.empty())
+        while (phantoms.Count != 0)
         {
-            PhySys.DetachPhantom(phantoms.front());
+            PhySys.DetachPhantom(phantoms[0]);
         }
 
         PhySys.DeactivatePhysics(this);
@@ -95,13 +85,13 @@ public partial class CObject
                 return null;
         }
         @object.refCount++;
-        get_list(object_class)!.push_back(@object);
+        get_list(object_class)!.AddLast(@object);
         return @object;
     }
 
     public static CObject? Find(uint id, CObject.Class object_class)
     {
-        StdList<CObject?>? list = get_list(object_class);
+        LinkedList<CObject?>? list = get_list(object_class);
         if (list == null || (object_class & CObject.Class.CSIMPLE_MASK) != CObject.Class.CSIMPLE_MASK)
         {
             return null;
@@ -119,29 +109,19 @@ public partial class CObject
 
     public static CObject? FindFirst(CObject.Class object_class)
     {
-        find_list = get_list(object_class);
-        if (find_list != null)
-        {
-            find_iter = find_list.begin();
-            if (find_iter != find_list.end())
-            {
-                CObject? found = find_iter.Value;
-                find_iter++;
-                return found;
-            }
-        }
-        return null;
+        find_node = get_list(object_class)?.First;
+        return FindNext();
     }
 
     public static CObject? FindNext()
     {
-        if (find_list != null && find_iter != find_list.end())
+        if (find_node == null)
         {
-            CObject? found = find_iter.Value;
-            find_iter++;
-            return found;
+            return null;
         }
-        return null;
+        CObject? found = find_node.Value;
+        find_node = find_node.Next;
+        return found;
     }
 
     public static void ReleaseAll()
@@ -180,7 +160,7 @@ public partial class CObject
         archetype = root;
     }
 
-    public virtual int update(float delta, uint flags)
+    public virtual int update(float delta, UpdateFlags flags)
     {
         if (physical != null && collisionStateManager != null)
         {
@@ -239,11 +219,10 @@ public partial class CObject
 
     public void enable_collisions_r(bool enable)
     {
-        CheapSet<CObject?, object> set = new();
-        set.insert(this);
+        List<CObject?> set = [this];
         collect_attached(this, get_index(), set);
 
-        foreach (CObject? @object in set.elems)
+        foreach (CObject? @object in set)
         {
             if (@object!.physical != null)
             {
@@ -259,7 +238,7 @@ public partial class CObject
             return PhySys.GetRadiusR(this, false, ref center);
         }
         float radius = 0.0f;
-        DALib.Engine.GetInstanceBoundingSphere(index, global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+        EngineHost.Engine.GetInstanceBoundingSphere(index, global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
         center = transform * center;
         return radius;
     }
@@ -291,21 +270,20 @@ public partial class CObject
 internal static partial class CObject_cpp
 {
 
-    internal static StdList<CObject?> object_list = new();
-    internal static StdList<CObject?> ship_list = new();
-    internal static StdList<CObject?> beam_list = new();
-    internal static StdList<CObject?> guided_list = new();
-    internal static StdList<CObject?> loot_list = new();
-    internal static StdList<CObject?> mine_list = new();
-    internal static StdList<CObject?> countermeasure_list = new();
-    internal static StdList<CObject?> solar_list = new();
-    internal static StdList<CObject?> asteroid_list = new();
-    internal static StdList<CObject?> dynamic_asteroid_list = new();
-    internal static StdList<CObject?> equipment_list = new();
-    internal static StdList<CObject?>? find_list = null;
-    internal static StdList<CObject?>.Iterator find_iter = new();
+    internal static LinkedList<CObject?> object_list = [];
+    internal static LinkedList<CObject?> ship_list = [];
+    internal static LinkedList<CObject?> beam_list = [];
+    internal static LinkedList<CObject?> guided_list = [];
+    internal static LinkedList<CObject?> loot_list = [];
+    internal static LinkedList<CObject?> mine_list = [];
+    internal static LinkedList<CObject?> countermeasure_list = [];
+    internal static LinkedList<CObject?> solar_list = [];
+    internal static LinkedList<CObject?> asteroid_list = [];
+    internal static LinkedList<CObject?> dynamic_asteroid_list = [];
+    internal static LinkedList<CObject?> equipment_list = [];
+    internal static LinkedListNode<CObject?>? find_node;
 
-    internal static StdList<CObject?>? get_list(CObject.Class object_class)
+    internal static LinkedList<CObject?>? get_list(CObject.Class object_class)
     {
         switch (object_class)
         {
@@ -336,15 +314,18 @@ internal static partial class CObject_cpp
         }
     }
 
-    internal static void collect_attached(CObject? @object, int index, CheapSet<CObject?, object> set)
+    internal static void collect_attached(CObject? @object, int index, List<CObject?> set)
     {
         int child = -1;
-        while ((child = DALib.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child)) != -1)
+        while ((child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child)) != -1)
         {
-            CObject? child_object = (CObject?)DALib.Engine.GetUserObject(child);
+            CObject? child_object = (CObject?)EngineHost.Engine.GetUserObject(child);
             if (child_object != @object)
             {
-                set.insert(child_object);
+                if (!set.Contains(child_object))
+                {
+                    set.Add(child_object);
+                }
                 collect_attached(child_object, child_object!.index, set);
             }
             else

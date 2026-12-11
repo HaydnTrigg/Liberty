@@ -29,7 +29,7 @@ public partial class DealerShipObject
         equipment.release();
         if (instance != -1)
         {
-            DALib.Engine.DestroyInstance(instance);
+            EngineHost.Engine.DestroyInstance(instance);
         }
         equipment.Delete();
         base.Destruct();
@@ -60,7 +60,7 @@ public partial class DealerShipObject
 
     public override void update(double dt)
     {
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, (float)dt);
+        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, (float)dt);
     }
 
     public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)

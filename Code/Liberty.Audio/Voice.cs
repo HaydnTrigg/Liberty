@@ -1,24 +1,17 @@
 using System;
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Liberty.Audio.Interop;
 
 namespace Liberty.Audio;
 
-internal sealed unsafe class Voice : IDisposable
+internal sealed class Voice : IDisposable
 {
     private readonly AudioEngine engine;
-    private SourceVoice* voice;
+    private SourceVoice? voice;
 
-    private readonly float[] matrix = GC.AllocateArray<float>(2 * XAudio2Library.MaxAudioChannels, pinned: true);
+    private readonly float[] matrix = new float[2 * XAudio2Library.MaxAudioChannels];
 
-    private static readonly X3DAudio.DistanceCurvePoint* FlatCurvePoints = MakeFlatCurvePoints();
-    private static readonly X3DAudio.DistanceCurve* FlatCurve = MakeFlatCurve();
-
-    private static readonly float* ChannelAzimuths = (float*)NativeMemory.AllocZeroed(2 * sizeof(float));
-
-    internal Voice(AudioEngine engine, SourceVoice* voice, int channels)
+    internal Voice(AudioEngine engine, SourceVoice voice, int channels)
     {
         this.engine = engine;
         this.voice = voice;
@@ -30,58 +23,34 @@ internal sealed unsafe class Voice : IDisposable
     public bool Submit<T>(T[] data, int bytes, bool endOfStream = false, uint playBegin = 0,
         uint loopBegin = 0, uint loopLength = 0, uint loopCount = 0) where T : unmanaged
     {
-        if (voice == null || bytes < 0 || bytes > (long)data.Length * sizeof(T))
+        if (voice == null || bytes < 0)
         {
             return false;
         }
-        XAudio2Buffer buffer = new()
-        {
-            Flags = endOfStream ? XAudio2Library.EndOfStream : 0,
-            AudioBytes = (uint)bytes,
-            AudioData = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(data)),
-            PlayBegin = playBegin,
-            LoopBegin = loopBegin,
-            LoopLength = loopLength,
-            LoopCount = Math.Min(loopCount, XAudio2Library.LoopInfinite),
-        };
-        return voice->SubmitSourceBuffer(&buffer) >= 0;
+        return voice.SubmitSourceBuffer(data, (uint)bytes, endOfStream ? XAudio2Library.EndOfStream : 0, playBegin, loopBegin, loopLength,
+            Math.Min(loopCount, XAudio2Library.LoopInfinite)) >= 0;
     }
 
     public void Start()
     {
-        if (voice != null)
-        {
-            voice->Start();
-        }
+        voice?.Start();
     }
 
     public void Stop()
     {
-        if (voice != null)
-        {
-            voice->Stop();
-        }
+        voice?.Stop();
     }
 
     public void Flush()
     {
-        if (voice != null)
-        {
-            voice->FlushSourceBuffers();
-        }
+        voice?.FlushSourceBuffers();
     }
 
     public int BuffersQueued
     {
         get
         {
-            if (voice == null)
-            {
-                return 0;
-            }
-            VoiceState state;
-            voice->GetState(&state, XAudio2Library.VoiceNoSamplesPlayed);
-            return (int)state.BuffersQueued;
+            return voice == null ? 0 : (int)voice.GetState(XAudio2Library.VoiceNoSamplesPlayed).BuffersQueued;
         }
     }
 
@@ -93,26 +62,19 @@ internal sealed unsafe class Voice : IDisposable
             {
                 return (0, 0);
             }
-            VoiceState state;
-            voice->GetState(&state, 0);
+            VoiceState state = voice.GetState(0);
             return (state.SamplesPlayed, (int)state.BuffersQueued);
         }
     }
 
     public void SetVolume(int centibels)
     {
-        if (voice != null)
-        {
-            voice->Voice->SetVolume(Positional.CentibelsToAmplitude(centibels));
-        }
+        voice?.SetVolume(Positional.CentibelsToAmplitude(centibels));
     }
 
     public void SetFrequencyRatio(float ratio)
     {
-        if (voice != null)
-        {
-            voice->SetFrequencyRatio(ratio);
-        }
+        voice?.SetFrequencyRatio(ratio);
     }
 
     public void SetPan(int panCentibels)
@@ -151,38 +113,26 @@ internal sealed unsafe class Voice : IDisposable
             x3dListener.Velocity = listener.Velocity;
         }
 
-        X3DAudio.Emitter x3dEmitter = new()
+        X3DAudio.EmitterSettings x3dEmitter = new()
         {
             ChannelCount = (uint)Channels,
-            ChannelAzimuths = Channels > 1 ? ChannelAzimuths : null,
             OrientFront = Vector3.UnitZ,
             OrientTop = Vector3.UnitY,
             Position = emitter.Position,
             Velocity = emitter.Velocity,
-            VolumeCurve = FlatCurve,
             CurveDistanceScaler = emitter.MaxDistance > 0.0f ? emitter.MaxDistance : 1.0f,
             DopplerScaler = Math.Clamp(listener.DopplerFactor, 0.0f, 10.0f),
         };
 
         int sources = Channels;
         int destinations = engine.OutputChannels;
-        X3DAudio.DspSettings dsp;
-        fixed (float* coefficients = matrix)
-        fixed (byte* instance = engine.X3DInstance)
+        uint flags = X3DAudio.CalculateMatrix | X3DAudio.CalculateDoppler;
+        if (engine.ReverbReturn != null)
         {
-            dsp = new X3DAudio.DspSettings
-            {
-                MatrixCoefficients = coefficients,
-                SourceChannelCount = (uint)sources,
-                DestinationChannelCount = (uint)destinations,
-            };
-            uint flags = X3DAudio.CalculateMatrix | X3DAudio.CalculateDoppler;
-            if (engine.ReverbReturn != null)
-            {
-                flags |= X3DAudio.CalculateReverb;
-            }
-            X3DAudio.X3DAudioCalculate(instance, &x3dListener, &x3dEmitter, flags, &dsp);
+            flags |= X3DAudio.CalculateReverb;
         }
+        X3DAudio.Calculate(engine.X3DInstance, x3dListener, x3dEmitter, flags, matrix, (uint)destinations, out float dopplerFactor,
+            out float reverbLevel);
 
         Vector3 offset = x3dEmitter.Position - x3dListener.Position;
         float distance = MathF.Sqrt(Vector3.Dot(offset, offset));
@@ -219,8 +169,8 @@ internal sealed unsafe class Voice : IDisposable
             }
         }
 
-        voice->SetFrequencyRatio(frequencyRatio * dsp.DopplerFactor);
-        SetMatrices(reverbSend < 0.0f ? dsp.ReverbLevel : reverbSend);
+        voice.SetFrequencyRatio(frequencyRatio * dopplerFactor);
+        SetMatrices(reverbSend < 0.0f ? reverbLevel : reverbSend);
     }
 
     public void Dispose()
@@ -229,39 +179,20 @@ internal sealed unsafe class Voice : IDisposable
         {
             return;
         }
-        voice->Stop();
-        voice->FlushSourceBuffers();
-        voice->Voice->DestroyVoice();
+        voice.Stop();
+        voice.FlushSourceBuffers();
+        voice.DestroyVoice();
         voice = null;
     }
 
     private void SetMatrices(float reverbSend)
     {
         int sources = Channels;
-        fixed (float* coefficients = matrix)
-        {
-            voice->Voice->SetOutputMatrix(engine.Master, (uint)sources, (uint)engine.OutputChannels, coefficients);
-        }
+        voice!.SetOutputMatrix(engine.Master, (uint)sources, (uint)engine.OutputChannels, matrix);
         if (engine.ReverbReturn != null)
         {
             float level = Math.Clamp(reverbSend, 0.0f, 1.0f);
-            float* reverbMatrix = stackalloc float[2] { level, level };
-            voice->Voice->SetOutputMatrix(engine.ReverbReturn, (uint)sources, 1, reverbMatrix);
+            voice.SetOutputMatrix(engine.ReverbReturn, (uint)sources, 1, [level, level]);
         }
-    }
-
-    private static X3DAudio.DistanceCurvePoint* MakeFlatCurvePoints()
-    {
-        X3DAudio.DistanceCurvePoint* points = (X3DAudio.DistanceCurvePoint*)NativeMemory.Alloc(2, (nuint)sizeof(X3DAudio.DistanceCurvePoint));
-        points[0] = new X3DAudio.DistanceCurvePoint { Distance = 0.0f, DspSetting = 1.0f };
-        points[1] = new X3DAudio.DistanceCurvePoint { Distance = 1.0f, DspSetting = 1.0f };
-        return points;
-    }
-
-    private static X3DAudio.DistanceCurve* MakeFlatCurve()
-    {
-        X3DAudio.DistanceCurve* curve = (X3DAudio.DistanceCurve*)NativeMemory.Alloc((nuint)sizeof(X3DAudio.DistanceCurve));
-        *curve = new X3DAudio.DistanceCurve { Points = FlatCurvePoints, PointCount = 2 };
-        return curve;
     }
 }

@@ -4,14 +4,14 @@ using System.Runtime.InteropServices;
 
 namespace Liberty.Platform.Interop;
 
-public static unsafe partial class Kernel32
+public static partial class Kernel32
 {
     public const uint CreateWaitableTimerHighResolution = 0x00000002;
     public const uint TimerAllAccess = 0x001F0003;
     public const uint Infinite = 0xFFFFFFFF;
 
-    [LibraryImport("kernel32.dll")]
-    public static partial nint GetModuleHandleW(char* name);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint GetModuleHandleW(string? name);
 
     [LibraryImport("kernel32.dll")]
     public static partial nint GetCurrentProcess();
@@ -23,7 +23,9 @@ public static unsafe partial class Kernel32
     public static partial nint CreateWaitableTimerExW(nint attributes, nint name, uint flags, uint access);
 
     [LibraryImport("kernel32.dll")]
-    public static partial int SetWaitableTimer(nint timer, long* dueTime, int period, nint completion, nint argument, int resume);
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWaitableTimer(nint timer, in long dueTime, int period, nint completion, nint argument,
+        [MarshalAs(UnmanagedType.Bool)] bool resume);
 
     [LibraryImport("kernel32.dll")]
     public static partial uint WaitForSingleObject(nint handle, uint milliseconds);
@@ -43,7 +45,7 @@ public static unsafe partial class Kernel32
     }
 
     [LibraryImport("kernel32.dll")]
-    public static partial int GlobalMemoryStatusEx(MemoryStatusEx* status);
+    public static partial int GlobalMemoryStatusEx(ref MemoryStatusEx status);
 
     public const uint InvalidFileAttributes = 0xFFFFFFFF;
 

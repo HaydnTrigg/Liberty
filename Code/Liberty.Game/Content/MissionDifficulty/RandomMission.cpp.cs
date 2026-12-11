@@ -1,12 +1,14 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Linq;
 using static Liberty.Game.Content.RandomMission_cpp;
 
 public partial class RandomMission
 {
     public RandomMission(uint id, Pub.Controller.CreateParms? parms) : base(id)
     {
-        StateMachineGroup.Construct(this, g_message_router);
+        StateMachineGroup.Construct(this, ContentModule.Current.g_message_router);
         info = new RefPtr<RandomMissionInfo>((RandomMissionInfo?)parms);
         players_left = 0;
         elapsed = 0.0f;
@@ -30,7 +32,7 @@ public partial class RandomMission
 
     protected override void Destruct()
     {
-        info.Delete();
+        info.release();
         StateMachineGroup.Destruct(this);
         base.Destruct();
     }
@@ -51,12 +53,12 @@ public partial class RandomMission
         process(@event);
     }
 
-    public virtual StdVector<MPlayer?> get_players()
+    public virtual List<MPlayer?> get_players()
     {
         return player_list;
     }
 
-    public virtual StdMap<uint, MPlayer?> get_player_map()
+    public virtual SortedDictionary<uint, MPlayer?> get_player_map()
     {
         return player_map;
     }
@@ -96,32 +98,33 @@ public partial class RandomMission
 
     public virtual void update_players_left_objective(MissionPlayer? player, ref bool changed)
     {
-        if (player_names.size() == 1)
+        if (player_names.Count == 1)
         {
             return;
         }
 
-        StdList<MissionObjective?>.Iterator it;
-        for (it = player!.objectives.begin(); it != player.objectives.end(); ++it)
+        bool found = false;
+        foreach (MissionObjective? objective in player!.objectives)
         {
-            if (it.Value!.get_type() == 8)
+            if (objective!.get_type() == 8)
             {
-                NumberObjective objective = (NumberObjective)it.Value;
-                if (players_left > 0 && objective.number != (uint)(players_left - 1))
+                NumberObjective number = (NumberObjective)objective;
+                if (players_left > 0 && number.number != (uint)(players_left - 1))
                 {
-                    objective.number = (uint)(players_left - 1);
-                    objective.objective.state |= STATE_CHANGED;
-                    objective.update_text();
+                    number.number = (uint)(players_left - 1);
+                    number.objective.changes |= STATE_CHANGED;
+                    number.update_text();
                     changed = true;
                 }
+                found = true;
                 break;
             }
         }
 
-        if (it == player.objectives.end())
+        if (!found)
         {
             NumberObjective objective = (NumberObjective)player.objectives.create(8, this)!;
-            objective.objective.state = STATE_PLAYERS_LEFT;
+            objective.objective.State = STATE_PLAYERS_LEFT;
             objective.hidden = false;
             objective.ids = IDS_PLAYERS_LEFT;
             objective.number = (uint)(players_left - 1);
@@ -158,11 +161,11 @@ public partial class RandomMission
                 NavMarkerObjective marker = (NavMarkerObjective)objective!;
                 marker.hidden = false;
                 marker.ids = IDS_GO_TO_POSITION;
-                marker.objective.state = STATE_GO_TO_POSITION;
+                marker.objective.State = STATE_GO_TO_POSITION;
                 marker.marker.system = record.get_system_id();
                 marker.marker.idsName = 0;
                 marker.marker.pos = position;
-                player.objectives.push_front(marker);
+                player.objectives.Insert(0, marker);
                 changed = true;
             }
         }
@@ -208,7 +211,7 @@ public partial class RandomMission
             if (!player.in_trade_lane)
             {
                 player.in_trade_lane = true;
-                if (!objectives.empty())
+                if (objectives.Count > 0)
                 {
                     MissionObjective? first = objectives.front();
                     if (first!.get_type() == 5 &&
@@ -228,10 +231,10 @@ public partial class RandomMission
             Vector destination = default;
             GetJumpPosition(system.get_id(), jump, ref destination);
 
-            StdList<GuideWaypoint> route = new(() => new GuideWaypoint());
+            List<GuideWaypoint> route = new();
             PlanWaypoints(system, position, destination, route, 0.0f);
             changed = set_route_objectives(system, route, objectives, RandomIndex(IDS_ROUTE_FIRST_COUNT) + IDS_ROUTE_FIRST,
-                IDS_ROUTE_LANE, IDS_ROUTE_POINT, jump, STATE_ROUTE_FIRST, STATE_ROUTE_LANE, STATE_ROUTE_POINT, null);
+                IDS_ROUTE_LANE, IDS_ROUTE_POINT, jump, STATE_ROUTE_FIRST, STATE_ROUTE_LANE, STATE_ROUTE_POINT, false);
         }
     }
 
@@ -252,10 +255,10 @@ public partial class RandomMission
         player!.set_mission(id, player.client, false, 0);
         player_map[client] = player;
 
-        player_list.clear();
-        foreach (ref StdPair<uint, MPlayer?> entry in player_map)
+        player_list.Clear();
+        foreach (KeyValuePair<uint, MPlayer?> entry in player_map)
         {
-            player_list.push_back(FindPlayer(entry.first));
+            player_list.Add(FindPlayer(entry.Key));
         }
 
         MissionPlayer? record = find_player(client);
@@ -268,19 +271,19 @@ public partial class RandomMission
 
     public void update_location(uint client, uint system)
     {
-        StdMap<uint, MPlayer?>.Iterator it = player_map.find(client);
-        if (it == player_map.end())
+        bool itFound = player_map.TryGetValue(client, out MPlayer? itValue);
+        if (!itFound)
         {
             return;
         }
 
-        MPlayer? player = it.Value.second;
+        MPlayer? player = itValue;
 
         if (system == info.@object!.system)
         {
             if (player!.has_ship())
             {
-                player.set_flags(player.get_flags() | 0xC);
+                player.set_flags(player.get_flags() | PlayerFlags.ClampAttitudes | PlayerFlags.NoTradeLaneAttacks);
             }
             return;
         }
@@ -291,18 +294,18 @@ public partial class RandomMission
         {
             if (system == base_system)
             {
-                player.set_flags(player.get_flags() | 4);
+                player.set_flags(player.get_flags() | PlayerFlags.ClampAttitudes);
             }
             else
             {
-                player.set_flags(player.get_flags() & ~0xCu);
+                player.set_flags(player.get_flags() & ~(PlayerFlags.ClampAttitudes | PlayerFlags.NoTradeLaneAttacks));
             }
         }
     }
 
     public void player_leaves(uint client, int reason)
     {
-        if (player_map.find(client) != player_map.end())
+        if (player_map.ContainsKey(client))
         {
             player_failed(client, reason);
         }
@@ -310,7 +313,7 @@ public partial class RandomMission
 
     public virtual bool handle_event(SMEventData? @event, int state)
     {
-        if (player_list.empty() || state >= 0 || @event!.get_event_type() != SM_EVENT_USER)
+        if (player_list.Count == 0 || state >= 0 || @event!.get_event_type() != SM_EVENT_USER)
         {
             return false;
         }
@@ -335,7 +338,7 @@ public partial class RandomMission
                 PlayerLaunchedMessage launched = (PlayerLaunchedMessage)data!;
                 uint client = launched.client;
 
-                if (player_map.find(client) != player_map.end())
+                if (player_map.ContainsKey(client))
                 {
                     get_player(client)!.clear_objectives();
                     refresh_player_objectives(client);
@@ -356,7 +359,7 @@ public partial class RandomMission
                         elapsed = -1.0f;
                         foreach (MPlayer? player in player_list)
                         {
-                            player!.set_flags(player.get_flags() & ~4u);
+                            player!.set_flags(player.get_flags() & ~PlayerFlags.ClampAttitudes);
                         }
                     }
                     else
@@ -374,7 +377,7 @@ public partial class RandomMission
             case (int)CONTROLLER_MSG_OBJECT_DESTROYED:
             {
                 ObjectDestroyedMessage destroyed = (ObjectDestroyedMessage)data!;
-                if (player_map.find(destroyed.ownerPlayer) != player_map.end() && dec_players_left() <= 0)
+                if (player_map.ContainsKey(destroyed.ownerPlayer) && dec_players_left() <= 0)
                 {
                     mission_failed(Pub.SinglePlayer() ? RESULT_SHIP_DESTROYED_SP : RESULT_SHIP_DESTROYED_MP);
                 }
@@ -387,7 +390,7 @@ public partial class RandomMission
             case (int)CONTROLLER_MSG_CHARACTER_LOADED:
             {
                 uint client = ((ContentLoadData)data!).client;
-                if (player_map.find(client) != player_map.end())
+                if (player_map.ContainsKey(client))
                 {
                     add_player(client);
                 }
@@ -418,8 +421,8 @@ public partial class RandomMission
 
     public override void set_client(uint client)
     {
-        player_map.clear();
-        player_list.clear();
+        player_map.Clear();
+        player_list.Clear();
         base.set_client(client);
 
         if (client == 0)
@@ -429,37 +432,33 @@ public partial class RandomMission
             return;
         }
 
-        StdVector<uint> members = new();
-        owner_player!.get_group_members(members);
-        foreach (uint member in members)
+        foreach (uint member in owner_player!.get_group_members())
         {
             MPlayer? player = FindPlayer(member);
-            player_map.insert(new StdPair<uint, MPlayer?>(member, player));
-            player_list.push_back(player);
+            player_map.TryAdd(member, player);
+            player_list.Add(player);
 
             string name = player!.get_name();
-            if (!player_names.contains(name))
+            if (!player_names.Contains(name))
             {
-                if ((uint)player_names.size() < MAX_COUNTED_PLAYERS)
+                if ((uint)player_names.Count < MAX_COUNTED_PLAYERS)
                 {
                     ++players_left;
                 }
-                player_names.insert(name);
+                player_names.AddUnique(name);
             }
         }
     }
 
     public void group_left(uint client)
     {
-        StdMap<uint, MPlayer?>.Iterator it = player_map.find(client);
-        if (it == player_map.end())
+        bool itFound = player_map.TryGetValue(client, out MPlayer? itValue);
+        if (!itFound)
         {
             return;
         }
 
-        StdVector<uint> members = new();
-        it.Value.second!.get_group_members(members);
-        if (members.size() > 1)
+        if (itValue!.get_group_members().Count > 1)
         {
             Pub.Player.RemoveFromGroup(client);
         }
@@ -475,7 +474,7 @@ public partial class RandomMission
 
         foreach (MPlayer? player in player_list)
         {
-            player!.set_flags(0);
+            player!.set_flags(PlayerFlags.None);
             if (player.ship != null)
             {
                 Pub.Audio.SetMusic(player.client, music);
@@ -501,21 +500,21 @@ public partial class RandomMission
         change_player_rep_once(client, info.@object.offer_group, amount, false, true);
         remove_player_id(client);
 
-        player_map.erase(player_map.find(client));
-        player_list.clear();
-        foreach (ref StdPair<uint, MPlayer?> entry in player_map)
+        player_map.Remove(client);
+        player_list.Clear();
+        foreach (KeyValuePair<uint, MPlayer?> entry in player_map)
         {
-            player_list.push_back(entry.second);
+            player_list.Add(entry.Value);
         }
 
-        base.set_client(player_map.empty() ? 0 : player_map.begin().Value.first);
+        base.set_client(player_map.Count == 0 ? 0 : player_map.Keys.First());
 
         MPlayer? player = FindPlayer(client);
         if (player == null)
         {
             return;
         }
-        player.set_flags(0);
+        player.set_flags(PlayerFlags.None);
 
         switch (reason)
         {
@@ -551,22 +550,23 @@ public partial class RandomMission
 
     public void join(uint client)
     {
-        if (player_map.find(client) != player_map.end() || player_list.empty() || !player_list.front()!.is_group_member(client))
+        if (player_map.ContainsKey(client) || player_list.Count == 0 || !player_list[0]!.is_group_member(client))
         {
             return;
         }
 
-        MPlayer? player = player_map.insert(new StdPair<uint, MPlayer?>(client, FindPlayer(client))).first.Value.second;
-        player_list.push_back(player);
+        MPlayer? player = FindPlayer(client);
+        player_map.Add(client, player);
+        player_list.Add(player);
 
         string name = player!.get_name();
-        if (!player_names.contains(name))
+        if (!player_names.Contains(name))
         {
-            if ((uint)player_names.size() < MAX_COUNTED_PLAYERS)
+            if ((uint)player_names.Count < MAX_COUNTED_PLAYERS)
             {
                 ++players_left;
             }
-            player_names.insert(name);
+            player_names.AddUnique(name);
         }
 
         player.set_mission(id, 0, false, 0);
@@ -583,7 +583,7 @@ public partial class RandomMission
             return;
         }
 
-        rep_changes.insert(new StdPair<string, int>(GetPlayerName(client), (int)faction));
+        rep_changes.Add((GetPlayerName(client), (int)faction));
 
         int rep = 0;
         Pub.Player.GetRep(client, ref rep);
@@ -599,31 +599,23 @@ public partial class RandomMission
 
     public virtual void change_all_players_rep_once(uint faction, float amount, bool empathy)
     {
-        foreach (ref StdPair<uint, MPlayer?> entry in player_map)
+        foreach (KeyValuePair<uint, MPlayer?> entry in player_map)
         {
-            change_player_rep_once(entry.first, faction, amount, false, empathy);
+            change_player_rep_once(entry.Key, faction, amount, false, empathy);
         }
     }
 
     public virtual void change_all_players_rep(uint faction, float amount)
     {
-        foreach (ref StdPair<uint, MPlayer?> entry in player_map)
+        foreach (KeyValuePair<uint, MPlayer?> entry in player_map)
         {
-            change_player_rep(entry.first, faction, amount);
+            change_player_rep(entry.Key, faction, amount);
         }
     }
 
     public bool has_rep_change(uint client, uint faction)
     {
-        var range = rep_changes.equal_range(GetPlayerName(client));
-        for (var it = range.first; it != range.second; ++it)
-        {
-            if ((uint)it.Value.second == faction)
-            {
-                return true;
-            }
-        }
-        return false;
+        return rep_changes.Contains((GetPlayerName(client), (int)faction));
     }
 }
 
@@ -642,7 +634,7 @@ internal static partial class RandomMission_cpp
     internal const int IDS_ROUTE_LANE = 1;
     internal const int IDS_ROUTE_POINT = 13080;
     internal const uint STATE_PLAYERS_LEFT = 0x58;
-    internal const uint STATE_CHANGED = 0x50;
+    internal const Pub.Player.ObjectiveChanges STATE_CHANGED = Pub.Player.ObjectiveChanges.Queued | Pub.Player.ObjectiveChanges.QueueAgain;
     internal const uint STATE_GO_TO_POSITION = 0x10;
     internal const int STATE_ROUTE_FIRST = 90;
     internal const int STATE_ROUTE_LANE = 9;

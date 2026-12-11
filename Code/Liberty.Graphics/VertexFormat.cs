@@ -1,43 +1,52 @@
 namespace Liberty.Graphics;
 
-public static class VertexFormat
+[System.Flags]
+public enum VertexFormat : uint
 {
-    public const uint PositionMask = 0x400E;
-    public const uint Xyz = 0x002;
-    public const uint XyzRhw = 0x004;
-    public const uint XyzB1 = 0x006;
-    public const uint XyzB2 = 0x008;
-    public const uint XyzB3 = 0x00A;
-    public const uint XyzB4 = 0x00C;
-    public const uint XyzB5 = 0x00E;
-    public const uint Normal = 0x010;
-    public const uint PointSize = 0x020;
-    public const uint Diffuse = 0x040;
-    public const uint Specular = 0x080;
-    public const uint TextureCountMask = 0xF00;
-    public const int TextureCountShift = 8;
+    None = 0,
+    Xyz = 0x002,
+    XyzRhw = 0x004,
+    XyzB1 = 0x006,
+    XyzB2 = 0x008,
+    XyzB3 = 0x00A,
+    XyzB4 = 0x00C,
+    XyzB5 = 0x00E,
+    PositionKindMask = 0x00E,
+    PositionMask = 0x400E,
+    Normal = 0x010,
+    PointSize = 0x020,
+    Diffuse = 0x040,
+    Specular = 0x080,
+    Texture1 = 0x100,
+    Texture2 = 0x200,
+    TextureCountMask = 0xF00,
+}
 
-    public static int BlendValues(uint format) => (format & 0xE) switch
+public static class VertexFormatExtensions
+{
+    private const int TextureCountShift = 8;
+
+    public static int BlendValues(this VertexFormat format) => (format & VertexFormat.PositionKindMask) switch
     {
-        XyzB1 => 1,
-        XyzB2 => 2,
-        XyzB3 => 3,
-        XyzB4 => 4,
-        XyzB5 => 5,
+        VertexFormat.XyzB1 => 1,
+        VertexFormat.XyzB2 => 2,
+        VertexFormat.XyzB3 => 3,
+        VertexFormat.XyzB4 => 4,
+        VertexFormat.XyzB5 => 5,
         _ => 0,
     };
 
-    public static int PositionSize(uint format) => (format & 0xE) switch
+    public static int PositionSize(this VertexFormat format) => (format & VertexFormat.PositionKindMask) switch
     {
-        0 => 0,
-        Xyz => 12,
-        XyzRhw => 16,
-        _ => 12 + BlendValues(format) * 4,
+        VertexFormat.None => 0,
+        VertexFormat.Xyz => 12,
+        VertexFormat.XyzRhw => 16,
+        _ => 12 + format.BlendValues() * 4,
     };
 
-    public static int TextureSets(uint format) => (int)((format & TextureCountMask) >> TextureCountShift);
+    public static int TextureSets(this VertexFormat format) => (int)((uint)(format & VertexFormat.TextureCountMask) >> TextureCountShift);
 
-    public static int TextureSetSize(uint format, int set) => ((format >> (set * 2 + 16)) & 3) switch
+    public static int TextureSetSize(this VertexFormat format, int set) => (((uint)format >> (set * 2 + 16)) & 3) switch
     {
         0 => 2,
         1 => 3,
@@ -45,28 +54,28 @@ public static class VertexFormat
         _ => 1,
     };
 
-    public static int Size(uint format)
+    public static int Size(this VertexFormat format)
     {
-        int size = PositionSize(format);
-        if ((format & Normal) != 0)
+        int size = format.PositionSize();
+        if ((format & VertexFormat.Normal) != 0)
         {
             size += 12;
         }
-        if ((format & PointSize) != 0)
+        if ((format & VertexFormat.PointSize) != 0)
         {
             size += 4;
         }
-        if ((format & Diffuse) != 0)
+        if ((format & VertexFormat.Diffuse) != 0)
         {
             size += 4;
         }
-        if ((format & Specular) != 0)
+        if ((format & VertexFormat.Specular) != 0)
         {
             size += 4;
         }
-        for (int set = 0; set < TextureSets(format); set++)
+        for (int set = 0; set < format.TextureSets(); set++)
         {
-            size += TextureSetSize(format, set) * 4;
+            size += format.TextureSetSize(set) * 4;
         }
         return size;
     }

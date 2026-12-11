@@ -1,94 +1,128 @@
 
 namespace Liberty.Server;
 using static Liberty.Server.ServerConfig_cpp;
-using MemoryMarshal = global::System.Runtime.InteropServices.MemoryMarshal;
+using BinaryPrimitives = global::System.Buffers.Binary.BinaryPrimitives;
+
+public sealed partial class ServerConfig
+{
+    internal byte[] ToBytes()
+    {
+        byte[] image = new byte[FILE_SIZE];
+        BinaryPrimitives.WriteInt32LittleEndian(image, CONFIG_VERSION);
+        WriteText(image, NAME_OFFSET, name);
+        WriteText(image, DESCRIPTION_OFFSET, description);
+        WriteText(image, PASSWORD_OFFSET, password);
+        image[ALLOW_NEW_PLAYERS_OFFSET] = (byte)(allow_new_players ? 1 : 0);
+        image[INTERNET_ACCESSIBLE_OFFSET] = (byte)(internet_accessible ? 1 : 0);
+        BinaryPrimitives.WriteInt32LittleEndian(global::System.MemoryExtensions.AsSpan(image, MAX_PLAYERS_OFFSET), max_players);
+        image[ALLOW_PVP_OFFSET] = (byte)(allow_pvp ? 1 : 0);
+        image[MULTIPLE_CHARACTERS_OFFSET] = (byte)(multiple_characters ? 1 : 0);
+        return image;
+    }
+
+    internal static ServerConfig FromBytes(byte[] image)
+    {
+        return new ServerConfig
+        {
+            name = ReadText(image, NAME_OFFSET, CONFIG_NAME_CHARS),
+            description = ReadText(image, DESCRIPTION_OFFSET, CONFIG_DESCRIPTION_CHARS),
+            password = ReadText(image, PASSWORD_OFFSET, CONFIG_PASSWORD_CHARS),
+            allow_new_players = image[ALLOW_NEW_PLAYERS_OFFSET] != 0,
+            internet_accessible = image[INTERNET_ACCESSIBLE_OFFSET] != 0,
+            max_players = BinaryPrimitives.ReadInt32LittleEndian(global::System.MemoryExtensions.AsSpan(image, MAX_PLAYERS_OFFSET)),
+            allow_pvp = image[ALLOW_PVP_OFFSET] != 0,
+            multiple_characters = image[MULTIPLE_CHARACTERS_OFFSET] != 0,
+        };
+    }
+
+    private static void WriteText(byte[] image, int offset, string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(image, offset + i * 2), text[i]);
+        }
+    }
+
+    private static string ReadText(byte[] image, int offset, int chars)
+    {
+        global::System.Text.StringBuilder text = new();
+        for (int i = 0; i < chars; i++)
+        {
+            char character = (char)BinaryPrimitives.ReadUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(image, offset + i * 2));
+            if (character == '\0')
+            {
+                break;
+            }
+            text.Append(character);
+        }
+        return text.ToString();
+    }
+}
 
 public static partial class Globals
 {
-    public static void DefaultServerConfig(ref ServerConfig config)
+    public static ServerConfig ReadServerConfig()
     {
-        config.Zero();
-        config.version = CONFIG_VERSION;
-        config.allow_new_players = 1;
-        config.internet_accessible = 1;
-        config.max_players = 16;
-        config.multiple_characters = 1;
-    }
+        ServerConfig config = new();
+        string path = ServerModule.Current.Players.MakeLocalUserPath(CONFIG_FILE);
 
-    public static void ReadServerConfig(ref ServerConfig config)
-    {
-        string path = "";
-        Players.MakeLocalUserPath(ref path, CONFIG_FILE);
-
-        CFile? file = CFile.fopen(path, "rb");
-        if (file == null)
+        global::System.IO.FileStream file;
+        try
         {
-            return;
+            file = new(path, global::System.IO.FileMode.Open, global::System.IO.FileAccess.Read, global::System.IO.FileShare.ReadWrite);
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        {
+            return config;
         }
 
-        CFile.fread(Bytes(ref config.version), sizeof(int), 1, file);
-        if (config.version >= CONFIG_VERSION_2 && config.version <= CONFIG_VERSION)
+        byte[] stored = new byte[FILE_SIZE];
+        int length;
+        using (file)
         {
-            CFile.fread(MemoryMarshal.AsBytes((global::System.Span<char>)config.name), 33 * sizeof(char), 1, file);
-            CFile.fread(MemoryMarshal.AsBytes((global::System.Span<char>)config.description), 129 * sizeof(char), 1, file);
-            CFile.fread(MemoryMarshal.AsBytes((global::System.Span<char>)config.password), 17 * sizeof(char), 1, file);
-            CFile.fread(Bytes(ref config.allow_new_players), 1, 1, file);
-            CFile.fread(Bytes(ref config.internet_accessible), 1, 1, file);
-            CFile.fread(Bytes(ref config.max_players), sizeof(int), 1, file);
-            if (config.version >= CONFIG_VERSION_3)
-            {
-                CFile.fread(Bytes(ref config.allow_pvp), 1, 1, file);
-            }
-            if (config.version >= CONFIG_VERSION)
-            {
-                CFile.fread(Bytes(ref config.multiple_characters), 1, 1, file);
-            }
+            length = file.ReadAtLeast(stored, stored.Length, throwOnEndOfStream: false);
         }
-        CFile.fclose(file);
 
-        config.name[CONFIG_NAME_CHARS] = '\0';
-        config.description[CONFIG_DESCRIPTION_CHARS] = '\0';
-        config.password[CONFIG_PASSWORD_CHARS] = '\0';
+        byte[] image = config.ToBytes();
+        global::System.Array.Copy(stored, image, global::System.Math.Min(length, sizeof(int)));
+        int version = BinaryPrimitives.ReadInt32LittleEndian(image);
+        if (version >= CONFIG_VERSION_2 && version <= CONFIG_VERSION)
+        {
+            int size = version >= CONFIG_VERSION ? FILE_SIZE : version >= CONFIG_VERSION_3 ? MULTIPLE_CHARACTERS_OFFSET : ALLOW_PVP_OFFSET;
+            global::System.Array.Copy(stored, image, global::System.Math.Min(length, size));
+        }
+        return ServerConfig.FromBytes(image);
     }
 
-    public static void WriteServerConfig(in ServerConfig config)
+    public static void WriteServerConfig(ServerConfig config)
     {
-        Players.BuildLocalUserDir();
+        ServerModule.Current.Players.BuildLocalUserDir();
 
-        string path = "";
-        Players.MakeLocalUserPath(ref path, CONFIG_FILE);
-
-        CFile? file = CFile.fopen(path, "wb");
-        if (file != null)
+        string path = ServerModule.Current.Players.MakeLocalUserPath(CONFIG_FILE);
+        try
         {
-            int version = CONFIG_VERSION;
-            ServerConfig copy = config;
-            CFile.fwrite(Bytes(ref version), sizeof(int), 1, file);
-            CFile.fwrite(MemoryMarshal.AsBytes((global::System.Span<char>)copy.name), 33 * sizeof(char), 1, file);
-            CFile.fwrite(MemoryMarshal.AsBytes((global::System.Span<char>)copy.description), 129 * sizeof(char), 1, file);
-            CFile.fwrite(MemoryMarshal.AsBytes((global::System.Span<char>)copy.password), 17 * sizeof(char), 1, file);
-            CFile.fwrite(Bytes(ref copy.allow_new_players), 1, 1, file);
-            CFile.fwrite(Bytes(ref copy.internet_accessible), 1, 1, file);
-            CFile.fwrite(Bytes(ref copy.max_players), sizeof(int), 1, file);
-            CFile.fwrite(Bytes(ref copy.allow_pvp), 1, 1, file);
-            CFile.fwrite(Bytes(ref copy.multiple_characters), 1, 1, file);
-            CFile.fclose(file);
+            using global::System.IO.FileStream file = new(path, global::System.IO.FileMode.Create, global::System.IO.FileAccess.Write,
+                global::System.IO.FileShare.ReadWrite);
+            file.Write(config.ToBytes());
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        {
         }
     }
 
-    public static void ApplyServerConfigOverrides(ref ServerConfig config, ServerConfigOverrides overrides)
+    public static void ApplyServerConfigOverrides(ServerConfig config, ServerConfigOverrides overrides)
     {
         if (overrides.name != null)
         {
-            SetField(config.name, CONFIG_NAME_CHARS, overrides.name);
+            config.name = FieldText(overrides.name, CONFIG_NAME_CHARS);
         }
         if (overrides.description != null)
         {
-            SetField(config.description, CONFIG_DESCRIPTION_CHARS, overrides.description);
+            config.description = FieldText(overrides.description, CONFIG_DESCRIPTION_CHARS);
         }
         if (overrides.password != null)
         {
-            SetField(config.password, CONFIG_PASSWORD_CHARS, overrides.password);
+            config.password = FieldText(overrides.password, CONFIG_PASSWORD_CHARS);
         }
         if (overrides.max_players.HasValue)
         {
@@ -96,28 +130,28 @@ public static partial class Globals
         }
         if (overrides.allow_new_players.HasValue)
         {
-            config.allow_new_players = (byte)(overrides.allow_new_players.Value ? 1 : 0);
+            config.allow_new_players = overrides.allow_new_players.Value;
         }
         if (overrides.allow_pvp.HasValue)
         {
-            config.allow_pvp = (byte)(overrides.allow_pvp.Value ? 1 : 0);
+            config.allow_pvp = overrides.allow_pvp.Value;
         }
         if (overrides.multiple_characters.HasValue)
         {
-            config.multiple_characters = (byte)(overrides.multiple_characters.Value ? 1 : 0);
+            config.multiple_characters = overrides.multiple_characters.Value;
         }
     }
 
-    public static bool ValidateServerConfig(in ServerConfig config)
+    public static bool ValidateServerConfig(ServerConfig config)
     {
-        uint error = Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR);
+        global::Liberty.Platform.LogSeverity error = global::Liberty.Platform.LogSeverity.Error;
 
         if (config.max_players < CONFIG_MIN_PLAYERS || config.max_players > CONFIG_MAX_PLAYERS)
         {
-            ServerLogf(error, "Please check the number of people that you want to let play at one time.  That number must be between %d and %d.", CONFIG_MIN_PLAYERS, CONFIG_MAX_PLAYERS);
+            ServerLogf(error, $"Please check the number of people that you want to let play at one time.  That number must be between {CONFIG_MIN_PLAYERS} and {CONFIG_MAX_PLAYERS}.");
             return false;
         }
-        if (config.name[0] == 0)
+        if (config.name.Length == 0)
         {
             ServerLogf(error, "You must provide a name for your server (-name:<name>).");
             return false;
@@ -133,20 +167,13 @@ internal static partial class ServerConfig_cpp
     public const int CONFIG_VERSION = 4;
     internal const string CONFIG_FILE = "LibertyServer.cfg";
 
-    internal static global::System.Span<byte> Bytes<T>(ref T value) where T : unmanaged =>
-        MemoryMarshal.AsBytes(new global::System.Span<T>(ref value));
-
-    internal static void SetField(global::System.Span<char> field, int chars, string value)
-    {
-        int i = 0;
-        for (; i < chars && i < value.Length && value[i] != '\0'; i++)
-        {
-            field[i] = value[i];
-        }
-        for (; i < chars; i++)
-        {
-            field[i] = '\0';
-        }
-        field[chars] = '\0';
-    }
+    internal const int NAME_OFFSET = sizeof(int);
+    internal const int DESCRIPTION_OFFSET = NAME_OFFSET + (CONFIG_NAME_CHARS + 1) * sizeof(char);
+    internal const int PASSWORD_OFFSET = DESCRIPTION_OFFSET + (CONFIG_DESCRIPTION_CHARS + 1) * sizeof(char);
+    internal const int ALLOW_NEW_PLAYERS_OFFSET = PASSWORD_OFFSET + (CONFIG_PASSWORD_CHARS + 1) * sizeof(char);
+    internal const int INTERNET_ACCESSIBLE_OFFSET = ALLOW_NEW_PLAYERS_OFFSET + 1;
+    internal const int MAX_PLAYERS_OFFSET = INTERNET_ACCESSIBLE_OFFSET + 1;
+    internal const int ALLOW_PVP_OFFSET = MAX_PLAYERS_OFFSET + sizeof(int);
+    internal const int MULTIPLE_CHARACTERS_OFFSET = ALLOW_PVP_OFFSET + 1;
+    internal const int FILE_SIZE = MULTIPLE_CHARACTERS_OFFSET + 1;
 }

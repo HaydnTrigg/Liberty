@@ -54,160 +54,182 @@ internal static unsafe partial class MediaFoundation
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     public static partial int MFShutdown();
 
-    [LibraryImport("mfplat.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    public static partial int MFCreateAttributes(Attributes** attributes, uint initialSize);
+    public static int CreateAttributes(uint initialSize, out Attributes? attributes)
+    {
+        nint created = 0;
+        int result = MFCreateAttributes(&created, initialSize);
+        attributes = Com.Wrap<Attributes>(created);
+        return result;
+    }
+
+    public static int CreateMediaType(out Attributes? mediaType)
+    {
+        nint created = 0;
+        int result = MFCreateMediaType(&created);
+        mediaType = Com.Wrap<Attributes>(created);
+        return result;
+    }
+
+    public static int CreateSourceReaderFromUrl(string url, Attributes attributes, out SourceReader? reader)
+    {
+        nint created = 0;
+        int result;
+        fixed (char* text = url)
+        {
+            result = MFCreateSourceReaderFromURL(text, attributes.Pointer, &created);
+        }
+        reader = Com.Wrap<SourceReader>(created);
+        return result;
+    }
 
     [LibraryImport("mfplat.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    public static partial int MFCreateMediaType(Attributes** mediaType);
+    private static partial int MFCreateAttributes(nint* attributes, uint initialSize);
+
+    [LibraryImport("mfplat.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int MFCreateMediaType(nint* mediaType);
 
     [LibraryImport("mfreadwrite.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    public static partial int MFCreateSourceReaderFromURL(char* url, Attributes* attributes, SourceReader** reader);
+    private static partial int MFCreateSourceReaderFromURL(char* url, nint attributes, nint* reader);
 }
 
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct Attributes : IComInterface
+internal sealed unsafe class Attributes(nint pointer) : ComObject(pointer), IComObject<Attributes>
 {
-    public void** Vtable;
-
     public static Guid Iid => new("2cd2d921-c447-44a7-a13c-4adabfc247e3");
+
+    public static Attributes Wrap(nint pointer) => new(pointer);
 
     private const int GetUInt32Slot = 7;
     private const int GetUInt64Slot = 8;
     private const int SetUInt32Slot = 21;
     private const int SetGuidSlot = 24;
 
-    public int GetUInt32(in Guid key, uint* value)
+    public int GetUInt32(in Guid key, out uint value)
     {
-        fixed (Attributes* self = &this)
+        value = 0;
         fixed (Guid* keyPointer = &key)
+        fixed (uint* valuePointer = &value)
         {
-            return ((delegate* unmanaged[Stdcall]<Attributes*, Guid*, uint*, int>)Com.Method(self, GetUInt32Slot))(self, keyPointer, value);
+            return ((delegate* unmanaged[Stdcall]<nint, Guid*, uint*, int>)Method(GetUInt32Slot))(Pointer, keyPointer, valuePointer);
         }
     }
 
-    public int GetUInt64(in Guid key, ulong* value)
+    public int GetUInt64(in Guid key, out ulong value)
     {
-        fixed (Attributes* self = &this)
+        value = 0;
         fixed (Guid* keyPointer = &key)
+        fixed (ulong* valuePointer = &value)
         {
-            return ((delegate* unmanaged[Stdcall]<Attributes*, Guid*, ulong*, int>)Com.Method(self, GetUInt64Slot))(self, keyPointer, value);
+            return ((delegate* unmanaged[Stdcall]<nint, Guid*, ulong*, int>)Method(GetUInt64Slot))(Pointer, keyPointer, valuePointer);
         }
     }
 
     public void SetUInt32(in Guid key, uint value)
     {
-        fixed (Attributes* self = &this)
         fixed (Guid* keyPointer = &key)
         {
-            ((delegate* unmanaged[Stdcall]<Attributes*, Guid*, uint, int>)Com.Method(self, SetUInt32Slot))(self, keyPointer, value);
+            ((delegate* unmanaged[Stdcall]<nint, Guid*, uint, int>)Method(SetUInt32Slot))(Pointer, keyPointer, value);
         }
     }
 
     public void SetGuid(in Guid key, in Guid value)
     {
-        fixed (Attributes* self = &this)
         fixed (Guid* keyPointer = &key)
         fixed (Guid* valuePointer = &value)
         {
-            ((delegate* unmanaged[Stdcall]<Attributes*, Guid*, Guid*, int>)Com.Method(self, SetGuidSlot))(self, keyPointer, valuePointer);
+            ((delegate* unmanaged[Stdcall]<nint, Guid*, Guid*, int>)Method(SetGuidSlot))(Pointer, keyPointer, valuePointer);
         }
     }
 }
 
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct SourceReader : IComInterface
+internal sealed unsafe class SourceReader(nint pointer) : ComObject(pointer), IComObject<SourceReader>
 {
-    public void** Vtable;
-
     public static Guid Iid => new("70ae66f2-c809-4e4f-8915-bdcb406b7993");
+
+    public static SourceReader Wrap(nint pointer) => new(pointer);
 
     private const int SetStreamSelectionSlot = 4;
     private const int GetCurrentMediaTypeSlot = 6;
     private const int SetCurrentMediaTypeSlot = 7;
     private const int ReadSampleSlot = 9;
 
-    public int SetStreamSelection(uint stream, bool selected)
+    public int SetStreamSelection(uint stream, bool selected) =>
+        ((delegate* unmanaged[Stdcall]<nint, uint, int, int>)Method(SetStreamSelectionSlot))(Pointer, stream, selected ? 1 : 0);
+
+    public int GetCurrentMediaType(uint stream, out Attributes? mediaType)
     {
-        fixed (SourceReader* self = &this)
-        {
-            return ((delegate* unmanaged[Stdcall]<SourceReader*, uint, int, int>)Com.Method(self, SetStreamSelectionSlot))(
-                self, stream, selected ? 1 : 0);
-        }
+        nint type = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)Method(GetCurrentMediaTypeSlot))(Pointer, stream, &type);
+        mediaType = Com.Wrap<Attributes>(type);
+        return result;
     }
 
-    public int GetCurrentMediaType(uint stream, Attributes** mediaType)
-    {
-        fixed (SourceReader* self = &this)
-        {
-            return ((delegate* unmanaged[Stdcall]<SourceReader*, uint, Attributes**, int>)Com.Method(self, GetCurrentMediaTypeSlot))(
-                self, stream, mediaType);
-        }
-    }
+    public int SetCurrentMediaType(uint stream, Attributes mediaType) =>
+        ((delegate* unmanaged[Stdcall]<nint, uint, void*, nint, int>)Method(SetCurrentMediaTypeSlot))(Pointer, stream, null, mediaType.Pointer);
 
-    public int SetCurrentMediaType(uint stream, Attributes* mediaType)
+    public int ReadSample(uint stream, out uint actualStream, out uint flags, out long time, out Sample? sample)
     {
-        fixed (SourceReader* self = &this)
-        {
-            return ((delegate* unmanaged[Stdcall]<SourceReader*, uint, void*, Attributes*, int>)Com.Method(self, SetCurrentMediaTypeSlot))(
-                self, stream, null, mediaType);
-        }
-    }
-
-    public int ReadSample(uint stream, uint* actualStream, uint* flags, long* time, Sample** sample)
-    {
-        fixed (SourceReader* self = &this)
-        {
-            return ((delegate* unmanaged[Stdcall]<SourceReader*, uint, uint, uint*, uint*, long*, Sample**, int>)Com.Method(self, ReadSampleSlot))(
-                self, stream, 0, actualStream, flags, time, sample);
-        }
+        uint actual = 0;
+        uint readFlags = 0;
+        long timestamp = 0;
+        nint read = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint*, uint*, long*, nint*, int>)Method(ReadSampleSlot))(
+            Pointer, stream, 0, &actual, &readFlags, &timestamp, &read);
+        actualStream = actual;
+        flags = readFlags;
+        time = timestamp;
+        sample = Com.Wrap<Sample>(read);
+        return result;
     }
 }
 
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct Sample : IComInterface
+internal sealed unsafe class Sample(nint pointer) : ComObject(pointer), IComObject<Sample>
 {
-    public void** Vtable;
-
     public static Guid Iid => new("c40a00f2-b93a-4d80-ae8c-5a1c634f58e4");
+
+    public static Sample Wrap(nint pointer) => new(pointer);
 
     private const int ConvertToContiguousBufferSlot = 41;
 
-    public int ConvertToContiguousBuffer(MediaBuffer** buffer)
+    public int ConvertToContiguousBuffer(out MediaBuffer? buffer)
     {
-        fixed (Sample* self = &this)
-        {
-            return ((delegate* unmanaged[Stdcall]<Sample*, MediaBuffer**, int>)Com.Method(self, ConvertToContiguousBufferSlot))(self, buffer);
-        }
+        nint converted = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(ConvertToContiguousBufferSlot))(Pointer, &converted);
+        buffer = Com.Wrap<MediaBuffer>(converted);
+        return result;
     }
 }
 
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct MediaBuffer : IComInterface
-{
-    public void** Vtable;
+internal delegate void BufferReader(ReadOnlySpan<byte> bytes);
 
+internal sealed unsafe class MediaBuffer(nint pointer) : ComObject(pointer), IComObject<MediaBuffer>
+{
     public static Guid Iid => new("045fa593-8799-42b8-bc8d-8968c6453507");
+
+    public static MediaBuffer Wrap(nint pointer) => new(pointer);
 
     private const int LockSlot = 3;
     private const int UnlockSlot = 4;
 
-    public int Lock(byte** data, uint* maxLength, uint* currentLength)
+    public bool Read(BufferReader read)
     {
-        fixed (MediaBuffer* self = &this)
+        byte* data = null;
+        uint maxLength = 0;
+        uint length = 0;
+        if (((delegate* unmanaged[Stdcall]<nint, byte**, uint*, uint*, int>)Method(LockSlot))(Pointer, &data, &maxLength, &length) < 0)
         {
-            return ((delegate* unmanaged[Stdcall]<MediaBuffer*, byte**, uint*, uint*, int>)Com.Method(self, LockSlot))(
-                self, data, maxLength, currentLength);
+            return false;
         }
-    }
-
-    public void Unlock()
-    {
-        fixed (MediaBuffer* self = &this)
+        try
         {
-            ((delegate* unmanaged[Stdcall]<MediaBuffer*, int>)Com.Method(self, UnlockSlot))(self);
+            read(new ReadOnlySpan<byte>(data, (int)length));
         }
+        finally
+        {
+            ((delegate* unmanaged[Stdcall]<nint, int>)Method(UnlockSlot))(Pointer);
+        }
+        return true;
     }
 }

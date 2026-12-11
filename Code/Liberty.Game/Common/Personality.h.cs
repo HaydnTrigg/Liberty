@@ -1,6 +1,27 @@
 
 namespace Liberty.Game.Common
 {
+
+    [global::System.Flags]
+    public enum AttackWeapons : uint
+    {
+        NONE = 0,
+        GUNS = 1,
+        GUIDED = 2,
+        UNGUIDED = 4,
+        TORPEDO = 8,
+        ALL = GUNS | GUIDED | UNGUIDED | TORPEDO,
+    }
+
+    [global::System.Flags]
+    public enum LootPreference
+    {
+        LT_NONE = 0,
+        LT_COMMODITIES = 1,
+        LT_EQUIPMENT = 2,
+        LT_POTIONS = 4,
+        LT_ALL = LT_COMMODITIES | LT_EQUIPMENT | LT_POTIONS,
+    }
 }
 
 namespace Liberty.Game.Server
@@ -9,7 +30,7 @@ namespace Liberty.Game.Server
     {
         public static partial class AI
         {
-            public partial class Personality : IClone<Personality>
+            public partial class Personality
             {
                 public enum TOUGHNESS_TYPE
                 {
@@ -322,13 +343,13 @@ namespace Liberty.Game.Server
                     }
                 }
 
-                public partial class JobStruct : IClone<JobStruct>
+                public partial class JobStruct
                 {
                     public partial struct AttackOrder
                     {
                         public int type;
                         public float distance;
-                        public uint weapons;
+                        public AttackWeapons weapons;
                     }
 
                     public int range_threshold;
@@ -339,7 +360,7 @@ namespace Liberty.Game.Server
                     public bool wait_for_leader_target;
                     public float maximum_leader_target_distance;
                     public int field_targeting;
-                    public int loot_preference;
+                    public LootPreference loot_preference;
                     public Pub.AI.Personality.TOUGHNESS_TYPE loot_flee_threshold;
                     public int wanted_good_count;
                     public uint[] wanted_goods = new uint[16];
@@ -351,13 +372,6 @@ namespace Liberty.Game.Server
                     public float scan_chance;
                     public bool force_attack_formation;
                     public bool force_attack_formation_used;
-
-                    public JobStruct Clone()
-                    {
-                        JobStruct copy = new JobStruct();
-                        copy.CopyFrom(this);
-                        return copy;
-                    }
 
                     public void CopyFrom(JobStruct other)
                     {

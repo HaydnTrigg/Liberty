@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class CharacterBinding
@@ -9,5 +10,5 @@ public partial class CharacterBinding
 
 public partial class CharacterBindings
 {
-    public StdList<CharacterBinding> bindings = new(() => new CharacterBinding());
+    public List<CharacterBinding> bindings = [];
 }

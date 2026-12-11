@@ -1,3 +1,4 @@
+using System;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.SubObjectID_cpp;
@@ -184,7 +185,7 @@ public partial class HardpointSummary
         int index = -1;
         for (int i = 0; i < count; i++)
         {
-            if (CRuntime.StrICmp(names[i], name) == 0)
+            if (string.Equals(names[i], name, StringComparison.OrdinalIgnoreCase))
             {
                 index = i;
             }
@@ -207,7 +208,7 @@ public partial class HardpointSummary
         global::Liberty.Engine.Scene.HardpointInfo? info = null;
         for (int i = 0; i < count; i++)
         {
-            if (CRuntime.StrICmp(names[i], name) == 0)
+            if (string.Equals(names[i], name, StringComparison.OrdinalIgnoreCase))
             {
                 info = infos[i];
             }
@@ -222,9 +223,9 @@ public partial class HardpointSummary
 
     private static void count_hardpoints_callback(int instance, object? context)
     {
-        int archetype = DALib.Engine.GetInstanceArchetype(instance);
-        DALib.Hardpoint.EnumerateHardpoints(name => hardpoint_callback1(context), archetype);
-        DALib.Engine.ReleaseArchetype(archetype);
+        int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
+        EngineHost.Hardpoint.EnumerateHardpoints(name => hardpoint_callback1(context), archetype);
+        EngineHost.Engine.ReleaseArchetype(archetype);
     }
 
     private void count_hardpoints(int instance)
@@ -239,7 +240,7 @@ public partial class HardpointSummary
 
         malloc_strcpy(ref summary.names[summary.fillIndex], name);
 
-        if (DALib.Hardpoint.RetrieveHardpointInfo(summary.fillArchetype, global::Liberty.Engine.Scene.PartName.Of(name), out global::Liberty.Engine.Scene.HardpointInfo info))
+        if (EngineHost.Hardpoint.RetrieveHardpointInfo(summary.fillArchetype, global::Liberty.Engine.Scene.PartName.Of(name), out global::Liberty.Engine.Scene.HardpointInfo info))
         {
             summary.infos[summary.fillIndex] = info;
         }
@@ -250,12 +251,12 @@ public partial class HardpointSummary
     private static void fill_hardpoints_callback(int instance, object? context)
     {
         HardpointSummary summary = (HardpointSummary)context;
-        int archetype = DALib.Engine.GetInstanceArchetype(instance);
+        int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
 
         summary.fillInstance = instance;
         summary.fillArchetype = archetype;
-        DALib.Hardpoint.EnumerateHardpoints(name => hardpoint_callback2(name, summary), archetype);
-        DALib.Engine.ReleaseArchetype(archetype);
+        EngineHost.Hardpoint.EnumerateHardpoints(name => hardpoint_callback2(name, summary), archetype);
+        EngineHost.Engine.ReleaseArchetype(archetype);
     }
 
     private void fill_hardpoints(int instance)

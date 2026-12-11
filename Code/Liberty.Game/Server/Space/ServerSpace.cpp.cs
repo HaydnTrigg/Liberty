@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.ServerSpace_cpp;
 
@@ -6,7 +8,7 @@ public static partial class Pub
 {
     public static void ReportFreeTerminal(int terminal)
     {
-        freeTerminal = terminal;
+        ServerModule.Current.freeTerminal = terminal;
     }
 }
 
@@ -19,7 +21,7 @@ public static partial class Phantom
             CSimple? simple = CObjectCast<CSimple>(@object);
             if (simple != null && (simple.get_type() & types) != 0)
             {
-                entered.push_back(simple.get_id());
+                entered.Add(simple.get_id());
             }
         }
 
@@ -28,7 +30,7 @@ public static partial class Phantom
             CSimple? simple = CObjectCast<CSimple>(@object);
             if (simple != null && (simple.get_type() & types) != 0)
             {
-                left.push_back(simple.get_id());
+                left.Add(simple.get_id());
             }
         }
     }
@@ -38,7 +40,7 @@ public static partial class Globals
 {
     public static void StartupSpace(bool allow_pvp)
     {
-        allowPvP = allow_pvp;
+        ServerModule.Current.allowPvP = allow_pvp;
         SysDB.Startup();
         ServerFuseDB.Load();
     }
@@ -51,7 +53,7 @@ public static partial class Globals
 
     public static void RemoveClientFromSpace(uint client)
     {
-        StarSystem? system = FindStarSystem(Players[client].system);
+        StarSystem? system = FindStarSystem(ServerModule.Current.Players[client].system);
         if (system != null)
         {
             system.remove_client(client);
@@ -60,12 +62,12 @@ public static partial class Globals
 
     public static void AddJumpedShip(Ship? ship)
     {
-        jumpedShips.push_back(ship);
+        ServerModule.Current.jumpedShips.Add(ship);
     }
 
     public static void RemoveJumpedShip(Ship? ship)
     {
-        jumpedShips.remove(ship);
+        ServerModule.Current.jumpedShips.RemoveAll(jumped => jumped == ship);
     }
 
     public static void UpdateSpace(float delta)
@@ -73,7 +75,7 @@ public static partial class Globals
         SysDB.Update(delta);
         UpdatePhantoms();
 
-        foreach (var ship in jumpedShips)
+        foreach (var ship in ServerModule.Current.jumpedShips)
         {
             ShipJumpedMessage message = new ShipJumpedMessage();
             message.system = ship.get_system().get_id();
@@ -81,7 +83,7 @@ public static partial class Globals
             message.gate = ship.jumpGate;
             SendControllerMessage((int)CONTROLLER_MSG_SHIP_JUMPED, message);
         }
-        jumpedShips.clear();
+        ServerModule.Current.jumpedShips.Clear();
     }
 
     public static StarSystem? FindStarSystem(uint id)
@@ -91,18 +93,17 @@ public static partial class Globals
             return null;
         }
 
-        StdMap<uint, StarSystem>.Iterator it = SysDB.SysMap.find(id);
-        return it != SysDB.SysMap.end() ? it.Value.second : null;
+        return ServerModule.Current.SysMap.GetValueOrDefault(id);
     }
 
     public static void TakeHomelessObject(GameObject? @object, PhySys.CreateParms parms)
     {
-        for (StdList<HomelessObject>.Iterator it = homelessObjects.begin(); it != homelessObjects.end(); ++it)
+        for (int index = 0; index < ServerModule.Current.homelessObjects.Count; index++)
         {
-            if (it.Value.@object == @object)
+            if (ServerModule.Current.homelessObjects[index].@object == @object)
             {
-                parms.CopyFrom(it.Value.parms);
-                homelessObjects.erase(it);
+                parms.CopyFrom(ServerModule.Current.homelessObjects[index].parms);
+                ServerModule.Current.homelessObjects.RemoveAt(index);
                 ForgetFound(@object);
                 return;
             }
@@ -111,11 +112,11 @@ public static partial class Globals
 
     public static void DestroyHomelessObject(GameObject? @object)
     {
-        for (StdList<HomelessObject>.Iterator it = homelessObjects.begin(); it != homelessObjects.end(); ++it)
+        for (int index = 0; index < ServerModule.Current.homelessObjects.Count; index++)
         {
-            if (it.Value.@object == @object)
+            if (ServerModule.Current.homelessObjects[index].@object == @object)
             {
-                homelessObjects.erase(it);
+                ServerModule.Current.homelessObjects.RemoveAt(index);
                 ForgetFound(@object);
 
                 ObjectDestroyedMessage message = new ObjectDestroyedMessage();
@@ -133,15 +134,15 @@ public static partial class Globals
         HomelessObject homeless = new HomelessObject();
         homeless.@object = @object;
         homeless.parms.CopyFrom(parms);
-        homelessObjects.push_back(homeless);
+        ServerModule.Current.homelessObjects.Add(homeless);
     }
 
     public static void ForgetObject(uint id)
     {
-        GameObject? @object = lastFound.get();
+        GameObject? @object = ServerModule.Current.lastFound.get();
         if (@object != null && CObjectCast<CSimple>(@object).get_id() == id)
         {
-            lastFound.CopyFrom((GameObject?)null);
+            ServerModule.Current.lastFound.CopyFrom((GameObject?)null);
         }
     }
 
@@ -172,7 +173,7 @@ public static partial class Globals
 
         if ((id & SysDB.solarHashConst) != 0)
         {
-            if (SysDB.globalSolarMap.TryGetValue(id, out GameObject? found))
+            if (ServerModule.Current.globalSolarMap.TryGetValue(id, out GameObject? found))
             {
                 @object = found;
                 system = @object.starSystem;
@@ -181,7 +182,7 @@ public static partial class Globals
         }
         else
         {
-            if (SysDB.globalNonSolarMap.TryGetValue(id, out GameObject? found))
+            if (ServerModule.Current.globalNonSolarMap.TryGetValue(id, out GameObject? found))
             {
                 @object = found;
                 system = @object.starSystem;
@@ -189,7 +190,7 @@ public static partial class Globals
             }
         }
 
-        foreach (var homeless in homelessObjects)
+        foreach (var homeless in ServerModule.Current.homelessObjects)
         {
             if (homeless.@object.get_id() == id)
             {
@@ -207,21 +208,21 @@ public static partial class Globals
         dock_object = 0;
         dock_index = -1;
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         StarSystem? system = FindStarSystem(player.system);
         bool docked = false;
 
         if ((player.launchBase & ID_MASK) != 0)
         {
-            StdList<IObjRW?> docks = new();
+            List<IObjRW?> docks = new();
             if (system != null)
             {
                 system.find_docking(docks, player.launchBase);
             }
 
-            if (!docks.empty())
+            if (docks.Count != 0)
             {
-                GameObject? dock = (GameObject?)docks.front();
+                GameObject? dock = (GameObject?)docks[0];
                 dock_object = dock.get_id();
                 if ((dock.get_object_type() & OBJ_DOCKING_RING) != 0)
                 {
@@ -229,12 +230,12 @@ public static partial class Globals
                 }
                 else
                 {
-                    freeTerminal = -1;
+                    ServerModule.Current.freeTerminal = -1;
                     FreeTerminalMessage message = new FreeTerminalMessage();
                     message.client = client;
                     message.@object = dock_object;
                     SendControllerMessage((int)CONTROLLER_MSG_FREE_TERMINAL, message);
-                    dock_index = freeTerminal == -1 ? 0 : freeTerminal;
+                    dock_index = ServerModule.Current.freeTerminal == -1 ? 0 : ServerModule.Current.freeTerminal;
                 }
 
                 Matrix3 matrix = default;
@@ -244,7 +245,7 @@ public static partial class Globals
             }
             else
             {
-                SERVER_WARNING("Server/Space/ServerSpace.cpp", 333, "No docking rings for base %X", player.launchBase);
+                SERVER_WARNING("Server/Space/ServerSpace.cpp", 333, $"No docking rings for base {player.launchBase:X}");
 
                 CSimple? @base = system != null ? CObjectCast<CSimple>(system.find(player.launchBase)) : null;
                 if (@base != null)
@@ -286,38 +287,17 @@ public static partial class Globals
 
 internal static partial class ServerSpace_cpp
 {
-    internal static int freeTerminal;
-
-    internal static Watcher<GameObject> lastFound = new();
-
-    internal static StdList<Ship?> jumpedShips = new();
-
-    public partial class HomelessObject : IClone<HomelessObject>
+    public partial class HomelessObject
     {
         public PhySys.CreateParms parms = new();
         public GameObject? @object;
-
-        public HomelessObject Clone()
-        {
-            HomelessObject copy = new HomelessObject();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(HomelessObject other)
-        {
-            parms.CopyFrom(other.parms);
-            @object = other.@object;
-        }
     }
-
-    internal static StdList<HomelessObject> homelessObjects = new(() => new HomelessObject());
 
     internal static void UpdatePhantoms()
     {
-        phantomsUpdating = true;
+        ServerModule.Current.phantomsUpdating = true;
 
-        foreach (var listener in phantoms)
+        foreach (var listener in ServerModule.Current.phantoms)
         {
             foreach (var id in listener.entered)
             {
@@ -327,7 +307,7 @@ internal static partial class ServerSpace_cpp
                 message.system = listener.system;
                 SendControllerMessage((int)CONTROLLER_MSG_PHANTOM_ENTER, message);
             }
-            listener.entered.clear();
+            listener.entered.Clear();
 
             foreach (var id in listener.left)
             {
@@ -337,17 +317,28 @@ internal static partial class ServerSpace_cpp
                 message.system = listener.system;
                 SendControllerMessage((int)CONTROLLER_MSG_PHANTOM_LEAVE, message);
             }
-            listener.left.clear();
+            listener.left.Clear();
         }
 
-        phantomsUpdating = false;
+        ServerModule.Current.phantomsUpdating = false;
     }
 
     internal static void ForgetFound(GameObject? @object)
     {
-        if (lastFound.get() == @object)
+        if (ServerModule.Current.lastFound.get() == @object)
         {
-            lastFound.CopyFrom((GameObject?)null);
+            ServerModule.Current.lastFound.CopyFrom((GameObject?)null);
         }
     }
+}
+
+public sealed partial class ServerModule
+{
+    internal int freeTerminal;
+
+    internal readonly Watcher<GameObject> lastFound = new();
+
+    internal readonly List<Ship?> jumpedShips = new();
+
+    internal readonly List<ServerSpace_cpp.HomelessObject> homelessObjects = new();
 }

@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
 public static partial class UIPage
@@ -65,11 +67,11 @@ public static partial class UIPage
     {
         public void clear()
         {
-            controls.clear();
+            controls.Clear();
             page.Zero();
         }
 
-        public StdList<UIPage.ControlDesc?> controls = new();
+        public List<UIPage.ControlDesc?> controls = [];
         public UIPage.PageDesc page = new();
     }
 

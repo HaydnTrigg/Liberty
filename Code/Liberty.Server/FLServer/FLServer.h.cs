@@ -2,23 +2,16 @@ global using static Liberty.Server.FLServer_h;
 
 namespace Liberty.Server;
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 372)]
-public partial struct ServerConfig
+public sealed partial class ServerConfig
 {
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public int version;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public Array33<char> name;
-    [global::System.Runtime.InteropServices.FieldOffset(70)] public Array129<char> description;
-    [global::System.Runtime.InteropServices.FieldOffset(328)] public Array17<char> password;
-    [global::System.Runtime.InteropServices.FieldOffset(362)] public byte allow_new_players;
-    [global::System.Runtime.InteropServices.FieldOffset(363)] public byte internet_accessible;
-    [global::System.Runtime.InteropServices.FieldOffset(364)] public int max_players;
-    [global::System.Runtime.InteropServices.FieldOffset(368)] public byte allow_pvp;
-    [global::System.Runtime.InteropServices.FieldOffset(369)] public byte multiple_characters;
-
-    public void Zero()
-    {
-        this = default;
-    }
+    public string name = "";
+    public string description = "";
+    public string password = "";
+    public bool allow_new_players = true;
+    public bool internet_accessible = true;
+    public int max_players = 16;
+    public bool allow_pvp;
+    public bool multiple_characters = true;
 }
 
 public partial class ServerConfigOverrides
@@ -43,7 +36,7 @@ public partial class FLServerApp
     }
 
     private ServerConfigOverrides m_overrides = new();
-    private CFile? m_bandwidthLog;
+    private global::System.IO.StreamWriter? m_bandwidthLog;
     private string m_censusPath = "";
 }
 

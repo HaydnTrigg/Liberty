@@ -1,5 +1,7 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
+using static System.FormattableString;
 using static Liberty.Client.CliArch_cpp;
 
 public static partial class Archetype_Client
@@ -222,7 +224,6 @@ public static partial class Archetype_Client
             lodRange = -1.0f;
             archetype = null;
             refCount = 0;
-            loader = null;
             materialsLoaded = false;
             active = false;
             hookedUp = false;
@@ -294,19 +295,12 @@ public static partial class Archetype_Client
         {
             if (materialsLoaded)
             {
-                if (loader != null)
+                foreach (MaterialLibEntry? loaded in loadedLibs)
                 {
-                    SafeWaitForSingleObject(loader.handle, 60000);
-                    loader.Delete();
-                    loader = null;
-                    activate();
-                }
-
-                foreach (ref MaterialLibEntry? lib in loadedLibs)
-                {
+                    MaterialLibEntry? lib = loaded;
                     MaterialLib_Release(ref lib);
                 }
-                loadedLibs.clear();
+                loadedLibs.Clear();
 
                 materialsLoaded = false;
                 active = false;
@@ -322,7 +316,7 @@ public static partial class Archetype_Client
             if (ini.is_value("material_library"))
             {
                 int id = !ini.is_value_empty(2) ? ini.get_value_int(2) : -1;
-                materialLibs.push_back(new Archetype_Client.MaterialLibRef(new UniqueCacheString(ini.get_value_string()), id));
+                materialLibs.Add(new Archetype_Client.MaterialLibRef(new UniqueCacheString(ini.get_value_string()), id));
             }
             else if (ArchLod_ReadValue(ini, ref lods))
             {
@@ -371,14 +365,14 @@ public static partial class Archetype_Client
                     MaterialLibEntry? lib = MaterialLib_Load(@ref.file, !preload, @ref.id);
                     if (lib != null)
                     {
-                        loadedLibs.push_back(lib);
+                        loadedLibs.Add(lib);
                     }
                 }
 
                 MaterialLibEntry? lib2 = MaterialLib_Load(archetype.archName, !preload, -1);
                 if (lib2 != null)
                 {
-                    loadedLibs.push_back(lib2);
+                    loadedLibs.Add(lib2);
                 }
 
                 if (!preload)
@@ -689,7 +683,7 @@ public static partial class Archetype_Client
 
             if (ini.is_value("munition_hit_effect"))
             {
-                hitEffectIds.push_back(new ID_String(ini.get_value_string()).id);
+                hitEffectIds.Add(new ID_String(ini.get_value_string()).id);
             }
             else if (ini.is_value("HP_trail_parent"))
             {
@@ -723,11 +717,11 @@ public static partial class Archetype_Client
 
         public EffectArch? GetHitEffect()
         {
-            if (hitEffects.empty())
+            if (hitEffects.Count == 0)
             {
                 return null;
             }
-            return hitEffects[(int)((ulong)hitEffects.size() * (ulong)CRuntime.rand() / (ulong)(CRuntime.RAND_MAX + 1))];
+            return hitEffects[GameRandom.Next(hitEffects.Count)];
         }
     }
 }
@@ -1480,8 +1474,7 @@ public static partial class Archetype_Client
             {
                 if (other_value != value)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %f: '%s' changed to %f.", "Lancer/cmn/CliArch.cpp", 1277, value, name,
-                        other_value);
+                    GameLog.Warning(Invariant($"Lancer/cmn/CliArch.cpp(1277) : *** WARNING: {value:F6}: '{name}' changed to {other_value:F6}."));
                     value = other_value;
                 }
             }
@@ -1672,7 +1665,7 @@ public static partial class Globals
             ForEachArchetype(kind.enumerate, (Archetype.Root arch) =>
             {
                 count++;
-                using CensusScope scope = new(census, "cli_archetype.%s 0x%08x", kind.name, arch.get_id());
+                using CensusScope scope = new(census, $"cli_archetype.{kind.name} 0x{arch.get_id():x8}");
                 Archetype_Client.CliRoot? root = (Archetype_Client.CliRoot?)arch.cliObj;
                 census.flag("has_cli_obj", root != null);
                 if (root != null)
@@ -1681,7 +1674,7 @@ public static partial class Globals
                 }
             });
 
-            using CensusScope scope2 = new(census, "cli_archetype.%s", kind.name);
+            using CensusScope scope2 = new(census, $"cli_archetype.{kind.name}");
             census.integer("count", count);
         }
     }
@@ -1689,33 +1682,31 @@ public static partial class Globals
 
 internal static partial class CliArch_cpp
 {
-    internal static void ReadHitEffect(INI_Reader ini, StdVector<Archetype_Client.HitEffect> effects)
+    internal static void ReadHitEffect(INI_Reader ini, List<Archetype_Client.HitEffect> effects)
     {
-        float threshold = ini.get_value_float(0);
-        effects.push_back(new Archetype_Client.HitEffect());
-        Archetype_Client.HitEffect effect = effects.back();
-        effect.threshold = threshold;
+        Archetype_Client.HitEffect effect = new() { threshold = ini.get_value_float(0) };
+        effects.Add(effect);
         for (uint i = 1; !ini.is_value_empty(i); i++)
         {
-            effect.ids.push_back(new ID_String(ini.get_value_string(i)).id);
+            effect.ids.Add(new ID_String(ini.get_value_string(i)).id);
         }
     }
 
-    internal static EffectArch? PickHitEffect(StdVector<Archetype_Client.HitEffect> effects, float hit)
+    internal static EffectArch? PickHitEffect(List<Archetype_Client.HitEffect> effects, float hit)
     {
-        if (effects.empty())
+        if (effects.Count == 0)
         {
             return null;
         }
 
-        for (int i = 0; i < effects.size(); i++)
+        for (int i = 0; i < effects.Count; i++)
         {
             if (hit < effects[i].threshold)
             {
                 return i != 0 ? effects[i - 1].Pick() : null;
             }
         }
-        return effects.back().Pick();
+        return effects[^1].Pick();
     }
 
     internal static float ReadTurnAngle(INI_Reader ini)
@@ -1742,18 +1733,18 @@ internal static partial class CliArch_cpp
         }
     }
 
-    internal static void WriteHitEffects(CensusWriter census, string? key, StdVector<Archetype_Client.HitEffect> effects)
+    internal static void WriteHitEffects(CensusWriter census, string? key, List<Archetype_Client.HitEffect> effects)
     {
-        using CensusScope scope = new(census, "%s", key);
-        census.integer("count", effects.size());
-        for (int i = 0; i < effects.size(); i++)
+        using CensusScope scope = new(census, key!);
+        census.integer("count", effects.Count);
+        for (int i = 0; i < effects.Count; i++)
         {
-            using CensusScope element = new(census, "[%u]", (uint)i);
+            using CensusScope element = new(census, $"[{(uint)i}]");
             census.real("threshold", effects[i].threshold);
-            census.integer("effect.count", effects[i].ids.size());
-            for (int j = 0; j < effects[i].ids.size(); j++)
+            census.integer("effect.count", effects[i].ids.Count);
+            for (int j = 0; j < effects[i].ids.Count; j++)
             {
-                string name = Text.Fit(CFormat.Sprintf("effect[%u]", (uint)j), 31);
+                string name = $"effect[{j}]";
                 census.hex(name, effects[i].ids[j]);
             }
         }
@@ -1764,22 +1755,22 @@ internal static partial class CliArch_cpp
         int index = 0;
         for (LodRanges? lod = root.lods; lod != null; lod = lod.next)
         {
-            using CensusScope scope = new(census, "lod[%d]", index++);
+            using CensusScope scope = new(census, $"lod[{index++}]");
             census.hex("obj", lod.crc);
             census.integer("min_spec_lod", lod.minSpecLod);
             for (int i = 0; i <= MAX_LODS; i++)
             {
-                string name = Text.Fit(CFormat.Sprintf("range[%d]", i), 31);
+                string name = $"range[{i}]";
                 census.real(name, lod.ranges[i]);
             }
         }
         census.integer("lod.count", index);
         census.real("distance_render", root.distanceRender);
         census.text("envmap_material", root.envmapMaterial.value);
-        census.integer("material_library.count", root.materialLibs.size());
-        for (int i = 0; i < root.materialLibs.size(); i++)
+        census.integer("material_library.count", root.materialLibs.Count);
+        for (int i = 0; i < root.materialLibs.Count; i++)
         {
-            using CensusScope scope = new(census, "material_library[%u]", (uint)i);
+            using CensusScope scope = new(census, $"material_library[{(uint)i}]");
             census.text("file", root.materialLibs[i].file.value);
             census.integer("id", root.materialLibs[i].id);
         }
@@ -1822,10 +1813,10 @@ internal static partial class CliArch_cpp
             if (root is Archetype_Client.CliMunition munition)
             {
                 census.text("hp_trail_parent", munition.hpTrailParent.value);
-                census.integer("munition_hit_effect.count", munition.hitEffectIds.size());
-                for (int i = 0; i < munition.hitEffectIds.size(); i++)
+                census.integer("munition_hit_effect.count", munition.hitEffectIds.Count);
+                for (int i = 0; i < munition.hitEffectIds.Count; i++)
                 {
-                    string name = Text.Fit(CFormat.Sprintf("munition_hit_effect[%u]", (uint)i), 47);
+                    string name = $"munition_hit_effect[{i}]";
                     census.hex(name, munition.hitEffectIds[i]);
                 }
             }

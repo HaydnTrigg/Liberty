@@ -1,7 +1,6 @@
 global using static Liberty.Physics.ivp_3d_solver;
 
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Liberty.Physics;
 
@@ -16,9 +15,15 @@ public partial class IVP_U_Matrix_Cache
 	public IVP_Real_Object @object;
 	public IVP_Core core;
 
-	public readonly byte[] m_world_f_object = new byte[IVP_3D_SOLVER_MAX_STEPS_PER_PSI + 1];
+	public enum M_Source : byte
+	{
+		M_NULL,
+		M_MATRIZES,
+		M_CACHE_OBJECT,
+	}
+
+	public readonly M_Source[] m_world_f_object = new M_Source[IVP_3D_SOLVER_MAX_STEPS_PER_PSI + 1];
 	private IVP_Cache_Object m_world_f_object_cache;
-	public const byte M_NULL = 0, M_MATRIZES = 1, M_CACHE_OBJECT = 2;
 
 	public readonly IVP_U_Matrix[] matrizes = new IVP_U_Matrix[IVP_3D_SOLVER_MAX_STEPS_PER_PSI + 1];
 
@@ -26,17 +31,17 @@ public partial class IVP_U_Matrix_Cache
 	{
 		switch (m_world_f_object[index])
 		{
-			case M_MATRIZES: return ref matrizes[index];
-			case M_CACHE_OBJECT: return ref m_world_f_object_cache.m_world_f_object;
-			default: return ref Unsafe.NullRef<IVP_U_Matrix>();
+			case M_Source.M_MATRIZES: return ref matrizes[index];
+			case M_Source.M_CACHE_OBJECT: return ref m_world_f_object_cache.m_world_f_object;
+			default: throw ivp_fatal_error();
 		}
 	}
 
 	public ref IVP_U_Matrix calc_matrix_at(IVP_Time t, int index)
 	{
-		if (m_world_f_object[index] == M_NULL)
+		if (m_world_f_object[index] == M_Source.M_NULL)
 		{
-			m_world_f_object[index] = M_MATRIZES;
+			m_world_f_object[index] = M_Source.M_MATRIZES;
 			@object.calc_at_matrix(t, ref get_m_world_f_object(index));
 		}
 		return ref get_m_world_f_object(index);
@@ -56,16 +61,16 @@ public partial class IVP_U_Matrix_Cache
 		{
 			for (int i = IVP_3D_SOLVER_MAX_STEPS_PER_PSI; i >= 0; i--)
 			{
-				m_world_f_object[i] = M_CACHE_OBJECT;
+				m_world_f_object[i] = M_Source.M_CACHE_OBJECT;
 			}
 		}
 		else
 		{
 			for (int i = IVP_3D_SOLVER_MAX_STEPS_PER_PSI; i > 0; i--)
 			{
-				m_world_f_object[i] = M_NULL;
+				m_world_f_object[i] = M_Source.M_NULL;
 			}
-			m_world_f_object[0] = M_CACHE_OBJECT;
+			m_world_f_object[0] = M_Source.M_CACHE_OBJECT;
 		}
 	}
 

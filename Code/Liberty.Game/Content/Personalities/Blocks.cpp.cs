@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.Blocks_cpp;
 
 public static partial class Globals
@@ -814,8 +816,7 @@ public static partial class Globals
             }
             else if (ini.is_value("attack_order"))
             {
-                string value = ini.get_value_string()!;
-                ReadAttackOrder(block, ref value);
+                ReadAttackOrder(block, ini.get_value_string()!);
             }
             else if (ini.is_value("attack_preference"))
             {
@@ -824,8 +825,7 @@ public static partial class Globals
             }
             else if (ini.is_value("attack_subtarget_order"))
             {
-                string value = ini.get_value_string()!;
-                ReadAttackSubtargetOrder(block, ref value);
+                ReadAttackSubtargetOrder(block, ini.get_value_string()!);
             }
             else if (ini.is_value("field_targeting"))
             {
@@ -848,39 +848,39 @@ public static partial class Globals
 
 internal static partial class Blocks_cpp
 {
-    internal static readonly NamedValue[] DIRECTIONS =
+    internal static readonly ImmutableArray<NamedValue> DIRECTIONS =
     [
         new NamedValue { name = "LEFT", value = 0 },
         new NamedValue { name = "RIGHT", value = 1 },
         new NamedValue { name = "UP", value = 2 },
         new NamedValue { name = "DOWN", value = 3 },
     ];
-    internal static readonly NamedValue[] EVADE_DODGE_STYLES =
+    internal static readonly ImmutableArray<NamedValue> EVADE_DODGE_STYLES =
     [
         new NamedValue { name = "WAGGLE", value = 0 },
         new NamedValue { name = "WAGGLE_RANDOM", value = 1 },
         new NamedValue { name = "SLIDE", value = 2 },
         new NamedValue { name = "CORKSCREW", value = 3 },
     ];
-    internal static readonly NamedValue[] EVADE_BREAK_STYLES =
+    internal static readonly ImmutableArray<NamedValue> EVADE_BREAK_STYLES =
     [
         new NamedValue { name = "SIDEWAYS", value = 0 },
         new NamedValue { name = "OUTRUN", value = 1 },
         new NamedValue { name = "REVERSE", value = 2 },
     ];
-    internal static readonly NamedValue[] BUZZ_HEAD_TOWARD_STYLES =
+    internal static readonly ImmutableArray<NamedValue> BUZZ_HEAD_TOWARD_STYLES =
     [
         new NamedValue { name = "STRAIGHT_TO", value = 0 },
         new NamedValue { name = "SLIDE", value = 1 },
         new NamedValue { name = "WAGGLE", value = 2 },
     ];
-    internal static readonly NamedValue[] BUZZ_PASS_BY_STYLES =
+    internal static readonly ImmutableArray<NamedValue> BUZZ_PASS_BY_STYLES =
     [
         new NamedValue { name = "STRAIGHT_BY", value = 0 },
         new NamedValue { name = "BREAK_AWAY", value = 1 },
         new NamedValue { name = "ENGINE_KILL", value = 2 },
     ];
-    internal static readonly NamedValue[] FORMATION_EXIT_MODES =
+    internal static readonly ImmutableArray<NamedValue> FORMATION_EXIT_MODES =
     [
         new NamedValue { name = "BREAK_AWAY_FROM_CENTER", value = 0 },
         new NamedValue { name = "BREAK_AWAY_FROM_CENTER_AFTERBURNER", value = 1 },
@@ -888,12 +888,12 @@ internal static partial class Blocks_cpp
         new NamedValue { name = "OUTRUN", value = 3 },
         new NamedValue { name = "NOTHING", value = 5 },
     ];
-    internal static readonly NamedValue[] FIRE_STYLES =
+    internal static readonly ImmutableArray<NamedValue> FIRE_STYLES =
     [
         new NamedValue { name = "MULTIPLE", value = 0 },
         new NamedValue { name = "SINGLE", value = 1 },
     ];
-    internal static readonly NamedValue[] TOUGHNESSES =
+    internal static readonly ImmutableArray<NamedValue> TOUGHNESSES =
     [
         new NamedValue { name = "EASIEST", value = (int)Pub.AI.Personality.TOUGHNESS_TYPE.EASIEST },
         new NamedValue { name = "EASY", value = (int)Pub.AI.Personality.TOUGHNESS_TYPE.EASY },
@@ -901,14 +901,14 @@ internal static partial class Blocks_cpp
         new NamedValue { name = "HARD", value = (int)Pub.AI.Personality.TOUGHNESS_TYPE.HARD },
         new NamedValue { name = "HARDEST", value = (int)Pub.AI.Personality.TOUGHNESS_TYPE.HARDEST },
     ];
-    internal static readonly NamedValue[] FIELD_TARGETINGS =
+    internal static readonly ImmutableArray<NamedValue> FIELD_TARGETINGS =
     [
         new NamedValue { name = "NEVER", value = 0 },
         new NamedValue { name = "LOW_DENSITY", value = 1 },
         new NamedValue { name = "HIGH_DENSITY", value = 2 },
         new NamedValue { name = "ALWAYS", value = 3 },
     ];
-    internal static readonly NamedValue[] ATTACK_TARGETS =
+    internal static readonly ImmutableArray<NamedValue> ATTACK_TARGETS =
     [
         new NamedValue { name = "FIGHTER", value = 0 },
         new NamedValue { name = "FREIGHTER", value = 1 },
@@ -924,7 +924,7 @@ internal static partial class Blocks_cpp
         new NamedValue { name = "ANYTHING", value = 11 },
     ];
     internal const int ATTACK_TARGET_END = 12;
-    internal static readonly NamedValue[] SUBTARGETS =
+    internal static readonly ImmutableArray<NamedValue> SUBTARGETS =
     [
         new NamedValue { name = "ANYTHING", value = 6 },
         new NamedValue { name = "GUNS", value = 0 },
@@ -936,14 +936,14 @@ internal static partial class Blocks_cpp
     ];
     internal const int SUBTARGET_END = 7;
 
-    internal static bool FindName(NamedValue[] table, string? name, ref int value)
+    internal static bool FindName(ImmutableArray<NamedValue> table, string? name, ref int value)
     {
         return FindNamedValue(table, (uint)table.Length, name, ref value);
     }
 
     internal static bool StringToBool(string? value)
     {
-        return CRuntime.StrICmp(value, "FALSE") != 0;
+        return !string.Equals(value, "FALSE", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static bool ReadBool(INI_Reader ini)
@@ -956,7 +956,7 @@ internal static partial class Blocks_cpp
         return ini.get_value_float(0) * MathConstants.DegreesToRadians;
     }
 
-    internal static void ReadWeight(INI_Reader ini, NamedValue[] names, float[] weights)
+    internal static void ReadWeight(INI_Reader ini, ImmutableArray<NamedValue> names, float[] weights)
     {
         string? name = ini.get_value_string(0);
         float weight = ini.get_value_float(1);
@@ -974,19 +974,25 @@ internal static partial class Blocks_cpp
         return (Pub.AI.Personality.TOUGHNESS_TYPE)toughness;
     }
 
-    internal static void ReadAttackOrder(Pub.AI.Personality.JobStruct block, ref string value)
+    internal static string[] SplitList(string value) =>
+        value.Split([' ', ',', '\t', '\n'], StringSplitOptions.RemoveEmptyEntries);
+
+    internal static void ReadAttackOrder(Pub.AI.Personality.JobStruct block, string value)
     {
-        const string delimiters = " ,\t\n";
         uint last = (uint)(block.attack_order.Length - 1);
         uint count = 0;
-        for (string? token = CRuntime.strtok(value, delimiters); token != null && count < last; token = CRuntime.strtok(null, delimiters))
+        foreach (string token in SplitList(value))
         {
+            if (count >= last)
+            {
+                break;
+            }
             int type = 0;
             if (FindName(ATTACK_TARGETS, token, ref type))
             {
                 block.attack_order[count].type = type;
                 block.attack_order[count].distance = 5000.0f;
-                block.attack_order[count].weapons = 15;
+                block.attack_order[count].weapons = AttackWeapons.ALL;
                 count++;
             }
         }
@@ -1006,36 +1012,39 @@ internal static partial class Blocks_cpp
             ref Pub.AI.Personality.JobStruct.AttackOrder order = ref block.attack_order[index];
             order.type = type;
             order.distance = ini.get_value_float(1);
-            order.weapons = 0;
+            order.weapons = AttackWeapons.NONE;
 
-            string weapons = CRuntime._strupr(Text.Fit(ini.get_value_string(2), 259));
-            if (weapons.IndexOf("GUNS", global::System.StringComparison.Ordinal) >= 0)
+            string weapons = ini.get_value_string(2)!;
+            if (weapons.Contains("GUNS", StringComparison.OrdinalIgnoreCase))
             {
-                order.weapons |= 1;
+                order.weapons |= AttackWeapons.GUNS;
             }
-            if (weapons.IndexOf("GUIDED", global::System.StringComparison.Ordinal) >= 0)
+            if (weapons.Contains("GUIDED", StringComparison.OrdinalIgnoreCase))
             {
-                order.weapons |= 2;
+                order.weapons |= AttackWeapons.GUIDED;
             }
-            if (weapons.IndexOf("UNGUIDED", global::System.StringComparison.Ordinal) >= 0)
+            if (weapons.Contains("UNGUIDED", StringComparison.OrdinalIgnoreCase))
             {
-                order.weapons |= 4;
+                order.weapons |= AttackWeapons.UNGUIDED;
             }
-            if (weapons.IndexOf("TORPEDO", global::System.StringComparison.Ordinal) >= 0)
+            if (weapons.Contains("TORPEDO", StringComparison.OrdinalIgnoreCase))
             {
-                order.weapons |= 8;
+                order.weapons |= AttackWeapons.TORPEDO;
             }
         }
         block.attack_order[index + 1].type = ATTACK_TARGET_END;
     }
 
-    internal static void ReadAttackSubtargetOrder(Pub.AI.Personality.JobStruct block, ref string value)
+    internal static void ReadAttackSubtargetOrder(Pub.AI.Personality.JobStruct block, string value)
     {
-        const string delimiters = " ,\t\n";
         uint last = (uint)(block.attack_subtarget_order.Length - 1);
         uint count = 0;
-        for (string? token = CRuntime.strtok(value, delimiters); token != null && count < last; token = CRuntime.strtok(null, delimiters))
+        foreach (string token in SplitList(value))
         {
+            if (count >= last)
+            {
+                break;
+            }
             int part = 0;
             if (FindName(SUBTARGETS, token, ref part))
             {
@@ -1045,29 +1054,29 @@ internal static partial class Blocks_cpp
         block.attack_subtarget_order[count] = SUBTARGET_END;
     }
 
-    internal static int ReadLootPreference(string? value)
+    internal static LootPreference ReadLootPreference(string? value)
     {
         if (value!.IndexOf("LT_ALL", global::System.StringComparison.Ordinal) >= 0)
         {
-            return 7;
+            return LootPreference.LT_ALL;
         }
         if (value.IndexOf("LT_NONE", global::System.StringComparison.Ordinal) >= 0)
         {
-            return 0;
+            return LootPreference.LT_NONE;
         }
 
-        int loot = 0;
+        LootPreference loot = LootPreference.LT_NONE;
         if (value.IndexOf("LT_COMMODITIES", global::System.StringComparison.Ordinal) >= 0)
         {
-            loot = 1;
+            loot = LootPreference.LT_COMMODITIES;
         }
         if (value.IndexOf("LT_EQUIPMENT", global::System.StringComparison.Ordinal) >= 0)
         {
-            loot |= 2;
+            loot |= LootPreference.LT_EQUIPMENT;
         }
         if (value.IndexOf("LT_POTIONS", global::System.StringComparison.Ordinal) >= 0)
         {
-            loot |= 4;
+            loot |= LootPreference.LT_POTIONS;
         }
         return loot;
     }

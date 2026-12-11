@@ -24,7 +24,7 @@ public partial class Solar
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CSOLAR_OBJECT);
         archetype.create_instance(CBase_state.cobj);
-        DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
     }
 
@@ -39,7 +39,7 @@ public partial class Solar
             return false;
         }
 
-        CObjectCast<CSolar>(CBase_state.cobj).update(delta, CObject.UPDATE_DEFAULT);
+        CObjectCast<CSolar>(CBase_state.cobj).update(delta, UpdateFlags.DEFAULT);
         return true;
     }
 
@@ -85,11 +85,11 @@ public partial class Solar
 
     public void get_arrival_point(ref Vector position, ref Matrix3 orientation)
     {
-        uint type = get_object_type();
+        ObjectType type = get_object_type();
         if ((type & OBJ_JUMP_GATE) != 0 || (type & OBJ_JUMP_HOLE) != 0)
         {
             ref readonly Transform transform = ref get_transform();
-            float angle = (float)(CRuntime.rand() * (1.0f / 32768.0f) * (2.0 * MathConstants.Pi));
+            float angle = (float)(GameRandom.NextSingle() * (2.0 * MathConstants.Pi));
             Vector offset = new Vector((float)(global::System.Math.Cos(angle) * 500.0), (float)(global::System.Math.Sin(angle) * 500.0), -350.0f);
             position = transform * offset;
             orientation = transform.Orientation;
@@ -102,7 +102,7 @@ public partial class Solar
         }
         else
         {
-            SERVER_ERROR("Server/Space/Solar.cpp", 164, "%s", "Invalid type in ChooseSystemArrivalLocation()");
+            SERVER_ERROR("Server/Space/Solar.cpp", 164, "Invalid type in ChooseSystemArrivalLocation()");
             position = new Vector(35000.0f, 0.0f, 35000.0f);
             orientation = Matrix3.Identity;
         }

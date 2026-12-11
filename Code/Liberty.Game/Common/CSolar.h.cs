@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -19,7 +20,7 @@ public partial class CSolar : CEqObj
         }
 
         public ID_String nickname = new();
-        public byte visit;
+        public VisitFlags visit;
         public ID_String parent = new();
         public bool destructible;
         public bool dynamic;
@@ -30,27 +31,27 @@ public partial class CSolar : CEqObj
         public uint tradelaneSpaceName;
         public float atmosphereRange;
         public uint dockBase;
-        public StdList<CacheString> animations = new();
+        public List<CacheString> animations = [];
     }
 
     public bool is_planetary()
     {
-        return (type & 0x7) != 0;
+        return (type & (OBJ_MOON | OBJ_PLANET | OBJ_SUN)) != 0;
     }
 
     public bool is_system_gate()
     {
-        return type == (type & 0xC40);
+        return type == (type & OBJ_GATES);
     }
 
     public bool is_waypoint()
     {
-        return (type & 0x200) != 0;
+        return (type & OBJ_WAYPOINT) != 0;
     }
 
     public bool is_lane_ring()
     {
-        return (type & 0x80) != 0;
+        return (type & OBJ_TRADELANE_RING) != 0;
     }
 
     public Archetype.Solar? solararch()
@@ -98,10 +99,10 @@ public partial class CSolar : CEqObj
     public ContinualAnimHandle continualAnim = new();
     public int gateState;
     public float gateTimer;
-    public StdList<ContinualAnimHandle> animations = new();
+    public List<ContinualAnimHandle> animations = [];
     public uint prevRing;
     public uint nextRing;
     public uint tradelaneSpaceName;
-    public byte visitValue;
+    public VisitFlags visitValue;
     public ID_String parentNickname = new();
 }

@@ -22,7 +22,7 @@ public static partial class ZItem
 
         public override void render(global::Liberty.Engine.Cameras.IRenderCamera? camera)
         {
-            @object!.draw(camera, lod.Clone(), in global::System.Runtime.CompilerServices.Unsafe.NullRef<Transform>(), null);
+            @object!.draw(camera, lod.Clone(), null);
         }
 
         public GameObject? @object;

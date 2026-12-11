@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.PilotState_cpp;
@@ -147,7 +148,7 @@ public partial class Surroundings
             return;
         }
         state = s;
-        if (state.ship.get().find_equipment(new global::System.Span<ushort>(ref scanner), 1, 0x80000) != 0)
+        if (state.ship.get().find_equipment(new global::System.Span<ushort>(ref scanner), 1, EquipType.SCANNER) != 0)
         {
             return;
         }
@@ -178,13 +179,12 @@ public partial class Surroundings
         float best = float.MaxValue;
         Vector velocity = default;
 
-        StdList<Watcher<IObjRW>>.Iterator it = missiles.begin();
-        while (it != missiles.end())
+        for (int index = 0; index < missiles.Count;)
         {
-            IObjRW? m = it.Value.get();
+            IObjRW? m = missiles[index].get();
             if (m == null)
             {
-                it = missiles.erase(it);
+                missiles.RemoveAt(index);
                 continue;
             }
             Vector to = state.info.get_center() - m.get_position();
@@ -199,7 +199,7 @@ public partial class Surroundings
                     found = true;
                 }
             }
-            ++it;
+            ++index;
         }
 
         if (found)
@@ -271,7 +271,7 @@ public partial class Surroundings
 
     public IObjRW? get_dock_parent(IObjRW? obj)
     {
-        if (obj == null || (TurnHelper.get_dock_flags(obj) & 3) == 0)
+        if (obj == null || (TurnHelper.get_dock_flags(obj) & (OBJ_MOON | OBJ_PLANET)) == 0)
         {
             return null;
         }
@@ -281,7 +281,7 @@ public partial class Surroundings
         IObjDB.Iterator it = new IObjDB.Iterator();
         it.list = null;
         it.node = null;
-        it.types = 0x20;
+        it.types = OBJ_DOCKING_RING;
         for (IObjRW? parent = db.traverse(it); parent != null; parent = db.traverse(it))
         {
             uint target = 0;
@@ -307,7 +307,7 @@ public partial class Surroundings
         return null;
     }
 
-    public bool get_scanlist(ref ScanList? list, uint types)
+    public bool get_scanlist(ref ScanList? list, ObjectType types)
     {
         if (state.ship.get() == null)
         {
@@ -322,11 +322,11 @@ public partial class Surroundings
         return state.ship.get().get_scanlist(ref list, types, scanlist_held) == 0;
     }
 
-    public StdVector<ShipInfo> get_ships()
+    public List<ShipInfo> get_ships()
     {
         if (!scanlist_held)
         {
-            ships.clear();
+            ships.Clear();
         }
         if (!ships_valid || !scanlist_held)
         {
@@ -334,7 +334,6 @@ public partial class Surroundings
             ScanList? list = null;
             if (get_scanlist(ref list, SCAN_TYPES))
             {
-                ships.reserve(list.count);
                 for (int i = 0; i < list.count; i++)
                 {
                     if (list.list[i].get() is IObjRW obj)
@@ -342,7 +341,7 @@ public partial class Surroundings
                         ShipInfo info = new ShipInfo(state.ship.get(), obj);
                         if ((info.get_type() & SCAN_TYPES) != 0)
                         {
-                            ships.push_back(info);
+                            ships.Add(info);
                         }
                     }
                 }
@@ -354,7 +353,7 @@ public partial class Surroundings
     public void invalidate()
     {
         ships_valid = false;
-        ships.clear();
+        ships.Clear();
     }
 
     public float get_closest_trailing_ship()
@@ -362,7 +361,7 @@ public partial class Surroundings
         float closest = float.MaxValue;
         foreach (ShipInfo other in state.surroundings.get_ships())
         {
-            if ((other.get_type() & 0x7F0000) == 0 || other.is_player())
+            if ((other.get_type() & OBJ_SHIPS) == 0 || other.is_player())
             {
                 continue;
             }
@@ -379,7 +378,7 @@ public partial class Surroundings
         return closest;
     }
 
-    public IObjRW? find_obstacle(uint ignore, uint types)
+    public IObjRW? find_obstacle(uint ignore, ObjectType types)
     {
         float speed = state.info.get_speed();
         if (speed < 5.0f)
@@ -447,7 +446,7 @@ public partial class Surroundings
             }
 
             float t = time;
-            bool boxes = (other.get_type() & 0x20000000) != 0;
+            bool boxes = (other.get_type() & OBJ_ASTEROID) != 0;
             IObjRW? other_leader = null;
             other.get_ship().get_formation_leader(ref other_leader);
             if (other_leader != null && leader != null && other_leader.get_id() == leader.get_id())
@@ -476,7 +475,7 @@ public partial class Surroundings
                 other_box.x1 = other_hi.X;
                 other_box.y1 = other_hi.Y;
                 other_box.z1 = other_hi.Z;
-                hit = boxes_collide(xform, swept, other.get_transform(), other_box) == 1;
+                hit = boxes_collide(xform, swept, other.get_transform(), other_box);
             }
             else
             {
@@ -507,7 +506,7 @@ public partial class Surroundings
         Vector position = TurnHelper.get_center(state.ship.get());
         foreach (ShipInfo other in get_ships())
         {
-            if ((other.get_type() & 0x7F0000) == 0)
+            if ((other.get_type() & OBJ_SHIPS) == 0)
             {
                 continue;
             }
@@ -529,7 +528,7 @@ public partial class Surroundings
     {
         foreach (ShipInfo other in get_ships())
         {
-            if ((other.get_type() & 0x7F0000) == 0)
+            if ((other.get_type() & OBJ_SHIPS) == 0)
             {
                 continue;
             }
@@ -563,7 +562,7 @@ public partial class Surroundings
     {
         if (@event != null)
         {
-            missiles.push_back(new Watcher<IObjRW>(db.find_object(@event.missile)));
+            missiles.Add(new Watcher<IObjRW>(db.find_object(@event.missile)));
         }
     }
 
@@ -823,7 +822,7 @@ public partial class ThrustManager
         if (state.info.is_player() || engine_on != on)
         {
             ushort engine = SUBOBJ_ID_NONE;
-            state.ship.get().find_equipment(new global::System.Span<ushort>(ref engine), 1, 0x20000);
+            state.ship.get().find_equipment(new global::System.Span<ushort>(ref engine), 1, EquipType.ENGINE);
             if (engine != SUBOBJ_ID_NONE)
             {
                 EquipStatus status = new EquipStatus();
@@ -880,7 +879,7 @@ public partial class Maneuvers
         target_type = 0;
         cruise_time = 0.0f;
         gun_count = 0;
-        fire_multiple = 0;
+        fire_multiple = false;
         gun_fire_interval_time = 0.5f;
         auto_turret_interval_time = 0.5f;
         gun_fire_interval_variance_percent = 0.2f;
@@ -928,7 +927,7 @@ public partial class Maneuvers
                         auto_turret_burst_interval_variance_percent) * auto_turret_burst_interval_time;
                     weapon.burst = auto_turret_no_burst_interval_time + random_range(-auto_turret_burst_interval_variance_percent,
                         auto_turret_burst_interval_variance_percent) * auto_turret_no_burst_interval_time;
-                    weapon.cycle = (CRuntime.rand() * (1.0f / 32768.0f) * 0.5f + 0.75f) * auto_turret_interval_time;
+                    weapon.cycle = (GameRandom.NextSingle() * 0.5f + 0.75f) * auto_turret_interval_time;
                 }
                 else
                 {
@@ -954,7 +953,7 @@ public partial class Maneuvers
             case 3:
                 weapon.interval = 0.0f;
                 weapon.burst = 0.0f;
-                weapon.cycle = (CRuntime.rand() * (1.0f / 32768.0f) * 0.4f + 0.8f) * missile_launch_interval_time;
+                weapon.cycle = (GameRandom.NextSingle() * 0.4f + 0.8f) * missile_launch_interval_time;
                 break;
         }
         weapon.timer = random_range(-weapon.cycle, 0.0f);
@@ -1031,14 +1030,14 @@ public partial class Maneuvers
 
         ushort[] gun_ids = new ushort[64];
         gun_count = 0;
-        if (state.ship.get().find_equipment(gun_ids, 64, 0x80) == 0)
+        if (state.ship.get().find_equipment(gun_ids, 64, EquipType.GUN) == 0)
         {
             gun_count = (int)init_weapons(gun_ids, 64, guns, false);
         }
 
         ushort[] mine_ids = new ushort[64];
         mine_count = 0;
-        if (state.ship.get().find_equipment(mine_ids, 64, 0x20) == 0)
+        if (state.ship.get().find_equipment(mine_ids, 64, EquipType.MINE_DROPPER) == 0)
         {
             mine_count = (int)init_weapons(mine_ids, 64, mines, true);
         }
@@ -1051,7 +1050,7 @@ public partial class Maneuvers
             return;
         }
         ushort shield = SUBOBJ_ID_NONE;
-        if (state.ship.get().find_equipment(new global::System.Span<ushort>(ref shield), 1, 0x100) == 0)
+        if (state.ship.get().find_equipment(new global::System.Span<ushort>(ref shield), 1, EquipType.SHIELD) == 0)
         {
             state.ship.get().toggle_item(shield, on, -1);
         }
@@ -1108,7 +1107,7 @@ public partial class Maneuvers
             }
         }
 
-        bool no_guns = (state.info.get_type() & 0xA0) == 0;
+        bool no_guns = (state.info.get_type() & (OBJ_DOCKING_RING | OBJ_TRADELANE_RING)) == 0;
         bool hostile = false;
         for (int i = 0; i < gun_count; i++)
         {
@@ -1159,7 +1158,7 @@ public partial class Maneuvers
             }
             state.ship.get().set_gun_target(gun.id, best, best == player_target ? subtarget : SUBOBJ_ID_NONE, -1);
         }
-        if ((state.info.get_type() & 0x7F0000) == 0)
+        if ((state.info.get_type() & OBJ_SHIPS) == 0)
         {
             state.targets.set_mode(hostile ? 0 : 2);
         }
@@ -1306,7 +1305,7 @@ public partial class Maneuvers
         int result = 2;
         EquipStatus status = new EquipStatus();
         if (state.ship.get().get_equipment_status(status, id) == 0 && status.active && !status.destroyed && !status.disabled &&
-            (status.flags & 0xA) != 0)
+            (status.flags & (LauncherStatus.REFIRE_READY | LauncherStatus.POWERED)) != 0)
         {
             Vector position = TurnHelper.get_center(fire_target);
             CELauncher? launcher = find_launcher(state.ship.get(), id);
@@ -1322,11 +1321,11 @@ public partial class Maneuvers
             {
                 result = 0;
             }
-            if ((status.flags & 4) != 0)
+            if ((status.flags & LauncherStatus.NO_AMMO) != 0)
             {
                 result = 4;
             }
-            if ((status.flags & 8) != 0)
+            if ((status.flags & LauncherStatus.POWERED) != 0)
             {
                 result = 3;
             }
@@ -1358,7 +1357,7 @@ public partial class Maneuvers
         }
 
         Vector to = xform.Translation - state.info.get_center();
-        float r = CRuntime.rand() * (1.0f / 32768.0f);
+        float r = GameRandom.NextSingle();
         float angle;
         if (aim_target.is_player())
         {
@@ -1385,7 +1384,7 @@ public partial class Maneuvers
 
     public void fire_guns()
     {
-        if ((state.targets.weapons & 1) == 0)
+        if ((state.targets.weapons & AttackWeapons.GUNS) == 0)
         {
             return;
         }
@@ -1396,7 +1395,7 @@ public partial class Maneuvers
 
         bool forced = false;
         float cone = gun_fire_accuracy_cone_angle;
-        if ((target_type & 0x30000000) != 0)
+        if ((target_type & (OBJ_LOOT | OBJ_ASTEROID)) != 0)
         {
             forced = true;
             cone = 0.0f;
@@ -1429,7 +1428,7 @@ public partial class Maneuvers
                     {
                         ids[count++] = gun.id;
                     }
-                    if (fire_multiple == 0)
+                    if (!fire_multiple)
                     {
                         break;
                     }
@@ -1458,13 +1457,13 @@ public partial class Maneuvers
         {
             return;
         }
-        if ((target_type & 0x30000000) != 0)
+        if ((target_type & (OBJ_LOOT | OBJ_ASTEROID)) != 0)
         {
             return;
         }
 
         int result = 0;
-        uint allowed = state.targets.weapons;
+        AttackWeapons allowed = state.targets.weapons;
         bool fire = state.surroundings.fire_missiles.active;
         for (int i = 0; i < gun_count; i++)
         {
@@ -1479,7 +1478,7 @@ public partial class Maneuvers
             {
                 if (weapon.seeker)
                 {
-                    if ((allowed & 2) == 0)
+                    if ((allowed & AttackWeapons.GUIDED) == 0)
                     {
                         continue;
                     }
@@ -1487,7 +1486,7 @@ public partial class Maneuvers
                 else
                 {
                     unguided = true;
-                    if ((allowed & 4) == 0)
+                    if ((allowed & AttackWeapons.UNGUIDED) == 0)
                     {
                         continue;
                     }
@@ -1496,7 +1495,7 @@ public partial class Maneuvers
             else if (weapon.kind == 2)
             {
                 unguided = true;
-                if ((allowed & 8) == 0)
+                if ((allowed & AttackWeapons.TORPEDO) == 0)
                 {
                     continue;
                 }
@@ -1530,7 +1529,7 @@ public partial class Maneuvers
             if (pointing || fire)
             {
                 state.ship.get().fire_weapons(new global::System.ReadOnlySpan<ushort>(in weapon.id), 1,
-                    in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), -1);
+                    null, -1);
                 if (weapon.kind != 0)
                 {
                     weapon.timer = -weapon.cycle;
@@ -1545,7 +1544,7 @@ public partial class Maneuvers
         {
             return;
         }
-        if ((target_type & 0x30000000) != 0)
+        if ((target_type & (OBJ_LOOT | OBJ_ASTEROID)) != 0)
         {
             return;
         }
@@ -1561,10 +1560,10 @@ public partial class Maneuvers
                 if (drop || (mine.timer >= 0.0f && mine.ready))
                 {
                     state.ship.get().get_equipment_status(status, mine.id);
-                    if ((status.flags & 0xA) == 0xA)
+                    if ((status.flags & (LauncherStatus.REFIRE_READY | LauncherStatus.POWERED)) == (LauncherStatus.REFIRE_READY | LauncherStatus.POWERED))
                     {
                         state.ship.get().fire_weapons(new global::System.ReadOnlySpan<ushort>(in mine.id), 1,
-                            in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), -1);
+                            null, -1);
                         if (mine.kind != 0)
                         {
                             mine.timer = -mine.cycle;
@@ -1580,7 +1579,7 @@ public partial class Maneuvers
         for (int i = 0; i < mine_count; i++)
         {
             state.ship.get().fire_weapons(new global::System.ReadOnlySpan<ushort>(in mines[i].id), 1,
-                in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), -1);
+                null, -1);
         }
     }
 
@@ -1649,11 +1648,11 @@ public partial class Maneuvers
         switch (p.gun.fire_style)
         {
             case 0:
-                fire_multiple = 1;
+                fire_multiple = true;
                 break;
 
             case 1:
-                fire_multiple = 0;
+                fire_multiple = false;
                 break;
         }
         missile_launch_interval_time = p.missile.missile_launch_interval_time;
@@ -1736,7 +1735,7 @@ public partial class Countermeasures
             active = false;
             time = 0.0f;
             count = 0;
-            if (state.ship.get().find_equipment(ids, 8, 0x40) == 0)
+            if (state.ship.get().find_equipment(ids, 8, EquipType.COUNTERMEASURE_DROPPER) == 0)
             {
                 for (int i = 0; i < 8 && ids[i] != 0; i++)
                 {
@@ -2222,7 +2221,7 @@ public partial class TractorManager
             return;
         }
         state = s;
-        state.ship.get().find_equipment(new global::System.Span<ushort>(ref tractor), 1, 0x100000);
+        state.ship.get().find_equipment(new global::System.Span<ushort>(ref tractor), 1, EquipType.TRACTOR);
     }
 
     public bool tractor_in(IObjRW? l)
@@ -2360,8 +2359,8 @@ internal static partial class PilotState_cpp
     internal const float CARGO_CHECK_TIME = 3.0f;
     internal const float NUDGE_GAIN = 1.5f;
     internal const float POINTING_TOLERANCE = 0.05235987901687622f;
-    internal const uint SCAN_TYPES = 0x7FFDFF;
-    internal const uint OBSTACLE_TYPES = 0x207F8010;
+    internal const ObjectType SCAN_TYPES = OBJ_SHIPS | OBJ_SOLARS;
+    internal const ObjectType OBSTACLE_TYPES = OBJ_SHIPS | OBJ_SATELLITE | OBJ_MISSION_SATELLITE | OBJ_ASTEROID;
 
     internal static CELauncher? find_launcher(IObjRW? ship, ushort id)
     {

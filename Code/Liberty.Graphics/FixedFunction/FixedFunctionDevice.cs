@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using Liberty.Graphics.Interop;
 using Liberty.Graphics.Shaders;
@@ -16,7 +17,7 @@ internal readonly record struct RasterizerKey(uint FillMode, uint CullMode, int 
 internal readonly record struct SamplerKey(uint MinFilter, uint MagFilter, uint MipFilter, uint AddressU, uint AddressV, uint AddressW,
     uint BorderColor, uint MaxMipLevel, uint LodBias, uint MaxAnisotropy);
 
-internal sealed unsafe class FixedFunctionDevice : IDisposable
+internal sealed class FixedFunctionDevice : IDisposable
 {
     private const uint DefaultNormal = 0;
     private const uint DefaultDiffuse = 12;
@@ -29,152 +30,102 @@ internal sealed unsafe class FixedFunctionDevice : IDisposable
 
     private readonly GraphicsDevice device;
     private readonly byte[] vertexCode;
-    private ComPtr<ID3D11VertexShader> vertexShader;
-    private ComPtr<ID3D11PixelShader> pixelShader;
-    private ComPtr<ID3D11Buffer> defaults;
-    private readonly ComPtr<ID3D11Buffer>[] constants = new ComPtr<ID3D11Buffer>[4];
-    private readonly Dictionary<uint, ComPtr<ID3D11InputLayout>> layouts = [];
-    private readonly Dictionary<BlendKey, ComPtr<ID3D11BlendState>> blendStates = [];
-    private readonly Dictionary<DepthStencilKey, ComPtr<ID3D11DepthStencilState>> depthStencilStates = [];
-    private readonly Dictionary<RasterizerKey, ComPtr<ID3D11RasterizerState>> rasterizerStates = [];
-    private readonly Dictionary<SamplerKey, ComPtr<ID3D11SamplerState>> samplers = [];
-    private ComPtr<ID3D11Buffer> vertexRing;
-    private uint vertexRingUsed;
-    private uint vertexRingSize;
-    private ComPtr<ID3D11Buffer> indexRing;
-    private uint indexRingUsed;
-    private uint indexRingSize;
+    private readonly ID3D11VertexShader? vertexShader;
+    private readonly ID3D11PixelShader? pixelShader;
+    private readonly ID3D11Buffer? defaults;
+    private readonly ID3D11Buffer?[] constants = new ID3D11Buffer?[4];
+    private readonly Dictionary<VertexFormat, ID3D11InputLayout?> layouts = [];
+    private readonly Dictionary<BlendKey, ID3D11BlendState?> blendStates = [];
+    private readonly Dictionary<DepthStencilKey, ID3D11DepthStencilState?> depthStencilStates = [];
+    private readonly Dictionary<RasterizerKey, ID3D11RasterizerState?> rasterizerStates = [];
+    private readonly Dictionary<SamplerKey, ID3D11SamplerState?> samplers = [];
+    private readonly UploadRing vertexRing = new(VertexRingSize, BindFlags.VertexBuffer);
+    private readonly UploadRing indexRing = new(IndexRingSize, BindFlags.IndexBuffer);
 
     public FixedFunctionDevice(GraphicsDevice device)
     {
         this.device = device;
         vertexCode = ShaderCode.Load("FixedFunction", "VertexMain");
-        byte[] pixelCode = ShaderCode.Load("FixedFunction", "PixelMain");
-        ID3D11VertexShader* createdVertex = null;
-        ID3D11PixelShader* createdPixel = null;
-        fixed (byte* code = vertexCode)
-        {
-            HResult.Check(device.Device->CreateVertexShader(code, (nuint)vertexCode.Length, null, &createdVertex), "CreateVertexShader(FixedFunction)");
-        }
-        fixed (byte* code = pixelCode)
-        {
-            HResult.Check(device.Device->CreatePixelShader(code, (nuint)pixelCode.Length, null, &createdPixel), "CreatePixelShader(FixedFunction)");
-        }
-        vertexShader = new(createdVertex);
-        pixelShader = new(createdPixel);
+        HResult.Check(device.Device.CreateVertexShader(vertexCode, out vertexShader), "CreateVertexShader(FixedFunction)");
+        HResult.Check(device.Device.CreatePixelShader(ShaderCode.Load("FixedFunction", "PixelMain"), out pixelShader), "CreatePixelShader(FixedFunction)");
 
-        byte* values = stackalloc byte[(int)DefaultsSize];
-        new Span<byte>(values, (int)DefaultsSize).Clear();
-        *(uint*)(values + DefaultDiffuse) = 0xFFFFFFFF;
+        byte[] values = new byte[DefaultsSize];
+        BinaryPrimitives.WriteUInt32LittleEndian(values.AsSpan((int)DefaultDiffuse), 0xFFFFFFFF);
         BufferDescription defaultsDescription = new() { ByteWidth = DefaultsSize, Usage = Usage.Immutable, BindFlags = BindFlags.VertexBuffer };
-        SubresourceData data = new() { SystemMemory = values };
-        ID3D11Buffer* createdDefaults = null;
-        HResult.Check(device.Device->CreateBuffer(&defaultsDescription, &data, &createdDefaults), "CreateBuffer(vertex defaults)");
-        defaults = new(createdDefaults);
+        HResult.Check(device.Device.CreateBuffer<byte>(defaultsDescription, values, out defaults), "CreateBuffer(vertex defaults)");
 
-        uint[] sizes = [(uint)sizeof(TransformConstants), (uint)sizeof(LightingConstants), (uint)sizeof(PixelConstants), (uint)sizeof(DrawConstants)];
-        for (int index = 0; index < sizes.Length; index++)
-        {
-            BufferDescription description = new()
-            {
-                ByteWidth = sizes[index],
-                Usage = Usage.Dynamic,
-                BindFlags = BindFlags.ConstantBuffer,
-                CpuAccessFlags = CpuAccessFlags.Write,
-            };
-            ID3D11Buffer* created = null;
-            HResult.Check(device.Device->CreateBuffer(&description, null, &created), "CreateBuffer(fixed function constants)");
-            constants[index] = new(created);
-        }
+        HResult.Check(device.Device.CreateConstantBuffer<TransformConstants>(out constants[0]), "CreateBuffer(fixed function constants)");
+        HResult.Check(device.Device.CreateConstantBuffer<LightingConstants>(out constants[1]), "CreateBuffer(fixed function constants)");
+        HResult.Check(device.Device.CreateConstantBuffer<PixelConstants>(out constants[2]), "CreateBuffer(fixed function constants)");
+        HResult.Check(device.Device.CreateConstantBuffer<DrawConstants>(out constants[3]), "CreateBuffer(fixed function constants)");
     }
 
-    public bool IsValid => !vertexShader.IsNull && !pixelShader.IsNull && !defaults.IsNull && !constants[3].IsNull;
+    public bool IsValid => vertexShader != null && pixelShader != null && defaults != null && constants[3] != null;
 
     public void Bind()
     {
-        ID3D11DeviceContext* context = device.Context;
-        context->VSSetShader(vertexShader.Pointer, null, 0);
-        context->PSSetShader(pixelShader.Pointer, null, 0);
-        ID3D11Buffer** buffers = stackalloc ID3D11Buffer*[4] { constants[0].Pointer, constants[1].Pointer, constants[2].Pointer, constants[3].Pointer };
-        context->VSSetConstantBuffers(0, 4, buffers);
-        context->PSSetConstantBuffers(0, 4, buffers);
-        ID3D11Buffer* defaultsBuffer = defaults.Pointer;
-        uint stride = 0;
-        uint offset = 0;
-        context->IASetVertexBuffers(1, 1, &defaultsBuffer, &stride, &offset);
+        ID3D11DeviceContext context = device.Context;
+        context.VSSetShader(vertexShader);
+        context.PSSetShader(pixelShader);
+        context.VSSetConstantBuffers(0, constants);
+        context.PSSetConstantBuffers(0, constants);
+        context.IASetVertexBuffer(1, defaults, 0, 0);
     }
 
-    public void WriteConstants(int index, void* data, uint size)
+    public void WriteConstants<T>(int index, in T values) where T : unmanaged
     {
-        MappedSubresource mapped;
-        if (HResult.Check(device.Context->Map(constants[index].Pointer, 0, MapType.WriteDiscard, 0, &mapped), "Map(constants)"))
+        if (constants[index] is ID3D11Buffer buffer)
         {
-            Buffer.MemoryCopy(data, mapped.Data, size, size);
-            device.Context->Unmap(constants[index].Pointer, 0);
+            HResult.Check(device.Context.Write(buffer, values), "Map(constants)");
         }
     }
 
-    public ID3D11InputLayout* Layout(uint format)
+    public ID3D11InputLayout? Layout(VertexFormat format)
     {
-        if (layouts.TryGetValue(format, out ComPtr<ID3D11InputLayout> layout))
+        if (layouts.TryGetValue(format, out ID3D11InputLayout? layout))
         {
-            return layout.Pointer;
+            return layout;
         }
 
-        InputElementDescription* elements = stackalloc InputElementDescription[14];
-        int count = 0;
-        fixed (byte* position = "POSITION"u8, normal = "NORMAL"u8, color = "COLOR"u8, texture = "TEXCOORD"u8)
+        List<InputElement> elements = [];
+        bool rhw = (format & VertexFormat.PositionKindMask) == VertexFormat.XyzRhw;
+        Add(elements, "POSITION", 0, rhw ? DxgiFormat.R32G32B32A32Float : DxgiFormat.R32G32B32Float, true, 0);
+
+        uint offset = (uint)format.PositionSize();
+        bool hasNormal = (format & VertexFormat.Normal) != 0;
+        Add(elements, "NORMAL", 0, DxgiFormat.R32G32B32Float, hasNormal, hasNormal ? offset : DefaultNormal);
+        offset += hasNormal ? 12u : 0;
+        offset += (format & VertexFormat.PointSize) != 0 ? 4u : 0;
+        bool hasDiffuse = (format & VertexFormat.Diffuse) != 0;
+        Add(elements, "COLOR", 0, DxgiFormat.R8G8B8A8Unorm, hasDiffuse, hasDiffuse ? offset : DefaultDiffuse);
+        offset += hasDiffuse ? 4u : 0;
+        bool hasSpecular = (format & VertexFormat.Specular) != 0;
+        Add(elements, "COLOR", 1, DxgiFormat.R8G8B8A8Unorm, hasSpecular, hasSpecular ? offset : DefaultSpecular);
+        offset += hasSpecular ? 4u : 0;
+
+        int sets = format.TextureSets();
+        for (int set = 0; set < FixedFunctionConstants.Stages; set++)
         {
-            bool rhw = (format & 0xE) == VertexFormat.XyzRhw;
-            Add(elements, ref count, position, 0, rhw ? DxgiFormat.R32G32B32A32Float : DxgiFormat.R32G32B32Float, true, 0);
-
-            uint offset = (uint)VertexFormat.PositionSize(format);
-            bool hasNormal = (format & VertexFormat.Normal) != 0;
-            Add(elements, ref count, normal, 0, DxgiFormat.R32G32B32Float, hasNormal, hasNormal ? offset : DefaultNormal);
-            offset += hasNormal ? 12u : 0;
-            offset += (format & VertexFormat.PointSize) != 0 ? 4u : 0;
-            bool hasDiffuse = (format & VertexFormat.Diffuse) != 0;
-            Add(elements, ref count, color, 0, DxgiFormat.R8G8B8A8Unorm, hasDiffuse, hasDiffuse ? offset : DefaultDiffuse);
-            offset += hasDiffuse ? 4u : 0;
-            bool hasSpecular = (format & VertexFormat.Specular) != 0;
-            Add(elements, ref count, color, 1, DxgiFormat.R8G8B8A8Unorm, hasSpecular, hasSpecular ? offset : DefaultSpecular);
-            offset += hasSpecular ? 4u : 0;
-
-            int sets = VertexFormat.TextureSets(format);
-            for (int set = 0; set < FixedFunctionConstants.Stages; set++)
+            if (set < sets)
             {
-                if (set < sets)
-                {
-                    int size = VertexFormat.TextureSetSize(format, set);
-                    Add(elements, ref count, texture, (uint)set, FloatFormat(size), true, offset);
-                    offset += (uint)size * 4;
-                }
-                else
-                {
-                    Add(elements, ref count, texture, (uint)set, DxgiFormat.R32G32B32A32Float, false, DefaultTexture);
-                }
+                int size = format.TextureSetSize(set);
+                Add(elements, "TEXCOORD", (uint)set, FloatFormat(size), true, offset);
+                offset += (uint)size * 4;
             }
-
-            ID3D11InputLayout* created = null;
-            fixed (byte* code = vertexCode)
+            else
             {
-                HResult.Check(device.Device->CreateInputLayout(elements, (uint)count, code, (nuint)vertexCode.Length, &created),
-                    $"CreateInputLayout(FVF 0x{format:X})");
+                Add(elements, "TEXCOORD", (uint)set, DxgiFormat.R32G32B32A32Float, false, DefaultTexture);
             }
-            layouts[format] = new ComPtr<ID3D11InputLayout>(created);
-            return created;
         }
+
+        HResult.Check(device.Device.CreateInputLayout(elements.ToArray(), vertexCode, out ID3D11InputLayout? created),
+            $"CreateInputLayout(FVF 0x{(uint)format:X})");
+        layouts[format] = created;
+        return created;
     }
 
-    private static void Add(InputElementDescription* elements, ref int count, byte* name, uint index, DxgiFormat format, bool fromVertex, uint offset) =>
-        elements[count++] = new InputElementDescription
-        {
-            SemanticName = name,
-            SemanticIndex = index,
-            Format = format,
-            InputSlot = fromVertex ? 0u : 1u,
-            AlignedByteOffset = offset,
-        };
+    private static void Add(List<InputElement> elements, string name, uint index, DxgiFormat format, bool fromVertex, uint offset) =>
+        elements.Add(new InputElement(name, index, format, fromVertex ? 0u : 1u, offset));
 
     private static DxgiFormat FloatFormat(int count) => count switch
     {
@@ -184,11 +135,11 @@ internal sealed unsafe class FixedFunctionDevice : IDisposable
         _ => DxgiFormat.R32G32B32A32Float,
     };
 
-    public ID3D11BlendState* Blend(BlendKey key)
+    public ID3D11BlendState? Blend(BlendKey key)
     {
-        if (blendStates.TryGetValue(key, out ComPtr<ID3D11BlendState> state))
+        if (blendStates.TryGetValue(key, out ID3D11BlendState? state))
         {
-            return state.Pointer;
+            return state;
         }
         (uint source, uint destination) = (BlendFactor(key.Source, true), BlendFactor(key.Destination, false));
         if (key.Source == 12)
@@ -211,9 +162,8 @@ internal sealed unsafe class FixedFunctionDevice : IDisposable
             BlendOperationAlpha = 1,
             RenderTargetWriteMask = (byte)(key.WriteMask & 0xF),
         };
-        ID3D11BlendState* created = null;
-        HResult.Check(device.Device->CreateBlendState(&description, &created), "CreateBlendState");
-        blendStates[key] = new(created);
+        HResult.Check(device.Device.CreateBlendState(description, out ID3D11BlendState? created), "CreateBlendState");
+        blendStates[key] = created;
         return created;
     }
 
@@ -225,11 +175,11 @@ internal sealed unsafe class FixedFunctionDevice : IDisposable
         _ => source ? 2u : 1u,
     };
 
-    public ID3D11DepthStencilState* DepthStencil(DepthStencilKey key)
+    public ID3D11DepthStencilState? DepthStencil(DepthStencilKey key)
     {
-        if (depthStencilStates.TryGetValue(key, out ComPtr<ID3D11DepthStencilState> state))
+        if (depthStencilStates.TryGetValue(key, out ID3D11DepthStencilState? state))
         {
-            return state.Pointer;
+            return state;
         }
         DepthStencilOperationDescription face = new()
         {
@@ -249,17 +199,16 @@ internal sealed unsafe class FixedFunctionDevice : IDisposable
             FrontFace = face,
             BackFace = face,
         };
-        ID3D11DepthStencilState* created = null;
-        HResult.Check(device.Device->CreateDepthStencilState(&description, &created), "CreateDepthStencilState");
-        depthStencilStates[key] = new(created);
+        HResult.Check(device.Device.CreateDepthStencilState(description, out ID3D11DepthStencilState? created), "CreateDepthStencilState");
+        depthStencilStates[key] = created;
         return created;
     }
 
-    public ID3D11RasterizerState* Rasterizer(RasterizerKey key)
+    public ID3D11RasterizerState? Rasterizer(RasterizerKey key)
     {
-        if (rasterizerStates.TryGetValue(key, out ComPtr<ID3D11RasterizerState> state))
+        if (rasterizerStates.TryGetValue(key, out ID3D11RasterizerState? state))
         {
-            return state.Pointer;
+            return state;
         }
         RasterizerDescription description = new()
         {
@@ -268,23 +217,21 @@ internal sealed unsafe class FixedFunctionDevice : IDisposable
             DepthBias = key.DepthBias,
             DepthClipEnable = 1,
         };
-        ID3D11RasterizerState* created = null;
-        HResult.Check(device.Device->CreateRasterizerState(&description, &created), "CreateRasterizerState");
-        rasterizerStates[key] = new(created);
+        HResult.Check(device.Device.CreateRasterizerState(description, out ID3D11RasterizerState? created), "CreateRasterizerState");
+        rasterizerStates[key] = created;
         return created;
     }
 
-    public ID3D11SamplerState* Sampler(SamplerKey key)
+    public ID3D11SamplerState? Sampler(SamplerKey key)
     {
-        if (samplers.TryGetValue(key, out ComPtr<ID3D11SamplerState> state))
+        if (samplers.TryGetValue(key, out ID3D11SamplerState? state))
         {
-            return state.Pointer;
+            return state;
         }
         bool anisotropic = key.MinFilter == 3 || key.MagFilter == 3;
         uint filter = anisotropic ? 0x55u :
             (key.MinFilter == 2 ? 0x10u : 0) | (key.MagFilter == 2 ? 0x4u : 0) | (key.MipFilter >= 2 ? 0x1u : 0);
-        float* border = stackalloc float[4];
-        GraphicsDevice.ColorToFloats(key.BorderColor, border);
+        float[] border = GraphicsDevice.ColorToFloats(key.BorderColor);
         SamplerDescription description = new()
         {
             Filter = filter,
@@ -301,96 +248,99 @@ internal sealed unsafe class FixedFunctionDevice : IDisposable
             MinLod = key.MaxMipLevel,
             MaxLod = key.MipFilter == 0 ? key.MaxMipLevel : float.MaxValue,
         };
-        ID3D11SamplerState* created = null;
-        HResult.Check(device.Device->CreateSamplerState(&description, &created), "CreateSamplerState");
-        samplers[key] = new(created);
+        HResult.Check(device.Device.CreateSamplerState(description, out ID3D11SamplerState? created), "CreateSamplerState");
+        samplers[key] = created;
         return created;
     }
 
     private static uint Clamp(uint value, uint lowest, uint highest) => value < lowest || value > highest ? lowest : value;
 
-    public ID3D11Buffer* UploadVertices(void* data, uint size, uint stride, out uint offset)
-    {
-        return Upload(ref vertexRing, ref vertexRingUsed, ref vertexRingSize, VertexRingSize, BindFlags.VertexBuffer, data, size, stride, out offset);
-    }
+    public ID3D11Buffer? UploadVertices(ReadOnlySpan<byte> data, uint stride, out uint offset) =>
+        vertexRing.Upload(device, data, (uint)data.Length, stride, out offset);
 
-    public ID3D11Buffer* UploadIndices(void* data, uint size, out uint offset)
-    {
-        return Upload(ref indexRing, ref indexRingUsed, ref indexRingSize, IndexRingSize, BindFlags.IndexBuffer, data, size, 2, out offset);
-    }
-
-    private ID3D11Buffer* Upload(ref ComPtr<ID3D11Buffer> ring, ref uint used, ref uint ringSize, uint initialSize, BindFlags bind, void* data, uint size,
-        uint alignment, out uint offset)
-    {
-        offset = 0;
-        if (ring.IsNull || size > ringSize)
-        {
-            ring.Dispose();
-            ringSize = Math.Max(initialSize, (uint)System.Numerics.BitOperations.RoundUpToPowerOf2(size));
-            BufferDescription description = new() { ByteWidth = ringSize, Usage = Usage.Dynamic, BindFlags = bind, CpuAccessFlags = CpuAccessFlags.Write };
-            ID3D11Buffer* created = null;
-            if (!HResult.Check(device.Device->CreateBuffer(&description, null, &created), "CreateBuffer(upload ring)"))
-            {
-                return null;
-            }
-            ring = new(created);
-            used = ringSize;
-        }
-
-        uint start = (used + alignment - 1) / alignment * alignment;
-        MapType type = MapType.WriteNoOverwrite;
-        if (start + size > ringSize)
-        {
-            start = 0;
-            type = MapType.WriteDiscard;
-        }
-        MappedSubresource mapped;
-        if (!HResult.Check(device.Context->Map(ring.Pointer, 0, type, 0, &mapped), "Map(upload ring)"))
-        {
-            return null;
-        }
-        Buffer.MemoryCopy(data, (byte*)mapped.Data + start, size, size);
-        device.Context->Unmap(ring.Pointer, 0);
-        used = start + size;
-        offset = start;
-        return ring.Pointer;
-    }
+    public ID3D11Buffer? UploadIndices(ReadOnlySpan<ushort> indices, out uint offset) =>
+        indexRing.Upload(device, indices, (uint)indices.Length * sizeof(ushort), sizeof(ushort), out offset);
 
     public void Dispose()
     {
-        foreach (ComPtr<ID3D11InputLayout> layout in layouts.Values)
+        foreach (ID3D11InputLayout? layout in layouts.Values)
         {
-            layout.Dispose();
+            layout?.Dispose();
         }
-        foreach (ComPtr<ID3D11BlendState> state in blendStates.Values)
+        foreach (ID3D11BlendState? state in blendStates.Values)
         {
-            state.Dispose();
+            state?.Dispose();
         }
-        foreach (ComPtr<ID3D11DepthStencilState> state in depthStencilStates.Values)
+        foreach (ID3D11DepthStencilState? state in depthStencilStates.Values)
         {
-            state.Dispose();
+            state?.Dispose();
         }
-        foreach (ComPtr<ID3D11RasterizerState> state in rasterizerStates.Values)
+        foreach (ID3D11RasterizerState? state in rasterizerStates.Values)
         {
-            state.Dispose();
+            state?.Dispose();
         }
-        foreach (ComPtr<ID3D11SamplerState> state in samplers.Values)
+        foreach (ID3D11SamplerState? state in samplers.Values)
         {
-            state.Dispose();
+            state?.Dispose();
         }
         layouts.Clear();
         blendStates.Clear();
         depthStencilStates.Clear();
         rasterizerStates.Clear();
         samplers.Clear();
-        foreach (ref ComPtr<ID3D11Buffer> buffer in constants.AsSpan())
+        foreach (ID3D11Buffer? buffer in constants)
         {
-            buffer.Dispose();
+            buffer?.Dispose();
         }
         vertexRing.Dispose();
         indexRing.Dispose();
-        defaults.Dispose();
-        pixelShader.Dispose();
-        vertexShader.Dispose();
+        defaults?.Dispose();
+        pixelShader?.Dispose();
+        vertexShader?.Dispose();
+    }
+
+    private sealed class UploadRing(uint initialSize, BindFlags bind) : IDisposable
+    {
+        private ID3D11Buffer? ring;
+        private uint used;
+        private uint size;
+
+        public ID3D11Buffer? Upload<T>(GraphicsDevice device, ReadOnlySpan<T> data, uint length, uint alignment, out uint offset) where T : unmanaged
+        {
+            offset = 0;
+            if (ring == null || length > size)
+            {
+                ring?.Dispose();
+                ring = null;
+                size = Math.Max(initialSize, (uint)System.Numerics.BitOperations.RoundUpToPowerOf2(length));
+                BufferDescription description = new() { ByteWidth = size, Usage = Usage.Dynamic, BindFlags = bind, CpuAccessFlags = CpuAccessFlags.Write };
+                if (!HResult.Check(device.Device.CreateBuffer(description, out ring), "CreateBuffer(upload ring)"))
+                {
+                    return null;
+                }
+                used = size;
+            }
+
+            uint start = (used + alignment - 1) / alignment * alignment;
+            MapType type = MapType.WriteNoOverwrite;
+            if (start + length > size)
+            {
+                start = 0;
+                type = MapType.WriteDiscard;
+            }
+            if (!HResult.Check(device.Context.Write(ring!, type, start, data), "Map(upload ring)"))
+            {
+                return null;
+            }
+            used = start + length;
+            offset = start;
+            return ring;
+        }
+
+        public void Dispose()
+        {
+            ring?.Dispose();
+            ring = null;
+        }
     }
 }

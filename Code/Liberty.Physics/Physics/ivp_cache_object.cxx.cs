@@ -88,18 +88,15 @@ public partial class IVP_Cache_Object
 		}
 		q_world_f_object.set_matrix(ref m_world_f_object);
 
-		if (@object.flags.shift_core_f_object_is_zero == IVP_FALSE)
+		if (!@object.flags.shift_core_f_object_is_zero)
 		{
 			m_world_f_object.vmult4(in @object.shift_core_f_object, ref m_world_f_object.vv);
 		}
 
-		unsafe
+		if (@object.q_core_f_object is { } q_core)
 		{
-			if (@object.q_core_f_object != null)
-			{
-				q_world_f_object.inline_set_mult_quat(in q_world_f_object, in *@object.q_core_f_object);
-				q_world_f_object.set_matrix(ref m_world_f_object);
-			}
+			q_world_f_object.inline_set_mult_quat(in q_world_f_object, in q_core);
+			q_world_f_object.set_matrix(ref m_world_f_object);
 		}
 	}
 

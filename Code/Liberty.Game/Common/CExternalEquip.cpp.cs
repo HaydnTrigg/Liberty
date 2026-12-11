@@ -4,7 +4,7 @@ using static Liberty.Game.Common.CExternalEquip_cpp;
 
 public partial class CExternalEquip
 {
-    public CExternalEquip(uint type, CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
+    public CExternalEquip(EquipType type, CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
         parent_connector = -1;
     }
@@ -16,14 +16,14 @@ public partial class CExternalEquip
 
     public static CExternalEquip? cast(CEquip? equip)
     {
-        if (equip != null && (equip.GetType() & EXTERNAL_TYPES) != 0)
+        if (equip != null && (equip.GetType() & EquipType.EXTERNAL) != 0)
         {
             return (CExternalEquip)equip;
         }
         return null;
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         return base.Update(delta, flags);
     }
@@ -83,15 +83,9 @@ public partial class CExternalEquip
         {
             return;
         }
-        Transform parent = DALib.Engine.GetTransform(parent_connector);
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref position))
-        {
-            position = parent * info.Point;
-        }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref orientation))
-        {
-            orientation = parent.Orientation * info.Orientation;
-        }
+        Transform parent = EngineHost.Engine.GetTransform(parent_connector);
+        position = parent * info.Point;
+        orientation = parent.Orientation * info.Orientation;
     }
 
     public virtual int GetParentConnector(bool find)
@@ -101,8 +95,7 @@ public partial class CExternalEquip
             int connector = -1;
             if (!FindHardpoint(owner!.get_index(), parent_hp_name.get_string(), ref connector))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: CExternalEquip: Object (%s) missing hardpoint (%s) for item (%s)\n",
-                    "Common/CExternalEquip.cpp", 135, owner.eqobjarch()!.archID.get_string(), parent_hp_name.get_string(), archetype!.archID.get_string());
+                GameLog.Warning($"Common/CExternalEquip.cpp(135) : *** WARNING: CExternalEquip: Object ({owner.eqobjarch()!.archID.get_string()}) missing hardpoint ({parent_hp_name.get_string()}) for item ({archetype!.archID.get_string()})\n");
             }
             return connector;
         }
@@ -115,14 +108,14 @@ public partial class CExternalEquip
         {
             return false;
         }
-        int parent = DALib.Engine.GetInstanceArchetype(GetParentConnector(false));
+        int parent = EngineHost.Engine.GetInstanceArchetype(GetParentConnector(false));
         global::Liberty.Engine.Scene.HardpointInfo retrieved;
-        bool result = DALib.Hardpoint.RetrieveHardpointInfo(parent, global::Liberty.Engine.Scene.PartName.Of(parent_hp_name.value), out retrieved);
+        bool result = EngineHost.Hardpoint.RetrieveHardpointInfo(parent, global::Liberty.Engine.Scene.PartName.Of(parent_hp_name.value), out retrieved);
         if (result)
         {
             info = retrieved;
         }
-        DALib.Engine.ReleaseArchetype(parent);
+        EngineHost.Engine.ReleaseArchetype(parent);
         return result;
     }
 
@@ -141,7 +134,7 @@ public partial class CExternalEquip
         center = default;
         if (IsConnected())
         {
-            center = DALib.Engine.GetPosition(GetParentConnector(false));
+            center = EngineHost.Engine.GetPosition(GetParentConnector(false));
         }
         return false;
     }
@@ -167,7 +160,7 @@ public partial class CEAttachedFX
 
 public partial class CELightEquip
 {
-    public CELightEquip(CEqObj? owner, ushort id, Archetype.Light? archetype, bool temporary) : base(LIGHT_TYPE, owner, id, archetype, temporary)
+    public CELightEquip(CEqObj? owner, ushort id, Archetype.Light? archetype, bool temporary) : base(EquipType.LIGHT, owner, id, archetype, temporary)
     {
         if (archetype!.alwaysOn)
         {

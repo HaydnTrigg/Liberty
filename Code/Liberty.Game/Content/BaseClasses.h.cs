@@ -1,58 +1,35 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class BasePop : IDLL
 {
-    public static string NAME = "BasePop";
+    public const string NAME = "BasePop";
 
-    public static BasePop? instance;
     public uint id;
-    public StdMap<uint, StdVector<StdList<Character>.Iterator>> characters = new();
+    public Dictionary<uint, List<Character>> characters = new();
 }
 
-public partial class MissionVendorOffer : IClone<MissionVendorOffer>
+public partial class MissionVendorOffer
 {
     public uint handle;
     public uint id;
     public MissionCreateInfo info = new();
-
-    public MissionVendorOffer Clone()
-    {
-        MissionVendorOffer copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(MissionVendorOffer other)
-    {
-        handle = other.handle;
-        id = other.id;
-        info.CopyFrom(other.info);
-    }
 }
 
-public partial class BaseVisit : IClone<BaseVisit>
+public partial class BaseVisit
 {
-    public StdVector<uint> news = new();
-    public StdList<MissionVendorOffer> offers = new(() => new MissionVendorOffer());
-
-    public BaseVisit Clone()
-    {
-        BaseVisit copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(BaseVisit other)
-    {
-        news.CopyFrom(other.news);
-        offers.CopyFromDeep(other.offers);
-    }
+    public List<uint> news = new();
+    public List<MissionVendorOffer> offers = new();
 }
 
 public partial class BaseSupport : IDLL
 {
-    public static string NAME = "BaseSupport";
+    public const string NAME = "BaseSupport";
+}
 
-    public static StdMap<uint, BaseVisit> players = new(() => new BaseVisit());
+public sealed partial class ContentModule
+{
+    internal BasePop? base_pop;
+    internal readonly Dictionary<uint, BaseVisit> base_visits = new();
 }

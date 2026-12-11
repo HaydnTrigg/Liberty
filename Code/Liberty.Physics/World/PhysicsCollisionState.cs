@@ -67,12 +67,12 @@ public sealed class PhysicsCollisionState : IVP_Listener_Phantom
 	public void Enable(PhysicsBody body, bool enable, bool force)
 	{
 		IVP_Real_Object physical = body.@object;
-		bool enabled = physical.is_collision_detection_enabled() == IVP_TRUE;
+		bool enabled = physical.is_collision_detection_enabled();
 		if (!enable)
 		{
 			if (enabled)
 			{
-				physical.enable_collision_detection(IVP_FALSE);
+				physical.enable_collision_detection(false);
 				intruders = 0;
 			}
 			return;
@@ -87,7 +87,7 @@ public sealed class PhysicsCollisionState : IVP_Listener_Phantom
 			}
 			if (!enabled)
 			{
-				physical.enable_collision_detection(IVP_TRUE);
+				physical.enable_collision_detection(true);
 			}
 		}
 		else if (!enabled)
@@ -95,13 +95,13 @@ public sealed class PhysicsCollisionState : IVP_Listener_Phantom
 			if (physical.get_controller_phantom() == null)
 			{
 				IVP_Template_Phantom templ = new();
-				templ.full_collision = IVP_TRUE;
+				templ.full_collision = true;
 				physical.convert_to_phantom(templ);
 				physical.get_controller_phantom().add_listener_phantom(this);
 			}
-			physical.enable_collision_detection(IVP_TRUE);
+			physical.enable_collision_detection(true);
 
-			if (physical.get_controller_phantom() != null && !phantomPhysics && physical.is_collision_detection_enabled() == IVP_TRUE &&
+			if (physical.get_controller_phantom() != null && !phantomPhysics && physical.is_collision_detection_enabled() &&
 				intruders == 0)
 			{
 				physical.convert_phantom_to_object();
@@ -111,19 +111,19 @@ public sealed class PhysicsCollisionState : IVP_Listener_Phantom
 
 	public bool Desired(PhysicsBody body)
 	{
-		return body.@object.is_collision_detection_enabled() == IVP_TRUE;
+		return body.@object.is_collision_detection_enabled();
 	}
 
 	public bool Actual(PhysicsBody body)
 	{
 		IVP_Real_Object physical = body.@object;
-		return physical.is_collision_detection_enabled() == IVP_TRUE && physical.get_controller_phantom() == null;
+		return physical.is_collision_detection_enabled() && physical.get_controller_phantom() == null;
 	}
 
 	public void Update(PhysicsBody body)
 	{
 		IVP_Real_Object physical = body.@object;
-		if (physical.get_controller_phantom() != null && !phantomPhysics && physical.is_collision_detection_enabled() == IVP_TRUE)
+		if (physical.get_controller_phantom() != null && !phantomPhysics && physical.is_collision_detection_enabled())
 		{
 			if (intruders == 0)
 			{

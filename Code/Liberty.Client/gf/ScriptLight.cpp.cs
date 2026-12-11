@@ -13,7 +13,7 @@ public partial class Thorn_Light
         light = CreateSceneLight(frame, props.D3DLight, props.Direction, entity.LightGroup);
         orientation = frame.orient;
         direction = props.Direction;
-        slot = sceneLights.add(light, props.On != 0);
+        slot = sceneLights.add(light, props.On);
     }
 
     public override void stop()
@@ -54,11 +54,11 @@ public partial class Thorn_Light
         orientation = this.orientation;
     }
 
-    public override void SetOn(int on)
+    public override void SetOn(bool on)
     {
         if (slot != -1)
         {
-            sceneLights.on[slot] = on != 0;
+            sceneLights.on[slot] = on;
         }
     }
 
@@ -76,12 +76,12 @@ public partial class Thorn_Light
         }
     }
 
-    public override void GetOn(ref int on)
+    public override void GetOn(ref bool on)
     {
-        on = 0;
+        on = false;
         if (slot != -1)
         {
-            on = sceneLights.on[slot] ? 1 : 0;
+            on = sceneLights.on[slot];
         }
     }
 
@@ -106,7 +106,7 @@ public partial class Thorn_LightReference
         reference = scriptSequences.find(global::Liberty.Engine.Thorn.ThornEntityType.Light, entity.Label);
         if (reference == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: invalid light reference to name %s", "Lancer/gf/ScriptLight.cpp", 167, entity.Label);
+            GameLog.Warning($"Lancer/gf/ScriptLight.cpp(167) : *** WARNING: invalid light reference to name {entity.Label}");
         }
     }
 
@@ -137,7 +137,7 @@ public partial class Thorn_LightReference
         }
     }
 
-    public override void SetOn(int on)
+    public override void SetOn(bool on)
     {
         if (reference != null)
         {
@@ -164,7 +164,7 @@ public partial class Thorn_LightReference
         }
     }
 
-    public override void GetOn(ref int on)
+    public override void GetOn(ref bool on)
     {
         if (reference != null)
         {

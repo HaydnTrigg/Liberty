@@ -1,13 +1,11 @@
 
-using System;
-
 namespace Liberty.Physics;
 
-public unsafe class IVP_SurfaceManager_Ball : IVP_SurfaceManager
+public class IVP_SurfaceManager_Ball : IVP_SurfaceManager
 {
-	private IVP_Compact_Ledge* compact_ledge;
+	private IVP_Compact_Ledge compact_ledge;
 
-	public override IVP_Compact_Ledge* get_single_convex() { return compact_ledge; }
+	public override IVP_Compact_Ledge get_single_convex() { return compact_ledge; }
 
 	public override void get_mass_center(ref IVP_U_Float_Point mass_center_out)
 	{
@@ -21,8 +19,8 @@ public unsafe class IVP_SurfaceManager_Ball : IVP_SurfaceManager
 	public override void get_rotation_inertia(ref IVP_U_Float_Point rotation_inertia_out) { throw ivp_fatal_error(); }
 
 	public override void get_all_ledges_within_radius(in IVP_U_Point observer_position_object, IVP_DOUBLE radius,
-		IVP_Compact_Ledge* root_ledge, IVP_Compact_Ledge* other_reference_ledge,
-		IVP_U_BigVector_Ptr<IVP_Compact_Ledge> resulting_ledges)
+		IVP_Compact_Ledge root_ledge, IVP_Compact_Ledge other_reference_ledge,
+		IVP_U_BigVector<IVP_Compact_Ledge> resulting_ledges)
 	{
 		if (observer_position_object.quad_length() > radius * radius) return;
 		resulting_ledges.add(compact_ledge);
@@ -35,9 +33,12 @@ public unsafe class IVP_SurfaceManager_Ball : IVP_SurfaceManager
 
 	public IVP_SurfaceManager_Ball()
 	{
-		int size = 32;
-		compact_ledge = (IVP_Compact_Ledge*)ivp_malloc_aligned(size, 16);
-		new Span<byte>(compact_ledge, size).Clear();
+		compact_ledge = new IVP_Compact_Ledge(0, 1, new IVP_Compact_Poly_Point[1], 0);
+		for (int e = 0; e < 3; e++)
+		{
+			IVP_Compact_Edge edge = compact_ledge.get_first_triangle().get_edge(e);
+			edge.set_opposite(edge);
+		}
 	}
 }
 

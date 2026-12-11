@@ -1,22 +1,18 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
+using static System.FormattableString;
 using static Liberty.Client.gamelit_cpp;
 
 public static partial class Light
 {
-    public partial class AnimFrame : IClone<AnimFrame>
+    public partial class AnimFrame
     {
         public float time;
         public global::Liberty.Client.RGB color;
         public float range;
         public int last;
-
-        public AnimFrame Clone()
-        {
-            AnimFrame copy = new AnimFrame();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(AnimFrame other)
         {
@@ -31,42 +27,33 @@ public static partial class Light
     {
         public Light.AnimFrame[]? get_buffer()
         {
-            if (!buffers.empty())
+            if (buffers.TryDequeue(out Light.AnimFrame[]? buffer))
             {
-                Light.AnimFrame[]? buffer = buffers.front();
-                buffers.erase(buffers.begin());
                 return buffer;
             }
-            return Arrays.New<Light.AnimFrame>(frames.size());
+            return Arrays.New<Light.AnimFrame>(frames.Count);
         }
 
         public void give_back(Light.AnimFrame[]? buffer)
         {
-            buffers.push_back(buffer);
+            buffers.Enqueue(buffer!);
         }
 
-        public string name { get; set => field = Text.Fit(value, 31); } = "";
-        public StdVector<Light.AnimFrame> frames = new(() => new Light.AnimFrame());
-        public StdVector<Light.AnimFrame[]?> buffers = new();
+        public string name = "";
+        public List<Light.AnimFrame> frames = [];
+        public Queue<Light.AnimFrame[]> buffers = [];
     }
 }
 
 public partial class LightTree
 {
-    public partial class Entry : IClone<Entry>
+    public partial class Entry
     {
         public LightTree.Entry? next;
         public GameLight? light;
         public int x;
         public int z;
         public int radius;
-
-        public Entry Clone()
-        {
-            Entry copy = new Entry();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(Entry other)
         {
@@ -329,7 +316,7 @@ public partial class GameLightAnimation
 
         arch = animation;
         frames = arch!.get_buffer();
-        count = arch.frames.size();
+        count = arch.frames.Count;
         for (int i = 0; i < count; i++)
         {
             frames![i].CopyFrom(arch.frames[i]);
@@ -464,7 +451,7 @@ public partial class GameLight
     {
         instance = index;
         offset = t;
-        set_transform(DALib.Engine.GetTransform(instance) * offset);
+        set_transform(EngineHost.Engine.GetTransform(instance) * offset);
         velocity = new Vector(0.0f, 0.0f, 0.0f);
     }
 
@@ -474,7 +461,7 @@ public partial class GameLight
         {
             if (instance != -1)
             {
-                set_transform(DALib.Engine.GetTransform(instance) * offset);
+                set_transform(EngineHost.Engine.GetTransform(instance) * offset);
             }
             else
             {
@@ -489,7 +476,7 @@ public partial class GameLight
 
     public bool play(Light.AnimationArch? arch, float rangeScale, float timeScale, float time)
     {
-        if (arch == null || arch.frames.empty())
+        if (arch == null || arch.frames.Count == 0)
         {
             return false;
         }
@@ -544,7 +531,7 @@ public static partial class Light
     public static void LoadAnimations(string? file)
     {
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -576,27 +563,27 @@ public static partial class Light
                         frame.range = 0.01f;
                     }
                     frame.last = 0;
-                    arch.frames.push_back(frame);
+                    arch.frames.Add(frame);
                 }
             }
-            if (!arch.frames.empty())
+            if (arch.frames.Count != 0)
             {
-                arch.frames.back().last = -1;
+                arch.frames[^1].last = -1;
             }
-            animations.push_back(arch);
+            animations.Add(arch);
         }
     }
 
     public static void FreeAnimations()
     {
-        animations.clear();
+        animations.Clear();
     }
 
     public static Light.AnimationArch? FindAnimation(string? name)
     {
         foreach (AnimationArch arch in animations)
         {
-            if (CRuntime.StrICmp(arch.name, name) == 0)
+            if (string.Equals(arch.name, name, StringComparison.OrdinalIgnoreCase))
             {
                 return arch;
             }
@@ -618,8 +605,7 @@ public static partial class Globals
         {
             light.release();
             light = null;
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Could not load light of range %g", "Lancer/space/gamelit.cpp", 563,
-                (double)range);
+            GameLog.Warning(Invariant($"Lancer/space/gamelit.cpp(563) : *** WARNING: Could not load light of range {(double)range:G6}"));
         }
         return light;
     }
@@ -773,7 +759,7 @@ public static partial class Globals
 
     public static void CensusLightAnimations(CensusWriter census)
     {
-        bool load = animations.empty();
+        bool load = animations.Count == 0;
         if (load)
         {
             string path = "";
@@ -782,16 +768,16 @@ public static partial class Globals
         }
 
         census.section("client.light_anim");
-        for (int i = 0; i < animations.size(); i++)
+        for (int i = 0; i < animations.Count; i++)
         {
             Light.AnimationArch arch = animations[i];
-            using CensusScope scope = new CensusScope(census, "light_anim[%u]", (uint)i);
+            using CensusScope scope = new CensusScope(census, $"light_anim[{(uint)i}]");
             census.text("name", arch.name);
-            census.integer("frame.count", (long)arch.frames.size());
-            for (int j = 0; j < arch.frames.size(); j++)
+            census.integer("frame.count", arch.frames.Count);
+            for (int j = 0; j < arch.frames.Count; j++)
             {
                 Light.AnimFrame frame = arch.frames[j];
-                using CensusScope element = new CensusScope(census, "frame[%u]", (uint)j);
+                using CensusScope element = new CensusScope(census, $"frame[{(uint)j}]");
                 census.real("time", frame.time);
                 census.integer("color.r", frame.color.r);
                 census.integer("color.g", frame.color.g);
@@ -802,7 +788,7 @@ public static partial class Globals
         }
         {
             using CensusScope scope = new CensusScope(census, "light_anim");
-            census.integer("count", (long)animations.size());
+            census.integer("count", animations.Count);
         }
 
         if (load)
@@ -815,7 +801,7 @@ public static partial class Globals
 internal static partial class gamelit_cpp
 {
     internal static LightTree tree = new();
-    internal static StdVector<Light.AnimationArch> animations = new();
+    internal static List<Light.AnimationArch> animations = [];
 
     internal static int FindEntry(global::System.Span<LightTree.Entry?> list, int count, GameLight? light)
     {

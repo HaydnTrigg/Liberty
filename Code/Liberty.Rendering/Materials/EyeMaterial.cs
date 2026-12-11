@@ -99,7 +99,7 @@ public sealed class EyeMaterial : MaterialBase
 
     public override string TypeName => Type;
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -112,7 +112,7 @@ public sealed class EyeMaterial : MaterialBase
         SetRenderStates(alphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
         if (context?.ComponentContext is UVBoneContext uv && uv.UVBone != null && GetUVOffset(uv, out float du, out float dv))
         {
-            Span<float> offset = stackalloc float[16];
+            Span<float> offset = new float[16];
             offset.Clear();
             offset[0] = 1.0f;
             offset[5] = 1.0f;
@@ -121,7 +121,7 @@ public sealed class EyeMaterial : MaterialBase
             offset[2] = du;
             offset[6] = dv;
             pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
-            PipelineAccess.SetTextureTransform(pipeline, 0, offset);
+            pipeline.SetTextureTransform(0, offset);
         }
         return true;
     }

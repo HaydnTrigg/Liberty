@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class ScriptSoundInfo
@@ -19,27 +20,12 @@ public partial class ScriptSoundInfo
     }
 }
 
-public partial class ScriptSound : IClone<ScriptSound>
+public partial class ScriptSound
 {
     public ScriptSoundInfo info = new();
     public int event_id;
     public Sound.Source? instance;
     public bool loaded;
-
-    public ScriptSound Clone()
-    {
-        ScriptSound copy = new ScriptSound();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(ScriptSound other)
-    {
-        info.CopyFrom(other.info);
-        event_id = other.event_id;
-        instance = other.instance;
-        loaded = other.loaded;
-    }
 }
 
 public partial class ThornScript
@@ -89,7 +75,7 @@ public partial class ThornScript
     public SupportObject? player;
     public string? trigger;
     public string? name;
-    public StdList<ScriptSound> sounds = new(() => new ScriptSound());
+    public List<ScriptSound> sounds = [];
 }
 
 public static partial class Globals

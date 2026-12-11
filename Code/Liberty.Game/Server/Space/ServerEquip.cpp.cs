@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.ServerEquip_cpp;
@@ -151,7 +152,7 @@ public partial class SrvRepairDroid
         CEquipTraverser traverser = new CEquipTraverser();
         for (CEquip? e = eqobj.equipManager.Traverse(traverser); e != null; e = eqobj.equipManager.Traverse(traverser))
         {
-            if (CAttachedEquip.cast(e) != null && e.GetType() != EQUIP_SHIELD)
+            if (CAttachedEquip.cast(e) != null && e.GetType() != EquipType.SHIELD)
             {
                 float health = e.GetRelativeHealth();
                 if (health < lowest)
@@ -205,13 +206,13 @@ public partial class SrvLauncher
 
         uint client = owner.csimple().GetOwnerPlayer();
         uint ship = owner.get_id();
-        if (Players.is_valid_ship_owner(client, ship))
+        if (ServerModule.Current.Players.is_valid_ship_owner(client, ship))
         {
             Archetype.Projectile? projectile = launcher.ProjectileArch();
             if (projectile.requiresAmmo)
             {
                 uint count = launcher.GetProjectilesPerFire();
-                Players[client].remove_cargo(projectile.get_id(), (int)count, 1.0f, false);
+                ServerModule.Current.Players[client].remove_cargo(projectile.get_id(), (int)count, 1.0f, false);
             }
         }
         return true;
@@ -277,7 +278,7 @@ public partial class SrvCounterMeasureDropper
         if (owner.csimple().GetOwnerPlayer() == 0)
         {
             ushort id = equip.GetID();
-            owner.fire_weapons(new global::System.ReadOnlySpan<ushort>(in id), 1, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), -1);
+            owner.fire_weapons(new global::System.ReadOnlySpan<ushort>(in id), 1, null, -1);
         }
     }
 
@@ -371,8 +372,7 @@ public partial class SrvGun
                 }
             }
 
-            StdVector<ushort> guns = new StdVector<ushort>();
-            guns.push_back(equip.GetID());
+            global::System.Collections.Generic.List<ushort> guns = [equip.GetID()];
             system.guns_fired(owner.get_id(), guns, target, client);
         }
     }
@@ -438,11 +438,9 @@ internal static partial class ServerEquip_cpp
         return launcher.GetAvgBarrelPosWS() + direction;
     }
 
-    internal static StdVector<ProjLaunchInfo> LaunchInfo(CELauncher? launcher, in Vector target)
+    internal static List<ProjLaunchInfo> LaunchInfo(CELauncher? launcher, in Vector target)
     {
-        StdVector<ProjLaunchInfo> launches = new StdVector<ProjLaunchInfo>();
-        launcher.ComputeLaunchInfo(launches, target);
-        return launches;
+        return launcher!.ComputeLaunchInfo(target);
     }
 
     internal static void FillLaunch(CounterMeasureLaunch launch, ProjLaunchInfo info)

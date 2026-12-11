@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Settings_cpp;
 
 public static partial class Globals
@@ -7,37 +8,37 @@ public static partial class Globals
 
     public static void SetGcsDisabled(bool disabled)
     {
-        s_gcs_enabled = !disabled;
+        ContentModule.Current.s_gcs_enabled = !disabled;
     }
 
     public static bool IsGcsDisabled()
     {
-        return !s_gcs_enabled;
+        return !ContentModule.Current.s_gcs_enabled;
     }
 
     public static void SetGcsDefaultInterval(double interval)
     {
-        s_gcs_default_interval = interval;
+        ContentModule.Current.s_gcs_default_interval = interval;
     }
 
     public static void SetGcsInterval(int kind, float interval)
     {
-        s_intervals.insert(new StdPair<int, float>(kind, interval));
+        ContentModule.Current.s_intervals.TryAdd(kind, interval);
     }
 
     public static void SetGcsChance(int kind, float chance)
     {
-        s_chances.insert(new StdPair<int, float>(kind, chance));
+        ContentModule.Current.s_chances.TryAdd(kind, chance);
     }
 
     public static void AddGcsSenderKind(int kind)
     {
-        s_sender_kinds.insert(new StdPair<int, bool>(kind, true));
+        ContentModule.Current.s_sender_kinds.Add(kind);
     }
 
     public static void AddGcsReceiverKind(int kind)
     {
-        s_receiver_kinds.insert(new StdPair<int, bool>(kind, true));
+        ContentModule.Current.s_receiver_kinds.Add(kind);
     }
 
     public static void AddGcsHistory(int kind, uint sender, uint receiver)
@@ -49,29 +50,30 @@ public static partial class Globals
         Matrix3 orientation = default;
         Pub.SpaceObj.GetLocation(sender != 0 ? sender : receiver, ref entry.position, ref orientation);
 
-        StdList<GcsHistoryEntry> list = s_history[kind];
-        if (list.size() == HISTORY_LENGTH)
+        List<GcsHistoryEntry> list = GetGcsHistory(kind);
+        if (list.Count == HISTORY_LENGTH)
         {
-            list.pop_back();
+            list.RemoveAt(list.Count - 1);
         }
-        list.push_front(entry);
+        list.Insert(0, entry);
     }
 
     public static bool CanSendGcsLine(int kind, SystemInfo? system, uint sender, uint receiver)
     {
-        if (!s_gcs_enabled)
+        ContentModule module = ContentModule.Current;
+        if (!module.s_gcs_enabled)
         {
             return false;
         }
 
         NpcShip? ship = system.find_npc_ship(sender);
-        if (ship != null && !ship.is_space_pop() && s_sender_kinds.find(kind) == s_sender_kinds.end())
+        if (ship != null && !ship.is_space_pop() && !module.s_sender_kinds.Contains(kind))
         {
             return false;
         }
 
         ship = system.find_npc_ship(receiver);
-        if (ship != null && !ship.is_space_pop() && s_receiver_kinds.find(kind) == s_receiver_kinds.end())
+        if (ship != null && !ship.is_space_pop() && !module.s_receiver_kinds.Contains(kind))
         {
             return false;
         }
@@ -92,13 +94,12 @@ public static partial class Globals
         double now = Globals.GetGameTime();
         Vector position = default;
         Matrix3 orientation = default;
-        if (Pub.SpaceObj.GetLocation(sender != 0 ? sender : receiver, ref position, ref orientation) != 0)
+        if (!Pub.SpaceObj.GetLocation(sender != 0 ? sender : receiver, ref position, ref orientation))
         {
             return false;
         }
 
-        StdList<GcsHistoryEntry> list = s_history[kind];
-        foreach (GcsHistoryEntry entry in list)
+        foreach (GcsHistoryEntry entry in GetGcsHistory(kind))
         {
             if ((entry.position - position).MagnitudeSquared() < HISTORY_RANGE_SQUARED)
             {
@@ -123,31 +124,37 @@ internal static partial class Settings_cpp
 
     internal const int HISTORY_LENGTH = 10;
     internal const float HISTORY_RANGE_SQUARED = 1.0e8f;
-    internal static bool s_gcs_enabled = true;
-    internal static double s_gcs_default_interval = 12.0;
-    internal static StdMap<int, StdList<GcsHistoryEntry>> s_history = new(() => new StdList<GcsHistoryEntry>());
-    internal static StdMap<int, float> s_intervals = new();
-    internal static StdMap<int, float> s_chances = new();
-    internal static StdMap<int, bool> s_receiver_kinds = new();
-    internal static StdMap<int, bool> s_sender_kinds = new();
+
+    internal static List<GcsHistoryEntry> GetGcsHistory(int kind)
+    {
+        Dictionary<int, List<GcsHistoryEntry>> history = ContentModule.Current.s_history;
+        if (!history.TryGetValue(kind, out List<GcsHistoryEntry>? list))
+        {
+            list = new List<GcsHistoryEntry>();
+            history.Add(kind, list);
+        }
+        return list;
+    }
 
     internal static float GetGcsInterval(int kind)
     {
-        StdMap<int, float>.Iterator it = s_intervals.find(kind);
-        if (it != s_intervals.end())
-        {
-            return it.Value.second;
-        }
-        return (float)s_gcs_default_interval;
+        ContentModule module = ContentModule.Current;
+        return module.s_intervals.TryGetValue(kind, out float interval) ? interval : (float)module.s_gcs_default_interval;
     }
 
     internal static float GetGcsChance(int kind)
     {
-        StdMap<int, float>.Iterator it = s_chances.find(kind);
-        if (it != s_chances.end())
-        {
-            return it.Value.second;
-        }
-        return 1.0f;
+        return ContentModule.Current.s_chances.GetValueOrDefault(kind, 1.0f);
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal bool s_gcs_enabled = true;
+    internal double s_gcs_default_interval = 12.0;
+    internal readonly Dictionary<int, List<GcsHistoryEntry>> s_history = new();
+    internal readonly Dictionary<int, float> s_intervals = new();
+    internal readonly Dictionary<int, float> s_chances = new();
+    internal readonly HashSet<int> s_receiver_kinds = new();
+    internal readonly HashSet<int> s_sender_kinds = new();
 }

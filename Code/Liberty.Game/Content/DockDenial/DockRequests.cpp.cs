@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class DockReservation
 {
@@ -19,7 +20,7 @@ public partial class SpaceSupport
 {
     public void request_dock(DockRequestMessage? request)
     {
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.SpaceObj.GetType(request.target, ref type);
 
         int index = (type & OBJ_DOCKING_RING) != 0 ? 0 : -1;
@@ -44,14 +45,14 @@ public partial class SpaceSupport
             @event.receiver = request.ship;
             @event.number = index;
             @event.response = result;
-            GcsManager.instance.handle(@event);
+            ContentModule.Current.gcs_manager.handle(@event);
         }
 
         switch (result)
         {
             case (int)PROCEED_DOCK:
             {
-                uint target_type = 0;
+                ObjectType target_type = OBJ_NONE;
                 Pub.SpaceObj.GetType(request.target, ref target_type);
                 Pub.SpaceObj.Dock(request.ship, request.target, index, PROCEED_DOCK);
                 if ((target_type & OBJ_GATES) == 0)
@@ -83,16 +84,23 @@ public partial class SpaceSupport
                     behind_players = npc != null && (npc.creation_type == 0 || npc.creation_type == 1);
                 }
 
-                StdList<DockReservation>.Iterator it = SpaceSupport.dock_queue.end();
+                LinkedListNode<DockReservation>? before = null;
                 if (behind_players)
                 {
-                    it = SpaceSupport.dock_queue.begin();
-                    while (it != SpaceSupport.dock_queue.end() && FindPlayerByShip(it.Value.ship) != null)
+                    before = ContentModule.Current.dock_queue.First;
+                    while (before != null && FindPlayerByShip(before.Value.ship) != null)
                     {
-                        ++it;
+                        before = before.Next;
                     }
                 }
-                SpaceSupport.dock_queue.insert(it, waiting);
+                if (before != null)
+                {
+                    ContentModule.Current.dock_queue.AddBefore(before, waiting);
+                }
+                else
+                {
+                    ContentModule.Current.dock_queue.AddLast(waiting);
+                }
 
                 index = -1;
                 Pub.SpaceObj.Dock(request.ship, request.target, -1, DOCK_IN_USE);
@@ -113,38 +121,34 @@ public static partial class Globals
 {
     public static void UpdateDockActivations()
     {
-        StdVector<uint> opened = new();
-        foreach (DockActivation pending in DockState.pending_activations)
+        List<uint> opened = new();
+        foreach (DockActivation pending in ContentModule.Current.pending_dock_activations)
         {
-            StdVector<DockActivation>.Iterator current = DockState.activations.begin();
-            while (current != DockState.activations.end() &&
-                (current.Value.@object != pending.@object || current.Value.index != pending.index))
-            {
-                ++current;
-            }
+            DockActivation? current = ContentModule.Current.dock_activations.Find(activation =>
+                activation.@object == pending.@object && activation.index == pending.index);
 
-            if (current != DockState.activations.end())
+            if (current != null)
             {
-                if (current.Value.active != pending.active &&
-                    Pub.SpaceObj.Activate(pending.@object, pending.active, pending.index) == 0)
+                if (current.active != pending.active &&
+                    Pub.SpaceObj.Activate(pending.@object, pending.active, pending.index))
                 {
-                    current.Value.active = pending.active;
+                    current.active = pending.active;
                     if (pending.active)
                     {
-                        opened.push_back(pending.@object);
+                        opened.Add(pending.@object);
                     }
                 }
             }
-            else if (Pub.SpaceObj.Activate(pending.@object, pending.active, pending.index) == 0)
+            else if (Pub.SpaceObj.Activate(pending.@object, pending.active, pending.index))
             {
-                DockState.activations.push_back(pending.Clone());
+                ContentModule.Current.dock_activations.Add(pending.Clone());
                 if (pending.active)
                 {
-                    opened.push_back(pending.@object);
+                    opened.Add(pending.@object);
                 }
             }
         }
-        DockState.pending_activations.clear();
+        ContentModule.Current.pending_dock_activations.Clear();
 
         foreach (uint @object in opened)
         {
@@ -154,7 +158,7 @@ public static partial class Globals
 
     public static void SetDockActivation(uint @object, int index, bool active)
     {
-        foreach (DockActivation pending in DockState.pending_activations)
+        foreach (DockActivation pending in ContentModule.Current.pending_dock_activations)
         {
             if (pending.@object == @object && pending.index == index)
             {
@@ -170,7 +174,7 @@ public static partial class Globals
         activation.@object = @object;
         activation.index = index;
         activation.active = active;
-        DockState.pending_activations.push_back(activation);
+        ContentModule.Current.pending_dock_activations.Add(activation);
     }
 
     public partial class UpdateDockReservations_NpcDockOrder
@@ -183,36 +187,37 @@ public static partial class Globals
 
     public static void UpdateDockReservations()
     {
-        StdVector<UpdateDockReservations_NpcDockOrder> orders = new();
-        StdList<DockReservation>.Iterator it = SpaceSupport.dock_requests.begin();
-        while (it != SpaceSupport.dock_requests.end())
+        List<UpdateDockReservations_NpcDockOrder> orders = new();
+        LinkedListNode<DockReservation>? node = ContentModule.Current.dock_requests.First;
+        while (node != null)
         {
-            if (!it.Value.scripted && !it.Value.at_point && GetTimeDifference(Globals.GetGameTime(), it.Value.time) > 90.0)
+            DockReservation reservation = node.Value;
+            if (!reservation.scripted && !reservation.at_point && GetTimeDifference(Globals.GetGameTime(), reservation.time) > 90.0)
             {
-                NpcDirectives? npc = GetSystemInfo(it.Value.system).find_ship(it.Value.ship);
+                NpcDirectives? npc = GetSystemInfo(reservation.system).find_ship(reservation.ship);
                 if (npc == null)
                 {
-                    orders.push_back(new UpdateDockReservations_NpcDockOrder { npc = null, ship = it.Value.ship, target = it.Value.target, dock = false });
+                    orders.Add(new UpdateDockReservations_NpcDockOrder { npc = null, ship = reservation.ship, target = reservation.target, dock = false });
                 }
                 else if (!IsFollower(npc))
                 {
-                    orders.push_back(new UpdateDockReservations_NpcDockOrder { npc = npc, ship = it.Value.ship, target = it.Value.target, dock = true });
+                    orders.Add(new UpdateDockReservations_NpcDockOrder { npc = npc, ship = reservation.ship, target = reservation.target, dock = true });
                 }
-                ++it;
+                node = node.Next;
             }
-            else if (IsInDockRange(it.Value.system, it.Value.ship, it.Value.target, it.Value.index))
+            else if (IsInDockRange(reservation.system, reservation.ship, reservation.target, reservation.index))
             {
-                SetDockActivation(it.Value.target, it.Value.index, true);
-                ++it;
+                SetDockActivation(reservation.target, reservation.index, true);
+                node = node.Next;
             }
-            else if (it.Value.at_point)
+            else if (reservation.at_point)
             {
-                ReleaseDockReservation(ref it);
+                node = ReleaseDockReservation(node);
             }
             else
             {
-                SetDockActivation(it.Value.target, it.Value.index, false);
-                ++it;
+                SetDockActivation(reservation.target, reservation.index, false);
+                node = node.Next;
             }
         }
 
@@ -248,10 +253,10 @@ public static partial class Globals
         Vector position = npc.get_position();
         int rep = npc.rep.get_rep();
         VectorSet<uint> classes = GetClassSet(npc);
-        int result = CheckDock(classes, rep, ship, in position, target, ref index);
+        int result = CheckDock(classes, rep, ship, position, target, ref index);
         if (result == (int)PROCEED_DOCK)
         {
-            SpaceSupport.dock_requests.push_back(new DockReservation(system, npc.id, target, index, scripted));
+            ContentModule.Current.dock_requests.AddLast(new DockReservation(system, npc.id, target, index, scripted));
         }
         return result;
     }
@@ -260,29 +265,27 @@ public static partial class Globals
     {
         SystemInfo? system = null;
 
-        StdList<DockReservation>.Iterator it = FindDockEntry(SpaceSupport.dock_queue, ship);
-        while (it != SpaceSupport.dock_queue.end())
+        LinkedListNode<DockReservation>? waiting = FindDockEntry(ContentModule.Current.dock_queue, ship);
+        while (waiting != null)
         {
-            if (it.Value.ship == ship)
+            LinkedListNode<DockReservation>? next = waiting.Next;
+            if (waiting.Value.ship == ship)
             {
                 if (system == null)
                 {
-                    system = GetSystemInfo(it.Value.system);
+                    system = GetSystemInfo(waiting.Value.system);
                 }
-                SetShipLights(it.Value.ship, false, true, system);
-                it = SpaceSupport.dock_queue.erase(it);
+                SetShipLights(waiting.Value.ship, false, true, system);
+                ContentModule.Current.dock_queue.Remove(waiting);
             }
-            else
-            {
-                ++it;
-            }
+            waiting = next;
         }
 
-        StdList<DockReservation>.Iterator reservation = FindDockEntry(SpaceSupport.dock_requests, ship);
-        if (reservation != SpaceSupport.dock_requests.end())
+        LinkedListNode<DockReservation>? reservation = FindDockEntry(ContentModule.Current.dock_requests, ship);
+        if (reservation != null)
         {
             Pub.SpaceObj.Dock(ship, reservation.Value.target, -1, DOCK);
-            while (reservation != SpaceSupport.dock_requests.end())
+            while (reservation != null)
             {
                 if (reservation.Value.ship == ship)
                 {
@@ -290,11 +293,11 @@ public static partial class Globals
                     {
                         system = GetSystemInfo(reservation.Value.system);
                     }
-                    ReleaseDockReservation(ref reservation);
+                    reservation = ReleaseDockReservation(reservation);
                 }
                 else
                 {
-                    ++reservation;
+                    reservation = reservation.Next;
                 }
             }
         }
@@ -302,8 +305,7 @@ public static partial class Globals
         NpcDirectives? npc = system != null && group ? system.find_ship(ship) : null;
         if (npc != null)
         {
-            StdVector<NpcDirectives?> wing = new();
-            CollectFollowers(wing, npc.leader);
+            List<NpcDirectives?> wing = CollectFollowers(npc.leader);
             foreach (NpcDirectives? member in wing)
             {
                 uint id = member.get_id();
@@ -315,21 +317,22 @@ public static partial class Globals
         }
     }
 
-    public static void ReleaseDockReservation(ref StdList<DockReservation>.Iterator it)
+    public static LinkedListNode<DockReservation>? ReleaseDockReservation(LinkedListNode<DockReservation> released)
     {
-        if (NpcShipQueue.ships[it.Value.target].empty())
+        if (!ContentModule.Current.queued_npc_ships.TryGetValue(released.Value.target, out LinkedList<NpcShipInfo>? queued) || queued.Count == 0)
         {
-            SetDockActivation(it.Value.target, it.Value.index, false);
+            SetDockActivation(released.Value.target, released.Value.index, false);
         }
-        it = SpaceSupport.dock_requests.erase(it);
+        LinkedListNode<DockReservation>? next = released.Next;
+        ContentModule.Current.dock_requests.Remove(released);
 
-        StdList<DockReservation>.Iterator waiting = SpaceSupport.dock_queue.begin();
-        while (waiting != SpaceSupport.dock_queue.end())
+        LinkedListNode<DockReservation>? waiting = ContentModule.Current.dock_queue.First;
+        while (waiting != null)
         {
             int index = -1;
             int result = (int)DOCK;
-            uint type = 0;
-            if (Pub.SpaceObj.GetType(waiting.Value.target, ref type) == 0)
+            ObjectType type = OBJ_NONE;
+            if (Pub.SpaceObj.GetType(waiting.Value.target, ref type))
             {
                 if ((type & OBJ_DOCKING_RING) != 0)
                 {
@@ -360,9 +363,9 @@ public static partial class Globals
                     @event.number = index;
                     @event.response = (int)PROCEED_DOCK;
                     @event.cleared = true;
-                    GcsManager.instance.handle(@event);
+                    ContentModule.Current.gcs_manager.handle(@event);
 
-                    uint target_type = 0;
+                    ObjectType target_type = OBJ_NONE;
                     Pub.SpaceObj.GetType(waiting.Value.target, ref target_type);
                     Pub.SpaceObj.Dock(waiting.Value.ship, waiting.Value.target, index, PROCEED_DOCK);
                     if ((target_type & OBJ_GATES) == 0)
@@ -373,7 +376,7 @@ public static partial class Globals
                     {
                         DockFollowersAtOnce(waiting.Value.system, waiting.Value.ship, waiting.Value.target, index);
                     }
-                    waiting = SpaceSupport.dock_queue.erase(waiting);
+                    waiting = RemoveWaiting(waiting);
                     break;
                 }
 
@@ -382,33 +385,48 @@ public static partial class Globals
                 case (int)DOCK_DENIED:
                 case (int)DOCK:
                     Pub.SpaceObj.Dock(waiting.Value.ship, waiting.Value.target, -1, (DOCK_HOST_RESPONSE)result);
-                    waiting = SpaceSupport.dock_queue.erase(waiting);
+                    waiting = RemoveWaiting(waiting);
                     break;
 
                 case (int)DOCK_IN_USE:
-                    ++waiting;
+                    waiting = waiting.Next;
                     break;
             }
         }
+        return next;
     }
 
-    public static bool FindDockReservation(uint ship, ref uint target, ref uint index, ref uint terminal)
+    private static LinkedListNode<DockReservation>? RemoveWaiting(LinkedListNode<DockReservation> waiting)
     {
-        foreach (DockReservation reservation in SpaceSupport.dock_requests)
+        LinkedListNode<DockReservation>? next = waiting.Next;
+        ContentModule.Current.dock_queue.Remove(waiting);
+        return next;
+    }
+
+    public static bool FindDockReservation(uint ship, ref uint target, ref uint index)
+    {
+        foreach (DockReservation reservation in ContentModule.Current.dock_requests)
         {
             if (reservation.ship == ship)
             {
                 index = (uint)reservation.index;
                 target = reservation.target;
-                if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref terminal))
-                {
-                    Pub.SpaceObj.TerminalInfo info = new();
-                    Pub.SpaceObj.GetTerminalInfo(reservation.target, (int)index, info);
-                    terminal = (uint)info.type;
-                }
                 return true;
             }
         }
         return false;
+    }
+
+    public static bool FindDockReservation(uint ship, ref uint target, ref uint index, ref uint terminal)
+    {
+        if (!FindDockReservation(ship, ref target, ref index))
+        {
+            return false;
+        }
+
+        Pub.SpaceObj.TerminalInfo info = new();
+        Pub.SpaceObj.GetTerminalInfo(target, (int)index, info);
+        terminal = (uint)info.type;
+        return true;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -7,13 +8,13 @@ public partial class PetalInterfaceDatabase
     {
         public uint id;
         public string name = "";
-        public StdVector<UniqueCacheString> hardpoints = new();
+        public List<UniqueCacheString> hardpoints = [];
     }
 
-    public StdMap<uint, PetalInterfaceDatabase.petal_record> get_records(int category)
+    public SortedDictionary<uint, PetalInterfaceDatabase.petal_record> get_records(int category)
     {
         return records[category];
     }
 
-    private StdMap<uint, PetalInterfaceDatabase.petal_record>[] records = Arrays.New(7, () => new StdMap<uint, PetalInterfaceDatabase.petal_record>(() => new PetalInterfaceDatabase.petal_record()));
+    private SortedDictionary<uint, PetalInterfaceDatabase.petal_record>[] records = Arrays.New(7, () => new SortedDictionary<uint, PetalInterfaceDatabase.petal_record>());
 }

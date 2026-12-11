@@ -1,8 +1,6 @@
 global using realT = double;
 global using coordT = double;
 global using pointT = double;
-global using flagT = uint;
-global using boolT = uint;
 global using static Liberty.Physics.qhull_user;
 
 namespace Liberty.Physics;
@@ -19,7 +17,7 @@ public static partial class qhull_user
 	public static int qh_RANDOMint => qhull_geom.qh_rand();
 	public static void qh_RANDOMseed_(int seed) { qhull_geom.qh_srand(seed); }
 
-	public const int qh_ORIENTclock = 0;
+	public const bool qh_ORIENTclock = false;
 	public const int qh_HASHfactor = 2;
 	public static int qh_MEMalign => sizeof(realT) < System.IntPtr.Size ? System.IntPtr.Size : sizeof(realT);
 	public const int qh_MEMbufsize = 0x10000;

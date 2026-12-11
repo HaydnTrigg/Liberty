@@ -86,7 +86,7 @@ public partial class Beam
     public override void update(float dt)
     {
         base.update(dt);
-        CProjectile.cast(((CBase)this).cobject())!.update(dt, CObject.UPDATE_DEFAULT);
+        CProjectile.cast(((CBase)this).cobject())!.update(dt, UpdateFlags.DEFAULT);
         if (!is_fused() && !CProjectile.cast(((CBase)this).cobject())!.is_alive())
         {
             set_vanished(true);
@@ -163,13 +163,13 @@ public partial class Guided
         }
     }
 
-    public override void explode(in Vector position)
+    public override void explode(Vector? position)
     {
         if (constEffect.effect != null)
         {
             constEffect.effect.attach(null, -1, get_transform());
         }
-        base.explode(in position);
+        base.explode(position);
     }
 
     public override void update_zone(float dt)
@@ -193,17 +193,16 @@ public partial class Guided
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s: Missing HP_trail_parent(%s).", "Lancer/space/Munition.cpp",
-                    255, ((CBase)this).cobject()!.get_archetype()!.archID.get_string(), (string)cliarch()!.hpTrailParent);
+                GameLog.Error($"Lancer/space/Munition.cpp(255) : *** ERROR: {((CBase)this).cobject()!.get_archetype()!.archID.get_string()}: Missing HP_trail_parent({(string)cliarch()!.hpTrailParent}).");
             }
         }
         if (!found)
         {
             global::System.Span<float> box = stackalloc float[6];
-            if (ClientDALib.Renderer!.GetBoundingBox(engine_index(), 1.0f, box))
+            if (RenderHost.Renderer.GetBoundingBox(engine_index(), 1.0f, box))
             {
                 Vector center;
-                if (ClientDALib.Renderer!.GetCentroid(engine_index(), 1.0f, out center))
+                if (RenderHost.Renderer.GetCentroid(engine_index(), 1.0f, out center))
                 {
                     t.Translation = new Vector(center.X, center.Y, box[global::Liberty.Rendering.Meshes.RenderManager.BoxMaxZ]);
                 }

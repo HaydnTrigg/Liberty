@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.MissionIni_cpp;
 
 public partial class Mission
@@ -14,19 +16,19 @@ public partial class Mission
         {
             if (ini.is_header("MsnLoot"))
             {
-                loots.push_back(new MissionLoot());
-                MissionLoot loot = loots.back();
+                loots.Add(new MissionLoot());
+                MissionLoot loot = loots[^1];
 
                 while (ini.read_value())
                 {
                     if (ini.is_value("nickname"))
                     {
                         loot.name = ini.get_value_string(0);
-                        loot.labels.push_back(CreateID(loot.name));
+                        loot.labels.Add(CreateID(loot.name));
                     }
                     else if (ini.is_value("archetype"))
                     {
-                        string archetype = Text.Fit(ini.get_value_string(0), 63);
+                        string archetype = CutText(ini.get_value_string(0), MaxLongNameLength);
                         Pub.GetEquipmentID(ref loot.loot.archID, archetype);
                     }
                     else if (ini.is_value("string_id"))
@@ -71,7 +73,7 @@ public partial class Mission
                     }
                     else if (ini.is_value("label"))
                     {
-                        loot.labels.push_back(CreateID(ini.get_value_string(0)));
+                        loot.labels.Add(CreateID(ini.get_value_string(0)));
                     }
                     else if (ini.is_value("can_jettison"))
                     {
@@ -81,15 +83,15 @@ public partial class Mission
             }
             else if (ini.is_header("MsnSolar"))
             {
-                solars.push_back(new MissionSolar());
-                MissionSolar solar = solars.back();
+                solars.Add(new MissionSolar());
+                MissionSolar solar = solars[^1];
 
                 while (ini.read_value())
                 {
                     if (ini.is_value("nickname"))
                     {
                         solar.name = ini.get_value_string();
-                        solar.labels.push_back(CreateID(solar.name));
+                        solar.labels.Add(CreateID(solar.name));
                     }
                     else if (ini.is_value("position"))
                     {
@@ -143,7 +145,7 @@ public partial class Mission
                     }
                     else if (ini.is_value("label"))
                     {
-                        solar.labels.push_back(CreateID(ini.get_value_string()));
+                        solar.labels.Add(CreateID(ini.get_value_string()));
                     }
                     else if (ini.is_value("costume"))
                     {
@@ -151,17 +153,17 @@ public partial class Mission
                     }
                     else if (ini.is_value("visit"))
                     {
-                        if (CRuntime.StrICmp(ini.get_value_string(0), "unknowable") == 0)
+                        if (string.Equals(ini.get_value_string(0), "unknowable", StringComparison.OrdinalIgnoreCase))
                         {
-                            solar.visit = 0x80;
+                            solar.visit = VisitFlags.NEVER;
                         }
                     }
                 }
             }
             else if (ini.is_header("MsnShip") || ini.is_header("MsnFormation"))
             {
-                formations.push_back(new MissionFormation());
-                read_ship(ini, formations.back(), formations);
+                formations.Add(new MissionFormation());
+                read_ship(ini, formations[^1], formations);
             }
             else if (ini.is_header("MsnRandEnc"))
             {
@@ -178,44 +180,34 @@ public partial class Mission
                     else if (ini.is_value("encounter_type"))
                     {
                         CreateRandomEncounter(encounter, ini.get_value_string(0), ini);
-                        if (encounter.@params.ptr != null)
+                        if (encounter.@params != null)
                         {
-                            encounter.@params.ptr.ids.push_back(encounter.id.id);
-                            encounter.@params.ptr.ids.push_back(ID_MISSION_RANDOM_ENCOUNTER);
-                            encounter.@params.ptr.client = id;
-                            encounter.@params.ptr.player = owner_player;
+                            encounter.@params.ids.Add(encounter.id.id);
+                            encounter.@params.ids.Add(ID_MISSION_RANDOM_ENCOUNTER);
+                            encounter.@params.client = id;
+                            encounter.@params.player = owner_player;
                         }
                     }
                 }
 
-                if (encounter.@params.ptr != null)
+                if (encounter.@params != null)
                 {
-                    random_encounters.push_back(encounter);
-                }
-                else
-                {
-                    encounter.Delete();
+                    random_encounters.Add(encounter);
                 }
             }
             else if (ini.is_header("ObjList"))
             {
-                RefList objects = new();
+                DirectiveList objects = new();
                 ID_String nickname = new();
                 ReadObjList(ini, objects, ref nickname);
-                if (!obj_lists.insert(new StdPair<uint, RefList>(nickname.get_id(), objects)).second)
-                {
-                    objects.Delete();
-                }
+                obj_lists.TryAdd(nickname.get_id(), objects);
             }
             else if (ini.is_header("MetaBehavior"))
             {
-                RefList behaviors = new();
+                List<MetaBehaviorDef> behaviors = new();
                 ID_String nickname = new();
                 ReadMetaBehaviorDefs(ini, behaviors, ref nickname);
-                if (!meta_behaviors.insert(new StdPair<uint, RefList>(nickname.get_id(), behaviors)).second)
-                {
-                    behaviors.Delete();
-                }
+                meta_behaviors.TryAdd(nickname.get_id(), behaviors);
             }
             else if (ini.is_header("Dialog"))
             {
@@ -225,7 +217,7 @@ public partial class Mission
                     uint nickname = CreateID(ini.get_value_string(0));
                     Dialog dialog = new(id);
                     dialog.read(ini);
-                    g_dialogs.insert(new StdPair<uint, Dialog>(nickname, dialog));
+                    ContentModule.Current.g_dialogs.TryAdd(nickname, dialog);
                 }
             }
             else if (ini.is_header("Mission"))
@@ -260,10 +252,10 @@ public partial class Mission
         }
     }
 
-    public void read_ship(INI_Reader ini, MissionFormation ship, StdList<MissionFormation> ships)
+    public void read_ship(INI_Reader ini, MissionFormation ship, List<MissionFormation> ships)
     {
-        ship.ships.push_back(new MissionShip());
-        MissionShip member = ship.ships.back();
+        ship.ships.Add(new MissionShip());
+        MissionShip member = ship.ships[^1];
         MissionShip dropped = new();
 
         while (ini.read_value())
@@ -272,7 +264,7 @@ public partial class Mission
             {
                 ship.nickname = ini.get_value_string();
                 member.nickname = ship.nickname;
-                member.labels.push_back(CreateID(ini.get_value_string()));
+                member.labels.Add(CreateID(ini.get_value_string()));
             }
             else if (ini.is_value("npc"))
             {
@@ -284,7 +276,7 @@ public partial class Mission
             }
             else if (ini.is_value("label"))
             {
-                member.labels.push_back(CreateID(ini.get_value_string()));
+                member.labels.Add(CreateID(ini.get_value_string()));
             }
             else if (ini.is_value("init_objectives"))
             {
@@ -309,9 +301,9 @@ public partial class Mission
             else if (ini.is_value("cargo"))
             {
                 uint good = 0;
-                if (Pub.GetGoodID(ref good, ini.get_value_string(0)) == 0)
+                if (Pub.GetGoodID(ref good, ini.get_value_string(0)))
                 {
-                    member.cargo.push_back(new StdPair<uint, uint>(good, (uint)DoubleToInt(ini.value_num(1))));
+                    member.cargo.Add(new GoodCount(good, (uint)DoubleToInt(ini.value_num(1))));
                 }
             }
             else if (ini.is_value("hit_points"))
@@ -327,7 +319,7 @@ public partial class Mission
             else if (ini.is_value("system"))
             {
                 uint system = 0;
-                if (Pub.GetSystemID(ref system, ini.get_value_string(0)) == 0)
+                if (Pub.GetSystemID(ref system, ini.get_value_string(0)))
                 {
                     SystemInfo? info = GetSystemInfo(system);
                     if (info != null)
@@ -374,8 +366,8 @@ public partial class Mission
             {
                 if (member != dropped)
                 {
-                    ship.ships.back().Delete();
-                    ship.ships.pop_back();
+                    ship.ships[^1].Delete();
+                    ship.ships.RemoveAt(ship.ships.Count - 1);
                     member = dropped;
                 }
                 ship.formation = ini.get_value_string(0);
@@ -384,19 +376,19 @@ public partial class Mission
             {
                 if (member != dropped)
                 {
-                    ship.ships.back().Delete();
-                    ship.ships.pop_back();
+                    ship.ships[^1].Delete();
+                    ship.ships.RemoveAt(ship.ships.Count - 1);
                     member = dropped;
                 }
 
-                string name = Text.Fit(ini.get_value_string(0), 47);
-                for (StdList<MissionFormation>.Iterator it = ships.begin(); it != ships.end(); ++it)
+                string name = CutText(ini.get_value_string(0), MaxNicknameLength);
+                for (int index = 0; index < ships.Count; ++index)
                 {
-                    if (name == it.Value.nickname && !it.Value.ships.empty())
+                    if (name == ships[index].nickname && ships[index].ships.Count != 0)
                     {
-                        ship.ships.push_back(it.Value.ships.front().Clone());
-                        it.Value.Delete();
-                        ships.erase(it);
+                        ship.ships.Add(ships[index].ships[0].Clone());
+                        ships[index].Delete();
+                        ships.RemoveAt(index);
                         break;
                     }
                 }
@@ -430,17 +422,17 @@ internal static partial class MissionIni_cpp
 
     internal static void CreateRandomEncounter(MissionRandomEncounter encounter, string? type, INI_Reader ini)
     {
-        if (CRuntime.StrICmp(type, "TL_Attack") == 0)
+        if (string.Equals(type, "TL_Attack", StringComparison.OrdinalIgnoreCase))
         {
-            CreateEncounterParams("TLParams", ref encounter.@params.Out());
-            CreateEncounterPzr("TLPzr", ref encounter.pzr.Out());
-            encounter.pzr.ptr!.read(encounter.@params.ptr, ini);
+            encounter.@params = CreateEncounterParams("TLParams");
+            encounter.pzr = CreateEncounterPzr("TLPzr");
+            encounter.pzr!.read(encounter.@params, ini);
         }
-        else if (CRuntime.StrICmp(type, "SP_Attack") == 0)
+        else if (string.Equals(type, "SP_Attack", StringComparison.OrdinalIgnoreCase))
         {
-            CreateEncounterParams("SPParams", ref encounter.@params.Out());
-            CreateEncounterPzr("SPPzr", ref encounter.pzr.Out());
-            encounter.pzr.ptr!.read(encounter.@params.ptr, ini);
+            encounter.@params = CreateEncounterParams("SPParams");
+            encounter.pzr = CreateEncounterPzr("SPPzr");
+            encounter.pzr!.read(encounter.@params, ini);
         }
     }
 }

@@ -22,9 +22,9 @@ public partial struct IVP_U_Float_Point
 	}
 }
 
-public unsafe partial class IVP_Solver_Core_Reaction
+public partial class IVP_Solver_Core_Reaction
 {
-	public IVP_U_Float_Point*[] direction_ws = new IVP_U_Float_Point*[3];
+	public IVP_Array2<IVP_U_Float_Point> direction_ws;
 	public IVP_Array3<IVP_U_Point_4> cross_direction_position_cs0;
 	public IVP_Array3<IVP_U_Point_4> cross_direction_position_cs1;
 	public IVP_Array3<IVP_U_Point_4> cr_mult_inv0;

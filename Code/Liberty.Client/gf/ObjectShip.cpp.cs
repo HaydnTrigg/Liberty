@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.ObjectShip_cpp;
 
@@ -48,9 +50,9 @@ public partial class EngineSound
     public void play(in ID_String id)
     {
         SoundParams @params = new SoundParams();
-        @params.position = DALib.Engine.GetPosition(instance);
-        @params.loop = 1;
-        @params.is_3d = 1;
+        @params.position = EngineHost.Engine.GetPosition(instance);
+        @params.loop = true;
+        @params.is_3d = true;
         Sound_Play(SoundArch_Find(id), @params, ref sound, false);
     }
 
@@ -74,7 +76,7 @@ public partial class EngineSound
     {
         if (instance != -1 && sound != null)
         {
-            sound.set_position(DALib.Engine.GetPosition(instance));
+            sound.set_position(EngineHost.Engine.GetPosition(instance));
         }
     }
 
@@ -124,8 +126,7 @@ public partial class EngineEffect
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot load engine flame effect ID=%u, name=%s\n", "Lancer/gf/ObjectShip.cpp", 235,
-                        flame.id, flame.get_string());
+                    GameLog.Error($"Lancer/gf/ObjectShip.cpp(235) : *** ERROR: Cannot load engine flame effect ID={flame.id}, name={flame.get_string()}\n");
                 }
             }
         }
@@ -140,7 +141,7 @@ public partial class EngineEffect
             return;
         }
 
-        Transform transform = DALib.Engine.GetTransform(instance) * frame.get_transform();
+        Transform transform = EngineHost.Engine.GetTransform(instance) * frame.get_transform();
         fx.SetTransform(global::Liberty.Rendering.Alchemy.FxTransformSelector.World, transform);
         fx.UpdateTransforms();
         fx.Update(dt);
@@ -186,7 +187,7 @@ public partial class ShipObject
         unload();
         if (instance != -1)
         {
-            DALib.Engine.DestroyInstance(instance);
+            EngineHost.Engine.DestroyInstance(instance);
         }
         player = null;
 
@@ -251,7 +252,7 @@ public partial class ShipObject
         unload();
         if (instance != -1)
         {
-            DALib.Engine.DestroyInstance(instance);
+            EngineHost.Engine.DestroyInstance(instance);
             instance = -1;
         }
 
@@ -289,8 +290,8 @@ public partial class ShipObject
             rumble_sounds[i].update();
             engines[i].update((float)dt);
         }
-        DALib.Anim.UpdateInstance(instance, (float)dt);
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, (float)dt);
+        EngineHost.Anim.UpdateInstance(instance, (float)dt);
+        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, (float)dt);
         if (running_lights)
         {
             equipment.update_lights((float)dt);
@@ -299,7 +300,7 @@ public partial class ShipObject
 
     public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (IsShipDrawn() && GetConfigOption((int)CONFIG_LIKE_PETAL) == 0 && instance != -1 && camera != null)
+        if (IsShipDrawn() && !ConfigOptionOn(CONFIG_LIKE_PETAL) && instance != -1 && camera != null)
         {
             if (casts_shadow)
             {
@@ -319,7 +320,7 @@ public partial class ShipObject
 
     public override void draw_effects(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (IsShipDrawn() && GetConfigOption((int)CONFIG_EFFECTS) != 0 && GetConfigOption((int)CONFIG_PARTICLES) != 0)
+        if (IsShipDrawn() && ConfigOptionOn(CONFIG_EFFECTS) && ConfigOptionOn(CONFIG_PARTICLES))
         {
             for (int i = 0; i < equipment.count; i++)
             {
@@ -351,7 +352,7 @@ public partial class ShipObject
         int index = equipment.hardpoints.find_name(hardpoint);
         if (index == -1)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: missing hardpoint (%s)", "Lancer/gf/ObjectShip.cpp", 440, hardpoint.value);
+            GameLog.Error($"Lancer/gf/ObjectShip.cpp(440) : *** ERROR: missing hardpoint ({hardpoint.value})");
             return;
         }
         if (result == 0)
@@ -370,7 +371,7 @@ public partial class ShipObject
         int index = equipment.hardpoints.find_name(hardpoint);
         if (index == -1)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: missing hardpoint (%s)", "Lancer/gf/ObjectShip.cpp", 459, hardpoint.value);
+            GameLog.Error($"Lancer/gf/ObjectShip.cpp(459) : *** ERROR: missing hardpoint ({hardpoint.value})");
             return;
         }
         if (result == 0)
@@ -391,7 +392,7 @@ public partial class ShipObject
         sequence.set_place_entities(true);
         sequence.set_restore_camera(true);
         sequence.set_camera_priority(1);
-        sequence.set_callback(ScriptDone, MsgArg.Of(this), 0);
+        sequence.set_callback(aborted => ScriptDone(this, aborted));
         sequence.set_room_props(true);
         sequence.start();
         script_state = (int)ScriptState.SCRIPT_LANDING;
@@ -414,7 +415,7 @@ public partial class ShipObject
         sequence.set_restore_camera(false);
         sequence.set_camera_priority(1);
         sequence.set_transition(true);
-        sequence.set_callback(ScriptDone, MsgArg.Of(this), 0);
+        sequence.set_callback(aborted => ScriptDone(this, aborted));
         sequence.start();
 
         script_state = (int)ScriptState.SCRIPT_LAUNCH;
@@ -432,7 +433,7 @@ public partial class ShipObject
         HardpointSummary? hardpoints = equipment.hardpoints;
         for (int i = 1; i <= ship.numExhaustNozzles; i++)
         {
-            string name = Text.Fit(CFormat.Sprintf("HpEngine%02d", i), 31);
+            string name = $"HpEngine{i:00}";
             int index = hardpoints.find_name(name);
             if (index != -1)
             {
@@ -470,7 +471,7 @@ public partial class ShipObject
             (Archetype_Client.CliEQEngine?)Archetype.GetEquipment(item.get_arch_id()).cliObj;
         for (int i = 1; i <= ship.numExhaustNozzles; i++)
         {
-            string name = Text.Fit(CFormat.Sprintf("HpEngine%02d", i), 31);
+            string name = $"HpEngine{i:00}";
             int index = equipment.hardpoints.find_name(name);
             if (index != -1)
             {
@@ -541,8 +542,8 @@ public static partial class Globals
         int part = hardpoints.get_instance(index);
         global::Liberty.Engine.Scene.HardpointInfo info = hardpoints.get_info(index);
         Transform local = new Transform(info.Orientation, info.Point);
-        Transform part_transform = DALib.Engine.GetTransform(part);
-        Transform transform = DALib.Engine.GetTransform(instance);
+        Transform part_transform = EngineHost.Engine.GetTransform(part);
+        Transform transform = EngineHost.Engine.GetTransform(instance);
         csys.set_transform(local.Inverse() * (part_transform.Inverse() * transform));
         return csys;
     }
@@ -550,7 +551,7 @@ public static partial class Globals
     public static void ShipObject_ApplyDamage(int instance)
     {
         Archetype.Ship? ship = Archetype.GetShip(Player_GetShipArch());
-        StdList<CollisionGroupDesc>? groups = Player_GetCollisionGroups();
+        List<CollisionGroupDesc>? groups = Player_GetCollisionGroups();
 
         int count = 0;
         int[]? instances = null;
@@ -563,15 +564,15 @@ public static partial class Globals
             }
             for (int i = 0; i < count; i++)
             {
-                string? name = DALib.Engine.GetInstancePartName(instances[i]).Name;
+                string? name = EngineHost.Engine.GetInstancePartName(instances[i]).Name;
                 if (name == null)
                 {
                     name = "";
                 }
                 Archetype.CollisionGroup? group = ship.get_group_by_id(desc.id);
-                if (group != null && CRuntime.StrICmp(name, group.obj) == 0)
+                if (group != null && string.Equals(name, group.obj, StringComparison.OrdinalIgnoreCase))
                 {
-                    DALib.Engine.DestroyInstance(instances[i]);
+                    EngineHost.Engine.DestroyInstance(instances[i]);
                     instances[i] = -1;
                 }
             }
@@ -599,8 +600,8 @@ public static partial class Globals
                     continue;
                 }
                 Archetype_Client.CliRoot? cli = (Archetype_Client.CliRoot?)root.cliObj;
-                int child = LoadModelInstance(root.archName, null, cli.materialLibs, null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
-                DALib.Hardpoint.Connect(hardpoints.find_name_instance(hardpoint), global::Liberty.Engine.Scene.PartName.Of(hardpoint), child, global::Liberty.Engine.Scene.PartName.Of("DpConnect"));
+                int child = LoadModelInstance(root.archName, null, cli.materialLibs, null);
+                EngineHost.Hardpoint.Connect(hardpoints.find_name_instance(hardpoint), global::Liberty.Engine.Scene.PartName.Of(hardpoint), child, global::Liberty.Engine.Scene.PartName.Of("DpConnect"));
             }
         }
         hardpoints.destroy();
@@ -619,9 +620,8 @@ internal static partial class ObjectShip_cpp
         SCRIPT_LANDING = 2,
     }
 
-    internal static void ScriptDone(MsgArg user1, MsgArg user2, bool aborted)
+    internal static void ScriptDone(ShipObject ship, bool aborted)
     {
-        ShipObject? ship = user1.AsObject<ShipObject>();
         if (ship.script_state == (int)ScriptState.SCRIPT_LAUNCH)
         {
             Support_EndInSpaceflight();
@@ -634,7 +634,7 @@ internal static partial class ObjectShip_cpp
 
     internal static bool IsShipDrawn()
     {
-        return GetConfigOption((int)CONFIG_OBJECTS) != 0 && GetConfigOption((int)CONFIG_SHIPS) != 0;
+        return ConfigOptionOn(CONFIG_OBJECTS) && ConfigOptionOn(CONFIG_SHIPS);
     }
 
     internal static EquipDesc? FindEngine(EquipDescList? list)

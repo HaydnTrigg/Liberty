@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CEquipManager_cpp;
@@ -6,19 +8,19 @@ public partial class CEquipTraverser
 {
     public CEquipTraverser()
     {
-        typeMask = -1;
+        typeMask = EquipType.ALL;
         includeDestroyed = false;
         state = 0;
     }
 
-    public CEquipTraverser(int types)
+    public CEquipTraverser(EquipType types)
     {
         typeMask = types;
         includeDestroyed = false;
         state = 0;
     }
 
-    public CEquipTraverser(int types, bool include_destroyed)
+    public CEquipTraverser(EquipType types, bool include_destroyed)
     {
         typeMask = types;
         includeDestroyed = include_destroyed;
@@ -45,13 +47,13 @@ public partial class CEquipManager
 
     public void AddNewEquipment(CEquip? equipment)
     {
-        if ((equipment!.GetType() & CEquip.PASSIVE_TYPES) != 0)
+        if ((equipment!.GetType() & EquipType.PASSIVE) != 0)
         {
-            others.push_back(equipment);
+            others.AddLast(equipment);
         }
         else
         {
-            equip.push_back(equipment);
+            equip.AddLast(equipment);
         }
         if (is_decaying_cargo(equipment))
         {
@@ -66,15 +68,15 @@ public partial class CEquipManager
         decayingCargo = 0;
     }
 
-    private static void Clear(StdList<CEquip?> list)
+    private static void Clear(LinkedList<CEquip?> list)
     {
-        foreach (ref var slot in list)
+        for (LinkedListNode<CEquip?>? node = list.First; node != null; node = node.Next)
         {
-            CEquip? equipment = slot;
-            slot = null;
+            CEquip? equipment = node.Value;
+            node.Value = null;
             equipment?.Delete();
         }
-        list.clear();
+        list.Clear();
     }
 
     public void CleanUp()
@@ -83,25 +85,23 @@ public partial class CEquipManager
         CleanUp(equip);
     }
 
-    private void CleanUp(StdList<CEquip?> list)
+    private void CleanUp(LinkedList<CEquip?> list)
     {
-        StdList<CEquip?>.Iterator it = list.begin();
-        while (it != list.end())
+        LinkedListNode<CEquip?>? node = list.First;
+        while (node != null)
         {
-            if (it.Value!.CanDelete())
+            LinkedListNode<CEquip?>? next = node.Next;
+            CEquip equipment = node.Value!;
+            if (equipment.CanDelete())
             {
-                CEquip? equipment = it.Value;
                 if (is_decaying_cargo(equipment))
                 {
                     decayingCargo--;
                 }
-                it = list.erase(it);
-                equipment!.Delete();
+                list.Remove(node);
+                equipment.Delete();
             }
-            else
-            {
-                ++it;
-            }
+            node = next;
         }
     }
 
@@ -111,7 +111,7 @@ public partial class CEquipManager
         {
             return SUBOBJ_ID_NONE;
         }
-        CEquipTraverser traverser = new((int)CEquip.ATTACHED_TYPES);
+        CEquipTraverser traverser = new(EquipType.ATTACHED);
         CAttachedEquip? equipment;
         while ((equipment = (CAttachedEquip?)Traverse(traverser)) != null)
         {
@@ -125,7 +125,7 @@ public partial class CEquipManager
 
     public CEquip? Traverse(CEquipTraverser traverser)
     {
-        if (equip.size() == 0 && others.size() == 0)
+        if (equip.Count == 0 && others.Count == 0)
         {
             return null;
         }
@@ -135,34 +135,34 @@ public partial class CEquipManager
             switch (traverser.state)
             {
             case 0:
-                if (equip.size() != 0 && ((uint)traverser.typeMask & ~CEquip.PASSIVE_TYPES) != 0)
+                if (equip.Count != 0 && (traverser.typeMask & ~EquipType.PASSIVE) != 0)
                 {
                     traverser.state = 1;
-                    traverser.current = equip.begin();
+                    traverser.current = equip.First;
                     break;
                 }
                 traverser.state = 2;
                 continue;
             case 1:
-                ++traverser.current;
-                if (traverser.current == equip.end())
+                traverser.current = traverser.current!.Next;
+                if (traverser.current == null)
                 {
                     traverser.state = 2;
                     continue;
                 }
                 break;
             case 2:
-                if (others.size() != 0 && ((uint)traverser.typeMask & CEquip.PASSIVE_TYPES) != 0)
+                if (others.Count != 0 && (traverser.typeMask & EquipType.PASSIVE) != 0)
                 {
                     traverser.state = 3;
-                    traverser.current = others.begin();
+                    traverser.current = others.First;
                     break;
                 }
                 traverser.state = 0;
                 return null;
             case 3:
-                ++traverser.current;
-                if (traverser.current == others.end())
+                traverser.current = traverser.current!.Next;
+                if (traverser.current == null)
                 {
                     traverser.state = 0;
                     return null;
@@ -172,7 +172,7 @@ public partial class CEquipManager
                 return null;
             }
 
-            CEquip? equipment = traverser.current.Value;
+            CEquip? equipment = traverser.current!.Value;
             if (visits(traverser, equipment))
             {
                 return equipment;
@@ -182,7 +182,7 @@ public partial class CEquipManager
 
     public CEquip? ReverseTraverse(CEquipTraverser traverser)
     {
-        if (equip.size() == 0 && others.size() == 0)
+        if (equip.Count == 0 && others.Count == 0)
         {
             return null;
         }
@@ -192,46 +192,44 @@ public partial class CEquipManager
             switch (traverser.state)
             {
             case 0:
-                if (others.size() != 0 && ((uint)traverser.typeMask & CEquip.PASSIVE_TYPES) != 0)
+                if (others.Count != 0 && (traverser.typeMask & EquipType.PASSIVE) != 0)
                 {
                     traverser.state = 3;
-                    traverser.current = others.end();
-                    --traverser.current;
+                    traverser.current = others.Last;
                     break;
                 }
                 traverser.state = 2;
                 continue;
             case 3:
-                if (traverser.current == others.begin())
+                if (traverser.current == others.First)
                 {
                     traverser.state = 2;
                     continue;
                 }
-                --traverser.current;
+                traverser.current = traverser.current!.Previous;
                 break;
             case 2:
-                if (equip.size() != 0 && ((uint)traverser.typeMask & ~CEquip.PASSIVE_TYPES) != 0)
+                if (equip.Count != 0 && (traverser.typeMask & ~EquipType.PASSIVE) != 0)
                 {
                     traverser.state = 1;
-                    traverser.current = equip.end();
-                    --traverser.current;
+                    traverser.current = equip.Last;
                     break;
                 }
                 traverser.state = 0;
                 return null;
             case 1:
-                if (traverser.current == equip.begin())
+                if (traverser.current == equip.First)
                 {
                     traverser.state = 0;
                     return null;
                 }
-                --traverser.current;
+                traverser.current = traverser.current!.Previous;
                 break;
             default:
                 return null;
             }
 
-            CEquip? equipment = traverser.current.Value;
+            CEquip? equipment = traverser.current!.Value;
             if (visits(traverser, equipment))
             {
                 return equipment;
@@ -241,7 +239,7 @@ public partial class CEquipManager
 
     public CExternalEquip? FindByHardpoint(in CacheString hardpoint)
     {
-        CEquipTraverser traverser = new((int)CEquip.EXTERNAL_TYPES);
+        CEquipTraverser traverser = new(EquipType.EXTERNAL);
         while (true)
         {
             CExternalEquip? equipment = (CExternalEquip?)Traverse(traverser);
@@ -249,7 +247,7 @@ public partial class CEquipManager
             {
                 return null;
             }
-            if (CRuntime.StrICmp(equipment.GetParentHPName().get_string(), hardpoint.get_string()) == 0)
+            if (string.Equals(equipment.GetParentHPName().get_string(), hardpoint.get_string(), StringComparison.OrdinalIgnoreCase))
             {
                 return equipment;
             }
@@ -275,9 +273,9 @@ public partial class CEquipManager
         return null;
     }
 
-    public CEquip? FindFirst(uint types)
+    public CEquip? FindFirst(EquipType types)
     {
-        CEquipTraverser traverser = new((int)types);
+        CEquipTraverser traverser = new(types);
         return Traverse(traverser);
     }
 }
@@ -286,12 +284,12 @@ internal static partial class CEquipManager_cpp
 {
     internal static bool is_decaying_cargo(CEquip? equipment)
     {
-        return equipment!.GetType() == CEquip.CARGO_TYPE && ((CECargo)equipment).GetDecayDamagePerSecond() != 0.0f;
+        return equipment!.GetType() == EquipType.CARGO && ((CECargo)equipment).GetDecayDamagePerSecond() != 0.0f;
     }
 
     internal static bool visits(CEquipTraverser traverser, CEquip? equipment)
     {
-        return equipment != null && ((uint)traverser.typeMask & equipment.GetType()) != 0 &&
+        return equipment != null && (traverser.typeMask & equipment.GetType()) != 0 &&
             (traverser.includeDestroyed || !equipment.IsDestroyed());
     }
 }

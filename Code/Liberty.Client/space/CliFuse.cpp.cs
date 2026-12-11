@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.CliFuse_cpp;
 
@@ -49,7 +50,7 @@ public partial class ClientFuse
                 return false;
             }
 
-            actions.insert(new StdPair<float, FuseAction?>(action.GetTriggerTime(), action));
+            AddAction(action.GetTriggerTime(), action);
             if (action.ShouldRandomize())
             {
                 randomize = true;
@@ -60,27 +61,27 @@ public partial class ClientFuse
 
     public void SetOwner(EquippedObj? @object)
     {
-        foreach (ref StdPair<float, FuseAction?> entry in actions)
+        foreach ((float _, FuseAction action) in actions)
         {
-            ((ClientFuseAction)entry.second!).owner = @object;
+            ((ClientFuseAction)action).owner = @object;
         }
     }
 }
 
 public partial class ClientFuseDB
 {
-    public static StdMap<uint, ClientFuse?> GetFuses()
+    public static Dictionary<uint, ClientFuse> GetFuses()
     {
         return db.fuses;
     }
 
     public new static void Shutdown()
     {
-        foreach (ref StdPair<uint, ClientFuse?> entry in db.fuses)
+        foreach (ClientFuse fuse in db.fuses.Values)
         {
-            entry.second?.Delete();
+            fuse.Delete();
         }
-        db.fuses.clear();
+        db.fuses.Clear();
     }
 
     public static void Load()
@@ -94,7 +95,7 @@ public partial class ClientFuseDB
     protected void LoadFile(string? file)
     {
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -105,9 +106,9 @@ public partial class ClientFuseDB
             if (ini.is_header("fuse"))
             {
                 ClientFuse fuse = new ClientFuse();
-                if (fuse.Read(ini) && fuses.find(fuse.Name().id) == fuses.end())
+                if (fuse.Read(ini) && !fuses.ContainsKey(fuse.Name().id))
                 {
-                    fuses.insert(new StdPair<uint, ClientFuse?>(fuse.Name().id, fuse));
+                    fuses.Add(fuse.Name().id, fuse);
                 }
                 else
                 {

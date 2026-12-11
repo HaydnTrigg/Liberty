@@ -1,44 +1,18 @@
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Globalization;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.physys_cpp;
 
-public partial class PhysicalSystem : IClone<PhysicalSystem>
+public partial class PhysicalSystem
 {
     public uint system;
     public global::Liberty.Physics.PhysicsWorld? world;
-    public StdVector<PhySys.CollisionEvent> collisions = new(() => new PhySys.CollisionEvent());
-    public StdSet<CObject?> moving = new();
+    public List<PhySys.CollisionEvent> collisions = [];
+    public SortedSet<CObject?> moving = new(CObject.CreationOrder.Instance);
     public int refCount;
     public double unstepped;
-
-    public PhysicalSystem Clone()
-    {
-        PhysicalSystem copy = new(system);
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(PhysicalSystem other)
-    {
-        system = other.system;
-        world = other.world;
-        collisions.clear();
-        foreach (PhySys.CollisionEvent e in other.collisions)
-        {
-            PhySys.CollisionEvent copy = new();
-            copy.objA = e.objA;
-            copy.objB = e.objB;
-            copy.partA = e.partA;
-            copy.partB = e.partB;
-            copy.position = e.position;
-            copy.normal = e.normal;
-            copy.impulse = e.impulse;
-            collisions.push_back(copy);
-        }
-        moving.CopyFrom(other.moving);
-        refCount = other.refCount;
-        unstepped = other.unstepped;
-    }
 }
 
 public static partial class PhySys
@@ -60,20 +34,20 @@ public static partial class PhySys
             return;
         }
 
-        Transform parent_transform = DALib.Engine.GetTransform(parent);
+        Transform parent_transform = EngineHost.Engine.GetTransform(parent);
 
-        for (int child = DALib.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = DALib.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
-            if ((CObject?)DALib.Engine.GetUserObject(child) == owner)
+            if ((CObject?)EngineHost.Engine.GetUserObject(child) == owner)
             {
                 Transform transform = parent_transform;
                 ApplyJoint(ref transform, child);
-                DALib.Engine.SetTransform(child, transform);
+                EngineHost.Engine.SetTransform(child, transform);
                 float radius;
                 Vector center;
-                DALib.Engine.GetInstanceBoundingSphere(child, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out center);
-                DALib.Engine.SetInstanceBoundingSphere(child, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, radius, center);
+                EngineHost.Engine.GetInstanceBoundingSphere(child, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out center);
+                EngineHost.Engine.SetInstanceBoundingSphere(child, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, radius, center);
                 UpdateJointsR(child, owner);
             }
         }
@@ -81,14 +55,14 @@ public static partial class PhySys
 
     public static bool AnyActive()
     {
-        return !systems.empty();
+        return systems.Count != 0;
     }
 
     public static void BuildIVP_Real(CObject? @object, PhySys.CreateParms parms)
     {
         int instance = @object!.index;
-        DALib.Engine.SetUserObject(instance, @object);
-        global::Liberty.Engine.Scene.PartName name = DALib.Engine.GetInstancePartName(instance);
+        EngineHost.Engine.SetUserObject(instance, @object);
+        global::Liberty.Engine.Scene.PartName name = EngineHost.Engine.GetInstancePartName(instance);
         uint id = name.Crc;
         AddPart(@object, id, instance);
 
@@ -101,8 +75,7 @@ public static partial class PhySys
 
         if (@object.physical == null)
         {
-            COMMON_ERROR("Common/physys.cpp", 685, "BuildIVP_Real(): failed to create ivp_real for part (%s) in file (%s).", name.Name != null ? name.Name : "",
-                @object.get_archetype()!.archName.get_string());
+            COMMON_ERROR("Common/physys.cpp", 685, $"BuildIVP_Real(): failed to create ivp_real for part ({(name.Name != null ? name.Name : "")}) in file ({(@object.get_archetype()!.archName.get_string())}).");
             return;
         }
 
@@ -121,8 +94,8 @@ public static partial class PhySys
             child_parms.angularDamping = DEFAULT_ANGULAR_DAMPING;
         }
 
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
             BuildChildIVP_Real(@object, child, child_parms);
         }
@@ -138,7 +111,7 @@ public static partial class PhySys
         global::Liberty.Physics.PhysicsBodyParms body = BodyParms(parms, false);
         body.Unmoveable = parms.unmoveable;
 
-        PhysicalSystem system = systems.find(parms.system).Value.second;
+        PhysicalSystem system = systems[parms.system];
         @object!.physical = system.create_ball(@object.get_position(), @object.get_orientation(), radius, body, @object);
         @object.system = system.system;
 
@@ -148,25 +121,28 @@ public static partial class PhySys
             @object.collisionStateManager.enable_collisions(true, true);
         }
 
-        DALib.Engine.SetUserObject(@object.get_index(), @object);
+        EngineHost.Engine.SetUserObject(@object.get_index(), @object);
     }
 
     public static void Startup(uint system)
     {
-        if (systems.empty())
+        if (systems.Count == 0)
         {
             global::Liberty.Physics.PhysicsCallbacks.Set(callbacks);
         }
 
-        systems.try_emplace(system, new PhysicalSystem(system)).first.Value.second.startup();
+        if (!systems.TryGetValue(system, out PhysicalSystem? physical))
+        {
+            physical = new PhysicalSystem(system);
+            systems.Add(system, physical);
+        }
+        physical.startup();
     }
 
     public static void Shutdown(uint system)
     {
-        StdMap<uint, PhysicalSystem>.Iterator it = systems.find(system);
-        if (it != systems.end())
+        if (systems.TryGetValue(system, out PhysicalSystem? ps))
         {
-            PhysicalSystem ps = it.Value.second;
             if (--ps.refCount == 0)
             {
                 ps.world!.Destroy();
@@ -174,7 +150,7 @@ public static partial class PhySys
             }
             if (ps.refCount == 0)
             {
-                systems.erase(it);
+                systems.Remove(system);
             }
         }
     }
@@ -183,19 +159,19 @@ public static partial class PhySys
     {
         if (!ProfileOn())
         {
-            systems.find(system).Value.second.update(delta);
+            systems[system].update(delta);
             return;
         }
 
         long started = global::System.Diagnostics.Stopwatch.GetTimestamp();
-        systems.find(system).Value.second.update(delta);
+        systems[system].update(delta);
         ProfileUpdate(started);
     }
 
     public static void GetCollisions(uint system, out global::System.ReadOnlySpan<PhySys.CollisionEvent> events)
     {
-        PhysicalSystem ps = systems.find(system).Value.second;
-        events = ps.collisions.data();
+        PhysicalSystem ps = systems[system];
+        events = CollectionsMarshal.AsSpan(ps.collisions);
     }
 
     public static void GenerateCollisions(CBeam? beam)
@@ -204,7 +180,7 @@ public static partial class PhySys
         float length = direction.Magnitude();
         if (length > 0.0001)
         {
-            PhysicalSystem ps = systems.find(beam.get_object_database()!.get_system()!.get_id()).Value.second;
+            PhysicalSystem ps = systems[beam.get_object_database()!.get_system()!.get_id()];
             direction = direction * (1.0f / length);
             ps.generate_collisions(beam, direction, length);
         }
@@ -212,12 +188,7 @@ public static partial class PhySys
 
     public static int FindRayCollisions(uint system, in Vector from, in Vector to, PhySys.RayHit[] hits)
     {
-        StdMap<uint, PhysicalSystem>.Iterator it = systems.find(system);
-        if (it == systems.end())
-        {
-            return 0;
-        }
-        return it.Value.second.find_ray_collisions(from, to, hits);
+        return systems.TryGetValue(system, out PhysicalSystem? ps) ? ps.find_ray_collisions(from, to, hits) : 0;
     }
 
     public static int FindRayIntersect(CObject? @object, in Vector from, in Vector to, PhySys.RayHit[] hits)
@@ -227,10 +198,10 @@ public static partial class PhySys
         float length = direction.Magnitude();
         direction = direction * (1.0f / length);
 
-        StdVector<global::Liberty.Physics.PhysicsRayHit> ray_hits = new(max_hits > 0 ? max_hits : 1);
+        global::Liberty.Physics.PhysicsRayHit[] ray_hits = new global::Liberty.Physics.PhysicsRayHit[max_hits];
         Vector start = from;
         Vector ray_direction = direction;
-        int count = @object!.physical!.RayHits(start, ray_direction, length, ray_hits.data()[..max_hits]);
+        int count = @object!.physical!.RayHits(start, ray_direction, length, ray_hits);
         for (int i = 0; i < count; i++)
         {
             CObject? hit_object = (CObject?)ray_hits[i].User;
@@ -244,13 +215,13 @@ public static partial class PhySys
 
     public static int FindSphereCollisions(uint system, in Vector center, float radius, CObject?[] objects)
     {
-        return systems.find(system).Value.second.find_sphere_collisions(center, radius, objects);
+        return systems[system].find_sphere_collisions(center, radius, objects);
     }
 
     public static CObject? DetachPart(int instance, PhySys.DetachParms parms)
     {
-        DALib.Engine.DestroyJoint(DALib.Engine.GetInstanceParent(instance), instance);
-        CObject? @object = (CObject?)DALib.Engine.GetUserObject(instance);
+        EngineHost.Engine.DestroyJoint(EngineHost.Engine.GetInstanceParent(instance), instance);
+        CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(instance);
         if (@object!.index == instance)
         {
             Detach(@object, parms);
@@ -261,26 +232,16 @@ public static partial class PhySys
 
     public static void DestroyPart(int instance)
     {
-        DALib.Engine.DestroyJoint(DALib.Engine.GetInstanceParent(instance), instance);
-        CObject? @object = (CObject?)DALib.Engine.GetUserObject(instance);
+        EngineHost.Engine.DestroyJoint(EngineHost.Engine.GetInstanceParent(instance), instance);
+        CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(instance);
         if (@object!.index == instance)
         {
             @object.Release();
             return;
         }
 
-        for (StdVector<CObject.PartInstance>.Iterator it = @object.parts.begin(); it != @object.parts.end(); )
-        {
-            if (IsDescendant(instance, it.Value.inst))
-            {
-                it = @object.parts.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
-        DALib.Engine.DestroyInstance(instance);
+        @object.parts.RemoveAll(part => IsDescendant(instance, part.inst));
+        EngineHost.Engine.DestroyInstance(instance);
     }
 
     public static void ReMakePhysicalR(CObject? @object, PhySys.CreateParms parms, float radius)
@@ -300,7 +261,7 @@ public static partial class PhySys
     public static void CreatePhantom(PhySys.PhantomParms parms, float radius, ref object? handle)
     {
         global::Liberty.Physics.PhysicsPhantomParms templ = PhantomTemplate(parms);
-        PhysicalSystem system = systems.find(parms.system).Value.second;
+        PhysicalSystem system = systems[parms.system];
         Phantom phantom = NewPhantom(parms)!;
         phantom.handle = global::Liberty.Physics.PhysicsPhantom.CreateBall(system.world!, templ, radius, parms.callback != null ? phantom : null);
         handle = phantom;
@@ -310,13 +271,13 @@ public static partial class PhySys
     {
         if (part.surface == null)
         {
-            COMMON_WARNING("Common/physys.cpp", 928, "%s", "Failed to create Phantom surface.");
+            COMMON_WARNING("Common/physys.cpp", 928, "Failed to create Phantom surface.");
             handle = null;
             return;
         }
 
         global::Liberty.Physics.PhysicsPhantomParms templ = PhantomTemplate(parms);
-        PhysicalSystem system = systems.find(parms.system).Value.second;
+        PhysicalSystem system = systems[parms.system];
         Phantom phantom = NewPhantom(parms)!;
         phantom.handle = global::Liberty.Physics.PhysicsPhantom.CreateShape(system.world!, templ, part.surface, parms.callback != null ? phantom : null);
         handle = phantom;
@@ -332,15 +293,7 @@ public static partial class PhySys
 
         if (phantom.attached != null)
         {
-            StdList<object?> phantoms = phantom.attached.phantoms;
-            for (StdList<object?>.Iterator it = phantoms.begin(); it != phantoms.end(); ++it)
-            {
-                if (it.Value == handle)
-                {
-                    phantoms.erase(it);
-                    break;
-                }
-            }
+            phantom.attached.phantoms.Remove(handle);
         }
         phantom.handle!.Destroy();
     }
@@ -376,7 +329,7 @@ public static partial class PhySys
         Vector position = phantom.handle!.GetPosition();
         float distance = (@object!.get_position() - position).Magnitude();
         phantom.handle.Attach(@object.physical!, distance);
-        @object.phantoms.push_back(handle);
+        @object.phantoms.Add(handle);
         phantom.attached = @object;
     }
 
@@ -390,7 +343,7 @@ public static partial class PhySys
 
         CObject @object = phantom.attached;
         phantom.attached = null;
-        @object.phantoms.remove(handle);
+        @object.phantoms.RemoveAll(attached => ReferenceEquals(attached, handle));
 
         phantom.handle!.Detach(@object.physical!.GetGroup());
     }
@@ -419,7 +372,7 @@ public static partial class PhySys
         position = p;
     }
 
-    public static void GetClosestPhantomIntruderPos(object? handle, uint types, uint ignore, ref CSimple? closest, ref Vector position)
+    public static void GetClosestPhantomIntruderPos(object? handle, ObjectType types, uint ignore, ref CSimple? closest, ref Vector position)
     {
         Phantom? phantom = (Phantom?)handle;
         if (phantom == null)
@@ -427,12 +380,12 @@ public static partial class PhySys
             return;
         }
 
-        StdVector<global::Liberty.Physics.PhysicsIntruder> intruders = new(16);
-        int count = phantom.handle!.Intruders(intruders.data());
-        if (count > intruders.size())
+        global::Liberty.Physics.PhysicsIntruder[] intruders = new global::Liberty.Physics.PhysicsIntruder[16];
+        int count = phantom.handle!.Intruders(intruders);
+        if (count > intruders.Length)
         {
-            intruders.resize(count);
-            count = phantom.handle.Intruders(intruders.data());
+            intruders = new global::Liberty.Physics.PhysicsIntruder[count];
+            count = phantom.handle.Intruders(intruders);
         }
 
         float best = float.MaxValue;
@@ -508,7 +461,7 @@ public partial class PhysicalSystem
 
     public void update(float delta)
     {
-        collisions.clear();
+        collisions.Clear();
         if (!SinglePlayer())
         {
             unstepped += delta;
@@ -572,7 +525,7 @@ public partial class PhysicalSystem
         collision.position = beam.get_position();
         collision.normal = hit.NormalWS;
         collision.impulse = beam.get_velocity() - hit.SurfaceSpeedWS;
-        collisions.push_back(collision);
+        collisions.Add(collision);
     }
 
     public int find_ray_collisions(in Vector from, in Vector to, PhySys.RayHit[] hits)
@@ -582,10 +535,10 @@ public partial class PhysicalSystem
         float length = dir.Magnitude();
         dir = dir / length;
 
-        StdVector<global::Liberty.Physics.PhysicsRayHit> ray_hits = new(max_hits > 0 ? max_hits : 1);
+        global::Liberty.Physics.PhysicsRayHit[] ray_hits = new global::Liberty.Physics.PhysicsRayHit[max_hits];
         Vector start = from;
         Vector direction = dir;
-        int count = world!.RayHits(start, direction, length, ray_hits.data()[..max_hits]);
+        int count = world!.RayHits(start, direction, length, ray_hits);
         for (int i = 0; i < count; i++)
         {
             CObject? @object = (CObject?)ray_hits[i].User;
@@ -600,9 +553,9 @@ public partial class PhysicalSystem
     public int find_sphere_collisions(in Vector center, float radius, CObject?[] objects)
     {
         int max_objects = objects.Length;
-        StdVector<object?> users = new(max_objects > 0 ? max_objects : 1);
+        object?[] users = new object?[max_objects];
         Vector sphere_center = center;
-        int count = world!.Sphere(sphere_center, radius, users.data()[..max_objects]);
+        int count = world!.Sphere(sphere_center, radius, users);
         for (int i = 0; i < count; i++)
         {
             objects[i] = (CObject?)users[i];
@@ -633,7 +586,7 @@ internal static partial class physys_cpp
         if (profile.every < 0)
         {
             string? value = global::Liberty.Platform.Settings.GetValue("Physics", "Profile");
-            profile.every = value != null ? CRuntime.atoi(Text.Fit(value, 15)) : 0;
+            profile.every = LeadingNumber.Integer(value);
             profile.every = profile.every > 0 ? profile.every : 0;
             profile.frequency = global::System.Diagnostics.Stopwatch.Frequency;
         }
@@ -650,16 +603,15 @@ internal static partial class physys_cpp
         if (++profile.updates % profile.every == 0)
         {
             double ms = 1000.0 / (double)profile.frequency;
-            string text = Text.Fit(CFormat.Swprintf("PhySys::Update: %lld updates, %.3f ms mean of the last %d, %.3f ms mean, %.3f ms longest",
-                profile.updates, (double)profile.window * ms / profile.every, profile.every,
-                (double)profile.total * ms / (double)profile.updates,
-                (double)profile.longest * ms), 199);
+            string text = string.Create(CultureInfo.InvariantCulture,
+                $"PhySys::Update: {profile.updates} updates, {profile.window * ms / profile.every:F3} ms mean of the last {profile.every}, " +
+                $"{profile.total * ms / profile.updates:F3} ms mean, {profile.longest * ms:F3} ms longest");
             global::Liberty.Platform.Log.Write(global::Liberty.Platform.LogSeverity.Notice, text, global::Liberty.Platform.LogStyle.Normal);
             profile.window = 0;
         }
     }
 
-    internal static StdMap<uint, PhysicalSystem> systems = new();
+    internal static Dictionary<uint, PhysicalSystem> systems = [];
 
     internal static bool Filter(object? userA, object? userB)
     {
@@ -675,18 +627,18 @@ internal static partial class physys_cpp
             case global::Liberty.Physics.PhysicsObjectEvent.Revived:
                 if (@object != null)
                 {
-                    system.moving.insert(@object);
+                    system.moving.Add(@object);
                 }
                 break;
 
             case global::Liberty.Physics.PhysicsObjectEvent.Frozen:
-                system.moving.erase(@object);
+                system.moving.Remove(@object);
                 break;
 
             case global::Liberty.Physics.PhysicsObjectEvent.Deleted:
                 if (@object != null)
                 {
-                    system.moving.erase(@object);
+                    system.moving.Remove(@object);
                 }
                 break;
         }
@@ -705,7 +657,7 @@ internal static partial class physys_cpp
             collision.position = @event.Position;
             collision.normal = @event.Normal;
             collision.impulse = @event.Speed;
-            system.collisions.push_back(collision);
+            system.collisions.Add(collision);
         }
         if (CProjectile.cast(collision.objA) != null)
         {
@@ -752,7 +704,7 @@ internal static partial class physys_cpp
 
     internal static void ApplyJoint(ref Transform transform, int child)
     {
-        global::Liberty.Engine.Scene.JointInfo? info = DALib.Engine.GetJointInfo(child);
+        global::Liberty.Engine.Scene.JointInfo? info = EngineHost.Engine.GetJointInfo(child);
         Matrix3 orientation = transform.Orientation;
         ref Matrix3 rotation = ref transform.Orientation;
 
@@ -761,7 +713,7 @@ internal static partial class physys_cpp
             case global::Liberty.Engine.Scene.JointType.Revolute:
             {
                 float angle = 0.0f;
-                DALib.Engine.GetJointState(child, new global::System.Span<float>(ref angle));
+                EngineHost.Engine.GetJointState(child, new global::System.Span<float>(ref angle));
 
                 float half_angle = angle * 0.5f;
                 float sine = (float)global::System.Math.Sin((double)half_angle) / info.Value.Axis.Magnitude();
@@ -785,7 +737,7 @@ internal static partial class physys_cpp
             case global::Liberty.Engine.Scene.JointType.Prismatic:
             {
                 float offset = 0.0f;
-                DALib.Engine.GetJointState(child, new global::System.Span<float>(ref offset));
+                EngineHost.Engine.GetJointState(child, new global::System.Span<float>(ref offset));
                 rotation = rotation * info.Value.RelativeOrientation;
                 transform.Translation = transform.Translation + (orientation * (info.Value.ParentPoint + info.Value.Axis * offset) - rotation * info.Value.ChildPoint);
                 break;
@@ -802,12 +754,12 @@ internal static partial class physys_cpp
         part.part = id;
         part.inst = instance;
         part.shield = false;
-        @object!.parts.push_back(part);
+        @object!.parts.Add(part);
     }
 
     internal static void CopyGroup(ref string target, string? group)
     {
-        target = Text.Fit(group, 8);
+        target = group!;
     }
 
     internal static global::Liberty.Physics.PhysicsBodyParms BodyParms(PhySys.CreateParms parms, bool inertia)
@@ -829,7 +781,7 @@ internal static partial class physys_cpp
     {
         if (part!.surface == null)
         {
-            COMMON_ERROR("Common/physys.cpp", 334, "%s", "BuildPartIVP_Real(): No surface input for part_arch");
+            COMMON_ERROR("Common/physys.cpp", 334, "BuildPartIVP_Real(): No surface input for part_arch");
             return;
         }
 
@@ -841,14 +793,13 @@ internal static partial class physys_cpp
         body.Unmoveable = parms.unmoveable;
         body.MassCenterIdentity = !SinglePlayer();
 
-        StdMap<uint, PhysicalSystem>.Iterator it = systems.find(parms.system);
-        if (it != systems.end())
+        if (systems.TryGetValue(parms.system, out PhysicalSystem? ps))
         {
-            it.Value.second.create_polygon(@object, body);
+            ps.create_polygon(@object, body);
         }
         else
         {
-            COMMON_ERROR("Common/physys.cpp", 353, "%s", "Tried to create physics before Ipion was initialized.");
+            COMMON_ERROR("Common/physys.cpp", 353, "Tried to create physics before Ipion was initialized.");
         }
     }
 
@@ -887,7 +838,7 @@ internal static partial class physys_cpp
 
     internal static void BuildChildIVP_Real(CObject? @object, int instance, PhySys.CreateParms parms)
     {
-        global::Liberty.Engine.Scene.PartName name = DALib.Engine.GetInstancePartName(instance);
+        global::Liberty.Engine.Scene.PartName name = EngineHost.Engine.GetInstancePartName(instance);
         uint id = name.Crc;
         PhyArch.Part? part = @object!.get_archetype()!.get_phy_part(id);
         CObject? owner;
@@ -896,21 +847,21 @@ internal static partial class physys_cpp
         {
             owner = CObject.Alloc(CObject.Class.COBJECT_MASK);
             owner!.open(@object.get_archetype());
-            DALib.Engine.SetInstanceHandler(instance, owner);
-            DALib.Engine.SetUserObject(instance, owner);
+            EngineHost.Engine.SetInstanceHandler(instance, owner);
+            EngineHost.Engine.SetUserObject(instance, owner);
             AddPart(owner, id, instance);
             BuildPartIVP_Real(owner, part, parms);
             SetupPartController(owner, parms);
         }
         else
         {
-            DALib.Engine.SetUserObject(instance, @object);
+            EngineHost.Engine.SetUserObject(instance, @object);
             AddPart(@object, id, instance);
             owner = @object;
         }
 
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
             BuildChildIVP_Real(owner, child, parms);
         }
@@ -919,9 +870,9 @@ internal static partial class physys_cpp
     internal static CObject? MakeDetachedPart(CObject? parent, int instance, PhySys.DetachParms parms)
     {
         CObject? @object = CObject.Alloc(CObject.Class.COBJECT_MASK);
-        DALib.Engine.SetInstanceHandler(instance, @object);
+        EngineHost.Engine.SetInstanceHandler(instance, @object);
         @object!.open(parent!.get_archetype());
-        global::Liberty.Engine.Scene.PartName name = DALib.Engine.GetInstancePartName(instance);
+        global::Liberty.Engine.Scene.PartName name = EngineHost.Engine.GetInstancePartName(instance);
         PhyArch.Part? part = parent.get_archetype()!.get_phy_part(name.Crc);
         if (part == null)
         {
@@ -942,30 +893,26 @@ internal static partial class physys_cpp
             body.Inertia = parms.inertia;
         }
 
-        systems.find(parent.system).Value.second.create_polygon(@object, body);
-        DALib.Engine.SetUserObject(instance, @object);
+        systems[parent.system].create_polygon(@object, body);
+        EngineHost.Engine.SetUserObject(instance, @object);
 
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, -1);
-            child != -1; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, -1);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, child))
         {
-            if ((CObject?)DALib.Engine.GetUserObject(child) == parent)
+            if ((CObject?)EngineHost.Engine.GetUserObject(child) == parent)
             {
-                DALib.Engine.SetUserObject(child, @object);
+                EngineHost.Engine.SetUserObject(child, @object);
             }
         }
 
-        for (StdVector<CObject.PartInstance>.Iterator it = parent.parts.begin(); it != parent.parts.end(); )
+        foreach (CObject.PartInstance moved in parent.parts)
         {
-            if (IsDescendant(instance, it.Value.inst))
+            if (IsDescendant(instance, moved.inst))
             {
-                @object.parts.push_back(it.Value.Clone());
-                it = parent.parts.erase(it);
-            }
-            else
-            {
-                ++it;
+                @object.parts.Add(moved.Clone());
             }
         }
+        parent.parts.RemoveAll(moved => IsDescendant(instance, moved.inst));
 
         PhySys.AttachChildren(@object, @object);
         if (PhySys.GetCollisionState(parent) && @object.physical != null)
@@ -980,7 +927,7 @@ internal static partial class physys_cpp
     {
         global::Liberty.Physics.PhysicsBodyParms body = BodyParms(parms, true);
 
-        PhysicalSystem system = systems.find(parms.system).Value.second;
+        PhysicalSystem system = systems[parms.system];
         if (@object!.multipart != null)
         {
             system.create_polygon(@object, body);
@@ -991,8 +938,8 @@ internal static partial class physys_cpp
             @object.system = system.system;
         }
 
-        for (int child = DALib.Engine.GetInstanceChildNext(@object.get_index(), global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = DALib.Engine.GetInstanceChildNext(@object.get_index(), global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(@object.get_index(), global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(@object.get_index(), global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
             ReMakeChildR(@object, child, parms);
         }
@@ -1000,11 +947,11 @@ internal static partial class physys_cpp
 
     internal static void ReMakeChildR(CObject? owner, int instance, PhySys.CreateParms parms)
     {
-        CObject? @object = (CObject?)DALib.Engine.GetUserObject(instance);
+        CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(instance);
         if (@object != null && @object != owner)
         {
             ReMakePhysical(@object, parms, 0.0f);
-            CObject? root = (CObject?)DALib.Engine.GetUserObject(GetRoot(owner!.get_index()));
+            CObject? root = (CObject?)EngineHost.Engine.GetUserObject(GetRoot(owner!.get_index()));
             PhySys.Attach(root, @object);
             if (parms.collisionState)
             {
@@ -1013,8 +960,8 @@ internal static partial class physys_cpp
         }
         else
         {
-            for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-                child != -1; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+            for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+                child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
             {
                 ReMakeChildR(owner, child, parms);
             }
@@ -1023,15 +970,15 @@ internal static partial class physys_cpp
 
     internal static void UnMakeChildR(CObject? owner, int instance)
     {
-        CObject? @object = (CObject?)DALib.Engine.GetUserObject(instance);
+        CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(instance);
         if (@object != null && @object != owner)
         {
             UnMakeObjectR(@object);
         }
         else
         {
-            for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-                child != -1; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+            for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+                child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
             {
                 UnMakeChildR(owner, child);
             }
@@ -1047,8 +994,8 @@ internal static partial class physys_cpp
 
         if (@object.index != -1)
         {
-            for (int child = DALib.Engine.GetInstanceChildNext(@object.index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-                child != -1; child = DALib.Engine.GetInstanceChildNext(@object.index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+            for (int child = EngineHost.Engine.GetInstanceChildNext(@object.index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+                child != -1; child = EngineHost.Engine.GetInstanceChildNext(@object.index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
             {
                 UnMakeChildR(@object, child);
             }
@@ -1086,8 +1033,8 @@ internal static partial class physys_cpp
         {
             float radius;
             Vector center;
-            DALib.Engine.GetInstanceBoundingSphere(@object.index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out center);
-            DALib.Engine.SetInstanceBoundingSphere(@object.index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, radius, center);
+            EngineHost.Engine.GetInstanceBoundingSphere(@object.index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out center);
+            EngineHost.Engine.SetInstanceBoundingSphere(@object.index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, radius, center);
             PhySys.UpdateJointsR(@object.index, @object);
         }
         CSimple? simple = CSimple.cast(@object);

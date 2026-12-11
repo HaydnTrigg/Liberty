@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public abstract partial class ClientFuseAction : FuseAction
@@ -52,7 +53,7 @@ public partial class StartCameraParticlesAction : ClientFuseAction
 
 public partial class StartEffectAction : ClientFuseAction
 {
-    public partial class Attachment : IClone<Attachment>
+    public partial class Attachment
     {
         public CacheString hardpoint = new();
         public Transform offset = Transform.Identity;
@@ -86,7 +87,7 @@ public partial class StartEffectAction : ClientFuseAction
 
     protected ID_String effect = new();
     protected bool attached;
-    protected StdVector<StartEffectAction.Attachment> attachments = new(() => new StartEffectAction.Attachment());
+    protected List<StartEffectAction.Attachment> attachments = [];
     protected EffectArch? arch;
     protected EffectInstance instance = new();
 }

@@ -2,6 +2,20 @@ global using static Liberty.Client.GameCamera_h;
 
 namespace Liberty.Client;
 
+[global::System.Flags]
+public enum SceneParts : uint
+{
+    None = 0,
+    Background = 0x0001,
+    Ships = 0x0020,
+    LargeObjects = 0x0040,
+    Projectiles = 0x0080,
+    Effects = 0x0100,
+    Objects = 0x0400,
+    Loot = 0x0800,
+    All = 0xFFFF,
+}
+
 public partial class GameCamera : EngineCamera
 {
     public virtual bool is_finished()
@@ -13,9 +27,9 @@ public partial class GameCamera : EngineCamera
     {
     }
 
-    public virtual int handle_key_event(global::System.ReadOnlySpan<int> @event)
+    public virtual bool handle_key_event(global::System.ReadOnlySpan<int> @event)
     {
-        return 0;
+        return false;
     }
 
     public void set_clear_color(byte red, byte green, byte blue)
@@ -30,9 +44,8 @@ public partial class GameCamera : EngineCamera
     public float fov;
     public Vector lastPosition;
     public Vector velocity;
-    private byte bitfield0;
-    public bool clearColor { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-    public bool clearDepth { get => ((bitfield0 >> 1) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
+    public bool clearColor;
+    public bool clearDepth;
     public byte clearRed;
     public byte clearGreen;
     public byte clearBlue;

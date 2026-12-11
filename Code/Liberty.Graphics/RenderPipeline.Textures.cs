@@ -4,7 +4,7 @@ using Liberty.Platform;
 
 namespace Liberty.Graphics;
 
-public sealed unsafe partial class RenderPipeline
+public sealed partial class RenderPipeline
 {
     public const uint SpecialId = uint.MaxValue;
 
@@ -88,7 +88,7 @@ public sealed unsafe partial class RenderPipeline
         {
             return GraphicsResult.Failed;
         }
-        byte* pixels = texture.Lock(face, level, out int pitch);
+        byte[]? pixels = texture.Lock(face, level, out int pitch);
         if (pixels == null)
         {
             return GraphicsResult.Failed;
@@ -147,7 +147,8 @@ public sealed unsafe partial class RenderPipeline
         height = (uint)texture.Height;
     }
 
-    public GraphicsResult SetTextureLevel(uint id, uint subsurface, int width, int height, int stride, PixelFormat format, void* pixels, void* alpha, byte* palette)
+    public GraphicsResult SetTextureLevel(uint id, uint subsurface, int width, int height, int stride, PixelFormat format, ReadOnlySpan<byte> pixels,
+        ReadOnlySpan<byte> alpha, ReadOnlySpan<byte> palette)
     {
         if (device == null)
         {
@@ -187,20 +188,17 @@ public sealed unsafe partial class RenderPipeline
                 Log.Warning("set_texture_level_data: compressed data of another format or size");
                 return GraphicsResult.Failed;
             }
-            texture.Upload(face, level, (byte*)pixels, SurfaceFormats.RowBytes(texture.Format, levelWidth));
-            TextureLevelWritten(id, texture, face, level, (byte*)pixels, SurfaceFormats.LevelSize(texture.Format, levelWidth, levelHeight));
+            texture.Upload(face, level, pixels, SurfaceFormats.RowBytes(texture.Format, levelWidth));
+            TextureLevelWritten(id, texture, face, level, pixels, SurfaceFormats.LevelSize(texture.Format, levelWidth, levelHeight));
             return GraphicsResult.Ok;
         }
 
         int pitch = SurfaceFormats.RowBytes(texture.Format, levelWidth);
         byte[] converted = new byte[pitch * levelHeight];
-        fixed (byte* destination = converted)
-        {
-            PixelConversion.Convert(destination, levelWidth, levelHeight, pitch, destinationLayout, (byte*)pixels, width, height, stride,
-                SurfaceFormats.Layout(SurfaceFormats.FromPixelFormat(format)), palette, (byte*)alpha);
-            texture.Upload(face, level, destination, pitch);
-            TextureLevelWritten(id, texture, face, level, destination, converted.Length);
-        }
+        PixelConversion.Convert(converted, levelWidth, levelHeight, pitch, destinationLayout, pixels, width, height, stride,
+            SurfaceFormats.Layout(SurfaceFormats.FromPixelFormat(format)), palette, alpha);
+        texture.Upload(face, level, converted, pitch);
+        TextureLevelWritten(id, texture, face, level, converted, converted.Length);
         return GraphicsResult.Ok;
     }
 

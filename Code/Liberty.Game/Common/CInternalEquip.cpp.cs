@@ -4,7 +4,7 @@ using static Liberty.Game.Common.CInternalEquip_cpp;
 
 public partial class CInternalEquip
 {
-    public CInternalEquip(uint type, CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
+    public CInternalEquip(EquipType type, CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
     }
 
@@ -23,7 +23,7 @@ public partial class CInternalEquip
 
 public partial class CEPower
 {
-    public CEPower(CEqObj? owner, ushort id, Archetype.Power? archetype, bool temporary) : base(POWER_TYPE, owner, id, archetype, temporary)
+    public CEPower(CEqObj? owner, ushort id, Archetype.Power? archetype, bool temporary) : base(EquipType.POWER, owner, id, archetype, temporary)
     {
         base.Activate(true);
     }
@@ -34,7 +34,7 @@ public partial class CEPower
         base.Destruct();
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         if (IsFunctioning())
         {
@@ -54,9 +54,9 @@ public partial class CEPower
 
 public partial class CEScanner
 {
-    public CEScanner(CEqObj? owner, ushort id, Archetype.Scanner? archetype, bool temporary) : base(SCANNER_TYPE, owner, id, archetype, temporary)
+    public CEScanner(CEqObj? owner, ushort id, Archetype.Scanner? archetype, bool temporary) : base(EquipType.SCANNER, owner, id, archetype, temporary)
     {
-        scannedTypes = 0;
+        scannedTypes = OBJ_NONE;
         base.Activate(true);
     }
 
@@ -74,14 +74,14 @@ public partial class CEScanner
 
     public new static CEScanner? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == SCANNER_TYPE)
+        if (equip != null && equip.GetType() == EquipType.SCANNER)
         {
             return (CEScanner)equip;
         }
         return null;
     }
 
-    public void scan_for_types(uint types)
+    public void scan_for_types(ObjectType types)
     {
         if (IsFunctioning() && owner!.get_object_database() != null)
         {
@@ -99,13 +99,13 @@ public partial class CEScanner
     public void clear_cache()
     {
         scanList.reset();
-        scannedTypes = 0;
+        scannedTypes = OBJ_NONE;
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         clear_cache();
-        if (IsFunctioning() && (flags & CObject.NO_SCANNER) == 0)
+        if (IsFunctioning() && (flags & UpdateFlags.NO_SCANNER) == 0)
         {
             scan_for_types(SCANNED_TYPES);
         }
@@ -146,7 +146,7 @@ public partial class CEScanner
 
     public CEScanner.ScanResult ScanCargo(CEqObj? target)
     {
-        scannedCargo.clear();
+        scannedCargo.Clear();
         if (target == null)
         {
             return ScanResult.SCAN_NO_TARGET;
@@ -169,14 +169,14 @@ public partial class CEScanner
         }
         owner.set_power(power - usage);
 
-        CEquipTraverser traverser = new(-1);
+        CEquipTraverser traverser = new(EquipType.ALL);
         CEquipManager equipment = target.equipManager;
         for (CEquip? equip = equipment.Traverse(traverser); equip != null; equip = equipment.Traverse(traverser))
         {
             EquipDesc desc = new();
             if (equip.GetEquipDesc(desc))
             {
-                scannedCargo.push_back(desc);
+                scannedCargo.Add(desc);
             }
         }
         return ScanResult.SCAN_OK;
@@ -185,7 +185,7 @@ public partial class CEScanner
 
 public partial class CERepairDroid
 {
-    public CERepairDroid(CEqObj? owner, ushort id, Archetype.RepairDroid? archetype, bool temporary) : base(REPAIR_DROID_TYPE, owner, id, archetype, temporary)
+    public CERepairDroid(CEqObj? owner, ushort id, Archetype.RepairDroid? archetype, bool temporary) : base(EquipType.REPAIR_DROID, owner, id, archetype, temporary)
     {
     }
 
@@ -214,7 +214,7 @@ public partial class CETradeLaneEquip
 {
     public new static CETradeLaneEquip? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == TRADE_LANE_EQUIP_TYPE)
+        if (equip != null && equip.GetType() == EquipType.TRADE_LANE_EQUIP)
         {
             return (CETradeLaneEquip)equip;
         }
@@ -224,16 +224,16 @@ public partial class CETradeLaneEquip
 
 public partial class CEInternalFX
 {
-    public CEInternalFX(CEqObj? owner, ushort id, Archetype.InternalFXEquip? archetype, bool temporary) : base(INTERNAL_FX_TYPE, owner, id, archetype, temporary)
+    public CEInternalFX(CEqObj? owner, ushort id, Archetype.InternalFXEquip? archetype, bool temporary) : base(EquipType.INTERNAL_FX, owner, id, archetype, temporary)
     {
         string animation = archetype!.useAnimation.value;
         if (animation.Length != 0)
         {
-            effect.handle = DALib.Anim.CreateScriptInstance(owner!.get_archetype()!.get_script_index(), owner.get_index(),
+            effect.handle = EngineHost.Anim.CreateScriptInstance(owner!.get_archetype()!.get_script_index(), owner.get_index(),
                 animation);
             if (effect.handle != -1)
             {
-                DALib.Anim.ScriptStart(effect.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop,
+                EngineHost.Anim.ScriptStart(effect.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop,
                     global::Liberty.Engine.Scene.Animation.AnimationTime.Current, 1.0f, 0.0f, 1.0f, 1.0f, null);
                 AnimDB.Add(effect.handle);
             }
@@ -257,8 +257,8 @@ public partial class CEInternalFX
         if (effect.handle != -1)
         {
             AnimDB.Rem(effect.handle);
-            DALib.Anim.ScriptStop(effect.handle);
-            DALib.Anim.ReleaseScriptInstance(effect.handle);
+            EngineHost.Anim.ScriptStop(effect.handle);
+            EngineHost.Anim.ReleaseScriptInstance(effect.handle);
             effect.handle = -1;
         }
         base.Destroy();
@@ -267,6 +267,6 @@ public partial class CEInternalFX
 
 internal static partial class CInternalEquip_cpp
 {
-    internal const uint SCANNED_TYPES = 0x357FFDFF;
-    internal const uint STATIC_SOLAR_SCANNED_TYPES = 0xDFFF0200;
+    internal const ObjectType SCANNED_TYPES = OBJ_SHIPS | OBJ_SOLARS | OBJ_GUIDED | OBJ_MINE | OBJ_LOOT | OBJ_ASTEROID;
+    internal const ObjectType STATIC_SOLAR_SCANNED_TYPES = OBJ_SHIPS | OBJ_WAYPOINT | OBJ_GUIDED | OBJ_BULLET | OBJ_MINE | OBJ_COUNTERMEASURE | OBJ_LOOT | OBJ_DYNAMIC_ASTEROID | OBJ_DEBRIS;
 }

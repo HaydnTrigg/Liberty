@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 using Liberty.Platform;
 
@@ -164,10 +165,10 @@ internal sealed class BiniFile : IniFile
         switch (type)
         {
             case ByteParameter:
-                parameterText.Set(Encoding.ASCII.GetBytes(bytes[0].ToString()));
+                parameterText.Set(Encoding.ASCII.GetBytes(bytes[0].ToString(CultureInfo.InvariantCulture)));
                 break;
             case IntParameter:
-                parameterText.Set(Encoding.ASCII.GetBytes(BinaryPrimitives.ReadInt32LittleEndian(bytes).ToString()));
+                parameterText.Set(Encoding.ASCII.GetBytes(BinaryPrimitives.ReadInt32LittleEndian(bytes).ToString(CultureInfo.InvariantCulture)));
                 break;
             case FloatParameter:
                 parameterText.Set(Encoding.ASCII.GetBytes(CNumbers.FormatG(CNumbers.ReadFloat(bytes))));

@@ -11,8 +11,7 @@ public partial class DamageArrow
         model.load(file, null, true);
         if (model.instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: HUD_DamageIndicator is missing: %s.", "Lancer/space/HUD_DamageIndicator.cpp",
-                82, file);
+            GameLog.Error($"Lancer/space/HUD_DamageIndicator.cpp(82) : *** ERROR: HUD_DamageIndicator is missing: {file}.");
             return;
         }
         Transform transform = Transform.Identity;
@@ -71,7 +70,7 @@ public partial class HUD_DamageIndicator
         HUDItem_state.Delete();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         set_offset(new Vector(0.0f, 0.0f, -1.0f));
         move_to(transform.Translation);
@@ -80,7 +79,7 @@ public partial class HUD_DamageIndicator
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_HUD) == 0 || Space_GetPlayer() == null)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_HUD) || Space_GetPlayer() == null)
         {
             return;
         }

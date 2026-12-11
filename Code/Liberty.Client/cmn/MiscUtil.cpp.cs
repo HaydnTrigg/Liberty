@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.MiscUtil_cpp;
 using static Liberty.Client.FmtStrIds;
@@ -31,14 +33,13 @@ public static partial class FmtStr_Client
         bool tooLong = true;
         while (position < end)
         {
-            char c = CRuntime.CharAt(format, p);
-            if (c == 0)
+            if (p == format.Length)
             {
                 tooLong = false;
                 break;
             }
 
-            p++;
+            char c = format[p++];
             if (c == '%')
             {
                 percent = true;
@@ -59,31 +60,20 @@ public static partial class FmtStr_Client
             }
 
             percent = false;
-            char[] digits = new char[64];
-            uint n = 0;
-            while (CRuntime.CharAt(format, p) >= '0' && CRuntime.CharAt(format, p) <= '9')
+            long indexNumber = 0;
+            while (p < format.Length && char.IsAsciiDigit(format[p]))
             {
-                digits[n++] = CRuntime.CharAt(format, p);
-                if (n >= 63)
-                {
-                    break;
-                }
-
+                indexNumber = Math.Min(indexNumber * 10 + format[p] - '0', int.MaxValue);
                 p++;
             }
 
-            digits[n] = '\0';
-            byte index = (byte)CRuntime._wtoi(Text.FromWide(digits));
+            byte index = (byte)indexNumber;
 
             int variant = -1;
-            if (CRuntime.CharAt(format, p) == 'v')
+            if (p + 1 < format.Length && format[p] == 'v' && char.IsAsciiDigit(format[p + 1]))
             {
-                sbyte v = (sbyte)CRuntime.CharAt(format, p + 1);
-                if (v >= '0' && v <= '9')
-                {
-                    p += 2;
-                    variant = v - '0';
-                }
+                variant = format[p + 1] - '0';
+                p += 2;
             }
 
             FmtStr.Val? val = self.find_val(index, c);
@@ -226,7 +216,7 @@ public static partial class FmtStr_Client
 
         if (tooLong)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: FmtStr::sprintf(): mad_lib %u (%S) was too long, please shorten", "Lancer/cmn/MiscUtil.cpp", 437, self.strid, Text.FromWide(chars));
+            GameLog.Warning($"Lancer/cmn/MiscUtil.cpp(437) : *** WARNING: FmtStr::sprintf(): mad_lib {self.strid} ({new string(chars, 0, position)}) was too long, please shorten");
         }
 
         if (position >= end)
@@ -234,8 +224,7 @@ public static partial class FmtStr_Client
             position = end - 1;
         }
 
-        chars[position] = '\0';
-        buffer = Text.FromWide(chars);
+        buffer = new string(chars, 0, position);
         return position - start;
     }
 }
@@ -248,7 +237,7 @@ public static partial class Globals
         int length = LoadResourceString(id, ref text, end - dst);
         if (length == 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to load ids: %u", "Lancer/cmn/MiscUtil.cpp", 48, id);
+            GameLog.Warning($"Lancer/cmn/MiscUtil.cpp(48) : *** WARNING: Failed to load ids: {id}");
         }
 
         if (end - dst >= 1)
@@ -267,24 +256,27 @@ public static partial class Globals
         }
     }
 
-    public static int LoadModelInstance(string? file, ModelAnimations? animations, StdVector<Archetype_Client.MaterialLibRef>? libs, StdVector<MaterialLibEntry?>? loaded, ref int archetype)
+    public static int LoadModelInstance(string? file, ModelAnimations? animations, IEnumerable<Archetype_Client.MaterialLibRef>? libs, List<MaterialLibEntry?>? loaded)
+    {
+        int archetype = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
+        return LoadModelInstance(file, animations, libs, loaded, ref archetype);
+    }
+
+    public static int LoadModelInstance(string? file, ModelAnimations? animations, IEnumerable<Archetype_Client.MaterialLibRef>? libs, List<MaterialLibEntry?>? loaded, ref int archetype)
     {
         int instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        int arch = DALib.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
+        int arch = EngineHost.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
         if (arch != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref archetype))
-            {
-                archetype = arch;
-            }
+            archetype = arch;
 
-            instance = DALib.Engine.CreateInstance(arch, null);
-            DALib.Engine.ReleaseArchetype(arch);
+            instance = EngineHost.Engine.CreateInstance(arch, null);
+            EngineHost.Engine.ReleaseArchetype(arch);
             if (animations != null)
             {
                 global::Liberty.Files.FileSystems.FileSystem? fs1 = null;
                 DAEngine_create_filesystem(file, ref fs1, null);
-                animations.set_scripts(DALib.Anim.CreateScriptSetArchetype(fs1!));
+                animations.set_scripts(EngineHost.Anim.CreateScriptSetArchetype(fs1!));
                 DAEngine_release_filesystem(ref fs1);
             }
 
@@ -295,7 +287,7 @@ public static partial class Globals
         DAEngine_create_filesystem(file, ref fs, null);
         if (fs == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: file (%s) does not exist.", "Lancer/cmn/MiscUtil.cpp", 120, file);
+            GameLog.Warning($"Lancer/cmn/MiscUtil.cpp(120) : *** WARNING: file ({file}) does not exist.");
             return instance;
         }
 
@@ -304,23 +296,20 @@ public static partial class Globals
         int count = MaterialLib_LoadList(libs, libList, 5);
 
         int loadedArch = 0;
-        bool ok = Archetype.Load(fs, ref loadedArch, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<global::Liberty.Engine.Scene.Animation.ScriptSet?>());
+        bool ok = Archetype.Load(fs, ref loadedArch);
         if (!ok)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: couldnt load archetype (%s) .", "Lancer/cmn/MiscUtil.cpp", 133, file);
+            GameLog.Warning($"Lancer/cmn/MiscUtil.cpp(133) : *** WARNING: couldnt load archetype ({file}) .");
         }
         else
         {
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref archetype))
-            {
-                archetype = loadedArch;
-            }
+            archetype = loadedArch;
 
-            instance = DALib.Engine.CreateInstance(loadedArch, null);
-            DALib.Engine.ReleaseArchetype(loadedArch);
+            instance = EngineHost.Engine.CreateInstance(loadedArch, null);
+            EngineHost.Engine.ReleaseArchetype(loadedArch);
             if (animations != null)
             {
-                animations.set_scripts(DALib.Anim.CreateScriptSetArchetype(fs));
+                animations.set_scripts(EngineHost.Anim.CreateScriptSetArchetype(fs));
             }
         }
 
@@ -328,10 +317,10 @@ public static partial class Globals
 
         if (ok && loaded != null)
         {
-            loaded.push_back(lib);
+            loaded.Add(lib);
             for (int i = 0; i < count; i++)
             {
-                loaded.push_back(libList[i]);
+                loaded.Add(libList[i]);
             }
         }
         else
@@ -351,7 +340,7 @@ public static partial class Globals
         string buffer = "";
         if (LoadResourceString(id, ref buffer, 1024) == 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to find string resource %d\n", "Lancer/cmn/MiscUtil.cpp", 177, id);
+            GameLog.Error($"Lancer/cmn/MiscUtil.cpp(177) : *** ERROR: Failed to find string resource {id}\n");
         }
 
         malloc_wstrcpy(ref copy, buffer);
@@ -362,14 +351,14 @@ public static partial class Globals
         global::Liberty.Files.FileSystems.FileSystem? fs = null;
         uint library = unchecked((uint)-1);
         DAEngine_create_filesystem(file, ref fs, "UTF");
-        ClientDALib.TextureLib!.LoadLibrary(fs, out library);
+        RenderHost.Textures!.LoadLibrary(fs, out library);
         DAEngine_release_filesystem(ref fs);
         return (int)library;
     }
 
     public static void ReleaseTextureLibrary(int library)
     {
-        ClientDALib.TextureLib!.FreeLibrary((uint)library);
+        RenderHost.Textures!.FreeLibrary((uint)library);
     }
 
     public static int LoadMaterialLibrary(string? file)
@@ -377,9 +366,9 @@ public static partial class Globals
         global::Liberty.Files.FileSystems.FileSystem? fs = null;
         uint library = unchecked((uint)-1);
         DAEngine_create_filesystem(file, ref fs, null);
-        ClientDALib.MaterialLib!.LoadLibrary(fs, out library);
-        ClientDALib.MaterialLib.VerifyLibrary(library, 0, 1.0f);
-        ClientDALib.MaterialLib.UpdateLibrary(library, 0.0f);
+        RenderHost.Batcher.LoadLibrary(fs, out library);
+        RenderHost.Batcher.VerifyLibrary(library, 0, 1.0f);
+        RenderHost.Batcher.UpdateLibrary(library, 0.0f);
         DAEngine_release_filesystem(ref fs);
         return (int)library;
     }

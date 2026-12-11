@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.EqObj_cpp;
 
@@ -12,7 +14,7 @@ public partial class EqObj
 
     protected override void Destruct()
     {
-        dockings.clear();
+        dockings.Clear();
         disconnect_equipment();
         foreach (var fuse in fuses)
         {
@@ -26,14 +28,14 @@ public partial class EqObj
         return is_fuse_burning();
     }
 
-    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
+    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, int client)
     {
         if (starSystem == null || is_dead())
         {
             return;
         }
 
-        StdVector<ushort> fired = new();
+        List<ushort> fired = new();
         CSimple? gunTarget = null;
         ushort gunSubTarget = SUBOBJ_ID_NONE;
 
@@ -55,22 +57,22 @@ public partial class EqObj
             bool ok;
             if (client == -1 || client == 0)
             {
-                if (global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in target) || CELauncher.cast(equip).ProjectileArch().forceGunOri)
+                if (target == null || CELauncher.cast(equip).ProjectileArch().forceGunOri)
                 {
                     launcher.fire_forward((uint)client);
                     continue;
                 }
-                ok = launcher.fire(target);
+                ok = launcher.fire(target.Value);
             }
             else
             {
-                ok = launcher.fire_remote(target);
+                ok = launcher.fire_remote(target.Value);
             }
 
             CEGun? gun = ok ? CEGun.cast(equip) : null;
             if (gun != null && gun.MunitionArch().seeker == Archetype.Munition.SeekerType.None)
             {
-                fired.push_back(gun.GetID());
+                fired.Add(gun.GetID());
                 if (gunTarget == null)
                 {
                     gun.GetTarget(ref gunTarget, ref gunSubTarget);
@@ -78,13 +80,13 @@ public partial class EqObj
             }
         }
 
-        if (!fired.empty())
+        if (fired.Count != 0)
         {
-            Vector position = target;
+            Vector position = target.Value;
             if (!SinglePlayer() && gunTarget != null)
             {
                 Transform transform = gunTarget.get_transform();
-                position = transform.InverseRotateTranslate(target);
+                position = transform.InverseRotateTranslate(target.Value);
             }
             get_system().guns_fired(get_id(), fired, position, (uint)client);
         }
@@ -125,13 +127,13 @@ public partial class EqObj
             XTractorObjects info = new();
             info.ship = get_id();
             info.tractor = tractor;
-            info.objects.push_back(@object.get_id());
+            info.objects.Add(@object.get_id());
             starSystem.tractor_objects(client, info);
         }
         return result;
     }
 
-    public override void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
+    public override void tractor_objects(ushort tractor, List<IObjRW> objects, int client)
     {
         if (starSystem == null || is_dead())
         {
@@ -175,7 +177,7 @@ public partial class EqObj
             info.tractor = tractor;
             foreach (var @object in objects)
             {
-                info.objects.push_back(@object.get_id());
+                info.objects.Add(@object.get_id());
             }
             starSystem.tractor_objects(client, info);
         }
@@ -244,7 +246,7 @@ public partial class EqObj
             {
                 result = -2;
             }
-            else if (!on && equip.GetType() == EQUIP_ENGINE && IsThrusting(CObjectCast<CShip>(CBase_state.cobj)))
+            else if (!on && equip.GetType() == EquipType.ENGINE && IsThrusting(CObjectCast<CShip>(CBase_state.cobj)))
             {
                 result = -5;
             }
@@ -345,7 +347,7 @@ public partial class EqObj
         float lowest = 1.0f;
         CEquip? shield = null;
 
-        CEquipTraverser traverser = new((int)EQUIP_SHIELD);
+        CEquipTraverser traverser = new(EquipType.SHIELD);
         for (CEquip? equip = ceqobj().equipManager.Traverse(traverser); equip != null;
             equip = ceqobj().equipManager.Traverse(traverser))
         {
@@ -399,17 +401,17 @@ public partial class EqObj
         EqObj.Docking docking = new();
         docking.dock = dock;
         docking.@object = @object;
-        dockings.push_back(docking);
+        dockings.AddLast(docking);
         starSystem.add_active(this);
     }
 
     public void remove_docking(int dock, uint @object)
     {
-        for (StdList<EqObj.Docking>.Iterator it = dockings.begin(); it != dockings.end(); ++it)
+        for (LinkedListNode<EqObj.Docking>? node = dockings.First; node != null; node = node.Next)
         {
-            if (it.Value.@object == @object && (dock < 0 || it.Value.dock == dock))
+            if (node.Value.@object == @object && (dock < 0 || node.Value.dock == dock))
             {
-                dockings.erase(it);
+                dockings.Remove(node);
                 starSystem.remove_active(this);
                 return;
             }
@@ -419,37 +421,39 @@ public partial class EqObj
     public void update_docking()
     {
         CEqObj? eqobj = ceqobj();
-        StdList<EqObj.Docking>.Iterator it = dockings.begin();
-        while (it != dockings.end())
+        LinkedListNode<EqObj.Docking>? node = dockings.First;
+        while (node != null)
         {
-            GameObject? @object = starSystem.find(it.Value.@object, OBJ_SHIPS);
+            LinkedListNode<EqObj.Docking>? next = node.Next;
+            GameObject? @object = starSystem.find(node.Value.@object, OBJ_SHIPS);
             if (@object == null)
             {
-                it = dockings.erase(it);
+                dockings.Remove(node);
+                node = next;
                 starSystem.remove_active(this);
                 continue;
             }
 
-            Archetype.DockHardpointInfo dock = eqobj.eqobjarch().dockInfo[it.Value.dock];
+            Archetype.DockHardpointInfo dock = eqobj.eqobjarch().dockInfo[node.Value.dock];
 
             Vector position = default;
             Matrix3 orientation = default;
-            eqobj.launch_pos(ref position, ref orientation, it.Value.dock);
+            eqobj.launch_pos(ref position, ref orientation, node.Value.dock);
 
             int hardpoint = 0;
             global::Liberty.Engine.Scene.HardpointInfo info = default;
             FindHardpoint_OS(@object.get_index(), "hpmount", ref hardpoint, ref info);
             Transform mount = new(info.Orientation, info.Point);
-            Transform world = DALib.Engine.GetTransform(@object.get_index()) * mount;
+            Transform world = EngineHost.Engine.GetTransform(@object.get_index()) * mount;
 
             Vector offset = world.Translation - position;
             if (offset.MagnitudeSquared() >= dock.radius * dock.radius)
             {
-                ++it;
+                node = node.Next;
                 continue;
             }
 
-            uint type = get_object_type();
+            ObjectType type = get_object_type();
             if (type == (type & (OBJ_JUMP_GATE | OBJ_AIRLOCK_GATE)) || (type & OBJ_JUMP_HOLE) != 0)
             {
                 starSystem.jump_out(@object, this);
@@ -461,7 +465,9 @@ public partial class EqObj
                 starSystem.queue_dock(@object, this, ceqobj().get_dock_target(), lands);
             }
 
-            it = dockings.erase(it);
+            next = node.Next;
+            dockings.Remove(node);
+            node = next;
             starSystem.remove_active(this);
         }
     }
@@ -480,7 +486,7 @@ public partial class EqObj
 
     public override void kill()
     {
-        for (int i = 0; i < dockings.size(); i++)
+        for (int i = 0; i < dockings.Count; i++)
         {
             starSystem.remove_active(this);
         }
@@ -548,7 +554,7 @@ public partial class EqObj
                 }
             }
 
-            if (!damage.damageEntries.empty())
+            if (damage.damageEntries.Count != 0)
             {
                 apply_damage_list(damage);
             }
@@ -568,9 +574,9 @@ public partial class EqObj
             decayTimer = 0.0f;
         }
 
-        for (StdList<ServerFuse>.Iterator it = fuses.begin(); it != fuses.end(); ++it)
+        for (int index = 0; index < fuses.Count; index++)
         {
-            it.Value.Burn(delta);
+            fuses[index].Burn(delta);
         }
 
         return !is_dead();
@@ -603,7 +609,7 @@ public partial class EqObj
                             behavior.receive(message);
                         }
 
-                        for (int i = 0; i < dockings.size(); i++)
+                        for (int i = 0; i < dockings.Count; i++)
                         {
                             starSystem.remove_active(this);
                         }
@@ -615,7 +621,7 @@ public partial class EqObj
             }
             else if (!SinglePlayer() && type == FUSE && is_player())
             {
-                SendGroupMessageToAll((BaseGroupMessage.Type)20, get_owner_player());
+                SendGroupMessageToAll(GroupMessageType.MEMBER_DIED, get_owner_player());
             }
         }
 
@@ -677,17 +683,16 @@ public partial class EqObj
         for (CEquip? equip = ceqobj().equipManager.Traverse(traverser); equip != null;
             equip = ceqobj().equipManager.Traverse(traverser))
         {
-            if (!equip.IsDestroyed() && equip.GetType() != EQUIP_CARGO_POD && equip.IsLootable() && equip.GetEquipDesc(item))
+            if (!equip.IsDestroyed() && equip.GetType() != EquipType.CARGO_POD && equip.IsLootable() && equip.GetEquipDesc(item))
             {
-                loot.equip.push_back(item.Clone());
+                loot.equip.Add(item.Clone());
             }
         }
     }
 
     public void drop_loot(EquipDescVector loot)
     {
-        StdVector<LootLaunch> launches = new();
-        launches.reserve(loot.equip.size());
+        List<LootLaunch> launches = new(loot.equip.Count);
 
         int count = 0;
         foreach (var item in loot.equip)
@@ -699,9 +704,9 @@ public partial class EqObj
             count += make_loot(item, launches);
         }
 
-        if (!launches.empty())
+        if (launches.Count != 0)
         {
-            starSystem.create_loot(get_id(), LOOT_DROPPED, launches.data(), (uint)launches.size());
+            starSystem.create_loot(get_id(), LOOT_DROPPED, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(launches), (uint)launches.Count);
         }
     }
 
@@ -723,7 +728,7 @@ public partial class EqObj
         {
             server.Delete();
         }
-        equipment.clear();
+        equipment.Clear();
     }
 
     public void create_server_equip(ushort id)
@@ -731,28 +736,28 @@ public partial class EqObj
         CEquip? equip = ceqobj().equipManager.FindByID(id);
         switch (equip.GetType())
         {
-            case EQUIP_TRACTOR:
-                equipment.push_back(new SrvTractor(equip, this));
+            case EquipType.TRACTOR:
+                equipment.Add(new SrvTractor(equip, this));
                 break;
 
-            case EQUIP_THRUSTER:
-                equipment.push_back(new SrvThruster(equip, this));
+            case EquipType.THRUSTER:
+                equipment.Add(new SrvThruster(equip, this));
                 break;
 
-            case EQUIP_REPAIR_DROID:
-                equipment.push_back(new SrvRepairDroid(equip, this));
+            case EquipType.REPAIR_DROID:
+                equipment.Add(new SrvRepairDroid(equip, this));
                 break;
 
-            case EQUIP_GUN:
-                equipment.push_back(new SrvGun(equip, this));
+            case EquipType.GUN:
+                equipment.Add(new SrvGun(equip, this));
                 break;
 
-            case EQUIP_MINE_DROPPER:
-                equipment.push_back(new SrvMineDropper(equip, this));
+            case EquipType.MINE_DROPPER:
+                equipment.Add(new SrvMineDropper(equip, this));
                 break;
 
-            case EQUIP_COUNTERMEASURE_DROPPER:
-                equipment.push_back(new SrvCounterMeasureDropper(equip, this));
+            case EquipType.COUNTERMEASURE_DROPPER:
+                equipment.Add(new SrvCounterMeasureDropper(equip, this));
                 break;
         }
     }
@@ -854,7 +859,7 @@ public partial class EqObj
 
     public void dump_cargo(string? hardpoint, DamageList damage)
     {
-        CEquipTraverser traverser = new((int)EQUIP_CARGO);
+        CEquipTraverser traverser = new(EquipType.CARGO);
         for (CECargo? cargo = (CECargo?)ceqobj().equipManager.Traverse(traverser); cargo != null;
             cargo = (CECargo?)ceqobj().equipManager.Traverse(traverser))
         {
@@ -880,10 +885,10 @@ public partial class EqObj
                 item.set_hardpoint(hardpoint);
             }
 
-            StdVector<LootLaunch> loot = new();
+            List<LootLaunch> loot = new();
             if (make_loot(item, loot) != 0)
             {
-                starSystem.create_loot(get_id(), LOOT_DROPPED, loot.data(), (uint)loot.size());
+                starSystem.create_loot(get_id(), LOOT_DROPPED, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(loot), (uint)loot.Count);
             }
 
             damage.add_damage_entry(cargo.GetID(), 0.0f, DamageEntry.SubObjFate.SOF_DESTROYED);
@@ -893,7 +898,7 @@ public partial class EqObj
 
     public void destroy_shields(DamageList damage)
     {
-        CEquipTraverser traverser = new((int)EQUIP_SHIELD);
+        CEquipTraverser traverser = new(EquipType.SHIELD);
         for (CEquip? shield = ceqobj().equipManager.Traverse(traverser); shield != null;
             shield = ceqobj().equipManager.Traverse(traverser))
         {
@@ -922,7 +927,7 @@ public partial class EqObj
             CEquip? equip = ceqobj().equipManager.FindByID(hit.subObj);
             if (equip != null)
             {
-                if (equip.GetType() != EQUIP_SHIELD)
+                if (equip.GetType() != EquipType.SHIELD)
                 {
                     damage_equipment(equip, hit.damage, damage);
                 }
@@ -965,7 +970,7 @@ public partial class EqObj
             CEquip? equip = eqobj.equipManager.FindByID(impact.subObj);
             if (equip != null)
             {
-                if (equip.GetType() != EQUIP_SHIELD)
+                if (equip.GetType() != EquipType.SHIELD)
                 {
                     damage_equipment(equip, impact.munition.hullDamage, damage);
                     damage_energy(impact.munition.energyDamage, damage);
@@ -1013,7 +1018,7 @@ public partial class EqObj
     {
         CEqObj? eqobj = ceqobj();
 
-        CEquipTraverser traverser = new((int)EQUIP_ATTACHED_NO_SHIELD);
+        CEquipTraverser traverser = new((EquipType.ATTACHED & ~EquipType.SHIELD));
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null;
             equip = eqobj.equipManager.Traverse(traverser))
         {
@@ -1070,7 +1075,7 @@ public partial class EqObj
         bool shielded = false;
         CEqObj? eqobj = ceqobj();
 
-        CEquipTraverser traverser = new((int)EQUIP_SHIELD);
+        CEquipTraverser traverser = new(EquipType.SHIELD);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null;
             equip = eqobj.equipManager.Traverse(traverser))
         {
@@ -1159,7 +1164,7 @@ public partial class EqObj
             return;
         }
 
-        if (equip.GetType() == EQUIP_CARGO_POD)
+        if (equip.GetType() == EquipType.CARGO_POD)
         {
             destroy_cargo_pod(equip, fate, damage);
             return;
@@ -1204,10 +1209,10 @@ public partial class EqObj
                     }
                     else
                     {
-                        StdVector<LootLaunch> loot = new();
+                        List<LootLaunch> loot = new();
                         if (make_loot(item, loot) != 0)
                         {
-                            starSystem.create_loot(get_id(), LOOT_DROPPED, loot.data(), (uint)loot.size());
+                            starSystem.create_loot(get_id(), LOOT_DROPPED, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(loot), (uint)loot.Count);
                         }
                     }
                     NoteLootVisit(CBase_state.cobj, damage.get_inflictor_owner_player());
@@ -1227,7 +1232,7 @@ public partial class EqObj
         {
             damage = PlayerScaled(this, damage);
 
-            CEquip? armor = ceqobj().equipManager.FindFirst(EQUIP_ARMOR);
+            CEquip? armor = ceqobj().equipManager.FindFirst(EquipType.ARMOR);
             if (armor != null)
             {
                 damage /= ((CEArmor)armor).ArmorArch().hitPtsScale;
@@ -1384,7 +1389,7 @@ public partial class EqObj
         if (damage > 0.0f)
         {
             float scaled = damage;
-            CEquip? armor = ceqobj().equipManager.FindFirst(EQUIP_ARMOR);
+            CEquip? armor = ceqobj().equipManager.FindFirst(EquipType.ARMOR);
             if (armor != null)
             {
                 scaled = damage / ((CEArmor)armor).ArmorArch().hitPtsScale;
@@ -1436,20 +1441,20 @@ public partial class EqObj
 
     public void damage_linked_equipment(CArchGroup? group, DamageList damage)
     {
-        uint type = group.LinkedEquipmentType();
-        if (type == 0)
+        EquipType type = (EquipType)group.LinkedEquipmentType();
+        if (type == EquipType.NONE)
         {
             return;
         }
 
-        if (type == EQUIP_SHIELD)
+        if (type == EquipType.SHIELD)
         {
-            SERVER_ERROR("Server/Space/EqObj.cpp", 1677, "%s", "Implement me!  Linked shield damage!");
+            SERVER_ERROR("Server/Space/EqObj.cpp", 1677, "Implement me!  Linked shield damage!");
             return;
         }
 
         CEqObj? eqobj = ceqobj();
-        CEquipTraverser traverser = new((int)type);
+        CEquipTraverser traverser = new(type);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null;
             equip = eqobj.equipManager.Traverse(traverser))
         {
@@ -1461,14 +1466,14 @@ public partial class EqObj
     {
         CEqObj? eqobj = ceqobj();
 
-        CEquipTraverser traverser = new((int)EQUIP_GROUP_CONTENTS);
+        CEquipTraverser traverser = new(EquipType.EXTERNAL);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null;
             equip = eqobj.equipManager.Traverse(traverser))
         {
             if (group.IsInstInGroup(((CExternalEquip)equip).GetParentConnector(false)))
             {
-                uint type = equip.GetType();
-                if (type != EQUIP_LIGHT && type != EQUIP_ATTACHED_FX)
+                EquipType type = equip.GetType();
+                if (type != EquipType.LIGHT && type != EquipType.ATTACHED_FX)
                 {
                     destroy_equipment(equip, DamageEntry.SubObjFate.SOF_DESTROYED, damage);
                 }
@@ -1542,7 +1547,7 @@ public partial class EqObj
     {
         base.limit_damage(damage, relative_health);
 
-        CEquipTraverser traverser = new(-1, true);
+        CEquipTraverser traverser = new(EquipType.ALL, true);
         for (CEquip? equip = ceqobj().equipManager.Traverse(traverser); equip != null;
             equip = ceqobj().equipManager.Traverse(traverser))
         {
@@ -1571,8 +1576,7 @@ public partial class EqObj
     {
         if (in_damage_callback())
         {
-            SERVER_ERROR("Server/Space/EqObj.cpp", 1808, "ID(0x%X) Arch(%s): Tried to apply damage of type %s within another damage callback.", get_id(),
-                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString());
+            SERVER_ERROR("Server/Space/EqObj.cpp", 1808, $"ID(0x{get_id():X}) Arch({CBase_state.cobj.get_archetype().archID.get_string()}): Tried to apply damage of type {DamageList.DmgCauseToString()} within another damage callback.");
         }
 
         set_damage_callback(true);
@@ -1582,9 +1586,9 @@ public partial class EqObj
             lastDamageTime = Timing.read();
         }
 
-        if (!damage.damageEntries.empty())
+        if (damage.damageEntries.Count != 0)
         {
-            foreach (ref var entry in damage.damageEntries)
+            foreach (ref DamageEntry entry in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(damage.damageEntries))
             {
                 if (entry.subObj == SUBOBJ_ID_ROOT)
                 {
@@ -1684,7 +1688,7 @@ public partial class EqObj
         {
             ((CEShield)equip).ShieldBatteryBoost(entry.health);
         }
-        else if (equip.GetType() == EQUIP_CARGO && ((CECargo)equip).GetCount() > 1 && entry.health == 0.0f)
+        else if (equip.GetType() == EquipType.CARGO && ((CECargo)equip).GetCount() > 1 && entry.health == 0.0f)
         {
             ((CECargo)equip).RemoveFromStack(1);
         }
@@ -1700,10 +1704,10 @@ public partial class EqObj
         CArchGroup? group = eqobj.archGroupManager.FindByID(entry.subObj);
         if (entry.fate != DamageEntry.SubObjFate.SOF_ALIVE)
         {
-            dockings.clear();
+            dockings.Clear();
             if (entry.fate == DamageEntry.SubObjFate.SOF_LOOT)
             {
-                SERVER_WARNING("Server/Space/EqObj.cpp", 1940, "%s", "Persistent CArchGroups not supported.");
+                SERVER_WARNING("Server/Space/EqObj.cpp", 1940, "Persistent CArchGroups not supported.");
             }
         }
 
@@ -1746,7 +1750,7 @@ public partial class EqObj
         message.system = starSystem.get_id();
         message.inflictor = damage.get_inflictor_id();
         message.@object = get_id();
-        message.equipType = EQUIP_POWER;
+        message.equipType = EquipType.POWER;
         message.cause = (uint)damage.get_cause();
         message.damage = eqobj.get_power() - entry.health;
         message.relativeDamage = message.damage / eqobj.get_max_power();
@@ -1756,7 +1760,7 @@ public partial class EqObj
         eqobj.set_power(entry.health);
     }
 
-    public int make_loot(EquipDesc item, StdVector<LootLaunch> loot)
+    public int make_loot(EquipDesc item, List<LootLaunch> loot)
     {
         Archetype.Equipment? equipment = Archetype.GetEquipment(item.get_arch_id());
         if (equipment == null)
@@ -1779,7 +1783,7 @@ public partial class EqObj
             CExternalEquip? external = null;
             if (equip != null)
             {
-                external = equip.GetType() == EQUIP_CARGO ? (CExternalEquip?)((CECargo)equip).GetContainer() : CExternalEquip.cast(equip);
+                external = equip.GetType() == EquipType.CARGO ? (CExternalEquip?)((CECargo)equip).GetContainer() : CExternalEquip.cast(equip);
             }
 
             if (external != null)
@@ -1788,7 +1792,7 @@ public partial class EqObj
             }
             else
             {
-                HardpointPosition(get_index(), item.get_hardpoint(), ref launch.position, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Matrix3>());
+                HardpointPosition(get_index(), item.get_hardpoint(), ref launch.position);
             }
         }
 
@@ -1813,7 +1817,7 @@ public partial class EqObj
             Vector spinI = launch.orientation.GetI() * (float)(Globals.RandomFraction() * 0.8 - 0.4);
             launch.angularVelocity = launch.orientation.GetK() * (float)(Globals.RandomFraction() * 0.8 - 0.4) + spinI;
 
-            loot.push_back(launch.Clone());
+            loot.Add(launch.Clone());
             count++;
             units -= (int)launch.units;
         }
@@ -1827,7 +1831,7 @@ public partial class EqObj
         loot.id = CFLIDMaker.GetInstance().AllocateObjectID();
         loot.crate = equip.EquipArch();
         loot.hitPts = equip.GetHitPoints();
-        if (equip.GetType() == EQUIP_CARGO_POD)
+        if (equip.GetType() == EquipType.CARGO_POD)
         {
             CECargo? cargo = CECargoPod.cast(equip).GetContents();
             loot.contents = cargo.EquipArch();
@@ -1843,8 +1847,8 @@ public partial class EqObj
 
         attached.GetCenterOfMass(ref loot.position);
         int index = attached.GetRootIndex();
-        loot.position = DALib.Engine.GetPosition(index);
-        loot.orientation = DALib.Engine.GetOrientation(index);
+        loot.position = EngineHost.Engine.GetPosition(index);
+        loot.orientation = EngineHost.Engine.GetOrientation(index);
 
         Vector linear = default;
         Vector impulse = default;
@@ -1883,20 +1887,17 @@ public partial class EqObj
 
         if (!lit)
         {
-            StdMap<uint, ServerFuse?> known = ServerFuseDB.GetFuses();
-            StdMap<uint, ServerFuse?>.Iterator found = known.find(fuse.id);
-            ServerFuse? original = found != known.end() ? found.Value.second : null;
+            ServerFuse? original = ServerFuseDB.GetFuses().GetValueOrDefault(fuse.id);
             if (original == null)
             {
-                SERVER_WARNING("Server/Space/EqObj.cpp", 2141, "Fuse(%s) not found in FuseDB. Aborting.", fuse.get_string());
+                SERVER_WARNING("Server/Space/EqObj.cpp", 2141, $"Fuse({fuse.get_string()}) not found in FuseDB. Aborting.");
             }
             else
             {
                 lit = true;
                 burning = true;
-                fuses.emplace_back(original.Clone());
-
-                ServerFuse added = fuses.back();
+                ServerFuse added = original.Clone();
+                fuses.Add(added);
                 added.SetOwner(this);
                 added.RandomizeActions();
                 if (!dying && added.DestroysRoot())
@@ -1933,7 +1934,7 @@ public partial class EqObj
             info.subObj = sub_obj;
             info.time = fuse_t;
             info.lifetime = lifetime;
-            info.ignite = 1;
+            info.ignite = true;
             starSystem.burn_fuse(info);
         }
         return lit;
@@ -1952,7 +1953,7 @@ public partial class EqObj
                     info.fuseId = fuse.id;
                     info.subObj = sub_obj;
                     info.time = fuse_t;
-                    info.ignite = 0;
+                    info.ignite = false;
                     starSystem.burn_fuse(info);
                 }
                 return;
@@ -1981,7 +1982,7 @@ public partial class EqObj
             return;
         }
         uint owner = csimple().GetOwnerPlayer();
-        if (Players.is_valid(owner) && Players[owner].tradeOffer != null)
+        if (ServerModule.Current.Players.is_valid(owner) && ServerModule.Current.Players[owner].tradeOffer != null)
         {
             return;
         }
@@ -1989,7 +1990,7 @@ public partial class EqObj
         DamageList damage = new();
         damage.set_cause(DC_DECAY);
 
-        CEquipTraverser traverser = new((int)EQUIP_CARGO);
+        CEquipTraverser traverser = new(EquipType.CARGO);
         for (CECargo? cargo = (CECargo?)eqobj.equipManager.Traverse(traverser); cargo != null;
             cargo = (CECargo?)eqobj.equipManager.Traverse(traverser))
         {
@@ -2008,7 +2009,7 @@ public partial class EqObj
             }
         }
 
-        if (!damage.damageEntries.empty())
+        if (damage.damageEntries.Count != 0)
         {
             apply_damage_list(damage);
         }
@@ -2024,20 +2025,20 @@ internal static partial class EqObj_cpp
 
     internal static bool LootAllowed(uint client, CObject? @object)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return true;
         }
         CSolar? solar = CObjectCast<CSolar>(@object);
-        return Players[client].visit_allowed(solar.get_id(), solar.GetVisitValue());
+        return ServerModule.Current.Players[client].visit_allowed(solar.get_id(), solar.GetVisitValue());
     }
 
     internal static void NoteLootVisit(CObject? @object, uint client)
     {
         CSolar? solar = CObjectCast<CSolar>(@object);
-        if (solar != null && Players.is_valid(client))
+        if (solar != null && ServerModule.Current.Players.is_valid(client))
         {
-            Players[client].add_visit(solar.get_id(), solar.GetVisitValue());
+            ServerModule.Current.Players[client].add_visit(solar.get_id(), solar.GetVisitValue());
         }
     }
 
@@ -2050,9 +2051,9 @@ internal static partial class EqObj_cpp
     {
         uint client = @object.csimple().GetOwnerPlayer();
         uint ship = @object.get_id();
-        if (Players.is_valid_ship_owner(client, ship))
+        if (ServerModule.Current.Players.is_valid_ship_owner(client, ship))
         {
-            return Players[client].get_damage_scale() * damage;
+            return ServerModule.Current.Players[client].get_damage_scale() * damage;
         }
         return damage;
     }

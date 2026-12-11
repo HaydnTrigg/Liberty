@@ -1,4 +1,7 @@
 
+using System.Collections.Generic;
+using System;
+using System.Globalization;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_Comm_cpp;
 
@@ -70,8 +73,7 @@ public static partial class Globals
     {
         if (receiver != null && HeadCache().add(costume) == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to load costume %d/%d\n",
-                "Lancer/space/HUD_Comm.cpp", 1591, costume.body, costume.head);
+            GameLog.Warning($"Lancer/space/HUD_Comm.cpp(1591) : *** WARNING: Failed to load costume {costume.body}/{costume.head}\n");
         }
     }
 }
@@ -144,10 +146,10 @@ internal static partial class HUD_Comm_cpp
             {
                 entry.head?.Delete();
             }
-            heads.clear();
+            heads.Clear();
         }
 
-        internal StdList<CommHeadCache.Entry> heads = new(() => new CommHeadCache.Entry());
+        internal List<CommHeadCache.Entry> heads = [];
     }
 
     internal static CommHeadCache? HeadCache_cache;
@@ -296,7 +298,7 @@ internal static partial class HUD_Comm_cpp
         public float volume;
         public float level;
         public bool panned;
-        internal StdVector<CommLine> lines = new(() => new CommLine());
+        internal List<CommLine> lines = [];
         public int current = 0;
     }
 
@@ -454,7 +456,7 @@ internal static partial class HUD_Comm_cpp
             default:
                 return;
         }
-        int r = CRuntime.rand();
+        int r = GameRandom.Next(1 << 12);
         float u = (r & 0xFF) * (1.0f / 256.0f);
         float v = ((r >> 4) & 0xFC) * (1.0f / 256.0f);
         float left = (float)rect.Left;
@@ -492,7 +494,7 @@ internal static partial class HUD_Comm_cpp
                 entry.head.Delete();
                 entry.head = null;
             }
-            heads.push_back(entry);
+            heads.Add(entry);
             return entry.head;
         }
     }
@@ -630,7 +632,7 @@ internal static partial class HUD_Comm_cpp
                 }
                 ReleaseSource(ref line.instance);
             }
-            lines.clear();
+            lines.Clear();
         }
 
         public void stop()
@@ -694,7 +696,7 @@ internal static partial class HUD_Comm_cpp
 
         public void update_voice(float dt)
         {
-            if (object_lost() || lines.empty())
+            if (object_lost() || lines.Count == 0)
             {
                 stop();
                 return;
@@ -723,7 +725,7 @@ internal static partial class HUD_Comm_cpp
 
             if (line.instance != null && line.instance.is_finished())
             {
-                if (++current == lines.size())
+                if (++current == lines.Count)
                 {
                     stop();
                 }
@@ -762,34 +764,33 @@ internal static partial class HUD_Comm_cpp
                     int p = 0;
                     while (count < 16)
                     {
-                        while (CRuntime.CharAt(text, p) == ' ' || CRuntime.CharAt(text, p) == '\t' || CRuntime.CharAt(text, p) == ',')
+                        while (p < text.Length && text[p] is ' ' or '\t' or ',')
                         {
                             p++;
                         }
-                        int end;
-                        int index = CRuntime.strtol(text.Substring(p), out end, 10);
-                        end += p;
-                        if (end <= p)
+                        int start = p;
+                        while (p < text.Length && char.IsAsciiDigit(text[p]))
+                        {
+                            p++;
+                        }
+                        if (p == start)
                         {
                             break;
                         }
-                        order[count++] = index;
-                        p = end;
+                        order[count++] = int.Parse(text.AsSpan(start, p - start), CultureInfo.InvariantCulture);
                     }
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Error loading resource string %d\n",
-                        "Lancer/space/HUD_Comm.cpp", 883, message.type);
+                    GameLog.Error($"Lancer/space/HUD_Comm.cpp(883) : *** ERROR: Error loading resource string {message.type}\n");
                 }
             }
             else
             {
                 if (message.lineCount > 1)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                        "%s(%d) : *** WARNING: No permutation for comm, playing %d messages in order\n", "Lancer/space/HUD_Comm.cpp", 891,
-                        message.lineCount);
+                    GameLog.Warning(
+                        $"Lancer/space/HUD_Comm.cpp(891) : *** WARNING: No permutation for comm, playing {message.lineCount} messages in order\n");
                 }
                 for (int i = 0; i < message.lineCount; i++)
                 {
@@ -803,37 +804,34 @@ internal static partial class HUD_Comm_cpp
             {
                 if (i >= count)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                        "%s(%d) : *** WARNING: Comm message index %d is >= permutation size %d, skipping message part\n",
-                        "Lancer/space/HUD_Comm.cpp", 906, i, count);
+                    GameLog.Warning(
+                        $"Lancer/space/HUD_Comm.cpp(906) : *** WARNING: Comm message index {i} is >= permutation size {count}, skipping message part\n");
                     continue;
                 }
                 int index = order[i];
                 if (index < 0 || index >= message.lineCount)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                        "%s(%d) : *** WARNING: Ignoring comm sequence permutation index %d which is >= message count %d\n",
-                        "Lancer/space/HUD_Comm.cpp", 914, index, message.lineCount);
+                    GameLog.Warning(
+                        $"Lancer/space/HUD_Comm.cpp(914) : *** WARNING: Ignoring comm sequence permutation index {index} which is >= message count {message.lineCount}\n");
                     continue;
                 }
                 uint id = message.lines[index];
                 Archetype_Client.ISound? sound = profile!.find_line(id);
                 if (sound == null)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                        "%s(%d) : *** WARNING: invalid MSG id (%u) for voice profile (%s)\n", "Lancer/space/HUD_Comm.cpp", 922, id,
-                        profile.get_name());
+                    GameLog.Warning(
+                        $"Lancer/space/HUD_Comm.cpp(922) : *** WARNING: invalid MSG id ({id}) for voice profile ({profile.get_name()})\n");
                     continue;
                 }
                 CommLine line = new CommLine();
                 line.sound = sound;
                 line.instance = null;
                 line.loaded = false;
-                lines.push_back(line);
+                lines.Add(line);
                 last = id;
             }
 
-            if (lines.empty())
+            if (lines.Count == 0)
             {
                 return;
             }
@@ -914,15 +912,14 @@ internal static partial class HUD_Comm_cpp
                     }
                     else
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/HUD_Comm.cpp",
-                            1008, "Invalid gender for comm appearance\n");
+                        GameLog.Warning("Lancer/space/HUD_Comm.cpp(1008) : WARNING:General:Invalid gender for comm appearance\n");
                         transform.Translation = maleOffset;
                     }
                     head.set_floor_height(transform.Translation.Y);
                     head.set_position(transform.Translation);
                     head.set_orientation(transform.Orientation);
 
-                    StdList<string>? scripts = profile!.get_scripts();
+                    List<string>? scripts = profile!.get_scripts();
                     foreach (string script in scripts!)
                     {
                         head.play(script, 0.0f, 0.0f, 1.0f, 0);
@@ -931,7 +928,7 @@ internal static partial class HUD_Comm_cpp
                     head.stop();
                     foreach (string script in scripts)
                     {
-                        head.play(script, 0.0f, 0.3f, 1.0f, 2);
+                        head.play(script, 0.0f, 0.3f, 1.0f, global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop);
                     }
                 }
             }
@@ -943,7 +940,7 @@ internal static partial class HUD_Comm_cpp
 
             if (window == null)
             {
-                window = Win3D_CreateWindow("CommText", "TextControl", parent, 0);
+                window = Win3D_CreateWindow("CommText", "TextControl", parent, null);
             }
             if (window == null)
             {
@@ -954,7 +951,7 @@ internal static partial class HUD_Comm_cpp
             TextControl control = (TextControl)window;
             control.init("Normal", new Vector(-0.51f, 0.229f, -1.0f), null, 0.129f, 0.06f, 0, 1, 0, true);
             control.get_block()!.set_wrap(true);
-            control.handle_message(WIN_SET_COLOR, MsgArg.Of(colorLightBlueAlpha), 1);
+            control.set_custom_color(colorLightBlueAlpha, true);
 
             string text = "";
             int count = 0;
@@ -1092,8 +1089,8 @@ internal static partial class HUD_Comm_cpp
             glViewportCamera(interfaceCamera);
             glCamera(interfaceCamera);
             EngineLight.disable_all();
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
             Transform world = new Transform(new Vector(0.0f, 0.0f, 0.0f));
             glWorldTransform(null, world);
             glDisable(GL_DEPTH_TEST);
@@ -1144,8 +1141,8 @@ internal static partial class HUD_Comm_cpp
 
             RGB dim = new RGB { r = 20, g = 20, b = 20 };
             EngineLight.set_ambient(dim);
-            EngineLight.update_all(new global::System.Span<EngineLight?>(ref light), 1, camera, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
-            if (GetConfigOption((int)CONFIG_LIGHTING) == 0)
+            EngineLight.update_all(new global::System.Span<EngineLight?>(ref light), 1, camera, null);
+            if (!ConfigOptionOn(CONFIG_LIGHTING))
             {
                 RGB full = new RGB { r = 255, g = 255, b = 255 };
                 EngineLight.set_ambient(full);
@@ -1159,7 +1156,7 @@ internal static partial class HUD_Comm_cpp
                 global::System.Span<int> meshIndex = stackalloc int[5];
                 head.deformable?.Deform(meshIndex, 0.0f);
                 head.deformable.Render(camera!, null, 0);
-                ClientDALib.MaterialBatcher!.Flush(true);
+                RenderHost.Batcher.Flush(true);
             }
             EngineLight.disable_all();
         }
@@ -1180,9 +1177,9 @@ internal static partial class HUD_Comm_cpp
                 }
                 if (ini.is_value("speaker_offset"))
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                        "%s(%d) : *** WARNING: speaker_offset is obsolete in hud ini file %s, use male_speaker_offset or " +
-                        "female_speaker_offset instead\n", "Lancer/space/HUD_Comm.cpp", 1249, ini.get_file_name());
+                    GameLog.Warning(
+                        $"Lancer/space/HUD_Comm.cpp(1249) : *** WARNING: speaker_offset is obsolete in hud ini file {ini.get_file_name()}, " +
+                        "use male_speaker_offset or female_speaker_offset instead\n");
                 }
                 else if (ini.is_value("male_speaker_offset"))
                 {
@@ -1238,7 +1235,7 @@ internal static partial class HUD_Comm_cpp
             commDucking.reset();
             receiver = this;
 
-            lowEndButton = Win3D_CreateWindow("LowEndCommButton", "ButtonControl", this, 0);
+            lowEndButton = Win3D_CreateWindow("LowEndCommButton", "ButtonControl", this, null);
             if (lowEndButton != null)
             {
                 ((ButtonControl)lowEndButton).init("interface\\HUD\\HUD_genericcomm.3db", null, null,
@@ -1431,8 +1428,7 @@ internal static partial class HUD_Comm_cpp
             VoiceProfile? profile = Voice_Find(message.voice);
             if (profile == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: invalid VOICE id (%u) attempted to speak\n",
-                    "Lancer/space/HUD_Comm.cpp", 1452, message.voice);
+                GameLog.Warning($"Lancer/space/HUD_Comm.cpp(1452) : *** WARNING: invalid VOICE id ({message.voice}) attempted to speak\n");
                 return;
             }
 

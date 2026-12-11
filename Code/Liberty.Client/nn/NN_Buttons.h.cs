@@ -28,7 +28,7 @@ public partial class NN_MainButton : WinControl, Event.Handler, ButtonMover, But
             if (roots[i] != null)
             {
                 bool selected = buttons[i] == openWindow || buttons[i] == closingWindow;
-                roots[i]!.handle_message(WIN_SET_SELECTED, selected, 0);
+                roots[i]!.set_selected(selected);
             }
         }
     }

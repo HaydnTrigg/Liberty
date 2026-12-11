@@ -46,12 +46,11 @@ public partial class Loot
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Archtype(%s) tractored_explosion(%s) not found.",
-                    "Lancer/space/Loot.cpp", 66, CBase_state.cobj!.get_archetype()!.archID.get_string(), name.get_string());
+                GameLog.Warning($"Lancer/space/Loot.cpp(66) : *** WARNING: Archtype({CBase_state.cobj!.get_archetype()!.archID.get_string()}) tractored_explosion({name.get_string()}) not found.");
             }
         }
 
-        zone = StarSys_FindZone(get_position(), ref zoneImmersion, null);
+        zone = StarSys_FindZone(get_position(), out zoneImmersion, null);
     }
 
     public override void update(float dt)
@@ -60,11 +59,11 @@ public partial class Loot
 
         if (owner_player() == Space_GetClientID())
         {
-            CLoot.cast(((CBase)this).cobject())!.update(dt, CObject.UPDATE_DEFAULT);
+            CLoot.cast(((CBase)this).cobject())!.update(dt, UpdateFlags.DEFAULT);
         }
         else if (!global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            CLoot.cast(((CBase)this).cobject())!.update(dt, CObject.UPDATE_DUMB);
+            CLoot.cast(((CBase)this).cobject())!.update(dt, UpdateFlags.DUMB);
         }
     }
 
@@ -76,7 +75,7 @@ public partial class Loot
         }
 
         CLoot? loot = CLoot.cast(((CBase)this).cobject());
-        foreach (ref DamageEntry entry in damage!.damageEntries)
+        foreach (DamageEntry entry in damage!.damageEntries)
         {
             if (entry.subObj == SUBOBJ_ID_ROOT)
             {

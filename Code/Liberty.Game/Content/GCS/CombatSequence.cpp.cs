@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.CombatSequence_cpp;
 
 public partial class GcsCombatSequence
@@ -12,12 +13,12 @@ public partial class GcsCombatSequence
         {
             case 6:
             {
-                uint target_type = 0, ship_type = 0;
-                if (Pub.SpaceObj.GetType(@event.receiver, ref target_type) != 0)
+                ObjectType target_type = OBJ_NONE, ship_type = OBJ_NONE;
+                if (!Pub.SpaceObj.GetType(@event.receiver, ref target_type))
                 {
                     target_type = 0;
                 }
-                if (Pub.SpaceObj.GetType(@event.sender, ref ship_type) != 0)
+                if (!Pub.SpaceObj.GetType(@event.sender, ref ship_type))
                 {
                     ship_type = 0;
                 }
@@ -343,14 +344,13 @@ internal static partial class CombatSequence_cpp
 {
     internal static NpcDirectives? FindFreeWingman(NpcShip? npc)
     {
-        StdVector<NpcDirectives?> group = new();
-        CollectFollowers(group, npc.get_leader_id());
+        List<NpcDirectives?> group = CollectFollowers(npc.get_leader_id());
 
-        for (StdVector<NpcDirectives?>.Iterator it = group.begin() + 1; it != group.end(); ++it)
+        for (int index = 1; index < group.Count; index++)
         {
-            if (FindPlayerByShip(it.Value.get_id()) == null)
+            if (FindPlayerByShip(group[index].get_id()) == null)
             {
-                return it.Value;
+                return group[index];
             }
         }
         return null;
@@ -358,13 +358,12 @@ internal static partial class CombatSequence_cpp
 
     internal static void AddAcknowledgements(GcsSequence sequence, ref SystemInfo? system, NpcShip? npc)
     {
-        StdVector<NpcDirectives?> group = new();
-        CollectFollowers(group, npc.get_leader_id());
+        List<NpcDirectives?> group = CollectFollowers(npc.get_leader_id());
 
-        for (StdVector<NpcDirectives?>.Iterator it = group.begin() + 1; it != group.end(); ++it)
+        for (int index = 1; index < group.Count; index++)
         {
-            if (FindPlayerByShip(it.Value.get_id()) == null &&
-                !AddSequenceLine(sequence, ref system, new GcsAcknowledge(system, it.Value.get_id(), npc.get_id())))
+            if (FindPlayerByShip(group[index].get_id()) == null &&
+                !AddSequenceLine(sequence, ref system, new GcsAcknowledge(system, group[index].get_id(), npc.get_id())))
             {
                 return;
             }

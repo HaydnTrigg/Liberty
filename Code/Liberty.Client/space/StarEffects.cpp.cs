@@ -1,10 +1,12 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.StarEffects_cpp;
 
 public partial class StarPart
 {
-    public string name { get; set => field = Text.Fit(value, 31); } = "";
+    public string name = "";
     public float radius = 1.0f;
     public Vector innerColor = new(1.0f, 1.0f, 1.0f);
     public Vector outerColor = new(1.0f, 1.0f, 1.0f);
@@ -38,7 +40,7 @@ public partial class StarSpines
     public int detail;
     public int count;
     public int shown;
-    public string name { get; set => field = Text.Fit(value, 31); } = "";
+    public string name = "";
     public Shape? shape;
     public bool textureAlpha;
     public float fadeIn;
@@ -60,8 +62,8 @@ public partial class StarFlareBead
 
 public partial class StarLensFlare
 {
-    public StdVector<StarFlareBead?> beads = new();
-    public string name { get; set => field = Text.Fit(value, 31); } = "";
+    public List<StarFlareBead> beads = [];
+    public string name = "";
     public Shape? shape;
     public float minSize = 5.0f;
     public float maxSize = 800.0f;
@@ -80,8 +82,8 @@ public partial class StarSpine
 
 public partial class StarSpineSet
 {
-    public StdVector<StarSpine> spines = new(() => new StarSpine());
-    public string name { get; set => field = Text.Fit(value, 31); } = "";
+    public List<StarSpine> spines = [];
+    public string name = "";
     public Shape? shape;
     public float minSize = 1.0f;
     public float maxSize = 1000.0f;
@@ -571,7 +573,7 @@ public partial class StarSpines
                 }
             }
             glEnd();
-            if (drawGlowCore != 0)
+            if (drawGlowCore)
             {
                 glBindTexture(shape.get_rp_handle(0));
                 glBegin(GL_TRIANGLE_FAN);
@@ -635,7 +637,7 @@ public partial class StarLensFlare
                 bead.g = ini.get_value_float(3);
                 bead.b = ini.get_value_float(4);
                 bead.a = ini.get_value_float(5);
-                beads.push_back(bead);
+                beads.Add(bead);
             }
             else if (ini.is_value("min_radius"))
             {
@@ -742,14 +744,14 @@ public partial class StarSpineSet
                 spine.innerColor = ReadColor(ini, 2);
                 spine.outerColor = ReadColor(ini, 5);
                 spine.alpha = ini.get_value_float(8);
-                spines.push_back(spine);
+                spines.Add(spine);
             }
         });
 
         if (result == 0)
         {
             float angle = 0.0f;
-            int count = spines.size();
+            int count = spines.Count;
             float step = 2.0f * MathConstants.Pi / count;
             for (int i = 0; i < count; i++)
             {
@@ -794,7 +796,7 @@ public partial class StarSpineSet
         float inner = tween * glow.radiusScale * size;
         float outer = (float)((tween + 1.0) * (size * glow.radiusScale) * 0.5);
         float centre = glow.ring[0].value;
-        int count = spines.size();
+        int count = spines.Count;
 
         glBindTexture(shape.get_rp_handle(0));
         glBegin(GL_QUADS);
@@ -1211,7 +1213,7 @@ public static partial class StarEffects
 
         public virtual void draw_first(global::Liberty.Engine.Cameras.IRenderCamera? camera)
         {
-            if (GetConfigOption(0x25) == 0 || GetConfigOption(0x24) == 0 || GetConfigOption(0x28) == 0)
+            if (!ConfigOptionOn(CONFIG_EFFECTS) || !ConfigOptionOn(CONFIG_SUN) || !ConfigOptionOn(CONFIG_SUN_EFFECTS))
             {
                 return;
             }
@@ -1365,15 +1367,16 @@ public static partial class StarEffects
 
 public static partial class Globals
 {
-    public static StdList<StarEffects.Star?>? StarEffects_GetStars()
+    public static List<StarEffects.Star>? StarEffects_GetStars()
     {
         return stars;
     }
 
     public static StarEffects.Star? StarEffects_Create(Solar? solar)
     {
-        stars.push_back(new StarEffects.Star(solar));
-        return stars.back();
+        StarEffects.Star star = new(solar);
+        stars.Add(star);
+        return star;
     }
 
     public static void StarEffects_DestroyAll()
@@ -1382,20 +1385,20 @@ public static partial class Globals
         {
             star.Delete();
         }
-        stars.clear();
+        stars.Clear();
     }
 
     public static void StarEffects_LoadShapes()
     {
         string path = "";
-        GetFileSysPath(ref path, "solar\\StarArch.ini", DALib.Data);
-        if (ClientDALib.Pipeline != null)
+        GetFileSysPath(ref path, "solar\\StarArch.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
+        if (RenderHost.Started)
         {
             uint allow;
-            ClientDALib.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, out allow);
-            ClientDALib.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, 1u);
+            RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, out allow);
+            RenderHost.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, 1u);
             StarEffects.Star.shapes.load(path, null);
-            ClientDALib.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, allow);
+            RenderHost.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, allow);
         }
     }
 
@@ -1407,13 +1410,13 @@ public static partial class Globals
 
 internal static partial class StarEffects_cpp
 {
-    internal static StdList<StarEffects.Star?> stars = new();
+    internal static List<StarEffects.Star> stars = [];
     internal static float sunDetail;
     internal static float spineAlpha = 0.5f;
     internal static int glowRing = 13;
     internal static int glowFirst = 0;
     internal static int glowSegments = 12;
-    internal static int drawGlowCore = 1;
+    internal static bool drawGlowCore = true;
     internal static int glowCore = 12;
     internal static bool glowSolid = false;
     internal static float spineBlend = 0.8f;
@@ -1425,7 +1428,7 @@ internal static partial class StarEffects_cpp
     internal static bool HasTextureAlpha(Shape? shape)
     {
         PixelFormatID format = new PixelFormatID();
-        if (shape != null && ClientDALib.Pipeline.GetTextureFormat(shape.get_rp_handle(0), out format.pf) == global::Liberty.Graphics.GraphicsResult.Ok)
+        if (shape != null && RenderHost.Pipeline.GetTextureFormat(shape.get_rp_handle(0), out format.pf) == global::Liberty.Graphics.GraphicsResult.Ok)
         {
             return format.is_compressed() || format.has_alpha();
         }
@@ -1473,7 +1476,7 @@ internal static partial class StarEffects_cpp
     internal static int ReadSection(string? file, string? section, string? nickname, global::System.Action<INI_Reader> read)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return 1;
         }
@@ -1489,7 +1492,7 @@ internal static partial class StarEffects_cpp
                 {
                     continue;
                 }
-                if (CRuntime.StrICmp(nickname, ini.get_value_string()) != 0)
+                if (!string.Equals(nickname, ini.get_value_string(), StringComparison.OrdinalIgnoreCase))
                 {
                     break;
                 }

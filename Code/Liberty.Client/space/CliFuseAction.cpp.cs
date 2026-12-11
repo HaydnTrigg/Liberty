@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.CliFuseAction_cpp;
 
@@ -62,7 +63,7 @@ public partial class StartExplosionAction
     public override void UnTrigger(ushort subObj)
     {
         base.UnTrigger(subObj);
-        if (triggeredSubObjs.empty())
+        if (triggeredSubObjs.Count == 0)
         {
             triggered = false;
         }
@@ -120,7 +121,7 @@ public partial class StartCameraParticlesAction
     public override void UnTrigger(ushort subObj)
     {
         base.UnTrigger(subObj);
-        if (triggeredSubObjs.empty())
+        if (triggeredSubObjs.Count == 0)
         {
             triggered = false;
         }
@@ -175,24 +176,23 @@ public partial class StartEffectAction
             {
                 Attachment attachment = new Attachment();
                 attachment.hardpoint = new CacheString(ini.get_value_string());
-                attachments.push_back(attachment);
+                attachments.Add(attachment);
             }
             else if (ini.is_value("pos_offset"))
             {
-                if (!attachments.empty())
+                if (attachments.Count != 0)
                 {
-                    Vector translation = ReadVector(ini);
-                    attachments.back().offset.Translation = translation;
+                    attachments[^1].offset.Translation = ReadVector(ini);
                 }
             }
             else if (ini.is_value("ori_offset"))
             {
-                if (!attachments.empty())
+                if (attachments.Count != 0)
                 {
                     float pitch = ini.get_value_float(0);
                     float roll = ini.get_value_float(1);
                     float yaw = ini.get_value_float(2);
-                    attachments.back().offset.Orientation.SetOrientation(pitch, roll, yaw);
+                    attachments[^1].offset.Orientation.SetOrientation(pitch, roll, yaw);
                 }
             }
         }
@@ -204,7 +204,7 @@ public partial class StartEffectAction
         base.CopyArchProperties(src);
         effect = src.effect;
         attached = src.attached;
-        attachments.CopyFromDeep(src.attachments);
+        attachments = src.attachments.ConvertAll(attachment => attachment.Clone());
     }
 
     public override void Trigger(uint id, ushort subObj)
@@ -215,20 +215,20 @@ public partial class StartEffectAction
             Transform transform = Transform.Identity;
             bool found = false;
 
-            if (attachments.empty())
+            if (attachments.Count == 0)
             {
                 index = owner!.get_index();
                 found = true;
             }
             else
             {
-                int count = attachments.size();
-                int i = CRuntime.rand() * count / (CRuntime.RAND_MAX + 1);
+                int count = attachments.Count;
+                int i = GameRandom.Next(count);
                 int start = i;
                 do
                 {
                     Attachment attachment = attachments[i];
-                    if (CRuntime.StrICmp(attachment.hardpoint, ROOT_HARDPOINT) == 0)
+                    if (string.Equals(attachment.hardpoint, ROOT_HARDPOINT, StringComparison.OrdinalIgnoreCase))
                     {
                         index = owner!.get_index();
                         transform = attachment.offset;
@@ -259,7 +259,7 @@ public partial class StartEffectAction
             }
             else if (found)
             {
-                Transform world = DALib.Engine.GetTransform(index) * transform;
+                Transform world = EngineHost.Engine.GetTransform(index) * transform;
                 basicEffectFactory.create(effect, world, owner!.get_velocity(), null);
             }
         }
@@ -269,7 +269,7 @@ public partial class StartEffectAction
     public override void UnTrigger(ushort subObj)
     {
         base.UnTrigger(subObj);
-        if (triggeredSubObjs.empty())
+        if (triggeredSubObjs.Count == 0)
         {
             if (!owner!.effects.remove(instance))
             {
@@ -401,11 +401,9 @@ public partial class ClientIgniteFuseAction
         if (!loaded)
         {
             loaded = true;
-            StdMap<uint, ClientFuse?> fuses = ClientFuseDB.GetFuses();
-            StdMap<uint, ClientFuse?>.Iterator found = fuses.find(fuse.id);
-            if (found != fuses.end() && found.Value.second != null)
+            if (ClientFuseDB.GetFuses().TryGetValue(fuse.id, out ClientFuse? found))
             {
-                found.Value.second.Load();
+                found.Load();
             }
         }
         return base.Load();
@@ -416,11 +414,9 @@ public partial class ClientIgniteFuseAction
         if (loaded)
         {
             loaded = false;
-            StdMap<uint, ClientFuse?> fuses = ClientFuseDB.GetFuses();
-            StdMap<uint, ClientFuse?>.Iterator found = fuses.find(fuse.id);
-            if (found != fuses.end() && found.Value.second != null)
+            if (ClientFuseDB.GetFuses().TryGetValue(fuse.id, out ClientFuse? found))
             {
-                found.Value.second.UnLoad();
+                found.UnLoad();
             }
         }
         return base.UnLoad();

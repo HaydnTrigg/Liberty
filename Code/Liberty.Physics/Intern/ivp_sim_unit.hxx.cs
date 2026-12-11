@@ -17,9 +17,9 @@ public partial class IVP_Simulation_Unit
 {
 	private IVP_Movement_Type sim_unit_movement_type;
 
-	public IVP_BOOL union_find_needed_for_sim_unit;
-	public IVP_BOOL sim_unit_has_fast_objects;
-	public IVP_BOOL sim_unit_just_slowed_down;
+	public bool union_find_needed_for_sim_unit;
+	public bool sim_unit_has_fast_objects;
+	public bool sim_unit_just_slowed_down;
 
 	public IVP_Simulation_Unit prev_sim_unit;
 	public IVP_Simulation_Unit next_sim_unit;

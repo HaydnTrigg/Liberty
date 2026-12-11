@@ -1,4 +1,5 @@
 global using static Liberty.Game.Common.ZoneShape;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -11,6 +12,58 @@ public enum ZoneShape
     ZS_CYLINDER = 4,
     ZS_RING = 5,
     ZS_MESH = 6,
+}
+
+[global::System.Flags]
+public enum VisitFlags : byte
+{
+    NONE = 0,
+    SEEN = 0x01,
+    INFO = 0x02,
+    COMMODITIES = 0x04,
+    EQUIPMENT = 0x08,
+    SHIPS = 0x10,
+    ZONE = 0x20,
+    FACTION = 0x40,
+    NEVER = 0x80,
+
+    ZONE_MINEABLE = 0x04,
+    ZONE_DESCRIBED = 0x08,
+
+    WRECK = 0x10,
+    WRECK_LOOTED = 0x08,
+}
+
+[global::System.Flags]
+public enum ZoneProperties : uint
+{
+    NONE = 0,
+    OBJECT_DENSITY_LOW = 0x1,
+    OBJECT_DENSITY_MEDIUM = 0x2,
+    OBJECT_DENSITY_HIGH = 0x4,
+    DANGER_DENSITY_LOW = 0x8,
+    DANGER_DENSITY_MEDIUM = 0x10,
+    DANGER_DENSITY_HIGH = 0x20,
+    ROCK = 0x40,
+    DEBRIS = 0x80,
+    ICE = 0x100,
+    LAVA = 0x200,
+    NOMAD = 0x400,
+    CRYSTAL = 0x800,
+    MINES = 0x1000,
+    BADLANDS = 0x2000,
+    VOLATILE_GASES = 0x4000,
+    NEBULA = 0x8000,
+    DAMAGE = 0x40000,
+    DRAG = 0x80000,
+    INTERFERENCE = 0x100000,
+    SPACEDUST = 0x200000,
+    MUSIC = 0x400000,
+
+    DENSITY = 0x7FC0,
+    FOG = 0x18000,
+    EXCLUSION = 0x30000,
+    FIELDS = 0x3FFC0,
 }
 
 public static partial class Universe
@@ -65,11 +118,11 @@ public static partial class Universe
 
         public abstract uint get_space_object();
 
-        public abstract byte get_visit();
+        public abstract VisitFlags get_visit();
 
         public abstract void set_space_object(uint @object);
 
-        public abstract void set_visit(byte visit);
+        public abstract void set_visit(VisitFlags visit);
     }
 
     public abstract partial class ISystem
@@ -80,27 +133,20 @@ public static partial class Universe
             public Universe.IZone? zone;
         }
 
-        public partial class Object : IClone<Object>
+        public partial class Object
         {
-            public string nickname { get; set => field = Text.Fit(value, 64 - 1); } = "";
+            public string nickname = "";
             public Vector position;
             public uint archID;
             public uint idsName;
             public uint idsInfo;
-            public string reputation { get; set => field = Text.Fit(value, 32 - 1); } = "";
+            public string reputation = "";
             public uint dockWith;
             public uint gotoSystem;
             public uint baseID;
-            public string nextRing { get; set => field = Text.Fit(value, 64 - 1); } = "";
-            public string prevRing { get; set => field = Text.Fit(value, 64 - 1); } = "";
-            public byte visit;
-
-            public Object Clone()
-            {
-                Object copy = new();
-                copy.CopyFrom(this);
-                return copy;
-            }
+            public string nextRing = "";
+            public string prevRing = "";
+            public VisitFlags visit;
 
             public void CopyFrom(Object other)
             {
@@ -135,21 +181,14 @@ public static partial class Universe
             }
         }
 
-        public partial class Connection : IClone<Connection>
+        public partial class Connection
         {
             public uint @object;
             public ID_String destination = new();
             public uint gate;
             public Vector position;
-            public byte visit;
+            public VisitFlags visit;
             public int type;
-
-            public Connection Clone()
-            {
-                Connection copy = new();
-                copy.CopyFrom(this);
-                return copy;
-            }
 
             public void CopyFrom(Connection other)
             {
@@ -184,17 +223,17 @@ public static partial class Universe
 
         public abstract string? get_file();
 
-        public abstract StdList<Universe.ISystem.Zone>? get_zones();
+        public abstract List<Universe.ISystem.Zone>? get_zones();
 
         public abstract ISpatialPartition? get_zone_tree();
 
-        public abstract uint get_zone_properties(Geometry.Sphere sphere);
+        public abstract ZoneProperties get_zone_properties(Geometry.Sphere sphere);
 
-        public abstract uint get_nested_properties(Geometry.Sphere sphere);
+        public abstract ZoneProperties get_nested_properties(Geometry.Sphere sphere);
 
         public abstract Universe.IZone? find_flight_zone(in Vector position);
 
-        public abstract Universe.IZone? find_zone_with_properties(in Vector position, uint properties);
+        public abstract Universe.IZone? find_zone_with_properties(in Vector position, ZoneProperties properties);
 
         public abstract int get_connection_count();
 
@@ -206,7 +245,7 @@ public static partial class Universe
 
         public abstract ref readonly Vector get_position();
 
-        public abstract byte get_visit();
+        public abstract VisitFlags get_visit();
 
         public abstract float get_nav_map_scale();
 
@@ -232,7 +271,7 @@ public static partial class Universe
 
         public abstract ZoneShape get_shape();
 
-        public abstract uint get_properties();
+        public abstract ZoneProperties get_properties();
 
         public abstract bool has_fog();
 
@@ -280,7 +319,7 @@ public static partial class Universe
 
         public abstract CmnAsteroid.LootableZone? get_lootable();
 
-        public abstract byte get_visit();
+        public abstract VisitFlags get_visit();
 
         public abstract uint get_name();
 
@@ -288,6 +327,6 @@ public static partial class Universe
 
         public abstract void set_lootable(CmnAsteroid.LootableZone? loot);
 
-        public abstract void set_visit(int visit);
+        public abstract void set_visit(VisitFlags visit);
     }
 }

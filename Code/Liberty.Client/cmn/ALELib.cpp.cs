@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.ALELib_cpp;
 
@@ -11,32 +13,38 @@ public static partial class ALELib
             return -1;
         }
 
-        StdMap<string, ALELibEntry>.Iterator it = libs.find(file.value);
-        if (it != libs.end())
+        if (libs.TryGetValue(file.value, out ALELibEntry? loaded))
         {
-            ++it.Value.second.refs;
-            return it.Value.second.id;
+            ++loaded.refs;
+            return loaded.id;
         }
 
-        if (ClientDALib.Alchemy == null)
+        if (RenderHost.Alchemy == null)
         {
             return -1;
         }
 
-        using ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
-        var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
-        if (DALib.Data!.CreateInstance(desc, out fs.Out()) != global::Liberty.Files.FileSystems.GenResult.Ok)
+        global::Liberty.Files.FileSystems.FileSystem? fs = null;
+        try
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to load %s.", "Lancer/cmn/ALELib.cpp", 64, (string)file);
-            return -1;
+            var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
+            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out fs) != global::Liberty.Files.FileSystems.GenResult.Ok)
+            {
+                GameLog.Error($"Lancer/cmn/ALELib.cpp(64) : *** ERROR: Failed to load {(string)file}.");
+                return -1;
+            }
+
+            RenderHost.Alchemy.Nodes.Read(fs);
+            RenderHost.Alchemy!.Runtime.EffectLibrary!.Read(fs);
+
+            int id = nextID++;
+            libs.Add(file.value, new ALELibEntry { refs = 1, id = id });
+            return id;
         }
-
-        ClientDALib.Alchemy.Nodes.Read(fs.ptr);
-        ClientDALib.FxEffectLibrary!.Read(fs.ptr);
-
-        int id = nextID++;
-        libs.emplace(file.value, new ALELibEntry { refs = 1, id = id });
-        return id;
+        finally
+        {
+            fs?.Release();
+        }
     }
 
     public static void Release(int id)
@@ -46,16 +54,14 @@ public static partial class ALELib
             return;
         }
 
-        foreach (ref var e in libs)
+        foreach ((string name, ALELibEntry entry) in libs)
         {
-            var name = e.first;
-            var entry = e.second;
             if (entry.id == id)
             {
                 int refs = --entry.refs;
                 if (refs < 0)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s ref count < 0!", "Lancer/cmn/ALELib.cpp", 90, name);
+                    GameLog.Error($"Lancer/cmn/ALELib.cpp(90) : *** ERROR: {name} ref count < 0!");
                 }
                 return;
             }
@@ -64,37 +70,26 @@ public static partial class ALELib
 
     public static void Shutdown()
     {
-        foreach (ref var e in libs)
+        foreach ((string name, ALELibEntry entry) in libs)
         {
-            var name = e.first;
-            var entry = e.second;
             if (entry.refs > 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: ALELib::Shutdown(): %s has %d dangling refs.", "Lancer/cmn/ALELib.cpp", 106, name, entry.refs);
+                GameLog.Warning($"Lancer/cmn/ALELib.cpp(106) : *** WARNING: ALELib::Shutdown(): {name} has {entry.refs} dangling refs.");
             }
         }
 
-        libs.clear();
+        libs.Clear();
     }
 }
 
 internal static partial class ALELib_cpp
 {
-    public partial class NoCaseLess
-    {
-        public bool Invoke(string a, string b)
-        {
-            return CRuntime.StrICmp(a, b) < 0;
-        }
-    }
-
     public partial class ALELibEntry
     {
         public int refs;
         public int id;
     }
 
-    internal static readonly NoCaseLess libsOrder = new();
-    internal static StdMap<string, ALELibEntry> libs = new(global::System.Collections.Generic.Comparer<string>.Create((a, b) => libsOrder.Invoke(a, b) ? -1 : libsOrder.Invoke(b, a) ? 1 : 0), () => new ALELibEntry());
+    internal static Dictionary<string, ALELibEntry> libs = new(StringComparer.OrdinalIgnoreCase);
     internal static int nextID = 1;
 }

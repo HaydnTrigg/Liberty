@@ -20,7 +20,7 @@ public sealed class EnvMapMaterial : MaterialBase
 
     public override string TypeName => "EnvMapMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     public override bool Apply(MaterialContext? context)
     {
@@ -91,7 +91,7 @@ public sealed class EnvMapMaterial : MaterialBase
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (context.Material == null)
         {

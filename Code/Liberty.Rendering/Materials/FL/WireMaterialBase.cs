@@ -20,7 +20,7 @@ public abstract class WireMaterialBase : MaterialBase
 
     private int faceGroup;
 
-    public override uint Flags => MaterialFlags.ApplyPerPrimitive;
+    public override MaterialFlags Flags => MaterialFlags.ApplyPerPrimitive;
 
     protected override MaterialOption[] Options => OptionTable;
 

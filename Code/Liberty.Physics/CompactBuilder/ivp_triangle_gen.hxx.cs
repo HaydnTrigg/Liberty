@@ -4,9 +4,6 @@ public partial class P_Sur_2D_Point
 {
 	public IVP_U_Point base_point;
 	public int point_num;
-
-	public int was_reached;
-	public P_Sur_2D_Line line_ref;
 }
 
 public partial class P_Sur_2D_Line : P_List_Elem<P_Sur_2D_Line>

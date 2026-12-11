@@ -211,9 +211,9 @@ public partial class ScrollControl
         update_hardpoint();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        INI_Reader? ini = param.AsObject<INI_Reader>();
+        INI_Reader? ini = (INI_Reader?)param;
 
         setup_Own(parent);
 
@@ -420,7 +420,7 @@ public partial class ScrollControl
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_NEURONET) == 0)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_NEURONET))
         {
             return;
         }
@@ -661,54 +661,50 @@ public partial class ScrollControl
             prevbMouse.hit(prevbTransform, mouse) || (thumbVisible && thumbMouse.hit(thumbTransform, mouse));
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void set_model_offset(Vector offset)
     {
-        switch (message)
+        this.offset = offset;
+        place_parts();
+    }
+
+    public override void set_scroll_range(int first, int last)
+    {
+        minRange = first;
+        maxRange = last;
+        if (first > last)
         {
-            case WIN_SET_OFFSET:
-                offset = (Vector)wParam.Ref!;
-                place_parts();
-                return 0;
-
-            case SCROLL_SET_RANGE:
-                minRange = wParam.AsInt();
-                maxRange = lParam.AsInt();
-                if (wParam.AsInt() > lParam.AsInt())
-                {
-                    maxRange = wParam.AsInt();
-                    minRange = lParam.AsInt();
-                }
-                if (scrollPosition > maxRange)
-                {
-                    scrollPosition = maxRange;
-                }
-                if (scrollPosition < minRange)
-                {
-                    scrollPosition = minRange;
-                }
-                update_thumb();
-                notify();
-                return 0;
-
-            case SCROLL_SET_POS:
-                scrollPosition = wParam.AsInt();
-                if (scrollPosition < minRange)
-                {
-                    scrollPosition = minRange;
-                }
-                if (scrollPosition > maxRange && maxRange > minRange)
-                {
-                    scrollPosition = maxRange;
-                }
-                update_thumb();
-                return 0;
-
-            case SCROLL_GET_POS:
-                return scrollPosition;
-
-            default:
-                return base.handle_message(message, wParam, lParam);
+            maxRange = first;
+            minRange = last;
         }
+        if (scrollPosition > maxRange)
+        {
+            scrollPosition = maxRange;
+        }
+        if (scrollPosition < minRange)
+        {
+            scrollPosition = minRange;
+        }
+        update_thumb();
+        notify();
+    }
+
+    public override void set_scroll_pos(int position)
+    {
+        scrollPosition = position;
+        if (scrollPosition < minRange)
+        {
+            scrollPosition = minRange;
+        }
+        if (scrollPosition > maxRange && maxRange > minRange)
+        {
+            scrollPosition = maxRange;
+        }
+        update_thumb();
+    }
+
+    public override int get_scroll_pos()
+    {
+        return scrollPosition;
     }
 
     public override void move_hardpoint(in Vector delta)
@@ -733,8 +729,8 @@ internal static partial class ScrollControl_cpp
     {
         if (mesh.instance != -1)
         {
-            DALib.Engine.SetTransform(mesh.get_instance(), transform);
-            DALib.Engine.UpdateInstance(mesh.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetTransform(mesh.get_instance(), transform);
+            EngineHost.Engine.UpdateInstance(mesh.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -742,8 +738,8 @@ internal static partial class ScrollControl_cpp
     {
         if (mesh.instance != -1)
         {
-            DALib.Engine.SetPosition(mesh.get_instance(), position);
-            DALib.Engine.UpdateInstance(mesh.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetPosition(mesh.get_instance(), position);
+            EngineHost.Engine.UpdateInstance(mesh.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 

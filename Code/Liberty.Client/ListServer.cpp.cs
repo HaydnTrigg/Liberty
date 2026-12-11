@@ -62,7 +62,8 @@ public static partial class Globals
         }
 
         SStartupInfo info = new SStartupInfo();
-        info.clientDll = global::System.Environment.ProcessPath!;
+        info.client = Globals.Client;
+        info.chatClient = Globals.Client;
         info.maxPlayers = STARTUP_MAX_PLAYERS;
         info.allowNewPlayers = true;
         info.allowPvp = true;
@@ -96,7 +97,7 @@ public static partial class Globals
         global::System.Guid guid = default;
         bool hasGuid = false;
         INI_Reader ini = new INI_Reader();
-        ini.open(file, false);
+        ini.open(file);
         while (ini.read_header())
         {
             if (ini.is_header(PRODUCT_NAME))
@@ -236,7 +237,7 @@ public static partial class Globals
 
 internal static partial class ListServer_cpp
 {
-    internal static string localServerDll { get; set => field = Text.Fit(value, 31); } = "Server.dll";
+    internal static string localServerDll = "Server.dll";
     internal const int STARTUP_MAX_PLAYERS = 1;
     internal const int STARTUP_PORT = 14041;
 }

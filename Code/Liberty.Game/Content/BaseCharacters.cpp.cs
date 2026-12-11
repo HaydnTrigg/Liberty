@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.BaseCharacters_cpp;
 
 public partial class SceneInfo
@@ -45,8 +47,8 @@ public partial class SceneInfo
 
                     if (ini.is_value("Location"))
                     {
-                        string base_name = Text.Fit(ini.get_value_string(0), 31);
-                        string room_name = Text.Fit(ini.get_value_string(1), 63);
+                        string base_name = CutText(ini.get_value_string(0), MaxShortNameLength);
+                        string room_name = CutText(ini.get_value_string(1), MaxLongNameLength);
                         Pub.GetBaseID(ref @base, base_name);
                         location = Pub.GF.FindLocation(@base, room_name);
                         continue;
@@ -93,7 +95,7 @@ public partial class SceneInfo
                         }
                         else if (ini.is_value("relocate_player"))
                         {
-                            if (CRuntime.StrICmp(ini.get_value_string(0), "Spaceflight") == 0)
+                            if (string.Equals(ini.get_value_string(0), "Spaceflight", StringComparison.OrdinalIgnoreCase))
                             {
                                 relocate_location = Pub.GF.GetSpaceflightLocation();
                             }
@@ -110,7 +112,7 @@ public partial class SceneInfo
                     }
 
                     @string.text = ini.get_value_string();
-                    strings.push_back(@string);
+                    strings.Add(@string);
                 }
             }
             else if (ini.is_header("Reserve"))
@@ -120,9 +122,9 @@ public partial class SceneInfo
                     if (ini.is_value("spot"))
                     {
                         int placement = 0;
-                        if (Pub.GF.GetCharacterPlacementByName(location, ini.get_value_string(), ref placement) == 0)
+                        if (Pub.GF.GetCharacterPlacementByName(location, ini.get_value_string(), ref placement))
                         {
-                            users.push_back(placement);
+                            users.Add(placement);
                         }
                     }
                 }
@@ -159,7 +161,7 @@ public partial class SceneInfo
                     }
                 }
 
-                actors.push_back(actor);
+                actors.Add(actor);
             }
         }
 
@@ -171,13 +173,12 @@ internal static partial class BaseCharacters_cpp
 {
     internal static NpcCharacter? FindNpcCharacter(string? nickname)
     {
-        StdMap<uint, NpcCharacter>.Iterator it = g_npc_characters.find(CreateID(nickname));
-        return it != g_npc_characters.end() ? it.Value.second : null;
+        return ContentModule.Current.g_npc_characters.GetValueOrDefault(CreateID(nickname));
     }
 
     internal static uint ReadRoom(INI_Reader ini, uint @base)
     {
-        string room = Text.Fit(ini.get_value_string(0), 63);
+        string room = CutText(ini.get_value_string(0), MaxLongNameLength);
         if (!ini.is_value_empty(1))
         {
             Pub.GetBaseID(ref @base, ini.get_value_string(1));

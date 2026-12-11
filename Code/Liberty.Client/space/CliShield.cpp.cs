@@ -76,7 +76,7 @@ public partial class CliShield
                         Messaging_Say(NNV_SHIELD_FAILED);
                     }
 
-                    Transform transform = DALib.Engine.GetTransform(CEShield.cast(equip)!.GetRootIndex());
+                    Transform transform = EngineHost.Engine.GetTransform(CEShield.cast(equip)!.GetRootIndex());
                     if (cliarch() != null)
                     {
                         basicEffectFactory.create(cliarch()!.shieldCollapseParticle, transform, equip!.GetOwner()!.get_velocity(),
@@ -99,7 +99,7 @@ public partial class CliShield
             case INotify.Event.SET_SHIELD_INTERNAL:
                 if ((bool)data! && rebuiltSound != null)
                 {
-                    PlaySoundAt(rebuiltSound, DALib.Engine.GetTransform(CEShield.cast(equip)!.GetRootIndex()));
+                    PlaySoundAt(rebuiltSound, EngineHost.Engine.GetTransform(CEShield.cast(equip)!.GetRootIndex()));
                 }
                 ((EquippedObj)owner!).notify(@event, data);
                 break;
@@ -187,7 +187,7 @@ internal static partial class CliShield_cpp
     {
         SoundParams @params = new SoundParams();
         @params.position = transform.Translation;
-        @params.is_3d = 1;
-        Sound_Play(sound, @params, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>(), false);
+        @params.is_3d = true;
+        Sound_Play(sound, @params, false);
     }
 }

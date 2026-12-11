@@ -142,7 +142,7 @@ public partial class Win3D : LinkTree<Win3D>
         move_to(transform.Translation);
     }
 
-    public virtual bool setup(Win3D? parent, MsgArg param)
+    public virtual bool setup(Win3D? parent, object? param)
     {
         return setup_Own(parent);
     }
@@ -243,7 +243,7 @@ public partial class Win3D : LinkTree<Win3D>
         return false;
     }
 
-    public virtual bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public virtual bool handle_command(int command, WinControl? sender, int value)
     {
         return false;
     }
@@ -265,8 +265,20 @@ public partial class Win3D : LinkTree<Win3D>
         visible = false;
     }
 
+    public void set_shown(bool shown)
+    {
+        if (shown)
+        {
+            show();
+        }
+        else
+        {
+            hide();
+        }
+    }
+
     public string? type;
-    public string name { get; set => field = Text.Fit(value, 31); } = "";
+    public string name = "";
     public Win3D? nextCapture;
     public Transform transform = Transform.Identity;
     public bool active;

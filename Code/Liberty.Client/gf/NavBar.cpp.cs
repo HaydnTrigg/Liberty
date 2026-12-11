@@ -1,4 +1,7 @@
 
+using System.Collections.Generic;
+using System.Globalization;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.NavBar_cpp;
 
@@ -9,7 +12,7 @@ public static partial class Globals
         Win3D? window = Win3D_Find("NavBar");
         if (window == null)
         {
-            window = Win3D_CreateWindow("NavBar", "NavBar", null, 0);
+            window = Win3D_CreateWindow("NavBar", "NavBar", null, null);
         }
         if (window != null && window.as_control() != null)
         {
@@ -174,12 +177,12 @@ internal static partial class NavBar_cpp
     internal const uint IDS_MUST_HAVE_SCANNER = 0x49F;
     internal const int BUTTON_TARGET_SHOWN = 0x10000;
 
-    internal static void SetBaseVisited(byte bits)
+    internal static void SetBaseVisited(VisitFlags bits)
     {
         uint @base = locationController.get_base_object();
         if (@base != 0)
         {
-            byte state = 0;
+            VisitFlags state = VisitFlags.NONE;
             Player_GetVisitedState(@base, ref state);
             state |= bits;
             Player_SetVisitedState(@base, state, true);
@@ -191,7 +194,7 @@ internal static partial class NavBar_cpp
         Win3D? window = Win3D_Find(name);
         if (window != null && window.as_control() != null)
         {
-            window.as_control()!.handle_message(WIN_VENDOR_CLOSE, 0, 0);
+            window.as_control()!.close_vendor();
         }
     }
 
@@ -206,13 +209,13 @@ internal static partial class NavBar_cpp
         for (int i = 1; i < 10; i++)
         {
             string name;
-            name = CFormat.Sprintf("RoomControl%d", i);
+            name = $"RoomControl{i}";
             Win3D? window = Win3D_Find(name);
             if (window != null)
             {
                 window.as_control()?.Delete();
             }
-            name = CFormat.Sprintf("ButtonControl%d", i);
+            name = $"ButtonControl{i}";
             window = Win3D_Find(name);
             if (window != null)
             {
@@ -353,11 +356,11 @@ internal static partial class NavBar_cpp
         }
 
         public string virtual_room = "";
-        internal StdList<NavBarEntry> entries = new(() => new NavBarEntry());
-        public StdMap<string, string> models = new();
+        internal List<NavBarEntry> entries = [];
+        public Dictionary<string, string> models = new(StringComparer.Ordinal);
         public string? defaultButtonModel;
-        public StdList<string> free_room_controls = new();
-        public StdList<string> free_button_controls = new();
+        public Queue<string> free_room_controls = [];
+        public Queue<string> free_button_controls = [];
         internal NavBarEntry? chosen;
         public bool fading_out = false;
         public float fade_elapsed = 0.0f;
@@ -382,9 +385,8 @@ internal static partial class NavBar_cpp
         public ButtonScaler_State ButtonScaler_state { get; } = new();
     }
 
-    internal static void CameraDone(MsgArg user1, MsgArg user2, bool aborted)
+    internal static void CameraDone(NavBar navBar, bool aborted)
     {
-        NavBar navBar = user1.AsObject<NavBar>()!;
         navBar.script_playing = false;
         Mouse_SetEnabled(true);
         if (navBar.chosen != null)
@@ -411,13 +413,13 @@ internal static partial class NavBar_cpp
             base.Destruct();
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             maneuver_frame = create_static("ManeuverFrame", "Interface\\HUD\\HUD_maneuverbox6.cmp", new Vector(0.0f, 0.176f, -0.5f),
                 null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
             maneuver_tab = create_static("ManeuverTab", "Interface\\Baseside\\CITY_maneuvertab3.cmp",
                 new Vector(0.0f, 0.282f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
-            maneuver_tab!.handle_message(WIN_HIDE, 1, 0);
+            maneuver_tab!.hide();
             if (!base.setup(parent, param))
             {
                 Win3D_Destroy(maneuver_frame);
@@ -429,7 +431,7 @@ internal static partial class NavBar_cpp
             GetFileSysPath(ref path, "interface\\baseside\\navbar.ini", null);
             read_ini(path);
             INI_Reader ini = new();
-            if (ini.open(path, false) && ini.find_header("NavBar"))
+            if (ini.open(path) && ini.find_header("NavBar"))
             {
                 while (ini.read_value())
                 {
@@ -471,22 +473,22 @@ internal static partial class NavBar_cpp
                         string? name = entry.target!.roomSwitch;
                         selected = name != null && string.CompareOrdinal(virtual_room, name) == 0;
                     }
-                    entry.button!.handle_message(WIN_SET_SELECTED, selected ? 1 : 0, 0);
+                    entry.button!.set_selected(selected);
                 }
                 else if (entry.kind == HOTSPOT_FRONT_DESK)
                 {
                     entry.disabled = true;
-                    entry.button!.handle_message(WIN_DISABLE, 1, 0);
+                    entry.button!.active = false;
                 }
                 else if (entry.kind == HOTSPOT_REPAIR)
                 {
                     bool repair = NN_Repair_IsNeeded();
-                    entry.button!.handle_message(WIN_DISABLE, !repair, 0);
+                    entry.button!.active = repair;
                     entry.disabled = !repair;
                 }
                 else
                 {
-                    entry.button!.handle_message(WIN_DISABLE, 0, 0);
+                    entry.button!.active = true;
                 }
             }
             place_buttons();
@@ -527,10 +529,7 @@ internal static partial class NavBar_cpp
                 return;
             }
 
-            Vector position = new(0.0f, 0.0f, 0.0f);
-            var positionBox = new global::System.Runtime.CompilerServices.StrongBox<Vector>(position);
-            selected.button!.handle_message(WIN_GET_OFFSET, MsgArg.Of(positionBox), 0);
-            position = positionBox.Value;
+            Vector position = selected.button!.offset;
             int count = tab_count();
             if (count <= 0 || count >= 4)
             {
@@ -541,9 +540,9 @@ internal static partial class NavBar_cpp
             {
                 position.X += shift;
             }
-            maneuver_tab!.handle_message(WIN_SET_MODEL, TAB_MODELS[count], 0);
+            maneuver_tab!.set_model(TAB_MODELS[count], null);
             Vector tab = new(position.X, 0.295f, -1.0f);
-            maneuver_tab.handle_message(WIN_SET_OFFSET, MsgArg.Of(tab), 0);
+            maneuver_tab.set_model_offset(tab);
 
             float[] offset = TAB_OFFSETS[count];
             int offsetIndex = 0;
@@ -562,12 +561,12 @@ internal static partial class NavBar_cpp
                     Vector to = new(offset[offsetIndex++] + position.X, position.Y - 0.065f, position.Z);
                     if (slide)
                     {
-                        entry.button!.handle_message(WIN_SET_OFFSET, MsgArg.Of(position), 0);
+                        entry.button!.set_model_offset(position);
                         ((ButtonMover)this).Add(entry.button, position, to);
                     }
                     else
                     {
-                        entry.button!.handle_message(WIN_SET_OFFSET, MsgArg.Of(to), 0);
+                        entry.button!.set_model_offset(to);
                     }
                     entry.offset = to;
                 }
@@ -583,7 +582,7 @@ internal static partial class NavBar_cpp
             }
             if (slide && front_desk != null && dealer != null)
             {
-                front_desk.button!.handle_message(WIN_SET_OFFSET, MsgArg.Of(dealer.offset), 0);
+                front_desk.button!.set_model_offset(dealer.offset);
             }
         }
 
@@ -617,10 +616,10 @@ internal static partial class NavBar_cpp
                         continue;
                     }
                     Vector position = new(offset[offsetIndex++], 0.007f, 0.0f);
-                    entry.button!.handle_message(WIN_SET_OFFSET, MsgArg.Of(position), 0);
+                    entry.button!.set_model_offset(position);
                 }
             }
-            maneuver_frame!.handle_message(WIN_SET_MODEL, FRAME_MODELS[count], 0);
+            maneuver_frame!.set_model(FRAME_MODELS[count], null);
         }
 
         public void update_repair_entry(bool disable)
@@ -631,7 +630,7 @@ internal static partial class NavBar_cpp
                 {
                     bool repair = NN_Repair_IsNeeded();
                     bool disabled = !repair || disable;
-                    entry.button!.handle_message(WIN_DISABLE, disabled ? 1 : 0, 0);
+                    entry.button!.active = !disabled;
                     bool old = entry.disabled;
                     entry.disabled = disabled;
                     if (old != entry.disabled)
@@ -664,15 +663,15 @@ internal static partial class NavBar_cpp
             update_Own();
 
             bool visible = usable();
-            maneuver_frame!.handle_message(WIN_HIDE, !visible, 0);
+            maneuver_frame!.set_shown(visible);
             int count = tab_count();
-            maneuver_tab!.handle_message(WIN_HIDE, !(visible && count != 0), 0);
+            maneuver_tab!.set_shown(visible && count != 0);
             foreach (var entry in entries)
             {
-                entry.button!.handle_message(WIN_HIDE, !visible, 0);
+                entry.button!.set_shown(visible);
                 if (entry.disabled)
                 {
-                    entry.button.handle_message(WIN_DISABLE, 1, 0);
+                    entry.button.active = false;
                 }
             }
 
@@ -738,17 +737,17 @@ internal static partial class NavBar_cpp
                 if (virtual_room.Length != 0)
                 {
                     RoomObject? room = locationController.get_current_room();
-                    if (CRuntime.StrICmp(virtual_room, "Trader") == 0)
+                    if (string.Equals(virtual_room, "Trader", StringComparison.OrdinalIgnoreCase))
                     {
                         room!.set_camera("Camera_Trader_Desk");
                         CharacterInfo_PlacePlayer("Player_Trader");
                     }
-                    if (CRuntime.StrICmp(virtual_room, "Equipment") == 0)
+                    if (string.Equals(virtual_room, "Equipment", StringComparison.OrdinalIgnoreCase))
                     {
                         room!.set_camera("Camera_Equip_Desk");
                         CharacterInfo_PlacePlayer("Player_Equip");
                     }
-                    if (CRuntime.StrICmp(virtual_room, "ShipDealer") == 0)
+                    if (string.Equals(virtual_room, "ShipDealer", StringComparison.OrdinalIgnoreCase))
                     {
                         room!.set_camera("Camera_Ship_Desk");
                         CharacterInfo_PlacePlayer("Player_Ship");
@@ -762,7 +761,7 @@ internal static partial class NavBar_cpp
                 bool equipment;
                 if (virtual_room.Length != 0)
                 {
-                    equipment = CRuntime.StrICmp(virtual_room, "Equipment") == 0;
+                    equipment = string.Equals(virtual_room, "Equipment", StringComparison.OrdinalIgnoreCase);
                 }
                 else
                 {
@@ -808,24 +807,24 @@ internal static partial class NavBar_cpp
             }
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             if (message != WIN_CLICKED || neuroNetDialogOpen)
             {
-                return 0;
+                return false;
             }
             if (((ButtonMover)this).IsActive() || ((ButtonScaler)this).IsActive())
             {
-                return 1;
+                return true;
             }
             RoomObject? room = locationController.get_current_room();
             if (room != null && room.is_camera_moving())
             {
-                return 1;
+                return true;
             }
             foreach (var entry in entries)
             {
-                if (MsgArg.Of(entry.button) != wParam)
+                if (entry.button != sender)
                 {
                     continue;
                 }
@@ -850,14 +849,14 @@ internal static partial class NavBar_cpp
                         if (character != null)
                         {
                             character.on_hotspot_click();
-                            return 1;
+                            return true;
                         }
                     }
                 }
                 choose(entry);
-                return 1;
+                return true;
             }
-            return 0;
+            return false;
         }
 
         public void keep_model(string? entry_name, string? model)
@@ -867,14 +866,14 @@ internal static partial class NavBar_cpp
 
         public void build_entries()
         {
-            entries.clear();
+            entries.Clear();
             for (int i = 1; i < 10; i++)
             {
                 string name;
-                name = CFormat.Sprintf("RoomControl%d", i);
-                free_room_controls.push_back(name);
-                name = CFormat.Sprintf("ButtonControl%d", i);
-                free_button_controls.push_back(name);
+                name = $"RoomControl{i}";
+                free_room_controls.Enqueue(name);
+                name = $"ButtonControl{i}";
+                free_button_controls.Enqueue(name);
             }
 
             RoomData roomData = locationController.get_current_room()!.room_data!;
@@ -883,7 +882,7 @@ internal static partial class NavBar_cpp
                 RoomButtonInfo hotspot = roomData.hotspots[h]!;
                 if (hotspot.virtualRoom != null && string.CompareOrdinal(virtual_room, hotspot.virtualRoom) != 0)
                 {
-                    if (CRuntime.StrICmp(hotspot.virtualRoom, "Deck") != 0 && CRuntime.StrICmp(hotspot.virtualRoom, "Planetscape") != 0)
+                    if (!string.Equals(hotspot.virtualRoom, "Deck", StringComparison.OrdinalIgnoreCase) && !string.Equals(hotspot.virtualRoom, "Planetscape", StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }
@@ -937,20 +936,20 @@ internal static partial class NavBar_cpp
                 }
             }
 
-            foreach (StdList<string> pool in new StdList<string>[] { free_button_controls, free_room_controls })
+            foreach (Queue<string> pool in new[] { free_button_controls, free_room_controls })
             {
-                foreach (var name in pool)
+                foreach (string name in pool)
                 {
                     WinControl? window = find_child(name);
                     if (window != null)
                     {
-                        window.handle_message(WIN_SET_MODEL, defaultButtonModel, 0);
-                        window.handle_message(WIN_SET_TOOLTIP, 0, 0);
-                        window.handle_message(WIN_HIDE, 1, 0);
-                        window.handle_message(WIN_DISABLE, 1, 0);
+                        window.set_model(defaultButtonModel, null);
+                        window.set_tool_tip(0);
+                        window.hide();
+                        window.active = false;
                     }
                 }
-                pool.clear();
+                pool.Clear();
             }
         }
 
@@ -963,13 +962,11 @@ internal static partial class NavBar_cpp
                 room_button = true;
             }
 
-            StdList<string> pool = room_button ? free_button_controls : free_room_controls;
-            if (pool.empty())
+            Queue<string> pool = room_button ? free_button_controls : free_room_controls;
+            if (!pool.TryDequeue(out string? window))
             {
                 return null;
             }
-            string window = pool.front();
-            pool.pop_front();
 
             if (kind == -1)
             {
@@ -981,7 +978,8 @@ internal static partial class NavBar_cpp
                 return null;
             }
 
-            NavBarEntry entry = entries.emplace_front(new NavBarEntry());
+            NavBarEntry entry = new();
+            entries.Insert(0, entry);
             entry.hotspot = hotspot;
             entry.name = entry_name!;
             entry.kind = kind;
@@ -991,32 +989,28 @@ internal static partial class NavBar_cpp
             uint ids = 0;
             if (!NameValue.find(HOTSPOT_NAMES, entry.hotspot, ref ids, (uint)HOTSPOT_NAMES.Length))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown HotspotName = '%s'\n", "Lancer/gf/NavBar.cpp",
-                    1076, entry.hotspot);
+                GameLog.Warning($"Lancer/gf/NavBar.cpp(1076) : *** WARNING: unknown HotspotName = '{entry.hotspot}'\n");
             }
-            button.handle_message(WIN_HIDE, 0, 0);
-            button.handle_message(WIN_SET_TOOLTIP, ids, 0);
+            button.show();
+            button.set_tool_tip((int)ids);
             if (ids == IDS_HOTSPOT_SHIPDEALER && kind == HOTSPOT_START_EQUIP_DEALER)
             {
-                button.handle_message(WIN_SET_TOOLTIP, IDS_HOTSPOT_EQUIPMENTDEALER, 0);
+                button.set_tool_tip((int)IDS_HOTSPOT_EQUIPMENTDEALER);
             }
-            button.userData1 = ids;
+            button.userValue = (int)ids;
             if (!room_button)
             {
-                button.handle_message(BUTTON_SET_ROTATE, 1, 0);
+                button.set_rotate(true);
             }
 
-            var it = models.find(entry.name);
-            if (it != models.end())
+            if (models.TryGetValue(entry.name, out string? kept))
             {
-                button.handle_message(WIN_SET_MODEL, it.Value.second, 0);
+                button.set_model(kept, null);
             }
             else
             {
-                button.handle_message(WIN_SET_MODEL, defaultButtonModel, 0);
-                var model = new global::System.Runtime.CompilerServices.StrongBox<string>("");
-                button.handle_message(WIN_GET_MODEL_FILE, MsgArg.Of(model), 256);
-                keep_model(entry.name, model.Value);
+                button.set_model(defaultButtonModel, null);
+                keep_model(entry.name, button.modelFile);
             }
             return entry;
         }
@@ -1029,9 +1023,9 @@ internal static partial class NavBar_cpp
             }
 
             WinControl button = entry.button!;
-            if ((button.userData1.Value & BUTTON_TARGET_SHOWN) != 0)
+            if ((button.userValue & BUTTON_TARGET_SHOWN) != 0)
             {
-                button.userData1 = button.userData1.Value & 0xFFFF;
+                button.userValue &= 0xFFFF;
                 if (entry.target == null || entry.target.roomSwitch == null)
                 {
                     virtual_room = "";
@@ -1046,7 +1040,7 @@ internal static partial class NavBar_cpp
             }
             else
             {
-                button.userData1 = button.userData1.Value | BUTTON_TARGET_SHOWN;
+                button.userValue |= BUTTON_TARGET_SHOWN;
                 chosen = entry;
                 FadeToBlack_Fade(1.0f, (float)(1.0 / fadeTime));
                 fading_out = true;
@@ -1065,23 +1059,23 @@ internal static partial class NavBar_cpp
             {
                 room.set_camera("Camera_0");
             }
-            else if (CRuntime.StrICmp(entry.target.roomSwitch, "Trader") == 0)
+            else if (string.Equals(entry.target.roomSwitch, "Trader", StringComparison.OrdinalIgnoreCase))
             {
                 room.set_camera("Camera_Trader_Desk");
                 CharacterInfo_PlacePlayer("Player_Trader");
             }
-            else if (CRuntime.StrICmp(entry.target.roomSwitch, "Equipment") == 0)
+            else if (string.Equals(entry.target.roomSwitch, "Equipment", StringComparison.OrdinalIgnoreCase))
             {
                 room.set_camera("Camera_Equip_Desk");
                 CharacterInfo_PlacePlayer("Player_Equip");
             }
-            else if (CRuntime.StrICmp(entry.target.roomSwitch, "ShipDealer") == 0)
+            else if (string.Equals(entry.target.roomSwitch, "ShipDealer", StringComparison.OrdinalIgnoreCase))
             {
                 room.set_camera("Camera_Ship_Desk");
                 CharacterInfo_PlacePlayer("Player_Ship");
             }
-            else if (CRuntime.StrICmp(entry.target.roomSwitch, "Planetscape") == 0
-                || CRuntime.StrICmp(entry.target.roomSwitch, "Deck") == 0)
+            else if (string.Equals(entry.target.roomSwitch, "Planetscape", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(entry.target.roomSwitch, "Deck", StringComparison.OrdinalIgnoreCase))
             {
                 room.set_camera("Camera_0");
             }
@@ -1120,9 +1114,7 @@ internal static partial class NavBar_cpp
                     return;
             }
             entry.lowered = true;
-            var offsetBox = new global::System.Runtime.CompilerServices.StrongBox<Vector>(entry.offset);
-            entry.button!.handle_message(WIN_GET_OFFSET, MsgArg.Of(offsetBox), 0);
-            entry.offset = offsetBox.Value;
+            entry.offset = entry.button!.offset;
             ((ButtonMover)this).Begin(ANIMATION_TIME);
             ((ButtonMover)this).Add(entry.button, entry.offset, lowered);
         }
@@ -1201,7 +1193,7 @@ internal static partial class NavBar_cpp
                 panel_entry.lowered = false;
                 ((ButtonMover)this).Add(panel_entry.button, lowered, panel_entry.offset);
                 panel_entry.disabled = false;
-                panel_entry.button!.handle_message(WIN_DISABLE, 0, 0);
+                panel_entry.button!.active = true;
                 return;
             }
 
@@ -1226,17 +1218,17 @@ internal static partial class NavBar_cpp
                     }
                     case HOTSPOT_REPAIR:
                     {
-                        Win3D? window = Win3D_CreateWindow("NN_Repair", "NN_Repair", null, 0);
+                        Win3D? window = Win3D_CreateWindow("NN_Repair", "NN_Repair", null, null);
                         if (window != null)
                         {
                             Vector position = new(0.0f, 0.0f, -1.1f);
-                            window.as_control()!.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(position), 0);
+                            window.as_control()!.show_at(position);
                         }
                         break;
                     }
                     case HOTSPOT_START_SHIP_DEALER:
-                        SetBaseVisited(VISITED_SHIPS);
-                        Win3D_CreateWindow("NN_ShipTrader", "NN_ShipTrader", null, 0);
+                        SetBaseVisited(VisitFlags.SHIPS);
+                        Win3D_CreateWindow("NN_ShipTrader", "NN_ShipTrader", null, null);
                         swap_dealer_entries(true);
                         break;
                 }
@@ -1267,7 +1259,7 @@ internal static partial class NavBar_cpp
                     ((ButtonScaler)this).Begin(ANIMATION_TIME);
                     ((ButtonScaler)this).Add(background, scale, 1.0f);
                     entry.disabled = true;
-                    entry.button!.handle_message(WIN_DISABLE, 1, 0);
+                    entry.button!.active = false;
                     return;
                 }
             }
@@ -1352,7 +1344,7 @@ internal static partial class NavBar_cpp
                         }
                         return;
                     }
-                    if (CRuntime.StrICmp(virtual_room, "Equipment") == 0)
+                    if (string.Equals(virtual_room, "Equipment", StringComparison.OrdinalIgnoreCase))
                     {
                         lower_entry(entry);
                         return;
@@ -1403,7 +1395,7 @@ internal static partial class NavBar_cpp
                     return;
                 }
                 case HOTSPOT_START_DEALER:
-                    SetBaseVisited(VISITED_COMMODITIES);
+                    SetBaseVisited(VisitFlags.COMMODITIES);
                     NN_Inventory_OpenDealer(DEALER_COMMODITIES, 0);
                     return;
                 case HOTSPOT_START_SHIP_DEALER:
@@ -1416,7 +1408,7 @@ internal static partial class NavBar_cpp
                     open_panel(entry);
                     return;
                 case HOTSPOT_START_EQUIP_DEALER:
-                    SetBaseVisited(VISITED_EQUIPMENT);
+                    SetBaseVisited(VisitFlags.EQUIPMENT);
                     NN_Inventory_OpenDealer(DEALER_EQUIPMENT, 0);
                     return;
                 case HOTSPOT_MISSION_VENDOR:
@@ -1461,7 +1453,7 @@ internal static partial class NavBar_cpp
             chosen = to;
             if (to!.target != null)
             {
-                string number = CFormat.Sprintf("%d,", to.target.stateRead);
+                string number = string.Create(CultureInfo.InvariantCulture, $"{to.target.stateRead},");
                 for (int i = 0; i < 4 && from?.target != null; i++)
                 {
                     string? transition = from.target.stateTransitions[i];
@@ -1479,7 +1471,7 @@ internal static partial class NavBar_cpp
                         NeuroNet_CloseWindow();
                         close_vendors();
                         room.skippable_move = true;
-                        if (room.move_camera("Camera_Track_1", CameraDone, MsgArg.Of(this), 0))
+                        if (room.move_camera("Camera_Track_1", aborted => CameraDone(this, aborted)))
                         {
                             Mouse_SetEnabled(false);
                             swap_dealer_entries(true);
@@ -1502,7 +1494,7 @@ internal static partial class NavBar_cpp
                             camera = "Camera_Trader_Wide";
                         }
                         room.skippable_move = true;
-                        if (room.move_camera(camera, CameraDone, MsgArg.Of(this), 0))
+                        if (room.move_camera(camera, aborted => CameraDone(this, aborted)))
                         {
                             Mouse_SetEnabled(false);
                             return_to_front_desk = true;
@@ -1520,15 +1512,15 @@ internal static partial class NavBar_cpp
                         string camera = "Camera_0";
                         if (virtual_room.Length != 0)
                         {
-                            if (CRuntime.StrICmp(virtual_room, "Trader") == 0)
+                            if (string.Equals(virtual_room, "Trader", StringComparison.OrdinalIgnoreCase))
                             {
                                 camera = "Camera_Trader_Desk";
                             }
-                            else if (CRuntime.StrICmp(virtual_room, "Equipment") == 0)
+                            else if (string.Equals(virtual_room, "Equipment", StringComparison.OrdinalIgnoreCase))
                             {
                                 camera = "Camera_Equip_Desk";
                             }
-                            else if (CRuntime.StrICmp(virtual_room, "ShipDealer") == 0)
+                            else if (string.Equals(virtual_room, "ShipDealer", StringComparison.OrdinalIgnoreCase))
                             {
                                 camera = "Camera_Ship_Desk";
                             }
@@ -1540,7 +1532,7 @@ internal static partial class NavBar_cpp
                         CloseVendor("NN_ShipTrader");
                         room.skippable_move = true;
                         room.stop_camera();
-                        if (room.move_camera(camera, CameraDone, MsgArg.Of(this), 0))
+                        if (room.move_camera(camera, aborted => CameraDone(this, aborted)))
                         {
                             Mouse_SetEnabled(false);
                             swap_dealer_entries(false);
@@ -1552,7 +1544,7 @@ internal static partial class NavBar_cpp
                     case HOTSPOT_MOVE_RIGHT:
                     case HOTSPOT_MOVE_LEFT:
                         room.skippable_move = false;
-                        if (room.next_camera_track(false, CameraDone, MsgArg.Of(this), 0, true))
+                        if (room.next_camera_track(false, aborted => CameraDone(this, aborted), true))
                         {
                             return;
                         }
@@ -1587,34 +1579,26 @@ internal static partial class NavBar_cpp
                 return;
             }
 
-            Vector offset = new(0.0f, 0.0f, 0.0f);
-            global::System.Runtime.CompilerServices.StrongBox<Vector> offsetBox;
             if (vendor)
             {
                 if (dealer.lowered)
                 {
                     dealer.lowered = false;
-                    dealer.button!.handle_message(WIN_SET_OFFSET, MsgArg.Of(dealer.offset), 0);
+                    dealer.button!.set_model_offset(dealer.offset);
                 }
                 front_desk.disabled = false;
-                front_desk.button!.handle_message(WIN_DISABLE, 0, 0);
-                offsetBox = new(offset);
-                dealer.button!.handle_message(WIN_GET_OFFSET, MsgArg.Of(offsetBox), 0);
-                offset = offsetBox.Value;
-                front_desk.button.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+                front_desk.button!.active = true;
+                front_desk.button.set_model_offset(dealer.button!.offset);
                 dealer.disabled = true;
-                dealer.button.handle_message(WIN_DISABLE, 1, 0);
+                dealer.button.active = false;
             }
             else
             {
                 dealer.disabled = false;
-                dealer.button!.handle_message(WIN_DISABLE, 0, 0);
-                offsetBox = new(offset);
-                front_desk.button!.handle_message(WIN_GET_OFFSET, MsgArg.Of(offsetBox), 0);
-                offset = offsetBox.Value;
-                dealer.button.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+                dealer.button!.active = true;
+                dealer.button.set_model_offset(front_desk.button!.offset);
                 front_desk.disabled = true;
-                front_desk.button.handle_message(WIN_DISABLE, 1, 0);
+                front_desk.button.active = false;
             }
         }
 
@@ -1634,14 +1618,14 @@ internal static partial class NavBar_cpp
             sequence.set_place_entities(true);
             sequence.set_restore_camera(false);
             sequence.set_camera_priority(1);
-            sequence.set_callback(CameraDone, MsgArg.Of(this), 0);
+            sequence.set_callback(aborted => CameraDone(this, aborted));
             sequence.start();
             Mouse_SetEnabled(false);
         }
 
         public bool open_dealer(string? dealer, CharacterObject? character)
         {
-            if (CRuntime.StrICmp(virtual_room, dealer) == 0)
+            if (string.Equals(virtual_room, dealer, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
@@ -1711,10 +1695,10 @@ internal static partial class NavBar_cpp
                 false, true, false, false, 0);
             int instance = background!.@object.get_instance();
             Transform transform = Transform.Identity;
-            transform.Translation = DALib.Engine.GetTransform(instance).Translation;
+            transform.Translation = EngineHost.Engine.GetTransform(instance).Translation;
             transform.Orientation.Scale(scale);
-            DALib.Engine.SetTransform(instance, transform);
-            DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+            EngineHost.Engine.SetTransform(instance, transform);
+            EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         }
     }
 }

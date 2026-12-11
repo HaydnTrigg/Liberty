@@ -94,9 +94,9 @@ public partial class IBehaviorManager
             id = 0;
             targeting = false;
         }
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         owner.get().get_type(ref type);
-        if ((type & 0xFDFF) != 0)
+        if ((type & OBJ_SOLARS) != 0)
         {
             targeting = false;
         }
@@ -347,11 +347,11 @@ public partial class IBehaviorManager
                 }
                 if (dock_target != null)
                 {
-                    uint type = 0;
+                    ObjectType type = OBJ_NONE;
                     dock_target.get_type(ref type);
                     if (!follower || (dock_target.get_position() - owner.get().get_position()).MagnitudeSquared() < 1000000.0f)
                     {
-                        port.kind = (type & 0x80) != 0 ? 2 : 1;
+                        port.kind = (type & OBJ_TRADELANE_RING) != 0 ? 2 : 1;
                     }
                 }
             }
@@ -424,7 +424,7 @@ public partial class IBehaviorManager
                         candidates[j].weight += total;
                         total += w;
                     }
-                    float pick = CRuntime.rand() * (1.0f / 32768.0f) * (total - 0.00001f) + 0.00001f;
+                    float pick = GameRandom.NextSingle() * (total - 0.00001f) + 0.00001f;
                     int k = 0;
                     while (k < count - 1 && !(candidates[k].weight > pick))
                     {
@@ -783,7 +783,7 @@ public partial class IBehaviorManager
                         behaviors[i].object_destroyed(gone.ship);
                     }
                 }
-                if ((gone.gateType & 0xC40) != 0)
+                if ((gone.gateType & (OBJ_JUMP_GATE | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE)) != 0)
                 {
                     IObjRW? leader = null;
                     owner.get().get_formation_leader(ref leader);
@@ -793,7 +793,7 @@ public partial class IBehaviorManager
                     }
                     behaviors[behaviorID].notify(message);
                 }
-                if ((gone.gateType & 0x840) != 0 && state.info.is_player() && behaviorID == BEHAVIOR_FORMATION &&
+                if ((gone.gateType & (OBJ_JUMP_GATE | OBJ_JUMP_HOLE)) != 0 && state.info.is_player() && behaviorID == BEHAVIOR_FORMATION &&
                     gone.ship == state.info.get_id())
                 {
                     set_behavior(default_behavior, true, null);
@@ -803,7 +803,7 @@ public partial class IBehaviorManager
 
             case 2:
             {
-                if (directive.kind == 2 && ((ObjectGoneEvent)message.data).ship == (uint)directive.behavior)
+                if (directive.kind == 2 && ((ManeuverEvent)message.data).maneuver == (uint)directive.behavior)
                 {
                     int behavior = directive.behavior;
                     directive.kind = 0;
@@ -830,7 +830,7 @@ public partial class IBehaviorManager
             {
                 FormationEvent value = (FormationEvent)message.data;
                 IObjRW? leader = state.formation.get_formation_leader();
-                if (leader != null && leader.get_id() == value.leader && (value.targetType & 0x120) != 0)
+                if (leader != null && leader.get_id() == value.leader && (value.targetType & (OBJ_DOCKING_RING | OBJ_STATION)) != 0)
                 {
                     state.formation.leader_docking = value.docking;
                 }
@@ -901,28 +901,28 @@ public partial class IBehaviorManager
 
     public void update_events(float dt)
     {
-        StdList<IBehaviorManager.FollowerEvent>.Iterator it = events.begin();
-        while (it != events.end())
+        for (int index = 0; index < events.Count;)
         {
-            it.Value.delay -= dt;
-            if (it.Value.delay <= 0.0f)
+            IBehaviorManager.FollowerEvent e = events[index];
+            e.delay -= dt;
+            if (e.delay <= 0.0f)
             {
-                switch (it.Value.type)
+                switch (e.type)
                 {
                     case 0:
-                        notify_followers(it.Value.leader.get(), it.Value.@event, 0.0f);
+                        notify_followers(e.leader.get(), e.@event, 0.0f);
                         break;
 
                     case 1:
-                        notify_object(it.Value.@object.get(), it.Value.@event, 0.0f);
+                        notify_object(e.@object.get(), e.@event, 0.0f);
                         break;
                 }
-                it.Value.Delete();
-                it = events.erase(it);
+                e.Delete();
+                events.RemoveAt(index);
             }
             else
             {
-                ++it;
+                ++index;
             }
         }
     }
@@ -937,7 +937,7 @@ public partial class IBehaviorManager
             e.@object.CopyFrom((IObjRW?)null);
             e.@event = @event;
             e.delay = delay;
-            events.push_back(e);
+            events.Add(e);
         }
         else if (leader != null)
         {
@@ -963,7 +963,7 @@ public partial class IBehaviorManager
             e.@object.CopyFrom(obj);
             e.@event = @event;
             e.delay = delay;
-            events.push_back(e);
+            events.Add(e);
             return;
         }
         if (obj == null)
@@ -985,13 +985,11 @@ public partial class IBehaviorManager
         switch (@event)
         {
             case 0:
-                if (mgr.behaviorID == BEHAVIOR_FORMATION && mgr.behaviors[BEHAVIOR_FORMATION] != null)
+            case 1:
+                if (@event == 0 && mgr.behaviorID == BEHAVIOR_FORMATION && mgr.behaviors[BEHAVIOR_FORMATION] != null)
                 {
                     mgr.behaviors[BEHAVIOR_FORMATION].update();
                 }
-                goto case 1;
-
-            case 1:
                 GetPilotState(mgr).formation.set_force_attack(false);
                 break;
 
@@ -1097,7 +1095,7 @@ internal static partial class IBehaviorManager_cpp
 
     internal static float random_phase(float interval)
     {
-        return CRuntime.rand() * (1.0f / 32768.0f) * interval;
+        return GameRandom.NextSingle() * interval;
     }
 
     public partial class ScanListLock : global::System.IDisposable

@@ -1,12 +1,14 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.Scenes_cpp;
 
 public partial class BaseInfo
 {
     public int start_scene(SceneInfo info, uint client, uint user)
     {
-        int id = next_scene_id++;
+        int id = ContentModule.Current.next_scene_id++;
 
         Scene scene = new();
         scene.@base = this;
@@ -34,18 +36,18 @@ public partial class BaseInfo
         behavior.client = client;
         behavior.responseType = 0;
 
-        RoomInfo room = rooms[info.location];
-        scene.users.reserve(info.users.size());
+        RoomInfo room = room_at(info.location);
+        scene.users.EnsureCapacity(info.users.Count);
         foreach (int spot in info.users)
         {
             room.add_user(client, (uint)spot);
-            scene.users.push_back(spot);
+            scene.users.Add(spot);
         }
 
-        for (int i = info.actors.size() - 1; i >= 0; i--)
+        for (int i = info.actors.Count - 1; i >= 0; i--)
         {
             SceneActor actor = info.actors[i];
-            StdList<Character>.Iterator character = default;
+            Character? character = default;
 
             bool found = actor.fixture.Length != 0 && room.find_character(actor.fixture, client, ref character);
             if (!found)
@@ -70,38 +72,38 @@ public partial class BaseInfo
             }
             else
             {
-                character.Value.refs++;
-                behavior.fixtures[i] = character.Value.fixture;
-                behavior.characters[i] = character.Value.handle;
+                character.refs++;
+                behavior.fixtures[i] = character.fixture;
+                behavior.characters[i] = character.handle;
             }
 
             behavior.numCharacters++;
             if (i == 0)
             {
                 uint behavior_id = Pub.GF.CharacterBehaviorCreate(behavior);
-                character.Value.set_offer(new Offer());
-                character.Value.set_behavior(behavior_id);
+                character.set_offer(new Offer());
+                character.set_behavior(behavior_id);
             }
-            else if (character.Value.offer.type == Offer.NONE)
+            else if (character.offer.type == Offer.NONE)
             {
-                character.Value.set_behavior(unchecked((uint)-1));
+                character.set_behavior(unchecked((uint)-1));
             }
 
-            scene.characters.insert(scene.characters.begin(), character);
+            scene.characters.Insert(0, character);
         }
 
-        running_scenes.push_back(scene);
+        running_scenes.Add(scene);
         return id;
     }
 
-    public void end_scene(int id, StdVector<SceneActor>? keep)
+    public void end_scene(int id, List<SceneActor>? keep)
     {
-        for (StdList<Scene>.Iterator it = running_scenes.begin(); it != running_scenes.end(); ++it)
+        foreach (Scene scene in running_scenes)
         {
-            if (it.Value.id == id)
+            if (scene.id == id)
             {
-                it.Value.end(keep);
-                running_scenes.erase(it);
+                scene.end(keep);
+                running_scenes.Remove(scene);
                 break;
             }
         }
@@ -110,17 +112,17 @@ public partial class BaseInfo
 
 public partial class Scene
 {
-    public void end(StdVector<SceneActor>? keep)
+    public void end(List<SceneActor>? keep)
     {
-        if (!characters.empty())
+        if (characters.Count != 0)
         {
-            StdList<Character>.Iterator speaker = characters.front();
+            Character? speaker = characters[0];
             bool kept = false;
             if (keep != null)
             {
                 foreach (SceneActor actor in keep)
                 {
-                    if (speaker.Value.fixture == actor.fixture)
+                    if (speaker.fixture == actor.fixture)
                     {
                         kept = true;
                         break;
@@ -130,34 +132,34 @@ public partial class Scene
 
             if (!kept)
             {
-                speaker.Value.set_behavior(unchecked((uint)-1));
+                speaker.set_behavior(unchecked((uint)-1));
             }
         }
 
-        foreach (StdList<Character>.Iterator character in characters)
+        foreach (Character? character in characters)
         {
             @base!.release_character(character, keep);
         }
-        characters.clear();
+        characters.Clear();
 
         RoomInfo? room = @base!.find_room(location);
         foreach (int spot in users)
         {
             room!.remove_user(client, (uint)spot);
         }
-        users.clear();
+        users.Clear();
     }
 }
 
 internal static partial class Scenes_cpp
 {
-    public partial class SceneLine
+    public sealed partial class SceneLine
     {
-        public int id;
-        public int type;
+        public int id { get; init; }
+        public int type { get; init; }
     }
 
-    internal static SceneLine[] SCENE_LINES =
+    internal static readonly ImmutableArray<SceneLine> SCENE_LINES =
     [
         new() { id = 1, type = 0 },
         new() { id = 0, type = 0 },

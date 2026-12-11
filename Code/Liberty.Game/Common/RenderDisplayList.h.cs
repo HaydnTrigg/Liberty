@@ -1,7 +1,8 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
-public partial class RDLNodePtr : IClone<RDLNodePtr>
+public partial class RDLNodePtr
 {
     public RDLNodePtr(RDLNode other)
     {
@@ -32,7 +33,7 @@ public partial class RDLNodePtr : IClone<RDLNodePtr>
     }
 }
 
-public partial class RenderDisplayList : IClone<RenderDisplayList>
+public partial class RenderDisplayList
 {
     public RenderDisplayList()
     {
@@ -48,17 +49,22 @@ public partial class RenderDisplayList : IClone<RenderDisplayList>
 
     public void Delete() => Destruct();
 
-    public StdList<RDLNodePtr> nodes = new();
-
-    public RenderDisplayList Clone()
-    {
-        RenderDisplayList copy = new();
-        copy.nodes = nodes.CloneDeep();
-        return copy;
-    }
+    public List<RDLNodePtr> nodes = [];
 
     public void CopyFrom(RenderDisplayList other)
     {
-        nodes.CopyFromDeep(other.nodes);
+        CopyNodes(other.nodes);
+    }
+
+    public void CopyNodes(List<RDLNodePtr> others)
+    {
+        if (others != nodes)
+        {
+            nodes.Clear();
+            foreach (RDLNodePtr entry in others)
+            {
+                nodes.Add(entry.Clone());
+            }
+        }
     }
 }

@@ -1,8 +1,10 @@
 global using static Liberty.Client.RichTextEditWin_h;
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
-public partial class RichTextEditChar : IClone<RichTextEditChar>
+public partial class RichTextEditChar
 {
     public char ch;
     public TextRenderAttributes attributes = new();
@@ -49,7 +51,7 @@ public partial class RichTextEditWin : RichTextWin, Event.Handler
     public void reset_text(string? value)
     {
         clear_text();
-        set_text(value, in global::System.Runtime.CompilerServices.Unsafe.NullRef<RGBA>());
+        set_text(value);
     }
 
     public int cursor;
@@ -57,7 +59,7 @@ public partial class RichTextEditWin : RichTextWin, Event.Handler
     public float blinkTime;
     public RGBA cursorColor = new();
     public bool passCancel;
-    public StdVector<RichTextEditChar> chars = new(() => new RichTextEditChar());
+    public List<RichTextEditChar> chars = [];
     public TextRenderAttributes attributes = new();
     public RenderDisplayList prefix = new();
     public RenderDisplayList text = new();
@@ -66,7 +68,7 @@ public partial class RichTextEditWin : RichTextWin, Event.Handler
     public bool password;
     public int caseMode;
     public int maxLength;
-    public StdSet<char> charSet = new();
+    public HashSet<char> charSet = [];
     public char replacement;
     public bool whitelist;
     public bool imeEnabled;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Engine.Meshes;
 using Liberty.Engine.Scene;
@@ -68,9 +69,9 @@ public sealed class VMeshWireframe : IWireframe
         uint startIndex = 0;
         uint indexCount = (uint)Data.Indices.Length;
 
-        if (PipelineAccess.LockIndices(pipeline, indexCount, ref startIndex, out nint memory) >= 0)
+        if (pipeline.LockIndexBuffer(RenderPipeline.SpecialId, ref startIndex, indexCount, out Memory<ushort> memory) >= 0)
         {
-            PipelineAccess.Write<ushort>(memory, Data.Indices);
+            Data.Indices.CopyTo(memory.Span);
             pipeline.UnlockIndexBuffer(RenderPipeline.SpecialId);
         }
         pipeline.SelectIndexBuffer(RenderPipeline.SpecialId, baseVertex + Data.StartVertex);

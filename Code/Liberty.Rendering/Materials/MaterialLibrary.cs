@@ -109,7 +109,7 @@ public class MaterialLibrary
 
     internal static string LowerName(string name)
     {
-        Span<char> lowered = stackalloc char[Math.Min(name.Length, MeshFile.MaterialNameLength - 1)];
+        Span<char> lowered = new char[Math.Min(name.Length, MeshFile.MaterialNameLength - 1)];
         for (int index = 0; index < lowered.Length; index++)
         {
             char character = name[index];

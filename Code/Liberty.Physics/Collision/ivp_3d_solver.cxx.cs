@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Liberty.Physics;
 
 public abstract partial class IVP_3D_Solver
@@ -53,15 +51,15 @@ public abstract partial class IVP_3D_Solver
 		}
 	}
 
-	public IVP_BOOL find_first_t_for_value_max_dev(IVP_DOUBLE value, IVP_Time t_now, IVP_Time t_max, int t_now_cache_index,
-		IVP_U_Matrix_Cache mc_A, IVP_U_Matrix_Cache mc_B, ref IVP_DOUBLE opt_val_at_t_now, ref IVP_Time t_out)
+	public bool find_first_t_for_value_max_dev(IVP_DOUBLE value, IVP_Time t_now, IVP_Time t_max, int t_now_cache_index,
+		IVP_U_Matrix_Cache mc_A, IVP_U_Matrix_Cache mc_B, IVP_DOUBLE? opt_val_at_t_now, ref IVP_Time t_out)
 	{
 
 		IVP_DOUBLE v0;
 
-		if (!Unsafe.IsNullRef(ref opt_val_at_t_now))
+		if (opt_val_at_t_now is IVP_DOUBLE val_at_t_now)
 		{
-			v0 = opt_val_at_t_now;
+			v0 = val_at_t_now;
 		}
 		else
 		{
@@ -73,7 +71,7 @@ public abstract partial class IVP_3D_Solver
 		if (v0 <= value)
 		{
 			t_out = t_now;
-			return IVP_TRUE;
+			return true;
 		}
 
 		IVP_Time t0 = t_now;
@@ -84,7 +82,7 @@ public abstract partial class IVP_3D_Solver
 			IVP_DOUBLE t_step = (v0 - value) * inv_max_deviation;
 			if (t0 - t_max + t_step > 0.0f)
 			{
-				return IVP_FALSE;
+				return false;
 			}
 
 			t_step += t_step;
@@ -117,38 +115,38 @@ public abstract partial class IVP_3D_Solver
 				IVP_Time t = calc_nullstelle(t0, t1, value, v0, v1, mc_A.@object, mc_B.@object);
 				if (t - t_max > 0.0f)
 				{
-					return IVP_FALSE;
+					return false;
 				}
 				t_out = t;
-				return IVP_TRUE;
+				return true;
 			}
-			if (cache1_index == IVP_3D_SOLVER_MAX_STEPS_PER_PSI) return IVP_FALSE;
+			if (cache1_index == IVP_3D_SOLVER_MAX_STEPS_PER_PSI) return false;
 			t0 = t1;
 			v0 = v1;
 		}
 	}
 
-	public IVP_BOOL find_first_t_for_value_coll(IVP_DOUBLE value, IVP_DOUBLE value2, IVP_Time t_now, IVP_Time t_max,
-		IVP_U_Matrix_Cache mc_A, IVP_U_Matrix_Cache mc_B, ref IVP_DOUBLE opt_val_at_t_now, ref IVP_Time t_out)
+	public bool find_first_t_for_value_coll(IVP_DOUBLE value, IVP_DOUBLE value2, IVP_Time t_now, IVP_Time t_max,
+		IVP_U_Matrix_Cache mc_A, IVP_U_Matrix_Cache mc_B, IVP_DOUBLE? opt_val_at_t_now, ref IVP_Time t_out)
 	{
 
 		IVP_DOUBLE tnow_val;
 		{
 			ref IVP_U_Matrix A = ref mc_A.calc_matrix_at_now();
 			ref IVP_U_Matrix B = ref mc_B.calc_matrix_at_now();
-			if (Unsafe.IsNullRef(ref opt_val_at_t_now))
+			if (opt_val_at_t_now is not IVP_DOUBLE val_at_t_now)
 			{
 				tnow_val = get_value(ref A, ref B);
 			}
 			else
 			{
-				tnow_val = opt_val_at_t_now;
+				tnow_val = val_at_t_now;
 			}
 		}
 
 		if (tnow_val > value)
 		{
-			return find_first_t_for_value_max_dev(value, t_now, t_max, 0 , mc_A, mc_B, ref tnow_val, ref t_out);
+			return find_first_t_for_value_max_dev(value, t_now, t_max, 0 , mc_A, mc_B, tnow_val, ref t_out);
 		}
 
 		IVP_DOUBLE inv_max_dev = 1.0f / max_deviation;
@@ -184,21 +182,21 @@ public abstract partial class IVP_3D_Solver
 
 			if (v1 > value)
 			{
-				if (t1 - t_max > 0.0f) return IVP_FALSE;
+				if (t1 - t_max > 0.0f) return false;
 				IVP_DOUBLE t1_val = v1;
 				return find_first_t_for_value_max_dev(value, t1, t_max, cache1_index,
-					mc_A, mc_B, ref t1_val, ref t_out);
+					mc_A, mc_B, t1_val, ref t_out);
 			}
 			if (v1 <= tnow_val)
 			{
 				t_out = t0;
-				return IVP_TRUE;
+				return true;
 			}
 
 			t0 = t1;
 			v0 = v1;
 		}
 
-		return IVP_FALSE;
+		return false;
 	}
 }

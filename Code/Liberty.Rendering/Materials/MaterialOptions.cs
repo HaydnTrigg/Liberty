@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 
 namespace Liberty.Rendering.Materials;
@@ -34,15 +35,18 @@ public struct MaterialOptionValue
     public string? Text;
 }
 
-public static class MaterialOptionFlags
+[Flags]
+public enum MaterialOptionFlags : uint
 {
-    public const uint NotPersisted = 0x00001;
+    None = 0,
 
-    public const uint Required = 0x00004;
+    NotPersisted = 0x00001,
 
-    public const uint AddressU = 0x20000;
+    Required = 0x00004,
 
-    public const uint AddressV = 0x40000;
+    AddressU = 0x20000,
+
+    AddressV = 0x40000,
 }
 
-public readonly record struct MaterialOption(uint Flags, string Name, string Description, MaterialOptionValue Default, MaterialOptionValue Minimum, MaterialOptionValue Maximum);
+public readonly record struct MaterialOption(MaterialOptionFlags Flags, string Name, string Description, MaterialOptionValue Default, MaterialOptionValue Minimum, MaterialOptionValue Maximum);

@@ -1,10 +1,12 @@
-global using static Liberty.Client.HUD_h;
 
 namespace Liberty.Client;
 
-public static partial class HUD_h
+[global::System.Flags]
+public enum InterfaceState
 {
-    public const int INTERFACE_TARGET_OPEN = 0x01;
-    public const int INTERFACE_STATUS_OPEN = 0x02;
-    public const int INTERFACE_WEAPON_LIST = 0x04;
+    None = 0,
+    TargetOpen = 0x01,
+    StatusOpen = 0x02,
+    WeaponList = 0x04,
+    Cockpit = 0x08,
 }

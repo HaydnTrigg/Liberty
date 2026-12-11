@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.CharacterBindings_cpp;
 
@@ -6,23 +7,19 @@ public partial class CharacterBindings
 {
     public void add(CharacterObject? character, string? name)
     {
-        bindings.push_back(new CharacterBinding { character = character, name = name != null ? name : "" });
+        bindings.Add(new CharacterBinding { character = character, name = name != null ? name : "" });
     }
 
     public CharacterObject? first()
     {
-        if (bindings.empty())
-        {
-            return null;
-        }
-        return bindings.front().character;
+        return bindings.Count != 0 ? bindings[0].character : null;
     }
 
     public CharacterObject? find(string? name)
     {
-        foreach (var binding in bindings)
+        foreach (CharacterBinding binding in bindings)
         {
-            if (CRuntime.StrICmp(binding.name, name) == 0)
+            if (string.Equals(binding.name, name, StringComparison.OrdinalIgnoreCase))
             {
                 return binding.character;
             }

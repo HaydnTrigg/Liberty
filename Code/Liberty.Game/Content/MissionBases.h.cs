@@ -1,11 +1,12 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class NpcMission
 {
     public void set_type(string? name)
     {
-        type = Text.Fit(name ?? "", 23);
+        type = CutText(name ?? "", MaxMissionTypeLength);
     }
 
     public NpcMission Clone()
@@ -24,11 +25,11 @@ public partial class NpcMission
 
 public partial class NpcRecord : NpcCharacter
 {
-    public StdVector<NpcMission> missions = new(() => new NpcMission());
-    public StdVector<BribeRecord> bribes = new(() => new BribeRecord());
-    public StdVector<KnowRecord> knows = new(() => new KnowRecord());
-    public StdVector<RumorRecord> rumors = new(() => new RumorRecord());
-    public StdVector<uint> rooms = new();
+    public List<NpcMission> missions = new();
+    public List<BribeRecord> bribes = new();
+    public List<KnowRecord> knows = new();
+    public List<RumorRecord> rumors = new();
+    public List<uint> rooms = new();
 }
 
 public partial struct MissionParams
@@ -51,7 +52,7 @@ public abstract partial class IMissionCreator : RefCounted
 
     public abstract bool accept(FmtStr text, ref int reason);
 
-    public RefCounted_State RefCounted_state { get; } = new();
+    public int refCount { get; set; } = 1;
 
     protected virtual void Destruct()
     {
@@ -60,7 +61,7 @@ public abstract partial class IMissionCreator : RefCounted
     public void Delete() => Destruct();
 }
 
-public partial class MissionCreateInfo : IClone<MissionCreateInfo>
+public partial class MissionCreateInfo
 {
     public MissionCreateInfo()
     {
@@ -73,21 +74,14 @@ public partial class MissionCreateInfo : IClone<MissionCreateInfo>
         if (mission != null)
         {
             mission.destroy_parms();
-            ((IRefCounted)mission).Release();
+            ((RefCounted)mission).Release();
             mission = null;
         }
     }
 
     public IMissionCreator? mission;
     public Pub.Controller.CreateParms? parms;
-    public string name { get; set => field = Text.Fit(value ?? "", 23); } = "";
-
-    public MissionCreateInfo Clone()
-    {
-        MissionCreateInfo copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
+    public string name { get; set => field = CutText(value ?? "", MaxMissionTypeLength); } = "";
 
     public void CopyFrom(MissionCreateInfo other)
     {
@@ -99,7 +93,7 @@ public partial class MissionCreateInfo : IClone<MissionCreateInfo>
 
 public partial class MissionOffer : MissionCreateInfo, RefCounted
 {
-    public RefCounted_State RefCounted_state { get; } = new();
+    public int refCount { get; set; } = 1;
 }
 
 public partial class BribeOffer : RefCounted
@@ -110,10 +104,10 @@ public partial class BribeOffer : RefCounted
     public float reputation;
     public int text;
 
-    public RefCounted_State RefCounted_state { get; } = new();
+    public int refCount { get; set; } = 1;
 }
 
-public partial class Offer : IClone<Offer>
+public partial class Offer
 {
     public const int NONE = 0;
     public const int BRIBE = 1;
@@ -141,14 +135,6 @@ public partial class Offer : IClone<Offer>
     public RumorRecord? rumor { get => (RumorRecord?)@object; set => @object = value; }
     public KnowRecord? know { get => (KnowRecord?)@object; set => @object = value; }
 
-    public Offer Clone()
-    {
-        Offer copy = new();
-        copy.type = type;
-        copy.@object = @object;
-        return copy;
-    }
-
     public void CopyFrom(Offer other)
     {
         clear();
@@ -156,7 +142,7 @@ public partial class Offer : IClone<Offer>
         @object = other.@object;
         if ((type == MISSION || type == BRIBE) && @object != null)
         {
-            ((IRefCounted)@object).AddRef();
+            ((RefCounted)@object).AddRef();
         }
     }
 }
@@ -170,12 +156,12 @@ public partial class CharacterInfo
     public uint voice;
     public uint location;
     public int placement;
-    public string fixture { get; set => field = Text.Fit(value ?? "", 31); } = "";
-    public string posture { get; set => field = Text.Fit(value ?? "", 63); } = "";
+    public string fixture { get; set => field = CutText(value ?? "", MaxShortNameLength); } = "";
+    public string posture { get; set => field = CutText(value ?? "", MaxLongNameLength); } = "";
     public ID_String nickname = new();
 }
 
-public partial class Character : IClone<Character>
+public partial class Character
 {
     public Character()
     {
@@ -197,7 +183,7 @@ public partial class Character : IClone<Character>
     public uint location;
     public int affiliation;
     public int placement;
-    public string fixture { get; set => field = Text.Fit(value ?? "", 31); } = "";
+    public string fixture { get; set => field = CutText(value ?? "", MaxShortNameLength); } = "";
     public uint client;
     public int gender;
     public uint voice;
@@ -230,41 +216,22 @@ public partial class Character : IClone<Character>
     }
 }
 
-public partial class Scene : IClone<Scene>
+public partial class Scene
 {
     public BaseInfo? @base;
     public int id;
     public uint client;
     public uint location;
-    public StdVector<int> users = new();
-    public StdVector<StdList<Character>.Iterator> characters = new();
-
-    public Scene Clone()
-    {
-        Scene copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(Scene other)
-    {
-        @base = other.@base;
-        id = other.id;
-        client = other.client;
-        location = other.location;
-        users.CopyFrom(other.users);
-        characters.CopyFrom(other.characters);
-    }
+    public List<int> users = new();
+    public List<Character> characters = new();
 }
 
-public partial class Fixture : RefCounted
+public partial class Fixture
 {
     public NpcRecord? npc;
     public int placement;
-    public string name { get; set => field = Text.Fit(value ?? "", 63); } = "";
-    public string type { get; set => field = Text.Fit(value ?? "", 31); } = "";
-
-    public RefCounted_State RefCounted_state { get; } = new();
+    public string name { get; set => field = CutText(value ?? "", MaxLongNameLength); } = "";
+    public string type { get; set => field = CutText(value ?? "", MaxShortNameLength); } = "";
 }
 
 public partial class MRoom
@@ -277,45 +244,24 @@ public partial class MRoom
 
     public uint room;
     public int density;
-    public RefList fixtures = new();
-
-    protected virtual void Destruct()
-    {
-        fixtures.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public List<Fixture> fixtures = new();
 }
 
-public partial class RoomUser : IClone<RoomUser>
+public partial class RoomUser
 {
     public uint client;
     public uint user;
     public int count;
-
-    public RoomUser Clone()
-    {
-        RoomUser copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(RoomUser other)
-    {
-        client = other.client;
-        user = other.user;
-        count = other.count;
-    }
 }
 
 public partial class RoomInfo
 {
-    public StdList<RoomUser> users = new(() => new RoomUser());
-    public StdList<Character> characters = new(() => new Character());
-    public StdList<StdList<Character>.Iterator> client_characters = new();
+    public List<RoomUser> users = new();
+    public List<Character> characters = new();
+    public List<Character> client_characters = new();
 }
 
-public partial class BaseFaction : IClone<BaseFaction>
+public partial class BaseFaction
 {
     public BaseFaction()
     {
@@ -336,11 +282,12 @@ public partial class BaseFaction : IClone<BaseFaction>
     public void CopyFrom(BaseFaction other)
     {
         faction = other.faction;
-        npcs.CopyFrom(other.npcs);
-        missions.clear();
-        foreach (StdPair<NpcMission, float> mission in other.missions)
+        npcs.Clear();
+        npcs.AddRange(other.npcs);
+        missions.Clear();
+        foreach ((NpcMission mission, float weight) in other.missions)
         {
-            missions.push_back(new StdPair<NpcMission, float>(mission.first.Clone(), mission.second));
+            missions.Add((mission.Clone(), weight));
         }
     }
 }
@@ -371,28 +318,32 @@ public partial class BaseInfo : CommReferrable
         }
     }
 
-    public StdMap<uint, RoomInfo>.Iterator find_room_entry(uint location)
+    public RoomInfo room_at(uint location)
     {
-        return rooms.find(location);
+        if (!rooms.TryGetValue(location, out RoomInfo? room))
+        {
+            room = new RoomInfo();
+            rooms.Add(location, room);
+        }
+        return room;
     }
 
-    public StdList<Character>.Iterator place_character(Character character, uint location)
+    public Character? place_character(Character character, uint location)
     {
-        RoomInfo room = rooms[location];
-        room.characters.push_front(character.Clone());
-        return room.characters.begin();
+        Character placed = character.Clone();
+        room_at(location).characters.Insert(0, placed);
+        return placed;
     }
 
-    public static int next_scene_id = 1;
     public uint @base;
     public int users;
     public uint local_faction;
     public weighted_vector<BaseFaction> factions = new();
     public OfferCount offers = new();
-    public StdMap<uint, RoomInfo> rooms = new(() => new RoomInfo());
-    public StdMap<uint, NpcRecord> npcs = new(() => new NpcRecord());
-    public StdList<Scene> running_scenes = new(() => new Scene());
-    public StdVector<MRoom> mrooms = new(() => new MRoom());
+    public SortedDictionary<uint, RoomInfo> rooms = new();
+    public Dictionary<uint, NpcRecord> npcs = new();
+    public List<Scene> running_scenes = new();
+    public List<MRoom> mrooms = new();
 
     public CommReferrable_State CommReferrable_state { get; } = new();
 
@@ -400,11 +351,11 @@ public partial class BaseInfo : CommReferrable
     {
         foreach (MRoom mroom in mrooms)
         {
-            mroom.Delete();
+            mroom.fixtures.Clear();
         }
-        foreach (ref StdPair<uint, RoomInfo> room in rooms)
+        foreach (RoomInfo room in rooms.Values)
         {
-            foreach (Character character in room.second.characters)
+            foreach (Character character in room.characters)
             {
                 character.Delete();
             }
@@ -412,4 +363,9 @@ public partial class BaseInfo : CommReferrable
     }
 
     public void Delete() => Destruct();
+}
+
+public sealed partial class ContentModule
+{
+    internal int next_scene_id = 1;
 }

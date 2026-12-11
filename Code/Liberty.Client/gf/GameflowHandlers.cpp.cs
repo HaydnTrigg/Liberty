@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 using static Liberty.Client.GameflowHandlers_cpp;
@@ -14,7 +15,7 @@ public partial class IClientImpl
         Player_SetHullStatus(status);
     }
 
-    public override void Send_FLPACKET_SERVER_SETCOLLISIONGROUPS(uint client, StdList<CollisionGroupDesc> groups)
+    public override void Send_FLPACKET_SERVER_SETCOLLISIONGROUPS(uint client, List<CollisionGroupDesc> groups)
     {
         Player_SetCollisionGroups(groups);
     }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -11,7 +12,7 @@ public partial class VisualSize
 
 public abstract partial class TextRenderContext
 {
-    public partial class FontDesc : IClone<FontDesc>
+    public partial class FontDesc
     {
         public string? name;
         public int height;
@@ -77,8 +78,8 @@ public abstract partial class TextRenderContext
         set_pos_h(h);
     }
 
-    public StdList<TextRenderContext.State> states = new(() => new TextRenderContext.State());
-    public StdList<TextRenderAttributes> defaultStack = new(() => new TextRenderAttributes());
+    public Stack<TextRenderContext.State> states = [];
+    public Stack<TextRenderAttributes> defaultStack = [];
     public TextRenderAttributes currentAttributes = new();
     public TextRenderAttributes defaultAttributes = new();
     public int posV;

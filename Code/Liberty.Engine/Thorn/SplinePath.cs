@@ -94,7 +94,7 @@ public class SplinePath : IMotionPath
 
     private protected static bool ParseVector(byte[] text, ref int next, out Vector vector)
     {
-        Span<float> values = stackalloc float[3];
+        Span<float> values = new float[3];
         bool parsed = ParseNumbers(text, ref next, values);
         vector = parsed ? new Vector(values[0], values[1], values[2]) : default;
         return parsed;
@@ -102,7 +102,7 @@ public class SplinePath : IMotionPath
 
     private protected static bool ParseQuaternion(byte[] text, ref int next, out Quaternion quaternion)
     {
-        Span<float> values = stackalloc float[4];
+        Span<float> values = new float[4];
         bool parsed = ParseNumbers(text, ref next, values);
         quaternion = parsed ? new Quaternion(values[0], values[1], values[2], values[3]) : default;
         return parsed;

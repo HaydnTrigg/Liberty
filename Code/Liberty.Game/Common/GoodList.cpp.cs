@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.GoodList_cpp;
@@ -48,9 +50,9 @@ public partial class GoodInfoList
         {
             good.Delete();
         }
-        goods.clear();
-        byID.clear();
-        byArchetype.clear();
+        goods.Clear();
+        byID.Clear();
+        byArchetype.Clear();
     }
 
     private void read_Good_block(INI_Reader? ini, GoodInfo? good)
@@ -91,7 +93,7 @@ public partial class GoodInfoList
                 bool found = false;
                 foreach (GoodCategory category in GOOD_CATEGORIES)
                 {
-                    if (CRuntime.StrICmp(value, category.name) == 0)
+                    if (string.Equals(value, category.name, StringComparison.OrdinalIgnoreCase))
                     {
                         good.type = category.value;
                         found = true;
@@ -100,7 +102,7 @@ public partial class GoodInfoList
                 }
                 if (!found)
                 {
-                    COMMON_ERROR("Common/GoodList.cpp", 135, "unknown value: category = %s", ini.get_value_string());
+                    COMMON_ERROR("Common/GoodList.cpp", 135, $"unknown value: category = {ini.get_value_string()}");
                 }
             }
             else if (ini.is_value("ship"))
@@ -172,7 +174,7 @@ public partial class GoodInfoList
                 }
                 else
                 {
-                    COMMON_WARNING("Common/GoodList.cpp", 213, "unknown hull = %s", ini.get_value_string());
+                    COMMON_WARNING("Common/GoodList.cpp", 213, $"unknown hull = {ini.get_value_string()}");
                 }
             }
             else if (ini.is_value("addon"))
@@ -188,31 +190,31 @@ public partial class GoodInfoList
                 string slot = "";
                 if (!ini.is_value_empty(3))
                 {
-                    slot = Text.Fit(ini.get_value_string(3), 64 - 1);
+                    slot = ini.get_value_string(3)!;
                 }
 
                 EquipDesc desc;
-                if (CRuntime.StrICmp(slot, "mid") == 0)
+                if (string.Equals(slot, "mid", StringComparison.OrdinalIgnoreCase))
                 {
-                    good.addonsMid.push_back(new EquipDesc());
-                    desc = good.addonsMid.back();
+                    desc = new EquipDesc();
+                    good.addonsMid.Add(desc);
                 }
-                else if (CRuntime.StrICmp(slot, "high") == 0)
+                else if (string.Equals(slot, "high", StringComparison.OrdinalIgnoreCase))
                 {
-                    good.addonsHigh.push_back(new EquipDesc());
-                    desc = good.addonsHigh.back();
+                    desc = new EquipDesc();
+                    good.addonsHigh.Add(desc);
                 }
                 else
                 {
-                    good.loadout.equip.push_back(new EquipDesc());
-                    desc = good.loadout.equip.back();
+                    good.loadout.equip.Add(new EquipDesc());
+                    desc = good.loadout.equip[^1];
                 }
 
                 desc.set_arch_id(Archetype.GetEquipmentID(archetype));
                 desc.set_count(count);
                 desc.set_status(1.0f);
                 desc.set_equipped(true);
-                if (CRuntime.StrICmp(hardpoint.value, "internal") == 0)
+                if (string.Equals(hardpoint.value, "internal", StringComparison.OrdinalIgnoreCase))
                 {
                     desc.make_internal();
                 }
@@ -238,7 +240,7 @@ public partial class GoodInfoList
             Archetype.Equipment? archetype = Archetype.GetEquipment(equipment);
             if (archetype == null)
             {
-                COMMON_WARNING("Common/GoodList.cpp", 285, "Good (%u) has no known equipment archetype", good.goodID);
+                COMMON_WARNING("Common/GoodList.cpp", 285, $"Good ({good.goodID}) has no known equipment archetype");
             }
             else
             {
@@ -279,10 +281,10 @@ public partial class GoodInfoList
     public void load(string? file)
     {
         string path = "";
-        GetFileSysPath(ref path, file, DALib.Data);
+        GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
 
         INI_Reader ini = new INI_Reader();
-        if (ini.open(path, false))
+        if (ini.open(path))
         {
             while (ini.read_header())
             {
@@ -295,7 +297,7 @@ public partial class GoodInfoList
                         good.Delete();
                         continue;
                     }
-                    goods.push_back(good);
+                    goods.Add(good);
 
                     uint id = good.goodID;
                     uint equipment = good.archID;
@@ -303,34 +305,32 @@ public partial class GoodInfoList
                     {
                         ID_String nickname = new ID_String();
                         nickname.id = id;
-                        COMMON_WARNING("Common/GoodList.cpp", 352, "Good (%s) nickname different from equipment", nickname.get_string());
+                        COMMON_WARNING("Common/GoodList.cpp", 352, $"Good ({nickname.get_string()}) nickname different from equipment");
                     }
                     byID[id] = good;
                     byArchetype[equipment] = good;
                 }
                 else if (ini.is_header("GoodType"))
                 {
-                    COMMON_WARNING("Common/GoodList.cpp", 359, "[GoodType] is obsolete in ini file %s\n", file);
+                    COMMON_WARNING("Common/GoodList.cpp", 359, $"[GoodType] is obsolete in ini file {file}\n");
                 }
             }
             ini.close();
         }
         else
         {
-            COMMON_ERROR("Common/GoodList.cpp", 366, "Cannot open goods file %s\n", path);
+            COMMON_ERROR("Common/GoodList.cpp", 366, $"Cannot open goods file {path}\n");
         }
     }
 
     public GoodInfo? find_by_id(uint id)
     {
-        StdMap<uint, GoodInfo?>.Iterator it = byID.find(id);
-        return it != byID.end() ? it.Value.second : null;
+        return byID.GetValueOrDefault(id);
     }
 
     public GoodInfo? find_by_archetype(uint id)
     {
-        StdMap<uint, GoodInfo?>.Iterator it = byArchetype.find(id);
-        return it != byArchetype.end() ? it.Value.second : null;
+        return byArchetype.GetValueOrDefault(id);
     }
 
     public GoodInfo? find_by_name(string? name)

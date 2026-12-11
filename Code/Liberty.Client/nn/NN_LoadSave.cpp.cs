@@ -1,4 +1,8 @@
 
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_LoadSave_cpp;
 
@@ -13,11 +17,11 @@ public partial class NN_LoadSave : WinControl, Event.Handler
         Win3D_Destroy(this);
     }
 
-    private TextControl? text_of(MsgArg button)
+    private TextControl? text_of(WinControl? button)
     {
         for (int i = 0; i < (int)LoadSaveButton.BUTTON_COUNT; i++)
         {
-            if (button == MsgArg.Of(buttons[i]))
+            if (button == buttons[i])
             {
                 return buttonTexts[i];
             }
@@ -27,7 +31,7 @@ public partial class NN_LoadSave : WinControl, Event.Handler
 
     private void enable(int button, bool on)
     {
-        buttonTexts[button]!.handle_message(WIN_DISABLE, !on, 0);
+        buttonTexts[button]!.active = on;
         enabled[button] = on;
     }
 
@@ -48,7 +52,7 @@ public partial class NN_LoadSave : WinControl, Event.Handler
 
     private void clear_lists()
     {
-        entries.clear();
+        entries.Clear();
         descriptionList.count = 0;
         descriptionList.selected = -1;
         timeList.count = 0;
@@ -62,12 +66,12 @@ public partial class NN_LoadSave : WinControl, Event.Handler
     private bool exitRequested = false;
     private bool saveReady = true;
     private bool saveIdle = true;
-    private StdVector<LoadSaveEntry> entries = new();
+    private List<LoadSaveEntry> entries = [];
     private string saveName = "";
     private int saveNameLength = 0;
     private int nextSaveNumber = 1;
     private CHARACTER_ID saveId = new();
-    private string description { get; set => field = Text.Fit(value, 31); } = "";
+    private string description = "";
     private TextControl? title;
     private ButtonControl?[] buttons = new ButtonControl?[5];
     private TextControl?[] buttonTexts = new TextControl?[5];
@@ -108,7 +112,7 @@ public partial class NN_Confirm : WinControl, Event.Handler
     {
         if (parent != null)
         {
-            parent.handle_command(CONFIRM_ANSWERED, answer, 0);
+            parent.handle_command(CONFIRM_ANSWERED, null, answer);
         }
         release_mouse();
         Win3D_Destroy(this);
@@ -133,9 +137,9 @@ public partial class NN_LoadSave
 
     private static readonly uint[] setup_INFO_IDS = { IDS_INFO_LOCATION, IDS_INFO_CREDITS, IDS_INFO_RANK, IDS_INFO_SHIP };
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        mode = (int)param.Ref!;
+        mode = (int)param!;
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         create_static("LoadSave_BlackPlane", "Interface\\NeuroNet\\MISC_bigblackplane.3db", new Vector(0.0f, 0.0f, -1.0f),
             null, zero, false, false, false, true, true, false, 0);
@@ -144,7 +148,7 @@ public partial class NN_LoadSave
             true, true, false, 0);
         title = create_text("LoadSave_Title", "PageHeader", frame + new Vector(0.005f, 0.25f, 0.0f), null, 0.27f, 0.03f,
             0, 1, 0, false);
-        title!.handle_message(TEXT_SET_IDS, IDS_LOADSAVE_TITLE, 0);
+        title!.replace_text_ids(IDS_LOADSAVE_TITLE);
 
         Vector position = frame + new Vector(-0.47f, 0.27f, 0.0f);
         Vector size = new Vector(0.089f, 0.021f, 0.0f);
@@ -169,11 +173,11 @@ public partial class NN_LoadSave
             position - new Vector(0.0f, 0.1814f, 0.0f), null, 0.27f, 0.03f, 0, 1, 0, false);
         buttonTexts[(int)LoadSaveButton.BUTTON_RESUME] = create_text("LoadSave_ResumeGameText", "ButtonText",
             position - new Vector(0.0f, 0.273f, 0.0f), null, 0.27f, 0.03f, 0, 1, 0, false);
-        buttonTexts[(int)LoadSaveButton.BUTTON_SAVE]!.handle_message(TEXT_SET_IDS, IDS_SAVE_GAME, 0);
-        buttonTexts[(int)LoadSaveButton.BUTTON_LOAD]!.handle_message(TEXT_SET_IDS, IDS_LOAD_GAME, 0);
-        buttonTexts[(int)LoadSaveButton.BUTTON_DELETE]!.handle_message(TEXT_SET_IDS, IDS_DELETE, 0);
-        buttonTexts[(int)LoadSaveButton.BUTTON_MAIN_MENU]!.handle_message(TEXT_SET_IDS, IDS_MAIN_MENU, 0);
-        buttonTexts[(int)LoadSaveButton.BUTTON_RESUME]!.handle_message(TEXT_SET_IDS, IDS_RETURN_TO_GAME, 0);
+        buttonTexts[(int)LoadSaveButton.BUTTON_SAVE]!.replace_text_ids(IDS_SAVE_GAME);
+        buttonTexts[(int)LoadSaveButton.BUTTON_LOAD]!.replace_text_ids(IDS_LOAD_GAME);
+        buttonTexts[(int)LoadSaveButton.BUTTON_DELETE]!.replace_text_ids(IDS_DELETE);
+        buttonTexts[(int)LoadSaveButton.BUTTON_MAIN_MENU]!.replace_text_ids(IDS_MAIN_MENU);
+        buttonTexts[(int)LoadSaveButton.BUTTON_RESUME]!.replace_text_ids(IDS_RETURN_TO_GAME);
         for (int i = 0; i < (int)LoadSaveButton.BUTTON_COUNT; i++)
         {
             enabled[i] = true;
@@ -194,8 +198,8 @@ public partial class NN_LoadSave
         }
         for (int i = 0; i < 4; i++)
         {
-            infoTitles[i]!.handle_message(TEXT_SET_IDS, setup_INFO_IDS[i], 0);
-            infoData[i]!.handle_message(TEXT_SET_TEXT, "", 0);
+            infoTitles[i]!.replace_text_ids(setup_INFO_IDS[i]);
+            infoData[i]!.replace_text("");
         }
 
         lineCount = mode == LOADSAVE_SAVE ? 16 : 20;
@@ -225,10 +229,10 @@ public partial class NN_LoadSave
             edit.focus();
             descriptionButton = create_button_control("LoadSave_DescripButton", "Interface\\LoadSave\\LS_bottomframe.3db",
                 null, null, null, editPosition, null, new Vector(0.27f, 0.029f, 0.0f), false, true, TIP_DESCRIPTION, 0, 0);
-            descriptionButton.handle_message(BUTTON_SET_NO_MESH_RENDER, 1, 0);
+            descriptionButton.set_no_mesh_render(true);
             descriptionTitle = create_text("LoadSave_DescripText", "ListText", new Vector(-0.009f, 0.204f, -1.05f), null,
                 0.27f, 0.03f, 0, 0, 0, false);
-            descriptionTitle!.handle_message(TEXT_SET_IDS, IDS_DESCRIPTION, 0);
+            descriptionTitle!.replace_text_ids(IDS_DESCRIPTION);
         }
         else
         {
@@ -256,8 +260,7 @@ public partial class NN_LoadSave
         string name = "";
         if (LoadResourceString(IDS_SAVE_GAME_NAME, ref name, 256) == 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to find string resource %d\n", "Lancer/nn/NN_LoadSave.cpp",
-                407, IDS_SAVE_GAME_NAME);
+            GameLog.Error($"Lancer/nn/NN_LoadSave.cpp(407) : *** ERROR: Failed to find string resource {IDS_SAVE_GAME_NAME}\n");
         }
         saveName = name;
         saveNameLength = saveName.Length;
@@ -265,7 +268,7 @@ public partial class NN_LoadSave
 
         if (mode == LOADSAVE_LOAD)
         {
-            title.handle_message(TEXT_SET_IDS, IDS_LOAD_GAME, 0);
+            title.replace_text_ids(IDS_LOAD_GAME);
             buttons[(int)LoadSaveButton.BUTTON_SAVE]!.hide();
             buttons[(int)LoadSaveButton.BUTTON_LOAD]!.show();
             buttonTexts[(int)LoadSaveButton.BUTTON_SAVE]!.hide();
@@ -273,7 +276,7 @@ public partial class NN_LoadSave
         }
         else if (mode == LOADSAVE_SAVE)
         {
-            title.handle_message(TEXT_SET_IDS, IDS_SAVE_GAME, 0);
+            title.replace_text_ids(IDS_SAVE_GAME);
             buttons[(int)LoadSaveButton.BUTTON_SAVE]!.show();
             buttons[(int)LoadSaveButton.BUTTON_LOAD]!.hide();
             buttonTexts[(int)LoadSaveButton.BUTTON_SAVE]!.show();
@@ -281,7 +284,7 @@ public partial class NN_LoadSave
         }
         else if (mode == LOADSAVE_STORY_SAVE)
         {
-            title.handle_message(TEXT_SET_IDS, IDS_LOAD_GAME, 0);
+            title.replace_text_ids(IDS_LOAD_GAME);
             buttons[(int)LoadSaveButton.BUTTON_SAVE]!.hide();
             buttons[(int)LoadSaveButton.BUTTON_LOAD]!.show();
             buttonTexts[(int)LoadSaveButton.BUTTON_SAVE]!.hide();
@@ -294,8 +297,7 @@ public partial class NN_LoadSave
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Invalid load/save mode %d\n", "Lancer/nn/NN_LoadSave.cpp",
-                446, mode);
+            GameLog.Error($"Lancer/nn/NN_LoadSave.cpp(446) : *** ERROR: Invalid load/save mode {mode}\n");
         }
         zOrder = 110;
         layer = 6;
@@ -333,7 +335,7 @@ public partial class NN_LoadSave
         }
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         switch (command)
         {
@@ -342,39 +344,40 @@ public partial class NN_LoadSave
             case CONFIRM_ANSWERED:
             case RICHTEXTEDIT_CANCEL:
             case RICHTEXTEDIT_ENTER:
-                handle_message((uint)command, wParam, lParam);
+                handle_message((uint)command, sender, value);
                 break;
         }
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void show_at(Vector offset)
+    {
+        set_offset(offset);
+        move_to(transform.Translation);
+        descriptionList.move_to(transform.Translation + descriptionListOffset);
+        timeList.move_to(transform.Translation + timeListOffset);
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
-            case WIN_VENDOR_SHOW_AT:
-                set_offset((Vector)wParam.Ref!);
-                move_to(transform.Translation);
-                descriptionList.move_to(transform.Translation + descriptionListOffset);
-                timeList.move_to(transform.Translation + timeListOffset);
-                break;
-
             case WIN_CLICKED:
-                if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_SAVE]))
+                if (sender == buttons[(int)LoadSaveButton.BUTTON_SAVE])
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_SAVE])
                     {
                         save();
                     }
                 }
-                else if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_LOAD]))
+                else if (sender == buttons[(int)LoadSaveButton.BUTTON_LOAD])
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_LOAD] && descriptionList.selected != -1)
                     {
                         load(descriptionList.selected);
                     }
                 }
-                else if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_DELETE]))
+                else if (sender == buttons[(int)LoadSaveButton.BUTTON_DELETE])
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_DELETE] && descriptionList.selected != -1)
                     {
@@ -387,7 +390,7 @@ public partial class NN_LoadSave
                         LoadSave_ConfirmDelete(this, name, null);
                     }
                 }
-                else if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_MAIN_MENU]))
+                else if (sender == buttons[(int)LoadSaveButton.BUTTON_MAIN_MENU])
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_MAIN_MENU])
                     {
@@ -396,64 +399,63 @@ public partial class NN_LoadSave
                         ask(LoadSaveQuestion.QUESTION_MAIN_MENU, text, true);
                     }
                 }
-                else if (wParam == MsgArg.Of(buttons[(int)LoadSaveButton.BUTTON_RESUME]))
+                else if (sender == buttons[(int)LoadSaveButton.BUTTON_RESUME])
                 {
                     if (enabled[(int)LoadSaveButton.BUTTON_RESUME])
                     {
                         close();
                     }
                 }
-                else if (wParam != MsgArg.Of(descriptionButton))
+                else if (sender != descriptionButton)
                 {
-                    if (wParam == MsgArg.Of(closeButton))
+                    if (sender == closeButton)
                     {
                         close();
                     }
                     else
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/nn/NN_LoadSave.cpp", 544,
-                            "Unknown button\n");
+                        GameLog.Error("Lancer/nn/NN_LoadSave.cpp(544) : *** ERROR: Unknown button\n");
                     }
                 }
                 break;
 
             case WIN_MOUSE_ENTER:
             {
-                TextControl? text = text_of(wParam);
+                TextControl? text = text_of(sender);
                 if (text != null && text.active)
                 {
-                    text.handle_message(WIN_SET_BLINK, 1, 0);
+                    text.set_blink(true);
                 }
                 break;
             }
 
             case WIN_MOUSE_LEAVE:
             {
-                TextControl? text = text_of(wParam);
+                TextControl? text = text_of(sender);
                 if (text != null && text.active)
                 {
-                    text.handle_message(WIN_SET_BLINK, 0, 0);
-                    text.handle_message(WIN_SET_COLOR, MsgArg.Of(colorLightBlueAlpha), 0);
+                    text.set_blink(false);
+                    text.set_custom_color(colorLightBlueAlpha, false);
                 }
                 break;
             }
 
             case SCROLL_CHANGED:
-                descriptionList.top = lParam.AsInt();
-                timeList.top = lParam.AsInt();
+                descriptionList.top = value;
+                timeList.top = value;
                 break;
 
             case CONFIRM_ANSWERED:
                 switch (question)
                 {
                     case (int)LoadSaveQuestion.QUESTION_DELETE:
-                        if (wParam == 1 && descriptionList.selected != -1)
+                        if (value == 1 && descriptionList.selected != -1)
                         {
                             delete_selected();
                         }
                         break;
                     case (int)LoadSaveQuestion.QUESTION_MAIN_MENU:
-                        if (wParam == 1)
+                        if (value == 1)
                         {
                             exitRequested = true;
                         }
@@ -461,14 +463,13 @@ public partial class NN_LoadSave
                     case (int)LoadSaveQuestion.QUESTION_ERROR:
                         break;
                     case (int)LoadSaveQuestion.QUESTION_OVERWRITE:
-                        if (wParam == 1)
+                        if (value == 1)
                         {
                             write();
                         }
                         break;
                     default:
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Invalid confirmation mode %d\n",
-                            "Lancer/nn/NN_LoadSave.cpp", 593, question);
+                        GameLog.Error($"Lancer/nn/NN_LoadSave.cpp(593) : *** ERROR: Invalid confirmation mode {question}\n");
                         break;
                 }
                 question = (int)LoadSaveQuestion.QUESTION_NONE;
@@ -482,7 +483,7 @@ public partial class NN_LoadSave
 
             case LISTBOX_CLICKED:
             {
-                descriptionList.set_selected(lParam.AsInt());
+                descriptionList.set_selected(value);
                 int line = descriptionList.selected;
                 timeList.set_selected(line);
                 show_entry(line);
@@ -492,7 +493,7 @@ public partial class NN_LoadSave
             case LISTBOX_DOUBLECLICKED:
                 if (mode == LOADSAVE_LOAD || mode == LOADSAVE_STORY_SAVE)
                 {
-                    descriptionList.set_selected(lParam.AsInt());
+                    descriptionList.set_selected(value);
                     int line = descriptionList.selected;
                     timeList.set_selected(line);
                     show_entry(line);
@@ -514,7 +515,7 @@ public partial class NN_LoadSave
                 }
                 break;
         }
-        return 0;
+        return false;
     }
 
     private void save()
@@ -528,21 +529,23 @@ public partial class NN_LoadSave
         }
         if (edit != null)
         {
-            string entered = description;
-            edit.get_text(ref entered, DESCRIPTION_LENGTH + 1);
-            description = entered;
+            edit.get_text(ref description, DESCRIPTION_LENGTH + 1);
         }
         else
         {
             description = "";
         }
-        if (entry != null && CRuntime.WcsCmp(entry.description, description) != 0)
+        if (entry != null && !string.Equals(entry.description, description, StringComparison.Ordinal))
         {
             saveId.invalidate();
         }
         if (description.Length == 0)
         {
-            description = CFormat.Swprintf("%ls%d", saveName, nextSaveNumber);
+            description = $"{saveName}{nextSaveNumber}";
+            if (description.Length > 31)
+            {
+                description = description[..31];
+            }
         }
         if (saveId.is_valid())
         {
@@ -566,8 +569,7 @@ public partial class NN_LoadSave
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/nn/NN_LoadSave.cpp", 678,
-                "No server, cannot save\n");
+            GameLog.Error("Lancer/nn/NN_LoadSave.cpp(678) : *** ERROR: No server, cannot save\n");
         }
         refresh();
         saveIdle = true;
@@ -579,25 +581,23 @@ public partial class NN_LoadSave
         clear_lists();
         if (loginMgr.DestroyCharacter(id) != 1)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/nn/NN_LoadSave.cpp", 692,
-                "Failed to delete character\n");
+            GameLog.Error("Lancer/nn/NN_LoadSave.cpp(692) : *** ERROR: Failed to delete character\n");
         }
         refresh();
     }
 
     private void refresh()
     {
-        entries.clear();
+        entries.Clear();
         if (loginMgr.RequestCharacters() == 1)
         {
             int count = loginMgr.GetCharacterCount();
-            entries.reserve(count);
             for (int i = 0; i < count; i++)
             {
                 CCharacterSet.CharacterInfo? character = loginMgr.GetCharacter(i);
                 if (!character!.isRestart)
                 {
-                    entries.emplace_back(new LoadSaveEntry(character));
+                    entries.Add(new LoadSaveEntry(character));
                 }
             }
             if (loginMgr.failedSaves != 0)
@@ -612,27 +612,24 @@ public partial class NN_LoadSave
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/nn/NN_LoadSave.cpp", 725,
-                "Failed to retrieve available save games\n");
+            GameLog.Error("Lancer/nn/NN_LoadSave.cpp(725) : *** ERROR: Failed to retrieve available save games\n");
         }
 
         int highest = 0;
         foreach (LoadSaveEntry entry in entries)
         {
             string name = entry.description;
-            if (CRuntime.WcsCmp(name, saveName, saveNameLength) == 0)
+            if (name.StartsWith(saveName, StringComparison.Ordinal) &&
+                int.TryParse(name.AsSpan(saveNameLength), NumberStyles.AllowLeadingWhite | NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture, out int number) &&
+                number <= 1000000000 && number > highest)
             {
-                string rest = name.Substring(saveNameLength);
-                int number = CRuntime.strtol(rest, out int end, 10);
-                if (CRuntime.CharAt(rest, end) == 0 && number <= 1000000000 && number > highest)
-                {
-                    highest = number;
-                }
+                highest = number;
             }
         }
         nextSaveNumber = highest + 1;
 
-        int count2 = entries.size();
+        int count2 = entries.Count;
         if (count2 > ListBox.MAX_ITEMS)
         {
             count2 = ListBox.MAX_ITEMS;
@@ -662,7 +659,7 @@ public partial class NN_LoadSave
         {
             foreach (TextControl? data in infoData)
             {
-                data!.handle_message(TEXT_SET_IDS, IDS_NO_SELECTION, 0);
+                data!.replace_text_ids(IDS_NO_SELECTION);
             }
             if (edit != null)
             {
@@ -675,31 +672,28 @@ public partial class NN_LoadSave
             enable((int)LoadSaveButton.BUTTON_RESUME, true);
             return;
         }
-        if (index >= 0 && index < entries.size())
+        if (index >= 0 && index < entries.Count)
         {
             CCharacterSet.CharacterInfo? character = entries[index].character;
-            string text;
             Universe.ISystem? system = Universe.get_system(character!.system);
             if (system != null)
             {
-                infoData[0]!.handle_message(TEXT_SET_IDS, system.get_name(), 0);
+                infoData[0]!.replace_text_ids(system.get_name());
             }
             else
             {
-                infoData[0]!.handle_message(TEXT_SET_TEXT, "", 0);
+                infoData[0]!.replace_text("");
             }
-            text = Text.Fit(CFormat.Swprintf("%d", (int)character.money), 1023);
-            infoData[1]!.handle_message(TEXT_SET_TEXT, text, 0);
-            text = Text.Fit(CFormat.Swprintf("%d", (int)character.rank), 1023);
-            infoData[2]!.handle_message(TEXT_SET_TEXT, text, 0);
+            infoData[1]!.replace_text(((int)character.money).ToString(CultureInfo.InvariantCulture));
+            infoData[2]!.replace_text(((int)character.rank).ToString(CultureInfo.InvariantCulture));
             Archetype.Ship? ship = character.shipArch != 0 ? Archetype.GetShip(character.shipArch) : null;
             if (ship != null)
             {
-                infoData[3]!.handle_message(TEXT_SET_IDS, ship.idsName, 0);
+                infoData[3]!.replace_text_ids(ship.idsName);
             }
             else
             {
-                infoData[3]!.handle_message(TEXT_SET_TEXT, "", 0);
+                infoData[3]!.replace_text("");
             }
             if (edit != null)
             {
@@ -713,13 +707,12 @@ public partial class NN_LoadSave
             enable((int)LoadSaveButton.BUTTON_RESUME, true);
             return;
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Invalid index %d for savegame\n", "Lancer/nn/NN_LoadSave.cpp",
-            812, index);
+        GameLog.Error($"Lancer/nn/NN_LoadSave.cpp(812) : *** ERROR: Invalid index {index} for savegame\n");
     }
 
     private void load(int index)
     {
-        if (index >= 0 && index < entries.size())
+        if (index >= 0 && index < entries.Count)
         {
             CCharacterSet.CharacterInfo? character = entries[index].character;
             Main_SetCharacter(character!.id, character.isAutoSave);
@@ -727,8 +720,7 @@ public partial class NN_LoadSave
             FadeToBlack_FadeIn(true);
             return;
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Invalid index %d for savegame\n", "Lancer/nn/NN_LoadSave.cpp",
-            828, index);
+        GameLog.Error($"Lancer/nn/NN_LoadSave.cpp(828) : *** ERROR: Invalid index {index} for savegame\n");
     }
 
     public override void update()
@@ -759,9 +751,9 @@ public partial class NN_LoadSave
 
 public partial class NN_Confirm
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        ConfirmSetup? confirm = param.AsObject<ConfirmSetup>();
+        ConfirmSetup? confirm = (ConfirmSetup?)param;
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         Vector position = new Vector(-0.018f, 0.0f, -1.0f);
         create_static("Confirm_deleteBox", "Interface\\NeuroNet\\Options\\alt-f4window.cmp",
@@ -769,7 +761,7 @@ public partial class NN_Confirm
         text = create_text("Confirm_delTxt", confirm!.style, position + new Vector(0.025f, 0.05f, 0.0f), null, 0.4f, 0.12f,
             (int)IDS_CONFIRM_QUESTION, 1, 0, false);
         text!.block!.set_wrap(true);
-        text.handle_message(TEXT_SET_TEXT, confirm.text, 0);
+        text.replace_text(confirm.text);
         Vector yesPosition = position - new Vector(0.085f, 0.05f, 0.0f);
         Vector noPosition = position + new Vector(0.13f, -0.05f, 0.0f);
         Vector buttonSize = new Vector(0.09f, 0.021f, 0.0f);
@@ -807,16 +799,22 @@ public partial class NN_Confirm
         return false;
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == RICHTEXTEDIT_CANCEL || command == RICHTEXTEDIT_ENTER)
         {
-            handle_message((uint)command, wParam, lParam);
+            handle_message((uint)command, sender, value);
         }
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void show_at(Vector offset)
+    {
+        set_offset(offset);
+        move_to(transform.Translation);
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
@@ -824,28 +822,22 @@ public partial class NN_Confirm
                 handle(USER_CANCEL);
                 break;
 
-            case WIN_VENDOR_SHOW_AT:
-                set_offset((Vector)wParam.Ref!);
-                move_to(transform.Translation);
-                break;
-
             case WIN_CLICKED:
-                if (wParam == MsgArg.Of(yes))
+                if (sender == yes)
                 {
                     close(1);
                 }
-                else if (wParam == MsgArg.Of(no))
+                else if (sender == no)
                 {
                     close(0);
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/nn/NN_LoadSave.cpp", 977,
-                        "Invalid button in confirmation dialog\n");
+                    GameLog.Error("Lancer/nn/NN_LoadSave.cpp(977) : *** ERROR: Invalid button in confirmation dialog\n");
                 }
                 break;
         }
-        return 0;
+        return false;
     }
 
     public override void draw()
@@ -861,12 +853,12 @@ public static partial class Globals
     {
         if (Win3D_FindByType("NN_LoadSave") == null)
         {
-            Win3D? window = Win3D_CreateWindow("NN_LoadSave", "NN_LoadSave", null, MsgArg.Of(mode));
+            Win3D? window = Win3D_CreateWindow("NN_LoadSave", "NN_LoadSave", null, mode);
             if (window != null)
             {
                 WinControl? control = window.as_control();
                 Vector position = new Vector(0.0f, 0.0f, 0.0f);
-                control!.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(position), 0);
+                control!.show_at(position);
                 control.capture_mouse();
             }
         }
@@ -881,37 +873,32 @@ public static partial class Globals
         {
             return;
         }
-        Win3D? dialog = Win3D_CreateWindow("NN_Confirm", "NN_Confirm", parent, MsgArg.Of(setup));
+        Win3D? dialog = Win3D_CreateWindow("NN_Confirm", "NN_Confirm", parent, setup);
         if (dialog == null)
         {
             return;
         }
         WinControl? control = dialog.as_control();
         Vector position = new Vector(0.0f, 0.0f, 0.0f);
-        control!.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(position), 0);
+        control!.show_at(position);
         control.capture_mouse();
     }
 
     public static void LoadSave_ConfirmDelete(Win3D? parent, string? name, string? style)
     {
         string format = "";
-        string text;
         LoadResourceString(IDS_ASK_DELETE, ref format, 1024);
-        text = Text.Fit(CFormat.Swprintf(format, name), 1023);
-        LoadSave_Confirm(parent, text, style != null ? style : "ConfirmPlayerText");
+        LoadSave_Confirm(parent, ResourceFormat.FormatWide(format, name), style ?? "ConfirmPlayerText");
     }
 
     public static string? LoadSave_GetDescription(CCharacterSet.CharacterInfo? character)
     {
         if (character!.descriptionIds != 0)
         {
-            string text = descriptionText;
-            int found = LoadResourceString(character.descriptionIds, ref text, 256);
-            descriptionText = text;
+            int found = LoadResourceString(character.descriptionIds, ref descriptionText, 256);
             if (found == 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to find string resource %d\n",
-                    "Lancer/nn/NN_LoadSave.cpp", 1041, character.descriptionIds);
+                GameLog.Error($"Lancer/nn/NN_LoadSave.cpp(1041) : *** ERROR: Failed to find string resource {character.descriptionIds}\n");
             }
             return descriptionText;
         }
@@ -976,7 +963,7 @@ internal static partial class NN_LoadSave_cpp
         {
             this.character = character;
             description = LoadSave_GetDescription(character);
-            time = filetime_to_wstring(new FILETIME(character!.fileTimeLow, character.fileTimeHigh));
+            time = filetime_to_wstring((long)((ulong)character!.fileTimeHigh << 32 | character.fileTimeLow));
         }
 
         public CCharacterSet.CharacterInfo? character;
@@ -984,5 +971,5 @@ internal static partial class NN_LoadSave_cpp
         public string description = "";
     }
 
-    internal static string descriptionText { get; set => field = Text.Fit(value, 255); } = "";
+    internal static string descriptionText = "";
 }

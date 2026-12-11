@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.CharacterScripts_cpp;
 
 public static partial class Globals
@@ -9,11 +11,11 @@ public static partial class Globals
         AddScriptString(desc, GetGenericScript(segment, character.gender, posture, character.voice), type);
     }
 
-    public static void StartCharacterScript(StdList<Character>.Iterator character)
+    public static void StartCharacterScript(Character? character)
     {
-        if (character.Value.placement != -1)
+        if (character.placement != -1)
         {
-            character.Value.set_behavior(CreateCharacterScript(character.Value));
+            character.set_behavior(CreateCharacterScript(character));
         }
     }
 }
@@ -22,17 +24,18 @@ internal static partial class CharacterScripts_cpp
 {
     internal static uint RandomPercent()
     {
-        return (uint)(CRuntime.rand() * 101 / 0x8000);
+        return (uint)GameRandom.Next(101);
     }
 
     internal static bool IsDealer(string? type)
     {
-        return CRuntime.StrICmp("trader", type) == 0 || CRuntime.StrICmp("shipdealer", type) == 0 || CRuntime.StrICmp("equipment", type) == 0;
+        return string.Equals("trader", type, StringComparison.OrdinalIgnoreCase) || string.Equals("shipdealer", type, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals("equipment", type, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static bool IsBartender(string? type)
     {
-        return CRuntime.StrICmp("bartender", type) == 0;
+        return string.Equals("bartender", type, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static void AddFirstMeetingScripts(CharacterBehaviorDescription desc, Character character, uint posture, string? type)
@@ -203,7 +206,7 @@ internal static partial class CharacterScripts_cpp
         desc.text2.begin_mad_lib(0x3EFE);
         desc.text2.append_string(know.knowledge);
 
-        desc.text1.begin_mad_lib((uint)(CRuntime.rand() / 0x8000 + 0x3EFD));
+        desc.text1.begin_mad_lib(0x3EFD);
         desc.text1.append_string((uint)know.text);
         desc.text1.append_int(know.cost);
     }

@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class ScriptHandle
@@ -17,15 +18,15 @@ public partial class ScriptHandle
 
     public void create(Liberty.Engine.Scene.Animation.ScriptSet? scripts, int root, string? name)
     {
-        handle = DALib.Anim.CreateScriptInstance(scripts, root, name);
+        handle = EngineHost.Anim.CreateScriptInstance(scripts, root, name);
     }
 
     public void release()
     {
         if (handle != -1)
         {
-            DALib.Anim.ScriptStop(handle);
-            DALib.Anim.ReleaseScriptInstance(handle);
+            EngineHost.Anim.ScriptStop(handle);
+            EngineHost.Anim.ReleaseScriptInstance(handle);
             handle = -1;
         }
     }
@@ -66,7 +67,7 @@ public partial class CliLauncher : ClientEquip
     public Sound.Source? source;
     public EffectArch? constEffect;
     public new Archetype.Explosion? explosion;
-    public StdVector<ParticleEffect> flashes = new();
+    public List<ParticleEffect> flashes = [];
     public EffectArch? sparksArch;
     public EffectInstance sparks = new();
 }

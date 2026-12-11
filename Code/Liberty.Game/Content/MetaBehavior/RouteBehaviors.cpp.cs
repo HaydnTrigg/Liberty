@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.RouteBehaviors_cpp;
 
 public partial class RouteBehavior
@@ -14,43 +15,34 @@ public partial class RouteBehavior
     {
         home = this.home;
         destination = this.destination;
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref home_base))
-        {
-            home_base = this.home_base;
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref destination_base))
-            {
-                destination_base = this.destination_base;
-            }
-        }
+        home_base = this.home_base;
+        destination_base = this.destination_base;
     }
 
     public virtual void dock()
     {
-        using ComPtr<NpcDockDirective> directive = new();
-        NewDirective(NPC_DIRECTIVE_DOCK, directive, 1);
-        directive.ptr.set_target(destination, ALL_OBJECTS);
+        NewDirective(NPC_DIRECTIVE_DOCK, out NpcDockDirective directive, 1);
+        directive.set_target(destination, ALL_OBJECTS);
         owner.cancel_directives();
-        owner.add_directive(directive.ptr);
+        owner.add_directive(directive);
         owner.restart_directives();
     }
 
     public virtual void launch()
     {
-        using ComPtr<NpcLaunchDirective> directive = new();
-        NewDirective(NPC_DIRECTIVE_LAUNCH, directive, 1);
+        NewDirective(NPC_DIRECTIVE_LAUNCH, out NpcLaunchDirective directive, 1);
         owner.cancel_directives();
-        owner.add_directive(directive.ptr);
+        owner.add_directive(directive);
         owner.restart_directives();
     }
 
     public virtual void wait()
     {
-        using ComPtr<NpcDelayDirective> directive = new();
-        NewDirective(NPC_DIRECTIVE_DELAY, directive, 1);
-        uint seconds = (uint)(CRuntime.rand() * 11 / 0x8000 + 20);
-        directive.ptr.set_delay((float)seconds);
+        NewDirective(NPC_DIRECTIVE_DELAY, out NpcDelayDirective directive, 1);
+        uint seconds = (uint)GameRandom.Next(20, 31);
+        directive.set_delay((float)seconds);
         owner.cancel_directives();
-        owner.add_directive(directive.ptr);
+        owner.add_directive(directive);
         owner.restart_directives();
     }
 
@@ -82,29 +74,25 @@ public partial class RouteBehavior
             PlanRoute(owner.get_system(), owner.get_position(), destination_position, directives, range);
         }
 
-        if (directives.empty())
+        if (directives.Count == 0)
         {
-            directives.Delete();
             return false;
         }
 
-        NpcDirective? first = directives.front();
+        NpcDirective? first = directives[0];
         switch (first.get_type())
         {
             case NPC_DIRECTIVE_DOCK:
                 kind = 2;
                 @object = ((NpcDockDirective)first).op.target;
-                directives.Delete();
                 return true;
 
             case NPC_DIRECTIVE_GOTO_VEC:
                 kind = 3;
                 position = ((NpcGotoDirective)first).op.position;
                 radius = 2000.0f;
-                directives.Delete();
                 return true;
         }
-        directives.Delete();
         return false;
     }
 }
@@ -113,10 +101,9 @@ public partial class NothingBehavior
 {
     public NothingBehavior(MetaBehaviorParams? @params) : base(@params)
     {
-        using ComPtr<NpcDelayDirective> delay = new();
-        NewDirective(NPC_DIRECTIVE_DELAY, delay, 1);
-        delay.ptr.set_delay(10000.0f);
-        directive.Assign(delay.ptr);
+        NewDirective(NPC_DIRECTIVE_DELAY, out NpcDelayDirective delay, 1);
+        delay.set_delay(10000.0f);
+        directive = delay;
     }
 
     public override MetaBehavior? clone()
@@ -127,7 +114,7 @@ public partial class NothingBehavior
     public override void apply()
     {
         owner.cancel_directives();
-        owner.add_directive(directive.ptr);
+        owner.add_directive(directive);
         owner.restart_directives();
     }
 }
@@ -171,7 +158,7 @@ public partial class TradeBehavior
                         owner.set_directives(steps, (Pub.AI.DirectivePriority)0);
                         done = true;
                     }
-                    steps.Delete();
+                    steps.Clear();
                     break;
                 }
 
@@ -185,7 +172,7 @@ public partial class TradeBehavior
                 {
                     uint target = 0;
                     uint index = 0;
-                    if (!FindDockReservation(owner.get_id(), ref target, ref index, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<uint>()))
+                    if (!FindDockReservation(owner.get_id(), ref target, ref index))
                     {
                         reverse_route();
                         state = 0;
@@ -211,7 +198,7 @@ public partial class TradeBehavior
 
     public override bool get_destination(ref int kind, ref Vector position, ref uint @object, ref float radius)
     {
-        StdList<GuideWaypoint> waypoints = new(() => new GuideWaypoint());
+        List<GuideWaypoint> waypoints = new();
         Vector from = owner.get_position();
         Vector to = default;
         Matrix3 orientation = default;
@@ -219,14 +206,14 @@ public partial class TradeBehavior
         Pub.SpaceObj.GetLocation(destination, ref to, ref orientation);
         PlanWaypoints(owner.get_system(), from, to, waypoints, 1500.0f);
 
-        if (waypoints.empty() || waypoints.front().kind == 1)
+        if (waypoints.Count == 0 || waypoints[0].kind == 1)
         {
             kind = 2;
             @object = destination;
             return true;
         }
 
-        GuideWaypoint waypoint = waypoints.front();
+        GuideWaypoint waypoint = waypoints[0];
         Vector ring = default;
         Matrix3 ring_orientation = default;
         Pub.SpaceObj.GetLocation(waypoint.start_ring, ref ring, ref ring_orientation);
@@ -281,20 +268,20 @@ public partial class ApproachTask
             {
                 case 0:
                     PlanRoute(owner.get_system(), owner.get_position(), position, directives, radius);
-                    if (directives.empty())
+                    if (directives.Count == 0)
                     {
                         state = 4;
                     }
                     else
                     {
-                        state = directives.front().get_type() == NPC_DIRECTIVE_DOCK ? 2 : 1;
+                        state = directives[0].get_type() == NPC_DIRECTIVE_DOCK ? 2 : 1;
                     }
                     break;
 
                 case 1:
                 {
                     Vector from = default;
-                    NpcDirective? current = owner.get_current().ptr;
+                    NpcDirective? current = owner.get_current();
                     if (current.get_type() == NPC_DIRECTIVE_GOTO_VEC)
                     {
                         from = ((NpcGotoDirective)current).op.position;
@@ -305,13 +292,13 @@ public partial class ApproachTask
                     }
 
                     PlanRoute(owner.get_system(), from, position, directives, radius);
-                    if (directives.empty())
+                    if (directives.Count == 0)
                     {
                         state = 4;
                     }
                     else
                     {
-                        switch (directives.front().get_type())
+                        switch (directives[0].get_type())
                         {
                             case NPC_DIRECTIVE_GOTO_VEC:
                                 state = 1;
@@ -350,17 +337,15 @@ public partial class ApproachTask
 
     public bool wait_for_followers(DirectiveList directives)
     {
-        StdVector<NpcDirectives?> group = new();
-        CollectFollowers(group, owner.leader);
+        List<NpcDirectives?> group = CollectFollowers(owner.leader);
 
         foreach (NpcDirectives? ship in group)
         {
             if (ship.get_id() != owner.get_id() && ship.in_trade_lane())
             {
-                using ComPtr<NpcDelayDirective> delay = new();
-                NewDirective(NPC_DIRECTIVE_DELAY, delay, 1);
-                delay.ptr.set_delay(1.0f);
-                directives.add(delay.ptr);
+                NewDirective(NPC_DIRECTIVE_DELAY, out NpcDelayDirective delay, 1);
+                delay.set_delay(1.0f);
+                directives.Add(delay);
                 return true;
             }
         }
@@ -400,9 +385,8 @@ public partial class WanderBehavior
             away.Normalize();
             away = away * 200.0f;
 
-            using ComPtr<NpcGotoDirective> go = new();
-            SetWanderGoto(go, position + away, 100.0f);
-            directive.Assign(go.ptr);
+            SetWanderGoto(out NpcGotoDirective go, position + away, 100.0f);
+            directive = go;
         }
         else
         {
@@ -413,26 +397,25 @@ public partial class WanderBehavior
 
             bool found = false;
             VectorSet<uint> tried = new();
-            tried.reserve(16);
+            tried.EnsureCapacity(16);
 
             for (uint tries = 0; tries < 16 && !found; tries++)
             {
-                uint index = (uint)(16 * CRuntime.rand() / 0x8000);
-                while (tried.contains(index & 15))
+                uint index = (uint)GameRandom.Next(16);
+                while (tried.Contains(index & 15))
                 {
                     index++;
                 }
                 index &= 15;
-                tried.insert(index);
+                tried.AddUnique(index);
 
                 if ((zone == null || Pub.Zone.ClassifyPoint(zone[0], points[index]) < 1.0f) &&
                     IsWayClear(position, points[index], owner.get_system()))
                 {
                     found = true;
 
-                    using ComPtr<NpcGotoDirective> go = new();
-                    SetWanderGoto(go, points[index], 500.0f);
-                    directive.Assign(go.ptr);
+                    SetWanderGoto(out NpcGotoDirective go, points[index], 500.0f);
+                    directive = go;
                     if (radius < WANDER_RADIUS)
                     {
                         max_radius = WANDER_MAX_RADIUS;
@@ -445,10 +428,9 @@ public partial class WanderBehavior
             {
                 if (radius > 100.0f)
                 {
-                    using ComPtr<NpcDelayDirective> delay = new();
-                    NewDirective(NPC_DIRECTIVE_DELAY, delay, 1);
-                    delay.ptr.set_delay(0.5f);
-                    directive.Assign(delay.ptr);
+                    NewDirective(NPC_DIRECTIVE_DELAY, out NpcDelayDirective delay, 1);
+                    delay.set_delay(0.5f);
+                    directive = delay;
                     radius = radius * 0.5f;
                     max_radius = max_radius * 0.5f;
                 }
@@ -472,16 +454,15 @@ public partial class WanderBehavior
                             target = zone_center;
                         }
 
-                        using ComPtr<NpcGotoDirective> go = new();
-                        SetWanderGoto(go, target, 250.0f);
-                        directive.Assign(go.ptr);
+                        SetWanderGoto(out NpcGotoDirective go, target, 250.0f);
+                        directive = go;
                     }
                 }
             }
         }
 
         owner.cancel_directives();
-        owner.add_directive(directive.ptr);
+        owner.add_directive(directive);
         owner.restart_directives();
     }
 }
@@ -492,12 +473,12 @@ internal static partial class RouteBehaviors_cpp
     internal const float WANDER_MAX_RADIUS = 3000.0f;
     internal const float WANDER_HEIGHT = 500.0f;
 
-    internal static void SetWanderGoto(global::Liberty.Game.Runtime.ComPtr<NpcGotoDirective> go, in Vector position, float range)
+    internal static void SetWanderGoto(out NpcGotoDirective go, in Vector position, float range)
     {
-        NewDirective(NPC_DIRECTIVE_GOTO_VEC, go, 1);
-        go.ptr.set_target(position, range, -1.0f, 0, false, false);
-        go.ptr.op.forceCruise = false;
-        go.ptr.op.noCruise = true;
-        go.ptr.op.keepMoving = true;
+        NewDirective(NPC_DIRECTIVE_GOTO_VEC, out go, 1);
+        go.set_target(position, range, -1.0f, 0, false, false);
+        go.op.forceCruise = false;
+        go.op.noCruise = true;
+        go.op.keepMoving = true;
     }
 }

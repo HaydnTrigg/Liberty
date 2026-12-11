@@ -1,5 +1,6 @@
 global using static Liberty.Game.Server.CommResult;
 global using static Liberty.Game.Server.InvincibilityReason;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 
@@ -13,10 +14,11 @@ public enum CommResult
 {
 }
 
-public partial class SStartupInfo : IClone<SStartupInfo>
+public partial class SStartupInfo
 {
-    public string clientDll { get; set => field = Text.Fit(value, 259); } = "";
-    public string iniPath { get; set => field = Text.Fit(value, 259); } = "";
+    public IClient? client;
+    public IChatClient? chatClient;
+    public string iniPath = "";
     public int maxPlayers;
     public int port;
     public bool allowPvp;
@@ -32,7 +34,8 @@ public partial class SStartupInfo : IClone<SStartupInfo>
 
     public void CopyFrom(SStartupInfo other)
     {
-        clientDll = other.clientDll;
+        client = other.client;
+        chatClient = other.chatClient;
         iniPath = other.iniPath;
         maxPlayers = other.maxPlayers;
         port = other.port;
@@ -43,7 +46,8 @@ public partial class SStartupInfo : IClone<SStartupInfo>
 
     public void Zero()
     {
-        clientDll = "";
+        client = null;
+        chatClient = null;
         iniPath = "";
         maxPlayers = 0;
         port = 0;
@@ -68,7 +72,7 @@ public partial class ServerStats
     }
 }
 
-public abstract partial class IServer : IClone<IServer>
+public abstract partial class IServer
 {
     public abstract void FireWeapon(uint client, XFireWeaponInfo info);
 
@@ -96,7 +100,7 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void ElapseTime(float seconds);
 
-    public abstract void Connect(string? address, ref string password);
+    public abstract void Connect(string? address, string? password);
 
     public abstract void DisConnect(uint client);
 
@@ -108,7 +112,7 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void CharacterSelect(in CHARACTER_ID id, uint client);
 
-    public abstract void CreateNewCharacter(in SCreateCharacterInfo info, uint client);
+    public abstract void CreateNewCharacter(SCreateCharacterInfo info, uint client);
 
     public abstract void DestroyCharacter(in CHARACTER_ID id, uint client);
 
@@ -118,7 +122,7 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void ReqHullStatus(float status, uint client);
 
-    public abstract void ReqCollisionGroups(StdList<CollisionGroupDesc> groups, uint client);
+    public abstract void ReqCollisionGroups(List<CollisionGroupDesc> groups, uint client);
 
     public abstract void ReqEquipment(EquipDescList equipment, uint client);
 
@@ -174,7 +178,7 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void MissionSaveB(uint client, uint slot);
 
-    public abstract void RequestEvent(int type, uint ship, uint target, uint param, uint noTimeout);
+    public abstract void RequestEvent(int type, uint ship, uint target, uint param, bool noTimeout);
 
     public abstract void RequestCancel(int type, uint ship, uint target, uint param);
 
@@ -194,7 +198,7 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void SetWeaponGroup(uint client, string groups);
 
-    public abstract void SetVisitedState(uint client, StdVector<VisitEntry> visits);
+    public abstract void SetVisitedState(uint client, global::System.Collections.Generic.List<VisitEntry> visits);
 
     public abstract void RequestBestPath(uint client, BestPath request);
 
@@ -212,7 +216,7 @@ public abstract partial class IServer : IClone<IServer>
 
     public abstract void InitiateTrade(uint client, uint target);
 
-    public abstract void TerminateTrade(uint client, int accepted);
+    public abstract void TerminateTrade(uint client, TradeResult result);
 
     public abstract void AcceptTrade(uint client, bool accept);
 
@@ -233,16 +237,11 @@ public abstract partial class IServer : IClone<IServer>
     public abstract string? GetServerSig();
 
     public abstract void Dock(uint @base, uint client);
-
-    public IServer Clone()
-    {
-        return (IServer)MemberwiseClone();
-    }
 }
 
 public partial interface IChatServer
 {
-    void SubmitChat(CHAT_ID from, uint size, object? rdl, CHAT_ID to, int system);
+    void SubmitChat(CHAT_ID from, uint size, byte[]? rdl, CHAT_ID to, int system);
 }
 
 public partial class IServerImpl : IServer, IChatServer
@@ -251,7 +250,3 @@ public partial class IServerImpl : IServer, IChatServer
     {
     }
 }
-
-public delegate IServer? GetServerInterfaceProc();
-
-public delegate IChatServer? GetChatServerInterfaceProc();

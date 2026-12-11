@@ -1,4 +1,4 @@
-global using static Liberty.Game.Network.FLPacketServer_h;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
 
@@ -16,9 +16,9 @@ public partial class CDAPCharacterInfo : CDAPacket
     public partial class Character
     {
         public CHARACTER_ID id = new();
-        public byte isNewGame = 0;
-        public byte isAutoSave = 0;
-        public byte inUse = 0;
+        public bool isNewGame = false;
+        public bool isAutoSave = false;
+        public bool inUse = false;
         public string name = "";
         public string description = "";
         public uint descriptionStrID = 0;
@@ -33,13 +33,13 @@ public partial class CDAPCharacterInfo : CDAPacket
         public uint rank = 0;
         public float hullStatus = 0.0f;
         public PacketEquipList equipment = new();
-        public StdList<CollisionGroupDesc> collisionGroups = new();
+        public List<CollisionGroupDesc> collisionGroups = new();
         public PacketCostume? costume;
         public PacketCostume? commCostume;
     }
 
     public uint failedSaves = 0;
-    public StdList<CDAPCharacterInfo.Character?> characters = new();
+    public List<CDAPCharacterInfo.Character?> characters = new();
 }
 
 public partial class CDAPCharSelectVerified : CDAPacket
@@ -74,8 +74,7 @@ public partial class CDAPCreateShip : CDAPCreateObjectPacket
     public ushort groupID = 0;
     public FmtStr firstName = new();
     public FmtStr secondName = new();
-    public uint nameLength = 0;
-    public ushort[]? name;
+    public string? name;
     public uint affiliation = 0;
     public float attitude = 0.0f;
     public bool flagged = false;
@@ -151,12 +150,12 @@ public partial class CDAPCreateLoot : CDAPacket
 
     public void AddItem(in CDAPCreateLoot.Item item)
     {
-        items.push_back(item);
+        items.Add(item);
     }
 
     public uint ownerID = 0;
     public byte reason = 0;
-    public StdList<CDAPCreateLoot.Item> items = new();
+    public List<CDAPCreateLoot.Item> items = new();
 }
 
 public partial class CDAPExplodeAsteroidMine : CDAPacket
@@ -191,7 +190,7 @@ public partial class CDAPDestroyObject : CDAPacket
 public partial class CDAPActivateObject : CDAPacket
 {
     public uint id = 0;
-    public byte active = 0;
+    public bool active = false;
     public uint index = 0;
 }
 
@@ -219,7 +218,7 @@ public partial class CDAPBurnFuse : CDAPacket
     public ushort subObj = 0;
     public float fuseTime = 0.0f;
     public float lifetime = -1.0f;
-    public byte lit = 0;
+    public bool lit = false;
 }
 
 public partial class CDAPFormationUpdate : CDAPacket
@@ -248,7 +247,7 @@ public partial class CDAPMarkObj : CDAPacket
 
 public partial class CDAPMiscObjUpdate : CDAPacket
 {
-    public ushort flags = 0;
+    public MiscObjFields flags = 0;
     public uint player = 0;
     public uint ship = 0;
     public ushort rank = 0;
@@ -258,7 +257,7 @@ public partial class CDAPMiscObjUpdate : CDAPacket
     public uint setBy = 0;
     public string motd = "";
     public uint affiliation = 0xFFFFFFFF;
-    public StdVector<uint> formation = new();
+    public List<uint> formation = new();
 }
 
 public partial class CDAPObjectCargoUpdate : CDAPacket
@@ -268,7 +267,7 @@ public partial class CDAPObjectCargoUpdate : CDAPacket
     public ushort id = 0;
     public ushort count = 1;
     public float status = 1.0f;
-    public byte temporary = 0;
+    public bool temporary = false;
 }
 
 public partial class CDAPRemoteObjectCargoUpdate : CDAPEquipListPacket
@@ -323,13 +322,12 @@ public partial class CDAPSetAddItem : CDAPacket
 {
     public uint archID = 0;
     public uint count = 0;
-    public uint hardpointLength = 0;
     public uint combined = 0;
     public uint id = 0;
     public float status = 0.0f;
     public bool equipped = false;
     public bool temporary = false;
-    public byte[]? hardpoint;
+    public string? hardpoint;
 }
 
 public partial class CDAPSetRemoveItem : CDAPValueTripletPacket
@@ -345,20 +343,20 @@ public partial class CDAPSetReputation : CDAPacket
     public FmtStr firstName = new();
     public FmtStr secondName = new();
     public float attitude = 0.0f;
-    public StdList<FLPACKET_REPRELATION> relations = new();
+    public List<FLPACKET_REPRELATION> relations = new();
     public uint target = 0;
     public uint affiliation = 0xFFFFFFFF;
-    public uint nameLength = 0;
-    public ushort[]? name;
+    public string? name;
 }
 
 public partial class CDAPRequestSpaceScript : CDAPacket
 {
     public uint @object = 0;
-    public uint scriptLength = 0;
     public Vector offset;
     public bool withoutOffset = true;
-    public byte[]? script;
+    public string? script;
+
+    public const int MAX_SCRIPT_LENGTH = 259;
 }
 
 public partial class CDAPSetMissionObjectiveState : CDAPacket
@@ -381,7 +379,7 @@ public partial class CDAPSetMissionObjectives : CDAPacket
     public uint missionType = 0;
     public FmtStr title = new();
     public FmtStr text = new();
-    public StdList<CDAPSetMissionObjectives.Objective?> objectives = new();
+    public List<CDAPSetMissionObjectives.Objective?> objectives = new();
 }
 
 public partial class CDAPSetMissionMessage : CDAPacket
@@ -458,9 +456,9 @@ public partial class CDAPMissionSaveA : CDAPValuePacket
 public partial class CDAPPlayerList : CDAPacket
 {
     public uint action = 3;
-    public ushort[]? name;
+    public string? name;
     public uint player = 0;
-    public byte quiet = 0;
+    public bool quiet = false;
 }
 
 public partial class CDAPGFScriptBehavior : CDAPacket
@@ -603,15 +601,16 @@ public static partial class Globals
     public const uint FLPACKET_SERVER_MISSIONSAVEA = (PACKET_SERVER << 16) | 0x5B;
 }
 
-public static partial class FLPacketServer_h
+[global::System.Flags]
+public enum MiscObjFields : ushort
 {
-    public const int MISCOBJ_GROUP = 0x0001;
-    public const int MISCOBJ_MISSION = 0x0002;
-    public const int MISCOBJ_PLAYER = 0x0004;
-    public const int MISCOBJ_SHIP = 0x0008;
-    public const int MISCOBJ_MOTD = 0x0010;
-    public const int MISCOBJ_AFFILIATION = 0x0020;
-    public const int MISCOBJ_RANK = 0x0040;
-    public const int MISCOBJ_SYSTEM = 0x0080;
-    public const int MISCOBJ_FORMATION = 0x0100;
+    Group = 0x0001,
+    Mission = 0x0002,
+    Player = 0x0004,
+    Ship = 0x0008,
+    Motd = 0x0010,
+    Affiliation = 0x0020,
+    Rank = 0x0040,
+    System = 0x0080,
+    Formation = 0x0100,
 }

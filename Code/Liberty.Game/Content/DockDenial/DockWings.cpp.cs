@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public static partial class Globals
 {
@@ -12,28 +13,27 @@ public static partial class Globals
             return;
         }
 
-        StdVector<NpcDirectives?> wing = new();
-        CollectFollowers(wing, leader.leader);
-        if (wing.size() <= 1)
+        List<NpcDirectives?> wing = CollectFollowers(leader.leader);
+        if (wing.Count <= 1)
         {
             return;
         }
 
-        StdVector<NpcShip?> npcs = new();
-        StdVector<NpcDirectives?> ships = new();
-        for (StdVector<NpcDirectives?>.Iterator it = wing.begin() + 1; it != wing.end(); ++it)
+        List<NpcShip?> npcs = new();
+        List<NpcDirectives?> ships = new();
+        for (int index = 1; index < wing.Count; index++)
         {
-            NpcShip? npc = info.find_npc_ship(it.Value.get_id());
+            NpcShip? npc = info.find_npc_ship(wing[index].get_id());
             if (npc != null)
             {
-                npcs.push_back(npc);
+                npcs.Add(npc);
             }
             else
             {
-                MPlayer? player = FindPlayerByShip(it.Value.get_id());
+                MPlayer? player = FindPlayerByShip(wing[index].get_id());
                 if (player != null && player.get_ship() != null)
                 {
-                    ships.push_back(player.get_ship());
+                    ships.Add(player.get_ship());
                 }
             }
         }
@@ -47,7 +47,7 @@ public static partial class Globals
             if (behavior != null)
             {
                 npc.set_behavior(behavior.clone(), true, false);
-                ((IRefCounted)npc.get_behavior()).Release();
+                ((RefCounted)npc.get_behavior()).Release();
             }
         }
 
@@ -71,13 +71,13 @@ public static partial class Globals
             DirectiveList directives = leader.get_directives();
             uint target = 0;
             uint index = 0;
-            if (!directives.empty())
+            if (directives.Count != 0)
             {
-                NpcDirective? first = directives.front();
+                NpcDirective? first = directives[0];
                 if (first.get_type() == NPC_DIRECTIVE_DOCK)
                 {
                     Pub.AI.DirectiveDockOp dock = ((NpcDockDirective)first).op.Clone();
-                    if (FindDockReservation(player_ship.get_id(), ref dock.target, ref index, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<uint>()))
+                    if (FindDockReservation(player_ship.get_id(), ref dock.target, ref index))
                     {
                         dock.useIndex = true;
                         dock.index = (int)index;
@@ -85,7 +85,7 @@ public static partial class Globals
                     Pub.AI.SubmitDirective(player_ship.get_id(), dock);
                 }
             }
-            else if (FindDockReservation(player_ship.get_id(), ref target, ref index, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<uint>()))
+            else if (FindDockReservation(player_ship.get_id(), ref target, ref index))
             {
                 Pub.AI.DirectiveDockOp dock = new();
                 dock.target = target;
@@ -94,7 +94,6 @@ public static partial class Globals
                 dock.index = (int)index;
                 Pub.AI.SubmitDirective(player_ship.get_id(), dock);
             }
-            directives.Delete();
         }
     }
 
@@ -106,25 +105,24 @@ public static partial class Globals
             return;
         }
 
-        StdVector<NpcDirectives?> wing = new();
-        CollectFollowers(wing, npc.leader);
-        if (wing.empty())
+        List<NpcDirectives?> wing = CollectFollowers(npc.leader);
+        if (wing.Count == 0)
         {
             return;
         }
 
-        for (StdVector<NpcDirectives?>.Iterator it = wing.begin() + 1; it != wing.end(); ++it)
+        for (int member_index = 1; member_index < wing.Count; member_index++)
         {
             DockReservation reservation = new();
             reservation.system = system;
             reservation.scripted = false;
-            reservation.ship = it.Value.get_id();
+            reservation.ship = wing[member_index].get_id();
             reservation.index = index;
             reservation.target = target;
             reservation.at_point = false;
-            SpaceSupport.dock_requests.push_back(reservation);
+            ContentModule.Current.dock_requests.AddLast(reservation);
 
-            Pub.SpaceObj.Dock(it.Value.get_id(), target, index, PROCEED_DOCK);
+            Pub.SpaceObj.Dock(wing[member_index].get_id(), target, index, PROCEED_DOCK);
         }
     }
 
@@ -141,8 +139,7 @@ public static partial class Globals
             return false;
         }
 
-        StdVector<NpcDirectives?> wing = new();
-        CollectFollowers(wing, npc.leader);
+        List<NpcDirectives?> wing = CollectFollowers(npc.leader);
         foreach (NpcDirectives? member in wing)
         {
             if (FindPlayerByShip(member.get_id()) != null)
@@ -171,11 +168,10 @@ public static partial class Globals
             return;
         }
 
-        StdVector<NpcDirectives?> wing = new();
-        CollectFollowers(wing, npc.leader);
-        if (wing.empty())
+        List<NpcDirectives?> wing = CollectFollowers(npc.leader);
+        if (wing.Count == 0)
         {
-            wing.push_back(npc);
+            wing.Add(npc);
         }
         foreach (NpcDirectives? member in wing)
         {
@@ -202,7 +198,7 @@ public static partial class Globals
         uint type = 0;
         if (FindDockReservation(leader, ref target, ref index, ref type) && (type == (uint)TERMINAL_JUMP || type == (uint)TERMINAL_AIRLOCK))
         {
-            SpaceSupport.dock_requests.push_back(new DockReservation(ship, target, (int)index));
+            ContentModule.Current.dock_requests.AddLast(new DockReservation(ship, target, (int)index));
             Pub.SpaceObj.Dock(ship.get_id(), target, (int)index, PROCEED_DOCK);
         }
     }
@@ -216,9 +212,8 @@ public static partial class Globals
         }
 
         uint id = npc.get_id();
-        for (StdList<DockReservation>.Iterator it = SpaceSupport.dock_requests.begin(); it != SpaceSupport.dock_requests.end(); ++it)
+        foreach (DockReservation reservation in ContentModule.Current.dock_requests)
         {
-            DockReservation reservation = it.Value;
             if (reservation.ship == id)
             {
                 Pub.SpaceObj.TerminalInfo terminal = new();

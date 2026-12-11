@@ -16,8 +16,8 @@ public partial class IVP_Impact_Solver_Long_Term : IVP_Contact_Situation
 {
 	public short index_in_fs;
 	public short impacts_while_system;
-	public IVP_BOOL coll_time_is_valid;
-	public IVP_BOOL friction_is_broken;
+	public bool coll_time_is_valid;
+	public bool friction_is_broken;
 
 	public struct impact_data
 	{
@@ -45,7 +45,7 @@ public partial class IVP_Impact_Solver_Long_Term : IVP_Contact_Situation
 	public IVP_Array2<IVP_U_Float_Point> contact_point_cs;
 	public IVP_Array2<IVP_U_Float_Point> contact_cross_nomal_cs;
 
-	public void init_tmp_contact_info() { impacts_while_system = 0; coll_time_is_valid = IVP_FALSE; friction_is_broken = IVP_FALSE; }
+	public void init_tmp_contact_info() { impacts_while_system = 0; coll_time_is_valid = false; friction_is_broken = false; }
 
 	public IVP_Impact_Solver_Long_Term() { init_tmp_contact_info(); }
 
@@ -69,7 +69,7 @@ public partial class IVP_Impact_Solver_Long_Term : IVP_Contact_Situation
 	}
 }
 
-public unsafe partial class IVP_Synapse_Friction
+public partial class IVP_Synapse_Friction
 {
 	public IVP_Synapse_Friction next, prev;
 	public IVP_Real_Object l_obj;
@@ -77,7 +77,7 @@ public unsafe partial class IVP_Synapse_Friction
 	protected IVP_Contact_Point contact_point;
 	protected short status;
 
-	public IVP_Compact_Edge* edge;
+	public IVP_Compact_Edge edge;
 
 	public IVP_Real_Object get_object() { return l_obj; }
 	public IVP_Synapse_Friction get_next() { return next; }
@@ -186,7 +186,7 @@ public partial class IVP_Friction_System : IVP_Controller_Dependent
 	internal short friction_dist_number;
 	internal short complex_not_necessary_number;
 
-	public IVP_BOOL union_find_necessary;
+	public bool union_find_necessary;
 
 	public IVP_Contact_Point get_first_friction_dist() { return first_friction_dist; }
 	public IVP_Contact_Point get_next_friction_dist(IVP_Contact_Point old) { return old.next_dist_in_friction; }

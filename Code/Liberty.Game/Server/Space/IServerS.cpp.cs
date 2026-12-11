@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.IServerS_cpp;
@@ -7,12 +8,12 @@ public partial class IServerImpl
 
     public override void SystemSwitchOutComplete(uint ship, uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         GameObject? @object = null;
         StarSystem? system = null;
         if ((player.@base & ID_MASK) != 0 || (player.ship & ID_MASK) == 0 || !FindObject(ship, ref @object, ref system) ||
@@ -36,7 +37,7 @@ public partial class IServerImpl
         StarSystem? destination = FindStarSystem(toSystem);
         if (destination == null)
         {
-            SERVER_ERROR("Server/Space/IServerS.cpp", 121, "%s", "FATAL: Couldn't find gate destination system!");
+            SERVER_ERROR("Server/Space/IServerS.cpp", 121, "FATAL: Couldn't find gate destination system!");
             return;
         }
 
@@ -60,7 +61,7 @@ public partial class IServerImpl
         }
         else
         {
-            SERVER_ERROR("Server/Space/IServerS.cpp", 145, "Couldn't find arrival gate %s.", arrival.get_string());
+            SERVER_ERROR("Server/Space/IServerS.cpp", 145, $"Couldn't find arrival gate {arrival.get_string()}.");
             position = new Vector(0.0f, 0.0f, 0.0f);
             orientation = Matrix3.Identity;
         }
@@ -82,15 +83,15 @@ public partial class IServerImpl
 
     public override void RequestCreateShip(uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         if ((player.createdShip & ID_MASK) != 0)
         {
-            pClient!.Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(client, true, player.createdShip);
+            ServerModule.Current.pClient!.Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(client, true, player.createdShip);
             return;
         }
 
@@ -104,7 +105,7 @@ public partial class IServerImpl
         }
 
         player.createdShip = id;
-        pClient!.Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(client, valid, id);
+        ServerModule.Current.pClient!.Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(client, valid, id);
     }
 
     public override void LaunchComplete(uint base_id, uint ship)
@@ -127,12 +128,12 @@ public partial class IServerImpl
 
     public override void PlayerLaunch(uint ship, uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         if ((player.ship & ID_MASK) != 0 || (player.createdShip & ID_MASK) == 0 || ship != player.createdShip)
         {
             return;
@@ -153,13 +154,13 @@ public partial class IServerImpl
 
         NewShipInfo create = new();
         create.info.archID = player.get_ship_archetype();
-        create.info.groupID = Players.GetGroupID(client);
+        create.info.groupID = ServerModule.Current.Players.GetGroupID(client);
 
         Archetype.Ship? archetype = Archetype.GetShip(create.info.archID);
         archetype.load();
 
         Vector mount = new Vector(0.0f, 0.0f, 0.0f);
-        HardpointPositionA(archetype.engineIndex, "HpMount", ref mount, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Matrix3>());
+        HardpointPositionA(archetype.engineIndex, "HpMount", ref mount);
 
         uint dockObject = 0;
         int dockIndex = -1;
@@ -173,16 +174,16 @@ public partial class IServerImpl
         launch.dockIndex = (uint)dockIndex;
         launch.orientation = create.info.orientation;
         launch.position = create.info.pos;
-        pClient!.Send_FLPACKET_SERVER_LAUNCH(client, launch);
+        ServerModule.Current.pClient!.Send_FLPACKET_SERVER_LAUNCH(client, launch);
 
         if (!SinglePlayer())
         {
-            pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(client, ship, create.info.groupID);
+            ServerModule.Current.pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(client, ship, create.info.groupID);
 
             uint affiliation = unchecked((uint)(-1));
             int reputation = player.reputation;
             Reputation.Vibe.GetAffiliation(reputation, ref affiliation, false);
-            pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(client, ship, affiliation);
+            ServerModule.Current.pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(client, ship, affiliation);
         }
 
         create.info.velocity = new Vector(0.0f, 0.0f, 0.0f);
@@ -194,7 +195,8 @@ public partial class IServerImpl
         create.info.voiceID = CreateID(player.voice);
         create.info.hitPts = FloatToInt(player.get_relative_health() * archetype.hitPoints);
         create.info.equipment.CopyFrom(new EquipDescVector(player.get_equip_desc_list()));
-        create.info.collisionGroups.CopyFrom(player.get_collision_groups());
+        create.info.collisionGroups.Clear();
+        create.info.collisionGroups.AddRange(player.get_collision_groups());
 
         uint rank = 0;
         Reputation.Vibe.GetRank(create.info.vibe, ref rank);
@@ -227,7 +229,7 @@ public partial class IServerImpl
     {
         GameObject? @object = null;
         StarSystem? system = null;
-        if (!FindObject(Players[client].ship, ref @object, ref system))
+        if (!FindObject(ServerModule.Current.Players[client].ship, ref @object, ref system))
         {
             return;
         }
@@ -239,13 +241,13 @@ public partial class IServerImpl
         }
 
         system.queue_dock(@object, null, @base, true);
-        if (ibase.get_system() == Players[client].system)
+        if (ibase.get_system() == ServerModule.Current.Players[client].system)
         {
             return;
         }
 
         system.update(0.2f);
-        Players[client].flush_visits();
+        ServerModule.Current.Players[client].flush_visits();
 
         SystemExitMessage exit = new();
         exit.system = system.get_id();
@@ -253,7 +255,7 @@ public partial class IServerImpl
         exit.toSystem = ibase.get_system();
         SendControllerMessage((int)CONTROLLER_MSG_SYSTEM_EXIT, exit);
 
-        Players[client].system = exit.toSystem;
+        ServerModule.Current.Players[client].system = exit.toSystem;
 
         SystemEnterMessage enter = new();
         enter.system = exit.toSystem;
@@ -271,7 +273,7 @@ public partial class IServerImpl
         }
 
         StarSystem? system = FindObjectSystem(info.objID);
-        if (system != null && (!Players.is_valid(client) || Players[client].check_position(info.pos)))
+        if (system != null && (!ServerModule.Current.Players.is_valid(client) || ServerModule.Current.Players[client].check_position(info.pos)))
         {
             system.update_object(info, client);
         }
@@ -279,12 +281,12 @@ public partial class IServerImpl
 
     public override void SPMunitionCollision(SSPMunitionCollisionInfo info, uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         if ((player.ship & ID_MASK) == 0 || player.get_relative_health() <= 0.0001)
         {
             return;
@@ -359,7 +361,7 @@ public partial class IServerImpl
         SendControllerMessage((int)CONTROLLER_MSG_COMM_COMPLETE, message);
     }
 
-    public override void RequestEvent(int type, uint ship, uint target, uint param, uint noTimeout)
+    public override void RequestEvent(int type, uint ship, uint target, uint param, bool noTimeout)
     {
         GameObject? @object = FindGameObject(ship);
         if (@object != null)
@@ -406,7 +408,7 @@ public partial class IServerImpl
 
     public override void GoTradelane(uint client, XGoTradelane info)
     {
-        if (info.ship != Players[client].ship)
+        if (info.ship != ServerModule.Current.Players[client].ship)
         {
             return;
         }
@@ -420,7 +422,7 @@ public partial class IServerImpl
 
     public override void StopTradelane(uint client, uint ship, uint ring1, uint ring2)
     {
-        if (ship != Players[client].ship)
+        if (ship != ServerModule.Current.Players[client].ship)
         {
             return;
         }
@@ -440,13 +442,13 @@ public partial class IServerImpl
             return;
         }
 
-        StdVector<IObjRW?> objects = new();
+        List<IObjRW> objects = [];
         foreach (uint id in info.objects)
         {
             GameObject? target = FindGameObject(id);
             if (target != null)
             {
-                objects.push_back(target);
+                objects.Add(target);
             }
         }
         ship.tractor_objects(info.tractor, objects, (int)client);
@@ -475,7 +477,7 @@ public partial class IServerImpl
         GameObject? ship = LiveShip(info.ship);
         if (ship != null)
         {
-            Players[client].terminate_trade();
+            ServerModule.Current.Players[client].terminate_trade();
             ship.jettison_cargo(info.slot, info.count, client);
         }
     }
@@ -485,8 +487,8 @@ public partial class IServerImpl
         GameObject? ship = LiveShip(info.@object);
         if (ship != null)
         {
-            Players[client].terminate_trade();
-            ship.fire_weapons(info.hpIds.data(), (uint)info.hpIds.size(), info.target, (int)client);
+            ServerModule.Current.Players[client].terminate_trade();
+            ship.fire_weapons(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(info.hpIds), (uint)info.hpIds.Count, info.target, (int)client);
         }
     }
 
@@ -495,13 +497,13 @@ public partial class IServerImpl
         GameObject? ship = LiveShip(info.ship);
         if (ship != null && ship.use_item(info.id, info.count, (int)client) == 0)
         {
-            Players[client].terminate_trade();
+            ServerModule.Current.Players[client].terminate_trade();
         }
     }
 
     public override void SPRequestInvincibility(uint ship, bool enable, InvincibilityReason reason, uint client)
     {
-        if (!Players.is_valid(client) || Players[client].ship != ship)
+        if (!ServerModule.Current.Players.is_valid(client) || ServerModule.Current.Players[client].ship != ship)
         {
             return;
         }
@@ -516,13 +518,13 @@ public partial class IServerImpl
         {
             if ((uint)reason == INVULNERABLE_DOCKING)
             {
-                StarSystem? system = FindStarSystem(Players[client].system);
+                StarSystem? system = FindStarSystem(ServerModule.Current.Players[client].system);
                 if (system == null)
                 {
                     return;
                 }
 
-                StdList<IObjRW?> docks = new();
+                global::System.Collections.Generic.List<IObjRW?> docks = new();
                 system.find_docking(docks, 0);
                 bool docking = false;
                 foreach (IObjRW? dock in docks)
@@ -565,11 +567,7 @@ public partial class IServerImpl
         {
             BehaviorEvent message = new();
             message.type = BEHAVIOR_MSG_MANEUVER;
-            ObjectGoneEvent maneuverEvent = new();
-            maneuverEvent.gate = info.target;
-            maneuverEvent.gateType = info.ship;
-            maneuverEvent.ship = info.maneuver;
-            message.data = maneuverEvent;
+            message.data = new ManeuverEvent { maneuver = info.maneuver };
             behavior.receive(message);
         }
 
@@ -585,28 +583,28 @@ public partial class IServerImpl
 
     public override void SetWeaponGroup(uint client, string groups)
     {
-        if (Players.is_valid(client))
+        if (ServerModule.Current.Players.is_valid(client))
         {
-            Players[client].set_weapon_groups(groups);
+            ServerModule.Current.Players[client].set_weapon_groups(groups);
         }
     }
 
-    public override void SetVisitedState(uint client, StdVector<VisitEntry> visits)
+    public override void SetVisitedState(uint client, global::System.Collections.Generic.List<VisitEntry> visits)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        foreach (ref VisitEntry visit in visits)
+        foreach (VisitEntry visit in visits)
         {
-            Players[client].set_visit(visit.id, visit.flags);
+            ServerModule.Current.Players[client].set_visit(visit.id, visit.flags);
         }
     }
 
     public override void RequestBestPath(uint client, BestPath request)
     {
-        if (!Players.is_valid(client) || request.waypoints.size() < 2)
+        if (!ServerModule.Current.Players.is_valid(client) || request.waypoints.Count < 2)
         {
             return;
         }
@@ -623,7 +621,7 @@ public partial class IServerImpl
 
     public override void RequestPlayerStats(uint client)
     {
-        if (Players.is_valid(client))
+        if (ServerModule.Current.Players.is_valid(client))
         {
             uint player = client;
             SendControllerMessage((int)CONTROLLER_MSG_PLAYER_STATS, player);
@@ -640,13 +638,13 @@ public partial class IServerImpl
 
     public override void RequestGroupPositions(uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        StdVector<GroupPosition> positions = new(() => new GroupPosition());
-        CPlayerGroup? group = Players[client].group;
+        global::System.Collections.Generic.List<GroupPosition> positions = new();
+        CPlayerGroup? group = ServerModule.Current.Players[client].group;
         if (group != null)
         {
             int count = (int)group.GetMemberCount();
@@ -658,8 +656,8 @@ public partial class IServerImpl
                     continue;
                 }
 
-                PlayerData player = Players[member];
-                ref GroupPosition position = ref positions.emplace_back();
+                PlayerData player = ServerModule.Current.Players[member];
+                GroupPosition position = new();
                 position.system = player.system;
                 position.reputation = player.reputation;
                 if (player.ship != 0)
@@ -675,33 +673,34 @@ public partial class IServerImpl
                 {
                     position.@base = player.@base;
                 }
+                positions.Add(position);
             }
         }
 
-        pClient!.Send_FLPACKET_COMMON_REQUEST_GROUP_POSITIONS(client, positions);
+        ServerModule.Current.pClient!.Send_FLPACKET_COMMON_REQUEST_GROUP_POSITIONS(client, positions);
     }
 
     public override void SetMissionLog(uint client, MissionLogData log)
     {
-        if (Players.is_valid(client))
+        if (ServerModule.Current.Players.is_valid(client))
         {
-            Players[client].set_mission_log(log);
+            ServerModule.Current.Players[client].set_mission_log(log);
         }
     }
 
     public override void SetInterfaceState(uint client, int state)
     {
-        if (Players.is_valid(client))
+        if (ServerModule.Current.Players.is_valid(client))
         {
-            Players[client].interfaceState = state;
+            ServerModule.Current.Players[client].interfaceState = state;
         }
     }
 
     public override void RequestRankLevel(uint client)
     {
-        if (Players.is_valid(client))
+        if (ServerModule.Current.Players.is_valid(client))
         {
-            pClient!.Send_FLPACKET_COMMON_REQUEST_RANK_LEVEL(client, SinglePlayer() ? Players[client].get_rank() : -1);
+            ServerModule.Current.pClient!.Send_FLPACKET_COMMON_REQUEST_RANK_LEVEL(client, SinglePlayer() ? ServerModule.Current.Players[client].get_rank() : -1);
         }
     }
 
@@ -715,20 +714,20 @@ public partial class IServerImpl
 
     public override void InitiateTrade(uint client, uint target)
     {
-        if (!Players.is_valid(target) || Players[target].tradePartner != client || client == target)
+        if (!ServerModule.Current.Players.is_valid(target) || ServerModule.Current.Players[target].tradePartner != client || client == target)
         {
-            TerminateTrade(client, TRADE_REFUSED);
+            TerminateTrade(client, TradeResult.REFUSED);
             return;
         }
 
-        if (Players[client].tradeOffer != null)
+        if (ServerModule.Current.Players[client].tradeOffer != null)
         {
-            TerminateTrade(client, TRADE_ENDED);
+            TerminateTrade(client, TradeResult.ENDED);
         }
 
-        if (Players[target].tradeOffer != null)
+        if (ServerModule.Current.Players[target].tradeOffer != null)
         {
-            pClient!.PlayerTradeTarget(client, (uint)TRADE_BUSY);
+            ServerModule.Current.pClient!.PlayerTradeTarget(client, TradeResult.BUSY);
             return;
         }
 
@@ -738,47 +737,47 @@ public partial class IServerImpl
         offer.targetOffer = other;
         other.SetTargetPlayerID(client);
         other.targetOffer = offer;
-        Players[client].tradeOffer = offer;
-        Players[target].tradeOffer = other;
+        ServerModule.Current.Players[client].tradeOffer = offer;
+        ServerModule.Current.Players[target].tradeOffer = other;
 
         StopTradeRequest(target);
-        pClient!.PlayerInitiateTrade(client, Players[target].ship);
-        pClient!.PlayerInitiateTrade(target, Players[client].ship);
+        ServerModule.Current.pClient!.PlayerInitiateTrade(client, ServerModule.Current.Players[target].ship);
+        ServerModule.Current.pClient!.PlayerInitiateTrade(target, ServerModule.Current.Players[client].ship);
     }
 
-    public override void TerminateTrade(uint client, int accepted)
+    public override void TerminateTrade(uint client, TradeResult result)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        CPlayerTradeOffer? offer = Players[client].tradeOffer;
+        CPlayerTradeOffer? offer = ServerModule.Current.Players[client].tradeOffer;
         if (offer != null)
         {
-            Players[client].tradeOffer = null;
+            ServerModule.Current.Players[client].tradeOffer = null;
 
             uint partner = offer.GetTargetPlayerID();
             CPlayerTradeOffer? other = partner != 0 ? offer.GetTargetOffer() : null;
             if (other != null)
             {
-                Players[partner].tradeOffer = null;
+                ServerModule.Current.Players[partner].tradeOffer = null;
                 other.Delete();
-                pClient!.PlayerTradeTarget(partner, (uint)accepted);
+                ServerModule.Current.pClient!.PlayerTradeTarget(partner, result);
             }
             offer.Delete();
         }
-        pClient!.PlayerTradeTarget(client, (uint)accepted);
+        ServerModule.Current.pClient!.PlayerTradeTarget(client, result);
     }
 
     public override void AcceptTrade(uint client, bool accept)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        CPlayerTradeOffer? offer = Players[client].tradeOffer;
+        CPlayerTradeOffer? offer = ServerModule.Current.Players[client].tradeOffer;
         if (offer == null)
         {
             return;
@@ -786,9 +785,9 @@ public partial class IServerImpl
 
         offer.SetAccepted(accept);
 
-        PlayerData player = Players[client];
-        PlayerData partner = Players[offer.GetTargetPlayerID()];
-        pClient!.PlayerAcceptTrade(offer.GetTargetPlayerID(), player.ship, accept);
+        PlayerData player = ServerModule.Current.Players[client];
+        PlayerData partner = ServerModule.Current.Players[offer.GetTargetPlayerID()];
+        ServerModule.Current.pClient!.PlayerAcceptTrade(offer.GetTargetPlayerID(), player.ship, accept);
 
         CPlayerTradeOffer? other = partner.tradeOffer;
         if (!other.GetAccepted() || !offer.GetAccepted())
@@ -799,7 +798,7 @@ public partial class IServerImpl
         if (offer.GetMoneyOffered() > (uint)player.get_money() ||
             other.GetMoneyOffered() > (uint)partner.get_money())
         {
-            TerminateTrade(client, TRADE_MISSING);
+            TerminateTrade(client, TradeResult.MISSING);
             return;
         }
 
@@ -810,7 +809,7 @@ public partial class IServerImpl
 
         if (!HasOffered(player, offer) || !HasOffered(partner, other))
         {
-            TerminateTrade(client, TRADE_MISSING);
+            TerminateTrade(client, TradeResult.MISSING);
             return;
         }
 
@@ -823,7 +822,7 @@ public partial class IServerImpl
             received;
         if (playerSpace < 0 || partnerSpace < 0)
         {
-            TerminateTrade(client, TRADE_NO_ROOM);
+            TerminateTrade(client, TradeResult.NO_ROOM);
             return;
         }
 
@@ -838,20 +837,20 @@ public partial class IServerImpl
         StarSystem? system = FindObjectSystem(cship.get_id());
         system.send_cargo(ship);
         system.send_cargo(partnerShip);
-        TerminateTrade(client, TRADE_DONE);
+        TerminateTrade(client, TradeResult.DONE);
     }
 
     public override void SetTradeMoney(uint client, uint money)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        CPlayerTradeOffer? offer = Players[client].tradeOffer;
+        CPlayerTradeOffer? offer = ServerModule.Current.Players[client].tradeOffer;
         if (offer == null)
         {
-            TerminateTrade(client, TRADE_REFUSED);
+            TerminateTrade(client, TradeResult.REFUSED);
             return;
         }
 
@@ -861,21 +860,21 @@ public partial class IServerImpl
         }
         offer.SetMoneyOffered(money);
         offer.SetAccepted(false);
-        pClient!.PlayerSetTradeMoney(client, Players[client].ship, money);
-        pClient!.PlayerSetTradeMoney(offer.GetTargetPlayerID(), Players[client].ship, money);
+        ServerModule.Current.pClient!.PlayerSetTradeMoney(client, ServerModule.Current.Players[client].ship, money);
+        ServerModule.Current.pClient!.PlayerSetTradeMoney(offer.GetTargetPlayerID(), ServerModule.Current.Players[client].ship, money);
     }
 
     public override void AddTradeEquip(uint client, EquipDesc item)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        CPlayerTradeOffer? offer = Players[client].tradeOffer;
+        CPlayerTradeOffer? offer = ServerModule.Current.Players[client].tradeOffer;
         if (offer == null)
         {
-            TerminateTrade(client, TRADE_REFUSED);
+            TerminateTrade(client, TradeResult.REFUSED);
             return;
         }
 
@@ -885,21 +884,21 @@ public partial class IServerImpl
         }
         offer.equipment.add_equipment_item(item, arch_is_combinable(item.get_arch_id()));
         offer.SetAccepted(false);
-        pClient!.PlayerAddTradeEquip(client, Players[client].ship, item);
-        pClient!.PlayerAddTradeEquip(offer.GetTargetPlayerID(), Players[client].ship, item);
+        ServerModule.Current.pClient!.PlayerAddTradeEquip(client, ServerModule.Current.Players[client].ship, item);
+        ServerModule.Current.pClient!.PlayerAddTradeEquip(offer.GetTargetPlayerID(), ServerModule.Current.Players[client].ship, item);
     }
 
     public override void DelTradeEquip(uint client, EquipDesc item)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        CPlayerTradeOffer? offer = Players[client].tradeOffer;
+        CPlayerTradeOffer? offer = ServerModule.Current.Players[client].tradeOffer;
         if (offer == null)
         {
-            TerminateTrade(client, TRADE_REFUSED);
+            TerminateTrade(client, TradeResult.REFUSED);
             return;
         }
 
@@ -914,46 +913,39 @@ public partial class IServerImpl
             offer.equipment.remove_equipment_item(cargo.get_id(), item.get_count());
         }
         offer.SetAccepted(false);
-        pClient!.PlayerRemoveTradeEquip(client, Players[client].ship, item);
-        pClient!.PlayerRemoveTradeEquip(offer.GetTargetPlayerID(), Players[client].ship, item);
+        ServerModule.Current.pClient!.PlayerRemoveTradeEquip(client, ServerModule.Current.Players[client].ship, item);
+        ServerModule.Current.pClient!.PlayerRemoveTradeEquip(offer.GetTargetPlayerID(), ServerModule.Current.Players[client].ship, item);
     }
 
     public override void RequestTrade(uint client, uint target)
     {
-        if (!Players.is_valid(client) || !Players.is_valid(target) || Players[client].tradeOffer != null)
+        if (!ServerModule.Current.Players.is_valid(client) || !ServerModule.Current.Players.is_valid(target) || ServerModule.Current.Players[client].tradeOffer != null)
         {
             return;
         }
 
-        if (Players[target].tradePartner == client)
+        if (ServerModule.Current.Players[target].tradePartner == client)
         {
             InitiateTrade(client, target);
         }
         else
         {
-            Players[client].request_trade(target);
+            ServerModule.Current.Players[client].request_trade(target);
         }
     }
 
     public override void StopTradeRequest(uint client)
     {
-        if (Players.is_valid(client))
+        if (ServerModule.Current.Players.is_valid(client))
         {
-            pClient!.PlayerTradeTarget(client, (uint)TRADE_STOPPED);
-            Players[client].stop_trade_request(true);
+            ServerModule.Current.pClient!.PlayerTradeTarget(client, TradeResult.STOPPED);
+            ServerModule.Current.Players[client].stop_trade_request(true);
         }
     }
 }
 
 internal static partial class IServerS_cpp
 {
-    internal const int TRADE_STOPPED = 0;
-    internal const int TRADE_DONE = 1;
-    internal const int TRADE_REFUSED = 2;
-    internal const int TRADE_MISSING = 3;
-    internal const int TRADE_ENDED = 4;
-    internal const int TRADE_NO_ROOM = 5;
-    internal const int TRADE_BUSY = 6;
 
     internal static GameObject? LiveShip(uint id)
     {

@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Offers_cpp;
 
 public static partial class Globals
@@ -19,14 +20,14 @@ public static partial class Globals
                 mission.set_type(ini.get_value_string(0));
                 mission.min_difficulty = ClampDifficulty(ini.get_value_float(1));
                 mission.max_difficulty = ClampDifficulty(ini.get_value_float(2));
-                npc.missions.push_back(mission);
+                npc.missions.Add(mission);
             }
             else if (ini.is_value("bribe"))
             {
                 BribeRecord bribe = new();
                 if (bribe.read(ini))
                 {
-                    npc.bribes.push_back(bribe);
+                    npc.bribes.Add(bribe);
                 }
             }
             else if (ini.is_value("know"))
@@ -34,7 +35,7 @@ public static partial class Globals
                 KnowRecord know = new();
                 if (know.read(ini))
                 {
-                    npc.knows.push_back(know);
+                    npc.knows.Add(know);
                 }
             }
             else if (ini.is_value("rumor") || ini.is_value("rumor_type2"))
@@ -42,12 +43,12 @@ public static partial class Globals
                 RumorRecord rumor = new();
                 if (rumor.read(ini))
                 {
-                    npc.rumors.push_back(rumor);
+                    npc.rumors.Add(rumor);
                 }
             }
             else if (ini.is_value("room"))
             {
-                npc.rooms.push_back(Pub.GF.FindLocation(@base, ini.get_value_string()));
+                npc.rooms.Add(Pub.GF.FindLocation(@base, ini.get_value_string()));
             }
         }
     }
@@ -59,11 +60,10 @@ public partial class NpcRecord
     {
         offer.type = Offer.NONE;
 
-        weighted_vector<int> choices = new();
-        choices.reserve(5);
-        if (!missions.empty())
+        weighted_vector<int> choices = [];
+        if (missions.Count != 0)
         {
-            choices.push_back(new StdPair<int, float>(Offer.MISSION, MISSION_OFFER_WEIGHT));
+            choices.Add((Offer.MISSION, MISSION_OFFER_WEIGHT));
         }
 
         float reputation = 0.0f;
@@ -73,7 +73,7 @@ public partial class NpcRecord
         {
             if (bribe.is_available(player))
             {
-                choices.push_back(new StdPair<int, float>(Offer.BRIBE, BRIBE_OFFER_WEIGHT));
+                choices.Add((Offer.BRIBE, BRIBE_OFFER_WEIGHT));
                 break;
             }
         }
@@ -82,7 +82,7 @@ public partial class NpcRecord
         {
             if (know.is_available(player, reputation))
             {
-                choices.push_back(new StdPair<int, float>(Offer.KNOWLEDGE, KNOWLEDGE_OFFER_WEIGHT));
+                choices.Add((Offer.KNOWLEDGE, KNOWLEDGE_OFFER_WEIGHT));
                 break;
             }
         }
@@ -95,28 +95,28 @@ public partial class NpcRecord
         }
         if (best != 0)
         {
-            choices.push_back(new StdPair<int, float>(Offer.RUMOR, (float)best));
+            choices.Add((Offer.RUMOR, (float)best));
         }
 
-        if (choices.empty())
+        if (choices.Count == 0)
         {
             return;
         }
 
-        switch (choices.Pick().Value.first)
+        switch (choices[choices.Pick()].value)
         {
         case Offer.MISSION:
             {
-                StdVector<NpcMission>.Iterator mission = RandomElement(ref missions);
+                int mission = RandomElementIndex(missions);
                 uint ship = 0;
                 Pub.Player.GetShipID(player.get_client(), ref ship);
-                if (mission == missions.end() || ship == 0)
+                if (mission == -1 || ship == 0)
                 {
                     break;
                 }
 
                 MissionCreateInfo info = new();
-                if (CreateNpcMission(mission.Value, player, player.get_base()!.@base, affiliation, info))
+                if (CreateNpcMission(missions[mission], player, player.get_base()!.@base, affiliation, info))
                 {
                     offer.type = Offer.MISSION;
                     offer.mission = new MissionOffer(info);
@@ -124,27 +124,28 @@ public partial class NpcRecord
                 else
                 {
                     info.mission!.destroy_parms();
-                    ((IRefCounted)info.mission).Release();
+                    ((RefCounted)info.mission).Release();
                 }
             }
             break;
 
         case Offer.BRIBE:
             {
-                StdVector<BribeRecord> candidates = bribes.CloneDeep();
-                StdVector<BribeRecord>.Iterator bribe = RandomElement(ref candidates);
-                while (!bribe.Value.is_available(player))
+                List<BribeRecord> candidates = bribes.ConvertAll(record => record.Clone());
+                int picked = RandomElementIndex(candidates);
+                while (!candidates[picked].is_available(player))
                 {
-                    candidates.erase(bribe);
-                    bribe = RandomElement(ref candidates);
+                    candidates.RemoveAt(picked);
+                    picked = RandomElementIndex(candidates);
                 }
+                BribeRecord bribe = candidates[picked];
 
                 BribeOffer bribe_offer = new();
-                bribe_offer.reputation = GetBribeReputation(player.get_rep(), bribe.Value.faction, REP_FRIENDLY);
-                bribe_offer.cost = (uint)FloatToInt(bribe.Value.cost * bribe_offer.reputation * 10.0f);
+                bribe_offer.reputation = GetBribeReputation(player.get_rep(), bribe.faction, REP_FRIENDLY);
+                bribe_offer.cost = (uint)FloatToInt(bribe.cost * bribe_offer.reputation * 10.0f);
                 bribe_offer.cost = RoundPrice(bribe_offer.cost);
-                bribe_offer.faction = bribe.Value.faction;
-                bribe_offer.text = bribe.Value.text;
+                bribe_offer.faction = bribe.faction;
+                bribe_offer.text = bribe.text;
                 GetFactionNames(bribe_offer.faction, bribe_offer.faction_names, 3);
                 offer.bribe = bribe_offer;
                 offer.type = Offer.BRIBE;
@@ -153,34 +154,33 @@ public partial class NpcRecord
 
         case Offer.KNOWLEDGE:
             {
-                StdVector<KnowRecord> candidates = knows.CloneDeep();
-                StdVector<KnowRecord>.Iterator know = RandomElement(ref candidates);
-                while (!know.Value.is_available(player, reputation))
+                List<KnowRecord> candidates = knows.ConvertAll(record => record.Clone());
+                int picked = RandomElementIndex(candidates);
+                while (!candidates[picked].is_available(player, reputation))
                 {
-                    candidates.erase(know);
-                    know = RandomElement(ref candidates);
+                    candidates.RemoveAt(picked);
+                    picked = RandomElementIndex(candidates);
                 }
 
-                KnowRecord found = know.Value;
-                offer.know = Std.find_if(knows.begin(), knows.end(), record => record.Equal(found)).Value;
+                KnowRecord found = candidates[picked];
+                offer.know = knows.Find(record => record.Equal(found));
                 offer.type = Offer.KNOWLEDGE;
             }
             break;
 
         case Offer.RUMOR:
             {
-                weighted_vector<RumorRecord> candidates = new();
-                candidates.reserve(rumors.size());
+                weighted_vector<RumorRecord> candidates = [];
                 foreach (RumorRecord rumor in rumors)
                 {
                     uint weight = rumor.get_weight(player, reputation);
                     if (weight != 0)
                     {
-                        candidates.push_back(new StdPair<RumorRecord, float>(rumor, (float)weight));
+                        candidates.Add((rumor, (float)weight));
                     }
                 }
 
-                offer.rumor = candidates.Pick().Value.first;
+                offer.rumor = candidates[candidates.Pick()].value;
                 offer.type = Offer.RUMOR;
             }
             break;
@@ -212,7 +212,7 @@ public partial class Offer
     {
         if ((type == MISSION || type == BRIBE) && @object != null)
         {
-            ((IRefCounted)@object).Release();
+            ((RefCounted)@object).Release();
         }
         @object = null;
         type = NONE;

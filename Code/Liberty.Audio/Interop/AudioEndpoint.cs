@@ -11,26 +11,15 @@ internal static unsafe class AudioEndpoint
     public static int MixChannels(out uint mask)
     {
         mask = 0;
-        using ComPtr<DeviceEnumerator> enumerator = Com.CreateInstance<DeviceEnumerator>(DeviceEnumeratorClass, ClassContext.All);
-        if (enumerator.IsNull)
+        using DeviceEnumerator? enumerator = Com.Create<DeviceEnumerator>(DeviceEnumeratorClass, ClassContext.All);
+        if (enumerator == null)
         {
             return 0;
         }
-        Device* devicePointer = null;
-        if (enumerator.Pointer->GetDefaultAudioEndpoint(DeviceEnumerator.Render, DeviceEnumerator.Console, &devicePointer) < 0)
-        {
-            return 0;
-        }
-        using ComPtr<Device> device = new(devicePointer);
-        Guid clientIid = AudioClient.Iid;
-        AudioClient* clientPointer = null;
-        if (device.Pointer->Activate(&clientIid, ClassContext.All, null, (void**)&clientPointer) < 0)
-        {
-            return 0;
-        }
-        using ComPtr<AudioClient> client = new(clientPointer);
+        using Device? device = enumerator.GetDefaultAudioEndpoint(DeviceEnumerator.Render, DeviceEnumerator.Console);
+        using AudioClient? client = device?.Activate<AudioClient>(ClassContext.All);
         WaveFormatEx* format = null;
-        if (client.Pointer->GetMixFormat(&format) < 0 || format == null)
+        if (client == null || client.GetMixFormat(&format) < 0 || format == null)
         {
             return 0;
         }
@@ -43,12 +32,11 @@ internal static unsafe class AudioEndpoint
         return channels;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DeviceEnumerator : IComInterface
+    private sealed class DeviceEnumerator(nint pointer) : ComObject(pointer), IComObject<DeviceEnumerator>
     {
-        public void** Vtable;
-
         public static Guid Iid => new("a95664d2-9614-4f35-a746-de8db63617e6");
+
+        public static DeviceEnumerator Wrap(nint pointer) => new(pointer);
 
         public const int Render = 0;
 
@@ -56,50 +44,42 @@ internal static unsafe class AudioEndpoint
 
         private const int GetDefaultAudioEndpointSlot = 4;
 
-        public int GetDefaultAudioEndpoint(int dataFlow, int role, Device** device)
+        public Device? GetDefaultAudioEndpoint(int dataFlow, int role)
         {
-            fixed (DeviceEnumerator* self = &this)
-            {
-                return ((delegate* unmanaged[Stdcall]<DeviceEnumerator*, int, int, Device**, int>)Com.Method(self, GetDefaultAudioEndpointSlot))(
-                    self, dataFlow, role, device);
-            }
+            nint device = 0;
+            int result = ((delegate* unmanaged[Stdcall]<nint, int, int, nint*, int>)Method(GetDefaultAudioEndpointSlot))(
+                Pointer, dataFlow, role, &device);
+            return result >= 0 ? Com.Wrap<Device>(device) : null;
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Device : IComInterface
+    private sealed class Device(nint pointer) : ComObject(pointer), IComObject<Device>
     {
-        public void** Vtable;
-
         public static Guid Iid => new("d666063f-1587-4e43-81f1-b948e807363f");
+
+        public static Device Wrap(nint pointer) => new(pointer);
 
         private const int ActivateSlot = 3;
 
-        public int Activate(Guid* iid, ClassContext context, void* parameters, void** result)
+        public T? Activate<T>(ClassContext context) where T : ComObject, IComObject<T>
         {
-            fixed (Device* self = &this)
-            {
-                return ((delegate* unmanaged[Stdcall]<Device*, Guid*, ClassContext, void*, void**, int>)Com.Method(self, ActivateSlot))(
-                    self, iid, context, parameters, result);
-            }
+            Guid iid = T.Iid;
+            nint result = 0;
+            int status = ((delegate* unmanaged[Stdcall]<nint, Guid*, ClassContext, void*, nint*, int>)Method(ActivateSlot))(
+                Pointer, &iid, context, null, &result);
+            return status >= 0 ? Com.Wrap<T>(result) : null;
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct AudioClient : IComInterface
+    private sealed class AudioClient(nint pointer) : ComObject(pointer), IComObject<AudioClient>
     {
-        public void** Vtable;
-
         public static Guid Iid => new("1cb9ad4c-dbfa-4c32-b178-c2f568a703b2");
+
+        public static AudioClient Wrap(nint pointer) => new(pointer);
 
         private const int GetMixFormatSlot = 8;
 
-        public int GetMixFormat(WaveFormatEx** format)
-        {
-            fixed (AudioClient* self = &this)
-            {
-                return ((delegate* unmanaged[Stdcall]<AudioClient*, WaveFormatEx**, int>)Com.Method(self, GetMixFormatSlot))(self, format);
-            }
-        }
+        public int GetMixFormat(WaveFormatEx** format) =>
+            ((delegate* unmanaged[Stdcall]<nint, WaveFormatEx**, int>)Method(GetMixFormatSlot))(Pointer, format);
     }
 }

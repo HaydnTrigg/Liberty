@@ -1,51 +1,55 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.News_cpp;
 
 public static partial class Globals
 {
     public static void LoadNews(INI_Reader ini)
     {
-        foreach (NewsItem news in s_news)
+        List<NewsItem> news = ContentModule.Current.s_news;
+        foreach (NewsItem item in news)
         {
-            news.Delete();
+            item.Delete();
         }
-        s_news.clear();
+        news.Clear();
         while (ini.read_header())
         {
             if (ini.is_header("NewsItem"))
             {
                 NewsItem item = new();
                 ReadNewsItem(ini, item);
-                s_news.push_back(item);
+                news.Add(item);
             }
         }
     }
 
     public static void AddBaseNews(BaseVisit visit, uint @base, MPlayer? player)
     {
-        foreach (NewsItem item in s_news)
+        foreach (NewsItem item in ContentModule.Current.s_news)
         {
-            if (item.bases.contains(@base) && player!.story_state >= item.min_rank && player.story_state <= item.max_rank)
+            if (item.bases.Contains(@base) && player!.story_state >= item.min_rank && player.story_state <= item.max_rank)
             {
                 item.desc.@base = @base;
-                visit.news.push_back(Pub.GF.NewsBroadcastCreate(item.desc));
+                visit.news.Add(Pub.GF.NewsBroadcastCreate(item.desc));
             }
         }
     }
 
     public static void CensusNews(CensusWriter census)
     {
-        for (int i = 0; i < s_news.size(); i++)
+        List<NewsItem> news = ContentModule.Current.s_news;
+        for (int i = 0; i < news.Count; i++)
         {
-            NewsItem item = s_news[i];
-            using CensusScope scope = new(census, "news[%u]", (uint)i);
+            NewsItem item = news[i];
+            using CensusScope scope = new(census, $"news[{(uint)i}]");
             {
                 using CensusScope bases = new(census, "base");
-                census.integer("count", (long)item.bases.size());
-                for (int b = 0; b < item.bases.size(); b++)
+                census.integer("count", (long)item.bases.Count);
+                for (int b = 0; b < item.bases.Count; b++)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)b), 15);
+                    string key = $"[{b}]";
                     census.hex(key, item.bases[b]);
                 }
             }
@@ -62,7 +66,7 @@ public static partial class Globals
             census.text("desc.audio", item.desc.audio);
         }
         using CensusScope scope2 = new(census, "news");
-        census.integer("count", (long)s_news.size());
+        census.integer("count", (long)news.Count);
     }
 }
 
@@ -89,7 +93,7 @@ internal static partial class News_cpp
         public void Delete() => Destruct();
     }
 
-    internal static NamedValue[] NEWS_ICONS =
+    internal static readonly ImmutableArray<NamedValue> NEWS_ICONS =
     [
         new NamedValue { name = "critical", value = 1 },
         new NamedValue { name = "world", value = 2 },
@@ -98,7 +102,6 @@ internal static partial class News_cpp
         new NamedValue { name = "faction", value = 5 },
         new NamedValue { name = "universe", value = 6 },
     ];
-    internal static StdVector<NewsItem> s_news = new(() => new NewsItem());
 
     internal static void ReadMadLib(INI_Reader ini, FmtStr text)
     {
@@ -113,7 +116,7 @@ internal static partial class News_cpp
             {
                 uint @base = 0;
                 Pub.GetBaseID(ref @base, ini.get_value_string());
-                item.bases.insert(@base);
+                item.bases.AddUnique(@base);
             }
             else if (ini.is_value("rank"))
             {
@@ -158,4 +161,9 @@ internal static partial class News_cpp
             }
         }
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly List<NewsItem> s_news = new();
 }

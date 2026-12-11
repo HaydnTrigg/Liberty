@@ -1,4 +1,4 @@
-global using static Liberty.Game.Network.FLPacketCommon_h;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
 
@@ -27,17 +27,7 @@ public partial class CDAPFloatPacket : CDAPacket
 
 public partial class CDAPCollisionGroupList : CDAPacket
 {
-    public void SetGroups(StdList<CollisionGroupDesc> list)
-    {
-        groups.CopyFrom(list);
-    }
-
-    public StdList<CollisionGroupDesc> GetGroups()
-    {
-        return groups;
-    }
-
-    public StdList<CollisionGroupDesc> groups = new();
+    public List<CollisionGroupDesc> groups = new();
 }
 
 public partial struct UpdateObjectData
@@ -63,7 +53,7 @@ public partial class CDAPFireWeapon : CDAPacket
 {
     public uint @object = 0;
     public PacketVector target;
-    public StdVector<ushort> hpIds = new();
+    public List<ushort> hpIds = new();
 }
 
 public partial class CDAPSetTarget : CDAPacket
@@ -119,7 +109,7 @@ public partial class CDAPStopTradelane : CDAPacket
 
 public partial class CDAPPlayerTrade : CDAPacket
 {
-    public uint kind = 0;
+    public PlayerTradeEvent kind = 0;
     public uint reason = 0;
     public uint target = 0;
     public uint money = 0;
@@ -141,7 +131,7 @@ public partial class CDAPTractorObjects : CDAPacket
 {
     public uint ship = 0;
     public ushort tractor = 0;
-    public StdVector<uint> objects = new();
+    public List<uint> objects = new();
 }
 
 public partial class CDAPPopUpDialog : CDAPacket
@@ -159,7 +149,7 @@ public partial class CDAPSetWeaponGroup : CDAPacket
 
 public partial class CDAPSetVisitedState : CDAPacket
 {
-    public StdVector<VisitEntry> visits = new();
+    public List<VisitEntry> visits = new();
 }
 
 public partial class CDAPRequestBestPath : CDAPacket
@@ -175,7 +165,7 @@ public partial class CDAPRequestPlayerStats : CDAPacket
 
 public partial class CDAPRequestGroupPositions : CDAPacket
 {
-    public StdVector<GroupPosition> positions = new();
+    public List<GroupPosition> positions = new();
 }
 
 public partial class CDAPSetMissionLog : CDAPacket
@@ -218,15 +208,14 @@ public static partial class Globals
     public const uint FLPACKET_COMMON_TRACTOROBJECTS = (PACKET_COMMON << 16) | 0x1D;
 }
 
-public static partial class FLPacketCommon_h
+public enum PlayerTradeEvent : byte
 {
-
-    public const int PLAYERTRADE_INITIATE = 0x01;
-    public const int PLAYERTRADE_TERMINATE = 0x02;
-    public const int PLAYERTRADE_SET_MONEY = 0x04;
-    public const int PLAYERTRADE_ADD_EQUIP = 0x08;
-    public const int PLAYERTRADE_DEL_EQUIP = 0x10;
-    public const int PLAYERTRADE_REQUEST = 0x20;
-    public const int PLAYERTRADE_ACCEPT = 0x40;
-    public const int PLAYERTRADE_STOP_REQUEST = 0x80;
+    Initiate = 0x01,
+    Terminate = 0x02,
+    SetMoney = 0x04,
+    AddEquip = 0x08,
+    DelEquip = 0x10,
+    Request = 0x20,
+    Accept = 0x40,
+    StopRequest = 0x80,
 }

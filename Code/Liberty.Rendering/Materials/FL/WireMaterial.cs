@@ -20,7 +20,7 @@ public sealed class WireMaterial : WireMaterialBase
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (context.Vertices == null || vertexCount == 0 || indexCount == 0 || services.Instances is not IMaterialInstances instances)
         {
@@ -52,7 +52,7 @@ public sealed class WireMaterial : WireMaterialBase
         {
             int vertexSize = MaterialVertexFormat.SizeOf(acquire.VertexFormat);
             int colorOffset = MaterialVertexFormat.ColorOffset(acquire.VertexFormat);
-            Span<byte> memory = PipelineAccess.Locked<byte>(PipelineAccess.Memory(acquire), pointIndexCount * vertexSize);
+            Span<byte> memory = acquire.Data.Span[..(pointIndexCount * vertexSize)];
             ReadOnlySpan<ushort> pointIndices = edges.PointIndices.Span;
             ReadOnlySpan<Vector> points = edges.Points.Span;
             int edgeCount = SharpEdgeCount(edges);

@@ -3,7 +3,7 @@ namespace Liberty.Game.Common;
 
 public partial class CEquip
 {
-    public CEquip(uint type, CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary)
+    public CEquip(EquipType type, CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary)
     {
         this.owner = owner;
         this.id = id;
@@ -49,7 +49,7 @@ public partial class CEquip
         return false;
     }
 
-    public virtual bool Update(float delta, uint flags)
+    public virtual bool Update(float delta, UpdateFlags flags)
     {
         return !IsDestroyed();
     }
@@ -131,6 +131,12 @@ public partial class CEquip
     {
     }
 
+    public void GetConnectionPosition(ref Vector position)
+    {
+        Matrix3 orientation = default;
+        GetConnectionPosition(ref position, ref orientation);
+    }
+
     public virtual void EnableController()
     {
     }
@@ -178,12 +184,9 @@ public partial class CEquip
         }
     }
 
-    private static string IdentifyEquipment_buffer = "";
-
-    public string? IdentifyEquipment()
+    public string IdentifyEquipment()
     {
-        IdentifyEquipment_buffer = Text.Fit(CFormat.Sprintf("ID(0x%X) EQ_ID(0x%X) EQ_ARCH(%s)", owner!.get_id(), (int)GetID(), archetype!.archID.get_string()), 64 - 1);
-        return IdentifyEquipment_buffer;
+        return $"ID(0x{owner!.get_id():X}) EQ_ID(0x{GetID():X}) EQ_ARCH({archetype!.archID.get_string()})";
     }
 }
 

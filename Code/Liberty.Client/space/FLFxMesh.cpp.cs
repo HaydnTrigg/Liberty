@@ -30,13 +30,13 @@ internal static partial class FLFxMesh_cpp
 
         public virtual void Update(float seconds)
         {
-            DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, seconds);
+            EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, seconds);
         }
 
         public virtual void Render(global::Liberty.Engine.Cameras.IFxCamera camera)
         {
-            using ScopedRenderState zwrite = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-            using ScopedRenderState zfunc = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction,
+            using ScopedRenderState zwrite = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            using ScopedRenderState zfunc = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction,
                 global::Liberty.Graphics.D3D8Values.CompareLessEqual);
             draw((global::Liberty.Engine.Cameras.IRenderCamera)camera, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum);
         }
@@ -46,7 +46,7 @@ internal static partial class FLFxMesh_cpp
             MaterialLib_Release(ref model_materials);
             if (instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
-                DALib.Engine.DestroyInstance(instance);
+                EngineHost.Engine.DestroyInstance(instance);
                 instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
             }
         }
@@ -57,10 +57,11 @@ internal static partial class FLFxMesh_cpp
 
         public virtual global::Liberty.Rendering.Alchemy.IFxMesh? Create(string? name, Vector position)
         {
-            string file = Text.Fit(CFormat.Sprintf("fx\\misc\\%s.3db", name), 31);
+            string file = $"fx\\misc\\{name}.3db";
+            file = file.Length > 31 ? file[..31] : file;
 
             int archetype = default;
-            if (!Archetype.Load(file, ref archetype, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<global::Liberty.Engine.Scene.Animation.ScriptSet?>()))
+            if (!Archetype.Load(file, ref archetype))
             {
                 return null;
             }
@@ -69,7 +70,7 @@ internal static partial class FLFxMesh_cpp
             fx.load_materials(file, null);
             fx.create(archetype);
             fx.set_position(position);
-            DALib.Engine.ReleaseArchetype(archetype);
+            EngineHost.Engine.ReleaseArchetype(archetype);
             return fx;
         }
     }

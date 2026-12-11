@@ -17,7 +17,7 @@ public partial class NN_OfferDialog
         base.Destruct();
     }
 
-    public override bool setup(Win3D? owner, MsgArg param)
+    public override bool setup(Win3D? owner, object? param)
     {
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         create_static("OfferDialogBackground", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", zero, null, zero,
@@ -43,30 +43,30 @@ public partial class NN_OfferDialog
         return base.setup(owner, param);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         if (message == WIN_CLICKED)
         {
-            if (wParam == MsgArg.Of(closeButton) ||
-                wParam == MsgArg.Of(declineButton) ||
-                wParam == MsgArg.Of(close2Button))
+            if (sender == closeButton ||
+                sender == declineButton ||
+                sender == close2Button)
             {
                 if (callback != null)
                 {
                     callback(user, OFFER_DECLINED);
                 }
-                return 1;
+                return true;
             }
-            if (wParam == MsgArg.Of(acceptButton))
+            if (sender == acceptButton)
             {
                 if (callback != null)
                 {
                     callback(user, OFFER_ACCEPTED);
                 }
-                return 1;
+                return true;
             }
         }
-        return 0;
+        return false;
     }
 
     public virtual bool handle(int @event)
@@ -98,13 +98,13 @@ public partial class NN_OfferDialog
         NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, formatted);
         string chars = NeuroNet_Text()!;
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         RichText_Read(chars, (uint)chars.Length, list, false);
         body!.set_scroll(0, 0);
         body.clear();
         body.append(list);
 
-        title!.handle_message(TEXT_SET_IDS, open_TITLES[mode], 0);
+        title!.replace_text_ids(open_TITLES[mode]);
 
         if (mode == 0 || mode == 3 || mode == 1)
         {
@@ -132,18 +132,14 @@ public partial class NN_OfferDialog
             closeButton!.hide();
             acceptOnly = true;
 
-            var offsetBox = new global::System.Runtime.CompilerServices.StrongBox<Vector>();
-            acceptButton!.handle_message(WIN_GET_OFFSET, MsgArg.Of(offsetBox), 0);
-            Vector offset = offsetBox.Value;
+            Vector offset = acceptButton!.offset;
             Vector middle = new Vector(0.0f, -0.21f, 0.0f);
-            acceptButton.handle_message(WIN_SET_OFFSET, MsgArg.Of(middle), 0);
+            acceptButton.set_model_offset(middle);
             Vector moved = middle - offset;
 
-            var textOffsetBox = new global::System.Runtime.CompilerServices.StrongBox<Vector>();
-            acceptText!.handle_message(WIN_GET_OFFSET, MsgArg.Of(textOffsetBox), 0);
-            Vector textOffset = textOffsetBox.Value;
+            Vector textOffset = acceptText!.offset;
             textOffset += moved;
-            acceptText.handle_message(WIN_SET_OFFSET, MsgArg.Of(textOffset), 0);
+            acceptText.set_model_offset(textOffset);
         }
         list.Delete();
     }

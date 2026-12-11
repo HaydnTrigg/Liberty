@@ -30,9 +30,9 @@ public partial class ZonePopulation
             encounter.zone = zone.zone;
             encounter.set_difficulty(difficulty);
 
-            if (encounter.factions.size() == 0)
+            if (encounter.factions.Count == 0)
             {
-                weighted_vector<uint> factions = new();
+                weighted_vector<uint> factions = [];
                 INI_Reader.State state = new();
                 for (;;)
                 {
@@ -49,19 +49,19 @@ public partial class ZonePopulation
 
                     uint group = 0;
                     Pub.Reputation.GetReputationGroup(ref group, ini.get_value_string(0));
-                    factions.push_back(new StdPair<uint, float>(group, ini.get_value_float(1)));
+                    factions.Add((group, ini.get_value_float(1)));
                 }
                 encounter.factions.CopyFrom(factions);
             }
 
-            encounters.push_back(new StdPair<Encounter, float>(encounter, weight));
+            encounters.Add((encounter, weight));
         }
         else if (ini.is_value("density_restriction"))
         {
             EncounterDensity restriction = new();
             restriction.most = ini.get_value_int(0);
             restriction.ship_class = ini.get_value_string(1);
-            density_restrictions.push_back(restriction);
+            density_restrictions.Add(restriction);
         }
         else if (ini.is_value("population_additive"))
         {
@@ -93,39 +93,23 @@ public partial class ZonePopulation
 
     public int spawn(SpawnLocation spawn, float time, float scale, uint density)
     {
-        int spawned = 0;
-        StdVector<StdPair<Encounter, float>>.Iterator it = encounters.begin();
-        while (it != encounters.end())
-        {
-            if (it.Value.first.update(time))
-            {
-                bool forced = true;
-                spawned += it.Value.first.spawn(spawn, ref forced, density_restrictions);
-                ++it;
-            }
-            else
-            {
-                it = encounters.erase(it);
-            }
-        }
+        int spawned = UpdateEncounters(spawn, time);
 
         int picked = 0;
         if (check_spawn(spawn.transform, scale, density))
         {
-            weighted_vector<int> choices = new();
-            choices.reserve(encounters.size());
-            int index = 0;
-            for (it = encounters.begin(); it != encounters.end(); ++it, ++index)
+            weighted_vector<int> choices = [];
+            for (int index = 0; index < encounters.Count; index++)
             {
-                choices.push_back(new StdPair<int, float>(index, it.Value.second));
+                choices.Add((index, encounters[index].weight));
             }
 
-            StdVector<StdPair<int, float>>.Iterator choice;
-            while ((choice = choices.Pick()) != choices.end() && picked == 0)
+            int choice;
+            while ((choice = choices.Pick()) != -1 && picked == 0)
             {
                 bool forced = false;
-                picked = encounters[choice.Value.first].first.spawn(spawn, ref forced, density_restrictions);
-                choices.erase(choice);
+                picked = encounters[choices[choice].value].value.spawn(spawn, ref forced, density_restrictions);
+                choices.RemoveAt(choice);
             }
         }
 
@@ -152,35 +136,19 @@ public partial class ZonePopulation
 
     public int spawn_ships(SpawnLocation spawn, float time, uint most)
     {
-        int spawned = 0;
-        StdVector<StdPair<Encounter, float>>.Iterator it = encounters.begin();
-        while (it != encounters.end())
-        {
-            if (it.Value.first.update(time))
-            {
-                bool forced = true;
-                spawned += it.Value.first.spawn(spawn, ref forced, density_restrictions);
-                ++it;
-            }
-            else
-            {
-                it = encounters.erase(it);
-            }
-        }
+        int spawned = UpdateEncounters(spawn, time);
 
         int picked = 0;
-        weighted_vector<uint> choices = new();
-        choices.reserve(encounters.size());
-        uint index = 0;
-        for (it = encounters.begin(); it != encounters.end(); ++it, ++index)
+        weighted_vector<uint> choices = [];
+        for (int index = 0; index < encounters.Count; index++)
         {
-            choices.push_back(new StdPair<uint, float>(index, it.Value.second));
+            choices.Add(((uint)index, encounters[index].weight));
         }
 
-        StdVector<StdPair<uint, float>>.Iterator choice;
-        while ((choice = choices.Pick()) != choices.end() && (uint)(picked + spawned) < most)
+        int choice;
+        while ((choice = choices.Pick()) != -1 && (uint)(picked + spawned) < most)
         {
-            Encounter encounter = encounters[(int)choice.Value.first].first;
+            Encounter encounter = encounters[(int)choices[choice].value].value;
             encounter.update(time);
 
             bool forced = false;
@@ -191,11 +159,31 @@ public partial class ZonePopulation
             }
             else
             {
-                choices.erase(choice);
+                choices.RemoveAt(choice);
             }
         }
 
         return picked + spawned;
+    }
+
+    private int UpdateEncounters(SpawnLocation spawn, float time)
+    {
+        int spawned = 0;
+        for (int index = 0; index < encounters.Count;)
+        {
+            Encounter encounter = encounters[index].value;
+            if (encounter.update(time))
+            {
+                bool forced = true;
+                spawned += encounter.spawn(spawn, ref forced, density_restrictions);
+                ++index;
+            }
+            else
+            {
+                encounters.RemoveAt(index);
+            }
+        }
+        return spawned;
     }
 
     public uint get_density()
@@ -205,9 +193,9 @@ public partial class ZonePopulation
 
     public void update_encounters()
     {
-        for (StdVector<StdPair<Encounter, float>>.Iterator it = encounters.begin(); it != encounters.end(); ++it)
+        foreach ((Encounter encounter, float _) in encounters)
         {
-            if (!it.Value.first.update(0.0f))
+            if (!encounter.update(0.0f))
             {
                 return;
             }

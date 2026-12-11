@@ -1,10 +1,12 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Linq;
 using static Liberty.Game.Content.Routes_cpp;
 
 public static partial class Globals
 {
-    public static bool PlanWaypoints(SystemInfo? system, in Vector from, in Vector to, StdList<GuideWaypoint> waypoints, float radius)
+    public static bool PlanWaypoints(SystemInfo? system, in Vector from, in Vector to, List<GuideWaypoint> waypoints, float radius)
     {
         TradeLaneRing target = FindNearestLaneEnd(system, to);
         RoutePlanner planner = new(from, to);
@@ -21,7 +23,7 @@ public static partial class Globals
 
         bool arrived = (current.position - target.position).MagnitudeSquared() <= LANE_END_RANGE_SQUARED;
 
-        while (current.ring != target.ring && !planner.routes.empty() && !arrived)
+        while (current.ring != target.ring && planner.routes.Count > 0 && !arrived)
         {
             planner.extend(current);
             planner.pick_route(system, current);
@@ -30,71 +32,68 @@ public static partial class Globals
         }
 
         planner.get_route(current, waypoints, false);
-        waypoints.push_back(new GuideWaypoint(current.position, to));
+        waypoints.Add(new GuideWaypoint(current.position, to));
 
         if (planner.get_cost(system, waypoints) > (from - to).Magnitude() / CRUISE_SPEED)
         {
             return StraightRoute(from, to, radius, waypoints);
         }
 
-        StdList<GuideWaypoint>.Iterator first = waypoints.begin();
-
-        if (first != waypoints.end())
+        if (waypoints.Count > 0)
         {
+            GuideWaypoint first = waypoints[0];
             TradeLaneRings rings = new();
 
-            GetLaneOfRing(system, first.Value.start_ring, rings);
+            GetLaneOfRing(system, first.start_ring, rings);
 
-            TradeLaneRing nearest = FindNearestRing(from, rings, in first.Value.end);
+            TradeLaneRing nearest = FindNearestRing(from, rings, first.end);
 
-            first.Value.start_ring = nearest.ring;
-            first.Value.start = nearest.position;
-            if (first.Value.start_ring == first.Value.end_ring)
+            first.start_ring = nearest.ring;
+            first.start = nearest.position;
+            if (first.start_ring == first.end_ring)
             {
-                waypoints.pop_front();
-                if (waypoints.empty())
+                waypoints.RemoveAt(0);
+                if (waypoints.Count == 0)
                 {
-                    waypoints.push_back(new GuideWaypoint(from, to));
+                    waypoints.Add(new GuideWaypoint(from, to));
                 }
             }
         }
         return true;
     }
 
-    public static bool FindPlayerPath(SystemInfo? system, in Vector from, in Vector to, StdList<GuideWaypoint> path, float radius)
+    public static bool FindPlayerPath(SystemInfo? system, in Vector from, in Vector to, List<GuideWaypoint> path, float radius)
     {
         bool found = PlanWaypoints(system, from, to, path, radius);
 
         if (!found)
         {
-            path.clear();
-            path.push_back(new GuideWaypoint(from, to));
+            path.Clear();
+            path.Add(new GuideWaypoint(from, to));
         }
         return found;
     }
 
     public static void PlanRoute(SystemInfo? system, in Vector from, in Vector to, DirectiveList directives, float radius)
     {
-        StdList<GuideWaypoint> waypoints = new(() => new GuideWaypoint());
+        List<GuideWaypoint> waypoints = new();
 
         PlanWaypoints(system, from, to, waypoints, radius);
-        for (StdList<GuideWaypoint>.Iterator it = waypoints.begin(); it != waypoints.end(); ++it)
+        foreach (GuideWaypoint waypoint in waypoints)
         {
-            if (it.Value.kind == 0)
+            if (waypoint.kind == 0)
             {
-                using global::Liberty.Game.Runtime.ComPtr<NpcDockDirective> directive = new();
 
-                NewDirective(NPC_DIRECTIVE_DOCK, directive, 1);
-                directive.ptr!.set_target(it.Value.start_ring, it.Value.end_ring);
-                directives.add(directive.ptr);
+                NewDirective(NPC_DIRECTIVE_DOCK, out NpcDockDirective directive, 1);
+                directive.set_target(waypoint.start_ring, waypoint.end_ring);
+                directives.Add(directive);
             }
-            else if (it.Value.kind == 1)
+            else if (waypoint.kind == 1)
             {
-                using global::Liberty.Game.Runtime.ComPtr<NpcGotoDirective> directive = new();
 
-                NewDirective(NPC_DIRECTIVE_GOTO_VEC, directive, 1);
-                directive.ptr!.set_target(it.Value.end, radius, -1.0f, 0, false, false);
-                directives.add(directive.ptr);
+                NewDirective(NPC_DIRECTIVE_GOTO_VEC, out NpcGotoDirective directive, 1);
+                directive.set_target(waypoint.end, radius, -1.0f, 0, false, false);
+                directives.Add(directive);
             }
         }
     }
@@ -105,6 +104,11 @@ internal static partial class Routes_cpp
     internal const float CRUISE_SPEED = 300.0f;
     internal const float LANE_SPEED = 2500.0f;
     internal const float LANE_END_RANGE_SQUARED = 121000000.0f;
+
+    internal static IEnumerable<GuideWaypoint> CloneWaypoints(List<GuideWaypoint> route)
+    {
+        return route.Select(waypoint => waypoint.Clone());
+    }
 
     internal static GuideWaypoint Reversed(GuideWaypoint leg)
     {
@@ -128,20 +132,20 @@ internal static partial class Routes_cpp
 
         public bool start_routes(SystemInfo? system)
         {
-            StdVector<TradeLane> lanes = system!.get_trade_lanes();
+            List<TradeLane> lanes = system!.get_trade_lanes();
 
-            for (StdVector<TradeLane>.Iterator lane = lanes.begin(); lane != lanes.end(); ++lane)
+            foreach (TradeLane lane in lanes)
             {
                 GuideWaypoint leg = new();
 
                 leg.kind = 0;
-                leg.start_ring = !lane.Value.rings.empty() ? lane.Value.rings.front().ring : 0;
-                leg.end_ring = !lane.Value.rings.empty() ? lane.Value.rings.back().ring : 0;
-                leg.start = lane.Value.start;
-                leg.end = lane.Value.end;
-                legs.push_back(leg);
+                leg.start_ring = lane.rings.Count != 0 ? lane.rings[0].ring : 0;
+                leg.end_ring = lane.rings.Count != 0 ? lane.rings[^1].ring : 0;
+                leg.start = lane.start;
+                leg.end = lane.end;
+                legs.Add(leg);
             }
-            if (!routes.empty())
+            if (routes.Count > 0)
             {
                 return true;
             }
@@ -156,45 +160,43 @@ internal static partial class Routes_cpp
 
             Vector position = default;
 
-            for (StdList<GuideWaypoint>.Iterator it = legs.begin(); it != legs.end(); ++it)
+            for (int index = 0; index < legs.Count; index++)
             {
-                if (last.ring == it.Value.start_ring)
+                GuideWaypoint leg = legs[index];
+                if (last.ring == leg.start_ring)
                 {
-                    position = it.Value.end;
-                    routes.push_back(new StdList<GuideWaypoint>([Reversed(it.Value)], () => new GuideWaypoint()));
-                    legs.erase(it);
+                    position = leg.end;
+                    routes.Add([Reversed(leg)]);
+                    legs.RemoveAt(index);
                     break;
                 }
-                if (last.ring == it.Value.end_ring)
+                if (last.ring == leg.end_ring)
                 {
-                    position = it.Value.start;
-                    routes.push_back(new StdList<GuideWaypoint>([it.Value.Clone()], () => new GuideWaypoint()));
-                    legs.erase(it);
+                    position = leg.start;
+                    routes.Add([leg.Clone()]);
+                    legs.RemoveAt(index);
                     break;
                 }
             }
-            if (routes.empty())
+            if (routes.Count == 0)
             {
                 return false;
             }
 
-            for (StdList<GuideWaypoint>.Iterator it = legs.begin(); it != legs.end();)
+            legs.RemoveAll(leg =>
             {
-                if ((position - it.Value.start).MagnitudeSquared() < LANE_END_RANGE_SQUARED)
+                if ((position - leg.start).MagnitudeSquared() < LANE_END_RANGE_SQUARED)
                 {
-                    routes.push_back(new StdList<GuideWaypoint>([it.Value.Clone()], () => new GuideWaypoint()));
-                    it = legs.erase(it);
+                    routes.Add([leg.Clone()]);
+                    return true;
                 }
-                else if ((position - it.Value.end).MagnitudeSquared() < LANE_END_RANGE_SQUARED)
+                if ((position - leg.end).MagnitudeSquared() < LANE_END_RANGE_SQUARED)
                 {
-                    routes.push_back(new StdList<GuideWaypoint>([Reversed(it.Value)], () => new GuideWaypoint()));
-                    it = legs.erase(it);
+                    routes.Add([Reversed(leg)]);
+                    return true;
                 }
-                else
-                {
-                    ++it;
-                }
-            }
+                return false;
+            });
             return true;
         }
 
@@ -202,20 +204,20 @@ internal static partial class Routes_cpp
         {
             float best = -1.0f;
 
-            for (StdList<StdList<GuideWaypoint>>.Iterator route = routes.begin(); route != routes.end(); ++route)
+            foreach (List<GuideWaypoint> route in routes)
             {
                 float cost = 0.0f;
 
-                for (StdList<GuideWaypoint>.Iterator it = route.Value.begin(); it != route.Value.end(); ++it)
+                foreach (GuideWaypoint waypoint in route)
                 {
-                    cost += ((it.Value.start - start).MagnitudeSquared() + (it.Value.start - end).MagnitudeSquared()) +
-                        ((it.Value.end - start).MagnitudeSquared() + (it.Value.end - end).MagnitudeSquared());
+                    cost += ((waypoint.start - start).MagnitudeSquared() + (waypoint.start - end).MagnitudeSquared()) +
+                        ((waypoint.end - start).MagnitudeSquared() + (waypoint.end - end).MagnitudeSquared());
                 }
 
                 if (cost < best || best < 0.0f)
                 {
                     best = cost;
-                    GetLaneRing(system, route.Value.back().end_ring, ring);
+                    GetLaneRing(system, route[^1].end_ring, ring);
                 }
             }
         }
@@ -225,15 +227,15 @@ internal static partial class Routes_cpp
             TradeLaneRings lane = new();
 
             GetLaneOfRing(system, ring.ring, lane);
-            if (lane.empty())
+            if (lane.Count == 0)
             {
                 lane_end.position = new Vector(0.0f, 0.0f, 0.0f);
                 lane_end.ring = 0;
                 return false;
             }
 
-            TradeLaneRing first = lane.front();
-            TradeLaneRing last = lane.back();
+            TradeLaneRing first = lane[0];
+            TradeLaneRing last = lane[^1];
 
             if (first.ring != ring.ring &&
                 (last.ring == ring.ring ||
@@ -248,32 +250,33 @@ internal static partial class Routes_cpp
             return true;
         }
 
-        public float get_cost(SystemInfo? system, StdList<GuideWaypoint> route)
+        public float get_cost(SystemInfo? system, List<GuideWaypoint> route)
         {
             float cost = 0.0f;
 
-            for (StdList<GuideWaypoint>.Iterator it = route.begin(); it != route.end(); ++it)
+            for (int index = 0; index < route.Count; index++)
             {
-                if (it == route.begin())
+                GuideWaypoint waypoint = route[index];
+                if (index == 0)
                 {
                     TradeLaneRings lane = new();
 
-                    GetLaneOfRing(system, it.Value.start_ring, lane);
-                    if (!lane.empty())
+                    GetLaneOfRing(system, waypoint.start_ring, lane);
+                    if (lane.Count != 0)
                     {
-                        TradeLaneRing nearest = FindNearestRing(start, lane, in end);
+                        TradeLaneRing nearest = FindNearestRing(start, lane, end);
 
                         cost += (nearest.position - start).Magnitude() / CRUISE_SPEED;
                     }
                 }
 
-                if (it.Value.kind == 1)
+                if (waypoint.kind == 1)
                 {
-                    cost += (it.Value.start - it.Value.end).Magnitude() / CRUISE_SPEED;
+                    cost += (waypoint.start - waypoint.end).Magnitude() / CRUISE_SPEED;
                 }
                 else
                 {
-                    cost += (it.Value.start - it.Value.end).Magnitude() / LANE_SPEED;
+                    cost += (waypoint.start - waypoint.end).Magnitude() / LANE_SPEED;
                 }
             }
             return cost;
@@ -281,34 +284,33 @@ internal static partial class Routes_cpp
 
         public void extend(TradeLaneRing ring)
         {
-            StdList<GuideWaypoint> route = new(() => new GuideWaypoint());
+            List<GuideWaypoint> route = new();
 
             get_route(ring, route, true);
-            for (StdList<GuideWaypoint>.Iterator leg = legs.begin(); leg != legs.end(); ++leg)
+            foreach (GuideWaypoint leg in legs)
             {
-                if ((leg.Value.start - ring.position).MagnitudeSquared() <= LANE_END_RANGE_SQUARED)
+                if ((leg.start - ring.position).MagnitudeSquared() <= LANE_END_RANGE_SQUARED)
                 {
-                    routes.push_back(route.CloneDeep());
-                    routes.back().push_back(leg.Value.Clone());
+                    routes.Add([.. CloneWaypoints(route), leg.Clone()]);
                 }
-                else if ((leg.Value.end - ring.position).MagnitudeSquared() <= LANE_END_RANGE_SQUARED)
+                else if ((leg.end - ring.position).MagnitudeSquared() <= LANE_END_RANGE_SQUARED)
                 {
-                    routes.push_back(route.CloneDeep());
-                    routes.back().push_back(Reversed(leg.Value));
+                    routes.Add([.. CloneWaypoints(route), Reversed(leg)]);
                 }
             }
         }
 
-        public void get_route(TradeLaneRing ring, StdList<GuideWaypoint> route, bool remove)
+        public void get_route(TradeLaneRing ring, List<GuideWaypoint> route, bool remove)
         {
-            for (StdList<StdList<GuideWaypoint>>.Iterator it = routes.begin(); it != routes.end(); ++it)
+            for (int index = 0; index < routes.Count; index++)
             {
-                if (it.Value.back().end_ring == ring.ring)
+                if (routes[index][^1].end_ring == ring.ring)
                 {
-                    route.CopyFromDeep(it.Value);
+                    route.Clear();
+                    route.AddRange(CloneWaypoints(routes[index]));
                     if (remove)
                     {
-                        routes.erase(it);
+                        routes.RemoveAt(index);
                     }
                     return;
                 }
@@ -317,28 +319,25 @@ internal static partial class Routes_cpp
 
         public void remove_lane(uint ring)
         {
-            for (StdList<GuideWaypoint>.Iterator it = legs.begin(); it != legs.end(); ++it)
+            int index = legs.FindIndex(leg => leg.end_ring == ring);
+            if (index >= 0)
             {
-                if (it.Value.end_ring == ring)
-                {
-                    legs.erase(it);
-                    return;
-                }
+                legs.RemoveAt(index);
             }
         }
 
-        public StdList<StdList<GuideWaypoint>> routes = new();
-        public StdList<GuideWaypoint> legs = new(() => new GuideWaypoint());
+        public List<List<GuideWaypoint>> routes = new();
+        public List<GuideWaypoint> legs = new();
         public Vector start;
         public Vector end;
     }
 
-    internal static bool StraightRoute(in Vector from, in Vector to, float radius, StdList<GuideWaypoint> waypoints)
+    internal static bool StraightRoute(in Vector from, in Vector to, float radius, List<GuideWaypoint> waypoints)
     {
-        waypoints.clear();
+        waypoints.Clear();
         if ((from - to).MagnitudeSquared() > radius * radius)
         {
-            waypoints.push_back(new GuideWaypoint(from, to));
+            waypoints.Add(new GuideWaypoint(from, to));
             return true;
         }
         return false;

@@ -8,7 +8,7 @@ public static partial class Globals
     {
         active = false;
         current = null;
-        suspended = 0;
+        suspended = false;
     }
 
     public static void SupportHandler_ResetHotspot()
@@ -26,7 +26,7 @@ public static partial class Globals
 
     public static bool SupportHandler_MouseMove(global::Liberty.Platform.Interop.Point? point)
     {
-        if (suspended != 0)
+        if (suspended)
         {
             return false;
         }
@@ -46,7 +46,7 @@ public static partial class Globals
 
     public static bool SupportHandler_MouseButton(uint message, global::Liberty.Platform.Interop.Point? point)
     {
-        if (suspended != 0)
+        if (suspended)
         {
             return false;
         }
@@ -72,19 +72,19 @@ public static partial class Globals
 
     public static void SupportHandler_Set()
     {
-        suspended = 1;
+        suspended = true;
     }
 
     public static void SupportHandler_Clear()
     {
-        suspended = 0;
+        suspended = false;
     }
 
 }
 
 internal static partial class SupportHandler_cpp
 {
-    internal static int suspended = 0;
+    internal static bool suspended = false;
     internal static Hotspot? current;
     internal static bool active = false;
     internal static global::Liberty.Platform.Interop.Point lastPoint;

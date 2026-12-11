@@ -1,7 +1,7 @@
 
 namespace Liberty.Client;
 
-public partial class LodRanges : IClone<LodRanges>
+public partial class LodRanges
 {
     public LodRanges()
     {

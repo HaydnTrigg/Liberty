@@ -1,5 +1,9 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using static System.FormattableString;
 using static Liberty.Game.Content.Player_cpp;
 
 public partial class MPlayer
@@ -13,7 +17,7 @@ public partial class MPlayer
         @base = null;
         can_dock = true;
         can_tl = true;
-        flags = 0;
+        flags = PlayerFlags.None;
         flags_timer = NO_TIME;
         mission = 0;
         story_state = 0;
@@ -26,15 +30,15 @@ public partial class MPlayer
 
     public virtual void Release()
     {
-        --RefCounted_state.refCount;
+        --refCount;
     }
 
-    public uint get_flags()
+    public PlayerFlags get_flags()
     {
         return flags;
     }
 
-    public void set_flags(uint flags)
+    public void set_flags(PlayerFlags flags)
     {
         this.flags = flags;
     }
@@ -132,49 +136,49 @@ public partial class MPlayer
         story_state = state;
     }
 
-    public void set_dock(bool can_dock, StdVector<uint>? exceptions)
+    public void set_dock(bool can_dock, List<uint>? exceptions)
     {
         this.can_dock = can_dock;
-        dock_exceptions.clear();
-        if (exceptions != null && !exceptions.empty())
+        dock_exceptions.Clear();
+        foreach (uint exception in exceptions ?? [])
         {
-            dock_exceptions.CopyFrom(exceptions);
+            dock_exceptions.Add(exception);
         }
     }
 
     public bool may_dock(uint target)
     {
-        bool excepted = Std.find(dock_exceptions.begin(), dock_exceptions.end(), target) != dock_exceptions.end();
+        bool excepted = dock_exceptions.Contains(target);
         return can_dock != excepted;
     }
 
-    public void set_trade_lanes(bool can_tl, StdVector<StdPair<uint, uint>>? exceptions)
+    public void set_trade_lanes(bool can_tl, List<TradeLaneException>? exceptions)
     {
         this.can_tl = can_tl;
-        tl_exceptions.clear();
-        if (exceptions != null && !exceptions.empty())
+        tl_exceptions.Clear();
+        if (exceptions != null && exceptions.Count != 0)
         {
-            tl_exceptions.CopyFrom(exceptions);
+            tl_exceptions.AddRange(exceptions);
         }
     }
 
     public int check_trade_lane(uint ring, uint next)
     {
         int result = can_tl ? 0 : 1;
-        if (system == null || tl_exceptions.empty())
+        if (system == null || tl_exceptions.Count == 0)
         {
             return result;
         }
 
-        StdVector<TradeLaneRing> lane = new();
+        List<TradeLaneRing> lane = new();
         system.get_trade_lane(ring, lane);
         foreach (TradeLaneRing it in lane)
         {
-            foreach (ref StdPair<uint, uint> exception in tl_exceptions)
+            foreach (TradeLaneException exception in tl_exceptions)
             {
-                if (it.ring == exception.first && ring == exception.first)
+                if (it.ring == exception.first_ring && ring == exception.first_ring)
                 {
-                    if (IsBetweenRings(lane, exception.first, exception.second, next))
+                    if (IsBetweenRings(lane, exception.first_ring, exception.last_ring, next))
                     {
                         result = can_tl ? 1 : 0;
                     }
@@ -233,9 +237,9 @@ public partial class MPlayer
         return member;
     }
 
-    public void get_group_members(StdVector<uint> members)
+    public List<uint> get_group_members()
     {
-        members.CopyFrom(GetGroupMembers(client));
+        return GetGroupMembers(client);
     }
 
     public uint get_mission()
@@ -265,10 +269,10 @@ public partial class MPlayer
     {
         if (@base != 0 && !npc.IsEmpty())
         {
-            StdVector<VisitedNpc>.Iterator meeting = find_meeting(@base, npc.get_id());
-            if (meeting != vnpcs.end())
+            VisitedNpc? meeting = find_meeting(@base, npc.get_id());
+            if (meeting != null)
             {
-                meeting.Value.state = MISSION_RUNNING;
+                meeting.state = MISSION_RUNNING;
             }
         }
 
@@ -346,8 +350,8 @@ public partial class MPlayer
 
     public int get_meeting_count(uint @base, uint npc)
     {
-        StdVector<VisitedNpc>.Iterator it = find_meeting(@base, npc);
-        return it != vnpcs.end() ? it.Value.count : 0;
+        VisitedNpc? meeting = find_meeting(@base, npc);
+        return meeting != null ? meeting.count : 0;
     }
 
     public bool get_vnpc_state(uint @base, in ID_String npc, ref int state)
@@ -370,27 +374,27 @@ public partial class MPlayer
             return;
         }
 
-        StdVector<VisitedNpc>.Iterator it = find_meeting(@base, npc.get_id());
-        if (it == vnpcs.end() || it.Value.count == 0)
+        VisitedNpc? meeting = find_meeting(@base, npc.get_id());
+        if (meeting == null || meeting.count == 0)
         {
-            vnpcs.push_back(new VisitedNpc(@base, npc.get_id(), 1, 0));
+            vnpcs.Add(new VisitedNpc(@base, npc.get_id(), 1, 0));
             return;
         }
 
-        if (it.Value.state != MISSION_RUNNING)
+        if (meeting.state != MISSION_RUNNING)
         {
-            it.Value.state = 0;
+            meeting.state = 0;
         }
-        it.Value.count++;
+        meeting.count++;
     }
 
     public uint get_known(uint id)
     {
-        foreach (ref StdPair<uint, uint> it in known)
+        foreach (PlayerKnowledge it in known)
         {
-            if (it.first == id)
+            if (it.id == id)
             {
-                return it.second;
+                return it.count;
             }
         }
         return 0;
@@ -398,26 +402,26 @@ public partial class MPlayer
 
     public void learn(uint knowledge)
     {
-        foreach (ref StdPair<uint, uint> it in known)
+        foreach (ref PlayerKnowledge it in CollectionsMarshal.AsSpan(known))
         {
-            if (it.first == knowledge)
+            if (it.id == knowledge)
             {
-                it.second++;
+                it.count++;
                 return;
             }
         }
-        known.push_back(new StdPair<uint, uint>(knowledge, 1));
+        known.Add(new PlayerKnowledge(knowledge, 1));
     }
 
-    public void save(CFile? file)
+    public void save(TextWriter? file)
     {
         VectorSet<uint> gates = new();
         GetLockedGates(client, gates);
 
-        CFile.fprintf(file!, "[%s]\n", "mPlayer");
+        file!.WriteLine("[mPlayer]");
         foreach (uint gate in gates)
         {
-            CFile.fprintf(file!, "%s = %u\n", "locked_gate", gate);
+            file!.WriteLine(Invariant($"locked_gate = {gate}"));
         }
 
         foreach (VisitedNpc npc in vnpcs)
@@ -427,25 +431,24 @@ public partial class MPlayer
 
             ID_String nickname = new();
             nickname.id = npc.second;
-            CFile.fprintf(file!, "%s = %u, %u, %u, %u ; %s, %s\n", "vnpc", npc.first, nickname.get_id(), npc.count, npc.state,
-                base_name, nickname.get_string());
+            file!.WriteLine(Invariant($"vnpc = {npc.first}, {nickname.get_id()}, {(uint)npc.count}, {(uint)npc.state} ; {base_name}, {nickname.get_string()}"));
         }
 
-        foreach (ref StdPair<uint, uint> rumor in known)
+        foreach (PlayerKnowledge rumor in known)
         {
-            CFile.fprintf(file!, "%s = %u, %u\n", "rumor", rumor.first, rumor.second);
+            file!.WriteLine(Invariant($"rumor = {rumor.id}, {rumor.count}"));
         }
 
-        CFile.fprintf(file!, "%s = %d\n", "can_dock", can_dock ? 1 : 0);
+        file!.WriteLine(Invariant($"can_dock = {(can_dock ? 1 : 0)}"));
         foreach (uint dock in dock_exceptions)
         {
-            CFile.fprintf(file!, "%s = %u\n", "dock_exception", dock);
+            file!.WriteLine(Invariant($"dock_exception = {dock}"));
         }
 
-        CFile.fprintf(file!, "%s = %d\n", "can_tl", can_tl ? 1 : 0);
-        foreach (ref StdPair<uint, uint> lane in tl_exceptions)
+        file!.WriteLine(Invariant($"can_tl = {(can_tl ? 1 : 0)}"));
+        foreach (TradeLaneException lane in tl_exceptions)
         {
-            CFile.fprintf(file!, "%s = %u, %u\n", "tlr_exception", lane.first, lane.second);
+            file!.WriteLine(Invariant($"tlr_exception = {lane.first_ring}, {lane.last_ring}"));
         }
 
         stats.save(file);
@@ -453,8 +456,8 @@ public partial class MPlayer
 
     public void load(INI_Reader ini)
     {
-        vnpcs.clear();
-        known.clear();
+        vnpcs.Clear();
+        known.Clear();
 
         INI_Reader.State state = new();
         ini.get_state(state);
@@ -474,7 +477,7 @@ public partial class MPlayer
                         int npc_count = ini.get_value_int(2);
                         uint npc = (uint)ini.get_value_int(1);
                         uint npc_base = (uint)ini.get_value_int(0);
-                        vnpcs.push_back(new VisitedNpc(npc_base, npc, npc_count, npc_state));
+                        vnpcs.Add(new VisitedNpc(npc_base, npc, npc_count, npc_state));
                     }
                     else if (ini.is_value("can_dock"))
                     {
@@ -482,7 +485,7 @@ public partial class MPlayer
                     }
                     else if (ini.is_value("dock_exception"))
                     {
-                        dock_exceptions.push_back((uint)ini.get_value_int(0));
+                        dock_exceptions.Add((uint)ini.get_value_int(0));
                     }
                     else if (ini.is_value("can_tl"))
                     {
@@ -492,13 +495,13 @@ public partial class MPlayer
                     {
                         uint last = (uint)ini.get_value_int(1);
                         uint first = (uint)ini.get_value_int(0);
-                        tl_exceptions.push_back(new StdPair<uint, uint>(first, last));
+                        tl_exceptions.Add(new TradeLaneException(first, last));
                     }
                     else if (ini.is_value("rumor"))
                     {
                         uint value = (uint)ini.get_value_int(1);
                         uint id = (uint)ini.get_value_int(0);
-                        known.push_back(new StdPair<uint, uint>(id, value));
+                        known.Add(new PlayerKnowledge(id, value));
                     }
                     else
                     {
@@ -525,7 +528,7 @@ public partial class MPlayer
                 continue;
             }
 
-            string name = Text.Fit(ini.get_value_string(0), 60 - 1);
+            string name = CutText(ini.get_value_string(0), MaxMissionNameLength);
 
             MissionCreateInfo info = new();
             CreateMissionCreator(info);
@@ -540,7 +543,7 @@ public partial class MPlayer
                 SendContentMessage(ALL_OBJECTS, CONTENT_MSG_MISSION_STARTED, args);
                 Pub.Player.SetMsnID(client, mission, client, false, 0);
             }
-            ((IRefCounted)info.mission).Release();
+            ((RefCounted)info.mission).Release();
         }
         while (ini.read_value());
     }
@@ -576,14 +579,14 @@ internal static partial class Player_cpp
         }
     }
 
-    internal static StdVector<uint> GetGroupMembers(uint client)
+    internal static List<uint> GetGroupMembers(uint client)
     {
-        StdVector<uint> members = new();
+        List<uint> members = new();
         Pub.Player.GetGroupMembers(client, members);
         return members;
     }
 
-    internal static bool IsBetweenRings(StdVector<TradeLaneRing> lane, uint first, uint last, uint ring)
+    internal static bool IsBetweenRings(List<TradeLaneRing> lane, uint first, uint last, uint ring)
     {
         if (ring == first || ring == last)
         {

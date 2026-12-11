@@ -4,11 +4,6 @@ namespace Liberty.Client;
 
 public partial class TextControl : WinControl
 {
-    public void set_text_resource(uint ids)
-    {
-        handle_message(TEXT_SET_IDS, ids, 0);
-    }
-
     public void get_half_size(ref Vector half)
     {
         half.X = width * 0.5f;
@@ -55,13 +50,5 @@ public static partial class Globals
 
 public static partial class TextControl_h
 {
-    public const int TEXT_SET_TEXT = 0x1D;
-    public const int TEXT_SET_IDS = 0x1E;
-    public const int TEXT_SET_CUT = 0x23;
-    public const int TEXT_SET_CLICKABLE = 0x24;
     public const int TEXT_MOUSE_OVER = 0x46;
-    public const int TEXT_TYPE = 0x50;
-    public const int EDIT_SET_ACTIVE = 0x43;
-    public const int EDIT_SET_DIGITS = 0x44;
-    public const int EDIT_CHANGED = 0x45;
 }

@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.DestroyMission_cpp;
 
 public partial class DestroyMission
@@ -9,7 +11,7 @@ public partial class DestroyMission
         info = new RefPtr<DestroyMissionInfo>((DestroyMissionInfo?)parms);
         system = GetSystemInfo(info.@object!.system);
 
-        mission_type = info.@object.encounters.front().@object!.mission_type;
+        mission_type = info.@object.encounters[0].@object!.mission_type;
         start();
     }
 
@@ -20,17 +22,17 @@ public partial class DestroyMission
             remove_state_machine(machine);
         }
         remove_dying_machines();
-        info.Delete();
+        info.release();
         base.Destruct();
     }
 
     public override int get_mission_system()
     {
-        if (running_machines.empty())
+        if (running_machines.Count == 0)
         {
             return (int)system!.get_id();
         }
-        return (int)FindEncounter(running_machines.front())!.get_system();
+        return (int)FindEncounter(running_machines[0])!.get_system();
     }
 
     public override int get_jump_pref()
@@ -50,7 +52,7 @@ public partial class DestroyMission
                 {
                     mission_title.clear();
                     mission_offer.clear();
-                    mission_title.begin_mad_lib(IDS_MISSION_TITLE + info.@object!.encounters.front().@object!.mission_type);
+                    mission_title.begin_mad_lib(IDS_MISSION_TITLE + info.@object!.encounters[0].@object!.mission_type);
                     mission_offer.CopyFrom(info.@object.text);
 
                     StateMachineMessage timeout = new(SMM_TIMEOUT);
@@ -79,7 +81,7 @@ public partial class DestroyMission
                 if (failed != null)
                 {
                     uint machine = failed.get_sender();
-                    running_machines.remove(machine);
+                    running_machines.Remove(machine);
                     remove_state_machine(machine);
                     failure_reason = (int)((EncounterTimerMessage)failed).value;
                     set_state((int)State.STATE_FAILED);
@@ -89,9 +91,9 @@ public partial class DestroyMission
                 if (done != null)
                 {
                     end_encounter(done.get_sender());
-                    if (running_machines.empty() && starting_machines.empty())
+                    if (running_machines.Count == 0 && starting_machines.Count == 0)
                     {
-                        if (pending_machines.empty())
+                        if (pending_machines.Count == 0)
                         {
                             set_state((int)State.STATE_SUCCEEDED);
                         }
@@ -128,12 +130,12 @@ public partial class DestroyMission
         StateMachineMessage? started = GetStateMessage(@event, get_state(), MSG_ENCOUNTER_STARTED);
         if (started != null)
         {
-            if (running_machines.empty())
+            if (running_machines.Count == 0)
             {
                 set_state((int)State.STATE_RUNNING);
             }
-            starting_machines.remove(started.get_sender());
-            running_machines.insert(started.get_sender());
+            starting_machines.Remove(started.get_sender());
+            running_machines.AddUnique(started.get_sender());
             return true;
         }
 
@@ -151,7 +153,7 @@ public partial class DestroyMission
                 break;
 
             case (int)CONTROLLER_MSG_OBJECT_DESTROYED:
-                if (!running_machines.empty())
+                if (running_machines.Count != 0)
                 {
                     return true;
                 }
@@ -171,10 +173,10 @@ public partial class DestroyMission
             {
                 ContentSaveData save = (ContentSaveData)controller.data!;
                 if (Pub.SinglePlayer() && save.client == owner_player!.get_client() &&
-                    (running_machines.empty() || FindEncounter(running_machines.front())!.is_running()))
+                    (running_machines.Count == 0 || FindEncounter(running_machines[0])!.is_running()))
                 {
-                    CFile.fprintf(save.file!, "[RandomMission]\n");
-                    CFile.fprintf(save.file!, "type = %s\n", NAME);
+                    save.file!.WriteLine("[RandomMission]");
+                    save.file!.WriteLine(Invariant($"type = {NAME}"));
                     info.@object!.save(save.file);
                 }
                 break;
@@ -198,20 +200,20 @@ public partial class DestroyMission
             CreateEncounter(encounter.@object, ref group);
 
             add_state_machine(group);
-            pending_machines.insert(group!.get_id());
+            pending_machines.AddUnique(group!.get_id());
         }
     }
 
     public void start_next_encounter()
     {
-        if (pending_machines.empty())
+        if (pending_machines.Count == 0)
         {
             return;
         }
 
-        uint machine = pending_machines.front();
-        starting_machines.insert(machine);
-        pending_machines.remove(machine);
+        uint machine = pending_machines[0];
+        starting_machines.AddUnique(machine);
+        pending_machines.Remove(machine);
 
         StateMachineMessage message = new(MSG_ENCOUNTER_START);
         send_delayed_message(message, NEXT_ENCOUNTER_DELAY, machine);
@@ -219,7 +221,7 @@ public partial class DestroyMission
 
     public void end_encounter(uint id)
     {
-        running_machines.remove(id);
+        running_machines.Remove(id);
         remove_state_machine(id);
     }
 
@@ -265,9 +267,9 @@ public partial class DestroyMission
     {
         FmtStr text = new();
         text.begin_mad_lib(get_failure_text(reason));
-        if (!player_list.empty())
+        if (player_list.Count != 0)
         {
-            Pub.Player.DisplayMissionMessage(player_list.front()!.get_client(), text, MISSION_MESSAGE_FAILURE, true);
+            Pub.Player.DisplayMissionMessage(player_list[0]!.get_client(), text, MISSION_MESSAGE_FAILURE, true);
         }
 
         base.mission_failed(reason);
@@ -316,6 +318,6 @@ internal static partial class DestroyMission_cpp
 
     internal static EncounterGroup? FindEncounter(uint id)
     {
-        return (EncounterGroup?)g_message_router!.find_handler(id);
+        return (EncounterGroup?)ContentModule.Current.g_message_router!.find_handler(id);
     }
 }

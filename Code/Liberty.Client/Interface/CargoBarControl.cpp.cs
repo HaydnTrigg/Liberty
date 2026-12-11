@@ -101,10 +101,8 @@ public partial class CargoBarControl
             if (labelIds != 0)
             {
                 string label = "";
-                string text;
                 LoadResourceString((uint)labelIds, ref label, 255);
-                text = Text.Fit(CFormat.Swprintf("%ls %d/%d", label, amount, total), 255);
-                RequestTip(text, this);
+                RequestTip($"{label} {amount}/{total}", this);
             }
             else if (toolTip != 0)
             {
@@ -114,9 +112,7 @@ public partial class CargoBarControl
             }
             else
             {
-                string text;
-                text = Text.Fit(CFormat.Swprintf("%d/%d", amount, total), 127);
-                RequestTip(text, this);
+                RequestTip($"{amount}/{total}", this);
             }
         }
         base.update();
@@ -140,49 +136,16 @@ public partial class CargoBarControl
         return size.hit(world, mouse);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void set_tool_tip(int ids)
     {
-        switch (message)
-        {
-            case WIN_SET_RENDER_FLAGS:
-                frame = (wParam.Value & 0xFFFF0000) == 0;
-                break;
+        toolTip = ids;
+        hasTip = ids != 0;
+    }
 
-            case WIN_MOUSE_ENTER:
-                break;
-
-            case WIN_MOUSE_LEAVE:
-                break;
-
-            case CARGOBAR_SET_COLOR:
-            {
-                uint bits = wParam.AsUInt();
-                color = new RGBA((byte)bits, (byte)(bits >> 8), (byte)(bits >> 16), (byte)(bits >> 24));
-                break;
-            }
-
-            case CARGOBAR_SET_AMOUNT:
-                capacity = (float)(nuint)wParam.Value;
-                used = (float)(nuint)lParam.Value;
-                break;
-
-            case WIN_SET_TOOLTIP:
-                toolTip = wParam.AsInt();
-                hasTip = wParam != 0;
-                break;
-
-            case WIN_HIDE:
-                if (wParam != 0)
-                {
-                    hide();
-                }
-                else
-                {
-                    show();
-                }
-                break;
-        }
-        return 0;
+    public void set_amount(int capacity, int used)
+    {
+        this.capacity = (float)(nuint)capacity;
+        this.used = (float)(nuint)used;
     }
 }
 

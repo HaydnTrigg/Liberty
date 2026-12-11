@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.GameObject_cpp;
@@ -82,9 +83,7 @@ public partial class GameObject
             parms.momentOfInertia = @object.get_moment_of_inertia();
             parms.collisionState = PhySys.GetCollisionState(@object);
             PhySys.GetDamping(@object, ref parms.linearDamping, ref parms.angularDamping);
-            string collisionGroup = parms.collisionGroup;
-            CopyTruncated(ref collisionGroup, 9, PhySys.GetCollisionGroup(@object));
-            parms.collisionGroup = collisionGroup;
+            parms.collisionGroup = PhySys.GetCollisionGroup(@object)!;
         }
 
         @object.unmake_physical();
@@ -238,15 +237,14 @@ public partial class GameObject
     {
         if (in_damage_callback())
         {
-            SERVER_ERROR("Server/Space/GameObject.cpp", 296, "ID(0x%X) Arch(%s): Tried to apply damage of type %s within another damage callback.", get_id(),
-                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString());
+            SERVER_ERROR("Server/Space/GameObject.cpp", 296, $"ID(0x{get_id():X}) Arch({CBase_state.cobj.get_archetype().archID.get_string()}): Tried to apply damage of type {DamageList.DmgCauseToString()} within another damage callback.");
         }
 
         set_damage_callback(true);
 
-        if (!damage.damageEntries.empty())
+        if (damage.damageEntries.Count != 0)
         {
-            foreach (ref var entry in damage.damageEntries)
+            foreach (DamageEntry entry in damage.damageEntries)
             {
                 if (entry.subObj == SUBOBJ_ID_ROOT)
                 {
@@ -272,10 +270,10 @@ public partial class GameObject
     public virtual void set_damage_callback(bool on)
     {
         damageCallback = on;
-        if (!on && !pendingDamage.damageEntries.empty())
+        if (!on && pendingDamage.damageEntries.Count != 0)
         {
             DamageList damage = pendingDamage.Clone();
-            pendingDamage.damageEntries.clear();
+            pendingDamage.damageEntries.Clear();
             apply_damage_list(damage);
         }
     }
@@ -296,7 +294,7 @@ public partial class GameObject
         maxHitPtsLoss = invulnerability.maxHitPtsLoss;
 
         bool add = true;
-        foreach (ref var entry in invulnerabilities)
+        foreach (ref Invulnerability entry in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(invulnerabilities))
         {
             if (entry.id == invulnerability.id)
             {
@@ -313,11 +311,11 @@ public partial class GameObject
 
         if (add)
         {
-            invulnerabilities.push_back(invulnerability);
+            invulnerabilities.Add(invulnerability);
         }
     }
 
-    public virtual uint get_object_type()
+    public virtual ObjectType get_object_type()
     {
         return csimple().get_type();
     }
@@ -333,30 +331,29 @@ public partial class GameObject
         if (!in_damage_callback())
         {
             DamageList damage = pendingDamage.Clone();
-            pendingDamage.damageEntries.clear();
+            pendingDamage.damageEntries.Clear();
             apply_damage_list(damage);
         }
     }
 
     public void set_flag(uint client, int on)
     {
-        StdList<uint>.Iterator it = Std.find(flaggedFor.begin(), flaggedFor.end(), client);
         if (on == 1)
         {
-            if (it == flaggedFor.end())
+            if (!flaggedFor.Contains(client))
             {
-                flaggedFor.push_back(client);
+                flaggedFor.Add(client);
             }
         }
-        else if (on == 0 && it != flaggedFor.end())
+        else if (on == 0)
         {
-            flaggedFor.erase(it);
+            flaggedFor.Remove(client);
         }
     }
 
     public bool has_flag(uint client)
     {
-        return Std.find(flaggedFor.begin(), flaggedFor.end(), client) != flaggedFor.end();
+        return flaggedFor.Contains(client);
     }
 
     public override void set_throttle(float throttle)
@@ -412,7 +409,7 @@ public partial class GameObject
     {
     }
 
-    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
+    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, int client)
     {
     }
 
@@ -420,7 +417,7 @@ public partial class GameObject
     {
     }
 
-    public override void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
+    public override void tractor_objects(ushort tractor, List<IObjRW> objects, int client)
     {
     }
 
@@ -454,7 +451,7 @@ public partial class GameObject
         return NOT_SUPPORTED;
     }
 
-    public override void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback)
+    public override void request_event(uint type, uint target, uint param, bool noTimeout, IObjAffect.RequestCB? callback)
     {
     }
 

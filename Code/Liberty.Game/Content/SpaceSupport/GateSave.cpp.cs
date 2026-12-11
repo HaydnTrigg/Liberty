@@ -1,24 +1,26 @@
 
 namespace Liberty.Game.Content;
+using System.IO;
+using static System.FormattableString;
 
 public static partial class Globals
 {
-    public static void SaveLockedGates(CFile? file)
+    public static void SaveLockedGates(TextWriter? file)
     {
         VectorSet<uint> gates = new();
 
         GetLockedGates(ALL_OBJECTS, gates);
-        if (!DockState.npc_locked_gates.empty() || !gates.empty())
+        if (ContentModule.Current.npc_locked_gates.Count != 0 || gates.Count != 0)
         {
-            CFile.fprintf(file!, "[%s]\n", "locked_gates");
+            file!.WriteLine("[locked_gates]");
         }
-        foreach (uint gate in DockState.npc_locked_gates)
+        foreach (uint gate in ContentModule.Current.npc_locked_gates)
         {
-            CFile.fprintf(file!, "%s = %u\n", "npc_locked_gate", gate);
+            file!.WriteLine(Invariant($"npc_locked_gate = {gate}"));
         }
         foreach (uint gate in gates)
         {
-            CFile.fprintf(file!, "%s = %u\n", "locked_gate", gate);
+            file!.WriteLine(Invariant($"locked_gate = {gate}"));
         }
     }
 

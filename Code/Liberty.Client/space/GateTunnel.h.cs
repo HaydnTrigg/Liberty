@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class GateTunnelLayer : TextureRef
@@ -29,8 +30,8 @@ public partial class SplineSpan
 
 public partial class SplineValues
 {
-    public StdVector<float> values = new();
-    public StdVector<SplineSpan> spans = new(() => new SplineSpan());
+    public float[] values = [];
+    public List<SplineSpan> spans = [];
 }
 
 public partial class GateTunnelSpline : SplineValues

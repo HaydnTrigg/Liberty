@@ -1,16 +1,12 @@
 
 namespace Liberty.Game.Content;
+using System.IO;
 
 public static partial class Globals
 {
     public static bool OpenDataIni(string? file, INI_Reader ini)
     {
-        string directory;
-        string path;
-
-        directory = Text.Fit(Pub.GetDataPath()!.GetFileName(), CRuntime.MAX_PATH - 1);
-        path = CRuntime._makepath(null, directory, file, null);
-        return ini.open(path, false);
+        return ini.open(Path.Join(Pub.GetDataPath()!.GetFileName(), file));
     }
 
     public static float GetDistanceSquared(uint a, uint b)
@@ -19,11 +15,11 @@ public static partial class Globals
         Vector position_b = default;
         Matrix3 orientation = default;
 
-        if (Pub.SpaceObj.GetLocation(a, ref position_a, ref orientation) != 0)
+        if (!Pub.SpaceObj.GetLocation(a, ref position_a, ref orientation))
         {
             return -1.0f;
         }
-        if (Pub.SpaceObj.GetLocation(b, ref position_b, ref orientation) != 0)
+        if (!Pub.SpaceObj.GetLocation(b, ref position_b, ref orientation))
         {
             return -1.0f;
         }
@@ -35,7 +31,7 @@ public static partial class Globals
         Vector location = default;
         Matrix3 orientation = default;
 
-        if (Pub.SpaceObj.GetLocation(@object, ref location, ref orientation) != 0)
+        if (!Pub.SpaceObj.GetLocation(@object, ref location, ref orientation))
         {
             return -1.0f;
         }

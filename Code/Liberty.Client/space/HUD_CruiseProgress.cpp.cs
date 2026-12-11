@@ -5,8 +5,8 @@ using static Liberty.Client.HUD_CruiseProgress_cpp;
 public partial class HUD_CruiseProgress : WinControl, HUDItem
 {
     public TextControl? text;
-    public string chargingText { get; set => field = Text.Fit(value, 47); } = "";
-    public string disruptedText { get; set => field = Text.Fit(value, 47); } = "";
+    public string chargingText = "";
+    public string disruptedText = "";
     public bool charging;
 
     public HUDItem_State HUDItem_state { get; } = new();
@@ -32,18 +32,14 @@ public partial class HUD_CruiseProgress
         charging = false;
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         text = create_text("CruiseProgressText", "SubHeader", new Vector(-0.243f, -0.263f, 0.0f), null, 0.485f, 0.04f,
             0, 1, 0, true);
         text!.block!.set_wrap(true);
         set_offset(new Vector(0.0f, 0.0f, -1.0f));
-        string loaded = chargingText;
-        LoadResourceString(IDS_CRUISE_CHARGING, ref loaded, 48);
-        chargingText = loaded;
-        loaded = disruptedText;
-        LoadResourceString(IDS_CRUISE_DISRUPTED, ref loaded, 48);
-        disruptedText = loaded;
+        LoadResourceString(IDS_CRUISE_CHARGING, ref chargingText, 48);
+        LoadResourceString(IDS_CRUISE_DISRUPTED, ref disruptedText, 48);
         return base.setup(parent, param);
     }
 
@@ -51,7 +47,7 @@ public partial class HUD_CruiseProgress
     {
         string buffer;
 
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_HUD) == 0)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_HUD))
             return;
         GameObject? player = Space_GetPlayer();
         if (player == null || !Mouse_IsEnabled() || Letterbox_IsOn())
@@ -59,7 +55,7 @@ public partial class HUD_CruiseProgress
         CShip? ship = CShip.cast(player.CBase_state.cobj);
         if (ship == null)
             return;
-        CEEngine? engine = CEEngine.cast(ship.equipManager.FindFirst(CEquip.ENGINE_TYPE));
+        CEEngine? engine = CEEngine.cast(ship.equipManager.FindFirst(EquipType.ENGINE));
         if (engine == null)
             return;
 
@@ -78,18 +74,18 @@ public partial class HUD_CruiseProgress
         {
             charging = false;
             text!.keep_place(false, false);
-            text.handle_message(WIN_SET_COLOR, MsgArg.Of(colorRed), 1);
-            buffer = Text.Fit(CFormat.Swprintf("%ls - %d", disruptedText, FloatToInt(global::System.MathF.Ceiling(-elapsed))), 63);
-            text.handle_message(TEXT_SET_TEXT, buffer, 0);
+            text.set_custom_color(colorRed, true);
+            buffer = $"{disruptedText} - {FloatToInt(global::System.MathF.Ceiling(-elapsed))}";
+            text.replace_text(buffer);
             text.draw();
         }
         else if (charge < 1.0f)
         {
             text!.keep_place(true, !charging);
             charging = true;
-            text.handle_message(WIN_SET_COLOR, MsgArg.Of(colorLightBlue), 1);
-            buffer = Text.Fit(CFormat.Swprintf("%ls - %d%%", chargingText, DoubleToInt(charge * 100.0f + 0.5)), 63);
-            text.handle_message(TEXT_SET_TEXT, buffer, 0);
+            text.set_custom_color(colorLightBlue, true);
+            buffer = $"{chargingText} - {DoubleToInt(charge * 100.0f + 0.5)}%";
+            text.replace_text(buffer);
             text.draw();
         }
     }

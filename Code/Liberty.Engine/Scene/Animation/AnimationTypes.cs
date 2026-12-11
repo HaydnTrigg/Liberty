@@ -4,25 +4,26 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Scene.Animation;
 
-public static class AnimationFlags
+[Flags]
+public enum AnimationFlags : uint
 {
-    public const uint Forward = 0x00;
+    Forward = 0x00,
 
-    public const uint Backwards = 0x01;
+    Backwards = 0x01,
 
-    public const uint Loop = 0x02;
+    Loop = 0x02,
 
-    public const uint Oscillate = 0x04;
+    Oscillate = 0x04,
 
-    public const uint TranslationBlendX = 0x08;
+    TranslationBlendX = 0x08,
 
-    public const uint TranslationBlendY = 0x10;
+    TranslationBlendY = 0x10,
 
-    public const uint TranslationBlendZ = 0x20;
+    TranslationBlendZ = 0x20,
 
-    public const uint NoTranslationOffset = 0x40;
+    NoTranslationOffset = 0x40,
 
-    public const uint Overlay = 0x80;
+    Overlay = 0x80,
 }
 
 public static class AnimationTime
@@ -100,7 +101,7 @@ public sealed class StartParameters
 {
     public float StartTime;
 
-    public uint Flags;
+    public AnimationFlags Flags;
 
     public float TimeScale = 1.0f;
 

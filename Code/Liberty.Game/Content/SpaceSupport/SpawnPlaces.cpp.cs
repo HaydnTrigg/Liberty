@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
 using static Liberty.Game.Content.SpawnPlaces_cpp;
 
 public static partial class Globals
@@ -49,7 +52,7 @@ public static partial class Globals
         {
             float radius = 0.0f;
             Vector center = default;
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             Vector nearest = default;
 
             Pub.SpaceObj.GetRadius(objects[(int)i], ref radius, ref center);
@@ -79,7 +82,7 @@ public static partial class Globals
         {
             float reach = 0.0f;
             Vector center = default;
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
 
             Pub.SpaceObj.GetRadius(objects[(int)i], ref reach, ref center);
             Pub.SpaceObj.GetType(objects[(int)i], ref type);
@@ -107,36 +110,29 @@ public static partial class Globals
         return number > 0;
     }
 
-    public partial class GetWanderPoints_Circle
+    private static readonly ImmutableArray<Vector> WANDER_DIRECTIONS = MakeWanderDirections();
+
+    private static ImmutableArray<Vector> MakeWanderDirections()
     {
-        public GetWanderPoints_Circle()
+        Vector[] unit = new Vector[16];
+        for (int i = 0; i < 16; i++)
         {
-            for (int i = 0; i < 16; i++)
-            {
-                float angle = i * (MathConstants.Pi / 8);
+            float angle = i * (MathConstants.Pi / 8);
 
-                unit[i] = new Vector(global::System.MathF.Cos(angle), 0.0f, global::System.MathF.Sin(angle));
-            }
+            unit[i] = new Vector(global::System.MathF.Cos(angle), 0.0f, global::System.MathF.Sin(angle));
         }
-
-        public Vector[] unit = new Vector[16];
+        return [.. unit];
     }
-
-    internal static GetWanderPoints_Circle GetWanderPoints_circle;
 
     public static void GetWanderPoints(in Vector center, float min_radius, float max_radius, global::System.Span<Vector> points)
     {
-        GetWanderPoints_circle ??= new GetWanderPoints_Circle();
-
-        GetWanderPoints_Circle circle = GetWanderPoints_circle;
-
         for (int i = 0; i < 16; i++)
         {
-            points[i] = circle.unit[i] * RandomBetween(min_radius, max_radius) + center;
+            points[i] = WANDER_DIRECTIONS[i] * RandomBetween(min_radius, max_radius) + center;
         }
     }
 
-    public static bool CheckObstacles(in Vector position, StdVector<SpawnObstacle>? obstacles, bool all, bool inside)
+    public static bool CheckObstacles(in Vector position, List<SpawnObstacle>? obstacles, bool all, bool inside)
     {
         if (obstacles == null)
         {
@@ -160,12 +156,12 @@ public static partial class Globals
 
         if (all)
         {
-            return (inside ? @in : @out) == obstacles.size();
+            return (inside ? @in : @out) == obstacles.Count;
         }
         return (inside ? @in : @out) > 0;
     }
 
-    public static bool FindPathSpawnPlace(StdVector<SpawnObstacle>? avoid, StdVector<SpawnObstacle>? within, StdVector<SystemZone?>? exclusions, StdVector<SystemZone?>? zones, float max_distance, in Vector position, in Vector from, in Vector to, ref Vector place, ref Vector target, ref int direction, SystemInfo? system)
+    public static bool FindPathSpawnPlace(List<SpawnObstacle>? avoid, List<SpawnObstacle>? within, List<SystemZone?>? exclusions, List<SystemZone?>? zones, float max_distance, in Vector position, in Vector from, in Vector to, ref Vector place, ref Vector target, ref int direction, SystemInfo? system)
     {
         Vector nearest = default;
         Vector step = to - from;
@@ -230,16 +226,15 @@ public static partial class Globals
         return false;
     }
 
-    public static bool FindOpenSpawnPlace(StdVector<SpawnObstacle>? avoid, StdVector<SpawnObstacle>? within, StdVector<SystemZone?>? exclusions, StdVector<SystemZone?>? zones, float max_distance, Vector position, float radius, Vector toward, float cylinder_radius, float cylinder_height, ref Vector place, ref Vector target, SystemInfo? system)
+    public static bool FindOpenSpawnPlace(List<SpawnObstacle>? avoid, List<SpawnObstacle>? within, List<SystemZone?>? exclusions, List<SystemZone?>? zones, float max_distance, Vector position, float radius, Vector toward, float cylinder_radius, float cylinder_height, ref Vector place, ref Vector target, SystemInfo? system)
     {
         global::System.Span<Vector> points = stackalloc Vector[16 * 16];
 
         GetSpherePoints(position, radius, points);
 
-        StdVector<StdPair<int, int>> candidates = new();
+        List<int> candidates = new(256);
         double half_height = cylinder_height * 0.5;
 
-        candidates.reserve(256);
         for (int i = 0; i < 16; i++)
         {
             for (int j = 0; j < 16; j++)
@@ -250,20 +245,19 @@ public static partial class Globals
 
                 if (CheckObstacles(point, avoid, true, false) && in_height && in_within)
                 {
-                    candidates.push_back(new StdPair<int, int>(i, j));
+                    candidates.Add(i * 16 + j);
                 }
             }
         }
 
         bool found = false;
 
-        while (!candidates.empty() && !found)
+        while (candidates.Count != 0 && !found)
         {
-            int pick = DoubleToInt(global::System.Math.Floor(CRuntime.rand() * (1.0f / 32768.0f) * (double)(candidates.size() - 1) + 0.5));
-            StdPair<int, int> candidate = candidates[pick];
+            int pick = DoubleToInt(global::System.Math.Floor(GameRandom.NextSingle() * (double)(candidates.Count - 1) + 0.5));
 
-            place = points[candidate.first * 16 + candidate.second];
-            candidates.erase(candidates.begin() + pick);
+            place = points[candidates[pick]];
+            candidates.RemoveAt(pick);
 
             if (!IsWithinZones(zones, max_distance, place) || IsExcluded(exclusions, place))
             {
@@ -297,8 +291,8 @@ internal static partial class SpawnPlaces_cpp
     internal const float SPAWN_SCAN_RANGE = 200.0f;
     internal const float PATH_SPAWN_STEP = 200.0f;
     internal const int PATH_SPAWN_STEPS = 15;
-    internal const uint PLANETS = OBJ_MOON | OBJ_PLANET;
-    internal const uint SHIPS_AND_SOLARS = OBJ_SHIPS | OBJ_SOLARS;
+    internal const ObjectType PLANETS = OBJ_MOON | OBJ_PLANET;
+    internal const ObjectType SHIPS_AND_SOLARS = OBJ_SHIPS | OBJ_SOLARS;
 
     internal static bool HasObjectsNear(SystemInfo? system, in Vector place)
     {
@@ -309,7 +303,7 @@ internal static partial class SpawnPlaces_cpp
         return count != 0;
     }
 
-    internal static bool IsWithinZones(StdVector<SystemZone?>? zones, float max_distance, in Vector place)
+    internal static bool IsWithinZones(List<SystemZone?>? zones, float max_distance, in Vector place)
     {
         if (zones == null || max_distance == -1.0f)
         {
@@ -325,7 +319,7 @@ internal static partial class SpawnPlaces_cpp
         return true;
     }
 
-    internal static bool IsExcluded(StdVector<SystemZone?>? exclusions, in Vector place)
+    internal static bool IsExcluded(List<SystemZone?>? exclusions, in Vector place)
     {
         if (exclusions != null)
         {
@@ -352,7 +346,7 @@ internal static partial class SpawnPlaces_cpp
             float radius = 0.0f;
             Vector center = default;
 
-            if (Pub.SpaceObj.GetRadius(objects[(int)i], ref radius, ref center) == 0 &&
+            if (Pub.SpaceObj.GetRadius(objects[(int)i], ref radius, ref center) &&
                 (position - center).MagnitudeSquared() < radius * radius + range * range)
             {
                 return false;
@@ -361,41 +355,34 @@ internal static partial class SpawnPlaces_cpp
         return true;
     }
 
-    public partial class GetSpherePoints_Directions
+    private static readonly ImmutableArray<ImmutableArray<Vector>> SPHERE_DIRECTIONS = MakeSphereDirections();
+
+    private static ImmutableArray<ImmutableArray<Vector>> MakeSphereDirections()
     {
-        public GetSpherePoints_Directions()
+        Vector[][] unit = Arrays.Jagged<Vector>(16, 16);
+        for (int i = 0; i < 16; i++)
         {
-            for (int i = 0; i < 16; i++)
+            double theta = i * (MathConstants.Pi / 16);
+            double sine = global::System.Math.Sin(theta);
+
+            for (int j = 0; j < 16; j++)
             {
-                double theta = i * (MathConstants.Pi / 16);
-                double sine = global::System.Math.Sin(theta);
+                double phi = j * (MathConstants.Pi / 8.0);
 
-                for (int j = 0; j < 16; j++)
-                {
-                    double phi = j * (MathConstants.Pi / 8.0);
-
-                    unit[j][i] = new Vector((float)(global::System.Math.Cos(phi) * sine), (float)(global::System.Math.Sin(phi) * sine),
-                        (float)global::System.Math.Cos(theta));
-                }
+                unit[j][i] = new Vector((float)(global::System.Math.Cos(phi) * sine), (float)(global::System.Math.Sin(phi) * sine),
+                    (float)global::System.Math.Cos(theta));
             }
         }
-
-        public Vector[][] unit = Arrays.Jagged<Vector>(16, 16);
+        return [.. unit.Select(row => ImmutableArray.Create(row))];
     }
-
-    internal static GetSpherePoints_Directions GetSpherePoints_directions;
 
     internal static void GetSpherePoints(in Vector center, float radius, global::System.Span<Vector> points)
     {
-        GetSpherePoints_directions ??= new GetSpherePoints_Directions();
-
-        GetSpherePoints_Directions directions = GetSpherePoints_directions;
-
         for (int i = 0; i < 16; i++)
         {
             for (int j = 0; j < 16; j++)
             {
-                points[i * 16 + j] = directions.unit[i][j] * radius + center;
+                points[i * 16 + j] = SPHERE_DIRECTIONS[i][j] * radius + center;
             }
         }
     }

@@ -1,10 +1,9 @@
 using System;
-using System.Runtime.CompilerServices;
 using static Liberty.Physics.qhull_merge_cxx;
 
 namespace Liberty.Physics;
 
-internal static unsafe class qhull_merge_cxx
+internal static class qhull_merge_cxx
 {
 
 	internal static int qh_compareangle(object? p1, object? p2)
@@ -22,15 +21,15 @@ internal static unsafe class qhull_merge_cxx
 	}
 }
 
-public static unsafe partial class qhull_merge
+public static partial class qhull_merge
 {
 
 	public static void qh_premerge(realT maxcentrum, realT maxangle)
 	{
-		boolT othermerge = False;
+		bool othermerge = false;
 		facetT? newfacet;
 
-		if (qh_checkzero(False ) != 0)
+		if (qh_checkzero(false ))
 			return;
 		qh.centrum_radius = maxcentrum;
 		qh.cos_max = maxangle;
@@ -41,11 +40,11 @@ public static unsafe partial class qhull_merge
 		qh_forcedmerges(ref othermerge );
 		for (newfacet = qh.newfacet_list; newfacet != null && newfacet.next != null; newfacet = newfacet.next)
 		{
-			if (newfacet.simplicial == 0 && newfacet.mergeridge == 0)
+			if (!newfacet.simplicial && !newfacet.mergeridge)
 				qh_degen_redundant_neighbors(newfacet, null);
 		}
 		if (qh_merge_degenredundant() != 0)
-			othermerge = True;
+			othermerge = true;
 		qh_flippedmerges(qh.newfacet_list, ref othermerge);
 		qh_getmergeset_initial(qh.newfacet_list);
 		qh_all_merges(othermerge);
@@ -53,16 +52,16 @@ public static unsafe partial class qhull_merge
 		qh_settempfree(ref qh.degen_mergeset);
 	}
 
-	public static void qh_all_merges(boolT othermerge)
+	public static void qh_all_merges(bool othermerge)
 	{
 		facetT? facet1, facet2;
 		mergeT? merge;
-		boolT wasmerge = True;
+		bool wasmerge = true;
 		mergeType mergetype;
 
 		while (true)
 		{
-			wasmerge = False;
+			wasmerge = false;
 			while (qh_setsize(qh.facet_mergeset) != 0)
 			{
 				while ((merge = (mergeT?)qh_setdellast(qh.facet_mergeset)) != null)
@@ -70,24 +69,24 @@ public static unsafe partial class qhull_merge
 					facet1 = merge.facet1!;
 					facet2 = merge.facet2!;
 					mergetype = merge.type;
-					if (facet1.visible != 0 || facet2.visible != 0)
+					if (facet1.visible || facet2.visible)
 						continue;
-					if ((facet1.newfacet != 0 && facet1.tested == 0)
-						|| (facet2.newfacet != 0 && facet2.tested == 0))
+					if ((facet1.newfacet && !facet1.tested)
+						|| (facet2.newfacet && !facet2.tested))
 					{
 						if (mergetype <= MRGanglecoplanar)
 							continue;
 					}
 					qh_merge_nonconvex(facet1, facet2);
 					qh_merge_degenredundant();
-					wasmerge = True;
+					wasmerge = true;
 				}
 				qh_getmergeset(qh.newfacet_list);
 			}
-			if (qh.VERTEXneighbors != 0 && (wasmerge != 0 || othermerge != 0))
+			if (qh.VERTEXneighbors && (wasmerge || othermerge))
 			{
-				othermerge = False;
-				if (qh_reducevertices() != 0)
+				othermerge = false;
+				if (qh_reducevertices())
 				{
 					qh_getmergeset(qh.newfacet_list);
 					continue;
@@ -98,27 +97,27 @@ public static unsafe partial class qhull_merge
 	}
 
 
-	public static void qh_appendmergeset(facetT? facet, facetT? neighbor, mergeType mergetype, ref realT angle)
+	public static void qh_appendmergeset(facetT? facet, facetT? neighbor, mergeType mergetype, realT? angle)
 	{
 		mergeT merge;
 		mergeT? lastmerge;
 
-		if (facet!.redundant != 0)
+		if (facet!.redundant)
 			return;
-		if (facet.degenerate != 0 && mergetype == MRGdegen)
+		if (facet.degenerate && mergetype == MRGdegen)
 			return;
 		merge = new mergeT();
 		merge.facet1 = facet;
 		merge.facet2 = neighbor;
 		merge.type = mergetype;
 		merge.angle = 0.0;
-		if (!Unsafe.IsNullRef(ref angle))
-			merge.angle = angle;
+		if (angle != null)
+			merge.angle = angle.Value;
 		if (mergetype < MRGdegen)
 			qh_setappend(ref qh.facet_mergeset, merge);
 		else if (mergetype == MRGdegen)
 		{
-			facet.degenerate = True;
+			facet.degenerate = true;
 			if ((lastmerge = (mergeT?)qh_setlast(qh.degen_mergeset)) == null
 			|| lastmerge.type == MRGdegen)
 				qh_setappend(ref qh.degen_mergeset, merge);
@@ -127,7 +126,7 @@ public static unsafe partial class qhull_merge
 		}
 		else
 		{
-			facet.redundant = True;
+			facet.redundant = true;
 			qh_setappend(ref qh.degen_mergeset, merge);
 		}
 	}
@@ -144,7 +143,7 @@ public static unsafe partial class qhull_merge
 		apex!.visitid = ++qh.vertex_visit;
 		for (same = samecycle.f.samecycle; same != null; same = (same == samecycle ? null : same.f.samecycle))
 		{
-			if (same.mergeridge != 0)
+			if (same.mergeridge)
 				continue;
 			vertex = null; if (same.vertices != null) for (vertexp = 0; (vertex = (vertexT?)same.vertices.e[vertexp++].p) != null;)
 			{
@@ -152,14 +151,14 @@ public static unsafe partial class qhull_merge
 				{
 					qh_setappend(ref vertices, vertex);
 					vertex.visitid = qh.vertex_visit;
-					vertex.seen = False;
+					vertex.seen = false;
 				}
 			}
 		}
 		return vertices;
 	}
 
-	public static boolT qh_checkzero(boolT testall)
+	public static bool qh_checkzero(bool testall)
 	{
 		facetT? facet, neighbor;
 		int neighborp;
@@ -169,7 +168,7 @@ public static unsafe partial class qhull_merge
 		int vertexp;
 		realT dist = 0;
 
-		if (testall != 0)
+		if (testall)
 			facetlist = qh.facet_list;
 		else
 		{
@@ -177,10 +176,12 @@ public static unsafe partial class qhull_merge
 			if (facetlist != null) for (facet = facetlist; facet != null && facet.next != null; facet = facet.next)
 			{
 				horizon = (facetT?)SETfirst_(facet.neighbors!);
-				if (horizon!.simplicial == 0)
-					goto LABELproblem;
-				if (facet.flipped != 0 || facet.dupridge != 0 || facet.normal == null)
-					goto LABELproblem;
+				if (!horizon!.simplicial
+					|| facet.flipped || facet.dupridge || facet.normal == null)
+				{
+					qh.ZEROall_ok = false;
+					return false;
+				}
 			}
 		}
 		if (facetlist != null) for (facet = facetlist; facet != null && facet.next != null; facet = facet.next)
@@ -190,7 +191,7 @@ public static unsafe partial class qhull_merge
 			horizon = null;
 			neighbor = null; if (facet.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)facet.neighbors.e[neighborp++].p) != null;)
 			{
-				if (neighbor_i == 0 && testall == 0)
+				if (neighbor_i == 0 && !testall)
 				{
 					horizon = neighbor;
 					neighbor_i++;
@@ -201,11 +202,11 @@ public static unsafe partial class qhull_merge
 				qh_distplane(vertex.point, neighbor, ref dist);
 				if (dist >= -qh.DISTround)
 				{
-					qh.ZEROall_ok = False;
-					goto LABELnonconvex;
+					qh.ZEROall_ok = false;
+					return false;
 				}
 			}
-			if (testall == 0)
+			if (!testall)
 			{
 				vertex = null; if (horizon!.vertices != null) for (vertexp = 0; (vertex = (vertexT?)horizon.vertices.e[vertexp++].p) != null;)
 				{
@@ -214,22 +215,15 @@ public static unsafe partial class qhull_merge
 						qh_distplane(vertex.point, facet, ref dist);
 						if (dist >= -qh.DISTround)
 						{
-							qh.ZEROall_ok = False;
-							goto LABELnonconvex;
+							qh.ZEROall_ok = false;
+							return false;
 						}
 						break;
 					}
 				}
 			}
 		}
-		return True;
-
-	LABELproblem:
-		qh.ZEROall_ok = False;
-		return False;
-
-	LABELnonconvex:
-		return False;
+		return true;
 	}
 
 	public static void qh_copynonconvex(ridgeT? atridge)
@@ -244,7 +238,7 @@ public static unsafe partial class qhull_merge
 		{
 			if (otherfacet == otherfacet_(ridge, facet) && ridge != atridge)
 			{
-				ridge.nonconvex = True;
+				ridge.nonconvex = true;
 				break;
 			}
 		}
@@ -269,13 +263,13 @@ public static unsafe partial class qhull_merge
 			}
 			if (vertex == null)
 			{
-				qh_appendmergeset(facet, neighbor, MRGredundant, ref Unsafe.NullRef<realT>());
+				qh_appendmergeset(facet, neighbor, MRGredundant, null);
 				return;
 			}
 		}
 		if (qh_setsize(facet.neighbors) < qh_DIM)
 		{
-			qh_appendmergeset(facet, facet, MRGdegen, ref Unsafe.NullRef<realT>());
+			qh_appendmergeset(facet, facet, MRGdegen, null);
 		}
 	}
 
@@ -289,7 +283,7 @@ public static unsafe partial class qhull_merge
 
 		if (qh_setsize(facet!.neighbors) < qh_DIM)
 		{
-			qh_appendmergeset(facet, facet, MRGdegen, ref Unsafe.NullRef<realT>());
+			qh_appendmergeset(facet, facet, MRGdegen, null);
 		}
 		if (delfacet == null)
 			delfacet = facet;
@@ -307,7 +301,7 @@ public static unsafe partial class qhull_merge
 			}
 			if (vertex == null)
 			{
-				qh_appendmergeset(neighbor, facet, MRGredundant, ref Unsafe.NullRef<realT>());
+				qh_appendmergeset(neighbor, facet, MRGredundant, null);
 			}
 		}
 		neighbor = null; if (delfacet.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)delfacet.neighbors.e[neighborp++].p) != null;)
@@ -316,7 +310,7 @@ public static unsafe partial class qhull_merge
 				continue;
 			if (qh_setsize(neighbor.neighbors) < qh_DIM)
 			{
-				qh_appendmergeset(neighbor, neighbor, MRGdegen, ref Unsafe.NullRef<realT>());
+				qh_appendmergeset(neighbor, neighbor, MRGdegen, null);
 			}
 		}
 	}
@@ -377,11 +371,11 @@ public static unsafe partial class qhull_merge
 		return vertex;
 	}
 
-	public static void qh_findbest_test(boolT testcentrum, facetT? facet, facetT? neighbor, ref facetT? bestfacet, ref realT distp, ref realT mindistp, ref realT maxdistp)
+	public static void qh_findbest_test(bool testcentrum, facetT? facet, facetT? neighbor, ref facetT? bestfacet, ref realT distp, ref realT mindistp, ref realT maxdistp)
 	{
 		realT dist = 0, mindist = 0, maxdist = 0;
 
-		if (testcentrum != 0)
+		if (testcentrum)
 		{
 			qh_distplane(facet!.center, neighbor, ref dist);
 			dist *= qh_DIM;
@@ -411,13 +405,13 @@ public static unsafe partial class qhull_merge
 		int neighborp;
 		ridgeT? ridge;
 		int ridgep;
-		boolT nonconvex = True, testcentrum = False;
+		bool nonconvex = true, testcentrum = false;
 		int size = qh_setsize(facet!.vertices);
 
 		distp = REALmax;
 		if (size > qh_BESTcentrum2 * qh_DIM + qh_BESTcentrum)
 		{
-			testcentrum = True;
+			testcentrum = true;
 			if (facet.center == null)
 				facet.center = qh_getcentrum(facet);
 		}
@@ -425,7 +419,7 @@ public static unsafe partial class qhull_merge
 		{
 			ridge = null; if (facet.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)facet.ridges.e[ridgep++].p) != null;)
 			{
-				if (ridge.nonconvex != 0)
+				if (ridge.nonconvex)
 				{
 					neighbor = otherfacet_(ridge, facet);
 					qh_findbest_test(testcentrum, facet, neighbor,
@@ -435,7 +429,7 @@ public static unsafe partial class qhull_merge
 		}
 		if (bestfacet == null)
 		{
-			nonconvex = False;
+			nonconvex = false;
 			neighbor = null; if (facet.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)facet.neighbors.e[neighborp++].p) != null;)
 				qh_findbest_test(testcentrum, facet, neighbor,
 						ref bestfacet, ref distp, ref mindistp, ref maxdistp);
@@ -446,14 +440,14 @@ public static unsafe partial class qhull_merge
 
 			qh_errexit(qh_ERRqhull);
 		}
-		if (testcentrum != 0)
+		if (testcentrum)
 			qh_getdistance(facet, bestfacet, ref mindistp, ref maxdistp);
 		_ = nonconvex;
 		return bestfacet;
 	}
 
 
-	public static void qh_flippedmerges(facetT? facetlist, ref boolT wasmerge)
+	public static void qh_flippedmerges(facetT? facetlist, ref bool wasmerge)
 	{
 		facetT? facet, neighbor, facet1;
 		realT dist = 0, mindist = 0, maxdist = 0;
@@ -464,8 +458,8 @@ public static unsafe partial class qhull_merge
 
 		if (facetlist != null) for (facet = facetlist; facet != null && facet.next != null; facet = facet.next)
 		{
-			if (facet.flipped != 0 && facet.visible == 0)
-				qh_appendmergeset(facet, facet, MRGflip, ref Unsafe.NullRef<realT>());
+			if (facet.flipped && !facet.visible)
+				qh_appendmergeset(facet, facet, MRGflip, null);
 		}
 		othermerges = qh_settemppop();
 		qh.facet_mergeset = qh_settemp(qh.TEMPsize);
@@ -473,25 +467,25 @@ public static unsafe partial class qhull_merge
 		merge = null; if (othermerges != null) for (mergep = 0; (merge = (mergeT?)othermerges.e[mergep++].p) != null;)
 		{
 			facet1 = merge.facet1;
-			if (merge.type != MRGflip || facet1!.visible != 0)
+			if (merge.type != MRGflip || facet1!.visible)
 				continue;
 			neighbor = qh_findbestneighbor(facet1, ref dist, ref mindist, ref maxdist);
-			qh_mergefacet(facet1, neighbor, ref mindist, ref maxdist, False );
+			qh_mergefacet(facet1, neighbor, mindist, maxdist, false );
 			nummerge++;
 			qh_merge_degenredundant();
 		}
 		merge = null; if (othermerges != null) for (mergep = 0; (merge = (mergeT?)othermerges.e[mergep++].p) != null;)
 		{
-			if (merge.facet1!.visible == 0 && merge.facet2!.visible == 0)
+			if (!merge.facet1!.visible && !merge.facet2!.visible)
 				qh_setappend(ref qh.facet_mergeset, merge);
 		}
 		qh_settempfree(ref othermerges);
 		if (nummerge != 0)
-			wasmerge = True;
+			wasmerge = true;
 	}
 
 
-	public static void qh_forcedmerges(ref boolT wasmerge)
+	public static void qh_forcedmerges(ref bool wasmerge)
 	{
 		facetT? facet1, facet2;
 		mergeT? merge;
@@ -509,13 +503,13 @@ public static unsafe partial class qhull_merge
 				continue;
 			facet1 = merge.facet1;
 			facet2 = merge.facet2;
-			while (facet1!.visible != 0)
+			while (facet1!.visible)
 				facet1 = facet1.f.replace;
-			while (facet2!.visible != 0)
+			while (facet2!.visible)
 				facet2 = facet2.f.replace;
 			if (facet1 == facet2)
 				continue;
-			if (qh_setin(facet2.neighbors, facet1) == 0)
+			if (!qh_setin(facet2.neighbors, facet1))
 			{
 				ivp_message($"qhull internal error (qh_forcedmerges): f{merge.facet1!.id} and f{merge.facet2!.id} had a duplicate ridge but as f{facet1.id} and f{facet2.id} they are no longer neighbors\n");
 				qh_errexit2(qh_ERRqhull);
@@ -523,14 +517,14 @@ public static unsafe partial class qhull_merge
 			dist1 = qh_getdistance(facet1, facet2, ref mindist1, ref maxdist1);
 			dist2 = qh_getdistance(facet2, facet1, ref mindist2, ref maxdist2);
 			if (dist1 < dist2)
-				qh_mergefacet(facet1, facet2, ref mindist1, ref maxdist1, False );
+				qh_mergefacet(facet1, facet2, mindist1, maxdist1, false );
 			else
 			{
-				qh_mergefacet(facet2, facet1, ref mindist2, ref maxdist2, False );
+				qh_mergefacet(facet2, facet1, mindist2, maxdist2, false );
 				dist1 = dist2;
 				facet1 = facet2;
 			}
-			if (facet1.flipped == 0)
+			if (!facet1.flipped)
 				nummerge++;
 		}
 		merge = null; if (othermerges != null) for (mergep = 0; (merge = (mergeT?)othermerges.e[mergep++].p) != null;)
@@ -540,7 +534,7 @@ public static unsafe partial class qhull_merge
 		}
 		qh_settempfree(ref othermerges);
 		if (nummerge != 0)
-			wasmerge = True;
+			wasmerge = true;
 	}
 
 
@@ -556,29 +550,29 @@ public static unsafe partial class qhull_merge
 		qh.visit_id++;
 		if (facetlist != null) for (facet = facetlist; facet != null && facet.next != null; facet = facet.next)
 		{
-			if (facet.tested != 0)
+			if (facet.tested)
 				continue;
 			facet.visitid = qh.visit_id;
-			facet.tested = True;
+			facet.tested = true;
 			neighbor = null; if (facet.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)facet.neighbors.e[neighborp++].p) != null;)
-				neighbor.seen = False;
+				neighbor.seen = false;
 			ridge = null; if (facet.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)facet.ridges.e[ridgep++].p) != null;)
 			{
-				if (ridge.tested != 0 && ridge.nonconvex == 0)
+				if (ridge.tested && !ridge.nonconvex)
 					continue;
 				neighbor = otherfacet_(ridge, facet);
-				if (neighbor!.seen != 0)
+				if (neighbor!.seen)
 				{
-					ridge.tested = True;
-					ridge.nonconvex = False;
+					ridge.tested = true;
+					ridge.nonconvex = false;
 				}
 				else if (neighbor.visitid != qh.visit_id)
 				{
-					ridge.tested = True;
-					ridge.nonconvex = False;
-					neighbor.seen = True;
-					if (qh_test_appendmerge(facet, neighbor) != 0)
-						ridge.nonconvex = True;
+					ridge.tested = true;
+					ridge.nonconvex = false;
+					neighbor.seen = true;
+					if (qh_test_appendmerge(facet, neighbor))
+						ridge.nonconvex = true;
 				}
 			}
 		}
@@ -599,18 +593,18 @@ public static unsafe partial class qhull_merge
 		if (facetlist != null) for (facet = facetlist; facet != null && facet.next != null; facet = facet.next)
 		{
 			facet.visitid = qh.visit_id;
-			facet.tested = True;
+			facet.tested = true;
 			neighbor = null; if (facet.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)facet.neighbors.e[neighborp++].p) != null;)
 			{
 				if (neighbor.visitid != qh.visit_id)
 				{
-					if (qh_test_appendmerge(facet, neighbor) != 0)
+					if (qh_test_appendmerge(facet, neighbor))
 					{
 						ridge = null; if (neighbor.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)neighbor.ridges.e[ridgep++].p) != null;)
 						{
 							if (facet == otherfacet_(ridge, neighbor))
 							{
-								ridge.nonconvex = True;
+								ridge.nonconvex = true;
 								break;
 							}
 						}
@@ -618,7 +612,7 @@ public static unsafe partial class qhull_merge
 				}
 			}
 			ridge = null; if (facet.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)facet.ridges.e[ridgep++].p) != null;)
-				ridge.tested = True;
+				ridge.tested = true;
 		}
 		nummerges = qh_setsize(qh.facet_mergeset);
 		qsort(qh.facet_mergeset!, nummerges, qh_compareangle);
@@ -659,7 +653,7 @@ public static unsafe partial class qhull_merge
 				hashslot = -1;
 			else
 			{
-				if (qh_setequal_except(ridge.vertices!, vertex, ridgeA.vertices!, oldvertex) != 0)
+				if (qh_setequal_except(ridge.vertices!, vertex, ridgeA.vertices!, oldvertex))
 					return ridgeA;
 			}
 			if (++hash == hashsize)
@@ -678,32 +672,32 @@ public static unsafe partial class qhull_merge
 		ridgeT? ridge;
 		int ridgep;
 		int neighbor_i, neighbor_n;
-		boolT toporient, mergeridge = False;
+		bool toporient, mergeridge = false;
 
-		if (facet!.simplicial == 0)
+		if (!facet!.simplicial)
 			return;
-		facet.simplicial = False;
+		facet.simplicial = false;
 		neighbor = null; if (facet.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)facet.neighbors.e[neighborp++].p) != null;)
 		{
 			if (neighbor == qh_MERGEridge)
-				mergeridge = True;
+				mergeridge = true;
 			else
-				neighbor.seen = False;
+				neighbor.seen = false;
 		}
 		ridge = null; if (facet.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)facet.ridges.e[ridgep++].p) != null;)
-			otherfacet_(ridge, facet)!.seen = True;
+			otherfacet_(ridge, facet)!.seen = true;
 		neighbor = null; if (facet.neighbors != null) for (neighbor_i = 0, neighbor = (facetT?)facet.neighbors.e[0].p,
 			neighbor_n = qh_setsize(facet.neighbors); neighbor_i < neighbor_n; neighbor = (facetT?)facet.neighbors.e[++neighbor_i].p)
 		{
 			if (neighbor == qh_MERGEridge)
 				continue;
-			else if (neighbor!.seen == 0)
+			else if (!neighbor!.seen)
 			{
 				ridge = qh_newridge();
 				ridge!.vertices = qh_setnew_delnthsorted(facet.vertices!, qh_DIM,
 										  neighbor_i, 0);
-				toporient = facet.toporient ^ (uint)(neighbor_i & 0x1);
-				if (toporient != 0)
+				toporient = facet.toporient ^ ((neighbor_i & 0x1) != 0);
+				if (toporient)
 				{
 					ridge.top = facet;
 					ridge.bottom = neighbor;
@@ -717,7 +711,7 @@ public static unsafe partial class qhull_merge
 				qh_setappend(ref neighbor.ridges, ridge);
 			}
 		}
-		if (mergeridge != 0)
+		if (mergeridge)
 		{
 			while (qh_setdel(facet.neighbors, qh_MERGEridge) != null)
 				;
@@ -736,21 +730,21 @@ public static unsafe partial class qhull_merge
 
 		if (facetlist != null) for (facet = facetlist; facet != null && facet.next != null; facet = facet.next)
 		{
-			if (facet.dupridge != 0)
+			if (facet.dupridge)
 			{
 				neighbor = null; if (facet.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)facet.neighbors.e[neighborp++].p) != null;)
 				{
 					if (neighbor == qh_MERGEridge)
 					{
-						facet.mergeridge = True;
+						facet.mergeridge = true;
 						continue;
 					}
-					if (neighbor.dupridge != 0
-					&& qh_setin(neighbor.neighbors, facet) == 0)
+					if (neighbor.dupridge
+					&& !qh_setin(neighbor.neighbors, facet))
 					{
-						qh_appendmergeset(facet, neighbor, MRGridge, ref Unsafe.NullRef<realT>());
-						facet.mergeridge2 = True;
-						facet.mergeridge = True;
+						qh_appendmergeset(facet, neighbor, MRGridge, null);
+						facet.mergeridge2 = true;
+						facet.mergeridge = true;
 						nummerge++;
 					}
 				}
@@ -760,7 +754,7 @@ public static unsafe partial class qhull_merge
 			return;
 		if (facetlist != null) for (facet = facetlist; facet != null && facet.next != null; facet = facet.next)
 		{
-			if (facet.mergeridge != 0 && facet.mergeridge2 == 0)
+			if (facet.mergeridge && !facet.mergeridge2)
 				qh_makeridges(facet);
 		}
 		merge = null; if (qh.facet_mergeset != null) for (mergep = 0; (merge = (mergeT?)qh.facet_mergeset.e[mergep++].p) != null;)
@@ -796,13 +790,13 @@ public static unsafe partial class qhull_merge
 				qh_setdel(neighbor.neighbors, facet);
 				if (qh_setsize(neighbor.neighbors) < qh_DIM)
 				{
-					qh_appendmergeset(neighbor, neighbor, MRGdegen, ref angledegen);
+					qh_appendmergeset(neighbor, neighbor, MRGdegen, angledegen);
 				}
 			}
 		}
 		if (qh_setsize(facet.neighbors) < qh_DIM)
 		{
-			qh_appendmergeset(facet, facet, MRGdegen, ref angledegen);
+			qh_appendmergeset(facet, facet, MRGdegen, angledegen);
 		}
 	}
 
@@ -823,13 +817,13 @@ public static unsafe partial class qhull_merge
 			facet1 = merge.facet1!;
 			facet2 = merge.facet2!;
 			mergetype = merge.type;
-			if (facet1.visible != 0)
+			if (facet1.visible)
 				continue;
-			facet1.degenerate = False;
-			facet1.redundant = False;
+			facet1.degenerate = false;
+			facet1.redundant = false;
 			if (mergetype == MRGredundant)
 			{
-				while (facet2.visible != 0)
+				while (facet2.visible)
 				{
 					if (facet2.f.replace == null)
 					{
@@ -843,7 +837,7 @@ public static unsafe partial class qhull_merge
 					qh_degen_redundant_facet(facet1);
 					continue;
 				}
-				qh_mergefacet(facet1, facet2, ref Unsafe.NullRef<realT>(), ref Unsafe.NullRef<realT>(), False );
+				qh_mergefacet(facet1, facet2, null, null, false );
 				nummerges++;
 			}
 			else
@@ -856,7 +850,7 @@ public static unsafe partial class qhull_merge
 						qh_setdel(vertex.neighbors, facet1);
 						if (SETfirst_(vertex.neighbors!) == null)
 						{
-							vertex.deleted = True;
+							vertex.deleted = true;
 							qh_setappend(ref qh.del_vertices, vertex);
 						}
 					}
@@ -865,7 +859,7 @@ public static unsafe partial class qhull_merge
 				else if (size < qh_DIM)
 				{
 					bestneighbor = qh_findbestneighbor(facet1, ref dist, ref mindist, ref maxdist);
-					qh_mergefacet(facet1, bestneighbor, ref mindist, ref maxdist, False );
+					qh_mergefacet(facet1, bestneighbor, mindist, maxdist, false );
 					nummerges++;
 				}
 			}
@@ -878,7 +872,7 @@ public static unsafe partial class qhull_merge
 		facetT? bestfacet, bestneighbor, neighbor;
 		realT dist = 0, dist2 = 0, mindist = 0, mindist2 = 0, maxdist = 0, maxdist2 = 0;
 
-		if (facet1!.newfacet == 0)
+		if (!facet1!.newfacet)
 		{
 			bestfacet = facet2;
 			facet2 = facet1;
@@ -890,10 +884,10 @@ public static unsafe partial class qhull_merge
 		neighbor = qh_findbestneighbor(facet2, ref dist2, ref mindist2, ref maxdist2);
 		if (dist < dist2)
 		{
-			qh_mergefacet(bestfacet, bestneighbor, ref mindist, ref maxdist, False );
+			qh_mergefacet(bestfacet, bestneighbor, mindist, maxdist, false );
 		}
 		else {
-			qh_mergefacet(facet2, neighbor, ref mindist2, ref maxdist2, False );
+			qh_mergefacet(facet2, neighbor, mindist2, maxdist2, false );
 			dist = dist2;
 		}
 	}
@@ -902,7 +896,7 @@ public static unsafe partial class qhull_merge
 	{
 		vertexT? apex;
 
-		if (qh.VERTEXneighbors == 0)
+		if (!qh.VERTEXneighbors)
 			qh_vertexneighbors();
 		qh.totmerge++;
 		apex = (vertexT?)SETfirst_(samecycle!.vertices!);
@@ -912,12 +906,12 @@ public static unsafe partial class qhull_merge
 		qh_mergecycle_vneighbors(samecycle, newfacet);
 		if ((vertexT?)SETfirst_(newfacet!.vertices!) != apex)
 			qh_setaddnth(ref newfacet.vertices, 0, apex);
-		if (newfacet.newfacet == 0)
+		if (!newfacet.newfacet)
 			qh_newvertices(newfacet.vertices);
 		qh_mergecycle_facets(samecycle, newfacet);
 	}
 
-	public static void qh_mergecycle_all(facetT? facetlist, ref boolT wasmerge)
+	public static void qh_mergecycle_all(facetT? facetlist, ref bool wasmerge)
 	{
 		facetT? facet, same, prev, horizon;
 		facetT? samecycle = null, nextfacet, nextsame;
@@ -929,7 +923,7 @@ public static unsafe partial class qhull_merge
 		{
 			if (facet.normal != null)
 				continue;
-			if (facet.mergehorizon == 0)
+			if (!facet.mergehorizon)
 			{
 				ivp_message($"qh_mergecycle_all: f{facet.id} without normal\n");
 				qh_errexit(qh_ERRqhull);
@@ -941,10 +935,10 @@ public static unsafe partial class qhull_merge
 				vertex = null; if (facet.vertices != null) for (vertexp = 0; (vertex = (vertexT?)facet.vertices.e[vertexp++].p) != null;)
 				{
 					if (vertex != apex)
-						vertex.delridge = True;
+						vertex.delridge = true;
 				}
 				horizon!.f.newcycle = null;
-				qh_mergefacet(facet, horizon, ref Unsafe.NullRef<realT>(), ref Unsafe.NullRef<realT>(), qh_MERGEapex);
+				qh_mergefacet(facet, horizon, null, null, qh_MERGEapex);
 			}
 			else
 			{
@@ -955,9 +949,9 @@ public static unsafe partial class qhull_merge
 					 same = (same == facet ? null : nextsame))
 				{
 					nextsame = same.f.samecycle;
-					if (same.cycledone != 0 || same.visible != 0)
+					if (same.cycledone || same.visible)
 						qh_infiniteloop();
-					same.cycledone = True;
+					same.cycledone = true;
 					if (same.normal != null)
 					{
 						prev.f.samecycle = same.f.samecycle;
@@ -969,7 +963,7 @@ public static unsafe partial class qhull_merge
 						facets++;
 					}
 				}
-				while (nextfacet != null && nextfacet.cycledone != 0)
+				while (nextfacet != null && nextfacet.cycledone)
 					nextfacet = nextfacet.next;
 				horizon!.f.newcycle = null;
 				qh_mergecycle(samecycle, horizon);
@@ -982,7 +976,7 @@ public static unsafe partial class qhull_merge
 			cycles++;
 		}
 		if (cycles != 0)
-			wasmerge = True;
+			wasmerge = true;
 	}
 
 	public static void qh_mergecycle_facets(facetT? samecycle, facetT? newfacet)
@@ -991,9 +985,9 @@ public static unsafe partial class qhull_merge
 
 		qh_removefacet(newfacet);
 		qh_appendfacet(newfacet);
-		newfacet!.newfacet = True;
-		newfacet.simplicial = False;
-		newfacet.newmerge = True;
+		newfacet!.newfacet = true;
+		newfacet.simplicial = false;
+		newfacet.newmerge = true;
 
 		for (same = samecycle!.f.samecycle; same != null; same = (same == samecycle ? null : next))
 		{
@@ -1003,7 +997,6 @@ public static unsafe partial class qhull_merge
 		if (newfacet.center != null
 			&& qh_setsize(newfacet.vertices) <= qh_DIM + qh_MAXnewcentrum)
 		{
-			qh_memfree(newfacet.center, qh.normal_size);
 			newfacet.center = null;
 		}
 	}
@@ -1019,7 +1012,7 @@ public static unsafe partial class qhull_merge
 		samevisitid = ++qh.visit_id;
 		for (same = samecycle!.f.samecycle; same != null; same = (same == samecycle ? null : same.f.samecycle))
 		{
-			if (same.visitid == samevisitid || same.visible != 0)
+			if (same.visitid == samevisitid || same.visible)
 				qh_infiniteloop();
 			same.visitid = samevisitid;
 		}
@@ -1041,7 +1034,7 @@ public static unsafe partial class qhull_merge
 			{
 				if (neighbor.visitid == samevisitid)
 					continue;
-				if (neighbor.simplicial != 0)
+				if (neighbor.simplicial)
 				{
 					if (neighbor.visitid != qh.visit_id)
 					{
@@ -1089,7 +1082,7 @@ public static unsafe partial class qhull_merge
 		uint samevisitid;
 		ridgeT? ridge;
 		int ridgep;
-		boolT toporient;
+		bool toporient;
 
 		samevisitid = qh.visit_id - 1;
 		ridge = null; if (newfacet!.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)newfacet.ridges.e[ridgep++].p) != null;)
@@ -1140,18 +1133,18 @@ public static unsafe partial class qhull_merge
 			}
 			if (same.ridges != null)
 				qh_settruncate(same.ridges, 0);
-			if (same.simplicial == 0)
+			if (!same.simplicial)
 				continue;
 			neighbor = null; if (same.neighbors != null) for (neighbor_i = 0, neighbor = (facetT?)same.neighbors.e[0].p,
 				neighbor_n = qh_setsize(same.neighbors); neighbor_i < neighbor_n; neighbor = (facetT?)same.neighbors.e[++neighbor_i].p)
 			{
-				if (neighbor!.visitid != samevisitid && neighbor.simplicial != 0)
+				if (neighbor!.visitid != samevisitid && neighbor.simplicial)
 				{
 					ridge = qh_newridge();
 					ridge!.vertices = qh_setnew_delnthsorted(same.vertices!, qh_DIM,
 											  neighbor_i, 0);
-					toporient = same.toporient ^ (uint)(neighbor_i & 0x1);
-					if (toporient != 0)
+					toporient = same.toporient ^ ((neighbor_i & 0x1) != 0);
+					if (toporient)
 					{
 						ridge.top = newfacet;
 						ridge.bottom = neighbor;
@@ -1184,7 +1177,7 @@ public static unsafe partial class qhull_merge
 		qh_setappend(ref vertices, apex);
 		vertex = null; if (vertices != null) for (vertexp = 0; (vertex = (vertexT?)vertices.e[vertexp++].p) != null;)
 		{
-			vertex.delridge = True;
+			vertex.delridge = true;
 			neighbor = null; if (vertex.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)vertex.neighbors.e[neighborp++].p) != null;)
 			{
 				if (neighbor.visitid == mergeid)
@@ -1195,21 +1188,21 @@ public static unsafe partial class qhull_merge
 			if (SETsecond_(vertex.neighbors!) == null)
 			{
 				qh_setdelsorted(newfacet.vertices, vertex);
-				vertex.deleted = True;
+				vertex.deleted = true;
 				qh_setappend(ref qh.del_vertices, vertex);
 			}
 		}
 		qh_settempfree(ref vertices);
 	}
 
-	public static void qh_mergefacet(facetT? facet1, facetT? facet2, ref realT mindist, ref realT maxdist, boolT mergeapex)
+	public static void qh_mergefacet(facetT? facet1, facetT? facet2, realT? opt_mindist, realT? opt_maxdist, bool mergeapex)
 	{
 		vertexT? vertex;
 		int vertexp;
 		int nummerge;
 
 		qh.totmerge++;
-		if (facet1 == facet2 || facet1!.visible != 0 || facet2!.visible != 0)
+		if (facet1 == facet2 || facet1!.visible || facet2!.visible)
 		{
 			ivp_message($"qhull internal error (qh_mergefacet): either f{facet1!.id} and f{facet2!.id} are the same or one is a visible facet\n");
 			qh_errexit2(qh_ERRqhull);
@@ -1219,20 +1212,20 @@ public static unsafe partial class qhull_merge
 			ivp_message($"\nqhull precision error: Only {qh_DIM + 1} facets remain.  Can not merge another\npair.  The convexity constraints may be too strong.  Reduce the\nmagnitude of 'Cn' or increase the magnitude of 'An'.  For example,\ntry 'C-0.001' instead of 'C-0.1' or 'A-0.999' instead of 'A-0.9'.\n");
 			qh_errexit(qh_ERRinput);
 		}
-		if (qh.VERTEXneighbors == 0)
+		if (!qh.VERTEXneighbors)
 			qh_vertexneighbors();
 		qh_makeridges(facet1);
 		qh_makeridges(facet2);
-		if (!Unsafe.IsNullRef(ref mindist))
+		if (opt_mindist is realT mindist && opt_maxdist is realT maxdist)
 		{
 			if (qh.max_outside < maxdist) qh.max_outside = maxdist;
 			if (qh.max_vertex < maxdist) qh.max_vertex = maxdist;
 			if (facet2!.maxoutside < maxdist) facet2.maxoutside = maxdist;
 			if (qh.min_vertex > mindist) qh.min_vertex = mindist;
-			if (facet2.keepcentrum == 0
+			if (!facet2.keepcentrum
 			&& (maxdist > qh.WIDEfacet || mindist < -qh.WIDEfacet))
 			{
-				facet2.keepcentrum = True;
+				facet2.keepcentrum = true;
 			}
 		}
 		nummerge = (int)facet1!.nummerge + (int)facet2!.nummerge + 1;
@@ -1240,8 +1233,8 @@ public static unsafe partial class qhull_merge
 			facet2.nummerge = qh_MAXnummerge;
 		else
 			facet2.nummerge = (uint)nummerge;
-		facet2.newmerge = True;
-		facet2.dupridge = False;
+		facet2.newmerge = true;
+		facet2.dupridge = false;
 		qh_updatetested(facet1, facet2);
 		if (qh_setsize(facet1.vertices) == qh_DIM)
 			qh_mergesimplex(facet1, facet2, mergeapex);
@@ -1254,16 +1247,16 @@ public static unsafe partial class qhull_merge
 			qh_mergevertices(facet1.vertices, ref facet2.vertices);
 			qh_mergeridges(facet1, facet2);
 			qh_mergevertex_neighbors(facet1, facet2);
-			if (facet2.newfacet == 0)
+			if (!facet2.newfacet)
 				qh_newvertices(facet2.vertices);
 		}
-		if (mergeapex == 0)
+		if (!mergeapex)
 			qh_degen_redundant_neighbors(facet2, facet1);
 		qh_willdelete(facet1, facet2);
 		qh_removefacet(facet2);
 		qh_appendfacet(facet2);
-		facet2.newfacet = True;
-		facet2.tested = False;
+		facet2.newfacet = true;
+		facet2.tested = false;
 	}
 
 
@@ -1281,7 +1274,7 @@ public static unsafe partial class qhull_merge
 		{
 			if (neighbor.visitid == qh.visit_id)
 			{
-				if (neighbor.simplicial != 0)
+				if (neighbor.simplicial)
 					qh_makeridges(neighbor);
 				if ((facetT?)SETfirst_(neighbor.neighbors!) != facet1)
 					qh_setdel(neighbor.neighbors, facet1);
@@ -1314,7 +1307,7 @@ public static unsafe partial class qhull_merge
 			if ((ridge.top == facet1) || (ridge.bottom == facet1))
 			{
 				vertex = null; if (ridge.vertices != null) for (vertexp = 0; (vertex = (vertexT?)ridge.vertices.e[vertexp++].p) != null;)
-					vertex.delridge = True;
+					vertex.delridge = true;
 				qh_delridge(ridge);
 				ridgep--;
 			}
@@ -1330,46 +1323,46 @@ public static unsafe partial class qhull_merge
 	}
 
 
-	public static void qh_mergesimplex(facetT? facet1, facetT? facet2, boolT mergeapex)
+	public static void qh_mergesimplex(facetT? facet1, facetT? facet2, bool mergeapex)
 	{
 		vertexT? vertex, apex;
 		int vertexp;
 		ridgeT? ridge;
 		int ridgep;
-		boolT issubset = False;
+		bool issubset = false;
 		int vertex_i = -1, vertex_n;
 		facetT? neighbor, otherfacet;
 		int neighborp;
 
-		if (mergeapex != 0)
+		if (mergeapex)
 		{
-			if (facet2!.newfacet == 0)
+			if (!facet2!.newfacet)
 				qh_newvertices(facet2.vertices);
 			apex = (vertexT?)SETfirst_(facet1!.vertices!);
 			if ((vertexT?)SETfirst_(facet2.vertices!) != apex)
 				qh_setaddnth(ref facet2.vertices, 0, apex);
 			else
-				issubset = True;
+				issubset = true;
 		}
 		else
 		{
 			vertex = null; if (facet1!.vertices != null) for (vertexp = 0; (vertex = (vertexT?)facet1.vertices.e[vertexp++].p) != null;)
-				vertex.seen = False;
+				vertex.seen = false;
 			ridge = null; if (facet1.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)facet1.ridges.e[ridgep++].p) != null;)
 			{
 				if (otherfacet_(ridge, facet1) == facet2)
 				{
 					vertex = null; if (ridge.vertices != null) for (vertexp = 0; (vertex = (vertexT?)ridge.vertices.e[vertexp++].p) != null;)
 					{
-						vertex.seen = True;
-						vertex.delridge = True;
+						vertex.seen = true;
+						vertex.delridge = true;
 					}
 					break;
 				}
 			}
 			vertex = null; if (facet1.vertices != null) for (vertexp = 0; (vertex = (vertexT?)facet1.vertices.e[vertexp++].p) != null;)
 			{
-				if (vertex.seen == 0)
+				if (!vertex.seen)
 					break;
 			}
 			apex = vertex;
@@ -1382,15 +1375,15 @@ public static unsafe partial class qhull_merge
 				}
 				else if (vertex.id == apex.id)
 				{
-					issubset = True;
+					issubset = true;
 					break;
 				}
 			}
-			if (issubset == 0)
+			if (!issubset)
 				qh_setaddnth(ref facet2.vertices, vertex_i, apex);
-			if (facet2.newfacet == 0)
+			if (!facet2.newfacet)
 				qh_newvertices(facet2.vertices);
-			else if (apex!.newlist == 0)
+			else if (!apex!.newlist)
 			{
 				qh_removevertex(apex);
 				qh_appendvertex(apex);
@@ -1398,7 +1391,7 @@ public static unsafe partial class qhull_merge
 		}
 		vertex = null; if (facet1!.vertices != null) for (vertexp = 0; (vertex = (vertexT?)facet1.vertices.e[vertexp++].p) != null;)
 		{
-			if (vertex == apex && issubset == 0)
+			if (vertex == apex && !issubset)
 				qh_setreplace(vertex.neighbors!, facet1, facet2);
 			else
 			{
@@ -1430,7 +1423,7 @@ public static unsafe partial class qhull_merge
 				}
 				else
 				{
-					if (otherfacet.simplicial != 0)
+					if (otherfacet.simplicial)
 						qh_makeridges(otherfacet);
 					if ((facetT?)SETfirst_(otherfacet.neighbors!) != facet1)
 						qh_setdel(otherfacet.neighbors, facet1);
@@ -1453,7 +1446,7 @@ public static unsafe partial class qhull_merge
 	{
 
 		qh_setdelsorted(facet2!.vertices, vertex);
-		vertex!.deleted = True;
+		vertex!.deleted = true;
 		qh_setappend(ref qh.del_vertices, vertex);
 	}
 
@@ -1518,7 +1511,7 @@ public static unsafe partial class qhull_merge
 
 		vertex = null; if (vertices != null) for (vertexp = 0; (vertex = (vertexT?)vertices.e[vertexp++].p) != null;)
 		{
-			if (vertex.newlist == 0)
+			if (!vertex.newlist)
 			{
 				qh_removevertex(vertex);
 				qh_appendvertex(vertex);
@@ -1526,30 +1519,30 @@ public static unsafe partial class qhull_merge
 		}
 	}
 
-	public static boolT qh_reducevertices()
+	public static bool qh_reducevertices()
 	{
-		boolT degenredun = False;
+		bool degenredun = false;
 		facetT? newfacet;
 		vertexT? vertex;
 		int vertexp;
 
 		if (qh_merge_degenredundant() != 0)
-			degenredun = True;
+			degenredun = true;
 		for (newfacet = qh.newfacet_list; newfacet != null && newfacet.next != null; newfacet = newfacet.next)
 		{
-			if (newfacet.newmerge != 0)
+			if (newfacet.newmerge)
 			{
 				qh_remove_extravertices(newfacet);
 			}
 		}
 		for (newfacet = qh.newfacet_list; newfacet != null && newfacet.next != null; newfacet = newfacet.next)
 		{
-			if (newfacet.newmerge != 0)
+			if (newfacet.newmerge)
 			{
-				newfacet.newmerge = False;
+				newfacet.newmerge = false;
 				vertex = null; if (newfacet.vertices != null) for (vertexp = 0; (vertex = (vertexT?)newfacet.vertices.e[vertexp++].p) != null;)
 				{
-					if (vertex.delridge != 0)
+					if (vertex.delridge)
 					{
 						if (qh_rename_sharedvertex(vertex, newfacet) != null)
 						{
@@ -1561,39 +1554,39 @@ public static unsafe partial class qhull_merge
 		}
 		for (vertex = qh.newvertex_list; vertex != null && vertex.next != null; vertex = vertex.next)
 		{
-			if (vertex.delridge != 0 && vertex.deleted == 0)
+			if (vertex.delridge && !vertex.deleted)
 			{
-				vertex.delridge = False;
+				vertex.delridge = false;
 			}
 		}
 		return degenredun;
 	}
 
-	public static boolT qh_remove_extravertices(facetT? facet)
+	public static bool qh_remove_extravertices(facetT? facet)
 	{
 		ridgeT? ridge;
 		int ridgep;
 		vertexT? vertex;
 		int vertexp;
-		boolT foundrem = False;
+		bool foundrem = false;
 
 		vertex = null; if (facet!.vertices != null) for (vertexp = 0; (vertex = (vertexT?)facet.vertices.e[vertexp++].p) != null;)
-			vertex.seen = False;
+			vertex.seen = false;
 		ridge = null; if (facet.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)facet.ridges.e[ridgep++].p) != null;)
 		{
 			vertex = null; if (ridge.vertices != null) for (vertexp = 0; (vertex = (vertexT?)ridge.vertices.e[vertexp++].p) != null;)
-				vertex.seen = True;
+				vertex.seen = true;
 		}
 		vertex = null; if (facet.vertices != null) for (vertexp = 0; (vertex = (vertexT?)facet.vertices.e[vertexp++].p) != null;)
 		{
-			if (vertex.seen == 0)
+			if (!vertex.seen)
 			{
-				foundrem = True;
+				foundrem = true;
 				qh_setdelsorted(facet.vertices, vertex);
 				qh_setdel(vertex.neighbors, facet);
 				if (qh_setsize(vertex.neighbors) == 0)
 				{
-					vertex.deleted = True;
+					vertex.deleted = true;
 					qh_setappend(ref qh.del_vertices, vertex);
 				}
 				vertexp--;
@@ -1641,7 +1634,7 @@ public static unsafe partial class qhull_merge
 		{
 			if (vertex == newvertex)
 			{
-				if (ridge.nonconvex != 0)
+				if (ridge.nonconvex)
 					qh_copynonconvex(ridge);
 				qh_delridge(ridge);
 				return;
@@ -1674,12 +1667,12 @@ public static unsafe partial class qhull_merge
 			{
 				qh_maydropneighbor(neighbor);
 				qh_setdelsorted(neighbor.vertices, oldvertex);
-				if (qh_remove_extravertices(neighbor) != 0)
+				if (qh_remove_extravertices(neighbor))
 					neighborp--;
 			}
-			if (oldvertex.deleted == 0)
+			if (!oldvertex.deleted)
 			{
-				oldvertex.deleted = True;
+				oldvertex.deleted = true;
 				qh_setappend(ref qh.del_vertices, oldvertex);
 			}
 		}
@@ -1687,7 +1680,7 @@ public static unsafe partial class qhull_merge
 		{
 			neighbor = null; if (oldvertex.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)oldvertex.neighbors.e[neighborp++].p) != null;)
 				qh_setdelsorted(neighbor.vertices, oldvertex);
-			oldvertex.deleted = True;
+			oldvertex.deleted = true;
 			qh_setappend(ref qh.del_vertices, oldvertex);
 		}
 		else
@@ -1699,55 +1692,55 @@ public static unsafe partial class qhull_merge
 	}
 
 
-	public static boolT qh_test_appendmerge(facetT? facet, facetT? neighbor)
+	public static bool qh_test_appendmerge(facetT? facet, facetT? neighbor)
 	{
 		realT dist = 0, dist2 = -REALmax, angle = -REALmax;
-		boolT isconcave = False, iscoplanar = False, okangle = False;
+		bool isconcave = false, iscoplanar = false, okangle = false;
 
 		if (qh.cos_max < REALmax / 2)
 		{
 			angle = qh_getangle(facet!.normal, neighbor!.normal);
 			if (angle > qh.cos_max)
 			{
-				qh_appendmergeset(facet, neighbor, MRGanglecoplanar, ref angle);
-				return True;
+				qh_appendmergeset(facet, neighbor, MRGanglecoplanar, angle);
+				return true;
 			}
 			else
-				okangle = True;
+				okangle = true;
 		}
 		if (facet!.center == null)
 			facet.center = qh_getcentrum(facet);
 		qh_distplane(facet.center, neighbor, ref dist);
 		if (dist > qh.centrum_radius)
-			isconcave = True;
+			isconcave = true;
 		else
 		{
 			if (dist > -qh.centrum_radius)
-				iscoplanar = True;
+				iscoplanar = true;
 			if (neighbor!.center == null)
 				neighbor.center = qh_getcentrum(neighbor);
 			qh_distplane(neighbor.center, facet, ref dist2);
 			if (dist2 > qh.centrum_radius)
-				isconcave = True;
-			else if (iscoplanar == 0 && dist2 > -qh.centrum_radius)
-				iscoplanar = True;
+				isconcave = true;
+			else if (!iscoplanar && dist2 > -qh.centrum_radius)
+				iscoplanar = true;
 		}
-		if (isconcave == 0 && (iscoplanar == 0))
-			return False;
-		if (okangle == 0)
+		if (!isconcave && (!iscoplanar))
+			return false;
+		if (!okangle)
 		{
 			angle = qh_getangle(facet.normal, neighbor!.normal);
 		}
-		if (isconcave != 0)
+		if (isconcave)
 		{
 			angle += qh_ANGLEconcave + 0.5;
-			qh_appendmergeset(facet, neighbor, MRGconcave, ref angle);
+			qh_appendmergeset(facet, neighbor, MRGconcave, angle);
 		}
 		else
 		{
-			qh_appendmergeset(facet, neighbor, MRGcoplanar, ref angle);
+			qh_appendmergeset(facet, neighbor, MRGcoplanar, angle);
 		}
-		return True;
+		return true;
 	}
 
 	public static void qh_updatetested(facetT? facet1, facetT? facet2)
@@ -1756,30 +1749,29 @@ public static unsafe partial class qhull_merge
 		int ridgep;
 		int size;
 
-		facet2!.tested = False;
+		facet2!.tested = false;
 		ridge = null; if (facet1!.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)facet1.ridges.e[ridgep++].p) != null;)
-			ridge.tested = False;
+			ridge.tested = false;
 		if (facet2.center == null)
 			return;
 		size = qh_setsize(facet2.vertices);
-		if (facet2.keepcentrum == 0)
+		if (!facet2.keepcentrum)
 		{
 			if (size > qh_DIM + qh_MAXnewcentrum)
 			{
-				facet2.keepcentrum = True;
+				facet2.keepcentrum = true;
 			}
 		}
 		else if (size <= qh_DIM + qh_MAXnewcentrum)
 		{
 			if (size == qh_DIM)
-				facet2.keepcentrum = False;
+				facet2.keepcentrum = false;
 		}
-		if (facet2.keepcentrum == 0)
+		if (!facet2.keepcentrum)
 		{
-			qh_memfree(facet2.center, qh.normal_size);
 			facet2.center = null;
 			ridge = null; if (facet2.ridges != null) for (ridgep = 0; (ridge = (ridgeT?)facet2.ridges.e[ridgep++].p) != null;)
-				ridge.tested = False;
+				ridge.tested = false;
 		}
 	}
 
@@ -1810,7 +1802,7 @@ public static unsafe partial class qhull_merge
 		{
 			neighbor = otherfacet_(ridge, facet);
 			if (neighbor!.visitid == qh.visit_id
-			&& qh_setin(ridge.vertices, vertex) != 0)
+			&& qh_setin(ridge.vertices, vertex))
 				qh_setappend(ref ridges, ridge);
 		}
 		facet.visitid = qh.visit_id - 1;
@@ -1822,7 +1814,7 @@ public static unsafe partial class qhull_merge
 		qh_removefacet(facet);
 		qh_prependfacet(facet, ref qh.visible_list);
 		qh.num_visible++;
-		facet!.visible = True;
+		facet!.visible = true;
 		facet.f.replace = replace;
 	}
 }

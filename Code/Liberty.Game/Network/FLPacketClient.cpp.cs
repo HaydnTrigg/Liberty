@@ -10,26 +10,20 @@ public partial class CDAPLogin
 
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
-        byte accountLength = (byte)TextLength<ushort>(data.account);
-        if (!BeginWrite(buffer, maxSize) ||
-            !Write<bool>(data.newAccount) ||
-            !Write<byte>(accountLength))
+        char[] account = data.account.ToCharArray();
+        for (int c = 0; c < account.Length; c++)
         {
-            return PACKET_E_WRITE;
-        }
-
-        if (accountLength != 0)
-        {
-            for (int c = 0; data.account[c] != 0; c++)
+            if (account[c] >= 'A' && account[c] <= 'Z')
             {
-                if (data.account[c] >= 'A' && data.account[c] <= 'Z')
-                {
-                    data.account[c] = (ushort)(data.account[c] + ('a' - 'A'));
-                }
+                account[c] = (char)(account[c] + ('a' - 'A'));
             }
         }
 
-        if (!WriteBytes((global::System.ReadOnlySpan<ushort>)data.account, WideBytes(accountLength)))
+        byte accountLength = (byte)account.Length;
+        if (!BeginWrite(buffer, maxSize) ||
+            !WriteBool(data.newAccount) ||
+            !WriteByte(accountLength) ||
+            !WriteChars(account, accountLength))
         {
             return PACKET_E_WRITE;
         }
@@ -39,16 +33,15 @@ public partial class CDAPLogin
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        data.Zero();
+        data = new SLoginInfo();
 
         byte accountLength = 0;
-        if (!Read<bool>(ref data.newAccount) ||
-            !Read<byte>(ref accountLength) ||
-            !ReadBytes((global::System.Span<ushort>)data.account, WideBytes(accountLength)))
+        if (!ReadBool(ref data.newAccount) ||
+            !ReadByte(ref accountLength) ||
+            !ReadChars(ref data.account, accountLength))
         {
             return stream.error;
         }
-        data.account[accountLength] = 0;
         return EndRead(ref read);
     }
 }
@@ -65,10 +58,11 @@ public partial class CDAPCharacterIdPacket
 {
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
-        ushort length = (ushort)TextLength<sbyte>(id.charFilename);
+        byte[] file = id.GetBytes();
+        ushort length = (ushort)file.Length;
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<ushort>(length) ||
-            !WriteBytes((global::System.ReadOnlySpan<sbyte>)id.charFilename, length))
+            !WriteUInt16(length) ||
+            !WriteBytes(file, length))
         {
             return PACKET_E_WRITE;
         }
@@ -79,19 +73,20 @@ public partial class CDAPCharacterIdPacket
     {
         BeginRead(buffer, maxSize);
         ushort length = 0;
-        if (!Read<ushort>(ref length))
+        if (!ReadUInt16(ref length))
         {
             return stream.error;
         }
-        if (length >= global::System.Runtime.CompilerServices.Unsafe.SizeOf<Array512<sbyte>>())
+        if (length > CHARACTER_ID.MAX_FILE_NAME_LENGTH)
         {
             return PACKET_E_TOO_LONG;
         }
-        if (!ReadBytes((global::System.Span<sbyte>)id.charFilename, length))
+        byte[] file = new byte[length];
+        if (!ReadBytes(file, length))
         {
             return stream.error;
         }
-        id.charFilename[length] = 0;
+        id = CHARACTER_ID.FromBytes(file);
         return EndRead(ref read);
     }
 }
@@ -122,11 +117,11 @@ public partial class CDAPCreateNewChar
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteString(((global::System.ReadOnlySpan<ushort>)data.name).ToArray()) ||
-            !Write<uint>(data.nickName) ||
-            !Write<uint>(data.@base) ||
-            !Write<uint>(data.package) ||
-            !Write<uint>(data.pilot))
+            !WriteString(data.name) ||
+            !WriteUInt32(data.nickName) ||
+            !WriteUInt32(data.@base) ||
+            !WriteUInt32(data.package) ||
+            !WriteUInt32(data.pilot))
         {
             return PACKET_E_WRITE;
         }
@@ -136,29 +131,20 @@ public partial class CDAPCreateNewChar
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        ushort[]? name = null;
+        string? name = null;
         if (!ReadString(ref name))
         {
             return stream.error;
         }
         if (name != null)
         {
-            int capacity = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Array24<ushort>>() / sizeof(ushort);
-            global::System.Span<ushort> target = data.name;
-            int copied = 0;
-            while (copied < capacity && name[copied] != 0)
-            {
-                target[copied] = name[copied];
-                copied++;
-            }
-            target.Slice(copied, capacity - copied).Clear();
-            data.name[capacity - 1] = 0;
+            data.name = FieldText(name, SCreateCharacterInfo.NAME_CHARS);
         }
 
-        if (!Read<uint>(ref data.nickName) ||
-            !Read<uint>(ref data.@base) ||
-            !Read<uint>(ref data.package) ||
-            !Read<uint>(ref data.pilot))
+        if (!ReadUInt32(ref data.nickName) ||
+            !ReadUInt32(ref data.@base) ||
+            !ReadUInt32(ref data.package) ||
+            !ReadUInt32(ref data.pilot))
         {
             return stream.error;
         }
@@ -173,23 +159,21 @@ public partial class CDAPSaveGame
         SetType(FLPACKET_CLIENT_SAVEGAME);
     }
 
-    public void SetDescription(string? @string, uint length)
+    public void SetDescription(string? text)
     {
-        if (length > 0 && @string != null)
+        if (text != null)
         {
-            description = new ushort[length];
-            global::System.ReadOnlySpan<char> text = @string;
-            int count = (int)global::System.Math.Min(length, (uint)text.Length);
-            global::System.Runtime.InteropServices.MemoryMarshal.Cast<char, ushort>(text.Slice(0, count)).CopyTo(description);
-            descriptionLength = length;
+            description = Text.BeforeNul(text);
         }
     }
 
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
+        string terminated = description != null ? description + '\0' : "";
+        uint length = (uint)terminated.Length;
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(descriptionLength) ||
-            !WriteBytes<ushort>(description, WideBytes(descriptionLength)))
+            !WriteUInt32(length) ||
+            !WriteChars(terminated, length))
         {
             return PACKET_E_WRITE;
         }
@@ -199,16 +183,19 @@ public partial class CDAPSaveGame
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref descriptionLength))
+        uint length = 0;
+        if (!ReadUInt32(ref length))
         {
             return stream.error;
         }
-        if (descriptionLength > 0)
+        if (length > 0)
         {
-            if (!ReadArray(ref description, descriptionLength))
+            string text = "";
+            if (!ReadChars(ref text, length))
             {
                 return stream.error;
             }
+            description = Text.BeforeNul(text);
         }
         return EndRead(ref read);
     }
@@ -267,8 +254,8 @@ public partial class CDAPInfoRequestPacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(id) ||
-            !Write<bool>(enter))
+            !WriteUInt32(id) ||
+            !WriteBool(enter))
         {
             return PACKET_E_WRITE;
         }
@@ -278,8 +265,8 @@ public partial class CDAPInfoRequestPacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref id) ||
-            !Read<bool>(ref enter))
+        if (!ReadUInt32(ref id) ||
+            !ReadBool(ref enter))
         {
             return stream.error;
         }
@@ -382,25 +369,21 @@ public partial class CDAPReqAddItem
         SetType(FLPACKET_CLIENT_REQADDITEM);
     }
 
-    public void SetHardpoint(string? @string, uint length)
+    public void SetHardpoint(string @string)
     {
-        if (length > 0 && @string != null)
-        {
-            hardpoint = new byte[length];
-            CopyAnsi(@string, hardpoint);
-            hardpointLength = length;
-        }
+        hardpoint = AnsiText(@string);
     }
 
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
+        byte[] terminated = TerminatedAnsi(hardpoint);
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(goodID) ||
-            !Write<int>(count) ||
-            !Write<float>(status) ||
-            !Write<bool>(mounted) ||
-            !Write<uint>(hardpointLength) ||
-            !WriteBytes(hardpoint, hardpointLength))
+            !WriteUInt32(goodID) ||
+            !WriteInt32(count) ||
+            !WriteSingle(status) ||
+            !WriteBool(mounted) ||
+            !WriteUInt32((uint)terminated.Length) ||
+            !WriteBytes(terminated, (uint)terminated.Length))
         {
             return PACKET_E_WRITE;
         }
@@ -410,20 +393,15 @@ public partial class CDAPReqAddItem
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref goodID) ||
-            !Read<int>(ref count) ||
-            !Read<float>(ref status) ||
-            !Read<bool>(ref mounted) ||
-            !Read<uint>(ref hardpointLength))
+        uint hardpointLength = 0;
+        if (!ReadUInt32(ref goodID) ||
+            !ReadInt32(ref count) ||
+            !ReadSingle(ref status) ||
+            !ReadBool(ref mounted) ||
+            !ReadUInt32(ref hardpointLength) ||
+            !ReadTerminatedAnsi(ref hardpoint, hardpointLength))
         {
             return stream.error;
-        }
-        if (hardpointLength > 0)
-        {
-            if (!ReadArray(ref hardpoint, hardpointLength))
-            {
-                return stream.error;
-            }
         }
         return EndRead(ref read);
     }
@@ -436,25 +414,21 @@ public partial class CDAPReqModifyItem
         SetType(FLPACKET_CLIENT_REQMODIFYITEM);
     }
 
-    public void SetHardpoint(string? @string, uint length)
+    public void SetHardpoint(string @string)
     {
-        if (length > 0 && @string != null)
-        {
-            hardpoint = new byte[length];
-            CopyAnsi(@string, hardpoint);
-            hardpointLength = length;
-        }
+        hardpoint = AnsiText(@string);
     }
 
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
+        byte[] terminated = TerminatedAnsi(hardpoint);
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(slotID) ||
-            !Write<int>(count) ||
-            !Write<float>(status) ||
-            !Write<bool>(mounted) ||
-            !Write<uint>(hardpointLength) ||
-            !WriteBytes(hardpoint, hardpointLength))
+            !WriteUInt32(slotID) ||
+            !WriteInt32(count) ||
+            !WriteSingle(status) ||
+            !WriteBool(mounted) ||
+            !WriteUInt32((uint)terminated.Length) ||
+            !WriteBytes(terminated, (uint)terminated.Length))
         {
             return PACKET_E_WRITE;
         }
@@ -464,20 +438,15 @@ public partial class CDAPReqModifyItem
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref slotID) ||
-            !Read<int>(ref count) ||
-            !Read<float>(ref status) ||
-            !Read<bool>(ref mounted) ||
-            !Read<uint>(ref hardpointLength))
+        uint hardpointLength = 0;
+        if (!ReadUInt32(ref slotID) ||
+            !ReadInt32(ref count) ||
+            !ReadSingle(ref status) ||
+            !ReadBool(ref mounted) ||
+            !ReadUInt32(ref hardpointLength) ||
+            !ReadTerminatedAnsi(ref hardpoint, hardpointLength))
         {
             return stream.error;
-        }
-        if (hardpointLength > 0)
-        {
-            if (!ReadArray(ref hardpoint, hardpointLength))
-            {
-                return stream.error;
-            }
         }
         return EndRead(ref read);
     }
@@ -527,10 +496,10 @@ public partial class CDAPMunCollision
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(munition) ||
-            !Write<uint>(attacker) ||
-            !Write<uint>(target) ||
-            !Write<ushort>(subObj))
+            !WriteUInt32(munition) ||
+            !WriteUInt32(attacker) ||
+            !WriteUInt32(target) ||
+            !WriteUInt16(subObj))
         {
             return PACKET_E_WRITE;
         }
@@ -540,10 +509,10 @@ public partial class CDAPMunCollision
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref munition) ||
-            !Read<uint>(ref attacker) ||
-            !Read<uint>(ref target) ||
-            !Read<ushort>(ref subObj))
+        if (!ReadUInt32(ref munition) ||
+            !ReadUInt32(ref attacker) ||
+            !ReadUInt32(ref target) ||
+            !ReadUInt16(ref subObj))
         {
             return stream.error;
         }
@@ -561,10 +530,10 @@ public partial class CDAPObjCollision
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(target) ||
-            !Write<ushort>(subObj) ||
-            !Write<uint>(attacker) ||
-            !Write<float>(damage))
+            !WriteUInt32(target) ||
+            !WriteUInt16(subObj) ||
+            !WriteUInt32(attacker) ||
+            !WriteSingle(damage))
         {
             return PACKET_E_WRITE;
         }
@@ -574,10 +543,10 @@ public partial class CDAPObjCollision
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref target) ||
-            !Read<ushort>(ref subObj) ||
-            !Read<uint>(ref attacker) ||
-            !Read<float>(ref damage))
+        if (!ReadUInt32(ref target) ||
+            !ReadUInt16(ref subObj) ||
+            !ReadUInt32(ref attacker) ||
+            !ReadSingle(ref damage))
         {
             return stream.error;
         }
@@ -595,8 +564,8 @@ public partial class CDAPBadLandsObjCollision
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(@object) ||
-            !Write<uint>(killer))
+            !WriteUInt32(@object) ||
+            !WriteUInt32(killer))
         {
             return PACKET_E_WRITE;
         }
@@ -606,8 +575,8 @@ public partial class CDAPBadLandsObjCollision
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref @object) ||
-            !Read<uint>(ref killer))
+        if (!ReadUInt32(ref @object) ||
+            !ReadUInt32(ref killer))
         {
             return stream.error;
         }
@@ -625,11 +594,11 @@ public partial class CDAPMineAsteroid
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(systemID) ||
-            !Write<PacketVector>(pos) ||
-            !Write<uint>(crateID) ||
-            !Write<uint>(lootID) ||
-            !Write<uint>(count))
+            !WriteUInt32(systemID) ||
+            !WriteVector(pos) ||
+            !WriteUInt32(crateID) ||
+            !WriteUInt32(lootID) ||
+            !WriteUInt32(count))
         {
             return PACKET_E_WRITE;
         }
@@ -639,11 +608,11 @@ public partial class CDAPMineAsteroid
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref systemID) ||
-            !Read<PacketVector>(ref pos) ||
-            !Read<uint>(ref crateID) ||
-            !Read<uint>(ref lootID) ||
-            !Read<uint>(ref count))
+        if (!ReadUInt32(ref systemID) ||
+            !ReadVector(ref pos) ||
+            !ReadUInt32(ref crateID) ||
+            !ReadUInt32(ref lootID) ||
+            !ReadUInt32(ref count))
         {
             return stream.error;
         }
@@ -661,9 +630,9 @@ public partial class CDAPRequestUseItem
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<ushort>(id) ||
-            !Write<ushort>(count))
+            !WriteUInt32(ship) ||
+            !WriteUInt16(id) ||
+            !WriteUInt16(count))
         {
             return PACKET_E_WRITE;
         }
@@ -673,9 +642,9 @@ public partial class CDAPRequestUseItem
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<ushort>(ref id) ||
-            !Read<ushort>(ref count))
+        if (!ReadUInt32(ref ship) ||
+            !ReadUInt16(ref id) ||
+            !ReadUInt16(ref count))
         {
             return stream.error;
         }
@@ -709,9 +678,9 @@ public partial class CDAPReqInvincibility
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<byte>(reason) ||
-            !Write<bool>(enable))
+            !WriteUInt32(ship) ||
+            !WriteByte(reason) ||
+            !WriteBool(enable))
         {
             return PACKET_E_WRITE;
         }
@@ -721,9 +690,9 @@ public partial class CDAPReqInvincibility
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<byte>(ref reason) ||
-            !Read<bool>(ref enable))
+        if (!ReadUInt32(ref ship) ||
+            !ReadByte(ref reason) ||
+            !ReadBool(ref enable))
         {
             return stream.error;
         }
@@ -758,9 +727,9 @@ public partial class CDAPMissionResponse
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(id) ||
-            !Write<uint>(kind) ||
-            !Write<bool>(accepted))
+            !WriteUInt32(id) ||
+            !WriteUInt32(kind) ||
+            !WriteBool(accepted))
         {
             return PACKET_E_WRITE;
         }
@@ -770,9 +739,9 @@ public partial class CDAPMissionResponse
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref id) ||
-            !Read<uint>(ref kind) ||
-            !Read<bool>(ref accepted))
+        if (!ReadUInt32(ref id) ||
+            !ReadUInt32(ref kind) ||
+            !ReadBool(ref accepted))
         {
             return stream.error;
         }
@@ -790,11 +759,11 @@ public partial class CDAPRequestEvent
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<byte>(requestType) ||
-            !Write<uint>(ship) ||
-            !Write<uint>(target) ||
-            !Write<uint>(param) ||
-            !Write<sbyte>(noTimeout))
+            !WriteByte(requestType) ||
+            !WriteUInt32(ship) ||
+            !WriteUInt32(target) ||
+            !WriteUInt32(param) ||
+            !WriteBool(noTimeout))
         {
             return PACKET_E_WRITE;
         }
@@ -804,11 +773,11 @@ public partial class CDAPRequestEvent
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<byte>(ref requestType) ||
-            !Read<uint>(ref ship) ||
-            !Read<uint>(ref target) ||
-            !Read<uint>(ref param) ||
-            !Read<sbyte>(ref noTimeout))
+        if (!ReadByte(ref requestType) ||
+            !ReadUInt32(ref ship) ||
+            !ReadUInt32(ref target) ||
+            !ReadUInt32(ref param) ||
+            !ReadBool(ref noTimeout))
         {
             return stream.error;
         }
@@ -826,10 +795,10 @@ public partial class CDAPRequestCancel
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<byte>(requestType) ||
-            !Write<uint>(ship) ||
-            !Write<uint>(target) ||
-            !Write<sbyte>(param))
+            !WriteByte(requestType) ||
+            !WriteUInt32(ship) ||
+            !WriteUInt32(target) ||
+            !WriteSByte(param))
         {
             return PACKET_E_WRITE;
         }
@@ -839,10 +808,10 @@ public partial class CDAPRequestCancel
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<byte>(ref requestType) ||
-            !Read<uint>(ref ship) ||
-            !Read<uint>(ref target) ||
-            !Read<sbyte>(ref param))
+        if (!ReadByte(ref requestType) ||
+            !ReadUInt32(ref ship) ||
+            !ReadUInt32(ref target) ||
+            !ReadSByte(ref param))
         {
             return stream.error;
         }
@@ -860,10 +829,10 @@ public partial class CDAPCommComplete
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(sender) ||
-            !Write<uint>(receiver) ||
-            !Write<uint>(line) ||
-            !Write<uint>(result))
+            !WriteUInt32(sender) ||
+            !WriteUInt32(receiver) ||
+            !WriteUInt32(line) ||
+            !WriteUInt32(result))
         {
             return PACKET_E_WRITE;
         }
@@ -873,10 +842,10 @@ public partial class CDAPCommComplete
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref sender) ||
-            !Read<uint>(ref receiver) ||
-            !Read<uint>(ref line) ||
-            !Read<uint>(ref result))
+        if (!ReadUInt32(ref sender) ||
+            !ReadUInt32(ref receiver) ||
+            !ReadUInt32(ref line) ||
+            !ReadUInt32(ref result))
         {
             return stream.error;
         }

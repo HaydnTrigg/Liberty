@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
 public partial class ModelCacheEntry
@@ -27,10 +29,10 @@ public partial class ModelCache
             if (entry.Equal(archetype))
                 return;
         }
-        entries.push_back(new ModelCacheEntry(archetype));
+        entries.Add(new ModelCacheEntry(archetype));
     }
 
-    public StdVector<ModelCacheEntry> entries = new();
+    public List<ModelCacheEntry> entries = [];
 }
 
 public static partial class Globals

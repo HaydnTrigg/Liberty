@@ -27,7 +27,7 @@ public sealed class WireMaterial2 : WireMaterialBase
         return result >= GraphicsResult.Ok;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (context.Vertices == null || vertexCount == 0 || indexCount == 0 ||
             services.Instances?.FindMeshEdges(context.Instance) is not IMeshEdges mesh)
@@ -44,7 +44,7 @@ public sealed class WireMaterial2 : WireMaterialBase
         {
             int vertexSize = MaterialVertexFormat.SizeOf(acquire.VertexFormat);
             int colorOffset = MaterialVertexFormat.ColorOffset(acquire.VertexFormat);
-            Span<byte> memory = PipelineAccess.Locked<byte>(PipelineAccess.Memory(acquire), 6 * pointIndexCount * vertexSize);
+            Span<byte> memory = acquire.Data.Span[..(6 * pointIndexCount * vertexSize)];
             ReadOnlySpan<ushort> pointIndices = edges.PointIndices.Span;
             ReadOnlySpan<Vector> points = edges.Points.Span;
             int edgeCount = SharpEdgeCount(edges);

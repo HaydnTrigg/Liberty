@@ -50,8 +50,8 @@ public partial class RayPick
     public bool pick(int instance, float max_distance)
     {
         bool hit = false;
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
             if (pick(child, max_distance))
             {
@@ -61,11 +61,11 @@ public partial class RayPick
 
         float radius;
         Vector center;
-        DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out center);
+        EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out center);
 
         Vector on_ray = default;
         Vector on_sphere = default;
-        float cosine = closest(origin, direction, center, radius, ref on_ray, ref on_sphere, DALib.Engine.GetTransform(instance));
+        float cosine = closest(origin, direction, center, radius, ref on_ray, ref on_sphere, EngineHost.Engine.GetTransform(instance));
         if (cosine > 0.5f)
         {
             Vector gap = on_ray - on_sphere;

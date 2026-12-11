@@ -1,6 +1,9 @@
 global using static Liberty.Game.Content.ContentBase_h;
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 
 public partial interface MissionOwner
 {
@@ -15,23 +18,23 @@ public partial class MissionCreateParms : Pub.Controller.CreateParms
 
 public partial class GenericMissionCreateParms : MissionCreateParms
 {
-    public string file { get; set => field = Text.Fit(value, 63); } = "";
+    public string file { get; set => field = CutText(value, MaxLongNameLength); } = "";
 }
 
-public partial interface RefCounted : IRefCounted
+public interface RefCounted
 {
-    RefCounted_State RefCounted_state { get; }
+    int refCount { get; set; }
 
-    ref int refCount => ref RefCounted_state.refCount;
+    void Delete()
+    {
+    }
 
-    void Delete() => RefCounted_state.Delete();
-
-    void IRefCounted.AddRef()
+    void AddRef()
     {
         ++refCount;
     }
 
-    void IRefCounted.Release()
+    void Release()
     {
         if (--refCount == 0)
         {
@@ -40,44 +43,19 @@ public partial interface RefCounted : IRefCounted
     }
 }
 
-public partial class RefCounted_State
-{
-    public RefCounted_State()
-    {
-        refCount = 1;
-    }
-
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
-    public int refCount;
-}
-
-public partial class RefPtr<T> where T : class, RefCounted
+public sealed class RefPtr<T> : global::System.IDisposable where T : class, RefCounted
 {
     public RefPtr()
     {
-        @object = null;
     }
 
     public RefPtr(T? p)
     {
         @object = p;
-        if (@object != null)
-        {
-            @object.AddRef();
-        }
+        @object?.AddRef();
     }
 
-    protected virtual void Destruct()
-    {
-        release();
-    }
-
-    public void Delete() => Destruct();
+    public void Dispose() => release();
 
     public void release()
     {
@@ -98,235 +76,121 @@ public partial class RefPtr<T> where T : class, RefCounted
         }
     }
 
+    public void Assign(RefPtr<T> other)
+    {
+        release();
+        @object = other.@object;
+        @object?.AddRef();
+    }
+
     public void CopyFrom(T? other)
     {
         if (@object != other)
         {
             release();
             @object = other;
-            if (@object != null)
-            {
-                @object.AddRef();
-            }
+            @object?.AddRef();
         }
     }
 
     public T? @object;
 }
 
-public partial class RefList : IClone<RefList>
+public partial class VectorSet<T> : List<T>
 {
-    protected virtual void Destruct()
+    public VectorSet()
     {
-        release_all();
     }
 
-    public void Delete() => Destruct();
-
-    public void release_all()
+    public VectorSet(IEnumerable<T> values)
+        : base(values)
     {
-        for (StdList<RefCounted?>.Iterator it = begin(); it != end(); ++it)
+    }
+
+    public void AddUnique(T value)
+    {
+        if (!Contains(value))
         {
-            it.Value!.Release();
+            Add(value);
         }
-        items.clear();
     }
 
-    public StdList<RefCounted?>.Iterator begin()
+    public void AddUnique(IEnumerable<T> values)
     {
-        return items.begin();
-    }
-
-    public StdList<RefCounted?>.Iterator end()
-    {
-        return items.end();
-    }
-
-    public void add(RefCounted? item)
-    {
-        items.push_back(item);
-        item!.AddRef();
-    }
-
-    public StdList<RefCounted?> items = new();
-
-    public RefList Clone()
-    {
-        RefList copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(RefList other)
-    {
-        release_all();
-        items.CopyFrom(other.items);
-        for (StdList<RefCounted?>.Iterator it = begin(); it != end(); ++it)
+        foreach (T value in values)
         {
-            it.Value!.AddRef();
+            AddUnique(value);
         }
     }
 }
 
-public partial class VectorSet<T> : StdVector<T>
+public partial class weighted_list<T> : List<(T Value, float Weight)>
 {
-    private static bool Same(T a, T b) => a is IEqual<T> record ? record.Equal(b) : StdEqual<T>.Default.Equals(a, b);
-
-    public Iterator find(T value)
-    {
-        for (Iterator it = this.begin(); it != this.end(); ++it)
-        {
-            if (Same(it.Value, value))
-            {
-                return it;
-            }
-        }
-        return this.end();
-    }
-
-    public bool contains(T value)
-    {
-        return find(value) != this.end();
-    }
-
-    public void insert(T value)
-    {
-        if (find(value) == this.end())
-        {
-            this.push_back(value);
-        }
-    }
-
-    public void insert(Iterator first, Iterator last)
-    {
-        for (; first != last; ++first)
-        {
-            insert(first.Value);
-        }
-    }
-
-    public void remove(T value)
-    {
-        Iterator it = find(value);
-        if (it == this.end())
-        {
-            return;
-        }
-        this.erase(it);
-    }
-}
-
-public interface IEqual<T>
-{
-    bool Equal(T other);
-}
-
-public partial class weighted_list<T> : StdList<StdPair<T, float>>
-{
-    public StdList<StdPair<T, float>>.Iterator Pick()
+    public int Pick()
     {
         float sum = 0.0f;
-        for (StdList<StdPair<T, float>>.Iterator it = this.begin(); it != this.end(); ++it)
+        foreach ((T Value, float Weight) entry in this)
         {
-            sum += it.Value.second;
+            sum += entry.Weight;
         }
         if (sum == 0.0f)
         {
-            return this.end();
+            return -1;
         }
 
-        float pick = CRuntime.rand() * (1.0f / 32768.0f) * sum;
+        float pick = GameRandom.NextSingle() * sum;
         sum = 0.0f;
-        for (StdList<StdPair<T, float>>.Iterator it = this.begin(); it != this.end(); ++it)
+        for (int index = 0; index < Count; index++)
         {
-            sum += it.Value.second;
+            sum += this[index].Weight;
             if (pick <= sum)
             {
-                return it;
+                return index;
             }
         }
-        return this.end();
+        return -1;
     }
 }
 
-public partial class CountedKey<K> : IEqual<CountedKey<K>>
+public partial class CountedSet<K> where K : notnull
 {
-    public CountedKey(K key)
+    private readonly Dictionary<K, int> counts = new();
+
+    public int Count => counts.Count;
+
+    public bool Contains(K key) => counts.ContainsKey(key);
+
+    public void Use(K key)
     {
-        this.key = key;
-        count = 1;
+        counts[key] = counts.GetValueOrDefault(key) + 1;
     }
 
-    public bool Equal(CountedKey<K> other)
+    public int Release(K key)
     {
-        return StdEqual<K>.Default.Equals(key, other.key);
-    }
-
-    public K key;
-    public int count;
-}
-
-public partial class CountedSet<K> : VectorSet<CountedKey<K>>
-{
-    public void add(K key)
-    {
-        Iterator it = this.find(new CountedKey<K>(key));
-        if (it != this.end())
+        if (!counts.TryGetValue(key, out int count))
         {
-            ++it.Value.count;
+            return 0;
+        }
+        count--;
+        if (count == 0)
+        {
+            counts.Remove(key);
         }
         else
         {
-            this.insert(new CountedKey<K>(key));
+            counts[key] = count;
         }
-    }
-
-    public void use(K key)
-    {
-        add(key);
-    }
-
-    public void release(K key, ref int left)
-    {
-        Iterator it = this.find(new CountedKey<K>(key));
-        if (it == this.end())
-        {
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref left))
-            {
-                left = 0;
-            }
-            return;
-        }
-
-        it.Value.count--;
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref left))
-        {
-            left = it.Value.count;
-        }
-        if (it.Value.count == 0)
-        {
-            this.erase(it);
-        }
+        return count;
     }
 }
 
-public partial class NamedValue
+public sealed partial class NamedValue
 {
-    public string? name;
-    public int value;
+    public string? name { get; init; }
+    public int value { get; init; }
 }
 
-public partial class Singleton<T>
-{
-    public Singleton()
-    {
-        ms_Singleton = (T)(object)this;
-    }
-
-    public static T? ms_Singleton;
-}
-
-public partial class GuideWaypoint : IClone<GuideWaypoint>
+public partial class GuideWaypoint
 {
     public GuideWaypoint()
     {
@@ -403,21 +267,19 @@ public static partial class Globals
     public static readonly uint SHIPCLASS_CAN_USE_MEDIUM_MOORS = CreateID("can_use_medium_moors");
     public static readonly uint SHIPCLASS_CAN_USE_LARGE_MOORS = CreateID("can_use_large_moors");
 
-    public static uint g_next_timer_id = 1;
-
     public static uint NextTimerId()
     {
-        return g_next_timer_id++;
+        return ContentModule.Current.g_next_timer_id++;
     }
 
     public static VectorSet<uint> Intersection(VectorSet<uint> a, VectorSet<uint> b)
     {
         VectorSet<uint> result = new();
-        for (VectorSet<uint>.Iterator it = a.begin(); it != a.end(); ++it)
+        foreach (uint value in a)
         {
-            if (b.contains(it.Value))
+            if (b.Contains(value))
             {
-                result.insert(it.Value);
+                result.AddUnique(value);
             }
         }
         return result;
@@ -425,141 +287,45 @@ public static partial class Globals
 
     public static double RandomFraction()
     {
-        return CRuntime.rand() * (1.0f / 32768.0f);
+        return GameRandom.NextSingle();
     }
 
     public static bool RandomChance(float chance)
     {
-        return CRuntime.rand() * (1.0f / 32768.0f) < chance;
+        return GameRandom.NextSingle() < chance;
     }
 
     public static float RandomBetween(float lo, float hi)
     {
-        return (hi - lo) * (CRuntime.rand() * (1.0f / 32768.0f)) + lo;
+        return GameRandom.NextSingle(lo, hi);
     }
 
     public static int RandomIndexUpTo(int max)
     {
-        return max == 0 ? 0 : CRuntime.rand() * (max + 1) / 0x8000;
+        return max == 0 ? 0 : GameRandom.Next(max + 1);
     }
 
     public static int RandomIndex(int n)
     {
-        return n * CRuntime.rand() / (CRuntime.RAND_MAX + 1);
+        return GameRandom.Next(n);
     }
 
     public static uint RandomRange(int min, int max)
     {
-        return (uint)(min + (max - min + 1) * CRuntime.rand() / 0x8000);
+        int count = max - min + 1;
+        return (uint)(min + (count >= 0 ? GameRandom.Next(count) : -GameRandom.Next(-count)));
     }
 
-    public static StdList<NpcShipArch?>.Iterator RandomElement(ref StdList<NpcShipArch?> c)
+    public static int RandomElementIndex<T>(List<T> list)
     {
-        return RandomElementOf(c);
+        return list.Count == 0 ? -1 : RandomIndexUpTo(list.Count - 1);
     }
 
-    public static StdList<StdPair<uint, float>>.Iterator RandomElement(ref StdList<StdPair<uint, float>> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdList<int>.Iterator RandomElement(ref StdList<int> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<BribeRecord>.Iterator RandomElement(ref StdVector<BribeRecord> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<KillableSolar?>.Iterator RandomElement(ref StdVector<KillableSolar?> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<KnowRecord>.Iterator RandomElement(ref StdVector<KnowRecord> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<NpcMission>.Iterator RandomElement(ref StdVector<NpcMission> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<VignetteCriticalLoot?>.Iterator RandomElement(ref StdVector<VignetteCriticalLoot?> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<VignetteOfferText>.Iterator RandomElement(ref StdVector<VignetteOfferText> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<int>.Iterator RandomElement(ref StdVector<int> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<string>.Iterator RandomElement(ref StdVector<string> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<StdVector<string>.Iterator>.Iterator RandomElement(ref StdVector<StdVector<string>.Iterator> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static StdVector<uint>.Iterator RandomElement(ref StdVector<uint> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static TradeLaneRings.Iterator RandomElement(ref TradeLaneRings c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static VectorSet<TradeLaneRings>.Iterator RandomElement(ref VectorSet<TradeLaneRings> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    public static VectorSet<uint>.Iterator RandomElement(ref VectorSet<uint> c)
-    {
-        return RandomElementOf(c);
-    }
-
-    private static StdVector<T>.Iterator RandomElementOf<T>(StdVector<T> c)
-    {
-        if (c.empty())
-        {
-            return c.end();
-        }
-        StdVector<T>.Iterator it = c.begin();
-        Std.advance(ref it, RandomIndexUpTo(c.size() - 1));
-        return it;
-    }
-
-    private static StdList<T>.Iterator RandomElementOf<T>(StdList<T> c)
-    {
-        if (c.empty())
-        {
-            return c.end();
-        }
-        StdList<T>.Iterator it = c.begin();
-        Std.advance(ref it, RandomIndexUpTo(c.size() - 1));
-        return it;
-    }
-
-    public static bool FindNamedValue(NamedValue[] table, uint count, string? name, ref int value)
+    public static bool FindNamedValue(ImmutableArray<NamedValue> table, uint count, string? name, ref int value)
     {
         for (uint i = 0; i < count; i++)
         {
-            if (table[(int)i].name != null && CRuntime.StrICmp(name, table[(int)i].name) == 0)
+            if (table[(int)i].name != null && string.Equals(name, table[(int)i].name, StringComparison.OrdinalIgnoreCase))
             {
                 value = table[(int)i].value;
                 return true;
@@ -568,11 +334,11 @@ public static partial class Globals
         return false;
     }
 
-    public static void FindNamedValue(NamedValue[] table, uint count, string? name, ref uint value)
+    public static void FindNamedValue(ImmutableArray<NamedValue> table, uint count, string? name, ref uint value)
     {
         for (uint i = 0; i < count; i++)
         {
-            if (table[(int)i].name != null && CRuntime.StrICmp(name, table[(int)i].name) == 0)
+            if (table[(int)i].name != null && string.Equals(name, table[(int)i].name, StringComparison.OrdinalIgnoreCase))
             {
                 value = (uint)table[(int)i].value;
                 return;
@@ -585,4 +351,9 @@ public static partial class ContentBase_h
 {
     public const int MISSION_EVENT_STATE = 1;
     public const int MISSION_EVENT_END = 3;
+}
+
+public sealed partial class ContentModule
+{
+    internal uint g_next_timer_id = 6;
 }

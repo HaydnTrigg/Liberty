@@ -8,9 +8,9 @@ using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Characters;
 
-public sealed unsafe class DeformableGraphics : IDeformableGraphics
+public sealed class DeformableGraphics : IDeformableGraphics
 {
-    private const uint VertexFormat = 0x002 | 0x010 | 0x100;
+    private const VertexFormat DeformableVertexFormat = VertexFormat.Xyz | VertexFormat.Normal | VertexFormat.Texture1;
 
     private const uint TriangleList = 4;
 
@@ -28,9 +28,9 @@ public sealed unsafe class DeformableGraphics : IDeformableGraphics
 
     public bool ViewSpaceLights => Pipeline.GetPipelineState(PipelineState.ViewSpaceLights, out uint value) != GraphicsResult.Ok || value != 0;
 
-    public void SetModelView(in Transform modelView) => PipelineAccess.SetModelView(Pipeline, modelView);
+    public void SetModelView(in Transform modelView) => Pipeline.SetModelView(modelView);
 
-    public void SetWorld(in Transform world) => PipelineAccess.SetWorld(Pipeline, world);
+    public void SetWorld(in Transform world) => Pipeline.SetWorld(world);
 
     public bool SelectVertices(DeformablePart part)
     {
@@ -45,16 +45,16 @@ public sealed unsafe class DeformableGraphics : IDeformableGraphics
         if (pipeline.IsVertexBuffer(buffers.Vertices) != GraphicsResult.Ok)
         {
             pipeline.DestroyVertexBuffer(buffers.Vertices);
-            if (pipeline.CreateVertexBuffer(VertexFormat, (uint)part.Vertices.Length, 0, out buffers.Vertices) != GraphicsResult.Ok)
+            if (pipeline.CreateVertexBuffer(DeformableVertexFormat, (uint)part.Vertices.Length, 0, out buffers.Vertices) != GraphicsResult.Ok)
             {
                 return;
             }
         }
 
         uint start = 0;
-        if (pipeline.LockVertexBuffer(buffers.Vertices, &start, (uint)count, out void* data) == GraphicsResult.Ok)
+        if (pipeline.LockVertexBuffer(buffers.Vertices, ref start, (uint)count, out Memory<byte> data) == GraphicsResult.Ok)
         {
-            part.Vertices.AsSpan(0, count).CopyTo(new Span<DfmVertex>(data, count));
+            part.Vertices.AsSpan(0, count).CopyTo(VertexMemory.As<DfmVertex>(data, count));
             pipeline.UnlockVertexBuffer(buffers.Vertices);
         }
     }
@@ -79,9 +79,9 @@ public sealed unsafe class DeformableGraphics : IDeformableGraphics
         }
 
         uint start = 0;
-        if (pipeline.LockIndexBuffer(buffers.Indices, &start, (uint)count, out void* data) == GraphicsResult.Ok)
+        if (pipeline.LockIndexBuffer(buffers.Indices, ref start, (uint)count, out Memory<ushort> data) == GraphicsResult.Ok)
         {
-            part.Indices.AsSpan(0, count).CopyTo(new Span<ushort>(data, count));
+            part.Indices.AsSpan(0, count).CopyTo(data.Span);
             pipeline.UnlockIndexBuffer(buffers.Indices);
         }
     }
@@ -110,6 +110,6 @@ public sealed unsafe class DeformableGraphics : IDeformableGraphics
     public void DrawRigidPart() =>
         Log.Once(LogSeverity.Warning, "Deformable.RigidPart", "Deformable: a rigid part (a VMesh of a deformable) is not drawn");
 
-    public Visibility RenderInstance(IRenderCamera camera, int instance, float lodFraction, uint flags, IMaterial? material) =>
+    public Visibility RenderInstance(IRenderCamera camera, int instance, float lodFraction, Meshes.RenderFlags flags, IMaterial? material) =>
         RenderHost.Renderer.RenderInstance(camera, instance, lodFraction, flags, null, material);
 }

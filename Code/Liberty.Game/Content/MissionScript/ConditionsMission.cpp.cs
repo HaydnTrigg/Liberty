@@ -1,5 +1,9 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.ConditionsMission_cpp;
 
 public partial class Cnd_BaseEnter
@@ -73,10 +77,10 @@ public partial class Cnd_CharSelect
             if (info != null && info.@base == @base && location == mission.location)
             {
                 RoomInfo? room = info.find_room(mission.location);
-                StdList<Character>.Iterator character = new();
+                Character? character = null;
 
                 return room != null && room.find_character(fixture, mission.owner_client, ref character) &&
-                    character.Value.handle == ((ControllerArgs)data).id;
+                    character.handle == ((ControllerArgs)data).id;
             }
         }
         return false;
@@ -99,7 +103,7 @@ public partial class Cnd_RumorHeard
         RumorHeardMessage? rumor = (RumorHeardMessage?)data;
 
         return data != null && mission.owner_client == rumor.client && location == mission.location &&
-            CRuntime.StrICmp(fixture, rumor.fixture) == 0;
+            string.Equals(fixture, rumor.fixture, StringComparison.OrdinalIgnoreCase);
     }
 }
 
@@ -120,7 +124,7 @@ public partial class Cnd_RTCDone
         foreach (MissionRtc running in mission.rtcs)
         {
             if (running.info != null && (uint)data == running.info.rtc &&
-                CRuntime.StrICmp(running.file, rtc) == 0)
+                string.Equals(running.file, rtc, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -133,13 +137,13 @@ public partial class Cnd_MsnResponse
 {
     public override void read(INI_Reader ini)
     {
-        if (CRuntime.StrICmp(ini.get_value_string(0), "accept") == 0)
+        if (string.Equals(ini.get_value_string(0), "accept", StringComparison.OrdinalIgnoreCase))
         {
-            response = 0;
+            accept = true;
         }
-        else if (CRuntime.StrICmp(ini.get_value_string(0), "reject") == 0)
+        else if (string.Equals(ini.get_value_string(0), "reject", StringComparison.OrdinalIgnoreCase))
         {
-            response = 1;
+            accept = false;
         }
     }
 
@@ -147,7 +151,7 @@ public partial class Cnd_MsnResponse
     {
         MissionResponseMessage? args = (MissionResponseMessage?)data;
 
-        return args != null && ((args.accepted && response == 0) || (!args.accepted && response == 1));
+        return args != null && args.accepted == accept;
     }
 }
 
@@ -155,21 +159,21 @@ public partial class Cnd_PopUpDialog
 {
     public override void read(INI_Reader ini)
     {
-        string name = Text.Fit(ini.get_value_string(0), 63);
+        string name = CutText(ini.get_value_string(0), MaxLongNameLength);
 
-        if (CRuntime.StrICmp(name, "YES") == 0)
+        if (string.Equals(name, "YES", StringComparison.OrdinalIgnoreCase))
         {
             button = 1;
         }
-        else if (CRuntime.StrICmp(name, "NO") == 0)
+        else if (string.Equals(name, "NO", StringComparison.OrdinalIgnoreCase))
         {
             button = 2;
         }
-        else if (CRuntime.StrICmp(name, "LATER") == 0)
+        else if (string.Equals(name, "LATER", StringComparison.OrdinalIgnoreCase))
         {
             button = 4;
         }
-        else if (CRuntime.StrICmp(name, "CLOSE") == 0)
+        else if (string.Equals(name, "CLOSE", StringComparison.OrdinalIgnoreCase))
         {
             button = 8;
         }
@@ -185,15 +189,15 @@ public partial class Cnd_HasMsn
 {
     public override void read(INI_Reader ini)
     {
-        string name = Text.Fit(ini.get_value_string(0), 63);
+        string name = CutText(ini.get_value_string(0), MaxLongNameLength);
 
-        if (CRuntime.StrCmp(name, "yes") == 0)
+        if (name == "yes")
         {
-            has = 0;
+            has = true;
         }
-        else if (CRuntime.StrCmp(name, "no") == 0)
+        else if (name == "no")
         {
-            has = 1;
+            has = false;
         }
     }
 
@@ -203,9 +207,9 @@ public partial class Cnd_HasMsn
         {
             if (IsNullID(mission.owner_player.get_mission()))
             {
-                return has == 1;
+                return !has;
             }
-            return has == 0;
+            return has;
         }
         return false;
     }
@@ -245,11 +249,11 @@ public partial class Cnd_Timer
 
         if (!ini.is_value_empty(2))
         {
-            if (CRuntime.StrICmp(ini.get_value_string(2), "RUN_ON_BASE") == 0)
+            if (string.Equals(ini.get_value_string(2), "RUN_ON_BASE", StringComparison.OrdinalIgnoreCase))
             {
                 run_on_base = true;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(2), "RUN_IN_SPACE_ONLY") == 0)
+            else if (string.Equals(ini.get_value_string(2), "RUN_IN_SPACE_ONLY", StringComparison.OrdinalIgnoreCase))
             {
                 run_on_base = false;
             }
@@ -274,9 +278,9 @@ public partial class Cnd_Timer
         return false;
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_Timer = %f\n", elapsed);
+        file!.WriteLine(Invariant($"Cnd_Timer = {elapsed:F6}"));
     }
 
     public override void load(INI_Reader ini)
@@ -317,13 +321,12 @@ public partial class Cnd_WatchTrigger
 
     public override bool test(int @event, object? data)
     {
-        StdMap<uint, MissionTrigger>.Iterator trigger = mission.triggers.find(watched.id);
-        if (trigger == mission.triggers.end())
+        if (!mission.triggers.TryGetValue(watched.id, out MissionTrigger? trigger))
         {
             return false;
         }
 
-        int current = trigger.Value.second.state;
+        int current = trigger.state;
 
         return (state.id == ID_ACTIVE && current == MissionTrigger.ACTIVE) ||
             (state.id == ID_INACTIVE && current == MissionTrigger.INACTIVE) ||
@@ -356,20 +359,20 @@ public partial class Cnd_WatchVibe
         }
         else
         {
-            value = mission.get_rep_value(Text.Fit(ini.get_indexed_value(2), 63));
+            value = mission.get_rep_value(CutText(ini.get_indexed_value(2), MaxLongNameLength));
         }
 
         if (!ini.is_value_empty(3))
         {
-            if (CRuntime.StrICmp(ini.get_value_string(3), "lt") == 0)
+            if (string.Equals(ini.get_value_string(3), "lt", StringComparison.OrdinalIgnoreCase))
             {
                 compare = 0;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(3), "gt") == 0)
+            else if (string.Equals(ini.get_value_string(3), "gt", StringComparison.OrdinalIgnoreCase))
             {
                 compare = 1;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(3), "eq") == 0)
+            else if (string.Equals(ini.get_value_string(3), "eq", StringComparison.OrdinalIgnoreCase))
             {
                 compare = 2;
             }
@@ -425,9 +428,9 @@ internal static partial class ConditionsMission_cpp
 {
     internal static void ReadBase(INI_Reader ini, ref uint @base)
     {
-        string name = Text.Fit(ini.get_value_string(0), 31);
+        string name = CutText(ini.get_value_string(0), MaxShortNameLength);
 
-        if (CRuntime.StrCmp(name, "ANY") != 0)
+        if (name != "ANY")
         {
             Pub.GetBaseID(ref @base, name);
         }
@@ -440,7 +443,7 @@ internal static partial class ConditionsMission_cpp
 
     internal static void ReadCharacterPlace(INI_Reader ini, ref string fixture, ref uint @base, ref uint location)
     {
-        fixture = Text.Fit(ini.get_value_string(0), 31);
+        fixture = CutText(ini.get_value_string(0), MaxShortNameLength);
         Pub.GetBaseID(ref @base, ini.get_value_string(2));
         location = Pub.GF.FindLocation(@base, ini.get_value_string(1));
     }

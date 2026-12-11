@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 
 public partial class RoomCameraState
@@ -17,7 +18,7 @@ public partial class RoomScriptList
     public int count;
 }
 
-public delegate void RoomCameraCallback(MsgArg user1, MsgArg user2, bool aborted);
+public delegate void RoomCameraCallback(bool aborted);
 
 public partial class RoomObject : SupportObject, Event.Handler
 {
@@ -31,7 +32,7 @@ public partial class RoomObject : SupportObject, Event.Handler
         for (int i = 0; i < room_data!.cameras.count(); i++)
         {
             RoomCameraInfo? info = room_data.cameras[i];
-            if (CRuntime.StrICmp(name, info!.name) == 0)
+            if (string.Equals(name, info!.name, StringComparison.OrdinalIgnoreCase))
             {
                 return info;
             }
@@ -106,8 +107,6 @@ public partial class RoomObject : SupportObject, Event.Handler
     public RoomCameraState target = new();
     public RoomCameraState start = new();
     public RoomCameraCallback? callback;
-    public MsgArg user1;
-    public MsgArg user2;
     public int track;
 }
 
@@ -117,7 +116,14 @@ public partial class RoomShips
     {
         OwnerVector<ShipPlaceInfo> placements = room!.room_data!.shipPlacements;
         count = placements.count();
-        ships.resize(count);
+        if (ships.Count > count)
+        {
+            ships.RemoveRange(count, ships.Count - count);
+        }
+        while (ships.Count < count)
+        {
+            ships.Add(new RoomShip());
+        }
         for (int i = 0; i < count; i++)
         {
             ships[i].init(room, placements[i]);

@@ -1,4 +1,5 @@
 global using static Liberty.Game.Common.BayState;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -98,11 +99,11 @@ public partial class CShip : CEqObj, PhySys.Controller
     public uint groupID;
     public Watcher<IObjRW> formationLeader = new();
     public Vector formationOffset;
-    public StdVector<Watcher<IObjRW>> formationFollowers = new(() => new Watcher<IObjRW>());
+    public List<Watcher<IObjRW>> formationFollowers = [];
     public Watcher<IObjRW> followLeader = new();
     public Vector followOffset;
-    public StdVector<Watcher<IObjRW>> followers = new(() => new Watcher<IObjRW>());
-    public StdVector<Watcher<CShip>> targetedBy = new(() => new Watcher<CShip>());
+    public List<Watcher<IObjRW>> followers = [];
+    public List<Watcher<CShip>> targetedBy = [];
     public bool launchClear;
     public CSolar? atmosphereSolar;
     public Watcher<IObjRW> target = new();

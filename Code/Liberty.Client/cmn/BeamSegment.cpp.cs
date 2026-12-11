@@ -124,7 +124,7 @@ internal static partial class BeamSegment_cpp
     internal static uint BeginTexturedPieces(uint texture)
     {
         global::Liberty.Graphics.Textures.TextureFrame frame;
-        ClientDALib.TextureLib!.GetFrame(texture, 0, out frame);
+        RenderHost.Textures!.GetFrame(texture, 0, out frame);
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE);
         return frame.Texture;

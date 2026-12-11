@@ -1,6 +1,7 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.M01a_cpp;
+using System.IO;
+using static System.FormattableString;
 
 public partial class Mission01a
 {
@@ -18,7 +19,7 @@ public partial class Mission01a
         base.read_ini(ini);
         ini.close();
 
-        Pub.GetBaseID(ref li01_01_base, "Li01_01_Base");
+        Pub.GetBaseID(ref ContentModule.Current.li01_01_base, "Li01_01_Base");
     }
 
     public override void on_message(int message, object? data)
@@ -30,7 +31,7 @@ public partial class Mission01a
             base.on_message(message, data);
 
             ControllerArgs args = (ControllerArgs)data!;
-            if (args.client == owner_player!.client && args.id == li01_01_base && !docked)
+            if (args.client == owner_player!.client && args.id == ContentModule.Current.li01_01_base && !docked)
             {
                 docked = true;
                 update_result();
@@ -46,8 +47,10 @@ public partial class Mission01a
                 base.on_message(message, data);
                 if (docked)
                 {
-                    CFile.fprintf(save.file!, "\n[Mission01aSave]\n");
-                    CFile.fprintf(save.file!, "MissionStateNum = %d\n\n", state_num);
+                    save.file!.WriteLine();
+                    save.file!.WriteLine("[Mission01aSave]");
+                    save.file!.WriteLine(Invariant($"MissionStateNum = {state_num}"));
+                    save.file!.WriteLine();
                 }
             }
             break;
@@ -96,7 +99,7 @@ public partial class Mission01a
     }
 }
 
-internal static partial class M01a_cpp
+public sealed partial class ContentModule
 {
-    internal static uint li01_01_base;
+    internal uint li01_01_base;
 }

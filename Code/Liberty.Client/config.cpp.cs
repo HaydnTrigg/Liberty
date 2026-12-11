@@ -29,7 +29,7 @@ public partial class ClientConfig
 
         int movies = 0;
         INI_Reader ini = new();
-        if (ini.open(ini_file, false))
+        if (ini.open(ini_file))
         {
             while (ini.read_header())
             {
@@ -49,7 +49,7 @@ public partial class ClientConfig
                     {
                         if (ini.is_value("movie_file") && movies < 3)
                         {
-                            movie_files[movies++] = Text.Fit(ini.get_value_string(), 259);
+                            movie_files[movies++] = ini.get_value_string();
                         }
                     }
                 }
@@ -71,21 +71,21 @@ public partial class ClientConfig
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), PRODUCT_CONFIG_ERROR, "Lancer/config.cpp", 180,
-                ini_file);
+            GameLog.Error($"Lancer/config.cpp(180) : *** ERROR: Unable to read Liberty config file ({ini_file})");
         }
 
         for (uint i = 0; i < command_line.count; i++)
         {
             string word = command_line.words[i]!;
-            if (CRuntime.CharAt(word, 0) != '+' && CRuntime.CharAt(word, 0) != '-')
+            if (!word.StartsWith('+') && !word.StartsWith('-'))
             {
                 continue;
             }
 
-            switch (CRuntime.toupper(CRuntime.CharAt(word, 1)))
+            switch (word.Length >= 2 ? word[1] : '\0')
             {
                 case 'Q':
+                case 'q':
                     skipMachineWarnings = true;
                     break;
             }
@@ -104,8 +104,7 @@ public static partial class Globals
         census.text("data_path", clientConfig.data_path);
         for (int i = 0; i < 3; i++)
         {
-            string key = Text.Fit(CFormat.Sprintf("movie_file[%d]", i), 31);
-            census.text(key, clientConfig.movie_files[i]);
+            census.text($"movie_file[{i}]", clientConfig.movie_files[i]);
         }
         census.text("gate_tunnels", clientConfig.gate_tunnels);
         census.text("jump_effect", clientConfig.jump_effect);
@@ -113,7 +112,7 @@ public static partial class Globals
         census.flag("skip_machine_warnings", clientConfig.skipMachineWarnings);
         foreach (DebugOption option in debugOptions)
         {
-            using CensusScope element = new(census, "option %s", option.name);
+            using CensusScope element = new(census, $"option {option.name}");
             census.integer("value", clientConfig.options[(int)option.id]);
         }
     }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using static Liberty.Game.Network.CharacterInfoPacket_cpp;
 
 namespace Liberty.Game.Network;
@@ -16,22 +17,22 @@ public partial class CDAPCharacterInfo
         SetType(FLPACKET_SERVER_CHARACTERINFO);
     }
 
-    public void SetCharacters(StdList<CDAPCharacterInfo.Character?> list)
+    public void SetCharacters(List<CDAPCharacterInfo.Character?> list)
     {
         foreach (CDAPCharacterInfo.Character? character in list)
         {
             if (character != null)
             {
-                characters.push_back(CopyCharacter(character));
+                characters.Add(CopyCharacter(character));
             }
         }
     }
 
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
-        byte count = (byte)characters.size();
+        byte count = (byte)characters.Count;
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<byte>(count))
+            !WriteByte(count))
         {
             return PACKET_E_WRITE;
         }
@@ -45,29 +46,30 @@ public partial class CDAPCharacterInfo
                     continue;
                 }
 
-                ushort fileLength = (ushort)TextLength<sbyte>(character.id.charFilename);
+                byte[] file = character.id.GetBytes();
+                ushort fileLength = (ushort)file.Length;
                 ushort nameLength = (ushort)character.name.Length;
                 ushort descriptionLength = (ushort)character.description.Length;
-                if (!Write<ushort>(fileLength) ||
-                    !WriteBytes<sbyte>((global::System.ReadOnlySpan<sbyte>)character.id.charFilename, fileLength) ||
-                    !Write<byte>(character.isNewGame) ||
-                    !Write<byte>(character.isAutoSave) ||
-                    !Write<byte>(character.inUse) ||
-                    !Write<ushort>(nameLength) ||
-                    !WriteBytes(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes((global::System.ReadOnlySpan<char>)character.name), WideBytes(nameLength)) ||
-                    !Write<ushort>(descriptionLength) ||
-                    !WriteBytes(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes((global::System.ReadOnlySpan<char>)character.description), WideBytes(descriptionLength)) ||
-                    !Write<uint>(character.descriptionStrID) ||
-                    !Write<uint>(character.timeHigh) ||
-                    !Write<uint>(character.timeLow) ||
-                    !Write<uint>(character.ship) ||
-                    !Write<uint>(character.money) ||
-                    !Write<uint>(character.system) ||
-                    !Write<uint>(character.@base) ||
-                    !Write<uint>(character.room) ||
-                    !Write<uint>(character.voice) ||
-                    !Write<uint>(character.rank) ||
-                    !Write<float>(character.hullStatus))
+                if (!WriteUInt16(fileLength) ||
+                    !WriteBytes(file, fileLength) ||
+                    !WriteBool(character.isNewGame) ||
+                    !WriteBool(character.isAutoSave) ||
+                    !WriteBool(character.inUse) ||
+                    !WriteUInt16(nameLength) ||
+                    !WriteChars(character.name, nameLength) ||
+                    !WriteUInt16(descriptionLength) ||
+                    !WriteChars(character.description, descriptionLength) ||
+                    !WriteUInt32(character.descriptionStrID) ||
+                    !WriteUInt32(character.timeHigh) ||
+                    !WriteUInt32(character.timeLow) ||
+                    !WriteUInt32(character.ship) ||
+                    !WriteUInt32(character.money) ||
+                    !WriteUInt32(character.system) ||
+                    !WriteUInt32(character.@base) ||
+                    !WriteUInt32(character.room) ||
+                    !WriteUInt32(character.voice) ||
+                    !WriteUInt32(character.rank) ||
+                    !WriteSingle(character.hullStatus))
                 {
                     return PACKET_E_WRITE;
                 }
@@ -76,24 +78,24 @@ public partial class CDAPCharacterInfo
                 {
                     if (costume == null)
                     {
-                        if (!Write<byte>(0))
+                        if (!WriteBool(false))
                         {
                             return PACKET_E_WRITE;
                         }
                     }
-                    else if (!Write<byte>(1) ||
-                        !Write<uint>(costume.body) ||
-                        !Write<uint>(costume.head) ||
-                        !Write<uint>(costume.leftHand) ||
-                        !Write<uint>(costume.rightHand) ||
-                        !Write<uint>(costume.accessories) ||
-                        !WriteBytes<uint>(costume.accessory, costume.accessories * sizeof(uint)))
+                    else if (!WriteBool(true) ||
+                        !WriteUInt32(costume.body) ||
+                        !WriteUInt32(costume.head) ||
+                        !WriteUInt32(costume.leftHand) ||
+                        !WriteUInt32(costume.rightHand) ||
+                        !WriteUInt32(costume.accessories) ||
+                        !WriteUInt32s(costume.accessory, costume.accessories))
                     {
                         return PACKET_E_WRITE;
                     }
                 }
 
-                if (!Write<byte>((byte)character.equipment.GetItems().size()))
+                if (!WriteByte((byte)character.equipment.GetItems().Count))
                 {
                     return PACKET_E_WRITE;
                 }
@@ -105,14 +107,14 @@ public partial class CDAPCharacterInfo
                     }
                 }
 
-                if (!Write<uint>((uint)character.collisionGroups.size()))
+                if (!WriteUInt32((uint)character.collisionGroups.Count))
                 {
                     return PACKET_E_WRITE;
                 }
-                foreach (ref CollisionGroupDesc group in character.collisionGroups)
+                foreach (CollisionGroupDesc group in character.collisionGroups)
                 {
-                    if (!Write<ushort>(group.id) ||
-                        !Write<float>(group.health))
+                    if (!WriteUInt16(group.id) ||
+                        !WriteSingle(group.health))
                     {
                         return PACKET_E_WRITE;
                     }
@@ -120,7 +122,7 @@ public partial class CDAPCharacterInfo
             }
         }
 
-        if (!Write<uint>(failedSaves))
+        if (!WriteUInt32(failedSaves))
         {
             return PACKET_E_WRITE;
         }
@@ -131,7 +133,7 @@ public partial class CDAPCharacterInfo
     {
         BeginRead(buffer, maxSize);
         byte count = 0;
-        if (!Read<byte>(ref count))
+        if (!ReadByte(ref count))
         {
             return stream.error;
         }
@@ -141,51 +143,41 @@ public partial class CDAPCharacterInfo
             CDAPCharacterInfo.Character character = new CDAPCharacterInfo.Character();
 
             ushort fileLength = 0;
-            if (!Read<ushort>(ref fileLength))
+            if (!ReadUInt16(ref fileLength))
             {
                 return stream.error;
             }
-            if (fileLength >= global::System.Runtime.CompilerServices.Unsafe.SizeOf<Array512<sbyte>>())
+            if (fileLength > CHARACTER_ID.MAX_FILE_NAME_LENGTH)
             {
                 return PACKET_E_TOO_LONG;
             }
-            if (!ReadBytes((global::System.Span<sbyte>)character.id.charFilename, fileLength))
+            byte[] file = new byte[fileLength];
+            if (!ReadBytes(file, fileLength))
             {
                 return stream.error;
             }
-            character.id.charFilename[fileLength] = 0;
+            character.id = CHARACTER_ID.FromBytes(file);
 
             ushort nameLength = 0;
             ushort descriptionLength = 0;
-            ushort[]? text = null;
-            if (!Read<byte>(ref character.isNewGame) ||
-                !Read<byte>(ref character.isAutoSave) ||
-                !Read<byte>(ref character.inUse) ||
-                !Read<ushort>(ref nameLength) ||
-                !ReadArray(ref text, nameLength))
-            {
-                return stream.error;
-            }
-            character.name = new string(global::System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, char>(new global::System.Span<ushort>(text, 0, nameLength)));
-
-            if (!Read<ushort>(ref descriptionLength) ||
-                !ReadArray(ref text, descriptionLength))
-            {
-                return stream.error;
-            }
-            character.description = new string(global::System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, char>(new global::System.Span<ushort>(text, 0, descriptionLength)));
-
-            if (!Read<uint>(ref character.descriptionStrID) ||
-                !Read<uint>(ref character.timeHigh) ||
-                !Read<uint>(ref character.timeLow) ||
-                !Read<uint>(ref character.ship) ||
-                !Read<uint>(ref character.money) ||
-                !Read<uint>(ref character.system) ||
-                !Read<uint>(ref character.@base) ||
-                !Read<uint>(ref character.room) ||
-                !Read<uint>(ref character.voice) ||
-                !Read<uint>(ref character.rank) ||
-                !Read<float>(ref character.hullStatus))
+            if (!ReadBool(ref character.isNewGame) ||
+                !ReadBool(ref character.isAutoSave) ||
+                !ReadBool(ref character.inUse) ||
+                !ReadUInt16(ref nameLength) ||
+                !ReadChars(ref character.name, nameLength) ||
+                !ReadUInt16(ref descriptionLength) ||
+                !ReadChars(ref character.description, descriptionLength) ||
+                !ReadUInt32(ref character.descriptionStrID) ||
+                !ReadUInt32(ref character.timeHigh) ||
+                !ReadUInt32(ref character.timeLow) ||
+                !ReadUInt32(ref character.ship) ||
+                !ReadUInt32(ref character.money) ||
+                !ReadUInt32(ref character.system) ||
+                !ReadUInt32(ref character.@base) ||
+                !ReadUInt32(ref character.room) ||
+                !ReadUInt32(ref character.voice) ||
+                !ReadUInt32(ref character.rank) ||
+                !ReadSingle(ref character.hullStatus))
             {
                 return stream.error;
             }
@@ -193,23 +185,23 @@ public partial class CDAPCharacterInfo
             for (int c = 0; c < 2; c++)
             {
                 ref PacketCostume? costume = ref (c == 0 ? ref character.costume : ref character.commCostume);
-                byte present = 0;
-                if (!Read<byte>(ref present))
+                bool present = false;
+                if (!ReadBool(ref present))
                 {
                     return stream.error;
                 }
-                if (present != 0)
+                if (present)
                 {
                     costume = new PacketCostume();
-                    if (!Read<uint>(ref costume.body) ||
-                        !Read<uint>(ref costume.head) ||
-                        !Read<uint>(ref costume.leftHand) ||
-                        !Read<uint>(ref costume.rightHand) ||
-                        !Read<uint>(ref costume.accessories))
+                    if (!ReadUInt32(ref costume.body) ||
+                        !ReadUInt32(ref costume.head) ||
+                        !ReadUInt32(ref costume.leftHand) ||
+                        !ReadUInt32(ref costume.rightHand) ||
+                        !ReadUInt32(ref costume.accessories))
                     {
                         return stream.error;
                     }
-                    if (costume.accessories > 0 && !ReadArray(ref costume.accessory, costume.accessories))
+                    if (costume.accessories > 0 && !ReadUInt32Array(ref costume.accessory, costume.accessories))
                     {
                         return stream.error;
                     }
@@ -217,7 +209,7 @@ public partial class CDAPCharacterInfo
             }
 
             byte equipmentCount = 0;
-            if (!Read<byte>(ref equipmentCount))
+            if (!ReadByte(ref equipmentCount))
             {
                 return stream.error;
             }
@@ -232,25 +224,25 @@ public partial class CDAPCharacterInfo
             }
 
             uint groupCount = 0;
-            if (!Read<uint>(ref groupCount))
+            if (!ReadUInt32(ref groupCount))
             {
                 return stream.error;
             }
             for (uint g = 0; g < groupCount; g++)
             {
                 CollisionGroupDesc group = default;
-                if (!Read<ushort>(ref group.id) ||
-                    !Read<float>(ref group.health))
+                if (!ReadUInt16(ref group.id) ||
+                    !ReadSingle(ref group.health))
                 {
                     return stream.error;
                 }
-                character.collisionGroups.push_back(group);
+                character.collisionGroups.Add(group);
             }
 
-            characters.push_back(character);
+            characters.Add(character);
         }
 
-        if (!Read<uint>(ref failedSaves))
+        if (!ReadUInt32(ref failedSaves))
         {
             return stream.error;
         }
@@ -307,7 +299,7 @@ internal static partial class CharacterInfoPacket_cpp
         to.costume = CopyCostume(from.costume);
         to.commCostume = CopyCostume(from.commCostume);
         to.equipment.Copy(from.equipment);
-        to.collisionGroups.CopyFrom(from.collisionGroups);
+        to.collisionGroups.AddRange(from.collisionGroups);
         return to;
     }
 }

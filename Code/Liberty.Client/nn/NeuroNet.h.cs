@@ -1,4 +1,8 @@
 
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
 namespace Liberty.Client;
 
 public partial class WatchedObject : Watcher<Simple>
@@ -16,7 +20,7 @@ public partial class WatchedObject : Watcher<Simple>
 
 public static partial class Globals
 {
-    public static StdList<WatchedObject> watchedObjects = new(() => new WatchedObject());
+    public static List<WatchedObject> watchedObjects = [];
 
     public static bool interfaceMoving = false;
     public static bool keepStoryObjectives = false;
@@ -36,16 +40,19 @@ public static partial class Globals
 
     public static string NeuroNet_Read(ushort[] buffer, int offset)
     {
-        return Text.FromWide(global::System.MemoryExtensions.AsSpan(buffer, offset));
+        ReadOnlySpan<char> text = MemoryMarshal.Cast<ushort, char>(buffer.AsSpan(offset));
+        int end = text.IndexOf('\0');
+        return new string(end < 0 ? text : text[..end]);
     }
 
     public static void NeuroNet_Write(ushort[] buffer, int offset, int size, string? text)
     {
-        string fitted = Text.Fit(text ?? "", size - 1);
-        for (int i = 0; i < fitted.Length; i++)
+        text ??= "";
+        int length = Math.Min(text.Length, Math.Max(size - 1, 0));
+        for (int i = 0; i < length; i++)
         {
-            buffer[offset + i] = fitted[i];
+            buffer[offset + i] = text[i];
         }
-        buffer[offset + fitted.Length] = 0;
+        buffer[offset + length] = 0;
     }
 }

@@ -1,4 +1,5 @@
 global using static Liberty.Game.Common.ObjActivateResult;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -6,11 +7,18 @@ public enum ObjActivateResult
 {
 }
 
+[global::System.Flags]
+public enum ControlExclusion : uint
+{
+    NONE = 0,
+    BEHAVIOR = 0x1,
+    RESERVED = 0x2,
+    PLAYER = 0x4,
+    ALL = BEHAVIOR | RESERVED | PLAYER,
+}
+
 public abstract partial class CEqObj : CSimple
 {
-    public const uint EXCLUDE_BEHAVIOR = 0x1;
-    public const uint EXCLUDE_PLAYER = 0x4;
-    public const uint EXCLUDE_ALL = 7;
 
     public new partial class CreateParms : CSimple.CreateParms
     {
@@ -26,12 +34,12 @@ public abstract partial class CEqObj : CSimple
         public Costume costume = new();
         public uint voiceID;
         public EquipDescVector equipment = new();
-        public StdList<CollisionGroupDesc> collisionGroups = new();
+        public List<CollisionGroupDesc> collisionGroups = new();
     }
 
-    public int is_cloaked()
+    public bool is_cloaked()
     {
-        return cloakPercentage >= 1.0f ? 1 : 0;
+        return cloakPercentage >= 1.0f;
     }
 
     public float get_cloak_percentage()
@@ -41,7 +49,7 @@ public abstract partial class CEqObj : CSimple
 
     public override bool is_targetable()
     {
-        return targetable && is_cloaked() == 0;
+        return targetable && !is_cloaked();
     }
 
     public partial class DockAnimInfo
@@ -56,11 +64,6 @@ public abstract partial class CEqObj : CSimple
         public bool active;
         public int index;
         public float time;
-
-        public DockAnimInfo Clone()
-        {
-            return (DockAnimInfo)MemberwiseClone();
-        }
     }
 
     public partial struct BehaviorID
@@ -155,8 +158,8 @@ public abstract partial class CEqObj : CSimple
     public bool explosionSphereValid;
     public float explosionRadius;
     public Vector explosionCenter;
-    public StdVector<CEqObj.DockAnimInfo> dockAnimations = new(() => new CEqObj.DockAnimInfo());
-    public uint controlExclusion;
+    public List<CEqObj.DockAnimInfo> dockAnimations = [];
+    public ControlExclusion controlExclusion;
     public IBehaviorManager? behaviorManager;
     public float power;
     public float maxPower;

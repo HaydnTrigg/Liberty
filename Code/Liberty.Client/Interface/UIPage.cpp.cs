@@ -1,4 +1,8 @@
 
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
 namespace Liberty.Client;
 using static Liberty.Client.UIPage_cpp;
 
@@ -25,7 +29,7 @@ public static partial class UIPage
             return page != null ? page.find(name) : null;
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             base.setup(parent, param);
 
@@ -80,7 +84,6 @@ public static partial class UIPage
             string content = "";
             if (ReadDataFile(filename, ref content))
             {
-                string line = "";
                 string type = "";
                 string name = "";
                 string text = "";
@@ -88,28 +91,19 @@ public static partial class UIPage
                 float x = 0.0f, y = 0.0f, width = 0.0f, height = 0.0f;
 
                 result = true;
-                foreach (string fileLine in ReadTextLines(content, 256))
+                foreach (string line in ReadTextLines(content, 256))
                 {
-                    line = Text.FromWide(fileLine);
-                    if (CRuntime.CharAt(line, 0) == '#' || CRuntime.isspace(CRuntime.CharAt(line, 0)))
+                    if (line.Length == 0 || line[0] == '#' || LineReader.IsSpace(line[0]))
                         continue;
-                    int scanned = CFormat.Sscanf(line, "%s", out ScanValues values);
-                    values.Assign(0, ref type);
-                    if (scanned != 1)
+                    if (new LineReader(line).Word(ref type).Count != 1)
                         continue;
 
                     text = "";
 
                     if (string.CompareOrdinal(type, "UIStaticText") == 0 || string.CompareOrdinal(type, "UITextEdit") == 0)
                     {
-                        int count = CFormat.Sscanf(line, "%s %s %f %f %f %f \"%[^\"]", out values);
-                        values.Assign(0, ref type);
-                        values.Assign(1, ref name);
-                        values.Assign(2, ref x);
-                        values.Assign(3, ref y);
-                        values.Assign(4, ref width);
-                        values.Assign(5, ref height);
-                        values.Assign(6, ref text);
+                        int count = new LineReader(line).Word(ref type).Word(ref name).Number(ref x).Number(ref y).Number(ref width)
+                            .Number(ref height).Quote().Quoted(ref text).Count;
                         if (count != 6 && count != 7)
                         {
                             result = false;
@@ -125,17 +119,9 @@ public static partial class UIPage
                         float message = 0.0f;
                         model = "";
                         int ids = 0;
-                        int count = CFormat.Sscanf(line, "%s %s %f %f %f %f \"%[^\"]\" %f \"%[^\"]\" %d", out values);
-                        values.Assign(0, ref type);
-                        values.Assign(1, ref name);
-                        values.Assign(2, ref x);
-                        values.Assign(3, ref y);
-                        values.Assign(4, ref width);
-                        values.Assign(5, ref height);
-                        values.Assign(6, ref text);
-                        values.Assign(7, ref message);
-                        values.Assign(8, ref model);
-                        values.Assign(9, ref ids);
+                        int count = new LineReader(line).Word(ref type).Word(ref name).Number(ref x).Number(ref y).Number(ref width)
+                            .Number(ref height).Quote().Quoted(ref text).Quote().Number(ref message).Quote().Quoted(ref model).Quote()
+                            .Integer(ref ids).Count;
                         if (count < 7 || count > 10)
                         {
                             result = false;
@@ -157,13 +143,8 @@ public static partial class UIPage
                     else if (string.CompareOrdinal(type, "UIListBox") == 0 || string.CompareOrdinal(type, "UIWinDeform") == 0 ||
                         string.CompareOrdinal(type, "UIRichTextWin") == 0 || string.CompareOrdinal(type, "UIShipViewControl") == 0)
                     {
-                        int count = CFormat.Sscanf(line, "%s %s %f %f %f %f", out values);
-                        values.Assign(0, ref type);
-                        values.Assign(1, ref name);
-                        values.Assign(2, ref x);
-                        values.Assign(3, ref y);
-                        values.Assign(4, ref width);
-                        values.Assign(5, ref height);
+                        int count = new LineReader(line).Word(ref type).Word(ref name).Number(ref x).Number(ref y).Number(ref width)
+                            .Number(ref height).Count;
                         if (count != 6)
                         {
                             result = false;
@@ -175,15 +156,8 @@ public static partial class UIPage
                     else if (string.CompareOrdinal(type, "UIWinObject") == 0)
                     {
                         float distance = 0.0f;
-                        int count = CFormat.Sscanf(line, "%s %s %f %f %f %f %f %s", out values);
-                        values.Assign(0, ref type);
-                        values.Assign(1, ref name);
-                        values.Assign(2, ref x);
-                        values.Assign(3, ref y);
-                        values.Assign(4, ref width);
-                        values.Assign(5, ref height);
-                        values.Assign(6, ref distance);
-                        values.Assign(7, ref text);
+                        int count = new LineReader(line).Word(ref type).Word(ref name).Number(ref x).Number(ref y).Number(ref width)
+                            .Number(ref height).Number(ref distance).Word(ref text).Count;
                         if (count != 8)
                         {
                             result = false;
@@ -198,15 +172,8 @@ public static partial class UIPage
                     else if (string.CompareOrdinal(type, "UIFastTable") == 0)
                     {
                         float rows = 0.0f, columns = 0.0f;
-                        int count = CFormat.Sscanf(line, "%s %s %f %f %f %f %f %f", out values);
-                        values.Assign(0, ref type);
-                        values.Assign(1, ref name);
-                        values.Assign(2, ref x);
-                        values.Assign(3, ref y);
-                        values.Assign(4, ref width);
-                        values.Assign(5, ref height);
-                        values.Assign(6, ref rows);
-                        values.Assign(7, ref columns);
+                        int count = new LineReader(line).Word(ref type).Word(ref name).Number(ref x).Number(ref y).Number(ref width)
+                            .Number(ref height).Number(ref rows).Number(ref columns).Count;
                         if (count != 8)
                         {
                             result = false;
@@ -222,18 +189,9 @@ public static partial class UIPage
                     {
                         float first = 0.0f, last = 0.0f, pageSize = 0.0f, step = 0.0f;
                         int horizontal = 0;
-                        int count = CFormat.Sscanf(line, "%s %s %f %f %f %f %f %f %f %f %d", out values);
-                        values.Assign(0, ref type);
-                        values.Assign(1, ref name);
-                        values.Assign(2, ref x);
-                        values.Assign(3, ref y);
-                        values.Assign(4, ref width);
-                        values.Assign(5, ref height);
-                        values.Assign(6, ref first);
-                        values.Assign(7, ref last);
-                        values.Assign(8, ref pageSize);
-                        values.Assign(9, ref step);
-                        values.Assign(10, ref horizontal);
+                        int count = new LineReader(line).Word(ref type).Word(ref name).Number(ref x).Number(ref y).Number(ref width)
+                            .Number(ref height).Number(ref first).Number(ref last).Number(ref pageSize).Number(ref step)
+                            .Integer(ref horizontal).Count;
                         if (count != 10 && count != 11)
                         {
                             result = false;
@@ -257,7 +215,7 @@ public static partial class UIPage
 
                 if (result)
                 {
-                    page.controls = new UIPage.ControlDesc?[controls.size() + 1];
+                    page.controls = new UIPage.ControlDesc?[controls.Count + 1];
 
                     int control = 0;
                     foreach (UIPage.ControlDesc? desc in controls)
@@ -267,6 +225,127 @@ public static partial class UIPage
             }
 
             return result;
+        }
+
+        private sealed class LineReader(string line)
+        {
+            private int position;
+            private bool failed;
+
+            public int Count { get; private set; }
+
+            public static bool IsSpace(char c) => c == ' ' || c is >= '\t' and <= '\r';
+
+            public LineReader Word(ref string word)
+            {
+                if (failed)
+                    return this;
+                SkipSpace();
+                int start = position;
+                while (position < line.Length && !IsSpace(line[position]))
+                    position++;
+                return Read(start, ref word, line[start..position]);
+            }
+
+            public LineReader Number(ref float value)
+            {
+                if (failed)
+                    return this;
+                SkipSpace();
+                int start = position;
+                position = NumberEnd(start, fraction: true);
+                if (position == start)
+                    return Read(start, ref value, 0.0f);
+                return Read(start, ref value, (float)double.Parse(line.AsSpan(start, position - start), NumberStyles.Float,
+                    CultureInfo.InvariantCulture));
+            }
+
+            public LineReader Integer(ref int value)
+            {
+                if (failed)
+                    return this;
+                SkipSpace();
+                int start = position;
+                position = NumberEnd(start, fraction: false);
+                return Read(start, ref value, LeadingNumber.Integer(line[start..position]));
+            }
+
+            public LineReader Quote()
+            {
+                if (failed)
+                    return this;
+                SkipSpace();
+                if (position < line.Length && line[position] == '"')
+                    position++;
+                else
+                    failed = true;
+                return this;
+            }
+
+            public LineReader Quoted(ref string text)
+            {
+                if (failed)
+                    return this;
+                int start = position;
+                int quote = line.IndexOf('"', position);
+                position = quote >= 0 ? quote : line.Length;
+                return Read(start, ref text, line[start..position]);
+            }
+
+            private LineReader Read<T>(int start, ref T target, T value)
+            {
+                if (position == start)
+                {
+                    failed = true;
+                    return this;
+                }
+                target = value;
+                Count++;
+                return this;
+            }
+
+            private void SkipSpace()
+            {
+                while (position < line.Length && IsSpace(line[position]))
+                    position++;
+            }
+
+            private int NumberEnd(int start, bool fraction)
+            {
+                int index = start;
+                if (index < line.Length && line[index] is '+' or '-')
+                    index++;
+                int digits = 0;
+                while (index < line.Length && char.IsAsciiDigit(line[index]))
+                {
+                    index++;
+                    digits++;
+                }
+                if (fraction && index < line.Length && line[index] == '.')
+                {
+                    index++;
+                    while (index < line.Length && char.IsAsciiDigit(line[index]))
+                    {
+                        index++;
+                        digits++;
+                    }
+                }
+                if (digits == 0)
+                    return start;
+                if (fraction && index < line.Length && line[index] is 'e' or 'E')
+                {
+                    int exponent = index + 1;
+                    if (exponent < line.Length && line[exponent] is '+' or '-')
+                        exponent++;
+                    if (exponent < line.Length && char.IsAsciiDigit(line[exponent]))
+                    {
+                        index = exponent;
+                        while (index < line.Length && char.IsAsciiDigit(line[index]))
+                            index++;
+                    }
+                }
+                return index;
+            }
         }
 
         public UIPage.PageDesc? get_page()
@@ -294,12 +373,12 @@ public static partial class Globals
         {
             UIPage.PageLoader loader = new UIPage.PageLoader();
             bool loaded = loader.load(file);
-            using CensusScope scope = new CensusScope(census, "page %s", file);
+            using CensusScope scope = new CensusScope(census, $"page {file}");
             census.flag("loaded", loaded);
             int index = 0;
             foreach (UIPage.ControlDesc? control in loader.controls)
             {
-                using CensusScope element = new CensusScope(census, "control[%d]", index++);
+                using CensusScope element = new CensusScope(census, $"control[{index++}]");
                 census.text("type", control!.type);
                 census.text("name", control.name);
                 census.real("x", control.x);
@@ -351,8 +430,8 @@ public static partial class Globals
 internal static partial class UIPage_cpp
 {
     internal const float PAGE_DEPTH_OFFSET = -1e-8f;
-    internal static string DEFAULT_MODEL { get; set => field = Text.Fit(value, 9); } = "<default>";
-    internal static string NO_MODEL { get; set => field = Text.Fit(value, 6); } = "<none>";
+    internal const string DEFAULT_MODEL = "<default>";
+    internal const string NO_MODEL = "<none>";
 
     public partial class Page : UIPage.IUIPage
     {
@@ -365,8 +444,7 @@ internal static partial class UIPage_cpp
 
         public virtual Win3D? find(string? name)
         {
-            StdMap<string, Win3D?>.Iterator it = windows.find(name!);
-            return it != windows.end() ? it.Value.second : null;
+            return windows.TryGetValue(name!, out Win3D? window) ? window : null;
         }
 
         public bool init(UIPage.PageDesc? desc, in Transform transform, Win3D? parent)
@@ -377,9 +455,9 @@ internal static partial class UIPage_cpp
 
         private void clear()
         {
-            foreach (ref StdPair<string, Win3D?> entry in windows)
-                entry.second?.Delete();
-            windows.clear();
+            foreach (Win3D? window in windows.Values)
+                window?.Delete();
+            windows.Clear();
         }
 
         private bool create(UIPage.ControlDesc?[]? descs, Win3D? parent, in Transform transform)
@@ -391,7 +469,7 @@ internal static partial class UIPage_cpp
             {
                 UIPage.ControlDesc desc = descs[p]!;
                 Win3D? window = Win3D_CreateWindow(desc.name, desc.type, parent,
-                    MsgArg.Of(desc.@params));
+                    desc.@params);
                 if (window == null)
                     return false;
 
@@ -403,7 +481,7 @@ internal static partial class UIPage_cpp
             return true;
         }
 
-        private StdMap<string, Win3D?> windows = new();
+        private SortedDictionary<string, Win3D?> windows = new(StringComparer.Ordinal);
     }
 
     internal static UIPage.IUIPage? CreatePage(UIPage.PageDesc? desc, in Transform transform, Win3D? parent)
@@ -426,7 +504,7 @@ internal static partial class UIPage_cpp
         return new string(copy);
     }
 
-    internal static Params AddControl<Params>(StdList<UIPage.ControlDesc?> controls, string? type,
+    internal static Params AddControl<Params>(List<UIPage.ControlDesc?> controls, string? type,
         string? name, float x, float y, float width, float height) where Params : UIPage.SizeParams, new()
     {
         UIPage.ControlDesc desc = new UIPage.ControlDesc();
@@ -439,7 +517,7 @@ internal static partial class UIPage_cpp
         desc.@params = @params;
         @params.width = width;
         @params.height = height;
-        controls.push_back(desc);
+        controls.Add(desc);
         return @params;
     }
 }

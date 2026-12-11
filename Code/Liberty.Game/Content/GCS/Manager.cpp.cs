@@ -1,12 +1,13 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Manager_cpp;
 
 public partial class GcsManager
 {
     public virtual void add_record(uint system, uint sender, uint receiver, uint line, float time)
     {
-        records.push_back(new GcsCommRecord(system, sender, receiver, line, time));
+        records.Add(new GcsCommRecord(system, sender, receiver, line, time));
     }
 
     public void add_sequence(GcsCopyableSequence? sequence)
@@ -16,14 +17,15 @@ public partial class GcsManager
 
     public void comm_done(CommCompleteMessage done)
     {
-        for (StdList<GcsSequence?>.Iterator it = sequences.begin(); it != sequences.end(); ++it)
+        for (int index = 0; index < sequences.Count; index++)
         {
-            if (it.Value.comm_done(done))
+            GcsSequence sequence = sequences[index]!;
+            if (sequence.comm_done(done))
             {
-                if (it.Value.is_done())
+                if (sequence.is_done())
                 {
-                    it.Value.Delete();
-                    sequences.erase(it);
+                    sequence.Delete();
+                    sequences.Remove(sequence);
                 }
                 return;
             }
@@ -37,30 +39,30 @@ public partial class GcsManager
             return;
         }
 
-        StdVector<CommCompleteMessage> ended = new();
-        StdVector<GcsCommRecord>.Iterator it = records.begin();
-        while (it != records.end())
+        List<CommCompleteMessage> ended = new();
+        for (int index = 0; index < records.Count;)
         {
-            it.Value.elapsed += delta;
-            if (it.Value.elapsed >= it.Value.time)
+            GcsCommRecord record = records[index];
+            record.elapsed += delta;
+            if (record.elapsed >= record.time)
             {
                 CommCompleteMessage done = new();
-                done.receiver = it.Value.receiver;
-                done.sender = it.Value.sender;
-                done.line = it.Value.line;
-                done.system = it.Value.system;
-                ended.push_back(done);
-                it = records.erase(it);
+                done.receiver = record.receiver;
+                done.sender = record.sender;
+                done.line = record.line;
+                done.system = record.system;
+                ended.Add(done);
+                records.RemoveAt(index);
             }
             else
             {
-                ++it;
+                ++index;
             }
         }
 
         foreach (CommCompleteMessage done in ended)
         {
-            Pub.Controller._SendMessage(g_space_support_id, (int)CONTROLLER_MSG_COMM_COMPLETE, done);
+            Pub.Controller._SendMessage(ContentModule.Current.g_space_support_id, (int)CONTROLLER_MSG_COMM_COMPLETE, done);
         }
     }
 
@@ -114,7 +116,7 @@ public partial class GcsManager
             case 7:
                 if (StartSequence(sequences, new GcsCombatSequence((GcsCombatEvent)@event)))
                 {
-                    return sequences.back().lines[0].get_length();
+                    return sequences[^1].lines[0].get_length();
                 }
                 return 0.0f;
 
@@ -137,16 +139,16 @@ public partial class GcsManager
 
 internal static partial class Manager_cpp
 {
-    internal static bool StartSequence(StdList<GcsSequence?> sequences, GcsSequence? sequence)
+    internal static bool StartSequence(List<GcsSequence?> sequences, GcsSequence? sequence)
     {
-        if (!sequence.is_valid() || sequence.lines.empty())
+        if (!sequence.is_valid() || sequence.lines.Count == 0)
         {
             sequence.Delete();
             return false;
         }
 
         sequence.start();
-        sequences.push_back(sequence);
+        sequences.Add(sequence);
         return true;
     }
 }

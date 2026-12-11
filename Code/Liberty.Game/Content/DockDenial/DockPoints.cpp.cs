@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.DockPoints_cpp;
 
 public static partial class Globals
@@ -7,14 +8,14 @@ public static partial class Globals
     public static bool IsInDockRange(uint system, uint ship, uint target, int index)
     {
         Pub.SpaceObj.TerminalInfo terminal = new();
-        if (Pub.SpaceObj.GetTerminalInfo(target, index, terminal) != 0)
+        if (!Pub.SpaceObj.GetTerminalInfo(target, index, terminal))
         {
             return false;
         }
 
         Vector point = default;
         Matrix3 orientation = default;
-        if (Pub.SpaceObj.GetHardpoint(target, terminal.hardpoint, ref point, ref orientation) != 0)
+        if (!Pub.SpaceObj.GetHardpoint(target, terminal.hardpoint, ref point, ref orientation))
         {
             return false;
         }
@@ -25,8 +26,7 @@ public static partial class Globals
         }
 
         Vector position = default;
-        Matrix3 ship_orientation = default;
-        if (Pub.SpaceObj.GetLocation(ship, ref position, ref ship_orientation) != 0)
+        if (!Pub.SpaceObj.GetLocation(ship, ref position))
         {
             return false;
         }
@@ -70,16 +70,16 @@ public static partial class Globals
         }
     }
 
-    public static int PickDockPoint(VectorSet<uint> classes, uint target, in Vector position, ref int index)
+    public static int PickDockPoint(VectorSet<uint> classes, uint target, Vector? position, ref int index)
     {
         bool found = false;
         bool usable = false;
-        StdList<int> free = new();
+        List<int> free = new();
         Pub.SpaceObj.TerminalInfo terminal = new();
 
         if (index == -1)
         {
-            for (int i = 0; Pub.SpaceObj.GetTerminalInfo(target, i, terminal) == 0; i++)
+            for (int i = 0; Pub.SpaceObj.GetTerminalInfo(target, i, terminal); i++)
             {
                 found = true;
                 if (CanUseDockPoint(classes, terminal.type))
@@ -87,12 +87,12 @@ public static partial class Globals
                     usable = true;
                     if (!IsDockPointReserved(target, i))
                     {
-                        free.push_back(i);
+                        free.Add(i);
                     }
                 }
             }
         }
-        else if (Pub.SpaceObj.GetTerminalInfo(target, index, terminal) == 0)
+        else if (Pub.SpaceObj.GetTerminalInfo(target, index, terminal))
         {
             found = true;
             if (CanUseDockPoint(classes, terminal.type))
@@ -100,7 +100,7 @@ public static partial class Globals
                 usable = true;
                 if (!IsDockPointReserved(target, index))
                 {
-                    free.push_back(index);
+                    free.Add(index);
                 }
             }
         }
@@ -108,16 +108,16 @@ public static partial class Globals
         int result = found ? (int)DOCK_DENIED : (int)DOCK;
         if (usable)
         {
-            if (free.empty())
+            if (free.Count == 0)
             {
                 result = (int)DOCK_IN_USE;
             }
             else
             {
                 result = (int)PROCEED_DOCK;
-                if (index != -1 || global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in position))
+                if (index != -1 || position is not Vector from)
                 {
-                    index = RandomElement(ref free).Value;
+                    index = free[RandomElementIndex(free)];
                 }
                 else
                 {
@@ -127,8 +127,8 @@ public static partial class Globals
                     {
                         Vector point = default;
                         Pub.SpaceObj.GetTerminalInfo(target, point_index, terminal);
-                        Pub.SpaceObj.GetHardpoint(target, terminal.hardpoint, ref point, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Matrix3>());
-                        point = point - position;
+                        Pub.SpaceObj.GetHardpoint(target, terminal.hardpoint, ref point);
+                        point = point - from;
                         float distance = point.MagnitudeSquared();
                         if (distance < best)
                         {
@@ -148,7 +148,7 @@ public static partial class Globals
         return result;
     }
 
-    public static int CheckDock(VectorSet<uint> classes, int rep, uint ship, in Vector position, uint target, ref int index)
+    public static int CheckDock(VectorSet<uint> classes, int rep, uint ship, Vector? position, uint target, ref int index)
     {
         MPlayer? player = FindPlayerByShip(ship);
         bool may_dock = true;
@@ -174,7 +174,7 @@ public static partial class Globals
             return (int)ACCESS_DENIED;
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.SpaceObj.GetType(target, ref type);
         if ((type & OBJ_GATES) == 0 && !(GetObjectAttitude(target, rep) > REP_HOSTILE))
         {
@@ -187,7 +187,7 @@ public static partial class Globals
         }
 
         StopLockedFollowers(ship, target);
-        int result = PickDockPoint(classes, target, in position, ref index);
+        int result = PickDockPoint(classes, target, position, ref index);
         if (result == (int)PROCEED_DOCK)
         {
             Pub.SpaceObj.TerminalInfo terminal = new();
@@ -195,7 +195,7 @@ public static partial class Globals
 
             Vector velocity = default;
             Vector angular = default;
-            if (Pub.SpaceObj.GetMotion(target, ref velocity, ref angular) == 0 &&
+            if (Pub.SpaceObj.GetMotion(target, ref velocity, ref angular) &&
                 (velocity.Magnitude() > 0.01 || angular.Magnitude() > 0.01))
             {
                 result = (int)DOCK_IN_USE;
@@ -237,7 +237,7 @@ public static partial class Globals
 
     public static int GetDockType(uint @object, VectorSet<uint> classes)
     {
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.SpaceObj.GetType(@object, ref type);
         if ((type & (OBJ_JUMP_GATE | OBJ_JUMP_HOLE)) != 0)
         {
@@ -249,21 +249,21 @@ public static partial class Globals
         }
         if ((type & OBJ_DOCKING_RING) != 0)
         {
-            return classes.contains(SHIPCLASS_CAN_USE_BERTHS) ? (int)TERMINAL_RING : (int)TERMINAL_NONE;
+            return classes.Contains(SHIPCLASS_CAN_USE_BERTHS) ? (int)TERMINAL_RING : (int)TERMINAL_NONE;
         }
-        if (classes.contains(SHIPCLASS_CAN_USE_BERTHS))
+        if (classes.Contains(SHIPCLASS_CAN_USE_BERTHS))
         {
             return (int)TERMINAL_BERTH;
         }
-        if (classes.contains(SHIPCLASS_CAN_USE_SMALL_MOORS))
+        if (classes.Contains(SHIPCLASS_CAN_USE_SMALL_MOORS))
         {
             return (int)TERMINAL_MOOR_SMALL;
         }
-        if (classes.contains(SHIPCLASS_CAN_USE_MEDIUM_MOORS))
+        if (classes.Contains(SHIPCLASS_CAN_USE_MEDIUM_MOORS))
         {
             return (int)TERMINAL_MOOR_MEDIUM;
         }
-        return classes.contains(SHIPCLASS_CAN_USE_LARGE_MOORS) ? (int)TERMINAL_MOOR_LARGE : (int)TERMINAL_NONE;
+        return classes.Contains(SHIPCLASS_CAN_USE_LARGE_MOORS) ? (int)TERMINAL_MOOR_LARGE : (int)TERMINAL_NONE;
     }
 }
 
@@ -276,13 +276,13 @@ internal static partial class DockPoints_cpp
             case (int)TERMINAL_BERTH:
             case (int)TERMINAL_UNNAMED_2:
             case (int)TERMINAL_RING:
-                return classes.contains(SHIPCLASS_CAN_USE_BERTHS);
+                return classes.Contains(SHIPCLASS_CAN_USE_BERTHS);
             case (int)TERMINAL_MOOR_SMALL:
-                return classes.contains(SHIPCLASS_CAN_USE_SMALL_MOORS);
+                return classes.Contains(SHIPCLASS_CAN_USE_SMALL_MOORS);
             case (int)TERMINAL_MOOR_MEDIUM:
-                return classes.contains(SHIPCLASS_CAN_USE_MEDIUM_MOORS);
+                return classes.Contains(SHIPCLASS_CAN_USE_MEDIUM_MOORS);
             case (int)TERMINAL_MOOR_LARGE:
-                return classes.contains(SHIPCLASS_CAN_USE_LARGE_MOORS);
+                return classes.Contains(SHIPCLASS_CAN_USE_LARGE_MOORS);
             case (int)TERMINAL_JUMP:
             case (int)TERMINAL_AIRLOCK:
                 return true;
@@ -294,7 +294,7 @@ internal static partial class DockPoints_cpp
     internal static bool HasDockPointFor(VectorSet<uint> classes, uint @object)
     {
         Pub.SpaceObj.TerminalInfo terminal = new();
-        for (int i = 0; Pub.SpaceObj.GetTerminalInfo(@object, i, terminal) == 0; i++)
+        for (int i = 0; Pub.SpaceObj.GetTerminalInfo(@object, i, terminal); i++)
         {
             if (CanUseDockPoint(classes, terminal.type))
             {
@@ -306,7 +306,7 @@ internal static partial class DockPoints_cpp
 
     internal static bool IsDockPointReserved(uint target, int index)
     {
-        foreach (DockReservation reservation in SpaceSupport.dock_requests)
+        foreach (DockReservation reservation in ContentModule.Current.dock_requests)
         {
             if (reservation.index == index && reservation.target == target)
             {

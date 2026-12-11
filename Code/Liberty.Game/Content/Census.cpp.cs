@@ -1,12 +1,15 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using static System.FormattableString;
 using static Liberty.Game.Content.Census_cpp;
 
 public static partial class Globals
 {
     public static void CensusFmtStr(CensusWriter census, string? key, FmtStr text)
     {
-        using CensusScope scope = new(census, "%s", key);
+        using CensusScope scope = new(census, key);
         census.integer("strid", text.strid);
 
         byte[] buffer = new byte[(int)(text.get_flattened_size() + 16)];
@@ -14,7 +17,7 @@ public static partial class Globals
         string hex = "";
         for (int i = 0; i < size; i++)
         {
-            string digits = Text.Fit(CFormat.Sprintf("%02x", (int)buffer[i]), 3);
+            string digits = $"{buffer[i]:x2}";
             hex += digits;
         }
         census.text("flattened", hex);
@@ -22,7 +25,7 @@ public static partial class Globals
 
     public static void CensusVignetteTree(CensusWriter census)
     {
-        VignetteDecisionTree? tree = g_vignette_generator as VignetteDecisionTree;
+        VignetteDecisionTree? tree = ContentModule.Current.g_vignette_generator as VignetteDecisionTree;
         using CensusScope scope = new(census, "vignette_tree");
         census.flag("present", tree != null);
         if (tree == null)
@@ -34,61 +37,61 @@ public static partial class Globals
         census.hex("root", tree.root);
         {
             using CensusScope leaves = new(census, "leaf");
-            census.integer("count", tree.leaves.size());
-            for (int i = 0; i < tree.leaves.size(); i++)
+            census.integer("count", tree.leaves.Count);
+            for (int i = 0; i < tree.leaves.Count; i++)
             {
-                string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
+                string key = $"[{i}]";
                 census.hex(key, tree.leaves[i]);
             }
         }
 
         void writeText(string? key, EncounterText text)
         {
-            using CensusScope element = new(census, "%s", key);
+            using CensusScope element = new(census, key);
             census.integer("strid", text.strid);
             CensusFmtStr(census, "text", text.text);
-            census.integer("params", text.@params.size());
-            for (int p = 0; p < text.@params.size(); p++)
+            census.integer("params", text.@params.Count);
+            for (int p = 0; p < text.@params.Count; p++)
             {
-                string name = Text.Fit(CFormat.Sprintf("param[%u]", (uint)p), 23);
+                string name = $"param[{p}]";
                 census.integer(name, text.@params[p]);
             }
         }
 
-        census.integer("node_count", tree.nodes.size());
-        foreach (ref var entry in tree.nodes)
+        census.integer("node_count", tree.nodes.Count);
+        foreach (KeyValuePair<uint, VignetteNode> entry in tree.nodes)
         {
-            VignetteNode node = entry.second;
-            using CensusScope element = new(census, "node 0x%08x", entry.first);
+            VignetteNode node = entry.Value;
+            using CensusScope element = new(census, $"node 0x{entry.Key:x8}");
             census.hex("nickname", node.nickname.id);
             census.hex("id", node.id);
             {
-                StdVector<uint> ids = node.parents.Clone();
+                List<uint> ids = node.parents;
                 using CensusScope list = new(census, "parent");
-                census.integer("count", ids.size());
-                for (int i = 0; i < ids.size(); i++)
+                census.integer("count", ids.Count);
+                for (int i = 0; i < ids.Count; i++)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
+                    string key = $"[{i}]";
                     census.hex(key, ids[i]);
                 }
             }
             {
                 using CensusScope list = new(census, "child");
-                census.integer("count", node.children.size());
-                for (int i = 0; i < node.children.size(); i++)
+                census.integer("count", node.children.Count);
+                for (int i = 0; i < node.children.Count; i++)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
+                    string key = $"[{i}]";
                     census.hex(key, node.children[i]);
                 }
             }
             census.flag("implemented", node.implemented);
             {
                 using CensusScope list = new(census, "range");
-                census.integer("count", node.ranges.ranges.size());
+                census.integer("count", node.ranges.ranges.Count);
                 int index = 0;
                 foreach (VignetteRange range in node.ranges.ranges)
                 {
-                    using CensusScope item = new(census, "[%d]", index++);
+                    using CensusScope item = new(census, $"[{index++}]");
                     census.real("low", range.low);
                     census.real("high", range.high);
                 }
@@ -99,23 +102,23 @@ public static partial class Globals
             census.real("weight", data.weight);
             {
                 using CensusScope list = new(census, "offer_text");
-                census.integer("count", data.offer_texts.size());
-                for (int i = 0; i < data.offer_texts.size(); i++)
+                census.integer("count", data.offer_texts.Count);
+                for (int i = 0; i < data.offer_texts.Count; i++)
                 {
                     VignetteOfferText offer = data.offer_texts[i];
-                    using CensusScope item = new(census, "[%u]", (uint)i);
+                    using CensusScope item = new(census, $"[{i}]");
                     census.flag("append", offer.append_mode);
-                    census.integer("lines", offer.lines.size());
-                    for (int l = 0; l < offer.lines.size(); l++)
+                    census.integer("lines", offer.lines.Count);
+                    for (int l = 0; l < offer.lines.Count; l++)
                     {
                         VignetteOfferLine line = offer.lines[l];
-                        using CensusScope lineScope = new(census, "line[%u]", (uint)l);
+                        using CensusScope lineScope = new(census, $"line[{l}]");
                         census.integer("strid", line.strid);
                         census.integer("number", line.number);
-                        census.integer("params", line.@params.size());
-                        for (int p = 0; p < line.@params.size(); p++)
+                        census.integer("params", line.@params.Count);
+                        for (int p = 0; p < line.@params.Count; p++)
                         {
-                            string key = Text.Fit(CFormat.Sprintf("param[%u]", (uint)p), 23);
+                            string key = $"param[{p}]";
                             census.integer(key, line.@params[p]);
                         }
                     }
@@ -123,11 +126,11 @@ public static partial class Globals
             }
             {
                 using CensusScope list = new(census, "objective_text");
-                census.integer("count", data.objective_texts.size());
-                foreach (ref var objective in data.objective_texts)
+                census.integer("count", data.objective_texts.Count);
+                foreach (KeyValuePair<int, EncounterText> objective in data.objective_texts)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("[%d]", objective.first), 23);
-                    writeText(key, objective.second);
+                    string key = Invariant($"[{objective.Key}]");
+                    writeText(key, objective.Value);
                 }
             }
             writeText("failure_text", data.failure_text);
@@ -136,37 +139,37 @@ public static partial class Globals
             census.real("difficulty.high", data.difficulty.high);
             {
                 using CensusScope list = new(census, "offer_group");
-                census.integer("count", data.offer_groups.size());
-                for (int i = 0; i < data.offer_groups.size(); i++)
+                census.integer("count", data.offer_groups.Count);
+                for (int i = 0; i < data.offer_groups.Count; i++)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
+                    string key = $"[{i}]";
                     census.hex(key, data.offer_groups[i]);
                 }
             }
             {
                 using CensusScope list = new(census, "hostile_group");
-                census.integer("count", data.hostile_groups.size());
-                for (int i = 0; i < data.hostile_groups.size(); i++)
+                census.integer("count", data.hostile_groups.Count);
+                for (int i = 0; i < data.hostile_groups.Count; i++)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
+                    string key = $"[{i}]";
                     census.hex(key, data.hostile_groups[i]);
                 }
             }
             {
                 using CensusScope list = new(census, "comm_sequence");
-                census.integer("count", data.comm_sequence.size());
-                for (int i = 0; i < data.comm_sequence.size(); i++)
+                census.integer("count", data.comm_sequence.Count);
+                for (int i = 0; i < data.comm_sequence.Count; i++)
                 {
                     VignetteCommLine comm = data.comm_sequence[i];
-                    using CensusScope item = new(census, "[%u]", (uint)i);
+                    using CensusScope item = new(census, $"[{i}]");
                     census.integer("event", comm.@event);
                     census.integer("receiver", comm.receiver);
                     census.real("min_delay", comm.min_delay);
                     census.real("max_delay", comm.max_delay);
-                    census.integer("lines", comm.lines.size());
-                    for (int l = 0; l < comm.lines.size(); l++)
+                    census.integer("lines", comm.lines.Count);
+                    for (int l = 0; l < comm.lines.Count; l++)
                     {
-                        using CensusScope lineScope = new(census, "line[%u]", (uint)l);
+                        using CensusScope lineScope = new(census, $"line[{l}]");
                         census.integer("id", comm.lines[l].id);
                         census.text("text", comm.lines[l].text);
                     }
@@ -203,26 +206,14 @@ public static partial class Globals
 
 internal static partial class Census_cpp
 {
-    internal static void WriteIdList(CensusWriter census, string? key, StdVector<uint> ids)
+    internal static void WriteIdList(CensusWriter census, string? key, List<uint> ids)
     {
-        using CensusScope scope = new(census, "%s", key);
-        census.integer("count", ids.size());
+        using CensusScope scope = new(census, key);
+        census.integer("count", ids.Count);
         int index = 0;
         foreach (uint id in ids)
         {
-            string name = Text.Fit(CFormat.Sprintf("[%d]", index++), 15);
-            census.hex(name, id);
-        }
-    }
-
-    internal static void WriteIdList(CensusWriter census, string? key, VectorSet<uint> ids)
-    {
-        using CensusScope scope = new(census, "%s", key);
-        census.integer("count", ids.size());
-        int index = 0;
-        foreach (uint id in ids)
-        {
-            string name = Text.Fit(CFormat.Sprintf("[%d]", index++), 15);
+            string name = $"[{index++}]";
             census.hex(name, id);
         }
     }
@@ -231,14 +222,14 @@ internal static partial class Census_cpp
     {
         for (int i = 0; i < count; i++)
         {
-            string name = Text.Fit(CFormat.Sprintf("%s[%d]", key, i), 95);
+            string name = $"{key}[{i}]";
             census.real(name, values[i]);
         }
     }
 
     internal static void WriteCostume(CensusWriter census, string? key, in Costume costume)
     {
-        using CensusScope scope = new(census, "%s", key);
+        using CensusScope scope = new(census, key);
         census.hex("head", costume.head);
         census.hex("body", costume.body);
         census.hex("left_hand", costume.leftHand);
@@ -246,7 +237,7 @@ internal static partial class Census_cpp
         census.integer("accessories", costume.accessories);
         for (int i = 0; i < costume.accessories && i < 8; i++)
         {
-            string name = Text.Fit(CFormat.Sprintf("accessory[%d]", i), 23);
+            string name = $"accessory[{i}]";
             census.hex(name, costume.accessory[i]);
         }
     }
@@ -466,18 +457,18 @@ internal static partial class Census_cpp
             census.real("combat_drift_distance", s.combat_drift_distance);
             for (int i = 0; i < 13; i++)
             {
-                using CensusScope order = new(census, "attack_order[%d]", i);
+                using CensusScope order = new(census, $"attack_order[{i}]");
                 census.integer("type", s.attack_order[i].type);
                 if (s.attack_order[i].type == 12)
                 {
                     break;
                 }
                 census.real("distance", s.attack_order[i].distance);
-                census.hex("weapons", s.attack_order[i].weapons);
+                census.hex("weapons", (uint)s.attack_order[i].weapons);
             }
             for (int i = 0; i < 8; i++)
             {
-                string key = Text.Fit(CFormat.Sprintf("attack_subtarget_order[%d]", i), 39);
+                string key = $"attack_subtarget_order[{i}]";
                 census.integer(key, s.attack_subtarget_order[i]);
                 if (s.attack_subtarget_order[i] == 7)
                 {
@@ -492,7 +483,7 @@ internal static partial class Census_cpp
             census.integer("wanted_good_count", s.wanted_good_count);
             for (int i = 0; i < s.wanted_good_count && i < 16; i++)
             {
-                string key = Text.Fit(CFormat.Sprintf("wanted_good[%d]", i), 31);
+                string key = $"wanted_good[{i}]";
                 census.hex(key, s.wanted_goods[i]);
             }
             census.integer("flee_scene_threat_style", (long)s.flee_scene_threat_style);
@@ -511,71 +502,69 @@ internal static partial class Census_cpp
         census.section("content.voice");
         CensusVoiceLines(census);
 
-        StdVector<VoiceInfo> voices = CensusVoices();
-        for (int i = 0; i < voices.size(); i++)
+        List<VoiceInfo> voices = CensusVoices();
+        for (int i = 0; i < voices.Count; i++)
         {
-            using CensusScope scope = new(census, "voice[%u]", (uint)i);
+            using CensusScope scope = new(census, $"voice[{i}]");
             census.hex("voice", voices[i].voice);
-            census.hex("flags", voices[i].flags);
-            census.integer("lines", voices[i].lines.size());
-            foreach (ref var line in voices[i].lines)
+            census.hex("flags", (uint)voices[i].flags);
+            census.integer("lines", voices[i].lines.Count);
+            foreach (var line in voices[i].lines)
             {
-                string key = Text.Fit(CFormat.Sprintf("line 0x%08x", line.first), 31);
-                census.integer(key, line.second);
+                string key = $"line 0x{line.Key:x8}";
+                census.integer(key, line.Value);
             }
         }
         using CensusScope scope1 = new(census, "voice");
-        census.integer("count", voices.size());
+        census.integer("count", voices.Count);
     }
 
     internal static void CensusFormationSection(CensusWriter census)
     {
         census.section("content.formation");
-        StdMap<uint, Formation> formations = CensusFormations();
-        foreach (ref var entry in formations)
+        SortedDictionary<uint, Formation> formations = CensusFormations();
+        foreach ((uint id, Formation formation) in formations)
         {
-            Formation formation = entry.second;
-            using CensusScope scope = new(census, "formation 0x%08x", entry.first);
+            using CensusScope scope = new(census, $"formation 0x{id:x8}");
             census.hex("id", formation.id.id);
             census.vector("pos", formation.pos);
             census.matrix("orient", formation.orient);
-            census.integer("positions", formation.positions.size());
-            for (int i = 0; i < formation.positions.size(); i++)
+            census.integer("positions", formation.positions.Count);
+            for (int i = 0; i < formation.positions.Count; i++)
             {
-                using CensusScope element = new(census, "pos[%u]", (uint)i);
+                using CensusScope element = new(census, $"pos[{i}]");
                 census.vector("pos", formation.positions[i].pos);
                 census.matrix("orient", formation.positions[i].orient);
                 census.flag("player", formation.positions[i].player);
             }
         }
         using CensusScope scope1 = new(census, "formation");
-        census.integer("count", formations.size());
+        census.integer("count", formations.Count);
     }
 
     internal static void CensusPilotSection(CensusWriter census)
     {
         census.section("content.pilot");
-        StdVector<uint> ids = CensusPilotIds();
+        List<uint> ids = CensusPilotIds();
         foreach (uint id in ids)
         {
             Pub.AI.Personality personality = new();
 
-            using CensusScope scope = new(census, "pilot 0x%08x", id);
+            using CensusScope scope = new(census, $"pilot 0x{id:x8}");
             bool loaded = LoadPilotPersonality(id, personality);
             census.flag("loaded", loaded);
             WritePersonality(census, personality);
         }
         using CensusScope scope1 = new(census, "pilot");
-        census.integer("count", ids.size());
+        census.integer("count", ids.Count);
     }
 
     internal static void CensusNpcSection(CensusWriter census)
     {
         census.section("content.npc");
-        foreach (ref var entry in g_npc_ship_archs)
+        foreach ((uint id, NpcShipArch arch) in ContentModule.Current.g_npc_ship_archs)
         {
-            NpcShipArch arch = entry.second;
-            using CensusScope scope = new(census, "npc_ship 0x%08x", entry.first);
+            using CensusScope scope = new(census, $"npc_ship 0x{id:x8}");
             census.hex("nickname", arch.nickname.id);
             census.hex("ship_archetype", arch.ship_arch);
             census.hex("loadout", arch.loadout);
@@ -586,13 +575,12 @@ internal static partial class Census_cpp
         }
         {
             using CensusScope scope = new(census, "npc_ship");
-            census.integer("count", g_npc_ship_archs.size());
+            census.integer("count", ContentModule.Current.g_npc_ship_archs.Count);
         }
 
-        foreach (ref var entry in g_npc_characters)
+        foreach ((uint id, NpcCharacter npc) in ContentModule.Current.g_npc_characters)
         {
-            NpcCharacter npc = entry.second;
-            using CensusScope scope = new(census, "npc_character 0x%08x", entry.first);
+            using CensusScope scope = new(census, $"npc_character 0x{id:x8}");
             WriteCostume(census, "costume", npc.costume);
             census.hex("voice", npc.voice);
             census.integer("individual_name", npc.individual_name);
@@ -600,19 +588,19 @@ internal static partial class Census_cpp
             census.hex("nickname", npc.nickname.id);
         }
         using CensusScope scope1 = new(census, "npc_character");
-        census.integer("count", g_npc_characters.size());
+        census.integer("count", ContentModule.Current.g_npc_characters.Count);
     }
 
     internal static void WriteNameRange(CensusWriter census, string? key, NameRange range)
     {
-        using CensusScope scope = new(census, "%s", key);
+        using CensusScope scope = new(census, key);
         census.integer("count", range.count);
-        census.integer("ranges", range.ranges.size());
-        for (int i = 0; i < range.ranges.size(); i++)
+        census.integer("ranges", range.ranges.Count);
+        for (int i = 0; i < range.ranges.Count; i++)
         {
-            using CensusScope element = new(census, "[%u]", (uint)i);
-            census.integer("first", range.ranges[i].first);
-            census.integer("last", range.ranges[i].second);
+            using CensusScope element = new(census, $"[{i}]");
+            census.integer("first", range.ranges[i].First);
+            census.integer("last", range.ranges[i].Last);
         }
     }
 
@@ -622,7 +610,7 @@ internal static partial class Census_cpp
         VectorSet<uint> groups = GetFactionGroups();
         foreach (uint group in groups)
         {
-            using CensusScope scope = new(census, "faction 0x%08x", group);
+            using CensusScope scope = new(census, $"faction 0x{group:x8}");
             FactionProps? props = FindFactionProps(group);
             census.flag("has_props", props != null);
             if (props != null)
@@ -633,10 +621,10 @@ internal static partial class Census_cpp
                 census.integer("jump_preference", props.jump_preference);
                 {
                     using CensusScope scan = new(census, "scan");
-                    census.integer("cargo", props.scan.cargo.size());
-                    for (int i = 0; i < props.scan.cargo.size(); i++)
+                    census.integer("cargo", props.scan.cargo.Count);
+                    for (int i = 0; i < props.scan.cargo.Count; i++)
                     {
-                        using CensusScope element = new(census, "cargo[%u]", (uint)i);
+                        using CensusScope element = new(census, $"cargo[{i}]");
                         census.hex("archetype", props.scan.cargo[i].archetype);
                         census.integer("level", props.scan.cargo[i].level);
                     }
@@ -648,19 +636,19 @@ internal static partial class Census_cpp
                 census.flag("singular", props.singular);
                 {
                     using CensusScope formations = new(census, "formation");
-                    census.integer("count", props.formations.size());
-                    foreach (ref var formation in props.formations)
+                    census.integer("count", props.formations.Count);
+                    foreach (var formation in props.formations)
                     {
-                        string key = Text.Fit(CFormat.Sprintf("0x%08x", formation.first), 23);
-                        census.hex(key, formation.second);
+                        string key = $"0x{formation.Key:x8}";
+                        census.hex(key, formation.Value);
                     }
                 }
                 {
                     using CensusScope costumes = new(census, "space_costume");
-                    census.integer("count", props.costumes.size());
-                    for (int i = 0; i < props.costumes.size(); i++)
+                    census.integer("count", props.costumes.Count);
+                    for (int i = 0; i < props.costumes.Count; i++)
                     {
-                        string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
+                        string key = $"[{i}]";
                         WriteCostume(census, key, props.costumes[i]);
                     }
                 }
@@ -683,56 +671,54 @@ internal static partial class Census_cpp
                 census.integer("short_name", names.short_name);
                 for (int i = 0; i < 3; i++)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("rank_desig[%d]", i), 23);
+                    string key = $"rank_desig[{i}]";
                     census.integer(key, names.rank_desigs[i]);
                 }
                 for (int i = 0; i < 8; i++)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("text[%d]", i), 23);
+                    string key = $"text[{i}]";
                     census.integer(key, names.texts[i]);
                 }
                 census.integer("middle_rank", names.middle_rank);
                 census.integer("high_rank", names.high_rank);
-                census.integer("large_ships_used", names.large_ships_used.size());
-                census.integer("names_used", names.names_used.size());
-                census.integer("formations_used", names.formations_used.size());
+                census.integer("large_ships_used", names.large_ships_used.Count);
+                census.integer("names_used", names.names_used.Count);
+                census.integer("formations_used", names.formations_used.Count);
             }
         }
         using CensusScope scope1 = new(census, "faction");
-        census.integer("count", groups.size());
+        census.integer("count", groups.Count);
     }
 
     internal static void CensusShipClassSection(CensusWriter census)
     {
         census.section("content.ship_class");
-        StdMap<uint, VectorSet<uint>> classes = CensusShipClasses();
-        foreach (ref var entry in classes)
+        SortedDictionary<uint, VectorSet<uint>> classes = CensusShipClasses();
+        foreach ((uint id, VectorSet<uint> members) in classes)
         {
-            string key = Text.Fit(CFormat.Sprintf("ship_class 0x%08x", entry.first), 31);
-            WriteIdList(census, key, entry.second);
+            WriteIdList(census, $"ship_class 0x{id:x8}", members);
         }
         {
             using CensusScope scope = new(census, "ship_class");
-            census.integer("count", classes.size());
+            census.integer("count", classes.Count);
         }
 
-        StdMap<uint, StdVector<uint>> properties = CensusShipProperties();
-        foreach (ref var entry in properties)
+        SortedDictionary<uint, List<uint>> properties = CensusShipProperties();
+        foreach ((uint archetype, List<uint> properties_of) in properties)
         {
-            string key = Text.Fit(CFormat.Sprintf("ship_property 0x%08x", entry.first), 31);
-            WriteIdList(census, key, entry.second);
+            WriteIdList(census, $"ship_property 0x{archetype:x8}", properties_of);
         }
         using CensusScope scope1 = new(census, "ship_property");
-        census.integer("count", properties.size());
+        census.integer("count", properties.Count);
     }
 
     internal static void CensusLootSection(CensusWriter census)
     {
         census.section("content.loot");
-        for (int i = 0; i < g_loot_props.size(); i++)
+        for (int i = 0; i < ContentModule.Current.g_loot_props.Count; i++)
         {
-            LootProps loot = g_loot_props[i];
-            using CensusScope scope = new(census, "loot_props[%u]", (uint)i);
+            LootProps loot = ContentModule.Current.g_loot_props[i];
+            using CensusScope scope = new(census, $"loot_props[{i}]");
             census.hex("nickname", loot.nickname.id);
             census.real("drop_chance", loot.drop_chance);
             census.integer("min_worth", loot.min_worth);
@@ -743,12 +729,12 @@ internal static partial class Census_cpp
         }
         {
             using CensusScope scope = new(census, "loot_props");
-            census.integer("count", g_loot_props.size());
+            census.integer("count", ContentModule.Current.g_loot_props.Count);
         }
-        for (int i = 0; i < g_phantom_loot.size(); i++)
+        for (int i = 0; i < ContentModule.Current.g_phantom_loot.Count; i++)
         {
-            PhantomLoot loot = g_phantom_loot[i];
-            using CensusScope scope = new(census, "phantom_loot[%u]", (uint)i);
+            PhantomLoot loot = ContentModule.Current.g_phantom_loot[i];
+            using CensusScope scope = new(census, $"phantom_loot[{i}]");
             census.hex("nickname", loot.nickname.id);
             census.integer("min_toughness", loot.min_toughness);
             census.integer("max_toughness", loot.max_toughness);
@@ -757,7 +743,7 @@ internal static partial class Census_cpp
             census.integer("max_drop", loot.max_drop);
         }
         using CensusScope scope1 = new(census, "phantom_loot");
-        census.integer("count", g_phantom_loot.size());
+        census.integer("count", ContentModule.Current.g_phantom_loot.Count);
     }
 
     internal static void CensusScriptSection(CensusWriter census)
@@ -769,56 +755,56 @@ internal static partial class Census_cpp
             {
                 for (int posture = 0; posture < 2; posture++)
                 {
-                    StdVector<string> scripts = CensusGenericScripts(segment, gender, posture);
-                    using CensusScope scope = new(census, "generic_script[%d][%d][%d]", segment, gender, posture);
-                    census.integer("count", scripts.size());
-                    for (int i = 0; i < scripts.size(); i++)
+                    List<string> scripts = CensusGenericScripts(segment, gender, posture);
+                    using CensusScope scope = new(census, $"generic_script[{segment}][{gender}][{posture}]");
+                    census.integer("count", scripts.Count);
+                    for (int i = 0; i < scripts.Count; i++)
                     {
-                        string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
+                        string key = $"[{i}]";
                         census.text(key, scripts[i]);
                     }
                 }
             }
         }
 
-        StdMap<uint, StdVector<string>> exclusions = CensusGcsExclusions();
-        foreach (ref var entry in exclusions)
+        SortedDictionary<uint, List<string>> exclusions = CensusGcsExclusions();
+        foreach ((uint voice, List<string> scripts) in exclusions)
         {
-            using CensusScope scope = new(census, "gcs_exclusion 0x%08x", entry.first);
-            census.integer("count", entry.second.size());
-            for (int i = 0; i < entry.second.size(); i++)
+            using CensusScope scope = new(census, $"gcs_exclusion 0x{voice:x8}");
+            census.integer("count", scripts.Count);
+            for (int i = 0; i < scripts.Count; i++)
             {
-                string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
-                census.text(key, entry.second[i]);
+                string key = $"[{i}]";
+                census.text(key, scripts[i]);
             }
         }
         using CensusScope scope1 = new(census, "gcs_exclusion");
-        census.integer("count", exclusions.size());
+        census.integer("count", exclusions.Count);
     }
 
     internal static void CensusRankSection(CensusWriter census)
     {
         census.section("content.rank");
-        StdVector<StdPair<uint, int>> scale = CensusToughnessScale();
+        List<ToughnessPoint> scale = CensusToughnessScale();
         {
             using CensusScope scope = new(census, "toughness_scale");
-            census.integer("count", scale.size());
-            for (int i = 0; i < scale.size(); i++)
+            census.integer("count", scale.Count);
+            for (int i = 0; i < scale.Count; i++)
             {
-                using CensusScope element = new(census, "[%u]", (uint)i);
-                census.integer("worth", scale[i].first);
-                census.integer("rank", scale[i].second);
+                using CensusScope element = new(census, $"[{i}]");
+                census.integer("worth", scale[i].worth);
+                census.integer("rank", scale[i].rank);
             }
         }
 
-        StdVector<StdPair<int, float>> difficulties = CensusRankDifficulties();
+        List<RankDifficulty> difficulties = CensusRankDifficulties();
         using CensusScope scope1 = new(census, "rank_difficulty");
-        census.integer("count", difficulties.size());
-        for (int i = 0; i < difficulties.size(); i++)
+        census.integer("count", difficulties.Count);
+        for (int i = 0; i < difficulties.Count; i++)
         {
-            using CensusScope element = new(census, "[%u]", (uint)i);
-            census.integer("state", difficulties[i].first);
-            census.real("difficulty", difficulties[i].second);
+            using CensusScope element = new(census, $"[{i}]");
+            census.integer("state", difficulties[i].state);
+            census.real("difficulty", difficulties[i].difficulty);
         }
     }
 
@@ -834,34 +820,34 @@ internal static partial class Census_cpp
                 continue;
             }
             count++;
-            using CensusScope scope = new(census, "mbase 0x%08x", universeBase.get_id());
+            using CensusScope scope = new(census, $"mbase 0x{universeBase.get_id():x8}");
             census.hex("base", @base.@base);
             census.text("msg_id_prefix", @base.CommReferrable_state.msgIdPrefix);
             census.integer("users", @base.users);
             census.hex("local_faction", @base.local_faction);
             census.integer("min_offers", @base.offers.min_offers);
             census.integer("max_offers", @base.offers.max_offers);
-            census.integer("rooms", @base.rooms.size());
-            census.integer("npcs", @base.npcs.size());
-            census.integer("mrooms", @base.mrooms.size());
+            census.integer("rooms", @base.rooms.Count);
+            census.integer("npcs", @base.npcs.Count);
+            census.integer("mrooms", @base.mrooms.Count);
 
             using CensusScope factions = new(census, "faction");
-            census.integer("count", @base.factions.size());
-            for (int i = 0; i < @base.factions.size(); i++)
+            census.integer("count", @base.factions.Count);
+            for (int i = 0; i < @base.factions.Count; i++)
             {
-                BaseFaction faction = @base.factions[i].first;
-                using CensusScope element = new(census, "[%u]", (uint)i);
-                census.real("weight", @base.factions[i].second);
+                BaseFaction faction = @base.factions[i].value;
+                using CensusScope element = new(census, $"[{i}]");
+                census.real("weight", @base.factions[i].weight);
                 census.hex("faction", faction.faction);
                 WriteIdList(census, "npc", faction.npcs);
-                census.integer("missions", faction.missions.size());
-                for (int m = 0; m < faction.missions.size(); m++)
+                census.integer("missions", faction.missions.Count);
+                for (int m = 0; m < faction.missions.Count; m++)
                 {
-                    using CensusScope mission = new(census, "mission[%u]", (uint)m);
-                    census.real("weight", faction.missions[m].second);
-                    census.real("min_difficulty", faction.missions[m].first.min_difficulty);
-                    census.real("max_difficulty", faction.missions[m].first.max_difficulty);
-                    census.text("type", faction.missions[m].first.type);
+                    using CensusScope mission = new(census, $"mission[{m}]");
+                    census.real("weight", faction.missions[m].weight);
+                    census.real("min_difficulty", faction.missions[m].value.min_difficulty);
+                    census.real("max_difficulty", faction.missions[m].value.max_difficulty);
+                    census.text("type", faction.missions[m].value.type);
                 }
             }
         }
@@ -869,51 +855,44 @@ internal static partial class Census_cpp
         census.integer("count", count);
     }
 
-    internal static readonly string?[] CensusSystemSection_TABLES = ["shortest_path", "legal_path", "illegal_path"];
+    internal static readonly ImmutableArray<string?> CensusSystemSection_TABLES = ["shortest_path", "legal_path", "illegal_path"];
 
     internal static void CensusSystemSection(CensusWriter census)
     {
         census.section("content.system");
-        StdMap<uint, SystemInfo> systems = GetSystemInfos();
-        StdVector<uint> systemIds = new();
-        foreach (ref var entry in systems)
-        {
-            systemIds.push_back(entry.first);
-        }
-        WriteIdList(census, "system_info", systemIds);
+        WriteIdList(census, "system_info", new List<uint>(GetSystemInfos().Keys));
 
-        WriteIdList(census, "npc_locked_gate", DockState.npc_locked_gates);
+        WriteIdList(census, "npc_locked_gate", ContentModule.Current.npc_locked_gates);
         {
             using CensusScope scope = new(census, "locked_gate");
-            census.integer("count", DockState.locked_gates.size());
-            for (int i = 0; i < DockState.locked_gates.size(); i++)
+            census.integer("count", ContentModule.Current.locked_gates.Count);
+            for (int i = 0; i < ContentModule.Current.locked_gates.Count; i++)
             {
-                using CensusScope element = new(census, "[%u]", (uint)i);
-                census.hex("gate", DockState.locked_gates[i].gate);
-                WriteIdList(census, "client", DockState.locked_gates[i].clients);
+                using CensusScope element = new(census, $"[{i}]");
+                census.hex("gate", ContentModule.Current.locked_gates[i].gate);
+                WriteIdList(census, "client", ContentModule.Current.locked_gates[i].clients);
             }
         }
 
         for (int type = 0; type < 3; type++)
         {
-            StdMap<uint, StdMap<uint, StdList<uint>>>? table = GetSystemPathTable(type);
-            using CensusScope scope = new(census, "%s", CensusSystemSection_TABLES[type]);
-            census.integer("count", table != null ? (long)table.size() : -1);
+            SortedDictionary<uint, SortedDictionary<uint, List<uint>>>? table = GetSystemPathTable(type);
+            using CensusScope scope = new(census, CensusSystemSection_TABLES[type]);
+            census.integer("count", table != null ? (long)table.Count : -1);
             if (table == null)
             {
                 continue;
             }
-            foreach (ref var @from in table)
+            foreach (KeyValuePair<uint, SortedDictionary<uint, List<uint>>> @from in table)
             {
-                foreach (ref var to in @from.second)
+                foreach (KeyValuePair<uint, List<uint>> to in @from.Value)
                 {
                     string path = "";
-                    foreach (uint system in to.second)
+                    foreach (uint system in to.Value)
                     {
-                        string id = Text.Fit(CFormat.Sprintf("%s%08x", path.Length == 0 ? "" : " ", system), 15);
-                        path += id;
+                        path += path.Length == 0 ? $"{system:x8}" : $" {system:x8}";
                     }
-                    string key = Text.Fit(CFormat.Sprintf("0x%08x 0x%08x", @from.first, to.first), 47);
+                    string key = $"0x{@from.Key:x8} 0x{to.Key:x8}";
                     census.text(key, path);
                 }
             }
@@ -925,41 +904,41 @@ internal static partial class Census_cpp
         census.section("content.vignette");
         {
             using CensusScope scope = new(census, "money");
-            census.integer("count", VignetteGenerator.money.size());
+            census.integer("count", ContentModule.Current.difficulty_money.Count);
             int index = 0;
-            foreach (ref var entry in VignetteGenerator.money)
+            foreach (KeyValuePair<float, int> entry in ContentModule.Current.difficulty_money)
             {
-                using CensusScope element = new(census, "[%d]", index++);
-                census.real("difficulty", entry.first);
-                census.integer("money", entry.second);
+                using CensusScope element = new(census, $"[{index++}]");
+                census.real("difficulty", entry.Key);
+                census.integer("money", entry.Value);
             }
         }
         {
             using CensusScope scope = new(census, "rank_difficulty");
-            census.integer("count", VignetteGenerator.rank_difficulty.size());
-            foreach (ref var entry in VignetteGenerator.rank_difficulty)
+            census.integer("count", ContentModule.Current.rank_difficulty.Count);
+            foreach (KeyValuePair<int, List<float>> entry in ContentModule.Current.rank_difficulty)
             {
-                using CensusScope element = new(census, "rank %d", entry.first);
-                census.integer("count", entry.second.size());
-                for (int i = 0; i < entry.second.size(); i++)
+                using CensusScope element = new(census, Invariant($"rank {entry.Key}"));
+                census.integer("count", entry.Value.Count);
+                for (int i = 0; i < entry.Value.Count; i++)
                 {
-                    string key = Text.Fit(CFormat.Sprintf("[%u]", (uint)i), 15);
-                    census.real(key, entry.second[i]);
+                    string key = $"[{i}]";
+                    census.real(key, entry.Value[i]);
                 }
             }
         }
 
         census.real("bonus_loot.chance", GetBonusLootChance());
-        StdMap<uint, StdVector<StdPair<BonusLoot, float>>> bonus = CensusBonusLoot();
-        foreach (ref var entry in bonus)
+        SortedDictionary<uint, List<(BonusLoot loot, float weight)>> bonus = CensusBonusLoot();
+        foreach ((uint group, List<(BonusLoot loot, float weight)> group_loots) in bonus)
         {
-            using CensusScope scope = new(census, "bonus_loot 0x%08x", entry.first);
-            census.integer("count", entry.second.size());
-            for (int i = 0; i < entry.second.size(); i++)
+            using CensusScope scope = new(census, $"bonus_loot 0x{group:x8}");
+            census.integer("count", group_loots.Count);
+            for (int i = 0; i < group_loots.Count; i++)
             {
-                BonusLoot loot = entry.second[i].first;
-                using CensusScope element = new(census, "[%u]", (uint)i);
-                census.real("weight", entry.second[i].second);
+                BonusLoot loot = group_loots[i].loot;
+                using CensusScope element = new(census, $"[{i}]");
+                census.real("weight", group_loots[i].weight);
                 census.hex("archetype", loot.archetype);
                 census.integer("min_count", loot.min_count);
                 census.integer("max_count", loot.max_count);
@@ -969,21 +948,20 @@ internal static partial class Census_cpp
         }
         {
             using CensusScope scope = new(census, "bonus_loot");
-            census.integer("count", bonus.size());
+            census.integer("count", bonus.Count);
         }
 
-        StdMap<uint, SolarFormation> formations = GetSolarFormations();
-        foreach (ref var entry in formations)
+        SortedDictionary<uint, SolarFormation> formations = GetSolarFormations();
+        foreach ((uint id, SolarFormation formation) in formations)
         {
-            SolarFormation formation = entry.second;
-            using CensusScope scope = new(census, "solar_formation 0x%08x", entry.first);
+            using CensusScope scope = new(census, $"solar_formation 0x{id:x8}");
             census.hex("nickname", formation.nickname.id);
             census.integer("type", formation.type);
-            census.integer("entries", formation.entries.size());
-            for (int i = 0; i < formation.entries.size(); i++)
+            census.integer("entries", formation.entries.Count);
+            for (int i = 0; i < formation.entries.Count; i++)
             {
                 SolarFormationEntry item = formation.entries[i];
-                using CensusScope element = new(census, "entry[%u]", (uint)i);
+                using CensusScope element = new(census, $"entry[{i}]");
                 census.flag("required", item.required);
                 census.vector("pos", item.xform.Translation);
                 census.matrix("orient", item.xform.Orientation);
@@ -992,14 +970,13 @@ internal static partial class Census_cpp
         }
         {
             using CensusScope scope = new(census, "solar_formation");
-            census.integer("count", formations.size());
+            census.integer("count", formations.Count);
         }
 
-        StdMap<uint, KillableSolar> solars = CensusKillableSolars();
-        foreach (ref var entry in solars)
+        SortedDictionary<uint, KillableSolar> solars = CensusKillableSolars();
+        foreach ((uint id, KillableSolar solar) in solars)
         {
-            KillableSolar solar = entry.second;
-            using CensusScope scope = new(census, "killable_solar 0x%08x", entry.first);
+            using CensusScope scope = new(census, $"killable_solar 0x{id:x8}");
             census.hex("nickname", solar.nickname.id);
             census.integer("kind", solar.kind);
             census.integer("string_id", solar.string_id);
@@ -1011,19 +988,19 @@ internal static partial class Census_cpp
             census.real("max_hit_points", solar.max_hit_points);
             census.real("min_difficulty", solar.min_difficulty);
             census.real("max_difficulty", solar.max_difficulty);
-            census.hex("zone_types", solar.zone_types);
+            census.hex("zone_types", (uint)solar.zone_types);
             census.integer("pilot_choices", solar.pilot_choices);
         }
         {
             using CensusScope scope = new(census, "killable_solar");
-            census.integer("count", solars.size());
+            census.integer("count", solars.Count);
         }
 
-        StdVector<VignetteCriticalLoot> loots = CensusCriticalLoot();
-        for (int i = 0; i < loots.size(); i++)
+        List<VignetteCriticalLoot> loots = CensusCriticalLoot();
+        for (int i = 0; i < loots.Count; i++)
         {
             VignetteCriticalLoot loot = loots[i];
-            using CensusScope scope = new(census, "critical_loot[%u]", (uint)i);
+            using CensusScope scope = new(census, $"critical_loot[{i}]");
             census.integer("name", loot.name);
             census.hex("archetype", loot.archetype);
             WriteIdList(census, "type", loot.types);
@@ -1032,7 +1009,7 @@ internal static partial class Census_cpp
         }
         {
             using CensusScope scope = new(census, "critical_loot");
-            census.integer("count", loots.size());
+            census.integer("count", loots.Count);
         }
 
         CensusVignetteTree(census);

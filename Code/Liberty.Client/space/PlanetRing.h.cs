@@ -15,7 +15,7 @@ public abstract partial class IPlanetRing : Universe.IZoneImmersion
 
     public abstract int get_piece_count();
 
-    public abstract ref Vector get_piece_position(int piece);
+    public abstract Vector? get_piece_position(int piece);
 
     public abstract float get_piece_radius(int piece);
 

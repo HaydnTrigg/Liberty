@@ -171,20 +171,13 @@ public partial class PathfindManager
         public float radius;
     }
 
-    public partial class UserZone : IClone<UserZone>
+    public partial class UserZone
     {
         public int type;
         public int exclude;
         public PathfindManager.Sphere sphere = new();
         public PathfindManager.Box box = new();
         public uint @object;
-
-        public UserZone Clone()
-        {
-            UserZone copy = new UserZone();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(UserZone other)
         {
@@ -208,7 +201,7 @@ public partial class PathfindManager
         public Vector delta;
     }
 
-    public partial class Capsule : IClone<Capsule>
+    public partial class Capsule
     {
         public Vector get_center()
         {
@@ -217,13 +210,6 @@ public partial class PathfindManager
 
         public float radius;
         public PathfindManager.Segment axis = new();
-
-        public Capsule Clone()
-        {
-            Capsule copy = new Capsule();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(Capsule other)
         {
@@ -328,7 +314,7 @@ public partial class PathfindManager
     public bool path_valid;
     public Vector destination;
     public IBehaviorManager? owner;
-    public uint ship_type;
+    public ObjectType ship_type;
     public PathfindManager.Timer rays_timer = new();
     public float stop_distance_300;
     public Vector goal_position;
@@ -336,7 +322,7 @@ public partial class PathfindManager
     public PathfindManager.Goal goal = new();
     public bool ramp_nudge;
     public bool enabled;
-    public int dock_id;
+    public ObjectType obstacle_types;
     public bool give_way;
     public bool avoid_obstacles;
     public uint obstacle;
@@ -355,6 +341,6 @@ public static partial class Globals
 {
     public static float random_fraction(float scale)
     {
-        return CRuntime.rand() * (1.0f / 32768.0f) * scale;
+        return GameRandom.NextSingle() * scale;
     }
 }

@@ -5,9 +5,9 @@ public partial class CAccount
 {
     public string name = "";
     public string id = "";
-    public StdList<string> characters = new();
+    public global::System.Collections.Generic.List<string> characters = new();
     public bool locked;
     public bool enabled;
     public bool admin;
-    public StdVector<uint> clients = new();
+    public global::System.Collections.Generic.List<uint> clients = new();
 }

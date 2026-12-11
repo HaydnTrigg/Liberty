@@ -6,7 +6,7 @@ public partial class IVP_Template_Real_Object
 	public IVP_Template_Real_Object()
 	{
 		this.mass = 1.0f;
-		this.rot_inertia_is_factor = IVP_TRUE;
+		this.rot_inertia_is_factor = true;
 		this.rot_inertia.set(1.0f, 1.0f, 1.0f);
 		this.auto_check_rot_inertia = 0.03f;
 		this.speed_damp_factor = 0.01f;
@@ -18,16 +18,14 @@ public partial class IVP_Template_Real_Object
 	{
 		if (id == null)
 		{
-			nocoll_group_ident[0] = 0;
+			nocoll_group_ident = "";
 			return;
 		}
 		if (id.Length > IVP_NO_COLL_GROUP_STRING_LEN)
 		{
 			throw ivp_fatal_error();
 		}
-		for (int i = 0; i < IVP_NO_COLL_GROUP_STRING_LEN; i++)
-		{
-			nocoll_group_ident[i] = i < id.Length ? (byte)id[i] : (byte)0;
-		}
+		int end = id.IndexOf('\0');
+		nocoll_group_ident = end >= 0 ? id[..end] : id;
 	}
 }

@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class TimerMessageRouter
 {
@@ -7,7 +8,7 @@ public partial class TimerMessageRouter
     {
         timer_id = NextTimerId();
         last_handler = 0;
-        g_message_router = this;
+        ContentModule.Current.g_message_router = this;
     }
 
     protected virtual void Destruct()
@@ -16,7 +17,7 @@ public partial class TimerMessageRouter
         {
             message?.Delete();
         }
-        g_message_router = null;
+        ContentModule.Current.g_message_router = null;
     }
 
     public void Delete() => Destruct();
@@ -36,17 +37,24 @@ public partial class TimerMessageRouter
         }
 
         float time = (float)(Globals.GetGameTime() + delay);
-        StdList<StateMachineMessage?>.Iterator where = messages.begin();
-        while (where != messages.end() && where.Value!.get_delivery_time() <= time)
+        LinkedListNode<StateMachineMessage?>? where = messages.First;
+        while (where != null && where.Value!.get_delivery_time() <= time)
         {
-            ++where;
+            where = where.Next;
         }
 
         StateMachineMessage? copy = message!.clone();
         copy!.set_delivery_options(time, sender, receiver, state);
-        messages.insert(where, copy);
+        if (where != null)
+        {
+            messages.AddBefore(where, copy);
+        }
+        else
+        {
+            messages.AddLast(copy);
+        }
 
-        Pub.SetTimer(g_space_support_id, new Pub.Controller.TimerExpired(timer_id), delay);
+        Pub.SetTimer(ContentModule.Current.g_space_support_id, new Pub.Controller.TimerExpired(timer_id), delay);
     }
 
     public virtual void timer_expired(Pub.Controller.TimerExpired timer)
@@ -56,8 +64,8 @@ public partial class TimerMessageRouter
             return;
         }
 
-        StdList<StateMachineMessage?>.Iterator it = messages.begin();
-        StateMachineMessage? message = it.Value;
+        LinkedListNode<StateMachineMessage?> node = messages.First!;
+        StateMachineMessage? message = node.Value;
         MessageHandler? handler = find_handler(message!.get_receiver());
         if (handler != null)
         {
@@ -65,22 +73,18 @@ public partial class TimerMessageRouter
         }
 
         message.Delete();
-        messages.erase(it);
+        messages.Remove(node);
     }
 
     public override uint register_handler(MessageHandler? handler)
     {
-        handlers.push_back(handler);
+        handlers.Add(handler);
         return ++last_handler;
     }
 
     public override void unregister_handler(MessageHandler? handler)
     {
-        StdList<MessageHandler?>.Iterator it = Std.find(handlers.begin(), handlers.end(), handler);
-        if (it != handlers.end())
-        {
-            handlers.erase(it);
-        }
+        handlers.Remove(handler);
     }
 
     public override MessageHandler? find_handler(uint id)

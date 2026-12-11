@@ -109,7 +109,7 @@ public sealed class SceneSweep
             Line($"part {engine.GetArchetypePartName(archetype, part)} file {partArchetype.Name} {partArchetype.Crc:X8}");
         }
 
-        Span<float> floats = stackalloc float[JointInfo.FloatCount];
+        Span<float> floats = new float[JointInfo.FloatCount];
         foreach (ArchetypeJoint joint in engine.GetArchetype(archetype)?.Joints ?? [])
         {
             joint.Info.CopyTo(floats);
@@ -129,7 +129,7 @@ public sealed class SceneSweep
         hardpoints.EnumerateHardpoints(labels.Add, part);
         Line($"hardpoints {NameOf(part)} {labels.Count}");
 
-        Span<float> floats = stackalloc float[17];
+        Span<float> floats = new float[17];
         foreach (string label in labels)
         {
             PartName name = PartName.Of(label);
@@ -248,7 +248,7 @@ public sealed class SceneSweep
             engine.SetUserData(tree[index], index * 7);
         }
 
-        Span<float> state = stackalloc float[7];
+        Span<float> state = new float[7];
         for (int index = 1; index < tree.Count; index++)
         {
             SetState(tree[index], index, state);
@@ -306,23 +306,23 @@ public sealed class SceneSweep
         string archetypeName = NameOf(partArchetype);
         engine.ReleaseArchetype(partArchetype);
 
-        Span<float> floats = stackalloc float[Transform.FloatCount];
+        Span<float> floats = new float[Transform.FloatCount];
         engine.GetTransform(instance).CopyTo(floats);
         Line($"instance {Ordinal(instance)} part {part.Name} {part.Crc:X8} archetype {archetypeName} parent {Ordinal(engine.GetInstanceParent(instance))} " +
             $"root {Ordinal(engine.GetInstanceRoot(instance))} user {engine.GetUserData(instance)} transform {F(floats)}");
 
         if (engine.GetJointInfo(instance) is JointInfo info)
         {
-            Span<float> joint = stackalloc float[JointInfo.FloatCount];
+            Span<float> joint = new float[JointInfo.FloatCount];
             info.CopyTo(joint);
-            Span<float> state = stackalloc float[7];
+            Span<float> state = new float[7];
             state.Clear();
             engine.GetJointState(instance, state);
             Line($"joint {(int)info.Type} {F(joint)} state {F(state[..info.StateVectorSize])}");
         }
     }
 
-    private static (uint Flags, float Time, float Scale) StartOf(int index) => index switch
+    private static (AnimationFlags Flags, float Time, float Scale) StartOf(int index) => index switch
     {
         0 => (AnimationFlags.Loop, AnimationTime.Begin, 1.0f),
         1 => (AnimationFlags.Forward, AnimationTime.Begin, 1.0f),
@@ -340,7 +340,7 @@ public sealed class SceneSweep
         for (int index = 0; index < scripts; index++)
         {
             int script = animation.CreateScriptInstance(scriptSet, root, scriptNames[index], events, 0x1234);
-            (uint flags, float time, float scale) = StartOf(index);
+            (AnimationFlags flags, float time, float scale) = StartOf(index);
             int started = animation.ScriptStart(script, flags, time, scale, index > 0 ? 0.25f : 0.0f);
             bool named = animation.GetInstanceName(script, out string? name);
             bool hasHeight = animation.GetScriptStartHeight(script, out float height);
@@ -449,7 +449,7 @@ public sealed class SceneSweep
             Line($"connect {labels[0]} {labels[^1]} {result}");
             if (engine.GetJointInfo(child) is JointInfo info)
             {
-                Span<float> joint = stackalloc float[JointInfo.FloatCount];
+                Span<float> joint = new float[JointInfo.FloatCount];
                 info.CopyTo(joint);
                 Line($"connected {(int)info.Type} {F(info.Type == JointType.Fixed ? joint[3..15] : joint[..20])}");
             }
@@ -532,7 +532,7 @@ public sealed class SceneSweep
 
         public void SetOrientation(int instance, in Matrix3 orientation)
         {
-            Span<float> floats = stackalloc float[9];
+            Span<float> floats = new float[9];
             orientation.CopyTo(floats);
             Log("setorient", instance, F(floats));
             transform.Orientation = orientation;
@@ -546,7 +546,7 @@ public sealed class SceneSweep
 
         public void SetTransform(int instance, in Transform value)
         {
-            Span<float> floats = stackalloc float[Transform.FloatCount];
+            Span<float> floats = new float[Transform.FloatCount];
             value.CopyTo(floats);
             Log("settrans", instance, F(floats));
             transform = value;
@@ -621,7 +621,7 @@ public sealed class SceneSweep
 
         public void OnLoop(ChannelObject channel, ref Transform transform, nint userData)
         {
-            Span<float> floats = stackalloc float[Transform.FloatCount];
+            Span<float> floats = new float[Transform.FloatCount];
             transform.CopyTo(floats);
             sweep.Line($"E loop {userData:X} {F(floats)}");
         }

@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.ScriptSequence_cpp;
 
@@ -65,8 +67,6 @@ public partial class ScriptSequence
         location = 0;
         rtc = 0;
         callback = null;
-        user1 = 0;
-        user2 = 0;
         referable = false;
         started = false;
         skipping = false;
@@ -123,7 +123,7 @@ public partial class ScriptSequence
             character.@object?.Delete();
             character.@object = null;
         }
-        characters.clear();
+        characters.Clear();
     }
 
     public void Delete() => Destruct();
@@ -138,7 +138,7 @@ public partial class ScriptSequence
     {
         if (count == capacity)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Too many scripts in a sequence, %s skipped\n", "Lancer/gf/ScriptSequence.cpp", 285, name);
+            GameLog.Error($"Lancer/gf/ScriptSequence.cpp(285) : *** ERROR: Too many scripts in a sequence, {name} skipped\n");
             return;
         }
         SequenceScript script = scripts[count];
@@ -245,13 +245,13 @@ public partial class ScriptSequence
 
         if (entry.type == SCRIPT_INFO && !info_open)
         {
-            byte flags = 0;
+            VisitFlags flags = VisitFlags.NONE;
             int id = 0;
             if (KnowledgeMap_FindObject(offer_info, ref id, ref flags))
             {
-                NavMap_SetPendingSystem(id, (flags & KNOWLEDGE_ZONE) != 0);
+                NavMap_SetPendingSystem(id, (flags & VisitFlags.ZONE) != 0);
             }
-            info_dialog = (NN_OfferDialog?)Win3D_CreateWindow("ScriptSequence_InfoDialog", "NN_OfferDialog", null, 0);
+            info_dialog = (NN_OfferDialog?)Win3D_CreateWindow("ScriptSequence_InfoDialog", "NN_OfferDialog", null, null);
             info_dialog.open(4, offer_info, true, InfoClosed, this);
             if (letterbox)
             {
@@ -277,10 +277,8 @@ public partial class ScriptSequence
         for (int i = 0; i < count; i++)
         {
             global::Liberty.Engine.Thorn.ThornPlayer? engine = scripts[i].engine;
-            bool ambient = false;
-            bool music = false;
             ThornScript_RequestMotionScripts(engine, true);
-            ThornScript_FindBackgroundSounds(engine, ref ambient, ref music);
+            ThornScript_FindBackgroundSounds(engine, out bool ambient, out bool music);
             if (ambient)
             {
                 plays_ambient = true;
@@ -304,8 +302,7 @@ public partial class ScriptSequence
             else
             {
                 Sound_FadeAmbience(DUCKING, DUCKING);
-                float level = 0;
-                Sound_GetDefaults(ref level, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>(), ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
+                Sound_GetDefaults(out float level, out _, out _);
                 scriptSequences.fade_volume(level, -1.0f);
             }
         }
@@ -418,7 +415,7 @@ public partial class ScriptSequence
         }
         if (callback != null)
         {
-            callback(user1, user2, aborted);
+            callback(aborted);
         }
     }
 
@@ -447,7 +444,7 @@ public partial class ScriptSequence
 
     public void open_offer(bool decline)
     {
-        offer_dialog = (NN_OfferDialog?)Win3D_CreateWindow("ScriptSequence_OfferDialog", "NN_OfferDialog", null, 0);
+        offer_dialog = (NN_OfferDialog?)Win3D_CreateWindow("ScriptSequence_OfferDialog", "NN_OfferDialog", null, null);
 
         FmtStr text = new FmtStr();
         int mode = 0;
@@ -471,7 +468,7 @@ public partial class ScriptSequence
                 break;
             default:
                 text.CopyFrom(offer_text);
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Invalid offer type %d\n", "Lancer/gf/ScriptSequence.cpp", 629, offer_type);
+                GameLog.Warning($"Lancer/gf/ScriptSequence.cpp(629) : *** WARNING: Invalid offer type {offer_type}\n");
                 break;
         }
 
@@ -480,7 +477,7 @@ public partial class ScriptSequence
 
     public void add_object(SupportObject? @object, string? name)
     {
-        objects.push_back(new SequenceObject { @object = @object, name = name != null ? name : "" });
+        objects.Add(new SequenceObject { @object = @object, name = name != null ? name : "" });
     }
 
     public void release_objects()
@@ -490,7 +487,7 @@ public partial class ScriptSequence
             entry.@object?.Delete();
             entry.@object = null;
         }
-        objects.clear();
+        objects.Clear();
     }
 
     public void set_object_connected(int instance, bool connected)
@@ -507,7 +504,7 @@ public partial class ScriptSequence
 
     public void add_character(SupportObject? character, string? name)
     {
-        characters.push_back(new SequenceObject { @object = character, name = name != null ? name : "" });
+        characters.Add(new SequenceObject { @object = character, name = name != null ? name : "" });
     }
 
     public SupportObject? find_character(string? name)
@@ -519,7 +516,7 @@ public partial class ScriptSequence
 
         foreach (SequenceObject entry in characters)
         {
-            if (CRuntime.StrICmp(entry.name, name) == 0)
+            if (string.Equals(entry.name, name, StringComparison.OrdinalIgnoreCase))
             {
                 return entry.@object;
             }
@@ -684,23 +681,25 @@ public partial class ScriptSequenceController
         sequence.count = 0;
         sequence.room = room;
         sequence.referable = referable;
-        sequences.push_back(sequence);
+        sequences.AddLast(sequence);
         return sequence;
     }
 
     public void update(int ms)
     {
-        for (StdList<ScriptSequence?>.Iterator it = sequences.begin(); it != sequences.end();)
+        for (LinkedListNode<ScriptSequence>? node = sequences.First; node != null;)
         {
-            ScriptSequence? sequence = it.Value;
+            ScriptSequence sequence = node.Value;
             if (sequence.update(ms))
             {
                 sequence.Delete();
-                it = sequences.erase(it);
+                LinkedListNode<ScriptSequence>? next = node.Next;
+                sequences.Remove(node);
+                node = next;
             }
             else
             {
-                ++it;
+                node = node.Next;
             }
         }
 
@@ -807,12 +806,12 @@ public partial class ScriptSequenceController
 
     public void destroy(ScriptSequence? sequence)
     {
-        for (StdList<ScriptSequence?>.Iterator it = sequences.begin(); it != sequences.end(); ++it)
+        for (LinkedListNode<ScriptSequence>? node = sequences.First; node != null; node = node.Next)
         {
-            if (it.Value == sequence)
+            if (node.Value == sequence)
             {
                 sequence.Delete();
-                sequences.erase(it);
+                sequences.Remove(node);
                 return;
             }
         }
@@ -820,17 +819,16 @@ public partial class ScriptSequenceController
 
     public void clear()
     {
-        for (StdList<ScriptSequence?>.Iterator it = sequences.begin(); it != sequences.end();)
+        while (sequences.First != null)
         {
-            it.Value.Delete();
-            it = sequences.erase(it);
+            sequences.First.Value.Delete();
+            sequences.RemoveFirst();
         }
     }
 
     public static float default_fade_time()
     {
-        float time = 0;
-        Sound_GetDefaults(ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>(), ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>(), ref time);
+        Sound_GetDefaults(out _, out _, out float time);
         return time;
     }
 
@@ -846,7 +844,7 @@ public partial class ScriptSequenceController
     {
         if (seconds < 0.0)
         {
-            Sound_GetDefaults(ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>(), ref seconds, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
+            Sound_GetDefaults(out _, out seconds, out _);
         }
         target_volume = target;
         if (seconds > 0.0)
@@ -907,7 +905,6 @@ internal static partial class ScriptSequence_cpp
     internal const float FADE_LEVEL = -20.0f;
     internal const float FADE_TIME = 2.5f;
     internal const float DUCKING = 1e10f;
-    internal const byte KNOWLEDGE_ZONE = 0x20;
     internal const int OFFER_GROUP_MISSION = 3;
     internal static bool skipTransitionScripts = false;
 

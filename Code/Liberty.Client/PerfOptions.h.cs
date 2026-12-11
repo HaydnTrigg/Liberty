@@ -63,13 +63,6 @@ public static partial class PerfOptions
         public PerfOptions.Callback? callback;
     }
 
-    public partial struct Registrar
-    {
-        public Registrar(PerfOptions.CallbackClass? callback, int ids_name = 0)
-        {
-            AddCallback(callback, ids_name);
-        }
-    }
     public const int IDS_RUN_IN_BACKGROUND = 1695;
     public const int IDS_RUN_IN_BACKGROUND_INFO = 1696;
 }

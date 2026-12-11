@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class CostumeHint : BaseHint, IClone<CostumeHint>
+public partial class CostumeHint : BaseHint
 {
     protected override void Destruct()
     {
@@ -9,13 +9,6 @@ public partial class CostumeHint : BaseHint, IClone<CostumeHint>
     }
 
     public Costume costume = new();
-
-    public CostumeHint Clone()
-    {
-        CostumeHint copy = new CostumeHint();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(CostumeHint other)
     {

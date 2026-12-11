@@ -1,9 +1,7 @@
 
-using System.Runtime.CompilerServices;
-
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Environment
+public partial class IVP_Environment
 {
 	internal IVP_Environment(IVP_Environment_Manager manager, IVP_Application_Environment appl_env)
 	{
@@ -21,8 +19,6 @@ public unsafe partial class IVP_Environment
 		controller_manager = null;
 		cache_object_manager = null;
 		l_material_manager = null;
-		short_term_mem = null;
-		sim_unit_mem = null;
 		delta_PSI_time = 0.0f;
 		inv_delta_PSI_time = 0.0f;
 		gravity = default;
@@ -85,13 +81,6 @@ public unsafe partial class IVP_Environment
 		current_time = 0.0f;
 		time_of_next_psi = get_delta_PSI_time();
 
-		{
-			short_term_mem = new IVP_U_Memory();
-			sim_unit_mem = new IVP_U_Memory();
-			short_term_mem.init_mem_transaction_usage();
-			sim_unit_mem.init_mem_transaction_usage();
-		}
-
 		next_movement_check = IVP_MOVEMENT_CHECK_COUNT;
 
 		integrated_energy_damp = IVP_Inline_Math.ivp_expf((IVP_FLOAT)(log(0.9f)) * get_delta_PSI_time());
@@ -103,14 +92,15 @@ public unsafe partial class IVP_Environment
 			IVP_Template_Ball b = new IVP_Template_Ball();
 			b.radius = 1.0f;
 			IVP_Template_Real_Object t = new IVP_Template_Real_Object();
-			t.physical_unmoveable = IVP_TRUE;
+			t.physical_unmoveable = true;
 			IVP_U_Matrix mco = default;
 			mco.init();
 			mco.vv.set_to_zero();
-			t.mass_center_override = &mco;
+			t.mass_center_override = mco;
 
 			IVP_U_Point position = default; position.set_to_zero();
-			this.static_object = this.create_ball(b, t, in Unsafe.NullRef<IVP_U_Quat>(), in position);
+			IVP_U_Quat rotation = default; rotation.init();
+			this.static_object = this.create_ball(b, t, in rotation, in position);
 		}
 
 		environment_magic_number = IVP_Environment_Magic_Number;
@@ -165,8 +155,6 @@ public unsafe partial class IVP_Environment
 		}
 		collision_delegator_roots.clear();
 
-		short_term_mem.Delete(); short_term_mem = null;
-		sim_unit_mem.Delete(); sim_unit_mem = null;
 		cache_object_manager.Delete(); cache_object_manager = null;
 
 		environment_manager.environments.remove(this);

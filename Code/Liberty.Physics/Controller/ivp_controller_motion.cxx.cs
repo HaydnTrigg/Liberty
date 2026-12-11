@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Liberty.Physics;
 
 public partial class IVP_Template_Controller_Motion
@@ -145,18 +143,15 @@ public abstract partial class IVP_Controller_Golem
 		max_delta_position = t.max_delta_position;
 		max_delta_orientation = t.max_delta_orientation;
 
-		angular_velocity_set = IVP_FALSE;
-		i_delta_prime_orientation_time = 1.0f;
 		prime_position_ws.set_to_zero();
 		velocity_ws.set_to_zero();
 		prime_orientation_0.init();
-		prime_orientation_1.init();
 
 	}
 
 	protected void beam_object_to_target_position()
 	{
-		real_object.beam_object_to_new_position(in target_q_world_f_core, in target_pos_ws, IVP_TRUE);
+		real_object.beam_object_to_new_position(in target_q_world_f_core, in target_pos_ws, true);
 	}
 
 	public override void do_simulation_controller(IVP_Event_Sim es, IVP_U_Vector<IVP_Core> cores)
@@ -169,15 +164,7 @@ public abstract partial class IVP_Controller_Golem
 			target_pos_ws.add_multiple(in prime_position_ws, in velocity_ws, dt);
 		}
 
-		if (angular_velocity_set == IVP_FALSE)
-		{
-			target_q_world_f_core = prime_orientation_0;
-		}
-		else
-		{
-			IVP_FLOAT dt = current_time - time_of_prime_orientation_0;
-			target_q_world_f_core.set_interpolate_smoothly(in prime_orientation_0, in prime_orientation_1, dt * i_delta_prime_orientation_time);
-		}
+		target_q_world_f_core = prime_orientation_0;
 
 		ref readonly IVP_U_Matrix m_world_f_core = ref core.get_m_world_f_core_PSI();
 		ref readonly IVP_U_Point cur_pos_ws = ref m_world_f_core.get_position();
@@ -185,7 +172,7 @@ public abstract partial class IVP_Controller_Golem
 		IVP_U_Float_Point delta_position = default; delta_position.subtract(in this.target_pos_ws, in cur_pos_ws);
 
 
-		if (real_object.flags.shift_core_f_object_is_zero == IVP_FALSE)
+		if (!real_object.flags.shift_core_f_object_is_zero)
 		{
 			IVP_U_Float_Point shift_cs_os_ws = default;
 			m_world_f_core.vmult3(in real_object.get_shift_core_f_object(), ref shift_cs_os_ws);
@@ -280,23 +267,9 @@ public abstract partial class IVP_Controller_Golem
 		l_environment.get_controller_manager().ensure_core_in_simulation(core);
 	}
 
-	public void set_prime_orientation(in IVP_U_Quat orientation0, in IVP_Time time0, in IVP_U_Quat orientation1, IVP_FLOAT dt)
+	public void set_prime_orientation(in IVP_U_Quat orientation0)
 	{
 		prime_orientation_0 = orientation0;
-
-		if (!Unsafe.IsNullRef(in orientation1))
-		{
-			prime_orientation_1 = orientation1;
-			angular_velocity_set = IVP_TRUE;
-			i_delta_prime_orientation_time = 1.0f / dt;
-		}
-		else
-		{
-			angular_velocity_set = IVP_FALSE;
-		}
-		time_of_prime_orientation_0 = time0;
 		l_environment.get_controller_manager().ensure_core_in_simulation(core);
 	}
-
-	public void set_prime_orientation(in IVP_U_Quat orientation0, in IVP_Time time0) { set_prime_orientation(in orientation0, in time0, in Unsafe.NullRef<IVP_U_Quat>(), 0.0f); }
 }

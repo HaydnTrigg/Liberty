@@ -7,7 +7,7 @@ public sealed class ExclusionZoneMaterial : StandardMaterial
 {
     public override string TypeName => "ExclusionZoneMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass | MaterialFlags.ApplyPerPrimitive;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass | MaterialFlags.ApplyPerPrimitive;
 
     public override bool Apply(MaterialContext? context)
     {
@@ -18,7 +18,7 @@ public sealed class ExclusionZoneMaterial : StandardMaterial
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         using ScopedRenderState ambient = new(pipeline, RenderState.Ambient, 0xFFFFFFFF);
         if (services.Instances?.TryGetAppearanceColor(context.Instance, out AppearanceColor color) == true)

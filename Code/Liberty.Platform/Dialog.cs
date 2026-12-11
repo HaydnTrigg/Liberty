@@ -1,37 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Liberty.Platform.Interop;
 
 namespace Liberty.Platform;
 
-public static unsafe class Dialog
+public static class Dialog
 {
-    private static Func<nint, uint, nuint, object?, bool>? procedure;
-    private static object? parameter;
-
     public static nint Run(nint instance, byte[] template, nint owner, Func<nint, uint, nuint, object?, bool> procedure,
-        object? parameter)
-    {
-        Dialog.procedure = procedure;
-        Dialog.parameter = parameter;
-        nint result;
-        fixed (byte* bytes = template)
-        {
-            result = User32.DialogBoxIndirectParamW(instance, bytes, owner, &DialogProcedure, 0);
-        }
-        Dialog.procedure = null;
-        Dialog.parameter = null;
-        return result;
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static nint DialogProcedure(nint dialog, uint message, nuint wParam, nint lParam)
-    {
-        return procedure != null && procedure(dialog, message, wParam, parameter) ? 1 : 0;
-    }
+        object? parameter) =>
+        User32.RunDialog(instance, template, owner, (dialog, message, wParam, _) => procedure(dialog, message, wParam, parameter) ? 1 : 0);
 }
 
 public sealed class DialogTemplate

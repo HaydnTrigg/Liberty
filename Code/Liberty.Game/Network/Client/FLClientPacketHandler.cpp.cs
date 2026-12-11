@@ -1,23 +1,23 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Network.Client;
 using static Liberty.Game.Network.Client.FLClientPacketHandler_cpp;
-using static Liberty.Game.Network.Client.Globals;
 
 public partial class IServerImpl
 {
-    private static FLPACKET_LOGINRESPONSE loginResponseInfo = new();
+    private readonly FLPACKET_LOGINRESPONSE loginResponseInfo = new();
 
-    private static CShipCreateInfo shipCreateInfo = new();
+    private readonly CShipCreateInfo shipCreateInfo = new();
 
-    private static CSolarCreateInfo solarCreateInfo = new();
+    private readonly CSolarCreateInfo solarCreateInfo = new();
 
-    private static FLPACKET_DESTROYOBJECT destroyObjectInfo = new();
+    private readonly FLPACKET_DESTROYOBJECT destroyObjectInfo = new();
 
-    private static FLPACKET_ACTIVATEOBJECT activateObjectInfo = new();
+    private readonly FLPACKET_ACTIVATEOBJECT activateObjectInfo = new();
 
-    private static FLPACKET_SYSTEM_SWITCH_OUT switchOutInfo = new();
+    private readonly FLPACKET_SYSTEM_SWITCH_OUT switchOutInfo = new();
 
-    private static FLPACKET_SYSTEM_SWITCH_IN switchInInfo = new();
+    private readonly FLPACKET_SYSTEM_SWITCH_IN switchInInfo = new();
 
     public void HandlePacket(CDAPacket? packet)
     {
@@ -34,7 +34,7 @@ public partial class IServerImpl
                     info.timestamp = data.timestamp;
                     info.throttle = data.throttle;
                     info.state = data.state;
-                    g_pClient!.Send_FLPACKET_COMMON_UPDATEOBJECT(1, info);
+                    gameClient!.Send_FLPACKET_COMMON_UPDATEOBJECT(1, info);
                 }
                 break;
 
@@ -44,8 +44,8 @@ public partial class IServerImpl
                     XFireWeaponInfo info = new();
                     info.@object = p.@object;
                     info.target = new Vector(p.target.x, p.target.y, p.target.z);
-                    info.hpIds.CopyFrom(p.hpIds);
-                    g_pClient!.Send_FLPACKET_COMMON_FIREWEAPON(1, info);
+                    info.hpIds = p.hpIds;
+                    gameClient!.Send_FLPACKET_COMMON_FIREWEAPON(1, info);
                 }
                 break;
 
@@ -57,14 +57,14 @@ public partial class IServerImpl
                     info.target = p.target;
                     info.slot = p.slot;
                     info.subObjID = p.subObjID;
-                    g_pClient!.Send_FLPACKET_COMMON_SETTARGET(1, info);
+                    gameClient!.Send_FLPACKET_COMMON_SETTARGET(1, info);
                 }
                 break;
 
             case FLPACKET_COMMON_CHATMSG:
                 {
                     CDAPChatMsg p = (CDAPChatMsg)packet;
-                    g_pChatClient!.DispatchChat(new CHAT_ID(1u), p.from, p.dataSize, p.data);
+                    gameChatClient!.DispatchChat(new CHAT_ID(1u), p.from, p.dataSize, p.data);
                 }
                 break;
 
@@ -75,7 +75,7 @@ public partial class IServerImpl
                     info.ship = p.ship;
                     info.id = p.id;
                     info.activate = p.activate;
-                    g_pClient!.Send_FLPACKET_COMMON_ACTIVATEEQUIP(1, info);
+                    gameClient!.Send_FLPACKET_COMMON_ACTIVATEEQUIP(1, info);
                 }
                 break;
 
@@ -86,7 +86,7 @@ public partial class IServerImpl
                     info.ship = p.ship;
                     info.activate = p.activate;
                     info.disrupted = p.disrupted;
-                    g_pClient!.Send_FLPACKET_COMMON_ACTIVATECRUISE(1, info);
+                    gameClient!.Send_FLPACKET_COMMON_ACTIVATECRUISE(1, info);
                 }
                 break;
 
@@ -96,7 +96,7 @@ public partial class IServerImpl
                     XActivateThrusters info = new();
                     info.ship = p.ship;
                     info.activate = p.activate;
-                    g_pClient!.Send_FLPACKET_COMMON_ACTIVATETHRUSTERS(1, info);
+                    gameClient!.Send_FLPACKET_COMMON_ACTIVATETHRUSTERS(1, info);
                 }
                 break;
 
@@ -108,14 +108,14 @@ public partial class IServerImpl
                     info.ring1 = p.ring1;
                     info.ring2 = p.ring2;
                     info.instant = p.instant;
-                    g_pClient!.Send_FLPACKET_COMMON_GOTRADELANE(1, info);
+                    gameClient!.Send_FLPACKET_COMMON_GOTRADELANE(1, info);
                 }
                 break;
 
             case FLPACKET_COMMON_STOPTRADELANE:
                 {
                     CDAPStopTradelane p = (CDAPStopTradelane)packet;
-                    g_pClient!.Send_FLPACKET_COMMON_STOPTRADELANE(1, p.ship, p.ring1);
+                    gameClient!.Send_FLPACKET_COMMON_STOPTRADELANE(1, p.ship, p.ring1);
                 }
                 break;
 
@@ -126,7 +126,7 @@ public partial class IServerImpl
                     info.ship = p.ship;
                     info.slot = p.slot;
                     info.count = p.count;
-                    g_pClient!.Send_FLPACKET_COMMON_JETTISONCARGO(1, info);
+                    gameClient!.Send_FLPACKET_COMMON_JETTISONCARGO(1, info);
                 }
                 break;
 
@@ -136,8 +136,8 @@ public partial class IServerImpl
                     XTractorObjects info = new();
                     info.ship = p.ship;
                     info.tractor = p.tractor;
-                    info.objects.CopyFrom(p.objects);
-                    g_pClient!.Send_FLPACKET_COMMON_TRACTOROBJECTS(1, info);
+                    info.objects = p.objects;
+                    gameClient!.Send_FLPACKET_COMMON_TRACTOROBJECTS(1, info);
                 }
                 break;
 
@@ -148,20 +148,20 @@ public partial class IServerImpl
             case FLPACKET_COMMON_POP_UP_DIALOG:
                 {
                     CDAPPopUpDialog p = (CDAPPopUpDialog)packet;
-                    g_pClient!.Send_FLPACKET_COMMON_POP_UP_DIALOG(1, p.title, p.text, p.button);
+                    gameClient!.Send_FLPACKET_COMMON_POP_UP_DIALOG(1, p.title, p.text, p.button);
                 }
                 break;
 
             case FLPACKET_COMMON_SET_WEAPON_GROUP:
-                g_pClient!.Send_FLPACKET_COMMON_SET_WEAPON_GROUP(1, ((CDAPSetWeaponGroup)packet).groups);
+                gameClient!.Send_FLPACKET_COMMON_SET_WEAPON_GROUP(1, ((CDAPSetWeaponGroup)packet).groups);
                 break;
 
             case FLPACKET_COMMON_SET_VISITED_STATE:
-                g_pClient!.Send_FLPACKET_COMMON_SET_VISITED_STATE(1, ((CDAPSetVisitedState)packet).visits);
+                gameClient!.Send_FLPACKET_COMMON_SET_VISITED_STATE(1, ((CDAPSetVisitedState)packet).visits);
                 break;
 
             case FLPACKET_COMMON_REQUEST_BEST_PATH:
-                g_pClient!.Send_FLPACKET_COMMON_REQUEST_BEST_PATH(1, ((CDAPRequestBestPath)packet).path);
+                gameClient!.Send_FLPACKET_COMMON_REQUEST_BEST_PATH(1, ((CDAPRequestBestPath)packet).path);
                 break;
 
             case FLPACKET_COMMON_REQUEST_PLAYER_STATS:
@@ -169,7 +169,7 @@ public partial class IServerImpl
                     CDAPRequestPlayerStats p = (CDAPRequestPlayerStats)packet;
                     if (p.answer)
                     {
-                        g_pClient!.Send_FLPACKET_COMMON_REQUEST_PLAYER_STATS(1, p.stats);
+                        gameClient!.Send_FLPACKET_COMMON_REQUEST_PLAYER_STATS(1, p.stats);
                     }
                 }
                 break;
@@ -177,31 +177,31 @@ public partial class IServerImpl
             case FLPACKET_COMMON_REQUEST_GROUP_POSITIONS:
                 {
                     CDAPRequestGroupPositions p = (CDAPRequestGroupPositions)packet;
-                    g_pClient!.Send_FLPACKET_COMMON_REQUEST_GROUP_POSITIONS(1, p.positions);
+                    gameClient!.Send_FLPACKET_COMMON_REQUEST_GROUP_POSITIONS(1, p.positions);
                 }
                 break;
 
             case FLPACKET_COMMON_SET_MISSION_LOG:
-                g_pClient!.Send_FLPACKET_COMMON_SET_MISSION_LOG(1, ((CDAPSetMissionLog)packet).log);
+                gameClient!.Send_FLPACKET_COMMON_SET_MISSION_LOG(1, ((CDAPSetMissionLog)packet).log);
                 break;
 
             case FLPACKET_COMMON_SET_INTERFACE_STATE:
-                g_pClient!.Send_FLPACKET_COMMON_SET_INTERFACE_STATE(1, ((CDAPSetInterfaceState)packet).state);
+                gameClient!.Send_FLPACKET_COMMON_SET_INTERFACE_STATE(1, ((CDAPSetInterfaceState)packet).state);
                 break;
 
             case FLPACKET_COMMON_REQUEST_RANK_LEVEL:
-                g_pClient!.Send_FLPACKET_COMMON_REQUEST_RANK_LEVEL(1, ((CDAPRequestRankLevel)packet).level);
+                gameClient!.Send_FLPACKET_COMMON_REQUEST_RANK_LEVEL(1, ((CDAPRequestRankLevel)packet).level);
                 break;
 
             case FLPACKET_SERVER_CONNECTRESPONSE:
-                g_pClient!.ConnectResponse(((CDAPConnectResponse)packet).value);
+                gameClient!.ConnectResponse(((CDAPConnectResponse)packet).value);
                 break;
 
             case FLPACKET_SERVER_LOGINRESPONSE:
                 {
                     FLPACKET_LOGINRESPONSE info = loginResponseInfo;
                     info.result = ((CDAPLoginResponse)packet).response;
-                    g_pClient!.Send_FLPACKET_SERVER_LOGINRESPONSE(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_LOGINRESPONSE(1, info);
                 }
                 break;
 
@@ -215,29 +215,29 @@ public partial class IServerImpl
                     FLPACKET_CHARSELECTVERIFIED info = new();
                     info.vibe = p.reputation;
                     info.accepted = p.accepted;
-                    g_pClient!.Send_FLPACKET_SERVER_CHARSELECTVERIFIED(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_CHARSELECTVERIFIED(1, info);
                 }
                 break;
 
             case FLPACKET_SERVER_GFUPDATECHAR:
-                g_pClient!.Send_FLPACKET_SERVER_GFUPDATECHAR(1, ((CDAPGFUpdateChar)packet).character);
+                gameClient!.Send_FLPACKET_SERVER_GFUPDATECHAR(1, ((CDAPGFUpdateChar)packet).character);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETECHARLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETECHARLIST(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_GFCOMPLETECHARLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFDESTROYCHARACTER:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYCHARACTER(1, p.first, p.second);
+                    gameClient!.Send_FLPACKET_SERVER_GFDESTROYCHARACTER(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_SETSTARTROOM:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SETSTARTROOM(1, p.first, p.second);
+                    gameClient!.Send_FLPACKET_SERVER_SETSTARTROOM(1, p.first, p.second);
                 }
                 break;
 
@@ -254,10 +254,9 @@ public partial class IServerImpl
                     info.flagged = p.flagged;
                     if (!SinglePlayer())
                     {
-                        string? name = p.name == null ? null : Text.FromWide(p.name);
-                        SetReputation(p.rep, p.firstName, p.secondName, name, p.affiliation, p.attitude);
+                        SetReputation(p.rep, p.firstName, p.secondName, p.name, p.affiliation, p.attitude);
                     }
-                    g_pClient!.Send_FLPACKET_SERVER_CREATESHIP(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_CREATESHIP(1, info);
                     info.Clear();
                 }
                 break;
@@ -272,7 +271,7 @@ public partial class IServerImpl
                     {
                         SetReputation(p.rep, p.firstName, p.secondName, null, p.affiliation, p.attitude);
                     }
-                    g_pClient!.Send_FLPACKET_SERVER_CREATESOLAR(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_CREATESOLAR(1, info);
                     info.Clear();
                 }
                 break;
@@ -293,7 +292,7 @@ public partial class IServerImpl
                     info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
                     info.velocity = new Vector(p.velocity.x, p.velocity.y, p.velocity.z);
                     info.angularVelocity = new Vector(p.angularVelocity.x, p.angularVelocity.y, p.angularVelocity.z);
-                    g_pClient!.Send_FLPACKET_SERVER_CREATEMINE(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_CREATEMINE(1, info);
                 }
                 break;
 
@@ -309,7 +308,7 @@ public partial class IServerImpl
                     info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
                     info.velocity = new Vector(p.velocity.x, p.velocity.y, p.velocity.z);
                     info.angularVelocity = new Vector(p.angularVelocity.x, p.angularVelocity.y, p.angularVelocity.z);
-                    g_pClient!.Send_FLPACKET_SERVER_CREATECOUNTER(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_CREATECOUNTER(1, info);
                 }
                 break;
 
@@ -325,7 +324,7 @@ public partial class IServerImpl
                     info.archID = p.archID;
                     info.ownerID = p.ownerID;
                     info.launcherID = p.launcherID;
-                    g_pClient!.Send_FLPACKET_SERVER_CREATEGUIDED(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_CREATEGUIDED(1, info);
                 }
                 break;
 
@@ -335,7 +334,7 @@ public partial class IServerImpl
                     FLPACKET_EXPLODEASTEROIDMINE info = new();
                     info.id = p.asteroid;
                     info.position = new Vector(p.position.x, p.position.y, p.position.z);
-                    g_pClient!.Send_FLPACKET_SERVER_EXPLODEASTEROIDMINE(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_EXPLODEASTEROIDMINE(1, info);
                 }
                 break;
 
@@ -349,7 +348,7 @@ public partial class IServerImpl
                     FLPACKET_DESTROYOBJECT info = destroyObjectInfo;
                     info.id = p.@object;
                     info.type = p.destroyType;
-                    g_pClient!.Send_FLPACKET_SERVER_DESTROYOBJECT(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_DESTROYOBJECT(1, info);
                 }
                 break;
 
@@ -358,9 +357,9 @@ public partial class IServerImpl
                     CDAPActivateObject p = (CDAPActivateObject)packet;
                     FLPACKET_ACTIVATEOBJECT info = activateObjectInfo;
                     info.id = p.id;
-                    info.active = p.active != 0;
+                    info.active = p.active;
                     info.index = p.index;
-                    g_pClient!.Send_FLPACKET_SERVER_ACTIVATEOBJECT(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_ACTIVATEOBJECT(1, info);
                 }
                 break;
 
@@ -372,16 +371,16 @@ public partial class IServerImpl
                     info.ship = p.ship;
                     info.tractor = p.tractor;
                     info.count = p.count;
-                    g_pClient!.Send_FLPACKET_SERVER_ITEMTRACTORED(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_ITEMTRACTORED(1, info);
                 }
                 break;
 
             case FLPACKET_SERVER_SETHULLSTATUS:
-                g_pClient!.Send_FLPACKET_SERVER_SETHULLSTATUS(1, ((CDAPFloatPacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_SETHULLSTATUS(1, ((CDAPFloatPacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_SETCOLLISIONGROUPS:
-                g_pClient!.Send_FLPACKET_SERVER_SETCOLLISIONGROUPS(1, ((CDAPCollisionGroupList)packet).groups);
+                gameClient!.Send_FLPACKET_SERVER_SETCOLLISIONGROUPS(1, ((CDAPCollisionGroupList)packet).groups);
                 break;
 
             case FLPACKET_SERVER_BURNFUSE:
@@ -395,7 +394,7 @@ public partial class IServerImpl
                     info.time = p.fuseTime;
                     info.lifetime = p.lifetime;
                     info.ignite = p.lit;
-                    g_pClient!.Send_FLPACKET_SERVER_BURNFUSE(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_BURNFUSE(1, info);
                 }
                 break;
 
@@ -403,14 +402,14 @@ public partial class IServerImpl
                 {
                     CDAPFormationUpdate p = (CDAPFormationUpdate)packet;
                     Vector offset = new Vector(p.offset.x, p.offset.y, p.offset.z);
-                    g_pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(1, p.ship, ref offset);
+                    gameClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(1, p.ship, ref offset);
                 }
                 break;
 
             case FLPACKET_SERVER_SETDIRECTIVE:
                 {
                     FLPACKET_SETDIRECTIVE info = ((CDAPSetDirective)packet).directive;
-                    g_pClient!.Send_FLPACKET_SERVER_SETDIRECTIVE(1, ref info);
+                    gameClient!.Send_FLPACKET_SERVER_SETDIRECTIVE(1, info);
                 }
                 break;
 
@@ -421,14 +420,14 @@ public partial class IServerImpl
                     info.ship = p.ship;
                     info.id = p.id;
                     info.count = p.count;
-                    g_pClient!.Send_FLPACKET_SERVER_USE_ITEM(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_USE_ITEM(1, info);
                 }
                 break;
 
             case FLPACKET_SERVER_MARKOBJ:
                 {
                     CDAPMarkObj p = (CDAPMarkObj)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_MARKOBJ(1, p.@object, p.mark);
+                    gameClient!.Send_FLPACKET_SERVER_MARKOBJ(1, p.@object, p.mark);
                 }
                 break;
 
@@ -446,8 +445,8 @@ public partial class IServerImpl
                     item.set_status(p.status);
                     item.make_internal();
                     item.set_equipped(false);
-                    item.set_temporary(p.temporary != 0);
-                    g_pClient!.Send_FLPACKET_SERVER_OBJECTCARGOUPDATE(1, p.@object, item);
+                    item.set_temporary(p.temporary);
+                    gameClient!.Send_FLPACKET_SERVER_OBJECTCARGOUPDATE(1, p.@object, item);
                 }
                 break;
 
@@ -456,14 +455,14 @@ public partial class IServerImpl
                     CDAPRemoteObjectCargoUpdate p = (CDAPRemoteObjectCargoUpdate)packet;
                     EquipDescVector cargo = new();
                     GetEquipDescs(p.equipment, cargo);
-                    g_pClient!.Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(1, p.ship, cargo);
+                    gameClient!.Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(1, p.ship, cargo);
                 }
                 break;
 
             case FLPACKET_SERVER_SCANNOTIFY:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SCANNOTIFY(1, p.first, p.second);
+                    gameClient!.Send_FLPACKET_SERVER_SCANNOTIFY(1, p.first, p.second);
                 }
                 break;
 
@@ -476,7 +475,7 @@ public partial class IServerImpl
                     info.dockIndex = p.dock;
                     info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
                     info.position = new Vector(p.position.x, p.position.y, p.position.z);
-                    g_pClient!.Send_FLPACKET_SERVER_LAUNCH(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_LAUNCH(1, info);
                 }
                 break;
 
@@ -487,7 +486,7 @@ public partial class IServerImpl
                     info.ship = p.first;
                     info.dockObject = p.second;
                     info.@base = p.third;
-                    g_pClient!.Send_FLPACKET_SERVER_LAND(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_LAND(1, info);
                 }
                 break;
 
@@ -497,7 +496,7 @@ public partial class IServerImpl
                     FLPACKET_SYSTEM_SWITCH_OUT info = switchOutInfo;
                     info.ship = p.first;
                     info.gate = p.second;
-                    g_pClient!.Send_FLPACKET_SERVER_SYSTEM_SWITCH_OUT(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_SYSTEM_SWITCH_OUT(1, info);
                 }
                 break;
 
@@ -506,29 +505,29 @@ public partial class IServerImpl
                     CDAPSystemSwitchIn p = (CDAPSystemSwitchIn)packet;
                     FLPACKET_SYSTEM_SWITCH_IN info = switchInInfo;
                     info.ship = p.ship;
-                    info.gateType = p.gateType;
+                    info.gateType = (ObjectType)p.gateType;
                     info.position = new Vector(p.position.x, p.position.y, p.position.z);
                     info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
-                    g_pClient!.Send_FLPACKET_SERVER_SYSTEM_SWITCH_IN(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_SYSTEM_SWITCH_IN(1, info);
                 }
                 break;
 
             case FLPACKET_SERVER_REQUESTCREATESHIPRESP:
                 {
                     CDAPRequestCreateShipResp p = (CDAPRequestCreateShipResp)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(1, p.response, p.ship);
+                    gameClient!.Send_FLPACKET_SERVER_REQUESTCREATESHIPRESP(1, p.response, p.ship);
                 }
                 break;
 
             case FLPACKET_SERVER_SETSHIPARCH:
-                g_pClient!.Send_FLPACKET_SERVER_SETSHIPARCH(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_SETSHIPARCH(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_SETEQUIPMENT:
                 {
                     EquipDescVector equipment = new();
                     GetEquipDescs(((CDAPEquipListPacket)packet).equipment, equipment);
-                    g_pClient!.Send_FLPACKET_SERVER_SETEQUIPMENT(1, equipment);
+                    gameClient!.Send_FLPACKET_SERVER_SETEQUIPMENT(1, equipment);
                 }
                 break;
 
@@ -542,27 +541,27 @@ public partial class IServerImpl
                     item.set_status(p.status);
                     item.set_equipped(p.equipped);
                     item.set_temporary(p.temporary);
-                    if (p.hardpointLength > 0)
+                    if (p.hardpoint != null)
                     {
-                        item.set_hardpoint(CRuntime.FromAnsi(p.hardpoint));
+                        item.set_hardpoint(p.hardpoint);
                     }
                     else
                     {
                         item.make_internal();
                     }
-                    g_pClient!.Send_FLPACKET_SERVER_SETADDITEM(1, p.combined, item);
+                    gameClient!.Send_FLPACKET_SERVER_SETADDITEM(1, p.combined, item);
                 }
                 break;
 
             case FLPACKET_SERVER_SETREMOVEITEM:
                 {
                     CDAPValueTripletPacket p = (CDAPValueTripletPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SETREMOVEITEM(1, p.third, (ushort)p.first, p.second);
+                    gameClient!.Send_FLPACKET_SERVER_SETREMOVEITEM(1, p.third, (ushort)p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_SETCASH:
-                g_pClient!.Send_FLPACKET_SERVER_SETCASH(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_SETCASH(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_SETREPUTATION:
@@ -580,7 +579,7 @@ public partial class IServerImpl
                     info.missionId = p.mission;
                     info.objective = (byte)p.index;
                     info.state = p.state;
-                    g_pClient!.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVESTATE(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVESTATE(1, info);
                 }
                 break;
 
@@ -594,18 +593,18 @@ public partial class IServerImpl
                     FLPACKET_SETMISSIONMESSAGE info = new();
                     info.text.CopyFrom(p.text);
                     info.type = p.kind;
-                    g_pClient!.Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(1, info);
                 }
                 break;
 
             case FLPACKET_SERVER_MISSIONSAVEA:
-                g_pClient!.Send_FLPACKET_SERVER_MISSIONSAVEA(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_MISSIONSAVEA(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_REQUEST_RETURNED:
                 {
                     CDAPRequestReturned p = (CDAPRequestReturned)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_REQUEST_RETURNED(1, p.ship, p.requestType, p.response, p.param);
+                    gameClient!.Send_FLPACKET_SERVER_REQUEST_RETURNED(1, p.ship, p.requestType, p.response, p.param);
                 }
                 break;
 
@@ -615,43 +614,43 @@ public partial class IServerImpl
                     FLPACKET_SETCAMERA info = new();
                     info.position = new Vector(p.position.x, p.position.y, p.position.z);
                     info.orientation = new Quaternion(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
-                    g_pClient!.Send_FLPACKET_SERVER_SET_CAMERA(1, info);
+                    gameClient!.Send_FLPACKET_SERVER_SET_CAMERA(1, info);
                 }
                 break;
 
             case FLPACKET_SERVER_REVERT_CAMERA:
-                g_pClient!.Send_FLPACKET_SERVER_REVERT_CAMERA(1);
+                gameClient!.Send_FLPACKET_SERVER_REVERT_CAMERA(1);
                 break;
 
             case FLPACKET_SERVER_LOADHINT:
-                g_pClient!.Send_FLPACKET_SERVER_LOADHINT(1, ((CDAPLoadHint)packet).hint);
+                gameClient!.Send_FLPACKET_SERVER_LOADHINT(1, ((CDAPLoadHint)packet).hint);
                 break;
 
             case FLPACKET_SERVER_SENDCOMM:
                 {
                     CDAPSendComm p = (CDAPSendComm)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SENDCOMM(1, p.sender, p.receiver, p.voice, p.costume, p.name, p.lines,
+                    gameClient!.Send_FLPACKET_SERVER_SENDCOMM(1, p.sender, p.receiver, p.voice, p.costume, p.name, p.lines,
                         p.lineCount, p.kind, p.radioSilence, false);
                 }
                 break;
 
             case FLPACKET_SERVER_SENDNNMESSAGE:
-                g_pClient!.Send_FLPACKET_SERVER_SENDNNMESSAGE(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_SENDNNMESSAGE(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_SET_MUSIC:
                 {
                     CDAPSetMusic p = (CDAPSetMusic)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_SET_MUSIC(1, p.spaceMusic, p.dangerMusic, p.battleMusic, p.overrideMusic, p.playOnce, p.crossFadeDuration);
+                    gameClient!.Send_FLPACKET_SERVER_SET_MUSIC(1, p.spaceMusic, p.dangerMusic, p.battleMusic, p.overrideMusic, p.playOnce, p.crossFadeDuration);
                 }
                 break;
 
             case FLPACKET_SERVER_CANCEL_MUSIC:
-                g_pClient!.Send_FLPACKET_SERVER_CANCEL_MUSIC(1);
+                gameClient!.Send_FLPACKET_SERVER_CANCEL_MUSIC(1);
                 break;
 
             case FLPACKET_SERVER_PLAY_SOUND_EFFECT:
-                g_pClient!.Send_FLPACKET_SERVER_PLAY_SOUND_EFFECT(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_PLAY_SOUND_EFFECT(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_PLAYERLIST:
@@ -661,92 +660,91 @@ public partial class IServerImpl
                     {
                         case 1:
                             {
-                                string? name = p.name == null ? null : Text.FromWide(p.name);
-                                g_pClient!.Send_FLPACKET_SERVER_PLAYERLIST(1, name, p.player, (sbyte)(p.quiet != 0 ? 1 : 0));
+                                gameClient!.Send_FLPACKET_SERVER_PLAYERLIST(1, p.name, p.player, p.quiet);
                             }
                             break;
 
                         case 2:
-                            g_pClient!.PlayerIsLeavingServer(1, p.player);
+                            gameClient!.PlayerIsLeavingServer(1, p.player);
                             break;
                     }
                 }
                 break;
 
             case FLPACKET_SERVER_GFSCRIPTBEHAVIOR:
-                g_pClient!.Send_FLPACKET_SERVER_GFSCRIPTBEHAVIOR(1, ((CDAPGFScriptBehavior)packet).behavior);
+                gameClient!.Send_FLPACKET_SERVER_GFSCRIPTBEHAVIOR(1, ((CDAPGFScriptBehavior)packet).behavior);
                 break;
 
             case FLPACKET_SERVER_GFUPDATEMISSIONCOMPUTER:
-                g_pClient!.Send_FLPACKET_SERVER_GFUPDATEMISSIONCOMPUTER(1, ((CDAPGFUpdateMissionComputer)packet).mission);
+                gameClient!.Send_FLPACKET_SERVER_GFUPDATEMISSIONCOMPUTER(1, ((CDAPGFUpdateMissionComputer)packet).mission);
                 break;
 
             case FLPACKET_SERVER_GFUPDATENEWSBROADCAST:
-                g_pClient!.Send_FLPACKET_SERVER_GFUPDATENEWSBROADCAST(1, ((CDAPGFUpdateNewsBroadcast)packet).news);
+                gameClient!.Send_FLPACKET_SERVER_GFUPDATENEWSBROADCAST(1, ((CDAPGFUpdateNewsBroadcast)packet).news);
                 break;
 
             case FLPACKET_SERVER_GFUPDATEAMBIENTSCRIPT:
-                g_pClient!.Send_FLPACKET_SERVER_GFUPDATEAMBIENTSCRIPT(1, ((CDAPGFUpdateAmbientScript)packet).script);
+                gameClient!.Send_FLPACKET_SERVER_GFUPDATEAMBIENTSCRIPT(1, ((CDAPGFUpdateAmbientScript)packet).script);
                 break;
 
             case FLPACKET_SERVER_GFMISSIONVENDORACCEPTANCE:
-                g_pClient!.Send_FLPACKET_SERVER_GFMISSIONVENDORACCEPTANCE(1, ((CDAPGFMissionVendorAcceptance)packet).acceptance);
+                gameClient!.Send_FLPACKET_SERVER_GFMISSIONVENDORACCEPTANCE(1, ((CDAPGFMissionVendorAcceptance)packet).acceptance);
                 break;
 
             case FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY:
-                g_pClient!.Send_FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY(1, ((CDAPGFMissionVendorWhyEmpty)packet).reason);
+                gameClient!.Send_FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY(1, ((CDAPGFMissionVendorWhyEmpty)packet).reason);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETEMISSIONCOMPUTERLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETEMISSIONCOMPUTERLIST(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_GFCOMPLETEMISSIONCOMPUTERLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETENEWSBROADCASTLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETENEWSBROADCASTLIST(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_GFCOMPLETENEWSBROADCASTLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETESCRIPTBEHAVIORLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETESCRIPTBEHAVIORLIST(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_GFCOMPLETESCRIPTBEHAVIORLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFCOMPLETEAMBIENTSCRIPTLIST:
-                g_pClient!.Send_FLPACKET_SERVER_GFCOMPLETEAMBIENTSCRIPTLIST(1, ((CDAPValuePacket)packet).value);
+                gameClient!.Send_FLPACKET_SERVER_GFCOMPLETEAMBIENTSCRIPTLIST(1, ((CDAPValuePacket)packet).value);
                 break;
 
             case FLPACKET_SERVER_GFDESTROYMISSIONCOMPUTER:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYMISSIONCOMPUTER(1, p.first, p.second);
+                    gameClient!.Send_FLPACKET_SERVER_GFDESTROYMISSIONCOMPUTER(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_GFDESTROYNEWSBROADCAST:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYNEWSBROADCAST(1, p.first, p.second);
+                    gameClient!.Send_FLPACKET_SERVER_GFDESTROYNEWSBROADCAST(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_GFDESTROYSCRIPTBEHAVIOR:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYSCRIPTBEHAVIOR(1, p.first, p.second);
+                    gameClient!.Send_FLPACKET_SERVER_GFDESTROYSCRIPTBEHAVIOR(1, p.first, p.second);
                 }
                 break;
 
             case FLPACKET_SERVER_GFDESTROYAMBIENTSCRIPT:
                 {
                     CDAPValuePairPacket p = (CDAPValuePairPacket)packet;
-                    g_pClient!.Send_FLPACKET_SERVER_GFDESTROYAMBIENTSCRIPT(1, p.first, p.second);
+                    gameClient!.Send_FLPACKET_SERVER_GFDESTROYAMBIENTSCRIPT(1, p.first, p.second);
                 }
                 break;
         }
     }
 }
 
-internal static partial class FLClientPacketHandler_cpp
+public partial class IServerImpl
 {
-    internal static void HandleCharacterInfo(CDAPCharacterInfo packet)
+    private void HandleCharacterInfo(CDAPCharacterInfo packet)
     {
         FLPACKET_CHARACTERINFO info = new();
         foreach (CDAPCharacterInfo.Character? source in packet.characters)
@@ -758,9 +756,9 @@ internal static partial class FLClientPacketHandler_cpp
 
             CCharacterSet.CharacterInfo character = new CCharacterSet.CharacterInfo();
             character.id = source.id;
-            character.isRestart = source.isNewGame != 0;
-            character.isAutoSave = source.isAutoSave != 0;
-            character.inUse = source.inUse != 0;
+            character.isRestart = source.isNewGame;
+            character.isAutoSave = source.isAutoSave;
+            character.inUse = source.inUse;
             character.name = source.name;
             character.description = source.description;
             character.descriptionIds = source.descriptionStrID;
@@ -792,24 +790,29 @@ internal static partial class FLClientPacketHandler_cpp
                 desc.set_equipped(item.equipped);
                 desc.set_status(item.status);
                 desc.set_temporary(item.temporary);
-                desc.set_hardpoint(CRuntime.FromAnsi(item.hardpoint));
-                character.equipment.equip.push_back(desc);
+                desc.set_hardpoint(item.hardpoint ?? "");
+                character.equipment.equip.Add(desc);
             }
-            character.collisionGroups.CopyFrom(source.collisionGroups);
+            character.collisionGroups.Clear();
+            character.collisionGroups.AddRange(source.collisionGroups);
 
             info.characters.append(character);
         }
         info.failedSaves = packet.failedSaves;
 
-        g_pClient!.Send_FLPACKET_SERVER_CHARACTERINFO(1, info);
+        gameClient!.Send_FLPACKET_SERVER_CHARACTERINFO(1, info);
     }
 
-    internal static void HandleDamageObject(CDAPDamageSpaceObj packet)
+    private void HandleDamageObject(CDAPDamageSpaceObj packet)
     {
         DamageList damage = new();
         packet.GetDamage(damage);
-        g_pClient!.Send_FLPACKET_SERVER_DAMAGEOBJECT(1, packet.@object, damage);
+        gameClient!.Send_FLPACKET_SERVER_DAMAGEOBJECT(1, packet.@object, damage);
     }
+}
+
+internal static partial class FLClientPacketHandler_cpp
+{
 
     internal const uint COSTUME_ACCESSORIES = 8;
 
@@ -819,24 +822,20 @@ internal static partial class FLClientPacketHandler_cpp
         costume.body = from.body;
         costume.leftHand = from.leftHand;
         costume.rightHand = from.rightHand;
-        costume.accessories = (int)(COSTUME_ACCESSORIES < from.accessories ? COSTUME_ACCESSORIES : from.accessories);
-        for (int i = 0; i < costume.accessories; i++)
-        {
-            costume.accessory[i] = from.accessory![i];
-        }
+        int accessories = (int)(COSTUME_ACCESSORIES < from.accessories ? COSTUME_ACCESSORIES : from.accessories);
+        costume.set_accessories(global::System.MemoryExtensions.AsSpan(from.accessory, 0, accessories));
     }
 
     internal static void GetEquipDescs(PacketEquipList list, EquipDescVector equipment)
     {
-        StdList<PacketEquipItem?> items = list.GetItems();
-        equipment.equip.reserve(items.size());
+        List<PacketEquipItem?> items = list.GetItems();
         foreach (PacketEquipItem? item in items)
         {
             if (item != null)
             {
                 EquipDesc desc = new();
                 GetEquipDesc(desc, item);
-                equipment.equip.push_back(desc);
+                equipment.equip.Add(desc);
             }
         }
     }
@@ -857,9 +856,10 @@ internal static partial class FLClientPacketHandler_cpp
         {
             EquipDesc desc = new();
             GetEquipDesc(desc, item!);
-            info.equipment.equip.push_back(desc);
+            info.equipment.equip.Add(desc);
         }
-        info.collisionGroups.CopyFrom(packet.groups);
+        info.collisionGroups.Clear();
+        info.collisionGroups.AddRange(packet.groups);
     }
 
     internal static void SetReputation(int vibe, FmtStr firstName, FmtStr secondName, string? name, uint affiliation, float attitude)
@@ -870,78 +870,72 @@ internal static partial class FLClientPacketHandler_cpp
         Reputation.Vibe.SetAttitudeTowardsPlayer(vibe, attitude);
     }
 
-    internal static StdVector<FLPACKET_REPRELATION> GetRelations(StdList<FLPACKET_REPRELATION> list)
-    {
-        StdVector<FLPACKET_REPRELATION> relations = new();
-        relations.reserve(list.size());
-        foreach (ref FLPACKET_REPRELATION relation in list)
-        {
-            relations.push_back(relation);
-        }
-        return relations;
-    }
+}
 
-    internal static void HandlePlayerTrade(CDAPPlayerTrade? p)
+public partial class IServerImpl
+{
+
+    private void HandlePlayerTrade(CDAPPlayerTrade? p)
     {
         switch (p!.kind)
         {
-            case PLAYERTRADE_INITIATE:
-                g_pClient!.PlayerInitiateTrade(1, p.target);
+            case PlayerTradeEvent.Initiate:
+                gameClient!.PlayerInitiateTrade(1, p.target);
                 break;
 
-            case PLAYERTRADE_TERMINATE:
-                g_pClient!.PlayerTradeTarget(1, p.reason);
+            case PlayerTradeEvent.Terminate:
+                gameClient!.PlayerTradeTarget(1, (TradeResult)p.reason);
                 break;
 
-            case PLAYERTRADE_ACCEPT:
-                g_pClient!.PlayerAcceptTrade(1, p.target, p.accept);
+            case PlayerTradeEvent.Accept:
+                gameClient!.PlayerAcceptTrade(1, p.target, p.accept);
                 break;
 
-            case PLAYERTRADE_SET_MONEY:
-                g_pClient!.PlayerSetTradeMoney(1, p.target, p.money);
+            case PlayerTradeEvent.SetMoney:
+                gameClient!.PlayerSetTradeMoney(1, p.target, p.money);
                 break;
 
-            case PLAYERTRADE_ADD_EQUIP:
+            case PlayerTradeEvent.AddEquip:
                 {
                     EquipDesc item = new();
                     item.set_arch_id(p.archID);
                     item.set_count((int)p.count);
                     item.set_status(p.status);
                     item.set_id(p.id);
-                    g_pClient!.PlayerAddTradeEquip(1, p.target, item);
+                    gameClient!.PlayerAddTradeEquip(1, p.target, item);
                 }
                 break;
 
-            case PLAYERTRADE_DEL_EQUIP:
+            case PlayerTradeEvent.DelEquip:
                 {
                     EquipDesc item = new();
                     item.set_arch_id(p.archID);
                     item.set_count((int)p.count);
                     item.set_id(p.id);
-                    g_pClient!.PlayerRemoveTradeEquip(1, p.target, item);
+                    gameClient!.PlayerRemoveTradeEquip(1, p.target, item);
                 }
                 break;
 
-            case PLAYERTRADE_REQUEST:
-                g_pClient!.PlayerRequestTrade(1, p.target);
+            case PlayerTradeEvent.Request:
+                gameClient!.PlayerRequestTrade(1, p.target);
                 break;
 
-            case PLAYERTRADE_STOP_REQUEST:
-                g_pClient!.PlayerStopTradeRequest(1, p.target);
+            case PlayerTradeEvent.StopRequest:
+                gameClient!.PlayerStopTradeRequest(1, p.target);
                 break;
         }
     }
 
-    internal static void HandleCreateLoot(CDAPCreateLoot? p)
+    private void HandleCreateLoot(CDAPCreateLoot? p)
     {
-        if (p!.items.empty())
+        if (p!.items.Count == 0)
         {
             return;
         }
 
-        FLPACKET_CREATELOOT_ITEM[] items = Arrays.New<FLPACKET_CREATELOOT_ITEM>(p.items.size());
+        FLPACKET_CREATELOOT_ITEM[] items = Arrays.New<FLPACKET_CREATELOOT_ITEM>(p.items.Count);
         int @out = 0;
-        foreach (ref CDAPCreateLoot.Item item in p.items)
+        foreach (CDAPCreateLoot.Item item in p.items)
         {
             items[@out].id = item.id;
             items[@out].contentsArchID = item.contentsArchID;
@@ -963,10 +957,10 @@ internal static partial class FLClientPacketHandler_cpp
         info.kind = p.reason;
         info.count = (byte)items.Length;
         info.items = items;
-        g_pClient!.Send_FLPACKET_SERVER_CREATELOOT(1, info);
+        gameClient!.Send_FLPACKET_SERVER_CREATELOOT(1, info);
     }
 
-    internal static void HandleSetReputation(CDAPSetReputation? p)
+    private void HandleSetReputation(CDAPSetReputation? p)
     {
         FLPACKET_SETREPUTATION info = new();
         info.vibe = (int)p!.target;
@@ -977,21 +971,15 @@ internal static partial class FLClientPacketHandler_cpp
         info.secondName.CopyFrom(p.secondName);
         if (p.name != null)
         {
-            int i = 0;
-            for (; i < info.name.Length - 1 && p.name[i] != 0; i++)
-            {
-                info.name[i] = p.name[i];
-            }
-            info.name[i] = 0;
+            info.name = FieldText(p.name, FLPACKET_SETREPUTATION.NAME_CHARS);
         }
 
-        StdVector<FLPACKET_REPRELATION> relations = GetRelations(p.relations);
-        info.relationCount = (byte)relations.size();
-        info.relations = relations.empty() ? null : relations.data().ToArray();
-        g_pClient!.Send_FLPACKET_SERVER_SETREPUTATION(1, info);
+        info.relationCount = (byte)p.relations.Count;
+        info.relations = p.relations.Count == 0 ? null : p.relations.ToArray();
+        gameClient!.Send_FLPACKET_SERVER_SETREPUTATION(1, info);
     }
 
-    internal static void HandleSetMissionObjectives(CDAPSetMissionObjectives? p)
+    private void HandleSetMissionObjectives(CDAPSetMissionObjectives? p)
     {
         FLPACKET_SETMISSIONOBJECTIVES info = new();
         info.missionId = p!.mission;
@@ -999,7 +987,7 @@ internal static partial class FLClientPacketHandler_cpp
         info.text.CopyFrom(p.text);
         info.missionType = (byte)p.missionType;
 
-        FLPACKET_MISSIONOBJECTIVE[] objectives = Arrays.New<FLPACKET_MISSIONOBJECTIVE>(p.objectives.size());
+        FLPACKET_MISSIONOBJECTIVE[] objectives = Arrays.New<FLPACKET_MISSIONOBJECTIVE>(p.objectives.Count);
         int @out = 0;
         foreach (CDAPSetMissionObjectives.Objective? objective in p.objectives)
         {
@@ -1009,10 +997,10 @@ internal static partial class FLClientPacketHandler_cpp
         }
         info.objectiveCount = (uint)objectives.Length;
         info.objectives = objectives.Length == 0 ? null : objectives;
-        g_pClient!.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVES(1, info);
+        gameClient!.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVES(1, info);
     }
 
-    internal static void HandleRequestSpaceScript(CDAPRequestSpaceScript? p)
+    private void HandleRequestSpaceScript(CDAPRequestSpaceScript? p)
     {
         FLPACKET_REQUESTSPACESCRIPT info = new();
         info.@object = p!.@object;
@@ -1020,47 +1008,47 @@ internal static partial class FLClientPacketHandler_cpp
         info.kind = p.withoutOffset ? 1 : 2;
         if (p.script != null)
         {
-            info.script = CRuntime.FromAnsi(p.script);
+            info.script = p.script;
         }
-        g_pClient!.Send_FLPACKET_SERVER_REQUESTSPACESCRIPT(1, info);
+        gameClient!.Send_FLPACKET_SERVER_REQUESTSPACESCRIPT(1, info);
     }
 
-    internal static void HandleMiscObjUpdate(CDAPMiscObjUpdate? p)
+    private void HandleMiscObjUpdate(CDAPMiscObjUpdate? p)
     {
-        if ((p!.flags & MISCOBJ_AFFILIATION) != 0)
+        if (p!.flags.HasFlag(MiscObjFields.Affiliation))
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(1, p.ship, p.affiliation);
+            gameClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(1, p.ship, p.affiliation);
         }
-        if ((p.flags & MISCOBJ_GROUP) != 0)
+        if (p.flags.HasFlag(MiscObjFields.Group))
         {
-            if ((p.flags & MISCOBJ_PLAYER) != 0)
+            if (p.flags.HasFlag(MiscObjFields.Player))
             {
-                g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(1, p.player, p.group);
+                gameClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(1, p.player, p.group);
             }
             else
             {
-                g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(1, p.ship, p.group);
+                gameClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(1, p.ship, p.group);
             }
         }
-        if ((p.flags & MISCOBJ_MISSION) != 0)
+        if (p.flags.HasFlag(MiscObjFields.Mission))
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(1, p.mission, p.setBy);
+            gameClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(1, p.mission, p.setBy);
         }
-        if ((p.flags & MISCOBJ_MOTD) != 0)
+        if (p.flags.HasFlag(MiscObjFields.Motd))
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(1, p.motd);
+            gameClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(1, p.motd);
         }
-        if ((p.flags & MISCOBJ_RANK) != 0)
+        if (p.flags.HasFlag(MiscObjFields.Rank))
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(1, p.player, p.rank);
+            gameClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(1, p.player, p.rank);
         }
-        if ((p.flags & MISCOBJ_SYSTEM) != 0)
+        if (p.flags.HasFlag(MiscObjFields.System))
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(1, p.player, p.system);
+            gameClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(1, p.player, p.system);
         }
-        if ((p.flags & MISCOBJ_FORMATION) != 0)
+        if (p.flags.HasFlag(MiscObjFields.Formation))
         {
-            g_pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(1, p.formation);
+            gameClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(1, p.formation);
         }
     }
 }

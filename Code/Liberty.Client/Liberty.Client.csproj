@@ -5,11 +5,7 @@
     <LangVersion>14</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
-    <LibertyStaticsNamespace>Liberty.Client</LibertyStaticsNamespace>
   </PropertyGroup>
-  <ItemGroup>
-    <LibertyModuleStatics Include="RPCLocal=RPCLocal;RemoteServer=RemoteServer" />
-  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Liberty.Game\Liberty.Game.csproj" />
     <ProjectReference Include="..\Liberty.Rendering\Liberty.Rendering.csproj" />

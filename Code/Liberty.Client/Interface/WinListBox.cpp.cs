@@ -39,7 +39,7 @@ public partial class TextWin
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || !visible)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !visible)
         {
             return;
         }
@@ -83,16 +83,16 @@ public partial class ListBox
         }
     }
 
-    public MsgArg get_value(int index)
+    public object? get_value(int index)
     {
         if (index != -1 && index < count && index < MAX_ITEMS)
         {
             return values[index];
         }
-        return 0;
+        return null;
     }
 
-    public void add(string? str, MsgArg value)
+    public void add(string? str, object? value)
     {
         if (count >= MAX_ITEMS)
         {
@@ -113,7 +113,7 @@ public partial class ListBox
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         reset();
         return base.setup(parent, param);
@@ -268,15 +268,14 @@ public partial class ListBox
             return false;
         }
 
-        MsgArg str = MsgArg.Of(get_text(selected));
         if (@event.type == WINEVENT_PRESSED)
         {
-            parent.handle_command(LISTBOX_CLICKED, str, selected);
+            parent.handle_command(LISTBOX_CLICKED, null, selected);
             return true;
         }
         if (@event.type == WINEVENT_DOUBLE_CLICKED)
         {
-            parent.handle_command(LISTBOX_DOUBLECLICKED, str, selected);
+            parent.handle_command(LISTBOX_DOUBLECLICKED, null, selected);
             return true;
         }
         return false;

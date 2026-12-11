@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using Liberty.Engine.Thorn;
 using Liberty.Files.Ini;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
 
@@ -44,7 +44,7 @@ internal static class FxColors
 
     public static uint Mix(uint from, uint to, float fraction)
     {
-        int scaled = CRuntime.Truncate(fraction * 255.0f);
+        int scaled = FloatConversion.DoubleToInt(fraction * 255.0f);
         int red0 = (int)(from >> 16) & 0xFF;
         int green0 = (int)(from >> 8) & 0xFF;
         int blue0 = (int)from & 0xFF;
@@ -60,7 +60,7 @@ internal static class FxColors
     public static uint MixSmooth(uint from, uint to, float fraction)
     {
         float scaled = (fraction * -2.0f + 3.0f) * fraction * fraction * 255.0f;
-        ushort weight = (ushort)CRuntime.Round(scaled);
+        ushort weight = (ushort)FloatConversion.FloatToIntRounded(scaled);
         ushort inverse = (ushort)(0xFF - weight);
         uint result = 0;
         for (int shift = 0; shift <= 16; shift += 8)

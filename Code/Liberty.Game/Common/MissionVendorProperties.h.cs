@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class MissionVendorProperties : IClone<MissionVendorProperties>
+public partial class MissionVendorProperties
 {
     public uint get_key()
     {

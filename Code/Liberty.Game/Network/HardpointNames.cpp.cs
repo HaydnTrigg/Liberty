@@ -1,6 +1,7 @@
 using static Liberty.Game.Network.HardpointNames_cpp;
 
 namespace Liberty.Game.Network;
+using System.Collections.Immutable;
 
 public static partial class Globals
 {
@@ -8,7 +9,7 @@ public static partial class Globals
     {
         for (uint i = 0; i < hardpointCount; i++)
         {
-            if (CRuntime.StrCmp(hardpointNames[i], name) == 0)
+            if (hardpointNames[(int)i] == name)
             {
                 return i + 1;
             }
@@ -22,13 +23,13 @@ public static partial class Globals
         {
             return null;
         }
-        return hardpointNames[id - 1];
+        return hardpointNames[(int)(id - 1)];
     }
 }
 
 internal static partial class HardpointNames_cpp
 {
-    internal static readonly string?[] hardpointNames =
+    internal static readonly ImmutableArray<string?> hardpointNames =
     [
         "HpCM01",
         "HpCargo01",

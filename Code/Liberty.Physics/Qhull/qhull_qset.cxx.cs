@@ -1,6 +1,6 @@
 namespace Liberty.Physics;
 
-public static unsafe partial class qhull_qset
+public static partial class qhull_qset
 {
 
 	public static void qh_setaddnth(ref setT? setp, int nth, object? newelem)
@@ -86,7 +86,7 @@ public static unsafe partial class qhull_qset
 	public static void qh_setcheck(setT? set, string tname, int id)
 	{
 		int maxsize, size;
-		int waserr = 0;
+		bool waserr = false;
 
 		if (set == null)
 			return;
@@ -95,14 +95,14 @@ public static unsafe partial class qhull_qset
 		if (size > maxsize || maxsize == 0)
 		{
 			ivp_message($"qhull internal error (qh_setcheck): actual size {size} of {tname}{id} is greater than max size {maxsize}\n");
-			waserr = 1;
+			waserr = true;
 		}
 		else if (set.e[size].p != null)
 		{
 			ivp_message($"qhull internal error (qh_setcheck): {tname}{id} (size {maxsize} max {size - 1}) is not null terminated.\n");
-			waserr = 1;
+			waserr = true;
 		}
-		if (waserr != 0)
+		if (waserr)
 		{
 			qh_errexit(qhmem_ERRqhull);
 		}
@@ -151,7 +151,7 @@ public static unsafe partial class qhull_qset
 		if (set == null)
 			return null;
 		elemp = 0;
-		while (!qh_sameelem(set.e[elemp].p, oldelem) && set.e[elemp].p != null)
+		while (set.e[elemp].p != oldelem && set.e[elemp].p != null)
 			elemp++;
 		if (set.e[elemp].p != null)
 		{
@@ -236,7 +236,7 @@ public static unsafe partial class qhull_qset
 		if (set == null)
 			return null;
 		newp = 0;
-		while (!qh_sameelem(set.e[newp].p, oldelem) && set.e[newp].p != null)
+		while (set.e[newp].p != oldelem && set.e[newp].p != null)
 			newp++;
 		if (set.e[newp].p != null)
 		{
@@ -250,7 +250,7 @@ public static unsafe partial class qhull_qset
 		return null;
 	}
 
-	public static int qh_setequal_except(setT setA, object? skipelemA, setT setB, object? skipelemB)
+	public static bool qh_setequal_except(setT setA, object? skipelemA, setT setB, object? skipelemB)
 	{
 		int elemA, elemB;
 		int skip = 0;
@@ -259,36 +259,36 @@ public static unsafe partial class qhull_qset
 		elemB = 0;
 		while (true)
 		{
-			if (qh_sameelem(setA.e[elemA].p, skipelemA))
+			if (setA.e[elemA].p == skipelemA)
 			{
 				skip++;
 				elemA++;
 			}
 			if (skipelemB != null)
 			{
-				if (qh_sameelem(setB.e[elemB].p, skipelemB))
+				if (setB.e[elemB].p == skipelemB)
 				{
 					skip++;
 					elemB++;
 				}
 			}
-			else if (!qh_sameelem(setA.e[elemA].p, setB.e[elemB].p))
+			else if (setA.e[elemA].p != setB.e[elemB].p)
 			{
 				skip++;
 				if ((skipelemB = setB.e[elemB++].p) == null)
-					return 0;
+					return false;
 			}
 			if (setA.e[elemA].p == null)
 				break;
-			if (!qh_sameelem(setA.e[elemA++].p, setB.e[elemB++].p))
-				return 0;
+			if (setA.e[elemA++].p != setB.e[elemB++].p)
+				return false;
 		}
 		if (skip != 2 || setB.e[elemB].p != null)
-			return 0;
-		return 1;
+			return false;
+		return true;
 	}
 
-	public static int qh_setequal_skip(setT setA, int skipA, setT setB, int skipB)
+	public static bool qh_setequal_skip(setT setA, int skipA, setT setB, int skipB)
 	{
 		int elemA, elemB, skipAp, skipBp;
 
@@ -304,12 +304,12 @@ public static unsafe partial class qhull_qset
 				elemB++;
 			if (setA.e[elemA].p == null)
 				break;
-			if (!qh_sameelem(setA.e[elemA++].p, setB.e[elemB++].p))
-				return 0;
+			if (setA.e[elemA++].p != setB.e[elemB++].p)
+				return false;
 		}
 		if (setB.e[elemB].p != null)
-			return 0;
-		return 1;
+			return false;
+		return true;
 	}
 
 	public static void qh_setfree(ref setT? setp)
@@ -334,17 +334,17 @@ public static unsafe partial class qhull_qset
 		}
 	}
 
-	public static int qh_setin(setT? set, object? setelem)
+	public static bool qh_setin(setT? set, object? setelem)
 	{
 		object? elem;
 		int elemp;
 
 		elem = null; if (set != null) for (elemp = 0; (elem = set.e[elemp++].p) != null;)
 		{
-			if (qh_sameelem(elem, setelem))
-				return 1;
+			if (elem == setelem)
+				return true;
 		}
-		return 0;
+		return false;
 	}
 
 	public static int qh_setindex(setT? set, object? atelem)
@@ -360,7 +360,7 @@ public static unsafe partial class qhull_qset
 		elem = 0;
 		for (i = 0; i < size; i++)
 		{
-			if (qh_sameelem(set.e[elem++].p, atelem))
+			if (set.e[elem++].p == atelem)
 				return i;
 		}
 		return -1;
@@ -510,7 +510,7 @@ public static unsafe partial class qhull_qset
 		int elemp;
 
 		elemp = 0;
-		while (!qh_sameelem(set.e[elemp].p, oldelem) && set.e[elemp].p != null)
+		while (set.e[elemp].p != oldelem && set.e[elemp].p != null)
 			elemp++;
 		if (set.e[elemp].p != null)
 			set.e[elemp].p = newelem;
@@ -605,14 +605,14 @@ public static unsafe partial class qhull_qset
 		set.e[size].p = null;
 	}
 
-	public static int qh_setunique(ref setT? set, object? elem)
+	public static bool qh_setunique(ref setT? set, object? elem)
 	{
-		if (qh_setin(set, elem) == 0)
+		if (!qh_setin(set, elem))
 		{
 			qh_setappend(ref set, elem);
-			return 1;
+			return true;
 		}
-		return 0;
+		return false;
 	}
 
 	public static void qh_setzero(setT set, int index, int size)

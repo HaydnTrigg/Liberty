@@ -14,7 +14,7 @@ public partial class ScanList
         room = 256;
     }
 
-    public void add_in_range(in Vector position, float range, IObjDB? objects, uint types, ScanList.Filter? filter)
+    public void add_in_range(in Vector position, float range, IObjDB? objects, ObjectType types, ScanList.Filter? filter)
     {
         float range_squared = range * range;
 

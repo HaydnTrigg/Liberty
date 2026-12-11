@@ -20,7 +20,7 @@ public partial class Guided
         base.Destruct();
     }
 
-    public override uint get_object_type()
+    public override ObjectType get_object_type()
     {
         return OBJ_GUIDED;
     }
@@ -29,7 +29,7 @@ public partial class Guided
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CGUIDED_OBJECT);
         archetype.create_instance(CBase_state.cobj);
-        DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
     }
 
@@ -76,7 +76,7 @@ public partial class Guided
         }
 
         CGuided? guided = CObjectCast<CGuided>(CBase_state.cobj);
-        guided.update(delta, CObject.UPDATE_DEFAULT);
+        guided.update(delta, UpdateFlags.DEFAULT);
         if (!guided.is_alive())
         {
             object_destroyed(FUSE, 0);
@@ -153,9 +153,7 @@ public partial class Guided
         {
             PhySys.PhantomParms parms = new PhySys.PhantomParms();
             parms.system = starSystem.get_id();
-            string collisionGroup = parms.collisionGroup;
-            CopyTruncated(ref collisionGroup, 10, PhySys.GetCollisionGroup(CBase_state.cobj));
-            parms.collisionGroup = collisionGroup;
+            parms.collisionGroup = PhySys.GetCollisionGroup(CBase_state.cobj)!;
             parms.position = get_position();
             parms.callback = this;
             parms.fullCollision = true;
@@ -275,7 +273,7 @@ public partial class Guided
 
 public partial class Bullet
 {
-    public override uint get_object_type()
+    public override ObjectType get_object_type()
     {
         return OBJ_BULLET;
     }
@@ -284,7 +282,7 @@ public partial class Bullet
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CBEAM_OBJECT);
         archetype.create_instance(CBase_state.cobj);
-        DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
     }
 
@@ -300,7 +298,7 @@ public partial class Bullet
         }
 
         CBeam? beam = CObjectCast<CBeam>(CBase_state.cobj);
-        beam.update(delta, CObject.UPDATE_DEFAULT);
+        beam.update(delta, UpdateFlags.DEFAULT);
         if (!beam.is_alive())
         {
             object_destroyed(VANISH, 0);

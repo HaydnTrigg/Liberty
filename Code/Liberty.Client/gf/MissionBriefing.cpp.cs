@@ -58,7 +58,7 @@ internal static partial class MissionBriefing_cpp
             @base = 0;
             inactive = true;
             parent_window = (StaticControl?)
-                Win3D_CreateWindow("BriefingParentWindow", "StaticControl", null, 0);
+                Win3D_CreateWindow("BriefingParentWindow", "StaticControl", null, null);
             if (parent_window != null)
             {
                 parent_window.init("Interface\\NeuroNet\\Inventory\\repairblackbox.3db", new Vector(0.0f, 0.0f, 0.0f), null,
@@ -102,7 +102,7 @@ internal static partial class MissionBriefing_cpp
                 Win3D? map = parent_window.child;
                 if (map != null)
                 {
-                    map.handle_command(WIN_COMMAND_HIDE, 0, 0);
+                    map.handle_command(WIN_COMMAND_HIDE, null, 0);
                 }
             }
         }
@@ -137,12 +137,12 @@ internal static partial class MissionBriefing_cpp
 
             if (map_pending)
             {
-                if (parent_window == null || Player_GetObjectiveCount() == 0 || missionObjectives.empty())
+                if (parent_window == null || Player_GetObjectiveCount() == 0 || missionObjectives.Count == 0)
                 {
                     StoryStar_ClearObjectives();
                     return 2;
                 }
-                uint strid = missionObjectives.begin().Value.second.text.strid;
+                uint strid = Player_GetObjectives()!.text.strid;
                 if (strid == 2 || strid == 1)
                 {
                     StoryStar_ClearObjectives();
@@ -154,14 +154,14 @@ internal static partial class MissionBriefing_cpp
                 parent_window.show();
                 Player_SetBase(@base);
                 opening_map = true;
-                Win3D? map = Win3D_CreateWindow("NeuroNetNavMap", "NeuroNetNavMap", parent_window, 0);
+                Win3D? map = Win3D_CreateWindow("NeuroNetNavMap", "NeuroNetNavMap", parent_window, null);
                 if (map == null)
                 {
                     opening_map = false;
                     close();
                     return 2;
                 }
-                map.handle_command(WIN_COMMAND_SHOW, 0, 0);
+                map.handle_command(WIN_COMMAND_SHOW, null, 0);
                 map.show();
                 opening_map = false;
                 Mouse_SetCursor("arrow", false);

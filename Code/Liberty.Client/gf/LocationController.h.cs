@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class LocationRoomEntry
@@ -14,14 +15,14 @@ public partial class LocationBaseEntry
     public BaseData? baseData;
     public LocationBaseState? state;
     public int refs;
-    public StdList<LocationRoomEntry> rooms = new(() => new LocationRoomEntry());
+    public List<LocationRoomEntry> rooms = [];
 }
 
 public partial class LocationController
 {
-    public StdList<LocationBaseEntry> bases = new(() => new LocationBaseEntry());
-    public StdMap<uint, LocationRoomEntry?> room_map = new();
-    public StdMap<uint, LocationBaseEntry?> base_map = new();
+    public List<LocationBaseEntry> bases = [];
+    public Dictionary<uint, LocationRoomEntry> room_map = [];
+    public Dictionary<uint, LocationBaseEntry> base_map = [];
     public uint @base;
     public uint room;
     public LocationRoomEntry? current;

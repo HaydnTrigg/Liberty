@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class CharacterProperties : IClone<CharacterProperties>
+public partial class CharacterProperties
 {
     public uint get_key()
     {

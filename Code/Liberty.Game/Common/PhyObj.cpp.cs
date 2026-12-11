@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.PhyObj_cpp;
@@ -28,7 +29,7 @@ public static partial class PhySys
     {
         if (@object.animTechnique == CObject.ANIM_ATTACHED)
         {
-            StdVector<CollisionState> states = new();
+            List<CollisionState> states = [];
             DetachChildrenR(@object.index, @object, states);
             DetachOne(@object, parms);
             AttachChildren(@object, @object);
@@ -50,7 +51,7 @@ public static partial class PhySys
 
     public static void Attach(CObject? root, CObject? @object)
     {
-        StdVector<CollisionState> states = new();
+        List<CollisionState> states = [];
         DetachChildrenR(@object.index, @object, states);
         AttachOne(root, @object);
         AttachChildren(root, @object);
@@ -65,6 +66,19 @@ public static partial class PhySys
     public static void SetCollisionGroup(CObject? @object, string? group)
     {
         @object.physical.SetGroup(group!);
+    }
+
+    public static string CollisionGroupOf(uint id)
+    {
+        const string Digits = "0123456789abcdefghijklmn";
+        string text = "";
+        do
+        {
+            text = Digits[(int)(id % 24)] + text;
+            id /= 24;
+        }
+        while (id != 0);
+        return text;
     }
 
     public static void BeamR(CObject? @object, in Vector position, in Matrix3 orientation, bool optimize)
@@ -310,7 +324,7 @@ internal static partial class PhyObj_cpp
         switch (@object.animTechnique)
         {
             case CObject.ANIM_OWN_OBJECT:
-                if (@object.phantoms.empty())
+                if (@object.phantoms.Count == 0)
                 {
                     radius = @object.physical.GeomRadius();
                 }
@@ -337,7 +351,7 @@ internal static partial class PhyObj_cpp
                 break;
 
             default:
-                COMMON_ERROR("Common/PhyObj.cpp", 93, "%s", "PhySys::GetRadiusR(): Unknown anim_technique!");
+                COMMON_ERROR("Common/PhyObj.cpp", 93, "PhySys::GetRadiusR(): Unknown anim_technique!");
                 break;
         }
 
@@ -355,10 +369,10 @@ internal static partial class PhyObj_cpp
     {
         float radius = 0.0f;
 
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
-            CObject? @object = (CObject?)DALib.Engine.GetUserObject(child);
+            CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(child);
             float r;
 
             if (@object != owner)
@@ -392,7 +406,7 @@ internal static partial class PhyObj_cpp
         if (@object.physical != null)
         {
             global::Liberty.Physics.PhysicsBodyParms body = default;
-            body.Group = Text.Fit(parms.collisionGroup, 8);
+            body.Group = parms.collisionGroup;
             body.Mass = parms.mass;
             body.LinearDamping = parms.linearDamping;
             body.AngularDamping = parms.angularDamping;
@@ -407,21 +421,21 @@ internal static partial class PhyObj_cpp
         @object.animTechnique = CObject.ANIM_OWN_OBJECT;
     }
 
-    internal static void DetachChildrenR(int instance, CObject? owner, StdVector<CollisionState> states)
+    internal static void DetachChildrenR(int instance, CObject? owner, List<CollisionState> states)
     {
         if (instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
             return;
         }
 
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
-            CObject? @object = (CObject?)DALib.Engine.GetUserObject(child);
+            CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(child);
 
             if (@object != null && @object != owner)
             {
-                states.push_back(new CollisionState { @object = @object, enabled = PhySys.GetCollisionState(@object) });
+                states.Add(new CollisionState { @object = @object, enabled = PhySys.GetCollisionState(@object) });
                 PhySys.SetCollisionState(@object, false);
                 DetachOne(@object, new PhySys.DetachParms());
                 DetachChildrenR(child, @object, states);
@@ -433,7 +447,7 @@ internal static partial class PhyObj_cpp
         }
     }
 
-    internal static void RestoreCollisionStates(StdVector<CollisionState> states)
+    internal static void RestoreCollisionStates(List<CollisionState> states)
     {
         foreach (CollisionState state in states)
         {
@@ -457,10 +471,10 @@ internal static partial class PhyObj_cpp
             return;
         }
 
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
-            CObject? @object = (CObject?)DALib.Engine.GetUserObject(child);
+            CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(child);
 
             if (@object != null && @object != owner)
             {
@@ -480,7 +494,7 @@ internal static partial class PhyObj_cpp
         Quaternion rotation = new(transform.Orientation);
 
         @object.physical.Beam(position, rotation, optimize);
-        if (!@object.phantoms.empty())
+        if (@object.phantoms.Count != 0)
         {
             Matrix3 inverse = @object.get_orientation().Transpose();
 
@@ -498,10 +512,10 @@ internal static partial class PhyObj_cpp
 
     internal static void BeamChildrenR(CObject? @object, int instance, in Transform transform, in Transform inverse, bool optimize)
     {
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
-            CObject? child_object = (CObject?)DALib.Engine.GetUserObject(child);
+            CObject? child_object = (CObject?)EngineHost.Engine.GetUserObject(child);
 
             if (child_object == @object)
             {
@@ -522,7 +536,7 @@ internal static partial class PhyObj_cpp
             }
             else
             {
-                COMMON_ERROR("Common/PhyObj.cpp", 301, "%s", "Unknown anim_technique in PhySys::_BeamR_Children()");
+                COMMON_ERROR("Common/PhyObj.cpp", 301, "Unknown anim_technique in PhySys::_BeamR_Children()");
             }
 
             BeamChildrenR(child_object, child, transform, inverse, optimize);

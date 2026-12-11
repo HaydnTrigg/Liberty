@@ -1,50 +1,56 @@
 
 namespace Liberty.Game.Common;
 
+[global::System.Flags]
+public enum LauncherStatus : uint
+{
+    NONE = 0,
+    REFIRE_READY = 0x2,
+    NO_AMMO = 0x4,
+    POWERED = 0x8,
+}
+
+[global::System.Flags]
+public enum EquipType : uint
+{
+    NONE = 0,
+    LIGHT = 0x00000001,
+    ATTACHED_FX = 0x00000002,
+    MINE_DROPPER = 0x00000020,
+    COUNTERMEASURE_DROPPER = 0x00000040,
+    GUN = 0x00000080,
+    SHIELD = 0x00000100,
+    SHIELD_GENERATOR = 0x00000200,
+    THRUSTER = 0x00000400,
+    CARGO_POD = 0x00000800,
+    CLOAKING_DEVICE = 0x00001000,
+    CARGO = 0x00010000,
+    ENGINE = 0x00020000,
+    POWER = 0x00040000,
+    SCANNER = 0x00080000,
+    TRACTOR = 0x00100000,
+    REPAIR_DROID = 0x00200000,
+    INTERNAL_FX = 0x00400000,
+    TRADE_LANE_EQUIP = 0x00800000,
+    ARMOR = 0x01000000,
+    LAUNCHERS = 0x000000E0,
+    ATTACHED = 0x00001FE0,
+    EXTERNAL = 0x00001FE3,
+    INTERNAL = 0x01FF0000,
+    PASSIVE = 0x00C10003,
+    ALL = 0xFFFFFFFF,
+}
+
 public partial class EquipStatus
 {
-    public EquipStatus()
-    {
-        active = false;
-        destroyed = false;
-        disabled = false;
-        flags = 0;
-    }
-
-    private byte bitfield0;
-    public bool active { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-    public bool destroyed { get => ((bitfield0 >> 1) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
-    public bool disabled { get => ((bitfield0 >> 2) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 2)) | ((value ? 1 : 0) << 2)); }
-    private uint bitfield1;
-    public uint flags { get => (uint)((bitfield1 >> 0) & 0x1FFFFFFFu); set => bitfield1 = (uint)((bitfield1 & ~(0x1FFFFFFFu << 0)) | (((uint)value & 0x1FFFFFFFu) << 0)); }
+    public bool active;
+    public bool destroyed;
+    public bool disabled;
+    public LauncherStatus flags;
 }
 
 public partial class CEquip
 {
-    public const uint LIGHT_TYPE = 0x00000001;
-    public const uint ATTACHED_FX_TYPE = 0x00000002;
-    public const uint MINE_DROPPER_TYPE = 0x00000020;
-    public const uint COUNTERMEASURE_DROPPER_TYPE = 0x00000040;
-    public const uint GUN_TYPE = 0x00000080;
-    public const uint SHIELD_TYPE = 0x00000100;
-    public const uint SHIELD_GENERATOR_TYPE = 0x00000200;
-    public const uint THRUSTER_TYPE = 0x00000400;
-    public const uint CARGO_POD_TYPE = 0x00000800;
-    public const uint CLOAKING_DEVICE_TYPE = 0x00001000;
-    public const uint CARGO_TYPE = 0x00010000;
-    public const uint ENGINE_TYPE = 0x00020000;
-    public const uint POWER_TYPE = 0x00040000;
-    public const uint SCANNER_TYPE = 0x00080000;
-    public const uint TRACTOR_TYPE = 0x00100000;
-    public const uint REPAIR_DROID_TYPE = 0x00200000;
-    public const uint INTERNAL_FX_TYPE = 0x00400000;
-    public const uint TRADE_LANE_EQUIP_TYPE = 0x00800000;
-    public const uint ARMOR_TYPE = 0x01000000;
-    public const uint LAUNCHER_TYPES = 0x000000E0;
-    public const uint ATTACHED_TYPES = 0x00001FE0;
-    public const uint EXTERNAL_TYPES = 0x00001FE3;
-    public const uint INTERNAL_TYPES = 0x01FF0000;
-    public const uint PASSIVE_TYPES = 0x00C10003;
 
     public ushort GetID()
     {
@@ -81,7 +87,7 @@ public partial class CEquip
         return owner;
     }
 
-    public new uint GetType()
+    public new EquipType GetType()
     {
         return type;
     }
@@ -92,7 +98,7 @@ public partial class CEquip
     protected bool active;
     protected bool destroyed;
     protected bool temporary;
-    protected uint type;
+    protected EquipType type;
     protected INotify? server_equip;
     protected INotify? client_equip;
 

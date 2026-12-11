@@ -6,14 +6,15 @@ public partial class CPlayerGroup
 {
     public CPlayerGroup()
     {
-        id = ++s_uiGroupID;
+        id = ++ServerModule.Current.s_uiGroupID;
     }
 
     protected virtual void Destruct()
     {
-        if (id == s_uiGroupID)
+        ServerModule module = ServerModule.Current;
+        if (id == module.s_uiGroupID)
         {
-            s_uiGroupID--;
+            module.s_uiGroupID--;
         }
     }
 
@@ -21,32 +22,32 @@ public partial class CPlayerGroup
 
     public void AddMember(uint client)
     {
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
 
         foreach (uint member in members)
         {
-            SendGroupMessage(member, GROUP_MEMBER_ADDED, client);
+            SendGroupMessage(member, GroupMessageType.MEMBER_ADDED, client);
         }
         foreach (uint member in members)
         {
-            SendGroupMessage(client, GROUP_MEMBER_ADDED, member);
+            SendGroupMessage(client, GroupMessageType.MEMBER_ADDED, member);
         }
 
         uint mission = 0;
         foreach (uint member in members)
         {
-            if (Players[member].missionID != 0)
+            if (ServerModule.Current.Players[member].missionID != 0)
             {
-                mission = Players[member].missionID;
+                mission = ServerModule.Current.Players[member].missionID;
                 break;
             }
         }
         uint setBy = 0;
         foreach (uint member in members)
         {
-            if (Players[member].missionSetBy != 0)
+            if (ServerModule.Current.Players[member].missionSetBy != 0)
             {
-                setBy = Players[member].missionSetBy;
+                setBy = ServerModule.Current.Players[member].missionSetBy;
                 break;
             }
         }
@@ -57,20 +58,20 @@ public partial class CPlayerGroup
             setBy = player.missionSetBy;
             foreach (uint member in members)
             {
-                Players[member].missionID = mission;
-                Players[member].missionSetBy = setBy;
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(member, mission, setBy);
+                ServerModule.Current.Players[member].missionID = mission;
+                ServerModule.Current.Players[member].missionSetBy = setBy;
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(member, mission, setBy);
             }
         }
         else
         {
             player.missionID = mission;
             player.missionSetBy = setBy;
-            pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(client, mission, setBy);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(client, mission, setBy);
         }
 
-        members.insert(client);
-        Players.SendGroupID(client, id);
+        members.Add(client);
+        ServerModule.Current.Players.SendGroupID(client, id);
         player.group = this;
 
         uint who = client;
@@ -81,30 +82,29 @@ public partial class CPlayerGroup
 
     public void DelMember(uint client)
     {
-        var found = members.find(client);
-        if (found == members.end())
+        if (!members.Contains(client))
         {
             return;
         }
 
         uint who = client;
         SendControllerMessage((int)ControllerMessage.CONTROLLER_MSG_GROUP_MEMBER_REMOVED, who);
-        members.erase(found);
+        members.Remove(client);
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         foreach (uint member in members)
         {
-            SendGroupMessage(member, GROUP_MEMBER_LEFT, client);
+            SendGroupMessage(member, GroupMessageType.MEMBER_LEFT, client);
         }
-        SendGroupMessage(client, GROUP_YOU_LEFT, client);
+        SendGroupMessage(client, GroupMessageType.YOU_LEFT, client);
 
         player.missionID = 0;
         player.missionSetBy = 0;
-        pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(client, 0, 0);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(client, 0, 0);
         CMissionObjectives objectives = new CMissionObjectives();
-        pClient.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVES(client, objectives);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVES(client, objectives);
 
-        Players.SendGroupID(client, 0);
+        ServerModule.Current.Players.SendGroupID(client, 0);
         player.group = null;
 
         SetShipGroup(player, 0);
@@ -112,32 +112,27 @@ public partial class CPlayerGroup
 
     public uint GetMemberCount()
     {
-        return (uint)members.size();
+        return (uint)members.Count;
     }
 
     public bool IsMember(uint client)
     {
-        return members.find(client) != members.end();
+        return members.Contains(client);
     }
 
     public void AddInvite(uint client)
     {
-        invites.insert(client);
+        invites.Add(client);
     }
 
     public void DelInvite(uint client)
     {
-        var it = invites.find(client);
-        if (it == invites.end())
-        {
-            return;
-        }
-        invites.erase(it);
+        invites.Remove(client);
     }
 
     public bool IsInvited(uint client)
     {
-        return invites.find(client) != invites.end();
+        return invites.Contains(client);
     }
 
     public void HandleClientLogout(uint client)
@@ -151,11 +146,11 @@ public partial class CPlayerGroup
         }
     }
 
-    public void DeliverChat(uint size, object? rdl)
+    public void DeliverChat(uint size, byte[]? rdl)
     {
         foreach (uint member in members)
         {
-            pChatClient.DispatchChat(member, CHATID_GROUP, size, rdl);
+            ServerModule.Current.pChatClient.DispatchChat(member, CHATID_GROUP, size, rdl);
         }
     }
 
@@ -163,29 +158,26 @@ public partial class CPlayerGroup
     {
         foreach (uint member in members)
         {
-            pClient.Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(member, message);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(member, message);
         }
     }
 
-    public void StoreMemberList(StdVector<uint> list)
+    public void StoreMemberList(global::System.Collections.Generic.List<uint> list)
     {
-        foreach (uint member in members)
-        {
-            list.push_back(member);
-        }
+        list.AddRange(members);
     }
 
     public void RewardMembers(int money)
     {
         foreach (uint member in members)
         {
-            Players[member].adjust_cash(money, true);
+            ServerModule.Current.Players[member].adjust_cash(money, true);
         }
     }
 
     public uint GetMember(int index)
     {
-        if (index < 0 || (uint)index >= (uint)members.size())
+        if (index < 0 || (uint)index >= (uint)members.Count)
         {
             return 0;
         }
@@ -203,10 +195,6 @@ public partial class CPlayerGroup
 
 internal static partial class PlayerGroup_cpp
 {
-    internal const BaseGroupMessage.Type GROUP_MEMBER_ADDED = (BaseGroupMessage.Type)6;
-    internal const BaseGroupMessage.Type GROUP_YOU_LEFT = (BaseGroupMessage.Type)7;
-    internal const BaseGroupMessage.Type GROUP_MEMBER_LEFT = (BaseGroupMessage.Type)8;
-
     internal static void SetShipGroup(PlayerData player, uint group)
     {
         GameObject? @object = null;
@@ -224,10 +212,9 @@ internal static partial class PlayerGroup_cpp
         }
 
         ship.groupID = group;
-        var it = SysDB.SysMap.find(player.system);
-        if (it != SysDB.SysMap.end())
+        if (ServerModule.Current.SysMap.TryGetValue(player.system, out StarSystem? playerSystem))
         {
-            it.Value.second.ship_group_changed(player.ship);
+            playerSystem.ship_group_changed(player.ship);
         }
     }
 }

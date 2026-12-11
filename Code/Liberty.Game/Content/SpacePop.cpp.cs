@@ -1,13 +1,14 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.SpacePop_cpp;
 
 public partial class SpacePop
 {
     public SpacePop(uint id)
     {
-        g_space_pop_controller = id;
-        Pub.Controller.SetHeartbeatInterval(g_space_pop_controller, 3.0f);
+        ContentModule.Current.g_space_pop_controller = id;
+        Pub.Controller.SetHeartbeatInterval(ContentModule.Current.g_space_pop_controller, 3.0f);
     }
 
     public void populate_at(SystemInfo? system, PlayerShip? ship, in Vector position)
@@ -17,9 +18,9 @@ public partial class SpacePop
             return;
         }
 
-        StdVector<SystemZone?> zones = new();
-        StdVector<SystemZone?> fields = new();
-        StdVector<SystemZone?> others = new();
+        List<SystemZone?> zones = new();
+        List<SystemZone?> fields = new();
+        List<SystemZone?> others = new();
         Transform place = new Transform(position);
         bool empty = false;
         GetZonesAt(system, place, zones, fields, others, ref empty);
@@ -46,37 +47,37 @@ public partial class SpacePop
 
     public void populate()
     {
-        foreach (ref StdPair<uint, MPlayer?> entry in g_players)
+        foreach (KeyValuePair<uint, MPlayer?> entry in ContentModule.Current.g_players)
         {
-            PlayerShip? ship = entry.second.ship;
+            PlayerShip? ship = entry.Value.ship;
             if (ship == null || ship.in_trade_lane())
             {
                 continue;
             }
 
-            SystemInfo? system = entry.second.get_system();
+            SystemInfo? system = entry.Value.get_system();
             Transform place = ship.get_transform();
             Vector velocity = default;
             Vector angular = default;
             ship.get_motion(ref velocity, ref angular);
 
-            StdVector<SystemZone?> zones = new();
-            StdVector<SystemZone?> fields = new();
-            StdVector<SystemZone?> others = new();
+            List<SystemZone?> zones = new();
+            List<SystemZone?> fields = new();
+            List<SystemZone?> others = new();
             bool empty = false;
             GetZonesAt(system, place, zones, fields, others, ref empty);
             if (!empty)
             {
                 if (!Pub.SinglePlayer())
                 {
-                    others.clear();
+                    others.Clear();
                 }
                 populate_moving(system, ship, place, velocity, zones, fields, others);
             }
         }
     }
 
-    public void populate_moving(SystemInfo? system, PlayerShip? ship, in Transform place, in Vector velocity, StdVector<SystemZone?> zones, StdVector<SystemZone?> fields, StdVector<SystemZone?> others)
+    public void populate_moving(SystemInfo? system, PlayerShip? ship, in Transform place, in Vector velocity, List<SystemZone?> zones, List<SystemZone?> fields, List<SystemZone?> others)
     {
         uint density = 0;
         foreach (SystemZone? zone in zones)
@@ -96,29 +97,29 @@ public partial class SpacePop
         }
 
         float time = (float)Globals.GetGameTime();
-        StdVector<SpawnObstacle> obstacles = GetEncounterZones(system.get_id());
+        List<SpawnObstacle> obstacles = GetEncounterZones(system.get_id());
         if (!CheckObstacles(place.Translation, obstacles, true, false))
         {
             return;
         }
 
         int spawned = 0;
-        for (StdVector<SystemZone?>.Iterator it = zones.begin(); it != zones.end() && spawned == 0; ++it)
+        for (int index = 0; index < zones.Count && spawned == 0; index++)
         {
-            SpawnLocation location = new SpawnLocation(false, 0, g_space_pop_controller, ship, place, velocity, obstacles);
-            spawned = it.Value.population.spawn(location, time, 1.0f, density);
+            SpawnLocation location = new SpawnLocation(false, 0, ContentModule.Current.g_space_pop_controller, ship, place, velocity, obstacles);
+            spawned = zones[index].population.spawn(location, time, 1.0f, density);
         }
 
-        for (StdVector<SystemZone?>.Iterator it = fields.begin(); it != fields.end() && spawned == 0; ++it)
+        for (int index = 0; index < fields.Count && spawned == 0; index++)
         {
-            SpawnLocation location = new SpawnLocation(false, 1, g_space_pop_controller, ship, place, velocity, obstacles);
-            spawned = it.Value.population.spawn(location, time, 1.0f, density);
+            SpawnLocation location = new SpawnLocation(false, 1, ContentModule.Current.g_space_pop_controller, ship, place, velocity, obstacles);
+            spawned = fields[index].population.spawn(location, time, 1.0f, density);
         }
 
-        for (StdVector<SystemZone?>.Iterator it = others.begin(); it != others.end() && spawned == 0; ++it)
+        for (int index = 0; index < others.Count && spawned == 0; index++)
         {
-            ZonePopulation population = it.Value.population;
-            SpawnLocation location = new SpawnLocation(false, 2, g_space_pop_controller, ship,
+            ZonePopulation population = others[index].population;
+            SpawnLocation location = new SpawnLocation(false, 2, ContentModule.Current.g_space_pop_controller, ship,
                 new Transform(place.RotateTranslate(new Vector(0.0f, 0.0f, SPAWN_RANGE * -2.0f))), new Vector(0.0f, 0.0f, 0.0f),
                 obstacles);
             uint ahead = (uint)FloatToLong(population.get_density() * AHEAD_SHARE);
@@ -126,7 +127,7 @@ public partial class SpacePop
         }
     }
 
-    public void populate_zones(SystemInfo? system, PlayerShip? ship, in Transform place, StdVector<SystemZone?> zones, StdVector<SystemZone?> fields)
+    public void populate_zones(SystemInfo? system, PlayerShip? ship, in Transform place, List<SystemZone?> zones, List<SystemZone?> fields)
     {
         uint density = 0;
         foreach (SystemZone? zone in zones)
@@ -151,12 +152,12 @@ public partial class SpacePop
             most = (int)density - CountShipsInView(system, place, DENSITY_RANGE_MP, 0.0f, default);
         }
 
-        StdVector<float> zone_shares = new();
-        StdVector<float> field_shares = new();
+        List<float> zone_shares = new();
+        List<float> field_shares = new();
         GetZoneShares(zones, fields, zone_shares, field_shares);
 
         float time = (float)Globals.GetGameTime();
-        StdVector<SpawnObstacle> obstacles = GetEncounterZones(system.get_id());
+        List<SpawnObstacle> obstacles = GetEncounterZones(system.get_id());
         if (!CheckObstacles(place.Translation, obstacles, true, false))
         {
             return;
@@ -166,7 +167,7 @@ public partial class SpacePop
         Transform place_copy = place;
         void spawn_share(SystemZone? zone, float zone_share)
         {
-            SpawnLocation location = new SpawnLocation(true, 0, g_space_pop_controller, ship, place_copy, new Vector(0.0f, 0.0f, 0.0f), obstacles);
+            SpawnLocation location = new SpawnLocation(true, 0, ContentModule.Current.g_space_pop_controller, ship, place_copy, new Vector(0.0f, 0.0f, 0.0f), obstacles);
             float share = zone_share == 0.0f ? -1.0f : zone_share;
             float ships = most * share;
             if (ships <= 0.0f)
@@ -194,11 +195,11 @@ public partial class SpacePop
             spawned += count;
         }
 
-        for (uint i = 0; i < (uint)zones.size() && spawned < most; i++)
+        for (uint i = 0; i < (uint)zones.Count && spawned < most; i++)
         {
             spawn_share(zones[(int)i], zone_shares[(int)i]);
         }
-        for (uint i = 0; i < (uint)fields.size() && spawned < most; i++)
+        for (uint i = 0; i < (uint)fields.Count && spawned < most; i++)
         {
             spawn_share(fields[(int)i], field_shares[(int)i]);
         }
@@ -257,7 +258,7 @@ public partial class SpacePop
 
                 uint entry = unchecked((uint)-1);
                 uint target = unchecked((uint)-1);
-                for (uint i = 0; i < (uint)lane.rings.size(); i++)
+                for (uint i = 0; i < (uint)lane.rings.Count; i++)
                 {
                     if (lane.rings[(int)i].ring == enter.ring1)
                     {
@@ -295,7 +296,7 @@ public partial class SpacePop
                     {
                         system.attack_trade_lane(ship, 1, (int)entry, ref lane);
                     }
-                    int last = lane.rings.size() - 1;
+                    int last = lane.rings.Count - 1;
                     populate_lane(system, lane, last, ship);
                 }
                 else
@@ -317,7 +318,7 @@ public static partial class Globals
 {
     public static void AddEncounterShip(PlayerShip? ship, NpcShipInfo? info)
     {
-        if (!g_att_clamp && (FindPlayerByShip(ship.get_id()).get_flags() & 4) == 0)
+        if (!ContentModule.Current.g_att_clamp && !FindPlayerByShip(ship.get_id()).get_flags().HasFlag(PlayerFlags.ClampAttitudes))
         {
             return;
         }
@@ -326,10 +327,10 @@ public static partial class Globals
         uint count = 0;
         Pub.System.ScanObjects(ship.get_system().get_id(), ids, 64, new Vector(0.0f, 0.0f, 0.0f), -1.0f, OBJ_SHIPS, ref count);
 
-        int rep = info.rep.ptr.get_rep();
+        int rep = info.rep.@object.get_rep();
         for (uint i = 0; i < count; i++)
         {
-            bool clamp = info.controller == g_space_pop_controller;
+            bool clamp = info.controller == ContentModule.Current.g_space_pop_controller;
             NpcShip? npc = ship.get_system().find_npc_ship(ids[(int)i]);
             if (npc != null)
             {
@@ -361,50 +362,50 @@ public static partial class Globals
 
     public static bool GetHostileClamp()
     {
-        return s_hostile_clamp_on;
+        return ContentModule.Current.s_hostile_clamp_on;
     }
 
     public static void SetHostileClamp(bool on)
     {
-        s_hostile_clamp_on = on;
+        ContentModule.Current.s_hostile_clamp_on = on;
     }
 
     public static void SetRpopSolarDetection(bool detect)
     {
         if (Pub.SinglePlayer())
         {
-            s_rpop_solar_detection = detect;
+            ContentModule.Current.s_rpop_solar_detection = detect;
         }
     }
 
     public static bool GetRpopSolarDetection()
     {
-        return Pub.SinglePlayer() ? s_rpop_solar_detection : true;
+        return Pub.SinglePlayer() ? ContentModule.Current.s_rpop_solar_detection : true;
     }
 
     public static void SetRandomPop(bool on)
     {
-        s_random_pop = on;
+        ContentModule.Current.s_random_pop = on;
     }
 
     public static bool GetRandomPop()
     {
-        return s_random_pop;
+        return ContentModule.Current.s_random_pop;
     }
 
     public static void SetTradelaneAttacks(bool on)
     {
-        s_tradelane_attacks = on;
+        ContentModule.Current.s_tradelane_attacks = on;
     }
 
     public static bool GetTradelaneAttacks()
     {
-        return s_tradelane_attacks;
+        return ContentModule.Current.s_tradelane_attacks;
     }
 
     public static void AddEncounterZone(uint system, Vector position, float radius)
     {
-        foreach (EncounterZone zone in s_encounter_zones)
+        foreach (EncounterZone zone in ContentModule.Current.s_encounter_zones)
         {
             if (IsSameZone(zone, system, position, radius))
             {
@@ -414,31 +415,28 @@ public static partial class Globals
         EncounterZone added = new();
         added.system = system;
         added.sphere = new SpawnObstacle(position, radius);
-        s_encounter_zones.push_back(added);
+        ContentModule.Current.s_encounter_zones.Add(added);
     }
 
     public static void RemoveEncounterZone(uint system, Vector position, float radius)
     {
-        for (StdVector<EncounterZone>.Iterator it = s_encounter_zones.begin(); it != s_encounter_zones.end(); ++it)
+        int index = ContentModule.Current.s_encounter_zones.FindIndex(zone => IsSameZone(zone, system, position, radius));
+        if (index >= 0)
         {
-            if (IsSameZone(it.Value, system, position, radius))
-            {
-                s_encounter_zones.erase(it);
-                return;
-            }
+            ContentModule.Current.s_encounter_zones.RemoveAt(index);
         }
     }
 
     public static void ClearEncounterZones()
     {
-        s_encounter_zones.clear();
+        ContentModule.Current.s_encounter_zones.Clear();
     }
 
-    public static void GetZonesAt(SystemInfo? system, in Transform place, StdVector<SystemZone?> zones, StdVector<SystemZone?> fields, StdVector<SystemZone?> others, ref bool empty)
+    public static void GetZonesAt(SystemInfo? system, in Transform place, List<SystemZone?> zones, List<SystemZone?> fields, List<SystemZone?> others, ref bool empty)
     {
-        zones.clear();
-        fields.clear();
-        others.clear();
+        zones.Clear();
+        fields.Clear();
+        others.Clear();
 
         global::System.Span<uint> inside = stackalloc uint[20];
         uint inside_count = 0;
@@ -456,7 +454,7 @@ public static partial class Globals
 
             if (zone.path != null)
             {
-                zones.push_back(zone);
+                zones.Add(zone);
                 continue;
             }
 
@@ -479,7 +477,7 @@ public static partial class Globals
         if (nearest != -1)
         {
             SystemZone? nearest_zone = system.find_zone(inside[nearest]);
-            zones.insert(zones.begin() + RandomIndex(zones.size() + 1), nearest_zone);
+            zones.Insert(RandomIndex(zones.Count + 1), nearest_zone);
         }
 
         empty = false;
@@ -505,7 +503,7 @@ public static partial class Globals
             SystemZone? zone = system.find_zone(near_zones[(int)i]);
             if (zone != null && !zone.unpopulated && zone.population.population_additive)
             {
-                fields.push_back(zone);
+                fields.Add(zone);
             }
         }
 
@@ -523,7 +521,7 @@ public static partial class Globals
             if (zone != null && Pub.Zone.GetDistance(view_zones[(int)i], place.Translation) <= 4000.0f && !zone.unpopulated &&
                 zone.population.population_additive)
             {
-                others.push_back(zone);
+                others.Add(zone);
             }
         }
     }
@@ -531,10 +529,6 @@ public static partial class Globals
 
 internal static partial class SpacePop_cpp
 {
-    internal static bool s_tradelane_attacks = true;
-    internal static bool s_random_pop = true;
-    internal static bool s_hostile_clamp_on = true;
-    internal static bool s_rpop_solar_detection = true;
     internal const float HOSTILE_CLAMP = -0.5900000333786011f;
     internal const float FIELD_SHARE = 0.6f;
     internal const float AHEAD_SHARE = 0.33f;
@@ -542,26 +536,11 @@ internal static partial class SpacePop_cpp
     internal const float VIEW_FOV = 1.2217305f;
     internal const float VIEW_NEAR = 0.9671219f;
 
-    public partial class EncounterZone : IClone<EncounterZone>
+    public partial class EncounterZone
     {
         public uint system;
         public SpawnObstacle sphere = new();
-
-        public EncounterZone Clone()
-        {
-            EncounterZone copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(EncounterZone other)
-        {
-            system = other.system;
-            sphere.CopyFrom(other.sphere);
-        }
     }
-
-    internal static StdVector<EncounterZone> s_encounter_zones = new(() => new EncounterZone());
 
     internal static bool IsSameZone(EncounterZone zone, uint system, in Vector position, float radius)
     {
@@ -569,14 +548,14 @@ internal static partial class SpacePop_cpp
             global::System.Math.Abs(zone.sphere.radius - radius) < 1.0;
     }
 
-    internal static StdVector<SpawnObstacle> GetEncounterZones(uint system)
+    internal static List<SpawnObstacle> GetEncounterZones(uint system)
     {
-        StdVector<SpawnObstacle> spheres = new(() => new SpawnObstacle());
-        foreach (EncounterZone zone in s_encounter_zones)
+        List<SpawnObstacle> spheres = new();
+        foreach (EncounterZone zone in ContentModule.Current.s_encounter_zones)
         {
             if (zone.system == 0 || zone.system == system)
             {
-                spheres.push_back(zone.sphere.Clone());
+                spheres.Add(zone.sphere.Clone());
             }
         }
         return spheres;
@@ -584,7 +563,7 @@ internal static partial class SpacePop_cpp
 
     internal static bool InObstacle(uint system, in Vector position)
     {
-        foreach (EncounterZone zone in s_encounter_zones)
+        foreach (EncounterZone zone in ContentModule.Current.s_encounter_zones)
         {
             if ((zone.system == 0 || zone.system == system) &&
                 (zone.sphere.position - position).Magnitude() < zone.sphere.radius)
@@ -607,7 +586,7 @@ internal static partial class SpacePop_cpp
         return false;
     }
 
-    internal static void GetZoneShares(StdVector<SystemZone?> zones, StdVector<SystemZone?> fields, StdVector<float> zone_shares, StdVector<float> field_shares)
+    internal static void GetZoneShares(List<SystemZone?> zones, List<SystemZone?> fields, List<float> zone_shares, List<float> field_shares)
     {
         float total = 0.0f;
         uint density = 0;
@@ -630,29 +609,38 @@ internal static partial class SpacePop_cpp
             }
         }
 
-        int count = zones.size() + fields.size();
+        int count = zones.Count + fields.Count;
         float average = count == 0 ? 0.0f : total / count;
 
-        StdVector<float> shares = new();
-        shares.reserve(count);
+        List<float> shares = new();
+        shares.EnsureCapacity(count);
         float sum = 0.0f;
         foreach (SystemZone? zone in zones)
         {
             float share = (float)density / zone.population.repop_time * average;
-            shares.push_back(share);
+            shares.Add(share);
             sum += share;
         }
         foreach (SystemZone? field_zone in fields)
         {
             float share = (float)density / field_zone.population.repop_time * average;
-            shares.push_back(share);
+            shares.Add(share);
             sum += share;
         }
 
-        for (int i = 0; i < shares.size(); i++)
+        for (int i = 0; i < shares.Count; i++)
         {
-            StdVector<float> result = i < zones.size() ? zone_shares : field_shares;
-            result.push_back(sum == 0.0f ? 0.0f : shares[i] / sum);
+            List<float> result = i < zones.Count ? zone_shares : field_shares;
+            result.Add(sum == 0.0f ? 0.0f : shares[i] / sum);
         }
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal bool s_tradelane_attacks = true;
+    internal bool s_random_pop = true;
+    internal bool s_hostile_clamp_on = true;
+    internal bool s_rpop_solar_detection = true;
+    internal readonly List<SpacePop_cpp.EncounterZone> s_encounter_zones = new();
 }

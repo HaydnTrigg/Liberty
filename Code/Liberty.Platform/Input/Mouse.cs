@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using Liberty.Platform.Interop;
 using Point = Liberty.Platform.Interop.Point;
 
@@ -28,7 +29,7 @@ public readonly struct MouseEvent(bool moved, int button, bool pressed, bool dou
     public readonly bool DoubleClick = doubleClick;
 }
 
-public static unsafe class Mouse
+public static class Mouse
 {
     public const int WheelButton = 8;
 
@@ -79,7 +80,7 @@ public static unsafe class Mouse
         window = gameWindow;
         doubleClickTime = User32.GetDoubleClickTime();
         RawInputDevice device = new() { UsagePage = 1, Usage = 2, Flags = 0, Target = gameWindow.Handle };
-        if (User32.RegisterRawInputDevices(&device, 1, (uint)sizeof(RawInputDevice)) == 0)
+        if (!User32.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<RawInputDevice>()))
         {
             Log.Error("The mouse's raw input could not be registered");
         }
@@ -211,9 +212,8 @@ public static unsafe class Mouse
         {
             return;
         }
-        RawMouseInput input;
-        uint size = (uint)sizeof(RawMouseInput);
-        if (User32.GetRawInputData(handle, RawInputCommand, &input, &size, (uint)sizeof(RawInputHeader)) == unchecked((uint)-1) ||
+        uint size = (uint)Marshal.SizeOf<RawMouseInput>();
+        if (User32.GetRawInputData(handle, RawInputCommand, out RawMouseInput input, ref size, (uint)Marshal.SizeOf<RawInputHeader>()) == unchecked((uint)-1) ||
             input.Header.Type != 0 || !active)
         {
             return;
@@ -278,8 +278,7 @@ public static unsafe class Mouse
             fractionY = 0;
             if (window != null && !fullscreen && screenWidth > 0 && screenHeight > 0)
             {
-                Point point;
-                if (User32.GetCursorPos(&point) != 0 && User32.ScreenToClient(window.Handle, &point) != 0)
+                if (User32.GetCursorPos(out Point point) && User32.ScreenToClient(window.Handle, ref point))
                 {
                     (x, y) = WindowToGame(point);
                     wheelPosition = 0;
@@ -297,9 +296,9 @@ public static unsafe class Mouse
         Events.Clear();
         if (cursorHidden && window != null)
         {
-            User32.ClipCursor(null);
+            User32.ReleaseCursorClip();
             Point point = GameToWindow(x, y);
-            if (User32.ClientToScreen(window.Handle, &point) != 0)
+            if (User32.ClientToScreen(window.Handle, ref point))
             {
                 User32.SetCursorPos(point.X, point.Y);
             }
@@ -317,10 +316,10 @@ public static unsafe class Mouse
         Rectangle area = window.RenderRectangle;
         Point topLeft = new() { X = area.Left, Y = area.Top };
         Point bottomRight = new() { X = area.Right, Y = area.Bottom };
-        User32.ClientToScreen(window.Handle, &topLeft);
-        User32.ClientToScreen(window.Handle, &bottomRight);
+        User32.ClientToScreen(window.Handle, ref topLeft);
+        User32.ClientToScreen(window.Handle, ref bottomRight);
         Rect clip = new() { Left = topLeft.X, Top = topLeft.Y, Right = bottomRight.X, Bottom = bottomRight.Y };
-        User32.ClipCursor(&clip);
+        User32.ClipCursor(clip);
     }
 
     private static (int X, int Y) WindowToGame(Point point)

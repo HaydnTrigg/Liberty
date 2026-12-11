@@ -13,10 +13,15 @@ public partial class MissileEvent
     public uint missile;
 }
 
+public partial class ManeuverEvent
+{
+    public uint maneuver;
+}
+
 public partial class ObjectGoneEvent
 {
     public uint gate;
-    public uint gateType;
+    public ObjectType gateType;
     public uint ship;
 }
 
@@ -32,7 +37,7 @@ public partial class TradelaneEvent
 
 public partial class FormationEvent
 {
-    public uint targetType;
+    public ObjectType targetType;
     public uint leader;
     public bool docking;
 }

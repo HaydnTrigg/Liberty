@@ -12,8 +12,7 @@ internal static class Targa
     {
         public Header(ReadOnlySpan<byte> file)
         {
-            Span<byte> bytes = stackalloc byte[HeaderSize];
-            bytes.Clear();
+            Span<byte> bytes = new byte[HeaderSize];
             file[..Math.Min(file.Length, HeaderSize)].CopyTo(bytes);
             IdentSize = bytes[0];
             Palette = bytes[1];

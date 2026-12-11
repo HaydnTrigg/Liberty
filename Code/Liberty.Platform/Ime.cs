@@ -3,7 +3,7 @@ using Liberty.Platform.Interop;
 
 namespace Liberty.Platform;
 
-public static unsafe class Ime
+public static class Ime
 {
     public static void Enable(bool enable)
     {
@@ -31,7 +31,7 @@ public static unsafe class Ime
         int bottom = area.Y + (int)((y + height) * scaleY);
 
         CompositionForm composition = new() { Style = Imm32.StylePoint, CurrentPosition = caret };
-        Imm32.ImmSetCompositionWindow(context, &composition);
+        Imm32.ImmSetCompositionWindow(context, composition);
         CandidateForm candidates = new()
         {
             Index = 0,
@@ -39,7 +39,7 @@ public static unsafe class Ime
             CurrentPosition = new Point { X = caret.X, Y = bottom },
             Area = new Rect { Left = caret.X, Top = caret.Y, Right = caret.X + 1, Bottom = bottom },
         };
-        Imm32.ImmSetCandidateWindow(context, &candidates);
+        Imm32.ImmSetCandidateWindow(context, candidates);
         Imm32.ImmReleaseContext(window.Handle, context);
     }
 }

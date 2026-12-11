@@ -1,8 +1,6 @@
-using System.Runtime.InteropServices;
-
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_SurfaceBuilder_Polygon_Convex
+public partial class IVP_SurfaceBuilder_Polygon_Convex
 {
 	protected IVP_SurfaceBuilder_Polygon_Convex(IVP_Template_Polygon templ)
 	{
@@ -53,15 +51,10 @@ public unsafe partial class IVP_SurfaceBuilder_Polygon_Convex
 			sur_vec.add(ivp_sur);
 		}
 
-		byte* mem;
+		IVP_Compact_Ledge ledge;
 		{
 			IVP_Compact_Ledge_Generator ledge_gen = new IVP_Compact_Ledge_Generator();
-
-			int size = ledge_gen.prepare_compact_ledge(tri_vec);
-
-			mem = (byte*)ivp_malloc_aligned(size, 16);
-			NativeMemory.Clear(mem, (nuint)size);
-			ledge_gen.generate_compact_ledge(mem);
+			ledge = ledge_gen.generate_compact_ledge(tri_vec);
 			ledge_gen.Delete();
 		}
 		{
@@ -69,16 +62,14 @@ public unsafe partial class IVP_SurfaceBuilder_Polygon_Convex
 			tri_vec.clear();
 		}
 
-		this.c_ledge = (IVP_Compact_Ledge*)mem;
+		this.c_ledge = ledge;
 
 		return;
 	}
 
 	protected void init_surface_manager_polygon()
 	{
-		tetras.points_to_edge_hash = new IVP_Hash(500, 2 * sizeof(int), 0);
 		string error = this.tetras.make_triangles();
-		this.tetras.points_to_edge_hash = null;
 
 		if (error != null)
 		{
@@ -94,22 +85,18 @@ public unsafe partial class IVP_SurfaceBuilder_Polygon_Convex
 		}
 		this.tetras.insert_pierce_info();
 
-		byte* mem;
+		IVP_Compact_Ledge ledge;
 		{
 			IVP_U_Vector<IVP_Triangle> tri_vec = new IVP_U_Vector<IVP_Triangle>();
 			this.fill_list_with_all_triangles(tri_vec);
 			{
 				IVP_Compact_Ledge_Generator ledge_gen = new IVP_Compact_Ledge_Generator();
-
-				int size = ledge_gen.prepare_compact_ledge(tri_vec);
-
-				mem = (byte*)ivp_malloc_aligned(size, 16);
-				ledge_gen.generate_compact_ledge(mem);
+				ledge = ledge_gen.generate_compact_ledge(tri_vec);
 				ledge_gen.Delete();
 			}
 		}
 
-		this.c_ledge = (IVP_Compact_Ledge*)mem;
+		this.c_ledge = ledge;
 	}
 
 	protected void fill_list_with_all_triangles(IVP_U_Vector<IVP_Triangle> tri_vec)
@@ -117,27 +104,27 @@ public unsafe partial class IVP_SurfaceBuilder_Polygon_Convex
 		IVP_Triangle tri;
 		for (tri = this.tetras.triangles.first; tri != null; tri = tri.next)
 		{
-			if (tri.flags.is_hidden != 0) continue;
+			if (tri.flags.is_hidden) continue;
 			tri_vec.add(tri);
 		}
 	}
 
-	internal static IVP_Compact_Ledge* convert_template_to_ledge(IVP_Template_Polygon templat)
+	internal static IVP_Compact_Ledge convert_template_to_ledge(IVP_Template_Polygon templat)
 	{
 		if (templat == null) return (null);
 
 		IVP_SurfaceBuilder_Polygon_Convex surman = new IVP_SurfaceBuilder_Polygon_Convex(templat);
-		IVP_Compact_Ledge* res = surman.get_and_remove_compact_ledge();
+		IVP_Compact_Ledge res = surman.get_and_remove_compact_ledge();
 
 		return (res);
 	}
 
-	internal static IVP_Compact_Ledge* convert_templateledgepolygonsoup_to_ledge(IVP_Template_Ledge_Polygon_Soup templat)
+	internal static IVP_Compact_Ledge convert_templateledgepolygonsoup_to_ledge(IVP_Template_Ledge_Polygon_Soup templat)
 	{
 		if (templat == null) return (null);
 
 		IVP_SurfaceBuilder_Polygon_Convex surface_builder = new IVP_SurfaceBuilder_Polygon_Convex(templat);
-		IVP_Compact_Ledge* compact_ledge = surface_builder.get_and_remove_compact_ledge();
+		IVP_Compact_Ledge compact_ledge = surface_builder.get_and_remove_compact_ledge();
 		return (compact_ledge);
 	}
 }

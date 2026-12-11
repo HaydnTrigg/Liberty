@@ -11,7 +11,7 @@ public partial class PathfindManager
         avoiding = false;
         owner = mgr;
         enabled = true;
-        dock_id = -1;
+        obstacle_types = ObjectType.OBJ_ALL;
         give_way = true;
         avoid_obstacles = true;
         target = 0;
@@ -154,7 +154,7 @@ public partial class PathfindManager
         Vector dir = xform.Translation - mid;
         dir.Normalize();
         Vector hit = default;
-        if (intersect_capsule(mid, dir, capsule, ref hit) == 0)
+        if (!intersect_capsule(mid, dir, capsule, ref hit))
         {
             return 3;
         }
@@ -199,7 +199,7 @@ public partial class PathfindManager
         if (fast_length(goal - xform.Translation) > 100.0f)
         {
             Vector side = rotate_toward(to_ship, to_goal, 0.3f);
-            if (intersect_capsule(mid, side, capsule, ref way) == 0)
+            if (!intersect_capsule(mid, side, capsule, ref way))
             {
                 return 3;
             }
@@ -250,8 +250,7 @@ public partial class PathfindManager
             return 4;
         }
 
-        bool free_flight =
-            Std.find<int>(FREE_FLIGHT_BEHAVIORS, behavior) != FREE_FLIGHT_BEHAVIORS.Length;
+        bool free_flight = global::System.Array.IndexOf(FREE_FLIGHT_BEHAVIORS, behavior) != -1;
 
         ref readonly Transform xform = ref owner.owner.get().get_transform();
         if (dest.MagnitudeSquared() < 1.0f)
@@ -273,14 +272,14 @@ public partial class PathfindManager
         }
 
         ScanList? scan = null;
-        GetPilotState(owner).surroundings.get_scanlist(ref scan, 0xFD58);
+        GetPilotState(owner).surroundings.get_scanlist(ref scan, OBJ_BLACKHOLE | OBJ_SATELLITE | OBJ_JUMP_GATE | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_WEAPONS_PLATFORM | OBJ_DESTROYABLE_DEPOT | OBJ_NON_TARGETABLE | OBJ_MISSION_SATELLITE);
         if (scan == null)
         {
             return 4;
         }
 
         ISpatialPartition.Result_2048 found = new ISpatialPartition.Result_2048();
-        ISpatialPartition? spatial = owner.db.get_spatial(7);
+        ISpatialPartition? spatial = owner.db.get_spatial(OBJ_MOON | OBJ_PLANET | OBJ_SUN);
         if (spatial != null)
         {
             spatial.query(new Geometry.Sphere(xform.Translation, 20000.0f), found);
@@ -292,7 +291,7 @@ public partial class PathfindManager
         for (int pass = 0; pass < 2; pass++)
         {
             uint count = pass == 0 ? (uint)scan.count : found.count;
-            uint types = pass == 0 ? 0xFD58u : 7u;
+            ObjectType types = pass == 0 ? (OBJ_BLACKHOLE | OBJ_SATELLITE | OBJ_JUMP_GATE | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_WEAPONS_PLATFORM | OBJ_DESTROYABLE_DEPOT | OBJ_NON_TARGETABLE | OBJ_MISSION_SATELLITE) : (OBJ_MOON | OBJ_PLANET | OBJ_SUN);
             for (uint i = 0; i < count; i++)
             {
                 IObjRW? obj = pass == 0 ? scan.list[i].get() : (IObjRW?)found[i];
@@ -300,13 +299,13 @@ public partial class PathfindManager
                 {
                     continue;
                 }
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
                 obj.get_type(ref type);
                 if ((type & types) == 0)
                 {
                     continue;
                 }
-                bool ship = (type & 7) != 0;
+                bool ship = (type & (OBJ_MOON | OBJ_PLANET | OBJ_SUN)) != 0;
 
                 Capsule capsule = new Capsule();
                 get_obstacle_capsule(obj, capsule);
@@ -320,7 +319,7 @@ public partial class PathfindManager
                 float margin = margin_a < clearance ? clearance : margin_a;
                 capsule.radius += margin;
                 capsule.radius += stop_distance_300 * 0.5f;
-                if (in_capsule(xform.Translation, capsule) != 0)
+                if (in_capsule(xform.Translation, capsule))
                 {
                     float dist = fast_length(capsule.get_center() - dest);
                     if (dist < best)
@@ -346,9 +345,9 @@ public partial class PathfindManager
         obstacle = best_obj.get_id();
         avoiding = true;
 
-        uint type2 = 0;
+        ObjectType type2 = OBJ_NONE;
         best_obj.get_type(ref type2);
-        bool ship2 = (type2 & 7) != 0;
+        bool ship2 = (type2 & (OBJ_MOON | OBJ_PLANET | OBJ_SUN)) != 0;
         if (ship2)
         {
             float dist = fast_length(best_obj.get_position() - xform.Translation);
@@ -384,7 +383,7 @@ public partial class PathfindManager
         }
 
         Vector way = default;
-        if (in_capsule(dest, best_capsule) == 1)
+        if (in_capsule(dest, best_capsule))
         {
             int result = get_way_round(best_capsule, dest, xform, ref way, avoidance.in_atmosphere);
             if (result != 0)
@@ -404,7 +403,7 @@ public partial class PathfindManager
                 radius = (radius < atmosphere ? atmosphere : radius) + 200.0f;
                 Vector dir = dest - xform.Translation;
                 dir.Normalize();
-                if (intersect_sphere(xform.Translation, dir, center, radius, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>()) != 1)
+                if (!intersect_sphere(xform.Translation, dir, center, radius, out _))
                 {
                     return 4;
                 }
@@ -478,7 +477,7 @@ public partial class PathfindManager
             goal.type = 2;
             goal.kind = kind;
         }
-        else if ((ship_type & 0x130000) != 0)
+        else if ((ship_type & (OBJ_FIGHTER | OBJ_FREIGHTER | OBJ_TRANSPORT)) != 0)
         {
             IObjRW? dock = null;
             Vector nudge = default;
@@ -488,13 +487,13 @@ public partial class PathfindManager
                 goal.kind = 4;
                 bool cruise = false;
                 owner.owner.get().is_cruise_active(ref cruise);
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
                 if (goal.@object.get() != null)
                 {
                     goal.@object.get().get_type(ref type);
                 }
 
-                ramp_nudge = !cruise || (type & 0x7F0000) != 0;
+                ramp_nudge = !cruise || (type & OBJ_SHIPS) != 0;
                 if (!ramp_nudge)
                 {
                     GetPilotState(owner).thrust.set_nudge_vec(nudge);
@@ -507,7 +506,7 @@ public partial class PathfindManager
 
     public void update(float interval)
     {
-        if ((ship_type & 0x7F0000) == 0)
+        if ((ship_type & OBJ_SHIPS) == 0)
         {
             return;
         }
@@ -617,23 +616,22 @@ public partial class PathfindManager
                 break;
             }
 
-            case 2:
-            {
-                IObjDB? db = owner.db;
-                if (db == null)
-                {
-                    return 2;
-                }
-                IObjRW? obj = db.find_object(user_zone.@object);
-                if (obj == null)
-                {
-                    return 2;
-                }
-                user_zone.sphere.center = obj.get_position();
-                goto case 0;
-            }
-
             case 0:
+            case 2:
+                if (user_zone.type == 2)
+                {
+                    IObjDB? db = owner.db;
+                    if (db == null)
+                    {
+                        return 2;
+                    }
+                    IObjRW? obj = db.find_object(user_zone.@object);
+                    if (obj == null)
+                    {
+                        return 2;
+                    }
+                    user_zone.sphere.center = obj.get_position();
+                }
                 dist = user_zone.sphere.get_distance(ship);
                 dir = user_zone.sphere.center - ship;
                 dir.Normalize();
@@ -673,7 +671,7 @@ public partial class PathfindManager
 
         PilotState? state = GetPilotState(owner);
         position = new Vector(0.0f, 0.0f, 0.0f);
-        IObjRW? obj = state.surroundings.find_obstacle(id, (uint)dock_id);
+        IObjRW? obj = state.surroundings.find_obstacle(id, obstacle_types);
         if (obj != null)
         {
             position = TurnHelper.get_away_direction(state.info, obj);

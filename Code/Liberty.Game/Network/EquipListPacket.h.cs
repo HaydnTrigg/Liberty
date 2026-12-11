@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
 
@@ -9,18 +10,17 @@ public partial class PacketEquipItem
     public ushort id = 0;
     public bool equipped = false;
     public bool temporary = false;
-    public ushort hardpointLength = 0;
-    public byte[]? hardpoint;
+    public string? hardpoint;
 }
 
 public partial class PacketEquipList
 {
-    public StdList<PacketEquipItem?> GetItems()
+    public List<PacketEquipItem?> GetItems()
     {
         return items;
     }
 
-    private StdList<PacketEquipItem?> items = new();
+    private List<PacketEquipItem?> items = new();
 }
 
 public partial class CDAPEquipListPacket : CDAPacket

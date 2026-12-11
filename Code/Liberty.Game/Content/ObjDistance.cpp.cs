@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class NpcObjectInfo
 {
@@ -23,7 +24,7 @@ public partial class ObjDistance
     public ObjDistance(NpcObjectInfo? info)
     {
         id = 0;
-        rep = info!.rep.ptr;
+        rep = info!.rep.@object;
         system = info.system;
         nickname = info.nickname;
     }
@@ -36,21 +37,25 @@ public partial class ObjDistance
 
     public void cancel_comm(uint comm)
     {
-        for (StdVector<ObjDistance.Comm>.Iterator it = comms.begin(); it != comms.end(); ++it)
+        for (int index = 0; index < comms.Count; index++)
         {
-            if (it.Value.id == comm)
+            ObjDistance.Comm entry = comms[index];
+            if (entry.id == comm)
             {
-                system!.send_comm(id, it.Value.receiver, it.Value.voice, 0, 0,
-                    in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), 0.5f);
-                comms.erase(it);
+                system!.send_comm(id, entry.receiver, entry.voice, 0, 0, null, 0.5f);
+                comms.RemoveAt(index);
                 return;
             }
         }
     }
 
-    public void set_comms(StdVector<ObjDistance.Comm> list)
+    public void set_comms(List<ObjDistance.Comm> list)
     {
-        comms.CopyFromDeep(list);
+        comms.Clear();
+        foreach (ObjDistance.Comm entry in list)
+        {
+            comms.Add(entry.Clone());
+        }
     }
 
     public uint get_affiliation()

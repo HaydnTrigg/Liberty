@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Liberty.Graphics.FixedFunction;
 using Liberty.Graphics.Interop;
 using Liberty.Graphics.Resources;
@@ -7,7 +8,7 @@ using Liberty.Platform;
 
 namespace Liberty.Graphics;
 
-public sealed unsafe partial class RenderPipeline
+public sealed partial class RenderPipeline
 {
     private const uint PrimitiveTriangleFan = D3D8Values.PrimitiveTriangleFan;
 
@@ -20,7 +21,7 @@ public sealed unsafe partial class RenderPipeline
     private uint samplersDirty = 0xFF;
     private uint texturesDirty = 0xFF;
     private DrawConstants drawConstants;
-    private uint boundFormat = uint.MaxValue;
+    private VertexFormat? boundFormat;
 
     private void ResetStage(uint stage)
     {
@@ -34,7 +35,8 @@ public sealed unsafe partial class RenderPipeline
         stagesDirty = true;
     }
 
-    private void TextureLevelWritten(uint id, Texture texture, int face, int level, byte* data, int size) => CensusTextureLevel(id, texture, face, level, data, size);
+    private void TextureLevelWritten(uint id, Texture texture, int face, int level, ReadOnlySpan<byte> data, int size) =>
+        CensusTextureLevel(id, texture, face, level, data, size);
 
 
 
@@ -57,7 +59,7 @@ public sealed unsafe partial class RenderPipeline
     {
         transformsDirty = lightingDirty = stagesDirty = drawDirty = outputDirty = true;
         samplersDirty = texturesDirty = 0xFF;
-        boundFormat = uint.MaxValue;
+        boundFormat = null;
     }
 
     private void InvalidateViewport() => outputDirty = drawDirty = true;
@@ -108,17 +110,17 @@ public sealed unsafe partial class RenderPipeline
 
     private uint StageStateOf(int stage, StageState state) => stageStates[stage, (int)state];
 
-    private void Flush(uint vertexFormat)
+    private void Flush(VertexFormat vertexFormat)
     {
         FixedFunctionDevice functions = fixedFunction!;
-        ID3D11DeviceContext* context = device!.Context;
-        if (boundFormat == uint.MaxValue)
+        ID3D11DeviceContext context = device!.Context;
+        if (boundFormat == null)
         {
             functions.Bind();
         }
         if (boundFormat != vertexFormat)
         {
-            context->IASetInputLayout(functions.Layout(vertexFormat));
+            context.IASetInputLayout(functions.Layout(vertexFormat));
             boundFormat = vertexFormat;
             drawDirty = true;
         }
@@ -142,7 +144,7 @@ public sealed unsafe partial class RenderPipeline
             WriteStages(functions);
             stagesDirty = false;
         }
-        if (drawDirty || drawConstants.VertexFormat != vertexFormat)
+        if (drawDirty || drawConstants.VertexFormat != (uint)vertexFormat)
         {
             WriteDrawConstants(functions, vertexFormat);
             drawDirty = false;
@@ -153,25 +155,25 @@ public sealed unsafe partial class RenderPipeline
         }
     }
 
-    private void WriteOutputStates(FixedFunctionDevice functions, ID3D11DeviceContext* context)
+    private void WriteOutputStates(FixedFunctionDevice functions, ID3D11DeviceContext context)
     {
         Viewport shifted = viewport;
         shifted.TopLeftX += 0.5f;
         shifted.TopLeftY += 0.5f;
-        context->RSSetViewports(1, &shifted);
+        context.RSSetViewport(shifted);
 
         BlendKey blend = new(RenderStateOf(RenderState.AlphaBlendEnable) != 0, RenderStateOf(RenderState.SourceBlend),
             RenderStateOf(RenderState.DestinationBlend), RenderStateOf(RenderState.BlendOperation), RenderStateOf(RenderState.ColorWriteEnable));
-        context->OMSetBlendState(functions.Blend(blend), null, 0xFFFFFFFF);
+        context.OMSetBlendState(functions.Blend(blend), 0xFFFFFFFF);
 
         DepthStencilKey depth = new(RenderStateOf(RenderState.ZEnable) != 0, RenderStateOf(RenderState.ZWriteEnable) != 0,
             RenderStateOf(RenderState.ZFunction), RenderStateOf(RenderState.StencilEnable) != 0, RenderStateOf(RenderState.StencilFail),
             RenderStateOf(RenderState.StencilZFail), RenderStateOf(RenderState.StencilPass), RenderStateOf(RenderState.StencilFunction),
             (byte)RenderStateOf(RenderState.StencilMask), (byte)RenderStateOf(RenderState.StencilWriteMask));
-        context->OMSetDepthStencilState(functions.DepthStencil(depth), RenderStateOf(RenderState.StencilReference) & 0xFF);
+        context.OMSetDepthStencilState(functions.DepthStencil(depth), RenderStateOf(RenderState.StencilReference) & 0xFF);
 
         int depthBias = (int)MathF.Round(-(float)RenderStateOf(RenderState.ZBias) * (1 << 24) / 65535.0f);
-        context->RSSetState(functions.Rasterizer(new RasterizerKey(RenderStateOf(RenderState.FillMode), RenderStateOf(RenderState.CullMode), depthBias)));
+        context.RSSetState(functions.Rasterizer(new RasterizerKey(RenderStateOf(RenderState.FillMode), RenderStateOf(RenderState.CullMode), depthBias)));
     }
 
     private void WriteTransforms(FixedFunctionDevice functions)
@@ -181,7 +183,7 @@ public sealed unsafe partial class RenderPipeline
         Matrix4x4 worldView = world * view;
         Matrix4x4.Invert(worldView, out Matrix4x4 inverse);
         constants.World = new WorldTransform { WorldView = worldView, Normal = Matrix4x4.Transpose(inverse) };
-        functions.WriteConstants(0, &constants, (uint)sizeof(TransformConstants));
+        functions.WriteConstants(0, constants);
     }
 
     private void WriteLighting(FixedFunctionDevice functions)
@@ -199,7 +201,7 @@ public sealed unsafe partial class RenderPipeline
             (RenderStateOf(RenderState.ColorVertex) != 0 ? 16u : 0);
         constants.MaterialSources = (RenderStateOf(RenderState.DiffuseMaterialSource) & 3) | (RenderStateOf(RenderState.AmbientMaterialSource) & 3) << 2 |
             (RenderStateOf(RenderState.SpecularMaterialSource) & 3) << 4 | (RenderStateOf(RenderState.EmissiveMaterialSource) & 3) << 6;
-        functions.WriteConstants(1, &constants, (uint)sizeof(LightingConstants));
+        functions.WriteConstants(1, constants);
     }
 
     private void WriteStages(FixedFunctionDevice functions)
@@ -239,28 +241,27 @@ public sealed unsafe partial class RenderPipeline
         constants.AlphaReference = RenderStateOf(RenderState.AlphaReference);
         constants.SpecularEnable = RenderStateOf(RenderState.SpecularEnable) != 0 ? 1u : 0;
         constants.NoTexture = FixedFunctionConstants.NoTexture;
-        functions.WriteConstants(2, &constants, (uint)sizeof(PixelConstants));
+        functions.WriteConstants(2, constants);
     }
 
-    private void WriteDrawConstants(FixedFunctionDevice functions, uint vertexFormat)
+    private void WriteDrawConstants(FixedFunctionDevice functions, VertexFormat vertexFormat)
     {
         DrawConstants constants = new()
         {
-            VertexFormat = vertexFormat,
+            VertexFormat = (uint)vertexFormat,
             FogFromW = projection.M14 != 0 || projection.M24 != 0 || projection.M34 != 0 || projection.M44 != 1 ? 1u : 0,
             Screen = new Vector4(viewport.TopLeftX, viewport.TopLeftY, viewport.Width, viewport.Height),
             DepthRange = new Vector4(viewport.MinDepth, viewport.MaxDepth, 0, 0),
         };
-        uint* sizes = &constants.TextureSize0;
         for (int set = 0; set < StageCount; set++)
         {
-            sizes[set] = set < VertexFormat.TextureSets(vertexFormat) ? (uint)VertexFormat.TextureSetSize(vertexFormat, set) : 4u;
+            constants.TextureSizes[set] = set < vertexFormat.TextureSets() ? (uint)vertexFormat.TextureSetSize(set) : 4u;
         }
         drawConstants = constants;
-        functions.WriteConstants(3, &constants, (uint)sizeof(DrawConstants));
+        functions.WriteConstants(3, constants);
     }
 
-    private void WriteTextures(FixedFunctionDevice functions, ID3D11DeviceContext* context)
+    private void WriteTextures(FixedFunctionDevice functions, ID3D11DeviceContext context)
     {
         for (int stage = 0; stage < StageCount; stage++)
         {
@@ -268,18 +269,18 @@ public sealed unsafe partial class RenderPipeline
             if ((texturesDirty & bit) != 0)
             {
                 Texture? texture = TextureOf(stageTextures[stage]);
-                ID3D11ShaderResourceView* plane = texture != null && !texture.IsCube ? texture.View : null;
-                ID3D11ShaderResourceView* cube = texture != null && texture.IsCube ? texture.View : null;
-                context->PSSetShaderResources((uint)stage, 1, &plane);
-                context->PSSetShaderResources((uint)stage + StageCount, 1, &cube);
+                ID3D11ShaderResourceView? plane = texture != null && !texture.IsCube ? texture.View : null;
+                ID3D11ShaderResourceView? cube = texture != null && texture.IsCube ? texture.View : null;
+                context.PSSetShaderResources((uint)stage, [plane]);
+                context.PSSetShaderResources((uint)stage + StageCount, [cube]);
             }
             if ((samplersDirty & bit) != 0)
             {
-                ID3D11SamplerState* sampler = functions.Sampler(new SamplerKey(StageStateOf(stage, StageState.MinificationFilter),
+                ID3D11SamplerState? sampler = functions.Sampler(new SamplerKey(StageStateOf(stage, StageState.MinificationFilter),
                     StageStateOf(stage, StageState.MagnificationFilter), StageStateOf(stage, StageState.MipFilter), StageStateOf(stage, StageState.AddressU),
                     StageStateOf(stage, StageState.AddressV), StageStateOf(stage, StageState.AddressW), StageStateOf(stage, StageState.BorderColor),
                     StageStateOf(stage, StageState.MaxMipLevel), StageStateOf(stage, StageState.MipMapLodBias), StageStateOf(stage, StageState.MaxAnisotropy)));
-                context->PSSetSamplers((uint)stage, 1, &sampler);
+                context.PSSetSamplers((uint)stage, [sampler]);
             }
         }
         texturesDirty = samplersDirty = 0;
@@ -320,10 +321,7 @@ public sealed unsafe partial class RenderPipeline
         return fixedFunction!.IsValid;
     }
 
-    private void BindVertexBuffer(ID3D11Buffer* buffer, uint stride, uint offset)
-    {
-        device!.Context->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
-    }
+    private void BindVertexBuffer(ID3D11Buffer? buffer, uint stride, uint offset) => device!.Context.IASetVertexBuffer(0, buffer, stride, offset);
 
     private bool UploadFan(ReadOnlySpan<ushort> fan, uint primitives, out uint startIndex)
     {
@@ -341,21 +339,18 @@ public sealed unsafe partial class RenderPipeline
     private bool UploadIndices(ReadOnlySpan<ushort> indices, out uint startIndex)
     {
         startIndex = 0;
-        fixed (ushort* data = indices)
+        ID3D11Buffer? buffer = fixedFunction!.UploadIndices(indices, out uint offset);
+        if (buffer == null)
         {
-            ID3D11Buffer* buffer = fixedFunction!.UploadIndices(data, (uint)indices.Length * 2, out uint offset);
-            if (buffer == null)
-            {
-                return false;
-            }
-            device!.Context->IASetIndexBuffer(buffer, DxgiFormat.R16Uint, 0);
-            startIndex = offset / 2;
+            return false;
         }
+        device!.Context.IASetIndexBuffer(buffer, DxgiFormat.R16Uint, 0);
+        startIndex = offset / 2;
         return true;
     }
 
     private void Topology(uint type) =>
-        device!.Context->IASetPrimitiveTopology(type == PrimitiveTriangleFan ? PrimitiveTopology.TriangleList : (PrimitiveTopology)type);
+        device!.Context.IASetPrimitiveTopology(type == PrimitiveTriangleFan ? PrimitiveTopology.TriangleList : (PrimitiveTopology)type);
 
     private static ushort[] FanOfVertices(uint first, uint count)
     {
@@ -367,9 +362,12 @@ public sealed unsafe partial class RenderPipeline
         return fan;
     }
 
-    public void Draw(uint type, uint vertexFormat, void* vertices, uint vertexCount)
+    public void Draw<T>(uint type, VertexFormat vertexFormat, ReadOnlySpan<T> vertices, uint vertexCount) where T : unmanaged =>
+        Draw(type, vertexFormat, MemoryMarshal.AsBytes(vertices), vertexCount);
+
+    private void Draw(uint type, VertexFormat vertexFormat, ReadOnlySpan<byte> vertices, uint vertexCount)
     {
-        if (vertices == null || vertexCount == 0)
+        if (vertices.IsEmpty || vertexCount == 0)
         {
             return;
         }
@@ -378,8 +376,9 @@ public sealed unsafe partial class RenderPipeline
         {
             return;
         }
-        uint stride = (uint)VertexFormat.Size(vertexFormat);
-        ID3D11Buffer* buffer = fixedFunction!.UploadVertices(vertices, stride * vertexCount, stride, out uint offset);
+        uint stride = (uint)vertexFormat.Size();
+        ReadOnlySpan<byte> drawn = vertices[..(int)(stride * vertexCount)];
+        ID3D11Buffer? buffer = fixedFunction!.UploadVertices(drawn, stride, out uint offset);
         if (buffer == null)
         {
             return;
@@ -387,26 +386,29 @@ public sealed unsafe partial class RenderPipeline
         Flush(vertexFormat);
         BindVertexBuffer(buffer, stride, offset);
         Topology(type);
-        TraceDraw("draw_primitive", type, vertexFormat, primitives,
-            Tracing ? DataHash(new ReadOnlySpan<byte>(vertices, (int)(stride * vertexCount)), default) : 0);
+        TraceDraw("draw_primitive", type, vertexFormat, primitives, Tracing ? DataHash(drawn, default) : 0);
         if (type == PrimitiveTriangleFan)
         {
             if (!UploadFan(FanOfVertices(0, vertexCount), primitives, out uint startIndex))
             {
                 return;
             }
-            device!.Context->DrawIndexed(primitives * 3, startIndex, 0);
+            device!.Context.DrawIndexed(primitives * 3, startIndex, 0);
         }
         else
         {
-            device!.Context->Draw(ElementCount(type, primitives), 0);
+            device!.Context.Draw(ElementCount(type, primitives), 0);
         }
         ForgetSelection();
     }
 
-    public void DrawIndexed(uint type, uint vertexFormat, void* vertices, uint vertexCount, ushort* indices, uint indexCount)
+    public void DrawIndexed<T>(uint type, VertexFormat vertexFormat, ReadOnlySpan<T> vertices, uint vertexCount, ReadOnlySpan<ushort> indices,
+        uint indexCount) where T : unmanaged =>
+        DrawIndexed(type, vertexFormat, MemoryMarshal.AsBytes(vertices), vertexCount, indices, indexCount);
+
+    private void DrawIndexed(uint type, VertexFormat vertexFormat, ReadOnlySpan<byte> vertices, uint vertexCount, ReadOnlySpan<ushort> indices, uint indexCount)
     {
-        if (vertices == null || vertexCount == 0 || indices == null || indexCount == 0)
+        if (vertices.IsEmpty || vertexCount == 0 || indices.IsEmpty || indexCount == 0)
         {
             return;
         }
@@ -415,8 +417,9 @@ public sealed unsafe partial class RenderPipeline
         {
             return;
         }
-        uint stride = (uint)VertexFormat.Size(vertexFormat);
-        ID3D11Buffer* buffer = fixedFunction!.UploadVertices(vertices, stride * vertexCount, stride, out uint offset);
+        uint stride = (uint)vertexFormat.Size();
+        ReadOnlySpan<byte> drawn = vertices[..(int)(stride * vertexCount)];
+        ID3D11Buffer? buffer = fixedFunction!.UploadVertices(drawn, stride, out uint offset);
         if (buffer == null)
         {
             return;
@@ -424,16 +427,15 @@ public sealed unsafe partial class RenderPipeline
         Flush(vertexFormat);
         BindVertexBuffer(buffer, stride, offset);
         Topology(type);
-        ReadOnlySpan<ushort> source = new(indices, (int)indexCount);
+        ReadOnlySpan<ushort> source = indices[..(int)indexCount];
         bool uploaded = type == PrimitiveTriangleFan ? UploadFan(source, primitives, out uint startIndex) :
             UploadIndices(source[..(int)ElementCount(type, primitives)], out startIndex);
         if (!uploaded)
         {
             return;
         }
-        TraceDraw("draw_indexed_primitive", type, vertexFormat, primitives,
-            Tracing ? DataHash(new ReadOnlySpan<byte>(vertices, (int)(stride * vertexCount)), source) : 0);
-        device!.Context->DrawIndexed(ElementCount(type, primitives), startIndex, 0);
+        TraceDraw("draw_indexed_primitive", type, vertexFormat, primitives, Tracing ? DataHash(drawn, source) : 0);
+        device!.Context.DrawIndexed(ElementCount(type, primitives), startIndex, 0);
         ForgetSelection();
     }
 
@@ -443,9 +445,9 @@ public sealed unsafe partial class RenderPipeline
         selectedIndexBuffer = 0;
     }
 
-    private bool BindSelectedVertexBuffer(out uint vertexFormat)
+    private bool BindSelectedVertexBuffer(out VertexFormat vertexFormat)
     {
-        vertexFormat = 0;
+        vertexFormat = VertexFormat.None;
         GeometryBuffer? buffer = VertexBufferOf(selectedVertexBuffer);
         if (buffer == null || !buffer.HasMemory)
         {
@@ -473,7 +475,7 @@ public sealed unsafe partial class RenderPipeline
         {
             SelectVertexBufferOrNone(vertexBuffer);
         }
-        if (!BindSelectedVertexBuffer(out uint vertexFormat))
+        if (!BindSelectedVertexBuffer(out VertexFormat vertexFormat))
         {
             return;
         }
@@ -486,17 +488,18 @@ public sealed unsafe partial class RenderPipeline
             {
                 return;
             }
-            device!.Context->DrawIndexed(primitives * 3, startIndex, 0);
+            device!.Context.DrawIndexed(primitives * 3, startIndex, 0);
         }
         else
         {
-            device!.Context->Draw(ElementCount(type, primitives), start);
+            device!.Context.Draw(ElementCount(type, primitives), start);
         }
     }
 
-    public GraphicsResult DrawIndexedVertexBuffer(uint type, uint vertexBuffer, uint baseVertex, uint vertexCount, ushort* indices, uint indexCount)
+    public GraphicsResult DrawIndexedVertexBuffer(uint type, uint vertexBuffer, uint baseVertex, uint vertexCount, ReadOnlySpan<ushort> indices,
+        uint indexCount)
     {
-        if (vertexBuffer == 0 || vertexCount == 0 || indices == null || indexCount == 0)
+        if (vertexBuffer == 0 || vertexCount == 0 || indices.IsEmpty || indexCount == 0)
         {
             return GraphicsResult.Invalid;
         }
@@ -507,11 +510,11 @@ public sealed unsafe partial class RenderPipeline
         }
 
         uint start = 0;
-        if (LockIndexBuffer(SpecialId, &start, indexCount, out void* data) != GraphicsResult.Ok)
+        if (LockIndexBuffer(SpecialId, ref start, indexCount, out Memory<ushort> locked) != GraphicsResult.Ok)
         {
             return GraphicsResult.Failed;
         }
-        Buffer.MemoryCopy(indices, data, indexCount * 2, indexCount * 2);
+        indices[..(int)indexCount].CopyTo(locked.Span);
         UnlockIndexBuffer(SpecialId);
 
         if (vertexBuffer != SpecialId)
@@ -541,7 +544,7 @@ public sealed unsafe partial class RenderPipeline
             Log.Once(LogSeverity.Warning, "Draw without index buffer", "Liberty.Graphics: an indexed draw without an index buffer selected");
             return GraphicsResult.Failed;
         }
-        if (!BindSelectedVertexBuffer(out uint vertexFormat))
+        if (!BindSelectedVertexBuffer(out VertexFormat vertexFormat))
         {
             return GraphicsResult.Failed;
         }
@@ -554,11 +557,11 @@ public sealed unsafe partial class RenderPipeline
             {
                 return GraphicsResult.Failed;
             }
-            device!.Context->DrawIndexed(primitives * 3, fanStart, (int)selectedBaseVertex);
+            device!.Context.DrawIndexed(primitives * 3, fanStart, (int)selectedBaseVertex);
             return GraphicsResult.Ok;
         }
-        device!.Context->IASetIndexBuffer(indexBuffer.Buffer, DxgiFormat.R16Uint, 0);
-        device!.Context->DrawIndexed(ElementCount(type, primitives), startIndex, (int)selectedBaseVertex);
+        device!.Context.IASetIndexBuffer(indexBuffer.Buffer, DxgiFormat.R16Uint, 0);
+        device!.Context.DrawIndexed(ElementCount(type, primitives), startIndex, (int)selectedBaseVertex);
         return GraphicsResult.Ok;
     }
 

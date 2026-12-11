@@ -1,5 +1,7 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
+using static System.FormattableString;
 using static Liberty.Client.explosion_cpp;
 
 public partial class Action_Explode : IAction
@@ -152,10 +154,10 @@ public partial class Action_Explode
 
     private void break_up()
     {
-        StdVector<CObject?> parts = new StdVector<CObject?>();
+        List<CObject> parts = [];
         detach_parts(@object.get_index(), (uint)explosion.numChildPieces, parts);
 
-        foreach (CObject? part in parts)
+        foreach (CObject part in parts)
         {
             if (part.hierarchy_radius() <= 0.0f)
             {
@@ -195,44 +197,44 @@ public partial class Action_Explode
         }
     }
 
-    private void detach_parts(int index, uint max, StdVector<CObject?> parts)
+    private void detach_parts(int index, uint max, List<CObject> parts)
     {
-        int child = DALib.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+        int child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
         if (child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
             while (child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
                 detach_parts(child, max, parts);
-                child = DALib.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+                child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
             }
             return;
         }
 
-        int parent = DALib.Engine.GetInstanceParent(index);
+        int parent = EngineHost.Engine.GetInstanceParent(index);
         if (parent == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
             return;
         }
 
-        CObject? part = (CObject?)DALib.Engine.GetUserObject(index);
-        CObject? parentObject = (CObject?)DALib.Engine.GetUserObject(parent);
+        CObject? part = (CObject?)EngineHost.Engine.GetUserObject(index);
+        CObject? parentObject = (CObject?)EngineHost.Engine.GetUserObject(parent);
 
-        DALib.Engine.DestroyJoint(parent, index);
+        EngineHost.Engine.DestroyJoint(parent, index);
         if (part == parentObject)
         {
-            if ((uint)parts.size() < max)
+            if ((uint)parts.Count < max)
             {
                 part = CObject.Alloc(CObject.Class.COBJECT_MASK);
-                DALib.Engine.SetInstanceHandler(index, part);
+                EngineHost.Engine.SetInstanceHandler(index, part);
                 part.open(parentObject.get_archetype());
-                parts.push_back(part);
+                parts.Add(part);
             }
             else
             {
-                DALib.Engine.DestroyInstance(index);
+                EngineHost.Engine.DestroyInstance(index);
             }
         }
-        else if ((uint)parts.size() < max)
+        else if ((uint)parts.Count < max)
         {
             if (part.animTechnique == CObject.ANIM_ATTACHED)
             {
@@ -245,7 +247,7 @@ public partial class Action_Explode
             {
                 PhySys.DeactivatePhysics(part);
             }
-            parts.push_back(part);
+            parts.Add(part);
         }
         else
         {
@@ -261,12 +263,11 @@ public partial class Action_Explode
             radius = explosion.innardsDebrisRadius;
         }
 
-        int count = explosion.innardsDebrisObjects.size();
+        int count = explosion.innardsDebrisObjects.Count;
         if (count <= 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR),
-                "%s(%d) : *** ERROR: [Explosion] %s has innards_debris_num = %g, but has no 'innards_debris_object =' entries",
-                "Lancer/space/explosion.cpp", 420, explosion.id.get_string(), (double)explosion.innardsDebrisNum);
+            GameLog.Error(
+                Invariant($"Lancer/space/explosion.cpp(420) : *** ERROR: [Explosion] {explosion.id.get_string()} has innards_debris_num = {(double)explosion.innardsDebrisNum:G6}, but has no 'innards_debris_object =' entries"));
             return;
         }
 
@@ -312,7 +313,7 @@ public static partial class Globals
                 arch.AddRef();
             }
         }
-        foreach (ref var name in explosion.innardsDebrisObjects)
+        foreach (ID_String name in explosion.innardsDebrisObjects)
         {
             Archetype.Root? root = Archetype.GetSimple(name.id);
             if (root != null)
@@ -337,7 +338,7 @@ public static partial class Globals
                 arch.Release();
             }
         }
-        foreach (ref var name in explosion.innardsDebrisObjects)
+        foreach (ID_String name in explosion.innardsDebrisObjects)
         {
             Archetype.Root? root = Archetype.GetSimple(name.id);
             if (root != null)
@@ -357,36 +358,33 @@ internal static partial class explosion_cpp
 {
     internal static int RandInt(int n)
     {
-        return CRuntime.rand() * n / 32768;
+        return GameRandom.Next(n);
     }
 
-    internal static DebrisArch? PickDebrisType(StdVector<Archetype.Explosion.Debris> types)
+    internal static DebrisArch? PickDebrisType(IEnumerable<Archetype.Explosion.Debris> types)
     {
         float r = (float)frand();
         float sum = 0.0f;
-        int index = -1;
-        int count = types.size();
-
-        for (int i = 0; i < count; i++)
+        Archetype.Explosion.Debris? picked = null;
+        foreach (Archetype.Explosion.Debris type in types)
         {
-            sum += types[i].count;
+            sum += type.count;
             if (r < sum)
             {
-                index = i;
+                picked = type;
                 break;
             }
         }
 
-        if (index == -1)
+        if (picked == null)
         {
             return Debris_DefaultArch();
         }
 
-        DebrisArch? arch = Debris_FindArch(types[index].type.id);
+        DebrisArch? arch = Debris_FindArch(picked.type.id);
         if (arch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Exploding: Couldn't find debris_type[%s]. using default.",
-                "Lancer/space/explosion.cpp", 76, types[index].type.get_string());
+            GameLog.Warning($"Lancer/space/explosion.cpp(76) : *** WARNING: Exploding: Couldn't find debris_type[{picked.type.get_string()}]. using default.");
             return Debris_DefaultArch();
         }
         return arch;

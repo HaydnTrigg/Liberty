@@ -1,5 +1,7 @@
 global using static Liberty.Client.ShipViewControl_h;
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
 public partial class ShipViewHardpoint
@@ -50,9 +52,9 @@ public partial class ShipViewControl : WinControl
     public int selected;
     public Vector dragYpr;
     public Vector lastMouse;
-    public StdVector<Object3D?> icons = new();
-    public StdVector<HpAttachmentType> types = new();
-    public StdVector<ShipViewHardpoint> hardpoints = new();
+    public List<Object3D?> icons = [];
+    public List<HpAttachmentType> types = [];
+    public List<ShipViewHardpoint> hardpoints = [];
 }
 
 public static partial class ShipViewControl_h

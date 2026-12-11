@@ -1,19 +1,25 @@
 
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
 namespace Liberty.Client;
 using static Liberty.Client.KeyMap_cpp;
 
 public partial class KeySet
 {
     public string name = "";
-    public StdList<KeyCmd?> cmds = new();
+    public List<KeyCmd?> cmds = [];
 }
 
 public partial class EventRegistry
 {
-    public StdMultiMap<int, Event.Handler?> handlers = new();
+    public Dictionary<int, List<Event.Handler?>> handlers = [];
     public Event.Handler? currentHandler;
-    public StdVector<Event.Handler?> handlerStack = new();
-    public StdList<Event.Handler?> cancelStack = new();
+    public List<Event.Handler?> handlerStack = [];
+    public List<Event.Handler?> cancelStack = [];
 }
 
 public static partial class Event
@@ -23,62 +29,45 @@ public static partial class Event
 
         void add(int @event)
         {
-            Registry().handlers.insert(new StdPair<int, Event.Handler?>(@event, this));
+            Dictionary<int, List<Event.Handler?>> handlers = Registry().handlers;
+            if (!handlers.TryGetValue(@event, out List<Event.Handler?>? registered))
+            {
+                handlers[@event] = registered = [];
+            }
+            registered.Add(this);
         }
 
         void remove(int @event)
         {
-            StdMultiMap<int, Event.Handler?> handlers = Registry().handlers;
-            var range = handlers.equal_range(@event);
-            for (var it = range.first; it != range.second;)
+            Dictionary<int, List<Event.Handler?>> handlers = Registry().handlers;
+            if (handlers.TryGetValue(@event, out List<Event.Handler?>? registered) &&
+                registered.RemoveAll(handler => handler == this) != 0 && registered.Count == 0)
             {
-                if (it.Value.second == this)
-                {
-                    it = handlers.erase(it);
-                }
-                else
-                {
-                    ++it;
-                }
+                handlers.Remove(@event);
             }
         }
 
         void remove_all()
         {
-            StdMultiMap<int, Event.Handler?> handlers = Registry().handlers;
-            for (var it = handlers.begin(); it != handlers.end();)
+            Dictionary<int, List<Event.Handler?>> handlers = Registry().handlers;
+            foreach ((int @event, List<Event.Handler?> registered) in handlers)
             {
-                if (it.Value.second == this)
+                if (registered.RemoveAll(handler => handler == this) != 0 && registered.Count == 0)
                 {
-                    it = handlers.erase(it);
-                }
-                else
-                {
-                    ++it;
+                    handlers.Remove(@event);
                 }
             }
         }
 
         void remove_cancel()
         {
-            StdList<Event.Handler?> cancelStack = Registry().cancelStack;
-            for (var it = cancelStack.begin(); it != cancelStack.end();)
-            {
-                if (it.Value == this)
-                {
-                    it = cancelStack.erase(it);
-                }
-                else
-                {
-                    ++it;
-                }
-            }
+            Registry().cancelStack.RemoveAll(handler => handler == this);
         }
 
         void add_cancel()
         {
             remove_cancel();
-            Registry().cancelStack.push_back(this);
+            Registry().cancelStack.Add(this);
         }
     }
 }
@@ -87,15 +76,15 @@ public partial class KeyCmd
 {
     public bool match(Key key, KeyMapState @event)
     {
-        if ((state & (@event.down ? KEYCMD_KEYDOWN : KEYCMD_KEYUP)) == 0)
+        if ((state & (@event.down ? KeyCommandStates.KeyDown : KeyCommandStates.KeyUp)) == 0)
         {
             return false;
         }
-        if (@event.repeat && (state & KEYCMD_REPEAT) == 0)
+        if (@event.repeat && (state & KeyCommandStates.Repeat) == 0)
         {
             return false;
         }
-        if ((state & KEYCMD_SHIFT_IGNORE) != 0)
+        if ((state & KeyCommandStates.ShiftIgnore) != 0)
         {
             return true;
         }
@@ -125,35 +114,35 @@ public partial class KeyCmd
             }
             else if (reader.is_value("state"))
             {
-                int flags = 0;
+                KeyCommandStates flags = KeyCommandStates.None;
                 for (int i = 0; !reader.is_value_empty((uint)i); i++)
                 {
                     string? value = reader.get_value_string((uint)i);
-                    if (CRuntime.StrICmp(value, "keydown") == 0)
+                    if (string.Equals(value, "keydown", StringComparison.OrdinalIgnoreCase))
                     {
-                        flags |= KEYCMD_KEYDOWN;
+                        flags |= KeyCommandStates.KeyDown;
                     }
-                    else if (CRuntime.StrICmp(value, "keyup") == 0)
+                    else if (string.Equals(value, "keyup", StringComparison.OrdinalIgnoreCase))
                     {
-                        flags |= KEYCMD_KEYUP;
+                        flags |= KeyCommandStates.KeyUp;
                     }
-                    else if (CRuntime.StrICmp(value, "repeat") == 0)
+                    else if (string.Equals(value, "repeat", StringComparison.OrdinalIgnoreCase))
                     {
-                        flags |= KEYCMD_REPEAT;
+                        flags |= KeyCommandStates.Repeat;
                     }
-                    else if (CRuntime.StrICmp(value, "shift_ignore") == 0)
+                    else if (string.Equals(value, "shift_ignore", StringComparison.OrdinalIgnoreCase))
                     {
-                        flags |= KEYCMD_SHIFT_IGNORE;
+                        flags |= KeyCommandStates.ShiftIgnore;
                     }
                 }
-                state = flags != 0 ? flags : KEYCMD_KEYDOWN;
+                state = flags != KeyCommandStates.None ? flags : KeyCommandStates.KeyDown;
             }
             else if (reader.is_value("key"))
             {
                 Key key = new();
                 if (key.read(reader))
                 {
-                    keys.push_back(key);
+                    keys.Add(key);
                 }
             }
         }
@@ -169,27 +158,20 @@ public partial class Key
         modifiers = 0;
 
         string? value = reader.get_value_string(0);
-        if (CRuntime.CharAt(value!, 0) == '"')
+        if (value!.StartsWith('"'))
         {
-            key = (sbyte)CRuntime.AnsiByte(CRuntime.CharAt(value!, 1));
+            key = value.Length > 1 ? (sbyte)value[1] : 0;
         }
-        else if (CRuntime.CharAt(value!, 0) == '0')
+        else if (value.StartsWith('0'))
         {
-            int scanned = CFormat.Sscanf(value!, "%X", out ScanValues values);
-            values.Assign(0, ref key);
-            if (scanned != 1)
-            {
-                key = 0;
-                return false;
-            }
+            key = unchecked((int)LeadingNumber.Hexadecimal(value));
         }
         else
         {
-            int code = CRuntime.atoi(value);
+            int code = LeadingNumber.Integer(value);
             if (code < KEY_WHEEL || code >= 256)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: invalid KeyMap key value (%s)", "Lancer/Interface/KeyMap.cpp",
-                    506, value);
+                GameLog.Error($"Lancer/Interface/KeyMap.cpp(506) : *** ERROR: invalid KeyMap key value ({value})");
                 return false;
             }
             key = code;
@@ -202,17 +184,17 @@ public partial class Key
             {
                 break;
             }
-            if (CRuntime.StrICmp(value, "shift", 5) == 0)
+            if (value.StartsWith("shift", StringComparison.OrdinalIgnoreCase))
             {
-                modifiers |= KEYMOD_SHIFT;
+                modifiers |= KeyModifiers.Shift;
             }
-            else if (CRuntime.StrICmp(value, "control", 7) == 0)
+            else if (value.StartsWith("control", StringComparison.OrdinalIgnoreCase))
             {
-                modifiers |= KEYMOD_CONTROL;
+                modifiers |= KeyModifiers.Control;
             }
-            else if (CRuntime.StrICmp(value, "alt", 3) == 0)
+            else if (value.StartsWith("alt", StringComparison.OrdinalIgnoreCase))
             {
-                modifiers |= KEYMOD_ALT;
+                modifiers |= KeyModifiers.Alt;
             }
             else
             {
@@ -234,28 +216,26 @@ public static partial class Globals
     {
         if (userFile.Length == 0)
         {
-            string path = userFile;
-            GetUserDataPath(ref path);
-            userFile = path;
-            userFile = userFile + "/UserKeyMap.ini";
+            GetUserDataPath(ref userFile);
+            userFile += "/UserKeyMap.ini";
         }
         return userFile;
     }
 
-    public static int KeyMap_GetModifiers()
+    public static KeyModifiers KeyMap_GetModifiers()
     {
-        int modifiers = 0;
+        KeyModifiers modifiers = KeyModifiers.None;
         if ((global::Liberty.Platform.Keyboard.GetKeyState(VK_SHIFT) & 0x8000) != 0)
         {
-            modifiers |= KEYMOD_SHIFT;
+            modifiers |= KeyModifiers.Shift;
         }
         if ((global::Liberty.Platform.Keyboard.GetKeyState(VK_CONTROL) & 0x8000) != 0)
         {
-            modifiers |= KEYMOD_CONTROL;
+            modifiers |= KeyModifiers.Control;
         }
         if ((global::Liberty.Platform.Keyboard.GetKeyState(VK_MENU) & 0x8000) != 0)
         {
-            modifiers |= KEYMOD_ALT;
+            modifiers |= KeyModifiers.Alt;
         }
         return modifiers;
     }
@@ -283,7 +263,7 @@ public static partial class Globals
         GetFileSysPath(ref path, name, null);
 
         INI_Reader reader = new INI_Reader();
-        if (!reader.open(path, false))
+        if (!reader.open(path))
         {
             return 0;
         }
@@ -294,7 +274,7 @@ public static partial class Globals
 
         foreach (KeyCmd cmd in keyCmds)
         {
-            cmd.keys.clear();
+            cmd.keys.Clear();
         }
 
         while (reader.read_header())
@@ -316,7 +296,7 @@ public static partial class Globals
                     Key key = new Key();
                     if (key.read(reader))
                     {
-                        cmd.keys.push_back(key);
+                        cmd.keys.Add(key);
                     }
                 }
             }
@@ -327,42 +307,47 @@ public static partial class Globals
 
     public static void KeyMap_SaveUser(string? path)
     {
-        CFile? file = CFile.fopen(path, "w");
-        if (file == null)
+        if (string.IsNullOrEmpty(path))
         {
             return;
         }
 
-        CFile.fputs(PRODUCT_KEYMAP_HEADER, file);
-        CFile.fprintf(file, "\n[%s]\n", KEYMAP_VERSION);
+        StringBuilder text = new(PRODUCT_KEYMAP_HEADER);
+        text.Append($"\n[{KEYMAP_VERSION}]\n");
         foreach (KeyCmd cmd in keyCmds)
         {
-            if (cmd.keys.empty() || cmd.id == USER_NONE)
+            if (cmd.keys.Count == 0 || cmd.id == USER_NONE)
             {
                 continue;
             }
 
-            CFile.fprintf(file, "\n[KeyCmd]\n");
-            CFile.fprintf(file, "nickname = %s\n", GetEventName((uint)cmd.id));
+            text.Append("\n[KeyCmd]\n");
+            text.Append($"nickname = {GetEventName((uint)cmd.id)}\n");
             foreach (Key key in cmd.keys)
             {
-                CFile.fprintf(file, "key = %d", key.key);
-                if ((key.modifiers & KEYMOD_SHIFT) != 0)
+                text.Append(CultureInfo.InvariantCulture, $"key = {key.key}");
+                if ((key.modifiers & KeyModifiers.Shift) != 0)
                 {
-                    CFile.fputs(",SHIFT", file);
+                    text.Append(",SHIFT");
                 }
-                if ((key.modifiers & KEYMOD_CONTROL) != 0)
+                if ((key.modifiers & KeyModifiers.Control) != 0)
                 {
-                    CFile.fputs(",CONTROL", file);
+                    text.Append(",CONTROL");
                 }
-                if ((key.modifiers & KEYMOD_ALT) != 0)
+                if ((key.modifiers & KeyModifiers.Alt) != 0)
                 {
-                    CFile.fputs(",ALT", file);
+                    text.Append(",ALT");
                 }
-                CFile.fputs("\n", file);
+                text.Append('\n');
             }
         }
-        CFile.fclose(file);
+        try
+        {
+            File.WriteAllText(path, text.Replace("\n", "\r\n").ToString(), Encoding.Latin1);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     public static void KeyMap_ActivateMap(string? name)
@@ -374,19 +359,16 @@ public static partial class Globals
             return;
         }
 
-        foreach (KeySet? active in activeSets)
+        if (activeSets.Contains(set))
         {
-            if (active == set)
-            {
-                return;
-            }
+            return;
         }
-        activeSets.push_front(set);
+        activeSets.AddFirst(set);
     }
 
     public static void KeyMap_DeactivateMap(string? name)
     {
-        if (activeSets.empty())
+        if (activeSets.Count == 0)
         {
             return;
         }
@@ -398,14 +380,7 @@ public static partial class Globals
             return;
         }
 
-        for (var it = activeSets.begin(); it != activeSets.end(); ++it)
-        {
-            if (it.Value == set)
-            {
-                activeSets.erase(it);
-                return;
-            }
-        }
+        activeSets.Remove(set);
     }
 
     public static bool KeyMap_MouseEvent(KeyMapState? @event)
@@ -493,27 +468,27 @@ public static partial class Globals
         if (state.key != 0)
         {
             bool restore = false;
-            int modifiers = state.modifiers;
+            KeyModifiers modifiers = state.modifiers;
             if (@event == USER_KEY && state.key != VK_SHIFT && state.key != VK_CONTROL && state.key != VK_MENU &&
                 !state.repeat)
             {
                 if (state.down)
                 {
-                    pressedKeys.push_back(new Key(state.key, modifiers));
+                    pressedKeys.Add(new Key(state.key, modifiers));
                 }
                 else
                 {
-                    for (var it = pressedKeys.begin(); it != pressedKeys.end();)
+                    for (int index = 0; index < pressedKeys.Count;)
                     {
-                        if (it.Value.key == state.key)
+                        if (pressedKeys[index].key == state.key)
                         {
-                            state.modifiers = it.Value.modifiers;
-                            it = pressedKeys.erase(it);
+                            state.modifiers = pressedKeys[index].modifiers;
+                            pressedKeys.RemoveAt(index);
                             restore = true;
                         }
                         else
                         {
-                            ++it;
+                            index++;
                         }
                     }
                 }
@@ -538,7 +513,7 @@ public static partial class Globals
         EventRegistry registry = Registry();
         if (registry.currentHandler != null)
         {
-            registry.handlerStack.push_back(registry.currentHandler);
+            registry.handlerStack.Add(registry.currentHandler);
         }
         registry.currentHandler = handler;
     }
@@ -548,24 +523,17 @@ public static partial class Globals
         EventRegistry registry = Registry();
         if (registry.currentHandler == handler)
         {
-            if (registry.handlerStack.empty())
+            if (registry.handlerStack.Count == 0)
             {
                 registry.currentHandler = null;
                 return;
             }
-            registry.currentHandler = registry.handlerStack.back();
-            registry.handlerStack.pop_back();
+            registry.currentHandler = registry.handlerStack[^1];
+            registry.handlerStack.RemoveAt(registry.handlerStack.Count - 1);
             return;
         }
 
-        for (var it = registry.handlerStack.begin(); it != registry.handlerStack.end(); ++it)
-        {
-            if (it.Value == handler)
-            {
-                registry.handlerStack.erase(it);
-                break;
-            }
-        }
+        registry.handlerStack.Remove(handler);
     }
 
     public static Event.Handler? KeyMap_GetHandler()
@@ -678,22 +646,22 @@ public static partial class Globals
             }
         }
 
-        if (binding.modifiers == 0)
+        if (binding.modifiers == KeyModifiers.None)
         {
             return;
         }
 
         string name = buffer;
         buffer = "";
-        if ((binding.modifiers & KEYMOD_SHIFT) != 0)
+        if ((binding.modifiers & KeyModifiers.Shift) != 0)
         {
             AddModifierName(ref buffer, size, VK_SHIFT, 1259);
         }
-        if ((binding.modifiers & KEYMOD_CONTROL) != 0)
+        if ((binding.modifiers & KeyModifiers.Control) != 0)
         {
             AddModifierName(ref buffer, size, VK_CONTROL, 1260);
         }
-        if ((binding.modifiers & KEYMOD_ALT) != 0)
+        if ((binding.modifiers & KeyModifiers.Alt) != 0)
         {
             AddModifierName(ref buffer, size, VK_MENU, 1261);
         }
@@ -708,7 +676,7 @@ public static partial class Globals
         }
     }
 
-    public static void KeyMap_SetKey(int id, int key, int modifiers, int oldKey, int oldModifiers)
+    public static void KeyMap_SetKey(int id, int key, KeyModifiers modifiers, int oldKey, KeyModifiers oldModifiers)
     {
         KeyCmd? cmd = KeyMap_FindCmd(id);
         if (cmd == null)
@@ -717,25 +685,23 @@ public static partial class Globals
         }
 
         Key old = new Key(oldKey, oldModifiers);
-        for (var it = cmd.keys.begin(); it != cmd.keys.end(); ++it)
+        int index = cmd.keys.FindIndex(listed => listed.Equal(old));
+        if (index != -1)
         {
-            if (it.Value.Equal(old))
+            if (key == 0)
             {
-                if (key == 0)
-                {
-                    cmd.keys.erase(it);
-                }
-                else
-                {
-                    it.Value.CopyFrom(new Key(key, modifiers));
-                }
-                return;
+                cmd.keys.RemoveAt(index);
             }
+            else
+            {
+                cmd.keys[index].CopyFrom(new Key(key, modifiers));
+            }
+            return;
         }
 
-        if (cmd.keys.size() < 2 && key != 0)
+        if (cmd.keys.Count < 2 && key != 0)
         {
-            cmd.keys.push_back(new Key(key, modifiers));
+            cmd.keys.Add(new Key(key, modifiers));
         }
     }
 
@@ -768,15 +734,15 @@ public static partial class Globals
         int index = 0;
         foreach (KeyCmd cmd in keyCmds)
         {
-            using CensusScope scope = new CensusScope(census, "keycmd[%d]", index++);
+            using CensusScope scope = new CensusScope(census, $"keycmd[{index++}]");
             census.text("nickname", GetEventName((uint)cmd.id));
             census.integer("ids_name", cmd.ids_name);
             census.integer("ids_info", cmd.ids_info);
             census.hex("state", (uint)cmd.state);
-            census.integer("key.count", (long)cmd.keys.size());
-            for (int i = 0; i < cmd.keys.size(); i++)
+            census.integer("key.count", cmd.keys.Count);
+            for (int i = 0; i < cmd.keys.Count; i++)
             {
-                using CensusScope key = new CensusScope(census, "key[%u]", (uint)i);
+                using CensusScope key = new CensusScope(census, $"key[{(uint)i}]");
                 census.integer("key", cmd.keys[i].key);
                 census.hex("modifiers", (uint)cmd.keys[i].modifiers);
             }
@@ -789,14 +755,13 @@ public static partial class Globals
         index = 0;
         foreach (KeySet set in keySets)
         {
-            using CensusScope scope = new CensusScope(census, "keymap[%d]", index++);
+            using CensusScope scope = new CensusScope(census, $"keymap[{index++}]");
             census.text("nickname", set.name);
-            census.integer("key.count", (long)set.cmds.size());
+            census.integer("key.count", set.cmds.Count);
             int key = 0;
             foreach (KeyCmd? cmd in set.cmds)
             {
-                string name = Text.Fit(CFormat.Sprintf("key[%d]", key++), 31);
-                census.text(name, GetEventName((uint)cmd!.id));
+                census.text($"key[{key++}]", GetEventName((uint)cmd!.id));
             }
         }
         {
@@ -807,8 +772,7 @@ public static partial class Globals
         index = 0;
         foreach (KeySet? set in activeSets)
         {
-            string name = Text.Fit(CFormat.Sprintf("active[%d]", index++), 31);
-            census.text(name, set!.name);
+            census.text($"active[{index++}]", set!.name);
         }
         census.integer("active.count", index);
     }
@@ -835,18 +799,18 @@ internal static partial class KeyMap_cpp
     }
 
     internal static bool loaded = false;
-    internal static string userFile { get; set => field = Text.Fit(value, 259); } = "";
+    internal static string userFile = "";
     internal static KeyMapState state = new();
-    internal static StdList<Key> pressedKeys = new(() => new Key());
-    internal static StdList<KeyCmd> keyCmds = new(() => new KeyCmd());
-    internal static StdList<KeySet> keySets = new(() => new KeySet());
-    internal static StdList<KeySet?> activeSets = new();
+    internal static List<Key> pressedKeys = [];
+    internal static List<KeyCmd> keyCmds = [];
+    internal static List<KeySet> keySets = [];
+    internal static LinkedList<KeySet?> activeSets = []; 
 
     internal static int FindEvent(string? name)
     {
         for (uint i = 0; i < EVENT_COUNT; i++)
         {
-            if (CRuntime.StrICmp(name, eventNames[i]) == 0)
+            if (string.Equals(name, eventNames[i], StringComparison.OrdinalIgnoreCase))
             {
                 return (int)i;
             }
@@ -884,33 +848,35 @@ internal static partial class KeyMap_cpp
     internal static bool KeyMap_Dispatch(int @event, int type)
     {
         EventRegistry registry = Registry();
-        if (registry.handlers.empty())
+        if (registry.handlers.Count == 0)
         {
             return false;
         }
 
-        StdVector<Event.Handler?> found = new();
-        var range = registry.handlers.equal_range(@event);
-        for (var it = range.first; it != range.second; ++it)
+        List<Event.Handler?> found = [];
+        if (registry.handlers.TryGetValue(@event, out List<Event.Handler?>? registered))
         {
-            if (type != 1 || registry.currentHandler == null || registry.currentHandler == it.Value.second)
+            foreach (Event.Handler? handler in registered)
             {
-                found.push_back(it.Value.second);
+                if (type != 1 || registry.currentHandler == null || registry.currentHandler == handler)
+                {
+                    found.Add(handler);
+                }
             }
         }
 
-        for (var it = found.rbegin(); it != found.rend(); ++it)
+        for (int index = found.Count - 1; index >= 0; index--)
         {
-            if (it.Value!.handle(@event))
+            if (found[index]!.handle(@event))
             {
                 return true;
             }
         }
 
-        if (type == 1 && @event == USER_CANCEL && state.down && !registry.cancelStack.empty())
+        if (type == 1 && @event == USER_CANCEL && state.down && registry.cancelStack.Count != 0)
         {
-            Event.Handler? handler = registry.cancelStack.back();
-            registry.cancelStack.pop_back();
+            Event.Handler? handler = registry.cancelStack[^1];
+            registry.cancelStack.RemoveAt(registry.cancelStack.Count - 1);
             handler!.handle(USER_STACKABLE_CANCEL);
             return true;
         }
@@ -919,8 +885,8 @@ internal static partial class KeyMap_cpp
 
     internal static void ReadSet(INI_Reader reader)
     {
-        keySets.push_back(new KeySet());
-        KeySet set = keySets.back();
+        KeySet set = new();
+        keySets.Add(set);
         while (reader.read_value())
         {
             if (reader.is_value("nickname"))
@@ -932,7 +898,7 @@ internal static partial class KeyMap_cpp
                 KeyCmd? cmd = KeyMap_FindCmd(reader.get_value_string(0));
                 if (cmd != null)
                 {
-                    set.cmds.push_back(cmd);
+                    set.cmds.Add(cmd);
                 }
             }
         }
@@ -947,7 +913,7 @@ internal static partial class KeyMap_cpp
     {
         foreach (KeySet set in keySets)
         {
-            if (CRuntime.StrICmp(set.name, name) == 0)
+            if (string.Equals(set.name, name, StringComparison.OrdinalIgnoreCase))
             {
                 return set;
             }
@@ -962,12 +928,11 @@ internal static partial class KeyMap_cpp
         GetFileSysPath(ref path, name, null);
 
         INI_Reader reader = new INI_Reader();
-        if (reader.open(path, true))
+        if (reader.open(path))
         {
             if (!ReadVersion(reader))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: KeyMap file (%s) is an old version",
-                    "Lancer/Interface/KeyMap.cpp", 627, path);
+                GameLog.Error($"Lancer/Interface/KeyMap.cpp(627) : *** ERROR: KeyMap file ({path}) is an old version");
                 reader.reset();
             }
 
@@ -975,10 +940,11 @@ internal static partial class KeyMap_cpp
             {
                 if (reader.is_header("KeyCmd"))
                 {
-                    keyCmds.push_back(new KeyCmd());
-                    if (!keyCmds.back().read(reader))
+                    KeyCmd cmd = new();
+                    keyCmds.Add(cmd);
+                    if (!cmd.read(reader))
                     {
-                        keyCmds.pop_back();
+                        keyCmds.RemoveAt(keyCmds.Count - 1);
                     }
                 }
                 else if (reader.is_header("KeyMap"))
@@ -987,6 +953,10 @@ internal static partial class KeyMap_cpp
                     ReadSet(reader);
                 }
             }
+        }
+        else
+        {
+            main_cpp.Main_FatalError(200, path);
         }
         return count;
     }
@@ -1011,12 +981,12 @@ internal static partial class KeyMap_cpp
             return false;
         }
 
-        for (StdList<KeySet?>.Iterator setIt = activeSets.begin(); setIt != activeSets.end(); ++setIt)
+        for (LinkedListNode<KeySet?>? node = activeSets.First; node != null; node = node.Next)
         {
-            KeySet? set = setIt.Value;
-            for (StdList<KeyCmd?>.Iterator cmdIt = set!.cmds.begin(); cmdIt != set.cmds.end(); ++cmdIt)
+            KeySet? set = node.Value;
+            for (int cmdIndex = 0; cmdIndex < set!.cmds.Count; cmdIndex++)
             {
-                KeyCmd? cmd = cmdIt.Value;
+                KeyCmd? cmd = set.cmds[cmdIndex];
                 foreach (Key key in cmd!.keys)
                 {
                     if (key.key == state.key && cmd.match(key, state) && KeyMap_Dispatch(cmd.id, type))
@@ -1031,7 +1001,7 @@ internal static partial class KeyMap_cpp
 
     internal static bool GetBinding(KeyCmd cmd, KeyBinding? binding, uint index)
     {
-        if (index >= (uint)cmd.keys.size())
+        if (index >= (uint)cmd.keys.Count)
         {
             return false;
         }

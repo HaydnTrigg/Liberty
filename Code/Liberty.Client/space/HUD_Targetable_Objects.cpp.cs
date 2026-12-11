@@ -1,4 +1,6 @@
 
+using System.Linq;
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_Targetable_Objects_cpp;
 
@@ -35,8 +37,8 @@ public partial class HUD_Targetable_Objects
 
         rangeText = create_text("ReticleRangeText", "HudSmall", new Vector(0.003f, 0.0f, 0.0f), null, LABEL_WIDTH, 0.03f,
             (int)IDS_RANGE_TEXT, 1, 0, false);
-        rangeText!.handle_message(WIN_HIDE, 1, 0);
-        rangeText.handle_message(WIN_SET_COLOR, MsgArg.Of(colorWhite), 1);
+        rangeText!.hide();
+        rangeText.set_custom_color(colorWhite, true);
 
         Vector alertSize = new Vector(0.018f, 0.018f, 0.0f);
         Vector noStart = new Vector(0.0f, 0.0f, 0.0f);
@@ -57,13 +59,12 @@ public partial class HUD_Targetable_Objects
         };
         foreach (var alert in alerts)
         {
-            alert.window!.handle_message(STATIC_SET_COLORS, MsgArg.Of(colorRed),
-                MsgArg.Of(colorRed));
+            ((StaticControl)alert.window!).set_colors(colorRed, colorRed);
             if (alert.toolTip != 0)
             {
-                alert.window.handle_message(WIN_SET_TOOLTIP, alert.toolTip, 0);
+                alert.window.set_tool_tip((int)alert.toolTip);
             }
-            alert.window.handle_message(WIN_HIDE, 1, 0);
+            alert.window.hide();
         }
 
         targetArrowModel.load("interface\\hud\\hud_targetarrow.3db", null, true);
@@ -165,12 +166,12 @@ public partial class HUD_Targetable_Objects
         {
             mark.Delete();
         }
-        leadMarks.clear();
-        for (var it = playerLabels.rbegin(); it != playerLabels.rend(); ++it)
+        leadMarks.Clear();
+        foreach (TextBlock label in playerLabels.Values.Reverse())
         {
-            it.Value.second.Delete();
+            label.Delete();
         }
-        playerLabels.clear();
+        playerLabels.Clear();
         rankLabel.Delete();
         playerNameLabel.Delete();
         nameLabel.Delete();
@@ -207,11 +208,11 @@ public partial class HUD_Targetable_Objects
         if (HUDItem_state.target.get() != null)
         {
             CShip? ship = CShip.cast(((GameObject)HUDItem_state.target.get()!).CBase_state.cobj);
-            scanner = CEScanner.cast(ship!.equipManager.FindFirst(CEquip.SCANNER_TYPE));
+            scanner = CEScanner.cast(ship!.equipManager.FindFirst(EquipType.SCANNER));
         }
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         move_to(transform.Translation);
         if (!base.setup(parent, param))
@@ -237,7 +238,7 @@ public partial class HUD_Targetable_Objects
 
     public virtual void render(float dt)
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_HUD) == 0 || !Mouse_IsEnabled() || Space_GetPlayer() == null)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_HUD) || !Mouse_IsEnabled() || Space_GetPlayer() == null)
         {
             hide_indicators();
             return;
@@ -251,7 +252,7 @@ public partial class HUD_Targetable_Objects
         {
             mark.Delete();
         }
-        leadMarks.clear();
+        leadMarks.Clear();
         make_places();
         draw_listed();
         draw_places();
@@ -300,7 +301,7 @@ public partial class HUD_Targetable_Objects
                         cross = true;
                     }
                     CEqObj? eq = CEqObj.cast(pickedObject);
-                    if (eq != null && eq.is_cloaked() != 0)
+                    if (eq != null && eq.is_cloaked())
                     {
                         cross = true;
                     }
@@ -322,7 +323,7 @@ public partial class HUD_Targetable_Objects
                     }
                     attitude = NeuroNet_GetAttitude(Ship.cast(player), @object);
                     CEqObj? eq = CEqObj.cast(@object.CBase_state.cobj);
-                    if (eq == null || eq.is_cloaked() == 0)
+                    if (eq == null || !eq.is_cloaked())
                     {
                         cross = false;
                     }
@@ -387,7 +388,7 @@ public partial class HUD_Targetable_Objects
                 return;
             }
             CEqObj? eq2 = CEqObj.cast(pickedObject);
-            if (eq2 != null && eq2.is_cloaked() != 0)
+            if (eq2 != null && eq2.is_cloaked())
             {
                 return;
             }
@@ -424,7 +425,7 @@ public partial class HUD_Targetable_Objects
             return;
         }
         CEqObj? eq3 = CEqObj.cast(simple);
-        if (eq3 != null && eq3.is_cloaked() != 0)
+        if (eq3 != null && eq3.is_cloaked())
         {
             return;
         }
@@ -476,7 +477,7 @@ public partial class HUD_Targetable_Objects
     public void make_places()
     {
         list = scanner!.scanList;
-        places.clear();
+        places.Clear();
         GameObject? player = Space_GetPlayer();
         CShip? ship = player != null ? CShip.cast(player.CBase_state.cobj) : null;
 
@@ -540,8 +541,8 @@ public partial class HUD_Targetable_Objects
         pickedObject = null;
         for (int i = 0; i < list.count; i++)
         {
-            places.emplace_back();
-            TargetablePlace place = places.back();
+            TargetablePlace place = new();
+            places.Add(place);
             IObjRW? @object = list.list[i].get();
             if (@object == null)
             {
@@ -556,7 +557,7 @@ public partial class HUD_Targetable_Objects
             place.objective = objectivePlace.valid && @object.get_id() == objectivePlace.id;
             place.waypoint = waypointPlace.valid && @object.get_id() == waypointPlace.id;
             place.id = @object.get_id();
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             if (@object.get_type(ref type) != 0)
             {
                 continue;
@@ -685,8 +686,8 @@ public partial class HUD_Targetable_Objects
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_FOG);
         EngineLight.disable_all();
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -704,7 +705,7 @@ public partial class HUD_Targetable_Objects
             }
 
             RGBA color = colorLightBlue;
-            uint flags = place.flags;
+            ObjectType flags = place.flags;
             bool hostile = false;
             if (player.kind == (int)OBJDB_SHIP)
             {
@@ -874,7 +875,7 @@ public partial class HUD_Targetable_Objects
 
     public void draw_places()
     {
-        rangeText!.handle_message(WIN_HIDE, 0, 0);
+        rangeText!.show();
         hoverObjectID = 0;
         glCamera(interfaceCamera);
         GameObject? player = Space_GetPlayer();
@@ -983,11 +984,10 @@ public partial class HUD_Targetable_Objects
                     continue;
                 }
 
-                var emplaced = playerLabels.try_emplace(other.get_id());
-                var it = emplaced.first;
-                bool added = emplaced.second;
-                if (added)
+                if (!playerLabels.TryGetValue(other.get_id(), out TextBlock? label))
                 {
+                    label = new TextBlock();
+                    playerLabels.Add(other.get_id(), label);
                     uint shortName = 0;
                     uint affiliation = 0;
                     if (Reputation.Vibe.GetAffiliation(other.get_vibe(), ref affiliation, false) == 0)
@@ -999,10 +999,10 @@ public partial class HUD_Targetable_Objects
                     {
                         AppendFaction(ref name, shortName);
                     }
-                    name = Text.Fit(name + other.get_pilot_name(), 255);
-                    SetUpLabel(it.Value.second, playerNameFont, LABEL_WIDTH, name);
+                    name = name + other.get_pilot_name();
+                    SetUpLabel(label, playerNameFont, LABEL_WIDTH, name);
                 }
-                DrawLabel(rangeText, it.Value.second, position);
+                DrawLabel(rangeText, label, position);
             }
 
             if (!listed || special)
@@ -1051,7 +1051,7 @@ public partial class HUD_Targetable_Objects
                 }
             }
         }
-        rangeText.handle_message(WIN_HIDE, 1, 0);
+        rangeText.hide();
     }
 
     public void draw_distance(float closing, int distance, in Vector position)
@@ -1068,21 +1068,21 @@ public partial class HUD_Targetable_Objects
         string text;
         if (range <= 2000)
         {
-            text = Text.Fit(CFormat.Sprintf("%d M", range), 255);
+            text = $"{range} M";
         }
         else
         {
             int thousands = range / 1000;
-            text = Text.Fit(CFormat.Sprintf("%d.%d K", thousands, (range - thousands * 1000) / 100), 255);
+            text = $"{thousands}.{(range - thousands * 1000) / 100} K";
         }
         rangeText!.set_text_ascii(text);
-        rangeText.handle_message(WIN_SET_POSITION, MsgArg.Of(position), 0);
+        rangeText.move_to(position);
         rangeText.draw();
     }
 
     public void draw_target_place(IObjRW? @object, TargetablePlace? place)
     {
-        uint flags = place!.flags;
+        ObjectType flags = place!.flags;
         if ((flags & OBJ_SHIPS) != 0)
         {
             CShip? ship2 = CShip.cast(@object!.cobject());
@@ -1236,7 +1236,7 @@ public partial class HUD_Targetable_Objects
                         }
                         else
                         {
-                            text = Text.Fit(text + name.str, 255);
+                            text = text + name.str;
                         }
                     }
                     else
@@ -1250,7 +1250,7 @@ public partial class HUD_Targetable_Objects
                                 AppendFaction(ref text, shortName);
                             }
                         }
-                        text = Text.Fit(text + name.str, 255);
+                        text = text + name.str;
                     }
                     nameObject = simple.get_id();
                     nameUnits = units;
@@ -1304,7 +1304,7 @@ public partial class HUD_Targetable_Objects
                 string buffer = "";
                 if (toughness >= 0 && toughness < 10000)
                 {
-                    buffer = Text.Fit(CFormat.Sprintf("%d", toughness), 127);
+                    buffer = $"{toughness}";
                     rank = toughness;
                 }
                 SetUpLabel(rankLabel, smallFont, LABEL_WIDTH, buffer);
@@ -1353,7 +1353,7 @@ public partial class HUD_Targetable_Objects
             }
         }
 
-        uint flags = place.flags;
+        ObjectType flags = place.flags;
         bool player = place.playerShip;
         bool loot = (flags & OBJ_LOOT) != 0;
         bool speaking = HUD_Comm_IsSpeaker(@object!.get_id());
@@ -1656,8 +1656,7 @@ public partial class HUD_Targetable_Objects
             if (hostile != null && (hostile.get_position() - camera!.Position).MagnitudeSquared() < nearest)
             {
                 targetID = hostile.get_id();
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/HUD_Targetable_Objects.cpp", 2209,
-                    "Used Hostile Pick Assistance!");
+                GameLog.Warning("Lancer/space/HUD_Targetable_Objects.cpp(2209) : WARNING:General:Used Hostile Pick Assistance!");
             }
         }
         return targetID != 0;
@@ -1850,7 +1849,7 @@ public partial class HUD_Targetable_Objects
             {
                 continue;
             }
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             @object.get_type(ref type);
             float size = 0.0f;
             if (@object == target)
@@ -1934,7 +1933,7 @@ public partial class HUD_Targetable_Objects
         if (found != null)
         {
             aimAttitude = attitude;
-            if ((GetConfigOption((int)CONFIG_PLAYER) <= 0 || GetConfigOption((int)CONFIG_AUTO_AIM) != 5) &&
+            if ((GetConfigOption(CONFIG_PLAYER) <= 0 || GetConfigOption(CONFIG_AUTO_AIM) != 5) &&
                 nearest < LEAD_REACH_EXACT)
             {
                 aim = found.lead;
@@ -1988,7 +1987,7 @@ public partial class HUD_Targetable_Objects
                 trailed = true;
             }
         }
-        trailingIndicator!.handle_message(WIN_HIDE, trailed && !trailOff ? 0 : 1, 0);
+        trailingIndicator!.set_shown(trailed && !trailOff);
     }
 
     private static uint update_missile_alarm_incomingTorpedo;
@@ -2061,7 +2060,7 @@ public partial class HUD_Targetable_Objects
                 }
             }
         }
-        missileAlarm!.handle_message(WIN_HIDE, incoming && !alarmOn ? 0 : 1, 0);
+        missileAlarm!.set_shown(incoming && !alarmOn);
         alarmSaid = incoming;
         if (!incoming)
         {
@@ -2088,7 +2087,7 @@ public partial class HUD_Targetable_Objects
         }
         radiationTime -= RADIATION_PERIOD;
         radiationOn = !radiationOn;
-        radiationAlarm!.handle_message(WIN_HIDE, HUD_Warnings_InRadiation() && !radiationOn ? 0 : 1, 0);
+        radiationAlarm!.set_shown(HUD_Warnings_InRadiation() && !radiationOn);
     }
 
     public void update_lag_indicator()
@@ -2107,16 +2106,14 @@ public partial class HUD_Targetable_Objects
         if (DPClient.GetPingDelay() > 1200)
         {
             lagOff = !lagOff;
-            lagIndicator!.handle_message(STATIC_SET_COLORS, MsgArg.Of(colorRed),
-                MsgArg.Of(colorRed));
+            lagIndicator!.set_colors(colorRed, colorRed);
         }
         else
         {
             lagOff = false;
-            lagIndicator!.handle_message(STATIC_SET_COLORS, MsgArg.Of(colorYellow),
-                MsgArg.Of(colorYellow));
+            lagIndicator!.set_colors(colorYellow, colorYellow);
         }
-        lagIndicator.handle_message(WIN_HIDE, lag && !lagOff ? 0 : 1, 0);
+        lagIndicator.set_shown(lag && !lagOff);
     }
 }
 
@@ -2128,7 +2125,7 @@ public static partial class Globals
         string buffer = "";
         bool nameLine = mode == 0 || mode == 2;
         bool details = mode == 1 || mode == 2;
-        uint type = @object!.type;
+        ObjectType type = @object!.type;
         uint name = Ship_GetObjectName(@object);
         @out = "";
 
@@ -2396,7 +2393,7 @@ internal static partial class HUD_Targetable_Objects_cpp
         return !clamped;
     }
 
-    internal static readonly (uint mask, uint ids)[] TypeName_names =
+    internal static readonly (ObjectType mask, uint ids)[] TypeName_names =
     {
         (OBJ_MOON, 0x563),
         (OBJ_PLANET, 0x44B),
@@ -2414,7 +2411,7 @@ internal static partial class HUD_Targetable_Objects_cpp
         (OBJ_DESTROYABLE_DEPOT, 0x56D),
     };
 
-    internal static uint TypeName(uint type)
+    internal static uint TypeName(ObjectType type)
     {
         foreach (var name in TypeName_names)
         {
@@ -2433,7 +2430,7 @@ internal static partial class HUD_Targetable_Objects_cpp
         {
             faction = "";
         }
-        if (faction.Length > 1 || CRuntime.CharAt(faction, 0) != ' ')
+        if (faction != " ")
         {
             text += faction;
             text += " - ";
@@ -2445,7 +2442,7 @@ internal static partial class HUD_Targetable_Objects_cpp
         CLoot? loot = CLoot.cast(@object);
         if (loot != null && loot.units > 1)
         {
-            string units = Text.Fit(CFormat.Sprintf(" (%d)", (int)loot.units), 127);
+            string units = $" ({(int)loot.units})";
             text += units;
         }
     }
@@ -2461,7 +2458,7 @@ internal static partial class HUD_Targetable_Objects_cpp
             LoadResourceString(IDS_SYSTEM_SEPARATOR, ref buffer, neuroNetBufferSize);
             text += buffer;
         }
-        NavMap_GetGridSquare(@object!.get_position(), ref buffer, neuroNetBufferSize);
+        NavMap_GetGridSquare(@object!.get_position(), ref buffer);
         text += buffer;
     }
 
@@ -2597,7 +2594,7 @@ internal static partial class HUD_Targetable_Objects_cpp
     {
         TextBlock? old = control!.get_block();
         control.set_block(block);
-        control.handle_message(WIN_SET_POSITION, MsgArg.Of(position), 0);
+        control.move_to(position);
         control.draw();
         control.set_block(old);
     }
@@ -2605,7 +2602,7 @@ internal static partial class HUD_Targetable_Objects_cpp
     internal static RGBA MarkColor(IObjRW? @object)
     {
         RGBA color = colorLightBlue;
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (@object!.get_type(ref type) == 0)
         {
             if ((type & OBJ_WAYPOINT) != 0)
@@ -2652,9 +2649,7 @@ internal static partial class HUD_Targetable_Objects_cpp
             CEqObj? eq = CEqObj.cast(simple);
             if (eq != null)
             {
-                float capacity = 0.0f;
-                float strength = 0.0f;
-                HUD_GetShieldPoints(eq, ref capacity, ref strength, ref shield);
+                HUD_GetShieldPoints(eq, out float capacity, out float strength, out shield);
                 if (capacity > 0.0f)
                 {
                     shieldRatio = strength / capacity;
@@ -2770,14 +2765,14 @@ internal static partial class HUD_Targetable_Objects_cpp
         return ref ((EngineCamera)camera!).transform;
     }
 
-    internal static void AddLeadMark(StdList<LeadMark> marks, CShip? ship, IObjRW? @object)
+    internal static void AddLeadMark(List<LeadMark> marks, CShip? ship, IObjRW? @object)
     {
         Vector lead = default;
         Vector screen = default;
         if (ship!.get_tgt_lead_fire_pos(@object, ref lead) &&
             ((EngineCamera)GetCurrentCamera()!).vector_to_screen(ref screen, lead))
         {
-            marks.emplace_back(new LeadMark(@object, lead, screen));
+            marks.Add(new LeadMark(@object, lead, screen));
         }
     }
 }

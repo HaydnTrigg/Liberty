@@ -1,8 +1,7 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client.RemoteServer;
 using Liberty.Game.Network.Client;
-using static Liberty.Game.Network.Client.Globals;
-using static Liberty.Client.RemoteServer.Globals;
 using static Liberty.Client.RemoteServer.RemoteServer_cpp;
 
 public partial class IServerImpl : global::Liberty.Game.Network.Client.IServerImpl
@@ -15,6 +14,11 @@ public partial class CRemoteServer : IServerImpl
     private IClient? client;
 }
 
+public sealed partial class RemoteServerModule
+{
+    internal CDAPacketFactory? packetFactory;
+}
+
 public partial class CRemoteConnection : global::Liberty.Client.DPClient
 {
 }
@@ -25,7 +29,7 @@ public partial class CRemoteConnection
     {
         if (data != null)
         {
-            Server.Receive(data, size);
+            RemoteServerModule.Current.Server.Receive(data, size);
         }
     }
 
@@ -33,13 +37,13 @@ public partial class CRemoteConnection
     {
         if (result != 0)
         {
-            HandleConnectError(result);
+            RemoteServerModule.Current.handleConnectError(result);
         }
     }
 
     public override void OnDisconnect()
     {
-        Server.Disconnected();
+        RemoteServerModule.Current.Server.Disconnected();
     }
 }
 
@@ -47,7 +51,7 @@ public partial class CRemoteServer
 {
     public override bool Startup(SStartupInfo info)
     {
-        client = LoadClientDll(info.clientDll);
+        client = info.client;
         if (client == null)
         {
             return false;
@@ -58,7 +62,7 @@ public partial class CRemoteServer
         connection = new CRemoteConnection();
         if (started)
         {
-            factory = GetPacketFactory();
+            factory = GetPacketFactory(ref RemoteServerModule.Current.packetFactory);
             RegisterClientPackets(factory);
             RegisterCommonPackets(factory);
             RegisterServerPackets(factory);
@@ -82,11 +86,9 @@ public partial class CRemoteServer
 
         if (factory != null)
         {
-            factory.Release();
+            factory.Release(ref RemoteServerModule.Current.packetFactory);
             factory = null;
         }
-
-        FreeClientDll();
     }
 
     public override void Update()
@@ -103,14 +105,14 @@ public partial class CRemoteServer
     {
     }
 
-    public override void Connect(string? address, ref string password)
+    public override void Connect(string? address, string? password)
     {
         if (connection == null)
         {
             return;
         }
 
-        global::System.Guid guid = DALib.ApplicationGuid;
+        global::System.Guid guid = global::Liberty.Network.NetworkApplication.Guid;
         connection.SetGUID(guid);
 
         string text = address!;
@@ -123,17 +125,16 @@ public partial class CRemoteServer
         string hostText = text.Substring(hostStart, colon - hostStart);
         string host = hostText;
 
-        StdVector<ushort> ports = new();
+        List<ushort> ports = new();
         for (int next = text.Length; next > colon;)
         {
             int comma = text.LastIndexOf(',', next - 1);
             int first = comma == -1 || comma < colon ? colon + 1 : comma + 1;
-            ports.push_back((ushort)CRuntime.atoi(text.Substring(first)));
+            ports.Add((ushort)LeadingNumber.Integer(text.Substring(first)));
             next = first - 1;
         }
 
-        string? passwordText = global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref password) ? null : password;
-        connection.Connect(host, ports.data().ToArray(), ports.size(), passwordText);
+        connection.Connect(host, ports.ToArray(), password);
     }
 
     public override void DisConnect(uint client)
@@ -165,12 +166,12 @@ public partial class CRemoteServer
         uint left = size;
         while (left >= 2)
         {
-            ushort header = global::System.Runtime.InteropServices.MemoryMarshal.Read<ushort>(global::System.MemoryExtensions.AsSpan(data, pos));
+            ushort header = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(data, pos));
             pos += 2;
             left -= 2;
 
-            CDAPacket? packet = null;
-            if (factory == null || factory.CreatePacket((uint)(header >> 8), (uint)(header & 0xFF), ref packet) != PACKET_OK)
+            CDAPacket? packet = factory?.CreatePacket((uint)(header >> 8), (uint)(header & 0xFF));
+            if (packet == null)
             {
                 continue;
             }
@@ -206,7 +207,7 @@ public partial class IServerImpl
     {
     }
 
-    public override void Connect(string? address, ref string password)
+    public override void Connect(string? address, string? password)
     {
     }
 
@@ -223,33 +224,13 @@ public partial class IServerImpl
     }
 }
 
-public static partial class Globals
+public sealed partial class RemoteServerModule
 {
-    public static CRemoteServer Server = new();
-
-    public static IServer? GetServerInterface()
-    {
-        return Server;
-    }
-
-    public static IChatServer? GetChatServerInterface()
-    {
-        return Server;
-    }
+    internal readonly CRemoteServer Server = new();
 }
 
 internal static partial class RemoteServer_cpp
 {
     internal const string ADDRESS_PREFIX = "tcpip, ";
     internal const uint MAX_PACKET_SIZE = 0x2800;
-    internal static IClient? exeClient;
-
-    internal static void HandleConnectError(int result)
-    {
-        global::System.Action<int>? handle = Modules.GetProcAddress<global::System.Action<int>>(Modules.Find(GAME_CLIENT_MODULE), "HandleConnectError");
-        if (handle != null)
-        {
-            handle(result);
-        }
-    }
 }

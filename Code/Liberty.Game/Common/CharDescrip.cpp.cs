@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CharDescrip_cpp;
@@ -7,31 +10,31 @@ public partial class DetailSwitchTable
     public DetailSwitchTable()
     {
         fov = 20.0f;
-        table.reserve(16);
+        table.EnsureCapacity(16);
     }
 
     public float get_switch_distance(float distance)
     {
-        int count = table.size();
+        int count = table.Count;
         if (count == 0)
         {
             return 1.0f;
         }
-        if (distance >= table[0].first)
+        if (distance >= table[0].distance)
         {
-            return table[0].second;
+            return table[0].value;
         }
-        if (distance <= table[count - 1].first)
+        if (distance <= table[count - 1].distance)
         {
-            return table[count - 1].second;
+            return table[count - 1].value;
         }
         for (int i = 0; i < count - 1; i++)
         {
-            if (table[i].first >= distance && table[i + 1].first <= distance)
+            if (table[i].distance >= distance && table[i + 1].distance <= distance)
             {
-                float x0 = table[i].first;
-                float y0 = table[i].second;
-                return y0 + (table[i + 1].second - y0) * (distance - x0) / (table[i + 1].first - x0);
+                float x0 = table[i].distance;
+                float y0 = table[i].value;
+                return y0 + (table[i + 1].value - y0) * (distance - x0) / (table[i + 1].distance - x0);
             }
         }
         return 1.0f;
@@ -47,7 +50,7 @@ public partial class DetailSwitchTable
 
     private void add_table_entry(float distance, float value)
     {
-        table.push_back(new StdPair<float, float>(distance, value));
+        table.Add((distance, value));
     }
 
     public void read_from_ini(INI_Reader? ini)
@@ -85,10 +88,9 @@ public partial class bodypart
         switchTable = table;
     }
 
-    public string? get_name()
+    public string get_name()
     {
-        NameText = CRuntime._ultoa(id, 10);
-        return NameText;
+        return id.ToString(CultureInfo.InvariantCulture);
     }
 }
 
@@ -99,13 +101,13 @@ public partial class accessory
         id = 0;
     }
 
-    public void init(string? name, string? meshName, string? accessoryHardpointName, string? characterHardpointName, StdList<string> materialList)
+    public void init(string? name, string? meshName, string? accessoryHardpointName, string? characterHardpointName, List<string> materialList)
     {
         id = NameToID(name);
         mesh = meshName;
         accessoryHardpoint = accessoryHardpointName;
         characterHardpoint = characterHardpointName;
-        materials.CopyFrom(materialList);
+        materials = [.. materialList];
     }
 }
 
@@ -140,8 +142,7 @@ public partial class CostumeDescriptions
 
     public bodypart? find_bodypart(int type, uint id)
     {
-        var it = bodyparts[type].find(id);
-        return it != bodyparts[type].end() ? it.Value.second : null;
+        return bodyparts[type].GetValueOrDefault(id);
     }
 
     public bodypart? find_bodypart(int type, string? name)
@@ -151,8 +152,7 @@ public partial class CostumeDescriptions
 
     public accessory? find_accessory(uint id)
     {
-        var it = accessories.find(id);
-        return it != accessories.end() ? it.Value.second : null;
+        return accessories.GetValueOrDefault(id);
     }
 
     public accessory? find_accessory(string? name)
@@ -162,8 +162,7 @@ public partial class CostumeDescriptions
 
     public costume? find_costume(uint id)
     {
-        var it = costumes.find(id);
-        return it != costumes.end() ? it.Value.second : null;
+        return costumes.GetValueOrDefault(id);
     }
 
     public costume? find_costume(string? name)
@@ -181,7 +180,7 @@ public partial class CostumeDescriptions
         costume? found = find_costume((uint)id);
         if (found == null)
         {
-            COMMON_ERROR("Common/CharDescrip.cpp", 314, "Costume id %x does not exist\n", id);
+            COMMON_ERROR("Common/CharDescrip.cpp", 314, $"Costume id {id:x} does not exist\n");
             result = new Costume();
             return;
         }
@@ -190,11 +189,12 @@ public partial class CostumeDescriptions
         result.body = found.body != null ? found.body.get_name_crc() : 0;
         result.leftHand = found.leftHand != null ? found.leftHand.get_name_crc() : 0;
         result.rightHand = found.rightHand != null ? found.rightHand.get_name_crc() : 0;
-        result.accessories = found.accessories;
-        for (int i = 0; i < result.accessories; i++)
+        uint[] accessories = new uint[found.accessories];
+        for (int i = 0; i < accessories.Length; i++)
         {
-            result.accessory[i] = found.accessory[i].get_name_crc();
+            accessories[i] = found.accessory[i].get_name_crc();
         }
+        result.set_accessories(accessories);
     }
 
     public int get_costume_gender(in Costume c)
@@ -214,8 +214,7 @@ public partial class CostumeDescriptions
             }
             if (!CostumeGenderAdjust(ref gender, part.get_gender()))
             {
-                COMMON_ERROR("Common/CharDescrip.cpp", 350, "Costume body/head/lhand/rhand values %u/%u/%u/%u have inconsistent gender\n", c.body, c.head,
-                    c.leftHand, c.rightHand);
+                COMMON_ERROR("Common/CharDescrip.cpp", 350, $"Costume body/head/lhand/rhand values {c.body}/{c.head}/{c.leftHand}/{c.rightHand} have inconsistent gender\n");
             }
         }
         return gender;
@@ -237,7 +236,7 @@ public partial class CostumeDescriptions
             }
             else if (ini.is_value("multilevel"))
             {
-                COMMON_WARNING("Common/CharDescrip.cpp", 376, "%s", "multilevel is obsolete");
+                COMMON_WARNING("Common/CharDescrip.cpp", 376, "multilevel is obsolete");
             }
         }
 
@@ -248,7 +247,7 @@ public partial class CostumeDescriptions
 
         bodypart part = new bodypart();
         part.init(nickname, mesh, gender, table);
-        bodyparts[type].insert(new StdPair<uint, bodypart>(part.id, part));
+        bodyparts[type].TryAdd(part.id, part);
     }
 
     private void load_accessory(INI_Reader? ini)
@@ -257,7 +256,7 @@ public partial class CostumeDescriptions
         string mesh = "";
         string hardpoint = "";
         string bodyHardpoint = "";
-        StdList<string> materials = new();
+        List<string> materials = [];
         while (ini.read_value())
         {
             if (ini.is_value("nickname"))
@@ -278,21 +277,21 @@ public partial class CostumeDescriptions
             }
             else if (ini.is_value("material_library"))
             {
-                materials.push_back(ini.get_value_string());
+                materials.Add(ini.get_value_string()!);
             }
         }
 
         accessory item = new accessory();
         item.init(nickname, mesh, hardpoint, bodyHardpoint, materials);
-        accessories.insert(new StdPair<uint, accessory>(item.id, item));
+        accessories.TryAdd(item.id, item);
     }
 
     public void load_bodyparts(string? file)
     {
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
-            COMMON_ERROR("Common/CharDescrip.cpp", 446, "Cannot open bodyparts ini file: %s", file);
+            COMMON_ERROR("Common/CharDescrip.cpp", 446, $"Cannot open bodyparts ini file: {file}");
             return;
         }
 
@@ -307,20 +306,20 @@ public partial class CostumeDescriptions
                 {
                     if (ini.is_value("nomotion"))
                     {
-                        COMMON_WARNING("Common/CharDescrip.cpp", 461, "%s", "nomotion is obsolete");
+                        COMMON_WARNING("Common/CharDescrip.cpp", 461, "nomotion is obsolete");
                     }
                     else if (ini.is_value("sex"))
                     {
                         string? sex = ini.get_value_string();
-                        if (CRuntime.StrICmp(sex, "none") == 0)
+                        if (string.Equals(sex, "none", StringComparison.OrdinalIgnoreCase))
                         {
                             gender = 0;
                         }
-                        else if (CRuntime.StrICmp(sex, "male") == 0)
+                        else if (string.Equals(sex, "male", StringComparison.OrdinalIgnoreCase))
                         {
                             gender = 1;
                         }
-                        else if (CRuntime.StrICmp(sex, "female") == 0)
+                        else if (string.Equals(sex, "female", StringComparison.OrdinalIgnoreCase))
                         {
                             gender = 2;
                         }
@@ -348,8 +347,8 @@ public partial class CostumeDescriptions
             {
                 DetailSwitchTable switchTable = new DetailSwitchTable();
                 switchTable.read_from_ini(ini);
-                switchTables.push_back(switchTable);
-                table = switchTables.back();
+                switchTables.Add(switchTable);
+                table = switchTable;
             }
             else if (ini.is_header("Accessory"))
             {
@@ -364,7 +363,7 @@ public partial class CostumeDescriptions
                 }
                 else
                 {
-                    COMMON_ERROR("Common/CharDescrip.cpp", 539, "Unknown header %s in bodyparts.ini\n", ini.get_header_ptr());
+                    COMMON_ERROR("Common/CharDescrip.cpp", 539, $"Unknown header {ini.get_header_ptr()} in bodyparts.ini\n");
                 }
             }
         }
@@ -374,9 +373,9 @@ public partial class CostumeDescriptions
     public void load_costumes(string? file)
     {
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
-            COMMON_ERROR("Common/CharDescrip.cpp", 557, "Cannot open costume ini file: %s", file);
+            COMMON_ERROR("Common/CharDescrip.cpp", 557, $"Cannot open costume ini file: {file}");
             return;
         }
 
@@ -384,7 +383,7 @@ public partial class CostumeDescriptions
         {
             if (!ini.is_header("Costume"))
             {
-                COMMON_WARNING("Common/CharDescrip.cpp", 565, "Unknown header %s in costumes.ini\n", ini.get_header_ptr());
+                COMMON_WARNING("Common/CharDescrip.cpp", 565, $"Unknown header {ini.get_header_ptr()} in costumes.ini\n");
                 continue;
             }
 
@@ -395,7 +394,7 @@ public partial class CostumeDescriptions
                 if (ini.is_value("nickname"))
                 {
                     string? name = ini.get_value_string();
-                    nickname = Text.Fit(name, 1024 - 1);
+                    nickname = name!;
                     c.id = NameToID(name);
                 }
                 else if (ini.is_value("accessory"))
@@ -404,11 +403,11 @@ public partial class CostumeDescriptions
                     accessory? found = find_accessory(name);
                     if (found == null)
                     {
-                        COMMON_WARNING("Common/CharDescrip.cpp", 581, "Cannot find accessory %s for costume %s\n", name, nickname);
+                        COMMON_WARNING("Common/CharDescrip.cpp", 581, $"Cannot find accessory {name} for costume {nickname}\n");
                     }
                     else if (c.accessories >= 8)
                     {
-                        COMMON_WARNING("Common/CharDescrip.cpp", 585, "Too many accessories for costume %s, %s ignored\n", nickname, name);
+                        COMMON_WARNING("Common/CharDescrip.cpp", 585, $"Too many accessories for costume {nickname}, {name} ignored\n");
                     }
                     else
                     {
@@ -421,7 +420,7 @@ public partial class CostumeDescriptions
                     int type = GetPartType(typeName);
                     if (type == -1)
                     {
-                        COMMON_WARNING("Common/CharDescrip.cpp", 598, "Invalid part type %s for costume %s\n", typeName, nickname);
+                        COMMON_WARNING("Common/CharDescrip.cpp", 598, $"Invalid part type {typeName} for costume {nickname}\n");
                         continue;
                     }
 
@@ -433,11 +432,11 @@ public partial class CostumeDescriptions
                     }
                     else
                     {
-                        COMMON_WARNING("Common/CharDescrip.cpp", 610, "Cannot find bodypart %s (type %s) for costume %s\n", name, typeName, nickname);
+                        COMMON_WARNING("Common/CharDescrip.cpp", 610, $"Cannot find bodypart {name} (type {typeName}) for costume {nickname}\n");
                     }
                 }
             }
-            costumes.insert(new StdPair<uint, costume>(c.id, c));
+            costumes.TryAdd(c.id, c);
         }
         ini.close();
     }
@@ -509,12 +508,11 @@ public static partial class Globals
 internal static partial class CharDescrip_cpp
 {
     internal static CostumeDescriptions? Descriptions;
-    internal static string NameText { get; set => field = Text.Fit(value, 255); } = "";
     internal static readonly string?[] PART_TYPE_NAMES = ["Body", "Head", "LeftHand", "RightHand"];
 
     internal static uint NameToID(string? name)
     {
-        uint id = (uint)CRuntime.LegacyAtoi(name);
+        uint id = (uint)LeadingNumber.WrappingInteger(name);
         if (id != 0)
         {
             return id;
@@ -526,7 +524,7 @@ internal static partial class CharDescrip_cpp
     {
         for (int type = 0; type < 4; type++)
         {
-            if (CRuntime.StrICmp(PART_TYPE_NAMES[type], name) == 0)
+            if (string.Equals(PART_TYPE_NAMES[type], name, StringComparison.OrdinalIgnoreCase))
             {
                 return type;
             }
@@ -534,15 +532,15 @@ internal static partial class CharDescrip_cpp
         return -1;
     }
 
-    internal static void AddName(StdList<string> names, string? name)
+    internal static void AddName(List<string> names, string? name)
     {
         foreach (string known in names)
         {
-            if (CRuntime.StrICmp(name, known) == 0)
+            if (string.Equals(name, known, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
         }
-        names.push_back(name);
+        names.Add(name!);
     }
 }

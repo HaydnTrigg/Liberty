@@ -110,7 +110,7 @@ public partial class IVP_Controller_Phantom
 		set_of_mindists = new IVP_U_Set_Active<IVP_Mindist_Base>(16);
 
 		@object = object_in;
-		if (templat.manage_intruding_objects != IVP_FALSE)
+		if (templat.manage_intruding_objects)
 		{
 			set_of_objects = new IVP_U_Set_Active<IVP_Real_Object>(16);
 			mindist_object_counter = new IVP_VHash_Store<int>(16);
@@ -138,7 +138,7 @@ public partial class IVP_Controller_Phantom
 				mindist.mindist_function = IVP_MF_PHANTOM;
 
 				mindist_entered_volume(mindist);
-				mindist.is_in_phantom_set = IVP_TRUE;
+				mindist.is_in_phantom_set = true;
 			}
 		}
 
@@ -152,11 +152,11 @@ public partial class IVP_Controller_Phantom
 				if (mindist.get_length() < 0.0f)
 				{
 					mindist_entered_volume(mindist);
-					mindist.is_in_phantom_set = IVP_TRUE;
+					mindist.is_in_phantom_set = true;
 				}
 				else
 				{
-					mindist.is_in_phantom_set = IVP_FALSE;
+					mindist.is_in_phantom_set = false;
 				}
 			}
 		}

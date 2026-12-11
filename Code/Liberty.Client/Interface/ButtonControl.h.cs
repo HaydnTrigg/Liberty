@@ -63,7 +63,7 @@ public partial class ButtonControl : WinControl
 public partial class ToggleButtonControl : ButtonControl
 {
     public Object3D object2 = new();
-    public int state;
+    public bool state;
 
     protected override void Destruct()
     {
@@ -81,10 +81,5 @@ public partial class RichTextButtonControl : ButtonControl
 
 public static partial class ButtonControl_h
 {
-    public const int BUTTON_SET_NO_MESH_RENDER = 0x32;
-    public const int BUTTON_SET_DRAW_WIRE = 0x35;
-    public const int BUTTON_SET_ROTATE = 0x36;
-    public const int TOGGLE_GET_STATE = 0x2F;
-    public const int TOGGLE_SET_STATE = 0x30;
     public const int TOGGLE_CHANGED = 0x30;
 }

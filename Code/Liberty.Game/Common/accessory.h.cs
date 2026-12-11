@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -13,7 +14,7 @@ public partial class accessory
         return characterHardpoint;
     }
 
-    public StdList<string> get_materials()
+    public List<string> get_materials()
     {
         return materials;
     }
@@ -32,5 +33,5 @@ public partial class accessory
     public string mesh = "";
     public string accessoryHardpoint = "";
     public string characterHardpoint = "";
-    public StdList<string> materials = new();
+    public List<string> materials = [];
 }

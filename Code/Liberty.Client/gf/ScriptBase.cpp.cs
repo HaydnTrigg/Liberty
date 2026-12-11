@@ -10,7 +10,7 @@ public partial class Thorn_Component
         this.script = script;
         type = entity.EntityType;
         malloc_strcpy(ref label, entity.Label);
-        reference = (entity.Flags & global::Liberty.Engine.Thorn.ThornFlags.EntityReference) != 0;
+        reference = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.EntityReference) != 0;
     }
 
     protected virtual void Destruct()
@@ -34,11 +34,10 @@ public partial class Thorn_Component
         child_hardpoints.analyze_instance(child_entity.get_instance());
         parent_hardpoints.analyze_instance(parent_entity.get_instance());
 
-        if (DALib.Hardpoint.Connect(parent_hardpoints.find_name_instance(parent_hardpoint), global::Liberty.Engine.Scene.PartName.Of(parent_hardpoint),
+        if (EngineHost.Hardpoint.Connect(parent_hardpoints.find_name_instance(parent_hardpoint), global::Liberty.Engine.Scene.PartName.Of(parent_hardpoint),
                 child_hardpoints.find_name_instance(child_hardpoint), global::Liberty.Engine.Scene.PartName.Of(child_hardpoint)) != 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot connect hardpoint %s on entity %s to hardpoint %s on entity %s",
-                "Lancer/gf/ScriptBase.cpp", 53, parent_hardpoint, parent_entity.label, child_hardpoint, child_entity.label);
+            GameLog.Error($"Lancer/gf/ScriptBase.cpp(53) : *** ERROR: Cannot connect hardpoint {parent_hardpoint} on entity {parent_entity.label} to hardpoint {child_hardpoint} on entity {child_entity.label}");
         }
 
         child_hardpoints.destroy();
@@ -61,11 +60,10 @@ public partial class Thorn_Component
         child_hardpoints.analyze_instance(child_entity.get_instance());
         parent_hardpoints.analyze_instance(parent_entity.get_instance());
 
-        if (DALib.Engine.DestroyJoint(parent_hardpoints.find_name_instance(parent_hardpoint),
+        if (EngineHost.Engine.DestroyJoint(parent_hardpoints.find_name_instance(parent_hardpoint),
                 child_hardpoints.find_name_instance(child_hardpoint)) != true)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot disconnect hardpoint %s on entity %s from hardpoint %s on entity %s",
-                "Lancer/gf/ScriptBase.cpp", 78, parent_hardpoint, parent_entity.label, child_hardpoint, child_entity.label);
+            GameLog.Error($"Lancer/gf/ScriptBase.cpp(78) : *** ERROR: Cannot disconnect hardpoint {parent_hardpoint} on entity {parent_entity.label} from hardpoint {child_hardpoint} on entity {child_entity.label}");
         }
 
         child_hardpoints.destroy();

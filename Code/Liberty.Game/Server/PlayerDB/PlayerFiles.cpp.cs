@@ -1,49 +1,61 @@
 
 namespace Liberty.Game.Server;
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Collections.Immutable;
 using static Liberty.Game.Server.PlayerFiles_cpp;
 
-public partial class SaveGameReader
+public static partial class Globals
 {
-    public bool open(string? path)
+    public static byte[]? ReadSaveGame(string? path)
     {
-        data = "";
-
-        CFile? file = CFile.fopen(path, "rt");
-        if (file == null)
+        byte[] bytes;
+        try
         {
-            return false;
+            bytes = global::System.IO.File.ReadAllBytes(path!);
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException or
+            global::System.ArgumentException or global::System.NotSupportedException)
+        {
+            return null;
         }
 
-        byte[] magic = new byte[4];
-        CFile.fread(magic, 1, magic.Length, file);
-        if (global::System.MemoryExtensions.SequenceEqual(new global::System.ReadOnlySpan<byte>(magic), "FLS1"u8))
+        global::System.ReadOnlySpan<byte> magic = global::System.MemoryExtensions.AsSpan(bytes, 0, global::System.Math.Min(bytes.Length, 4));
+        if (global::System.MemoryExtensions.SequenceEqual(magic, "FLS1"u8))
         {
-            CFile.fclose(file);
-            file = CFile.fopen(path, "rb");
-            if (file == null)
+            byte[] text = bytes[4..];
+            for (int i = 0; i < text.Length; i++)
             {
-                return false;
+                text[i] ^= (byte)((i + SAVE_GAME_KEY[i & 3]) | 0x80);
             }
-            ReadRest(file, magic.Length, ref data);
-            char[] bytes = data.ToCharArray();
-            for (int i = 0; i < bytes.Length; i++)
-            {
-                bytes[i] = (char)(byte)(bytes[i] ^ (byte)((i + SAVE_GAME_KEY[i & 3]) | 0x80));
-            }
-            data = new string(bytes);
+            return text;
         }
-        else if (global::System.MemoryExtensions.SequenceEqual(new global::System.ReadOnlySpan<byte>(magic), "FLSG"u8))
+        if (global::System.MemoryExtensions.SequenceEqual(magic, "FLSG"u8))
         {
-            CFile.fclose(file);
-            return false;
-        }
-        else
-        {
-            ReadRest(file, 0, ref data);
+            return null;
         }
 
-        CFile.fclose(file);
-        return true;
+        return TextModeBytes(bytes);
+    }
+
+    public static byte[] TextModeBytes(byte[] bytes)
+    {
+        int end = global::System.Array.IndexOf(bytes, (byte)0x1A);
+        if (end < 0)
+        {
+            end = bytes.Length;
+        }
+        global::System.Collections.Generic.List<byte> text = new(end);
+        for (int i = 0; i < end; i++)
+        {
+            if (bytes[i] != '\r' || i + 1 >= end || bytes[i + 1] != '\n')
+            {
+                text.Add(bytes[i]);
+            }
+        }
+        return text.ToArray();
     }
 }
 
@@ -59,32 +71,56 @@ public partial class SaveGameWriter
     public bool open(string? path)
     {
         close();
-        stream = CFile.fopen(path, "w+t");
-        return stream != null;
+        try
+        {
+            FileStream file = new(path!, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite);
+            stream = new StreamWriter(file, Encoding.Latin1, SAVE_BUFFER_SIZE) { NewLine = "\r\n" };
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or
+            NotSupportedException)
+        {
+            return false;
+        }
+        error = false;
+        return true;
     }
 
     public void close()
     {
         if (stream != null)
         {
-            CFile.fclose(stream);
+            failed();
+            try
+            {
+                stream.Dispose();
+            }
+            catch (IOException)
+            {
+            }
             stream = null;
         }
     }
 
     public bool failed()
     {
-        return stream != null && CFile.ferror(stream) != 0;
-    }
-
-    public void write_text(string? text)
-    {
-        CFile.fputs(text, stream);
+        if (stream == null)
+        {
+            return false;
+        }
+        try
+        {
+            stream.Flush();
+        }
+        catch (IOException)
+        {
+            error = true;
+        }
+        return error;
     }
 
     public void write_data(global::System.ReadOnlySpan<byte> data, int size)
     {
-        CFile.fwrite(data, 1, size, stream);
+        stream!.Write(Encoding.Latin1.GetString(data[..size]).Replace("\n", "\r\n"));
     }
 
     public override object? get_handle()
@@ -94,56 +130,48 @@ public partial class SaveGameWriter
 
     public override void write_header(string? name)
     {
-        CFile.fprintf(stream, "\n[%s]\n", name);
+        stream!.WriteLine();
+        stream.WriteLine($"[{name}]");
     }
 
     public override void write_float(string? key, float value)
     {
-        string text = Text.Fit(CRuntime.LegacyFormatG(value), 32 - 1);
-        CFile.fprintf(stream, "%s = %s\n", key, text);
+        stream!.WriteLine($"{key} = {SaveNumber(value)}");
     }
 
     public override void write_uint(string? key, uint value)
     {
-        CFile.fprintf(stream, "%s = %u\n", key, value);
+        stream!.WriteLine($"{key} = {value}");
     }
 
     public override void write_int(string? key, int value)
     {
-        CFile.fprintf(stream, "%s = %d\n", key, value);
+        stream!.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{key} = {value}"));
     }
 
     public override void write_string(string? key, string? value)
     {
-        CFile.fprintf(stream, "%s = %s\n", key, value);
+        stream!.WriteLine($"{key} = {value}");
     }
 
     public override void write_line(string? text)
     {
-        if (text != null)
-        {
-            CFile.fputs(text, stream);
-        }
-        CFile.fputs("\n", stream);
+        stream!.WriteLine(text?.Replace("\n", "\r\n"));
     }
 }
 
 public static partial class Globals
 {
-    public static void MakePath(ref string path, string? dir, string? name, string? ext)
+    public static string MakePath(string? dir, string? name, string? ext)
     {
-        string folder = "";
-        CopyTruncated(ref folder, CRuntime.MAX_PATH, dir != null ? dir : "");
-        path = CRuntime._makepath(null, folder, name, ext);
+        return global::System.IO.Path.Join(dir, ext != null ? name + "." + ext : name);
     }
 
-    public static StdVector<string> ListFolder(string? folder, string? name, string? ext, ListKind kind)
+    public static global::System.Collections.Generic.List<string> ListFolder(string? folder, string? name, string? ext, ListKind kind)
     {
-        StdVector<string> names = new();
-        string search = "";
-        MakePath(ref search, folder, name, ext);
-
-        string directory = global::System.IO.Path.GetDirectoryName(search);
+        global::System.Collections.Generic.List<string> names = new();
+        string search = MakePath(folder, name, ext);
+        string? directory = global::System.IO.Path.GetDirectoryName(search);
         if (!global::System.IO.Directory.Exists(directory))
         {
             return names;
@@ -152,79 +180,94 @@ public static partial class Globals
         {
             string found_name = global::System.IO.Path.GetFileName(entry);
             bool isFolder = global::System.IO.Directory.Exists(entry);
-            if (kind == LIST_ALL || (CRuntime.CharAt(found_name, 0) != '.' && isFolder == (kind == LIST_FOLDERS)))
+            if (kind == LIST_ALL || (!found_name.StartsWith('.') && isFolder == (kind == LIST_FOLDERS)))
             {
-                names.push_back(found_name);
+                names.Add(found_name);
             }
         }
         return names;
     }
 
-    public static string? GetAccountsPath()
+    public static string AsciiLower(string text)
+    {
+        return string.Create(text.Length, text, static (span, source) =>
+        {
+            for (int i = 0; i < span.Length; i++)
+            {
+                span[i] = char.IsAsciiLetterUpper(source[i]) ? (char)(source[i] + ('a' - 'A')) : source[i];
+            }
+        });
+    }
+
+    public static void DeleteFile(string path)
+    {
+        try
+        {
+            global::System.IO.File.Delete(path);
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public static string GetAccountsPath()
     {
         string userData = "";
         GetUserDataPath(ref userData);
-        string path = "";
-        MakePath(ref path, userData, IsMPServer() ? ACCOUNTS_FOLDER_MP : ACCOUNTS_FOLDER, null);
-        accountsPath = path;
-        return accountsPath;
+        return MakePath(userData, IsMPServer() ? ACCOUNTS_FOLDER_MP : ACCOUNTS_FOLDER, null);
     }
 
-    public static void EncodeName(ref string encoded, string? name)
+    public static string EncodeName(string name)
     {
-        string lower = name;
-        lower = CRuntime._wcslwr(lower);
-        uint checksum = NameChecksum(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(lower)), lower.Length * sizeof(char));
-        encoded = CFormat.Sprintf("%02x-%08x", (uint)lower.Length, checksum);
+        string lower = AsciiLower(name);
+        uint checksum = NameChecksum(global::Liberty.Game.Text.ToUtf16(lower));
+        return $"{(uint)lower.Length:x2}-{checksum:x8}";
     }
 
-    public static void GetAccountPath(ref string path, string? account)
+    public static string GetAccountPath(string account)
     {
-        string folder = "";
-        if (IsMPServer())
-        {
-            EncodeName(ref folder, account);
-        }
-        else
-        {
-            folder = Text.Fit(CRuntime.FromAnsi(CRuntime.Ansi(account)), CRuntime.MAX_PATH);
-            folder = Text.Fit(folder, CRuntime.MAX_PATH - 1);
-        }
-        MakePath(ref path, GetAccountsPath(), folder, null);
+        return MakePath(GetAccountsPath(), IsMPServer() ? EncodeName(account) : account, null);
     }
 
-    public static void GetCharacterFile(ref string file, string? character)
+    public static string GetCharacterFile(string folder, string character)
     {
-        string encoded = "";
-        EncodeName(ref encoded, character);
-        MakePath(ref file, file, encoded, FILE_EXTENSION);
+        return MakePath(folder, EncodeName(character), FILE_EXTENSION);
     }
 
-    public static int Scramble(ref string scrambled, string? text, string? key)
+    public static string Scramble(string text, string key)
     {
         char mask = ScrambleMask(key);
-        int count = 0;
-        char[] buffer = new char[text.Length];
-        for (; CRuntime.CharAt(text, count) != 0; )
+        return string.Create(text.Length, text, (span, source) =>
         {
-            buffer[count] = (char)(text[count] ^ mask);
-            count++;
-        }
-        scrambled = new string(buffer, 0, count);
-        return count;
+            for (int i = 0; i < span.Length; i++)
+            {
+                span[i] = (char)(source[i] ^ mask);
+            }
+        });
     }
 
-    public static void Unscramble(ref string text, string? scrambled, int count, string? key)
+    public static string Unscramble(string scrambled, string key)
     {
-        char mask = ScrambleMask(key);
-        char[] buffer = new char[count];
-        int i = 0;
-        while (count-- != 0)
+        return Scramble(scrambled, key);
+    }
+
+    public static string? ReadAccountNameFile(string file)
+    {
+        byte[] bytes;
+        try
         {
-            buffer[i] = (char)(scrambled[i] ^ mask);
-            i++;
+            bytes = global::System.IO.File.ReadAllBytes(file);
         }
-        text = new string(buffer);
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        {
+            return null;
+        }
+        return Unscramble(global::Liberty.Game.Text.FromUtf16(bytes), NAME_KEY);
+    }
+
+    public static string SaveNumber(double value)
+    {
+        return global::Liberty.Files.Ini.CNumbers.FormatG(value);
     }
 
     public static string TextToHex(string? text)
@@ -247,7 +290,6 @@ internal static partial class PlayerFiles_cpp
     internal const string ACCOUNTS_FOLDER = "Accts";
     internal const string ACCOUNTS_FOLDER_MP = "Accts\\MultiPlayer";
 
-    internal static string accountsPath { get; set => field = Text.Fit(value, 259); } = "";
     internal const int CRC_WIDTH = 31;
     internal const uint CRC_POLY = 0x8005;
     internal const uint CRC_TOP_BIT = 1073741824;
@@ -272,14 +314,9 @@ internal static partial class PlayerFiles_cpp
         return value;
     }
 
-    public partial class CrcTable
+    internal static ImmutableArray<uint> MakeCrcTable()
     {
-        public uint[] entry = new uint[256];
-    }
-
-    internal static CrcTable MakeCrcTable()
-    {
-        CrcTable table = new();
+        uint[] table = new uint[256];
         for (uint index = 0; index < 256; index++)
         {
             uint value = Reflect(index, 8) << (CRC_WIDTH - 8);
@@ -287,37 +324,27 @@ internal static partial class PlayerFiles_cpp
             {
                 value = (value & CRC_TOP_BIT) != 0 ? (value << 1) ^ CRC_POLY : value << 1;
             }
-            table.entry[index] = Reflect(value, CRC_WIDTH) & CRC_MASK;
+            table[index] = Reflect(value, CRC_WIDTH) & CRC_MASK;
         }
-        return table;
+        return [.. table];
     }
 
-    internal static CrcTable CRC_TABLE = MakeCrcTable();
+    internal static readonly ImmutableArray<uint> CRC_TABLE = MakeCrcTable();
 
-    internal static uint NameChecksum(global::System.ReadOnlySpan<byte> data, int size)
+    internal static uint NameChecksum(global::System.ReadOnlySpan<byte> data)
     {
         uint crc = 0;
-        for (int i = 0; i < size; i++)
+        foreach (byte value in data)
         {
-            crc = (crc >> 8) ^ CRC_TABLE.entry[(crc & 0xFF) ^ data[i]];
+            crc = (crc >> 8) ^ CRC_TABLE[(int)((crc & 0xFF) ^ value)];
         }
         return global::System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(crc & CRC_MASK);
     }
 
-    internal static char ScrambleMask(string? key)
+    internal static char ScrambleMask(string key)
     {
-        return (char)NameChecksum(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(key)), key.Length * sizeof(char));
+        return (char)NameChecksum(global::Liberty.Game.Text.ToUtf16(key));
     }
 
     internal const string SAVE_GAME_KEY = "Genesis - In the beginning Yahweh created the heavens and the earth.";
-
-    internal static void ReadRest(CFile? file, int offset, ref string data)
-    {
-        CFile.fseek(file, 0, CFile.SEEK_END);
-        int size = CFile.ftell(file) - offset;
-        CFile.fseek(file, offset, CFile.SEEK_SET);
-        byte[] bytes = new byte[size > 0 ? size : 0];
-        int read = bytes.Length == 0 ? 0 : CFile.fread(bytes, 1, bytes.Length, file);
-        data = global::System.Text.Encoding.Latin1.GetString(bytes, 0, read);
-    }
 }

@@ -8,7 +8,7 @@ public interface IVP_Diff_Hash_CMP<TBase, TSearch>
 
 	static abstract int calc_hash_index(TBase c, TSearch reference);
 
-	static abstract IVP_BOOL are_equal(TBase c, TSearch search);
+	static abstract bool are_equal(TBase c, TSearch search);
 }
 
 public ref struct IVP_Diff_Hash<TCmp, TBase, TSearch>
@@ -70,7 +70,7 @@ public ref struct IVP_Diff_Hash<TCmp, TBase, TSearch>
 				return null;
 			}
 			TBase base_elem = base_vector.element_at(vector_index);
-			if (TCmp.are_equal(base_elem, elem) == IVP_FALSE)
+			if (!TCmp.are_equal(base_elem, elem))
 			{
 				continue;
 			}

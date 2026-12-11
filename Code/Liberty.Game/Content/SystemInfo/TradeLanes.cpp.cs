@@ -1,86 +1,83 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using static Liberty.Game.Content.TradeLanes_cpp;
 
 public partial class TradeLaneRings
 {
-    public bool Equal(TradeLaneRings other)
+    public bool Equals(TradeLaneRings? other)
     {
-        return !empty() && !other.empty() && front().ring == other.front().ring;
+        return other != null && Count > 0 && other.Count > 0 && this[0].ring == other[0].ring;
     }
 }
 
 public partial class SystemInfo
 {
-    public StdVector<TradeLane> get_trade_lanes()
+    public List<TradeLane> get_trade_lanes()
     {
         return lanes;
     }
 
-    public void build_trade_lanes(StdMap<uint, TradeLaneRingInfo> rings)
+    public void build_trade_lanes(SortedDictionary<uint, TradeLaneRingInfo> rings)
     {
-        lanes.clear();
+        lanes.Clear();
 
-        while (!rings.empty())
+        while (rings.Count != 0)
         {
-            StdMap<uint, TradeLaneRingInfo>.Iterator it = rings.begin();
+            (uint key, TradeLaneRingInfo start) = rings.First();
             TradeLane lane = new();
 
-            lane.rings.push_back(MakeLaneRing(it.Value.second));
-            lane.orientation.Orientation = it.Value.second.transform.Orientation;
-            if (IsNullID(it.Value.second.prev_ring))
+            lane.rings.Add(MakeLaneRing(start));
+            lane.orientation.Orientation = start.transform.Orientation;
+            if (IsNullID(start.prev_ring))
             {
-                lane.start = it.Value.second.position;
+                lane.start = start.position;
             }
-            if (IsNullID(it.Value.second.next_ring))
+            if (IsNullID(start.next_ring))
             {
-                lane.end = it.Value.second.position;
+                lane.end = start.position;
             }
 
-            uint first = it.Value.second.ring;
-            uint prev = it.Value.second.prev_ring;
-            uint next = it.Value.second.next_ring;
-            rings.erase(it);
+            uint first = start.ring;
+            uint prev = start.prev_ring;
+            uint next = start.next_ring;
+            rings.Remove(key);
 
             uint id = first;
-            for (StdMap<uint, TradeLaneRingInfo>.Iterator previous = rings.find(prev); previous != rings.end();
-                previous = rings.find(prev))
+            while (rings.Remove(prev, out TradeLaneRingInfo? previous))
             {
-                TradeLaneRing made = MakeLaneRing(previous.Value.second);
-                StdVector<TradeLaneRing>.Iterator before = lane.find_ring(id);
-                lane.rings.insert(before, made);
-                if (IsNullID(previous.Value.second.prev_ring))
+                TradeLaneRing made = MakeLaneRing(previous);
+                lane.rings.Insert(lane.find_ring(id), made);
+                if (IsNullID(previous.prev_ring))
                 {
-                    lane.start = previous.Value.second.position;
+                    lane.start = previous.position;
                 }
                 id = prev;
-                prev = previous.Value.second.prev_ring;
-                rings.erase(previous);
+                prev = previous.prev_ring;
             }
 
             id = first;
-            for (StdMap<uint, TradeLaneRingInfo>.Iterator following = rings.find(next); following != rings.end();
-                following = rings.find(next))
+            while (rings.Remove(next, out TradeLaneRingInfo? following))
             {
-                TradeLaneRing made = MakeLaneRing(following.Value.second);
-                StdVector<TradeLaneRing>.Iterator behind = lane.find_ring(id) + 1;
-                lane.rings.insert(behind, made);
-                if (IsNullID(following.Value.second.next_ring))
+                TradeLaneRing made = MakeLaneRing(following);
+                lane.rings.Insert(lane.find_ring(id) + 1, made);
+                if (IsNullID(following.next_ring))
                 {
-                    lane.end = following.Value.second.position;
+                    lane.end = following.position;
                 }
                 id = next;
-                next = following.Value.second.next_ring;
-                rings.erase(following);
+                next = following.next_ring;
             }
 
-            lanes.push_back(lane);
+            lanes.Add(lane);
         }
     }
 
     public void load_trade_lanes()
     {
-        lanes.clear();
+        lanes.Clear();
 
         global::System.Span<uint> found = stackalloc uint[128];
         uint count = 0;
@@ -98,7 +95,7 @@ public partial class SystemInfo
             Matrix3 orientation = default;
 
             Pub.SpaceObj.GetLocation(found[(int)i], ref position, ref orientation);
-            rings.push_back(new TradeLaneRing(found[(int)i], position, new Transform(orientation, new Vector(0.0f, 0.0f, 0.0f))));
+            rings.Add(new TradeLaneRing(found[(int)i], position, new Transform(orientation, new Vector(0.0f, 0.0f, 0.0f))));
 
             uint next = 0;
             uint prev = 0;
@@ -110,7 +107,7 @@ public partial class SystemInfo
                 Matrix3 next_orientation = default;
 
                 Pub.SpaceObj.GetLocation(next, ref next_position, ref next_orientation);
-                rings.push_back(new TradeLaneRing(next, next_position, new Transform(next_orientation, new Vector(0.0f, 0.0f, 0.0f))));
+                rings.Add(new TradeLaneRing(next, next_position, new Transform(next_orientation, new Vector(0.0f, 0.0f, 0.0f))));
 
                 uint j;
                 for (j = i; j < count; j++)
@@ -133,7 +130,7 @@ public partial class SystemInfo
                 }
 
                 uint ring = next;
-                if (Pub.SpaceObj.GetTradelaneNextAndPrev(ring, ref next, ref prev) != 0)
+                if (!Pub.SpaceObj.GetTradelaneNextAndPrev(ring, ref next, ref prev))
                 {
                     break;
                 }
@@ -146,7 +143,7 @@ public partial class SystemInfo
                 Matrix3 prev_orientation = default;
 
                 Pub.SpaceObj.GetLocation(prev, ref prev_position, ref prev_orientation);
-                rings.insert(rings.begin(), new TradeLaneRing(prev, prev_position, new Transform(prev_orientation, new Vector(0.0f, 0.0f, 0.0f))));
+                rings.Insert(0, new TradeLaneRing(prev, prev_position, new Transform(prev_orientation, new Vector(0.0f, 0.0f, 0.0f))));
 
                 for (int k = (int)i - 1; k >= 0; k--)
                 {
@@ -165,7 +162,7 @@ public partial class SystemInfo
                 }
 
                 uint ring = prev;
-                if (Pub.SpaceObj.GetTradelaneNextAndPrev(ring, ref next, ref prev) != 0)
+                if (!Pub.SpaceObj.GetTradelaneNextAndPrev(ring, ref next, ref prev))
                 {
                     break;
                 }
@@ -173,10 +170,10 @@ public partial class SystemInfo
 
             TradeLane lane = new();
             lane.rings.CopyFrom(rings);
-            lane.start = rings.front().position;
-            lane.orientation = rings.front().transform;
-            lane.end = rings.back().position;
-            lanes.push_back(lane);
+            lane.start = rings[0].position;
+            lane.orientation = rings[0].transform;
+            lane.end = rings[^1].position;
+            lanes.Add(lane);
         }
 
         foreach (TradeLane lane in lanes)
@@ -184,7 +181,7 @@ public partial class SystemInfo
             uint affiliation = unchecked((uint)(-1));
             float chance = 0.0f;
 
-            for (uint i = 0; i < (uint)lane.rings.size(); i++)
+            for (uint i = 0; i < (uint)lane.rings.Count; i++)
             {
                 TradeLaneRing ring = lane.rings[(int)i];
                 lane_index[ring.ring] = lane;
@@ -198,11 +195,11 @@ public partial class SystemInfo
                 find_attack_zones(ring.position, affiliation, target);
 
                 float weight = 0.0f;
-                foreach (ref StdPair<SystemZone?, float> zone in target.zones)
+                foreach ((SystemZone? _, float zone_weight) in target.zones)
                 {
-                    if (zone.second > weight)
+                    if (zone_weight > weight)
                     {
-                        weight = zone.second;
+                        weight = zone_weight;
                     }
                 }
                 if (weight > chance)
@@ -210,9 +207,9 @@ public partial class SystemInfo
                     chance = weight;
                 }
 
-                if (!target.zones.empty())
+                if (target.zones.Count != 0)
                 {
-                    lane.targets.push_back(new StdPair<TradeLaneTarget, float>(target, weight));
+                    lane.targets.Add((target, weight));
                 }
             }
 
@@ -222,14 +219,14 @@ public partial class SystemInfo
 
     public void find_attack_zones(in Vector position, uint affiliation, TradeLaneTarget target)
     {
-        StdVector<SystemZone?> zones_at = new();
-        StdVector<SystemZone?> fields = new();
-        StdVector<SystemZone?> others = new();
+        List<SystemZone?> zones_at = new();
+        List<SystemZone?> fields = new();
+        List<SystemZone?> others = new();
         bool empty = false;
 
         GetZonesAt(this, new Transform(position), zones_at, fields, others, ref empty);
 
-        foreach (StdVector<SystemZone?> list in new StdVector<SystemZone?>[] { zones_at, fields })
+        foreach (List<SystemZone?> list in new List<SystemZone?>[] { zones_at, fields })
         {
             foreach (SystemZone? zone in list)
             {
@@ -243,7 +240,7 @@ public partial class SystemInfo
                     float weight = zone.get_attack_weight();
                     if (weight > 0.0f)
                     {
-                        target.zones.push_back(new StdPair<SystemZone?, float>(zone, weight));
+                        target.zones.Add((zone, weight));
                     }
                 }
             }
@@ -258,39 +255,35 @@ public partial class SystemInfo
             return 0;
         }
 
-        StdVector<TradeLaneRing>.Iterator first = lane.find_ring(from);
-        StdVector<TradeLaneRing>.Iterator second = lane.find_ring(to);
-        return first != lane.rings.end() && second == first + 1 ? 1 : -1;
+        int first = lane.find_ring(from);
+        int second = lane.find_ring(to);
+        return first != lane.rings.Count && second == first + 1 ? 1 : -1;
     }
 
-    public bool get_trade_lane(uint ring, StdVector<TradeLaneRing> rings)
+    public bool get_trade_lane(uint ring, List<TradeLaneRing> rings)
     {
-        StdMap<uint, TradeLane?>.Iterator it = lane_index.find(ring);
-        if (it == lane_index.end())
+        if (!lane_index.TryGetValue(ring, out TradeLane? lane))
         {
             return false;
         }
 
-        rings.CopyFromDeep(it.Value.second!.rings);
+        TradeLaneRings.CopyRings(lane!.rings, rings);
         return true;
     }
 
     public bool find_trade_lane(uint ring, ref TradeLane? lane)
     {
-        StdMap<uint, TradeLane?>.Iterator it = lane_index.find(ring);
-        if (it == lane_index.end())
+        if (!lane_index.TryGetValue(ring, out lane))
         {
             lane = null;
             return false;
         }
-
-        lane = it.Value.second;
         return true;
     }
 
     public void find_lanes(in Vector pos, float radius, VectorSet<TradeLane?> found)
     {
-        found.clear();
+        found.Clear();
 
         float radius_squared = radius * radius;
         foreach (TradeLane lane in lanes)
@@ -298,14 +291,14 @@ public partial class SystemInfo
             Vector nearest = default;
             if (radius == -1.0f || GetSegmentDistance(pos, lane.start, lane.end, ref nearest) < radius_squared)
             {
-                found.insert(lane);
+                found.AddUnique(lane);
             }
         }
     }
 
     public void find_lane_rings(in Vector pos, float radius, VectorSet<TradeLaneRings> found)
     {
-        found.clear();
+        found.Clear();
 
         float radius_squared = radius * radius;
         foreach (TradeLane lane in lanes)
@@ -313,7 +306,7 @@ public partial class SystemInfo
             Vector nearest = default;
             if (radius == -1.0f || GetSegmentDistance(pos, lane.start, lane.end, ref nearest) < radius_squared)
             {
-                found.insert(lane.rings.Clone());
+                found.AddUnique(lane.rings.Clone());
             }
         }
     }
@@ -326,8 +319,8 @@ public partial class SystemInfo
             return false;
         }
 
-        StdVector<uint> lane_ships = direction == 1 ? lane.forward : lane.backward;
-        if (lane_ships.empty())
+        List<uint> lane_ships = direction == 1 ? lane.forward : lane.backward;
+        if (lane_ships.Count == 0)
         {
             return false;
         }
@@ -385,18 +378,18 @@ public partial class SystemInfo
 
         if (direction == 1)
         {
-            lane.forward.push_back(ship);
+            lane.forward.Add(ship);
         }
         else
         {
-            lane.backward.push_back(ship);
+            lane.backward.Add(ship);
         }
     }
 
     public void leave_trade_lane(uint ship, uint ring)
     {
-        StdVector<TradeLane>.Iterator lane;
-        StdVector<TradeLane>.Iterator last;
+        int first;
+        int last;
         if (ring != 0)
         {
             TradeLane? ring_lane = find_lane(ring);
@@ -405,43 +398,37 @@ public partial class SystemInfo
                 return;
             }
 
-            lane = Std.find(lanes.begin(), lanes.end(), ring_lane);
-            last = lane + 1;
+            first = lanes.IndexOf(ring_lane);
+            last = first + 1;
         }
         else
         {
-            lane = lanes.begin();
-            last = lanes.end();
+            first = 0;
+            last = lanes.Count;
         }
 
         bool removed = false;
-        for (; lane != last; ++lane)
+        for (int index = first; index != last; ++index)
         {
-            StdVector<uint>.Iterator it = Std.find(lane.Value.forward.begin(), lane.Value.forward.end(), ship);
-            if (it != lane.Value.forward.end())
+            TradeLane lane = lanes[index];
+            if (lane.forward.Remove(ship))
             {
-                lane.Value.forward.erase(it);
-                lane.Value.forward_time = (float)Globals.GetGameTime();
+                lane.forward_time = (float)Globals.GetGameTime();
                 removed = true;
                 continue;
             }
 
-            if (!removed)
+            if (!removed && lane.backward.Remove(ship))
             {
-                it = Std.find(lane.Value.backward.begin(), lane.Value.backward.end(), ship);
-                if (it != lane.Value.backward.end())
-                {
-                    lane.Value.backward.erase(it);
-                    lane.Value.backward_time = (float)Globals.GetGameTime();
-                    removed = true;
-                }
+                lane.backward_time = (float)Globals.GetGameTime();
+                removed = true;
             }
         }
     }
 
     public void attack_trade_lane(PlayerShip? ship, int direction, int index, ref TradeLane? lane)
     {
-        if ((FindPlayerByShip(ship!.get_id())!.get_flags() & 8) != 0)
+        if (FindPlayerByShip(ship!.get_id())!.get_flags().HasFlag(PlayerFlags.NoTradeLaneAttacks))
         {
             return;
         }
@@ -469,19 +456,20 @@ public partial class SystemInfo
 
         weighted_vector<TradeLaneTarget> targets = lane.targets.Clone();
         TradeLaneTarget? target = null;
-        while (!targets.empty() && target == null)
+        while (targets.Count != 0 && target == null)
         {
-            StdVector<StdPair<TradeLaneTarget, float>>.Iterator pick = targets.Pick();
-            if ((direction == 1 && pick.Value.first.ring > index + 1) || (direction == -1 && pick.Value.first.ring < index - 1))
+            int pick = targets.Pick();
+            TradeLaneTarget candidate = targets[pick].value;
+            if ((direction == 1 && candidate.ring > index + 1) || (direction == -1 && candidate.ring < index - 1))
             {
                 float nearest = 0;
-                if (!is_near_player(lane.rings[pick.Value.first.ring].position, LANE_ATTACK_PLAYER_RANGE, ref nearest))
+                if (!is_near_player(lane.rings[candidate.ring].position, LANE_ATTACK_PLAYER_RANGE, ref nearest))
                 {
-                    target = pick.Value.first;
+                    target = candidate;
                     continue;
                 }
             }
-            targets.erase(pick);
+            targets.RemoveAt(pick);
         }
 
         if (target == null)
@@ -489,7 +477,7 @@ public partial class SystemInfo
             return;
         }
 
-        SystemZone? zone = target.zones.Pick().Value.first;
+        SystemZone? zone = target.zones[target.zones.Pick()].value;
         weighted_vector<Encounter> zone_encounters = zone!.population.encounters;
 
         uint start_ring = lane.rings[target.ring].ring;
@@ -498,52 +486,50 @@ public partial class SystemInfo
         Pub.SpaceObj.GetSolarRep(start_ring, ref rep);
         Pub.Reputation.GetAffiliation(rep, ref affiliation);
 
-        StdVector<uint> encounters = new();
-        encounters.reserve(zone_encounters.size());
-        for (uint i = 0; i < (uint)zone_encounters.size(); i++)
+        List<uint> encounters = new(zone_encounters.Count);
+        for (uint i = 0; i < (uint)zone_encounters.Count; i++)
         {
-            weighted_vector<uint> factions = new();
-            GetHostileFactions(zone_encounters[(int)i].first.factions, affiliation, factions);
-            if (!factions.empty())
+            weighted_vector<uint> factions = [];
+            GetHostileFactions(zone_encounters[(int)i].value.factions, affiliation, factions);
+            if (factions.Count != 0)
             {
-                encounters.push_back(i);
+                encounters.Add(i);
             }
         }
 
-        if (encounters.empty())
+        if (encounters.Count == 0)
         {
             return;
         }
 
-        int count = encounters.size();
-        Encounter encounter = zone_encounters[(int)encounters[CRuntime.rand() * count / 0x8000]].first;
-        EncounterFormation formation = encounter.formations.front();
+        int count = encounters.Count;
+        Encounter encounter = zone_encounters[(int)encounters[GameRandom.Next(count)]].value;
+        EncounterFormation formation = encounter.formations[0];
         weighted_vector<uint> hostile = new();
         GetHostileFactions(formation.factions, affiliation, hostile);
 
-        using global::Liberty.Game.Runtime.ComPtr<RandomEncounterParams> @params = new();
-        CreateEncounterParams(3, ref @params.Out());
+        RandomEncounterParams? @params = CreateEncounterParams(3);
 
-        TLParams lane_params = (TLParams)@params.ptr!;
+        TLParams lane_params = (TLParams)@params!;
         lane_params.target_lane = start_ring;
-        @params.ptr!.target_ship = start_ring;
-        @params.ptr.target = start_ring;
+        @params!.target_ship = start_ring;
+        @params.target = start_ring;
         lane_params.direction = direction;
         lane_params.zone = zone;
-        StdVector<StdPair<uint, float>>.Iterator picked = hostile.Pick();
-        if (picked == hostile.end())
+        int picked = hostile.Pick();
+        if (picked == -1)
         {
             return;
         }
-        @params.ptr.faction = (int)picked.Value.first;
-        @params.ptr.system = this;
+        @params.faction = (int)hostile[picked].value;
+        @params.system = this;
 
         Vector offset = new Vector(0.0f, 0.0f, (float)(1400 * direction));
-        @params.ptr.spawns.push_back(new StdPair<Vector, float>(offset, 80.0f));
-        @params.ptr.encounters = 1;
-        @params.ptr.client = g_space_pop_controller;
+        @params.spawns.Add((offset, 80.0f));
+        @params.encounters = 1;
+        @params.client = ContentModule.Current.g_space_pop_controller;
 
-        for (int n = 0; n < @params.ptr.encounters; n++)
+        for (int n = 0; n < @params.encounters; n++)
         {
             RandomEncounterParams.ShipGroup group = new();
 
@@ -563,15 +549,13 @@ public partial class SystemInfo
             {
                 group.min_ships += ships.lowest;
                 group.max_ships += ships.highest;
-                VectorSet<uint> classes = new();
-                classes.CopyFrom(ships.classes);
-                group.choices.push_back(new StdPair<VectorSet<uint>, float>(classes, 1.0f));
+                group.choices.Add((new VectorSet<uint>(ships.classes), 1.0f));
             }
 
-            @params.ptr.groups.push_back(new StdPair<RandomEncounterParams.ShipGroup, float>(group, 1.0f));
+            @params.groups.Add((group, 1.0f));
         }
 
-        @params.ptr.spawn(false);
+        @params.spawn(false);
     }
 }
 
@@ -583,12 +567,12 @@ internal static partial class TradeLanes_cpp
     {
         weighted_vector<uint> all = factions.Clone();
 
-        hostile.clear();
-        foreach (ref StdPair<uint, float> faction in all)
+        hostile.Clear();
+        foreach ((uint value, float weight) faction in all)
         {
-            if ((GetAttitude(faction.first, affiliation) & ATTITUDE_FLAG_HOSTILE) != 0)
+            if (GetAttitude(faction.value, affiliation) == Attitude.Hostile)
             {
-                hostile.push_back(faction);
+                hostile.Add(faction);
             }
         }
     }

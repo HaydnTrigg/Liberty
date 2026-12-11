@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.GuideBehaviors_cpp;
 
 public partial class GotoGuideBehavior
@@ -15,7 +16,7 @@ public partial class GotoGuideBehavior
         state = 1;
         last_state = 0;
         priority = def.priority;
-        waypoints.CopyFromDeep(def.waypoints);
+        waypoints = def.waypoints.ConvertAll(waypoint => waypoint.Clone());
         get_going_timer = 0.0f;
         get_going_calls = 0;
         changed = false;
@@ -26,7 +27,7 @@ public partial class GotoGuideBehavior
             refresh_Own();
 
             SystemInfo? system = owner.get_system();
-            if (system != null && waypoints.empty())
+            if (system != null && waypoints.Count == 0)
             {
                 PlanGuideWaypoints(system, owner.get_position(), destination, waypoints);
             }
@@ -38,7 +39,6 @@ public partial class GotoGuideBehavior
     {
         Pub.AI.lock_maneuvers(target, false);
         RemoveGuidedShip(owner);
-        directive.Dispose();
         base.Destruct();
     }
 
@@ -95,13 +95,13 @@ public partial class GotoGuideBehavior
     {
         bool found = false;
 
-        if (waypoints.empty())
+        if (waypoints.Count == 0)
         {
             return false;
         }
 
-        GuideWaypoint waypoint = waypoints.front().Clone();
-        while (!found && !waypoints.empty())
+        GuideWaypoint waypoint = waypoints[0].Clone();
+        while (!found && waypoints.Count > 0)
         {
             switch (last_state)
             {
@@ -150,8 +150,8 @@ public partial class GotoGuideBehavior
                     break;
 
                 case 9:
-                    waypoints.pop_front();
-                    set_state(waypoints.empty() ? 10 : 2);
+                    waypoints.RemoveAt(0);
+                    set_state(waypoints.Count == 0 ? 10 : 2);
                     break;
 
                 default:
@@ -176,7 +176,7 @@ public partial class GotoGuideBehavior
             return false;
         }
 
-        StdVector<TradeLaneRing> rings = new();
+        List<TradeLaneRing> rings = new();
         if (system.get_trade_lane(@object, rings))
         {
             foreach (TradeLaneRing ring in rings)
@@ -208,13 +208,13 @@ public partial class GotoGuideBehavior
             return false;
         }
 
-        StdVector<TradeLaneRing> rings = new();
+        List<TradeLaneRing> rings = new();
         if (!system.get_trade_lane(waypoint.start_ring, rings))
         {
             return false;
         }
 
-        TradeLaneRing ring = FindNearestRing(position, rings, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+        TradeLaneRing ring = FindNearestRing(position, rings, null);
         if ((position - ring.position).MagnitudeSquared() < LANE_ENTRY_RANGE * LANE_ENTRY_RANGE)
         {
             lane_entry = ring.position;
@@ -225,7 +225,7 @@ public partial class GotoGuideBehavior
 
     public bool find_near_waypoint()
     {
-        if (waypoints.empty())
+        if (waypoints.Count == 0)
         {
             return false;
         }
@@ -234,18 +234,19 @@ public partial class GotoGuideBehavior
         Matrix3 orientation = default;
         Pub.SpaceObj.GetLocation(target, ref position, ref orientation);
 
-        for (StdList<GuideWaypoint>.Iterator it = waypoints.begin(); it != waypoints.end(); ++it)
+        for (int index = 0; index < waypoints.Count; index++)
         {
-            if (it != waypoints.begin() && (position - it.Value.start).MagnitudeSquared() < WAYPOINT_RANGE * WAYPOINT_RANGE &&
+            GuideWaypoint waypoint = waypoints[index];
+            if (index != 0 && (position - waypoint.start).MagnitudeSquared() < WAYPOINT_RANGE * WAYPOINT_RANGE &&
                 (owner.get_position() - position).MagnitudeSquared() >= 4000000.0f)
             {
-                lane_entry = it.Value.start;
+                lane_entry = waypoint.start;
                 return true;
             }
-            if ((position - it.Value.end).MagnitudeSquared() < WAYPOINT_RANGE * WAYPOINT_RANGE &&
+            if ((position - waypoint.end).MagnitudeSquared() < WAYPOINT_RANGE * WAYPOINT_RANGE &&
                 (owner.get_position() - position).MagnitudeSquared() >= 4000000.0f)
             {
-                lane_entry = it.Value.end;
+                lane_entry = waypoint.end;
                 return true;
             }
         }
@@ -261,7 +262,7 @@ public partial class GotoGuideBehavior
             return;
         }
 
-        if (waypoints.empty())
+        if (waypoints.Count == 0)
         {
             set_state(10);
         }
@@ -304,12 +305,8 @@ public partial class GotoGuideBehavior
                 if (state == 4)
                 {
                     ObjectDestroyedMessage destroyed = (ObjectDestroyedMessage)data;
-                    StdList<uint>.Iterator it = Std.find(attackers.begin(), attackers.end(), destroyed.@object);
-                    if (it != attackers.end())
-                    {
-                        attackers.erase(it);
-                    }
-                    if (attackers.empty())
+                    attackers.Remove(destroyed.@object);
+                    if (attackers.Count == 0)
                     {
                         owner.set_quiet(false);
                         set_state(last_state);
@@ -448,8 +445,8 @@ public partial class GotoGuideBehavior
                         else if (ship != null && (ship.get_position() - owner.get_position()).MagnitudeSquared() < 4000000.0f)
                         {
                             node_end_called = false;
-                            waypoints.pop_front();
-                            set_state(waypoints.empty() ? 10 : 2);
+                            waypoints.RemoveAt(0);
+                            set_state(waypoints.Count == 0 ? 10 : 2);
                         }
                         else if (!node_end_called)
                         {
@@ -493,12 +490,8 @@ public partial class GotoGuideBehavior
                     case 4:
                         if (type == 4 || type == 3)
                         {
-                            StdList<uint>.Iterator it = Std.find(attackers.begin(), attackers.end(), attacker);
-                            if (it != attackers.end())
-                            {
-                                attackers.erase(it);
-                            }
-                            if (attackers.empty())
+                            attackers.Remove(attacker);
+                            if (attackers.Count == 0)
                             {
                                 owner.set_quiet(false);
                                 set_state(last_state);
@@ -506,9 +499,9 @@ public partial class GotoGuideBehavior
                         }
                         else if (type == 0 && involved)
                         {
-                            if (Std.find(attackers.begin(), attackers.end(), attacker) == attackers.end())
+                            if (!attackers.Contains(attacker))
                             {
-                                attackers.push_back(attacker);
+                                attackers.Add(attacker);
                             }
                         }
                         break;
@@ -519,9 +512,9 @@ public partial class GotoGuideBehavior
                     case 7:
                         if (type == 0 && involved)
                         {
-                            if (Std.find(attackers.begin(), attackers.end(), attacker) == attackers.end())
+                            if (!attackers.Contains(attacker))
                             {
-                                attackers.push_back(attacker);
+                                attackers.Add(attacker);
                             }
                             if (state == 7)
                             {
@@ -558,11 +551,10 @@ public partial class GotoGuideBehavior
         {
             case 2:
             {
-                using ComPtr<NpcGuideDirective> go = new();
-                NewDirective(NPC_DIRECTIVE_GUIDE, go, priority);
-                go.ptr.setup(target, offset, waypoint.start, 500.0f, lead, false);
-                directive.Assign(go.ptr);
-                directives.add(directive.ptr);
+                NewDirective(NPC_DIRECTIVE_GUIDE, out NpcGuideDirective go, priority);
+                go.setup(target, offset, waypoint.start, 500.0f, lead, false);
+                directive = go;
+                directives.Add(directive);
                 break;
             }
 
@@ -572,23 +564,19 @@ public partial class GotoGuideBehavior
 
             case 5:
             {
-                using ComPtr<NpcGuideDirective> go = new();
-                object? created = go.Out();
-                CreateDirective(NPC_DIRECTIVE_GUIDE, ref created);
-                go.ptr = (NpcGuideDirective?)created;
-                go.ptr.setup(target, offset, lane_entry, 500.0f, lead, false);
-                directive.Assign(go.ptr);
-                directives.add(directive.ptr);
+                NpcGuideDirective? go = (NpcGuideDirective?)CreateDirective(NPC_DIRECTIVE_GUIDE);
+                go.setup(target, offset, lane_entry, 500.0f, lead, false);
+                directive = go;
+                directives.Add(directive);
                 break;
             }
 
             case 6:
             {
-                using ComPtr<NpcGuideDirective> go = new();
-                NewDirective(NPC_DIRECTIVE_GUIDE, go, priority);
-                go.ptr.setup(target, offset, waypoint.end, 500.0f, lead, true);
-                directive.Assign(go.ptr);
-                directives.add(directive.ptr);
+                NewDirective(NPC_DIRECTIVE_GUIDE, out NpcGuideDirective go, priority);
+                go.setup(target, offset, waypoint.end, 500.0f, lead, true);
+                directive = go;
+                directives.Add(directive);
                 break;
             }
 
@@ -597,17 +585,14 @@ public partial class GotoGuideBehavior
                 SystemInfo? system = owner.get_system();
                 if (system != null)
                 {
-                    StdVector<TradeLaneRing> rings = new();
+                    List<TradeLaneRing> rings = new();
                     system.get_trade_lane(waypoint.end_ring, rings);
-                    TradeLaneRing ring = FindNearestRing(owner.get_position(), rings, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                    TradeLaneRing ring = FindNearestRing(owner.get_position(), rings, null);
 
-                    using ComPtr<NpcDockDirective> dock = new();
-                    object? created = dock.Out();
-                    CreateDirective(NPC_DIRECTIVE_DOCK, ref created);
-                    dock.ptr = (NpcDockDirective?)created;
-                    dock.ptr.set_target(ring.ring, waypoint.end_ring);
-                    directive.Assign(dock.ptr);
-                    directives.add(directive.ptr);
+                    NpcDockDirective? dock = (NpcDockDirective?)CreateDirective(NPC_DIRECTIVE_DOCK);
+                    dock.set_target(ring.ring, waypoint.end_ring);
+                    directive = dock;
+                    directives.Add(directive);
                 }
                 break;
             }
@@ -624,17 +609,15 @@ public partial class GotoGuideBehavior
 
             case 10:
             {
-                using ComPtr<NpcGuideDirective> go = new();
-                NewDirective(NPC_DIRECTIVE_GUIDE, go, priority);
-                go.ptr.setup(target, offset, destination, radius, lead, false);
-                directive.Assign(go.ptr);
-                directives.add(directive.ptr);
+                NewDirective(NPC_DIRECTIVE_GUIDE, out NpcGuideDirective go, priority);
+                go.setup(target, offset, destination, radius, lead, false);
+                directive = go;
+                directives.Add(directive);
                 break;
             }
         }
 
         owner.set_directives(directives, (Pub.AI.DirectivePriority)0);
-        directives.Delete();
     }
 }
 
@@ -721,8 +704,8 @@ public partial class DockGuideBehavior
                 else
                 {
                     DockedMessage dock = (DockedMessage)data;
-                    uint type = 0;
-                    if (dock.ship == owner.get_id() && Pub.SpaceObj.GetType(dock_target, ref type) == 0)
+                    ObjectType type = OBJ_NONE;
+                    if (dock.ship == owner.get_id() && Pub.SpaceObj.GetType(dock_target, ref type))
                     {
                         uint @base = 0;
                         Pub.SpaceObj.GetDockingTarget(dock_target, ref @base);
@@ -746,8 +729,8 @@ public partial class DockGuideBehavior
                 else
                 {
                     JumpOutMessage jump = (JumpOutMessage)data;
-                    uint type = 0;
-                    if (jump.ship == owner.get_id() && Pub.SpaceObj.GetType(dock_target, ref type) == 0 &&
+                    ObjectType type = OBJ_NONE;
+                    if (jump.ship == owner.get_id() && Pub.SpaceObj.GetType(dock_target, ref type) &&
                         (type & OBJ_GATES) != 0 && dock_target == jump.gate)
                     {
                         set_dock_state(13);
@@ -799,15 +782,11 @@ public partial class DockGuideBehavior
             if (state == 12)
             {
                 DirectiveList directives = new();
-                using ComPtr<NpcDockDirective> dock = new();
-                object? created = dock.Out();
-                CreateDirective(NPC_DIRECTIVE_DOCK, ref created);
-                dock.ptr = (NpcDockDirective?)created;
-                dock.ptr.set_target(dock_target, ALL_OBJECTS);
-                directive.Assign(dock.ptr);
-                directives.add(directive.ptr);
+                NpcDockDirective? dock = (NpcDockDirective?)CreateDirective(NPC_DIRECTIVE_DOCK);
+                dock.set_target(dock_target, ALL_OBJECTS);
+                directive = dock;
+                directives.Add(directive);
                 owner.set_directives(directives, (Pub.AI.DirectivePriority)0);
-                directives.Delete();
             }
             dock_changed = false;
         }
@@ -821,9 +800,9 @@ internal static partial class GuideBehaviors_cpp
     internal const float LANE_ENTRY_RANGE = 3000.0f;
     internal const float COMMAND_INTERVAL = 30.0f;
 
-    internal static void PlanGuideWaypoints(SystemInfo? system, in Vector from, in Vector to, StdList<GuideWaypoint> waypoints)
+    internal static void PlanGuideWaypoints(SystemInfo? system, in Vector from, in Vector to, List<GuideWaypoint> waypoints)
     {
-        waypoints.clear();
+        waypoints.Clear();
         PlanWaypoints(system, from, to, waypoints, 1000.0f);
     }
 
@@ -835,10 +814,9 @@ internal static partial class GuideBehaviors_cpp
         SystemInfo? system = owner.get_system();
         if (system != null)
         {
-            string text = "";
-            if (GetLineVariant(line, "-", voice, ref text) == 0)
+            if (GetLineVariant(line, "-", voice, out string text))
             {
-                system.send_comm(owner.get_id(), target, Pub.GetNicknameId(text), 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), 0.5f);
+                system.send_comm(owner.get_id(), target, Pub.GetNicknameId(text), 0, 0, null, 0.5f);
             }
         }
     }

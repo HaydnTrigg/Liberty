@@ -36,10 +36,10 @@ public partial class NN_Inventory : WinControl
     public WinControl?[] rowPrices = new WinControl?[5];
     public WinControl?[] rowCounts = new WinControl?[5];
     public WinControl?[] rowButtons = new WinControl?[5];
-    public WinControl?[] rowMeshes = new WinControl?[5];
+    public StaticControl?[] rowMeshes = new StaticControl?[5];
     public WinControl?[] rowDeals = new WinControl?[5];
-    public WinControl?[] rowDamage = new WinControl?[5];
-    public WinControl?[] rowMountToggles = new WinControl?[5];
+    public CargoBarControl?[] rowDamage = new CargoBarControl?[5];
+    public ToggleButtonControl?[] rowMountToggles = new ToggleButtonControl?[5];
     public WinControl?[] rowMissionTexts = new WinControl?[5];
     public WinControl? jettisonButton;
     public RichTextWin? info;
@@ -53,8 +53,8 @@ public partial class NN_Inventory : WinControl
     public uint shownArch;
     public int shownIds;
     public EquipDesc? selectedItem;
-    public string buffer { get; set => field = Text.Fit(value, 254); } = "";
-    public string format { get; set => field = Text.Fit(value, 254); } = "";
+    public string buffer = "";
+    public string format = "";
     public int equipmentVersion;
     public int collisionGroupsVersion;
     public int pendingVolume;

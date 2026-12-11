@@ -8,29 +8,27 @@ public static partial class Archetype_Client
     {
         public EffectArch? Pick()
         {
-            if (effects.empty())
+            if (effects.Count == 0)
             {
                 return null;
             }
-            int count = effects.size();
-            return effects[count * CRuntime.rand() / (CRuntime.RAND_MAX + 1)];
+            return effects[GameRandom.Next(effects.Count)];
         }
 
         public void Load()
         {
-            if (!effects.empty())
+            if (effects.Count != 0)
             {
                 Unload();
             }
 
-            effects.reserve(ids.size());
             foreach (uint id in ids)
             {
                 EffectArch? effect = EffectArch_Find(id);
                 if (effect != null)
                 {
                     effect.AddRef();
-                    effects.push_back(effect);
+                    effects.Add(effect);
                 }
             }
         }
@@ -41,7 +39,7 @@ public static partial class Archetype_Client
             {
                 effect.Release();
             }
-            effects.clear();
+            effects.Clear();
         }
     }
 }

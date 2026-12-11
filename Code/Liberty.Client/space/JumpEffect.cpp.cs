@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.JumpEffect_cpp;
 
@@ -74,7 +75,7 @@ public partial class JumpGateEffect
         closed = false;
         if (solar == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/JumpEffect.cpp", 283, "null solar passed to JumpGateEffect constructor");
+            GameLog.Error("Lancer/space/JumpEffect.cpp(283) : *** ERROR: null solar passed to JumpGateEffect constructor");
             return;
         }
 
@@ -93,7 +94,7 @@ public partial class JumpGateEffect
         }
         if (desc == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Missing jump effect: %s\n", "Lancer/space/JumpEffect.cpp", 302, name.get_string());
+            GameLog.Error($"Lancer/space/JumpEffect.cpp(302) : *** ERROR: Missing jump effect: {name.get_string()}\n");
             return;
         }
 
@@ -140,8 +141,7 @@ public partial class JumpGateEffect
                 glows[i].created = true;
                 if (!basicEffectFactory.create(desc.glows[i].effect, solar, solar!.get_index(), new Transform(glows[i].position), glows[i].effect))
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: jump gate effect number (%d) named (%s) did not create.",
-                        "Lancer/space/JumpEffect.cpp", 351, i, desc.glows[i].effect.get_string());
+                    GameLog.Warning($"Lancer/space/JumpEffect.cpp(351) : *** WARNING: jump gate effect number ({i}) named ({desc.glows[i].effect.get_string()}) did not create.");
                 }
             }
         }
@@ -161,7 +161,7 @@ public partial class JumpEffect
         shipDesc = GetJumpShipEffect();
         if (shipDesc == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/JumpEffect.cpp", 369, "no JumpShipEffect descriptor found");
+            GameLog.Error("Lancer/space/JumpEffect.cpp(369) : *** ERROR: no JumpShipEffect descriptor found");
         }
         tunnel = null;
         tunnelEffectStopped = false;
@@ -195,7 +195,7 @@ public partial class JumpEffect
         JumpGateEffectDesc? desc = gateEffect.get_desc();
         if (desc != null)
         {
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             gate.get_type(ref type);
             jumpOutTime = (type & OBJ_JUMP_HOLE) != 0 ? 0.0f : desc.jumpOutTime;
             jumpOutTunnelTime = desc.jumpOutTunnelTime;
@@ -208,7 +208,7 @@ public partial class JumpEffect
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/JumpEffect.cpp", 420, "no jump descriptor in JumpGateEffect");
+            GameLog.Error("Lancer/space/JumpEffect.cpp(420) : *** ERROR: no jump descriptor in JumpGateEffect");
         }
 
         CSolar? solar = CSolar.cast(gate);
@@ -223,8 +223,7 @@ public partial class JumpEffect
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Hardpoint (%s) not found on jumpgate", "Lancer/space/JumpEffect.cpp", 436,
-                arch.jumpOutHp.value);
+            GameLog.Error($"Lancer/space/JumpEffect.cpp(436) : *** ERROR: Hardpoint ({arch.jumpOutHp.value}) not found on jumpgate");
             transform = Transform.Identity;
         }
 
@@ -235,8 +234,7 @@ public partial class JumpEffect
                 tunnel = GateTunnel_Get(desc.jumpTunnel);
                 if (tunnel == null)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: gate tunnel '%s' not found.", "Lancer/space/JumpEffect.cpp", 449,
-                        desc.jumpTunnel.get_string());
+                    GameLog.Error($"Lancer/space/JumpEffect.cpp(449) : *** ERROR: gate tunnel '{desc.jumpTunnel.get_string()}' not found.");
                 }
             }
             if (tunnel != null)
@@ -318,8 +316,7 @@ public partial class JumpEffect
         tunnel.set_state(1);
         if (!jumpEffectFactory.create(tunnelEffectName, transform, new Vector(0.0f, 0.0f, 0.0f), tunnelEffect))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: jump out effect (%s) did not create.", "Lancer/space/JumpEffect.cpp", 528,
-                tunnelEffectName.get_string());
+            GameLog.Warning($"Lancer/space/JumpEffect.cpp(528) : *** WARNING: jump out effect ({tunnelEffectName.get_string()}) did not create.");
         }
         tunnelEffectStopped = false;
     }
@@ -338,8 +335,7 @@ public partial class JumpEffect
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: jump out effect (%s) did not create.", "Lancer/space/JumpEffect.cpp", 548,
-                shipDesc.jumpOutEffect.get_string());
+            GameLog.Warning($"Lancer/space/JumpEffect.cpp(548) : *** WARNING: jump out effect ({shipDesc.jumpOutEffect.get_string()}) did not create.");
         }
     }
 
@@ -356,8 +352,7 @@ public partial class JumpEffect
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: jump in effect (%s) did not create.", "Lancer/space/JumpEffect.cpp", 566,
-                shipDesc.jumpInEffect.get_string());
+            GameLog.Warning($"Lancer/space/JumpEffect.cpp(566) : *** WARNING: jump in effect ({shipDesc.jumpInEffect.get_string()}) did not create.");
         }
         jumpingIn = true;
     }
@@ -375,8 +370,7 @@ public partial class JumpEffect
             ref readonly ID_String effect = ref shipDesc!.jumpDoneEffectNonplayer;
             if (!effect.IsEmpty() && !basicEffectFactory.create(effect, ship, ship!.get_index(), at, doneEffect))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: non-player jump done effect (%s) did not create.",
-                    "Lancer/space/JumpEffect.cpp", 590, effect.get_string());
+                GameLog.Warning($"Lancer/space/JumpEffect.cpp(590) : *** WARNING: non-player jump done effect ({effect.get_string()}) did not create.");
             }
         }
         else
@@ -384,8 +378,7 @@ public partial class JumpEffect
             ref readonly ID_String effect = ref shipDesc!.jumpDoneEffectPlayer;
             if (!effect.IsEmpty() && !basicEffectFactory.create(effect, ship, ship!.get_index(), at, doneEffect))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: player jump done effect (%s) did not create.",
-                    "Lancer/space/JumpEffect.cpp", 599, effect.get_string());
+                GameLog.Warning($"Lancer/space/JumpEffect.cpp(599) : *** WARNING: player jump done effect ({effect.get_string()}) did not create.");
             }
         }
     }
@@ -417,7 +410,7 @@ public static partial class Globals
         string path = "";
 
         GetFileSysPath(ref path, clientConfig.jump_effect, null);
-        bool opened = ini.open(path, false);
+        bool opened = ini.open(path);
         jumpShipEffect = null;
         if (!opened)
         {
@@ -492,7 +485,7 @@ public static partial class Globals
                     }
                     else
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/space/JumpEffect.cpp", 206, "UNKNOWN jumpeffect parameter");
+                        GameLog.Warning("Lancer/space/JumpEffect.cpp(206) : *** WARNING: UNKNOWN jumpeffect parameter");
                     }
                 }
 
@@ -502,7 +495,7 @@ public static partial class Globals
                     count = effects;
                 }
                 desc.count = count;
-                jumpGateEffects.push_back(desc);
+                jumpGateEffects.Add(desc);
             }
             else if (ini.is_header("JumpShipEffect"))
             {
@@ -527,8 +520,7 @@ public static partial class Globals
                     }
                     else
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/space/JumpEffect.cpp", 243,
-                            "UNKNOWN jump ship effect parameter");
+                        GameLog.Warning("Lancer/space/JumpEffect.cpp(243) : *** WARNING: UNKNOWN jump ship effect parameter");
                     }
                 }
             }
@@ -537,13 +529,13 @@ public static partial class Globals
 
     public static void JumpEffect_Unload()
     {
-        jumpGateEffects.clear();
+        jumpGateEffects.Clear();
         jumpShipEffect = null;
     }
 
     public static void CensusJumpEffect(CensusWriter census)
     {
-        bool load = jumpGateEffects.empty() && jumpShipEffect == null;
+        bool load = jumpGateEffects.Count == 0 && jumpShipEffect == null;
         if (load)
         {
             JumpEffect_Load();
@@ -553,12 +545,12 @@ public static partial class Globals
         int index = 0;
         foreach (JumpGateEffectDesc desc in jumpGateEffects)
         {
-            using CensusScope scope = new(census, "jump_gate_effect[%d]", index++);
+            using CensusScope scope = new(census, $"jump_gate_effect[{index++}]");
             census.hex("nickname", desc.nickname.id);
             census.integer("glow.count", desc.count);
             for (int i = 0; i < 5; i++)
             {
-                using CensusScope glow = new(census, "glow[%d]", i);
+                using CensusScope glow = new(census, $"glow[{i}]");
                 census.hex("effect", desc.glows[i].effect.id);
                 census.text("hp", desc.glows[i].hp);
                 census.real("time", desc.glows[i].time);
@@ -600,7 +592,7 @@ public static partial class Globals
 
 internal static partial class JumpEffect_cpp
 {
-    internal static StdList<JumpGateEffectDesc> jumpGateEffects = new(() => new JumpGateEffectDesc());
+    internal static List<JumpGateEffectDesc> jumpGateEffects = [];
     internal static JumpShipEffectDesc? jumpShipEffect;
     internal static jump_effect_factory_factory jumpEffectFactory = new();
 
@@ -620,8 +612,7 @@ internal static partial class JumpEffect_cpp
     {
         if (jumpShipEffect == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/space/JumpEffect.cpp", 263,
-                "no JumpShipEffectDesc was loaded, creating a default");
+            GameLog.Warning("Lancer/space/JumpEffect.cpp(263) : *** WARNING: no JumpShipEffectDesc was loaded, creating a default");
             jumpShipEffect = new JumpShipEffectDesc();
         }
         return jumpShipEffect;

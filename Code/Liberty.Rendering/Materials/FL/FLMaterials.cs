@@ -21,7 +21,7 @@ internal static class GroupMaterial
     public static bool Unapply(MaterialContext context) =>
         context.Material is BatchedMaterial batched ? batched.SuperUnapply(context) : context.Material!.Unapply(context);
 
-    public static bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags) =>
+    public static bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
         context.Material is BatchedMaterial batched
             ? batched.SuperRender(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags)
             : context.Material!.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);

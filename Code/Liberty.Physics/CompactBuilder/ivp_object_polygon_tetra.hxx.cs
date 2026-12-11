@@ -38,7 +38,7 @@ public partial class IVP_Triangle : P_List_Elem<IVP_Triangle>
 
 	public struct flags_struct
 	{
-		public sbyte is_hidden;
+		public bool is_hidden;
 	}
 	public flags_struct flags;
 
@@ -54,7 +54,6 @@ public partial class IVP_Triangle : P_List_Elem<IVP_Triangle>
 public partial class IVP_Object_Polygon_Tetra
 {
 	public IVP_Template_Polygon template_polygon;
-	public IVP_Hash points_to_edge_hash;
 
 	public P_List<IVP_Triangle> triangles = new P_List<IVP_Triangle>();
 

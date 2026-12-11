@@ -16,7 +16,7 @@ public static partial class Globals
         InfocardMap_Create();
         if (createButtons)
         {
-            Win3D_CreateWindow("NN_MainButton", "NN_MainButton", null, 0);
+            Win3D_CreateWindow("NN_MainButton", "NN_MainButton", null, null);
         }
         Messaging_Init();
     }
@@ -30,7 +30,7 @@ public static partial class Globals
         }
         if (tradeWindow != null)
         {
-            tradeWindow.handle_message(WIN_COMMAND_HIDE, 0, 0);
+            tradeWindow.close_trade();
         }
         KnowledgeMap_Destroy();
         InfocardMap_Destroy();
@@ -240,7 +240,7 @@ public static partial class Globals
         return 2;
     }
 
-    public static uint NeuroNet_GetTypeName(uint type)
+    public static uint NeuroNet_GetTypeName(ObjectType type)
     {
         foreach (var name in TYPE_NAMES)
         {
@@ -255,23 +255,23 @@ public static partial class Globals
     public static void NeuroNet_Watch(Simple? @object)
     {
         WatchedObject key = new WatchedObject(@object);
-        bool missing = Std.find_if(watchedObjects.begin(), watchedObjects.end(), w => w.Equal(key)) == watchedObjects.end();
+        bool missing = !watchedObjects.Exists(w => w.Equal(key));
         key.Delete();
         if (missing)
         {
-            watchedObjects.emplace_back(new WatchedObject(@object));
+            watchedObjects.Add(new WatchedObject(@object));
         }
     }
 
     public static void NeuroNet_Unwatch(Simple? @object)
     {
         WatchedObject key = new WatchedObject(@object);
-        var it = Std.find_if(watchedObjects.begin(), watchedObjects.end(), w => w.Equal(key));
+        int index = watchedObjects.FindIndex(w => w.Equal(key));
         key.Delete();
-        if (it != watchedObjects.end())
+        if (index != -1)
         {
-            it.Value.Delete();
-            watchedObjects.erase(it);
+            watchedObjects[index].Delete();
+            watchedObjects.RemoveAt(index);
         }
     }
 }
@@ -282,7 +282,7 @@ internal static partial class NeuroNet_cpp
     internal const float LIKED_REPUTATION = 0.2f;
     internal const uint IDS_CLICK_TIP = 0x45E;
     internal const uint IDS_CLICK_TIP_CITYSCAPE = 0x3A0;
-    internal static readonly (uint type, uint ids)[] TYPE_NAMES =
+    internal static readonly (ObjectType type, uint ids)[] TYPE_NAMES =
     {
         (OBJ_NONE, 0x708),
         (OBJ_MOON, 0x708),

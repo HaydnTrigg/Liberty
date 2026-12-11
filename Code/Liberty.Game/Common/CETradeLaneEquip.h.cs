@@ -3,7 +3,7 @@ namespace Liberty.Game.Common;
 
 public partial class CETradeLaneEquip : CInternalEquip
 {
-    public CETradeLaneEquip(CEqObj? owner, ushort id, Archetype.TradeLaneEquip? archetype, bool temporary) : base(0x800000, owner, id, archetype, temporary)
+    public CETradeLaneEquip(CEqObj? owner, ushort id, Archetype.TradeLaneEquip? archetype, bool temporary) : base(EquipType.TRADE_LANE_EQUIP, owner, id, archetype, temporary)
     {
     }
 

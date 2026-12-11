@@ -76,7 +76,7 @@ public sealed class DeformableSweep
         int root = deformable.Root;
         engine.SetTransform(root, new Transform(new Matrix3(0, 0, 1, 0, 1, 0, -1, 0, 0), new Vector(1, 2, 3)));
 
-        Span<float> state = stackalloc float[7];
+        Span<float> state = new float[7];
         int bone = 0;
         for (int child = engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
             child = engine.GetInstanceChildNext(root, EngineFlags.None, child))
@@ -156,7 +156,7 @@ public sealed class DeformableSweep
 
     private void AddRoot(List<uint> numbers, int root)
     {
-        Span<float> floats = stackalloc float[Transform.FloatCount];
+        Span<float> floats = new float[Transform.FloatCount];
         engine.GetTransform(root).CopyTo(floats);
         foreach (float value in floats)
         {
@@ -177,7 +177,7 @@ public sealed class DeformableSweep
 
     private bool IsSpherical(int bone) => engine.GetJointInfo(bone) is JointInfo info && info.Type == JointType.Spherical;
 
-    private static (uint Flags, float Time, float Heading) StartOf(int index) => index switch
+    private static (AnimationFlags Flags, float Time, float Heading) StartOf(int index) => index switch
     {
         0 => (AnimationFlags.Loop, 0.0f, -1.0f),
         1 => (AnimationFlags.Forward, 0.25f, -1.0f),
@@ -195,7 +195,7 @@ public sealed class DeformableSweep
         int first = -1;
         for (int index = 0; index < names.Count && index < MaximumScripts; index++)
         {
-            (uint flags, float time, float heading) = StartOf(index);
+            (AnimationFlags flags, float time, float heading) = StartOf(index);
             int instance = deformable.StartMotion(set, names[index], time, index > 0 ? 0.2f : 0.0f, 1.0f, 1.0f, flags, heading);
             if (index == 0)
             {
@@ -229,7 +229,7 @@ public sealed class DeformableSweep
             {
                 Root = grandparent,
                 EndEffector = end,
-                Flags = AimDesc.EndEffectorPosition | AimDesc.EndEffectorOrientation,
+                Flags = AimFlags.EndEffectorPosition | AimFlags.EndEffectorOrientation,
                 Target = () => new Vector(0.5f, 1.5f, 0.3f),
                 Orientation = () => Matrix3.Identity,
             };
@@ -243,7 +243,7 @@ public sealed class DeformableSweep
             {
                 Root = parent,
                 EndEffector = end,
-                Flags = AimDesc.Point | AimDesc.AimK,
+                Flags = AimFlags.Point | AimFlags.AimK,
                 Target = () => new Vector(2, 1, 0),
                 Orientation = () => Matrix3.Identity,
             };

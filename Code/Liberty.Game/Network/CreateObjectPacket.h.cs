@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
 
@@ -39,5 +40,5 @@ public partial class CDAPCreateObjectPacket : CDAPacket
     public int hitPoints = 0;
     public uint loadout = 0;
     public PacketEquipList equipment = new();
-    public StdList<CollisionGroupDesc> groups = new();
+    public List<CollisionGroupDesc> groups = new();
 }

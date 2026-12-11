@@ -1,8 +1,6 @@
 global using static Liberty.Physics.ivp_compact_ledge;
 
 using System;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace Liberty.Physics;
 
@@ -21,182 +19,226 @@ public partial struct IVP_U_Float_Point
 	}
 }
 
-[StructLayout(LayoutKind.Sequential, Size = 4)]
-public unsafe partial struct IVP_Compact_Edge
+public sealed class IVP_Compact_Edge
 {
-	internal static readonly int[] next_table = { 0, 1 * sizeof(IVP_Compact_Edge), 1 * sizeof(IVP_Compact_Edge), -2 * sizeof(IVP_Compact_Edge) };
-	internal static readonly int[] prev_table = { 0, 2 * sizeof(IVP_Compact_Edge), -1 * sizeof(IVP_Compact_Edge), -1 * sizeof(IVP_Compact_Edge) };
+	private readonly IVP_Compact_Triangle triangle;
+	private readonly int edge_index;
 
-	private uint bits;
+	private int start_point_index;
+	private IVP_Compact_Edge opposite;
+	private bool is_virtual;
 
-	private readonly IVP_Compact_Edge* self => (IVP_Compact_Edge*)Unsafe.AsPointer(ref Unsafe.AsRef(in this));
-
-	public void set_start_point_index(int val) { bits = (bits & ~0xffffu) | ((uint)val & 0xffff); }
-	public void set_opposite_index(int val) { bits = (bits & ~(0x7fffu << 16)) | (((uint)val & 0x7fff) << 16); }
-
-	public readonly int get_start_point_index() { return (int)(bits & 0xffff); }
-	public readonly int get_opposite_index() { return ((int)(bits << 1)) >> 17; }
-	public readonly int get_is_virtual() { return (int)(bits >> 31); }
-
-	public readonly IVP_Compact_Poly_Point* get_start_point(IVP_Compact_Ledge* c_ledge)
+	internal IVP_Compact_Edge(IVP_Compact_Triangle triangle, int edge_index)
 	{
-		return &c_ledge->get_point_array()[this.get_start_point_index()];
+		this.triangle = triangle;
+		this.edge_index = edge_index;
 	}
 
-	public readonly IVP_Compact_Triangle* get_triangle()
+	public void set_start_point_index(int val) { start_point_index = val & 0xffff; }
+	internal void set_opposite(IVP_Compact_Edge val) { opposite = val; }
+	internal void set_is_virtual(bool val) { is_virtual = val; }
+
+	public int get_start_point_index() { return start_point_index; }
+	public bool get_is_virtual() { return is_virtual; }
+
+	public ref IVP_Compact_Poly_Point get_start_point(IVP_Compact_Ledge c_ledge)
 	{
-		return (IVP_Compact_Triangle*)(((nuint)self) & ~(nuint)0x0f);
+		return ref c_ledge.get_point(this.get_start_point_index());
 	}
 
-	public readonly int get_edge_index()
+	public IVP_Compact_Triangle get_triangle()
 	{
-		int idx = (((int)(((nuint)self) & 0x0c)) >> 2) - 1;
-		return idx;
+		return triangle;
 	}
 
-	public readonly IVP_Compact_Edge* get_opposite()
+	public int get_edge_index()
 	{
-		int idx = get_opposite_index();
-		return (IVP_Compact_Edge*)(self + idx);
+		return edge_index;
 	}
 
-	public readonly IVP_Compact_Edge* get_next()
+	public IVP_Compact_Edge get_opposite()
 	{
-		int idx = (int)(((nuint)self) & 0x0c);
-		return (IVP_Compact_Edge*)(((byte*)self) + next_table[idx >> 2]);
+		return opposite;
 	}
 
-	public readonly IVP_Compact_Edge* get_prev()
+	public IVP_Compact_Edge get_next()
 	{
-		int idx = (int)(((nuint)self) & 0x0c);
-		return (IVP_Compact_Edge*)(((byte*)self) + prev_table[idx >> 2]);
+		return triangle.get_edge(edge_index == 2 ? 0 : edge_index + 1);
 	}
 
-	public readonly IVP_Compact_Ledge* get_compact_ledge()
+	public IVP_Compact_Edge get_prev()
 	{
-		IVP_Compact_Triangle* c_tri = this.get_triangle();
-		c_tri -= c_tri->get_tri_index();
-		return (IVP_Compact_Ledge*)(((byte*)c_tri) - sizeof(IVP_Compact_Ledge));
+		return triangle.get_edge(edge_index == 0 ? 2 : edge_index - 1);
+	}
+
+	public IVP_Compact_Ledge get_compact_ledge()
+	{
+		return triangle.get_compact_ledge();
 	}
 }
 
-[StructLayout(LayoutKind.Sequential, Size = 16)]
-public unsafe partial struct IVP_Compact_Triangle
+public sealed class IVP_Compact_Triangle
 {
-	private uint bits;
+	private readonly IVP_Compact_Ledge ledge;
 
-	public IVP_Array3<IVP_Compact_Edge> c_three_edges;
+	private readonly int tri_index;
+	private int pierce_index;
+	private int material_index;
+	private bool is_virtual;
 
-	private readonly IVP_Compact_Triangle* self => (IVP_Compact_Triangle*)Unsafe.AsPointer(ref Unsafe.AsRef(in this));
+	private readonly IVP_Compact_Edge[] c_three_edges = new IVP_Compact_Edge[3];
 
-	public void set_tri_index(int val) { bits = (bits & ~0xfffu) | ((uint)val & 0xfff); }
-	public void set_pierce_index(int val) { bits = (bits & ~(0xfffu << 12)) | (((uint)val & 0xfff) << 12); }
-	public void set_material_index(int val) { bits = (bits & ~(0x7fu << 24)) | (((uint)val & 0x7f) << 24); }
-
-	public readonly int get_tri_index() { return (int)(bits & 0xfff); }
-	public readonly int get_pierce_index() { return (int)((bits >> 12) & 0xfff); }
-	public readonly int get_material_index() { return (int)((bits >> 24) & 0x7f); }
-	public readonly int get_is_virtual() { return (int)(bits >> 31); }
-
-	public readonly IVP_Compact_Edge* get_first_edge() { return (IVP_Compact_Edge*)Unsafe.AsPointer(ref self->c_three_edges[0]); }
-
-	public readonly IVP_Compact_Edge* get_edge(int index) { return (IVP_Compact_Edge*)Unsafe.AsPointer(ref self->c_three_edges[index]); }
-
-	public readonly IVP_Compact_Ledge* get_compact_ledge()
+	internal IVP_Compact_Triangle(IVP_Compact_Ledge ledge, int tri_index)
 	{
-		IVP_Compact_Triangle* c_tri = self;
-		c_tri -= c_tri->get_tri_index();
-		return (IVP_Compact_Ledge*)(((byte*)c_tri) - sizeof(IVP_Compact_Ledge));
+		this.ledge = ledge;
+		this.tri_index = tri_index & 0xfff;
+		for (int i = 0; i < 3; i++)
+		{
+			c_three_edges[i] = new IVP_Compact_Edge(this, i);
+		}
 	}
 
-	public readonly IVP_Compact_Triangle* get_next_tri() { return self + 1; }
+	public void set_pierce_index(int val) { pierce_index = val & 0xfff; }
+	public void set_material_index(int val) { material_index = val & 0x7f; }
+	internal void set_is_virtual(bool val) { is_virtual = val; }
+
+	public int get_tri_index() { return tri_index; }
+	public int get_pierce_index() { return pierce_index; }
+	public int get_material_index() { return material_index; }
+	public bool get_is_virtual() { return is_virtual; }
+
+	public IVP_Compact_Edge get_first_edge() { return c_three_edges[0]; }
+
+	public IVP_Compact_Edge get_edge(int index) { return c_three_edges[index]; }
+
+	public IVP_Compact_Ledge get_compact_ledge()
+	{
+		return ledge;
+	}
+
+	public IVP_Compact_Triangle get_next_tri() { return ledge.get_triangle(tri_index + 1); }
 }
 
-[StructLayout(LayoutKind.Sequential, Size = 16)]
-public unsafe partial struct IVP_Compact_Ledge
+public sealed class IVP_Compact_Ledge
 {
-	internal int c_point_offset;
-	internal int ledgetree_node_offset;
-	private uint bits;
-	internal short n_triangles;
+	private readonly IVP_Compact_Poly_Point[] points;
+	private readonly int first_point;
 
-	internal uint has_chilren_flag
+	private readonly IVP_Compact_Triangle[] triangles;
+	private readonly int n_triangles;
+
+	private int client_data;
+	private IVP_Compact_Ledgetree_Node ledgetree_node;
+	internal bool has_chilren_flag;
+
+	internal IVP_Compact_Ledge(int n_triangles, IVP_Compact_Poly_Point[] points, int first_point)
+		: this(n_triangles, n_triangles, points, first_point)
 	{
-		readonly get => bits & 0x3;
-		set => bits = (bits & ~0x3u) | (value & 0x3);
 	}
 
-	internal uint size_div_16
+	internal IVP_Compact_Ledge(int n_triangles, int n_triangles_allocated, IVP_Compact_Poly_Point[] points, int first_point)
 	{
-		readonly get => bits >> 8;
-		set => bits = (bits & 0xffu) | ((value & 0xffffff) << 8);
+		this.points = points;
+		this.first_point = first_point;
+		this.n_triangles = n_triangles;
+		triangles = new IVP_Compact_Triangle[n_triangles_allocated];
+		for (int i = 0; i < n_triangles_allocated; i++)
+		{
+			triangles[i] = new IVP_Compact_Triangle(this, i);
+		}
 	}
 
-	private readonly IVP_Compact_Ledge* self => (IVP_Compact_Ledge*)Unsafe.AsPointer(ref Unsafe.AsRef(in this));
+	public ref IVP_Compact_Poly_Point get_point(int index) { return ref points[first_point + index]; }
 
-	internal void set_offset_ledge_points(int offset)
+	internal int get_n_points() { return points.Length - first_point; }
+
+	public IVP_Compact_Triangle get_first_triangle() { return triangles[0]; }
+
+	public IVP_Compact_Triangle get_triangle(int index) { return index < triangles.Length ? triangles[index] : null; }
+
+	public bool is_terminal() { return !has_chilren_flag; }
+
+	public IVP_Compact_Ledgetree_Node get_ledgetree_node() { return ledgetree_node; }
+
+	internal void set_ledgetree_node(IVP_Compact_Ledgetree_Node node, int node_offset)
 	{
-		c_point_offset = offset;
+		ledgetree_node = node;
+		client_data = node_offset;
 	}
 
-	internal void set_size(int size) { size_div_16 = (uint)(size >> 4); }
+	internal void set_client_data(int val) { client_data = val; }
 
-	public readonly IVP_Compact_Poly_Point* get_point_array() { return (IVP_Compact_Poly_Point*)(((byte*)self) + c_point_offset); }
+	public int get_n_triangles() { return n_triangles; }
 
-	public readonly IVP_Compact_Triangle* get_first_triangle() { return (IVP_Compact_Triangle*)(self + 1); }
-	public readonly IVP_BOOL is_terminal() { return ivp_bool(has_chilren_flag == 0); }
+	public int get_client_data() { return client_data; }
 
-	public readonly IVP_Compact_Ledgetree_Node* get_ledgetree_node() { return (IVP_Compact_Ledgetree_Node*)(((byte*)self) + ledgetree_node_offset); }
-
-	public readonly int get_n_triangles() { return n_triangles; }
-
-	public readonly int get_size() { return (int)size_div_16 * 16; }
-	public readonly int get_client_data() { return ledgetree_node_offset; }
+	internal IVP_Compact_Ledge clone()
+	{
+		IVP_Compact_Ledge copy = new IVP_Compact_Ledge(n_triangles, triangles.Length, points.AsSpan(first_point).ToArray(), 0);
+		copy.client_data = client_data;
+		copy.ledgetree_node = ledgetree_node;
+		copy.has_chilren_flag = has_chilren_flag;
+		for (int t = 0; t < triangles.Length; t++)
+		{
+			IVP_Compact_Triangle tri = triangles[t];
+			IVP_Compact_Triangle copy_tri = copy.triangles[t];
+			copy_tri.set_pierce_index(tri.get_pierce_index());
+			copy_tri.set_material_index(tri.get_material_index());
+			copy_tri.set_is_virtual(tri.get_is_virtual());
+			for (int e = 0; e < 3; e++)
+			{
+				IVP_Compact_Edge edge = tri.get_edge(e);
+				IVP_Compact_Edge copy_edge = copy_tri.get_edge(e);
+				copy_edge.set_start_point_index(edge.get_start_point_index());
+				copy_edge.set_is_virtual(edge.get_is_virtual());
+				IVP_Compact_Edge opposite = edge.get_opposite();
+				copy_edge.set_opposite(opposite != null ? copy.triangles[opposite.get_triangle().get_tri_index()].get_edge(opposite.get_edge_index()) : null);
+			}
+		}
+		return copy;
+	}
 }
 
-[StructLayout(LayoutKind.Sequential, Size = 28)]
-public unsafe partial struct IVP_Compact_Ledgetree_Node
+public sealed class IVP_Compact_Ledgetree_Node
 {
-	public int offset_right_node;
-	public int offset_compact_ledge;
+	private IVP_Compact_Ledgetree_Node left;
+	private IVP_Compact_Ledgetree_Node right;
+	private IVP_Compact_Ledge compact_ledge;
 	public IVP_U_Float_Point3 center;
 	public IVP_FLOAT radius;
 	public IVP_Array3<byte> box_sizes;
 
-	private readonly IVP_Compact_Ledgetree_Node* self => (IVP_Compact_Ledgetree_Node*)Unsafe.AsPointer(ref Unsafe.AsRef(in this));
-
-	public readonly IVP_Compact_Ledge* get_compact_ledge()
+	internal void set_sons(IVP_Compact_Ledgetree_Node left_son, IVP_Compact_Ledgetree_Node right_son)
 	{
-		byte* @base = (byte*)self;
-		@base += this.offset_compact_ledge;
-		return (IVP_Compact_Ledge*)@base;
+		left = left_son;
+		right = right_son;
 	}
 
-	public readonly IVP_Compact_Ledgetree_Node* left_son()
+	internal void set_compact_ledge(IVP_Compact_Ledge ledge) { compact_ledge = ledge; }
+
+	public IVP_Compact_Ledge get_compact_ledge()
 	{
-		return self + 1;
+		return compact_ledge;
 	}
 
-	public readonly IVP_Compact_Ledgetree_Node* right_son()
+	public IVP_Compact_Ledgetree_Node left_son()
 	{
-		return (IVP_Compact_Ledgetree_Node*)(((byte*)self) + this.offset_right_node);
+		return left;
 	}
 
-	public readonly IVP_BOOL is_terminal()
+	public IVP_Compact_Ledgetree_Node right_son()
 	{
-		if (offset_right_node == 0) return IVP_TRUE;
-		else return IVP_FALSE;
+		return right;
 	}
 
-	public readonly IVP_Compact_Ledge* get_compact_hull()
+	public bool is_terminal()
 	{
-		if (this.offset_compact_ledge != 0)
-		{
-			return (IVP_Compact_Ledge*)(((byte*)self) + this.offset_compact_ledge);
-		}
-		else
-		{
-			return null;
-		}
+		if (right == null) return true;
+		else return false;
+	}
+
+	public IVP_Compact_Ledge get_compact_hull()
+	{
+		return compact_ledge;
 	}
 }

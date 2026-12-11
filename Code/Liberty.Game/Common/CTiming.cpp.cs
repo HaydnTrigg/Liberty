@@ -75,7 +75,7 @@ public static partial class Timing
         public void start()
         {
             startTicks = read_ticks();
-            startTime = CRuntime.GetTickCount();
+            startTime = global::System.Environment.TickCount64;
             started = true;
             stopped = false;
         }
@@ -84,7 +84,7 @@ public static partial class Timing
         {
             init();
             stopTicks = read_ticks();
-            stopTime = CRuntime.GetTickCount();
+            stopTime = global::System.Environment.TickCount64;
             stopped = true;
         }
 
@@ -108,8 +108,8 @@ public static partial class Timing
             }
 
             dt = seconds(stopTicks - startTicks);
-            uint elapsed = stopTime - startTime;
-            if (global::System.Math.Abs(Liberty.Platform.FloatConversion.DoubleToInt(dt * 1000.0) - (int)elapsed) > 50)
+            long elapsed = stopTime - startTime;
+            if (global::System.Math.Abs(Liberty.Platform.FloatConversion.DoubleToInt(dt * 1000.0) - elapsed) > 50)
             {
                 dt = elapsed * 0.001;
             }
@@ -157,7 +157,7 @@ internal static partial class CTiming_cpp
                 return mhz * MHZ;
             }
         }
-        COMMON_WARNING("Common/CTiming.cpp", 117, "%s", "TestClockSpeed - failed!");
+        COMMON_WARNING("Common/CTiming.cpp", 117, "TestClockSpeed - failed!");
         return MHZ * 750.0;
     }
 }

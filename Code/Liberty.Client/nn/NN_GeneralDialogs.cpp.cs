@@ -12,13 +12,13 @@ public static partial class Globals
         }
 
         NN_NetworkOperation? dialog = (NN_NetworkOperation?)
-            Win3D_CreateWindow("NN_NetworkOperation", "NN_NetworkOperation", null, 0);
+            Win3D_CreateWindow("NN_NetworkOperation", "NN_NetworkOperation", null, null);
         if (dialog != null)
         {
             PlaceDialog(dialog);
             if (dialog.text != null)
             {
-                dialog.text.set_text_resource(ids);
+                dialog.text.replace_text_ids(ids);
             }
             dialog.capture_mouse();
         }
@@ -50,7 +50,7 @@ public static partial class Globals
         {
             if (dialog.text != null)
             {
-                dialog.text.set_text_resource(ids);
+                dialog.text.replace_text_ids(ids);
             }
             dialog.capture_mouse();
         }
@@ -108,7 +108,7 @@ public static partial class Globals
             prompt.set_text(ids, STYLE_PROMPT);
             if (prompt.edit != null)
             {
-                prompt.edit.set_text(text, in global::System.Runtime.CompilerServices.Unsafe.NullRef<RGBA>());
+                prompt.edit.set_text(text);
             }
             prompt.value = value;
             prompt.result = result;
@@ -183,7 +183,7 @@ public static partial class Globals
         }
 
         BlockingDialog? dialog = (BlockingDialog?)
-            Win3D_CreateWindow("BlockingDialog", "BlockingDialog", null, 0);
+            Win3D_CreateWindow("BlockingDialog", "BlockingDialog", null, null);
         if (dialog != null)
         {
             PlaceDialog(dialog);
@@ -232,15 +232,15 @@ internal static partial class NN_GeneralDialogs_cpp
 
     internal static readonly Vector ORIGIN = new(0.0f, 0.0f, 0.0f);
 
-    internal static void MoveDialog(WinControl? dialog, MsgArg offset)
+    internal static void MoveDialog(WinControl dialog, Vector offset)
     {
-        dialog!.set_offset((Vector)offset.Ref!);
+        dialog.set_offset(offset);
         dialog.move_to(dialog.transform.Translation);
     }
 
     internal static void PlaceDialog(WinControl? dialog)
     {
-        dialog!.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(ORIGIN), 0);
+        dialog!.show_at(ORIGIN);
     }
 
     public partial class NN_NetworkOperation : WinControl, Event.Handler
@@ -261,7 +261,7 @@ internal static partial class NN_GeneralDialogs_cpp
             base.Destruct();
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             Mouse_SetCursor("Arrow", false);
             create_static("ExitFrame", "Interface\\NeuroNet\\Options\\alt-f4window.cmp", new Vector(0.0f, 0.0f, -1.0f),
@@ -294,13 +294,9 @@ internal static partial class NN_GeneralDialogs_cpp
             return false;
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override void show_at(Vector offset)
         {
-            if (message == WIN_VENDOR_SHOW_AT)
-            {
-                MoveDialog(this, wParam);
-            }
-            return 0;
+            MoveDialog(this, offset);
         }
 
         public virtual bool handle(int @event)
@@ -344,7 +340,7 @@ internal static partial class NN_GeneralDialogs_cpp
             base.Destruct();
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             Mouse_SetCursor("Arrow", false);
             zOrder = 100;
@@ -382,7 +378,7 @@ internal static partial class NN_GeneralDialogs_cpp
             base.Destruct();
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             Mouse_SetCursor("Arrow", false);
             create_static("Frame", "Interface\\NeuroNet\\errorexplanation.cmp", new Vector(0.0f, 0.0f, -1.7f), null,
@@ -420,21 +416,23 @@ internal static partial class NN_GeneralDialogs_cpp
             return false;
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override void show_at(Vector offset)
+        {
+            MoveDialog(this, offset);
+        }
+
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             switch (message)
             {
                 case WIN_CLICKED:
-                    if (wParam == MsgArg.Of(button))
+                    if (sender == button)
                     {
                         close();
                     }
                     break;
-                case WIN_VENDOR_SHOW_AT:
-                    MoveDialog(this, wParam);
-                    break;
             }
-            return 0;
+            return false;
         }
 
         public virtual bool handle(int @event)
@@ -453,7 +451,7 @@ internal static partial class NN_GeneralDialogs_cpp
         {
             if (parent != null)
             {
-                parent.handle_command(CONFIRM_ANSWERED, 0, 0);
+                parent.handle_command(CONFIRM_ANSWERED, null, 0);
             }
             Pause_Resume(paused);
             release_mouse();
@@ -480,7 +478,7 @@ internal static partial class NN_GeneralDialogs_cpp
             base.Destruct();
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             if (!base.setup(parent, 0))
             {
@@ -488,7 +486,7 @@ internal static partial class NN_GeneralDialogs_cpp
             }
 
             Mouse_SetCursor("Arrow", false);
-            kind = param.AsInt();
+            kind = (int)param!;
             create_static("PromptFrame", "Interface\\NeuroNet\\errorexplanation.cmp", new Vector(0.0f, 0.0f, -1.7f),
                 null, ORIGIN, false, false, false, true, true, false, 0);
             text = create_rich_text("PromptText", PROMPT_TEXT_WIDTH, PROMPT_TEXT_HEIGHT,
@@ -496,7 +494,7 @@ internal static partial class NN_GeneralDialogs_cpp
 
             if (kind == PROMPT_TEXT)
             {
-                edit = (RichTextEditWin?)Win3D_CreateWindow("PromptEdit", "RichTextEditWin", this, 0);
+                edit = (RichTextEditWin?)Win3D_CreateWindow("PromptEdit", "RichTextEditWin", this, null);
             }
             if (edit != null)
             {
@@ -506,11 +504,11 @@ internal static partial class NN_GeneralDialogs_cpp
                 edit.set_password(true);
                 edit.set_use_style(true);
                 edit.set_ime(false);
-                edit.get_style().nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+                edit.get_style().nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
                 RenderDisplayList prefix = edit.get_prefix();
-                prefix.nodes.clear();
-                prefix.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
-                prefix.nodes.push_back(new RDLNodePtr(new TextPtrNode(" ", -1)));
+                prefix.nodes.Clear();
+                prefix.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+                prefix.nodes.Add(new RDLNodePtr(new TextPtrNode(" ", -1)));
                 edit.rebuild();
                 edit.focus();
             }
@@ -558,7 +556,7 @@ internal static partial class NN_GeneralDialogs_cpp
             base.draw();
         }
 
-        public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+        public override bool handle_command(int command, WinControl? sender, int value)
         {
             switch (command)
             {
@@ -569,32 +567,34 @@ internal static partial class NN_GeneralDialogs_cpp
                     close(ANSWER_NO);
                     return true;
             }
-            return base.handle_command(command, wParam, lParam);
+            return base.handle_command(command, sender, value);
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override void show_at(Vector offset)
+        {
+            MoveDialog(this, offset);
+        }
+
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             switch (message)
             {
                 case WIN_CLICKED:
-                    if (wParam == MsgArg.Of(cancel))
+                    if (sender == cancel)
                     {
                         close(ANSWER_NO);
                     }
-                    else if (wParam == MsgArg.Of(second))
+                    else if (sender == second)
                     {
                         close(kind == PROMPT_CHOICE ? ANSWER_SECOND : ANSWER_NO);
                     }
-                    else if (wParam == MsgArg.Of(first))
+                    else if (sender == first)
                     {
                         close(kind == PROMPT_CHOICE ? ANSWER_FIRST : ANSWER_YES);
                     }
                     break;
-                case WIN_VENDOR_SHOW_AT:
-                    MoveDialog(this, wParam);
-                    break;
             }
-            return 0;
+            return false;
         }
 
         public virtual bool handle(int @event)
@@ -617,7 +617,7 @@ internal static partial class NN_GeneralDialogs_cpp
             if (text != null && ids != 0)
             {
                 RenderDisplayList list = new();
-                list.nodes.push_back(new RDLNodePtr(new StyleNode((ushort)style)));
+                list.nodes.Add(new RDLNodePtr(new StyleNode((ushort)style)));
                 if (RichText_ReadInfocard(ids, list))
                 {
                     text.clear();
@@ -680,7 +680,7 @@ internal static partial class NN_GeneralDialogs_cpp
 
     internal static NN_Error? CreateError(Win3D? parent)
     {
-        NN_Error? dialog = (NN_Error?)Win3D_CreateWindow("NN_Error", "NN_Error", parent, 0);
+        NN_Error? dialog = (NN_Error?)Win3D_CreateWindow("NN_Error", "NN_Error", parent, null);
         if (dialog != null)
         {
             PlaceDialog(dialog);

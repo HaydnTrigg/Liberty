@@ -3,7 +3,7 @@ namespace Liberty.Client;
 
 public static partial class Globals
 {
-    public static uint fvf_sizeof_position(uint fvf)
+    public static uint fvf_sizeof_position(global::Liberty.Graphics.VertexFormat fvf)
     {
         if ((fvf & global::Liberty.Graphics.VertexFormat.XyzB4) == global::Liberty.Graphics.VertexFormat.XyzB4)
         {
@@ -20,12 +20,12 @@ public static partial class Globals
         return 0;
     }
 
-    public static uint fvf_sizeof_normal(uint fvf)
+    public static uint fvf_sizeof_normal(global::Liberty.Graphics.VertexFormat fvf)
     {
         return (fvf & global::Liberty.Graphics.VertexFormat.Normal) != 0 ? 12u : 0u;
     }
 
-    public static uint fvf_sizeof_color(uint fvf)
+    public static uint fvf_sizeof_color(global::Liberty.Graphics.VertexFormat fvf)
     {
         uint result = 0;
         if ((fvf & global::Liberty.Graphics.VertexFormat.Diffuse) != 0)
@@ -39,14 +39,14 @@ public static partial class Globals
         return result;
     }
 
-    public static uint fvf_sizeof_texcoords(uint fvf)
+    public static uint fvf_sizeof_texcoords(global::Liberty.Graphics.VertexFormat fvf)
     {
         uint result = 0;
-        int count = (int)((fvf & global::Liberty.Graphics.VertexFormat.TextureCountMask) >> global::Liberty.Graphics.VertexFormat.TextureCountShift);
+        int count = global::Liberty.Graphics.VertexFormatExtensions.TextureSets(fvf);
 
         for (int i = 0; i < count; i++)
         {
-            switch ((fvf >> (16 + i * 2)) & 3)
+            switch (((uint)fvf >> (16 + i * 2)) & 3)
             {
                 case 3:
                     result += 4;
@@ -66,7 +66,7 @@ public static partial class Globals
         return result;
     }
 
-    public static uint fvf_sizeof(uint fvf)
+    public static uint fvf_sizeof(global::Liberty.Graphics.VertexFormat fvf)
     {
         return fvf_sizeof_position(fvf) + fvf_sizeof_normal(fvf) + fvf_sizeof_color(fvf) + fvf_sizeof_texcoords(fvf);
     }

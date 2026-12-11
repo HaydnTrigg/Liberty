@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.ZItem_cpp;
 
@@ -7,9 +8,9 @@ public static partial class ZItem
     public static void Shutdown()
     {
         zitemList.clear();
-        foreach (StdVector<ZItem.Zitem?> list in lists)
+        foreach (List<ZItem.Zitem> list in lists)
         {
-            list.clear();
+            list.Clear();
         }
     }
 }
@@ -27,20 +28,17 @@ public static partial class ZItem
     {
         public void clear()
         {
-            foreach (StdVector<ZItem.Zitem?> list in lists)
+            foreach (List<ZItem.Zitem> list in lists)
             {
-                list.clear();
+                list.Clear();
             }
         }
 
         public void sort()
         {
-            foreach (StdVector<ZItem.Zitem?> list in lists)
+            foreach (List<ZItem.Zitem> list in lists)
             {
-                Std.sort(list.begin(), list.end(), (ZItem.Zitem? a, ZItem.Zitem? b) =>
-                {
-                    return a!.distance > b!.distance;
-                });
+                list.SortAsVisualCpp((a, b) => a.distance > b.distance);
             }
         }
 
@@ -161,7 +159,7 @@ public static partial class ZItem
                     SetDepth(false);
                 }
                 item!.render(camera);
-                ClientDALib.MaterialBatcher!.Flush(true);
+                RenderHost.Batcher.Flush(true);
             }
             if (noDepth)
             {
@@ -171,7 +169,7 @@ public static partial class ZItem
 
         public void draw_far(EngineCamera? camera)
         {
-            if (!lists[(int)ZItemListIndex.LIST_FAR].empty())
+            if (lists[(int)ZItemListIndex.LIST_FAR].Count != 0)
             {
                 SetDepth(false);
                 camera!.set_clip(camera.ZNear, cameraMaxZFar);
@@ -183,7 +181,7 @@ public static partial class ZItem
         {
             camera!.set_clip(camera.ZNear, farDistance);
             SetDepth(true);
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
 
             if (cameraNebulaState == NEBULA_NONE)
             {
@@ -252,16 +250,16 @@ internal static partial class ZItem_cpp
     internal const float NEAR_DISTANCE_SQUARED = (float)(200.0f * 200.0f);
     internal const ushort MIN_VISIBILITY = 3;
 
-    internal static StdVector<ZItem.Zitem?>[] lists = Arrays.New((int)ZItemListIndex.LIST_COUNT, () => new StdVector<ZItem.Zitem?>());
+    internal static List<ZItem.Zitem>[] lists = Arrays.New((int)ZItemListIndex.LIST_COUNT, () => new List<ZItem.Zitem>());
 
     internal static void Add(int list, ZItem.Zitem? item)
     {
-        lists[list].push_back(item);
+        lists[list].Add(item!);
     }
 
     internal static void SetDepth(bool on)
     {
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, on ? 1u : 0u);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, on ? 1u : 0u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, on ? 1u : 0u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, on ? 1u : 0u);
     }
 }

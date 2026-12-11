@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Network.Client;
 using static Liberty.Game.Network.Client.FLServerStub_cpp;
@@ -20,7 +21,7 @@ public partial class IServerImpl
         {
             packet.@object = info.@object;
             packet.target = new PacketVector(info.target.X, info.target.Y, info.target.Z);
-            packet.hpIds.CopyFrom(info.hpIds);
+            packet.hpIds.AddRange(info.hpIds);
             PushToServer(packet);
         }
     }
@@ -75,7 +76,7 @@ public partial class IServerImpl
         {
             packet.ship = info.ship;
             packet.tractor = info.tractor;
-            packet.objects.CopyFrom(info.objects);
+            packet.objects.AddRange(info.objects);
             PushToServer(packet);
         }
     }
@@ -227,11 +228,11 @@ public partial class IServerImpl
         }
     }
 
-    public override void ReqCollisionGroups(StdList<CollisionGroupDesc> groups, uint client)
+    public override void ReqCollisionGroups(List<CollisionGroupDesc> groups, uint client)
     {
         if (NewPacket<CDAPReqCollisionGroups>(factory, FLPACKET_CLIENT_REQCOLLISIONGROUPS) is CDAPReqCollisionGroups packet)
         {
-            packet.SetGroups(groups);
+            packet.groups.AddRange(groups);
             PushToServer(packet);
         }
     }
@@ -249,7 +250,7 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPLogin>(factory, FLPACKET_CLIENT_LOGIN) is CDAPLogin packet)
         {
-            CopyString(packet.data.account, info.account);
+            packet.data.account = info.account;
             packet.data.newAccount = info.newAccount;
             PushToServer(packet);
         }
@@ -272,7 +273,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void CreateNewCharacter(in SCreateCharacterInfo info, uint client)
+    public override void CreateNewCharacter(SCreateCharacterInfo info, uint client)
     {
         if (NewPacket<CDAPCreateNewChar>(factory, FLPACKET_CLIENT_CREATENEWCHAR) is CDAPCreateNewChar packet)
         {
@@ -280,7 +281,7 @@ public partial class IServerImpl
             packet.data.@base = info.@base;
             packet.data.package = info.package;
             packet.data.pilot = info.pilot;
-            CopyString(packet.data.name, info.name);
+            packet.data.name = FieldText(info.name, SCreateCharacterInfo.NAME_CHARS);
             PushToServer(packet);
         }
     }
@@ -309,7 +310,7 @@ public partial class IServerImpl
             packet.id = id;
             if (description != null)
             {
-                packet.SetDescription(description, (uint)(description.Length + 1));
+                packet.SetDescription(description);
             }
             PushToServer(packet);
         }
@@ -352,7 +353,7 @@ public partial class IServerImpl
             packet.mounted = mounted;
             if (hardpoint != null)
             {
-                packet.SetHardpoint(hardpoint, (uint)(hardpoint.Length + 1));
+                packet.SetHardpoint(hardpoint);
             }
             PushToServer(packet);
         }
@@ -378,7 +379,7 @@ public partial class IServerImpl
             packet.mounted = mounted;
             if (hardpoint != null)
             {
-                packet.SetHardpoint(hardpoint, (uint)(hardpoint.Length + 1));
+                packet.SetHardpoint(hardpoint);
             }
             PushToServer(packet);
         }
@@ -541,7 +542,7 @@ public partial class IServerImpl
         }
     }
 
-    public override void RequestEvent(int type, uint ship, uint target, uint param, uint noTimeout)
+    public override void RequestEvent(int type, uint ship, uint target, uint param, bool noTimeout)
     {
         if (NewPacket<CDAPRequestEvent>(factory, FLPACKET_CLIENT_REQUEST_EVENT) is CDAPRequestEvent packet)
         {
@@ -549,7 +550,7 @@ public partial class IServerImpl
             packet.ship = ship;
             packet.target = target;
             packet.param = param;
-            packet.noTimeout = (sbyte)noTimeout;
+            packet.noTimeout = noTimeout;
             PushToServer(packet);
         }
     }
@@ -616,11 +617,11 @@ public partial class IServerImpl
         }
     }
 
-    public override void SetVisitedState(uint client, StdVector<VisitEntry> visits)
+    public override void SetVisitedState(uint client, global::System.Collections.Generic.List<VisitEntry> visits)
     {
         if (NewPacket<CDAPSetVisitedState>(factory, FLPACKET_COMMON_SET_VISITED_STATE) is CDAPSetVisitedState packet)
         {
-            packet.visits.CopyFrom(visits);
+            packet.visits.AddRange(visits);
             PushToServer(packet);
         }
     }
@@ -680,18 +681,18 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.kind = PLAYERTRADE_INITIATE;
+            packet.kind = PlayerTradeEvent.Initiate;
             packet.target = target;
             PushToServer(packet);
         }
     }
 
-    public override void TerminateTrade(uint client, int accepted)
+    public override void TerminateTrade(uint client, TradeResult result)
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.kind = PLAYERTRADE_TERMINATE;
-            packet.reason = (uint)accepted;
+            packet.kind = PlayerTradeEvent.Terminate;
+            packet.reason = (uint)result;
             PushToServer(packet);
         }
     }
@@ -700,7 +701,7 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.kind = PLAYERTRADE_ACCEPT;
+            packet.kind = PlayerTradeEvent.Accept;
             packet.accept = accept;
             PushToServer(packet);
         }
@@ -710,7 +711,7 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.kind = PLAYERTRADE_SET_MONEY;
+            packet.kind = PlayerTradeEvent.SetMoney;
             packet.money = money;
             PushToServer(packet);
         }
@@ -720,7 +721,7 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.kind = PLAYERTRADE_ADD_EQUIP;
+            packet.kind = PlayerTradeEvent.AddEquip;
             packet.archID = item.get_arch_id();
             packet.count = (uint)item.get_count();
             packet.status = item.status;
@@ -733,7 +734,7 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.kind = PLAYERTRADE_DEL_EQUIP;
+            packet.kind = PlayerTradeEvent.DelEquip;
             packet.archID = item.get_arch_id();
             packet.count = (uint)item.get_count();
             packet.id = item.get_id();
@@ -745,7 +746,7 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.kind = PLAYERTRADE_REQUEST;
+            packet.kind = PlayerTradeEvent.Request;
             packet.target = target;
             PushToServer(packet);
         }
@@ -755,17 +756,17 @@ public partial class IServerImpl
     {
         if (NewPacket<CDAPPlayerTrade>(factory, FLPACKET_COMMON_PLAYER_TRADE) is CDAPPlayerTrade packet)
         {
-            packet.kind = PLAYERTRADE_STOP_REQUEST;
+            packet.kind = PlayerTradeEvent.StopRequest;
             packet.target = client;
             PushToServer(packet);
         }
     }
 
-    public virtual void SubmitChat(CHAT_ID from, uint size, object? rdl, CHAT_ID to, int system)
+    public virtual void SubmitChat(CHAT_ID from, uint size, byte[]? rdl, CHAT_ID to, int system)
     {
         if (NewPacket<CDAPChatMsg>(factory, FLPACKET_COMMON_CHATMSG) is CDAPChatMsg packet)
         {
-            packet.SetData((byte[]?)rdl, size);
+            packet.SetData(rdl, size);
             packet.to = to;
             PushToServer(packet);
         }
@@ -774,17 +775,6 @@ public partial class IServerImpl
 
 internal static partial class FLServerStub_cpp
 {
-    internal static void CopyString(global::System.Span<ushort> to, global::System.ReadOnlySpan<ushort> from)
-    {
-        global::System.Diagnostics.Debug.Assert(to.Length >= from.Length);
-        int i = 0;
-        for (; i < from.Length - 1 && from[i] != 0; i++)
-        {
-            to[i] = from[i];
-        }
-        to[i] = 0;
-    }
-
     internal static void GetPacketItems(EquipDescList list, PacketEquipList items)
     {
         foreach (EquipDesc desc in list.equip)

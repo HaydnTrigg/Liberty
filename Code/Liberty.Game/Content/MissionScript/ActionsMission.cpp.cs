@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.ActionsMission_cpp;
 
 public partial class Act_ChangeState
@@ -67,7 +69,7 @@ public partial class Act_ActTrig
 
     public override void execute()
     {
-        mission.pending_triggers.insert(new StdPair<uint, uint>(target.id, trigger.id));
+        mission.pending_triggers.TryAdd(target.id, trigger.id);
     }
 }
 
@@ -112,7 +114,7 @@ public partial class Act_AddAmbient
 
     public override void read(INI_Reader ini)
     {
-        scene.script = Text.Fit(ini.get_value_string(0), 127);
+        scene.script = CutText(ini.get_value_string(0), MaxFileNameLength);
         Pub.GetBaseID(ref scene.@base, ini.get_value_string(2));
         scene.room = Pub.GF.FindLocation(scene.@base, ini.get_value_string(1));
     }
@@ -125,7 +127,7 @@ public partial class Act_AddAmbient
         description.client = mission.owner_client;
 
         scene.ambient = Pub.GF.AmbientScriptCreate(description);
-        mission.ambi_scenes.push_back(scene.Clone());
+        mission.ambi_scenes.Add(scene.Clone());
     }
 }
 
@@ -142,12 +144,12 @@ public partial class Act_RemoveAmbient
 
     public override void execute()
     {
-        for (StdList<MissionAmbiScene>.Iterator it = mission.ambi_scenes.begin(); it != mission.ambi_scenes.end(); ++it)
+        for (int index = 0; index < mission.ambi_scenes.Count; ++index)
         {
-            if (CRuntime.StrICmp(it.Value.script, script) == 0)
+            if (string.Equals(mission.ambi_scenes[index].script, script, StringComparison.OrdinalIgnoreCase))
             {
-                Pub.GF.AmbientScriptDestroy(ref it.Value.ambient);
-                mission.ambi_scenes.erase(it);
+                Pub.GF.AmbientScriptDestroy(ref mission.ambi_scenes[index].ambient);
+                mission.ambi_scenes.RemoveAt(index);
                 break;
             }
         }
@@ -165,7 +167,7 @@ public partial class Act_AddRTC
     public override void read(INI_Reader ini)
     {
         file = ini.get_value_string(0);
-        if (!ini.is_value_empty(1) && CRuntime.StrICmp(ini.get_value_string(1), "repeatable") == 0)
+        if (!ini.is_value_empty(1) && string.Equals(ini.get_value_string(1), "repeatable", StringComparison.OrdinalIgnoreCase))
         {
             repeatable = true;
         }
@@ -174,10 +176,10 @@ public partial class Act_AddRTC
     public override void execute()
     {
         MissionRtc rtc = new();
-        rtc.file = Text.Fit(file, 127);
+        rtc.file = file;
         rtc.repeatable = repeatable;
         mission.start_rtc(rtc);
-        mission.rtcs.push_back(rtc);
+        mission.rtcs.Add(rtc);
     }
 }
 
@@ -209,19 +211,18 @@ public partial class Act_DisableFriendlyFire
     {
         for (uint i = 0; !ini.is_value_empty(i); i++)
         {
-            names.push_back(Text.Fit(ini.get_value_string(i), 47));
+            names.Add(CutText(ini.get_value_string(i), MaxNicknameLength));
         }
     }
 
     public override void execute()
     {
-        StdList<string> excused = mission.friendly_fire_excused;
+        List<string> excused = mission.friendly_fire_excused;
         foreach (string name in names)
         {
-            bool same(string other) => CRuntime.StrCmp(other, name) == 0;
-            if (Std.find_if(excused.begin(), excused.end(), same) == excused.end())
+            if (!excused.Contains(name))
             {
-                excused.push_back(name);
+                excused.Add(name);
             }
         }
     }
@@ -243,7 +244,7 @@ public partial class Act_DisableEnc
     {
         foreach (MissionRandomEncounter random in mission.random_encounters)
         {
-            if (CRuntime.StrCmp(random.name, encounter) == 0)
+            if (random.name == encounter)
             {
                 random.enabled = false;
             }
@@ -267,9 +268,9 @@ public partial class Act_EnableEnc
     {
         foreach (MissionRandomEncounter random in mission.random_encounters)
         {
-            if (CRuntime.StrCmp(random.name, encounter) == 0)
+            if (random.name == encounter)
             {
-                random.pzr.ptr.reset(random.@params.ptr);
+                random.pzr.reset(random.@params);
                 random.enabled = true;
             }
         }
@@ -290,7 +291,7 @@ public partial class Act_RepChangeRequest
         {
             uint group = unchecked((uint)-1);
             Pub.Reputation.GetReputationGroup(ref group, ini.get_value_string(i));
-            request.groups.insert(group);
+            request.groups.AddUnique(group);
         }
         request.pending = true;
     }
@@ -342,15 +343,15 @@ public partial class Act_SetNNObj
         if (!ini.is_value_empty(1))
         {
             string? kind = ini.get_value_string(1);
-            if (CRuntime.StrICmp(kind, "HISTORY") == 0)
+            if (string.Equals(kind, "HISTORY", StringComparison.OrdinalIgnoreCase))
             {
                 state = 0x12A;
             }
-            else if (CRuntime.StrICmp(kind, "OBJECTIVE") == 0)
+            else if (string.Equals(kind, "OBJECTIVE", StringComparison.OrdinalIgnoreCase))
             {
                 state = 0x11A;
             }
-            else if (CRuntime.StrICmp(kind, "OBJECTIVE_HISTORY") == 0)
+            else if (string.Equals(kind, "OBJECTIVE_HISTORY", StringComparison.OrdinalIgnoreCase))
             {
                 state = 0x13A;
             }
@@ -380,19 +381,19 @@ public partial class Act_SetNNState
         objective.id = CreateID(ini.get_value_string(0));
 
         string? value = ini.get_value_string(1);
-        if (CRuntime.StrICmp("ACTIVE", value) == 0)
+        if (string.Equals("ACTIVE", value, StringComparison.OrdinalIgnoreCase))
         {
             state = 1;
         }
-        else if (CRuntime.StrICmp("INACTIVE", value) == 0)
+        else if (string.Equals("INACTIVE", value, StringComparison.OrdinalIgnoreCase))
         {
             state = 4;
         }
-        else if (CRuntime.StrICmp("COMPLETE", value) == 0)
+        else if (string.Equals("COMPLETE", value, StringComparison.OrdinalIgnoreCase))
         {
             state = 3;
         }
-        else if (CRuntime.StrICmp("FAILED", value) == 0)
+        else if (string.Equals("FAILED", value, StringComparison.OrdinalIgnoreCase))
         {
             state = 2;
         }
@@ -431,15 +432,15 @@ public partial class Act_NNIds
         if (!ini.is_value_empty(1))
         {
             string? kind = ini.get_value_string(1);
-            if (CRuntime.StrICmp(kind, "OBJECTIVE") == 0)
+            if (string.Equals(kind, "OBJECTIVE", StringComparison.OrdinalIgnoreCase))
             {
                 type = MISSION_MESSAGE_OBJECTIVE;
             }
-            else if (CRuntime.StrICmp(kind, "HISTORY") == 0)
+            else if (string.Equals(kind, "HISTORY", StringComparison.OrdinalIgnoreCase))
             {
                 type = MISSION_MESSAGE_HISTORY;
             }
-            else if (CRuntime.StrICmp(kind, "OBJECTIVE_HISTORY") == 0)
+            else if (string.Equals(kind, "OBJECTIVE_HISTORY", StringComparison.OrdinalIgnoreCase))
             {
                 type = MISSION_MESSAGE_OBJECTIVE_HISTORY;
             }
@@ -485,7 +486,7 @@ public partial class Act_NNPath
                 Pub.GetSystemID(ref system, ini.get_value_string(3));
 
                 NNPathObjectFinder finder = new(@object);
-                if (Pub.System.EnumerateObjects(system, finder) == 0)
+                if (Pub.System.EnumerateObjects(system, finder))
                 {
                     position = finder.found ? finder.position : new Vector(0.0f, 0.0f, 0.0f);
                 }
@@ -515,7 +516,7 @@ public partial class Act_NNPath
         path.target_system = !IsNullID(system) ? system : player_system.get_id();
         if (@object.Length != 0)
         {
-            path.target_name = Text.Fit(@object, 47);
+            path.target_name = @object;
         }
         path.path_state = 1;
         path.active = true;
@@ -624,7 +625,7 @@ public partial class Act_RandomPopSphere
 {
     public Act_RandomPopSphere(MissionBase? mission) : base(mission)
     {
-        state = 0;
+        on = true;
     }
 
     public override void read(INI_Reader ini)
@@ -635,23 +636,23 @@ public partial class Act_RandomPopSphere
         radius = ini.get_value_float(3);
 
         string? value = ini.get_value_string(4);
-        if (CRuntime.StrICmp(value, "on") == 0)
+        if (string.Equals(value, "on", StringComparison.OrdinalIgnoreCase))
         {
-            state = 0;
+            on = true;
         }
-        else if (CRuntime.StrICmp(value, "off") == 0)
+        else if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
         {
-            state = 1;
+            on = false;
         }
     }
 
     public override void execute()
     {
-        if (state == 0)
+        if (on)
         {
             RemoveEncounterZone(0, center, radius);
         }
-        else if (state == 1)
+        else
         {
             AddEncounterZone(0, center, radius);
         }
@@ -671,7 +672,7 @@ public partial class Act_RpopAttClamp
 
     public override void execute()
     {
-        g_att_clamp = on;
+        ContentModule.Current.g_att_clamp = on;
     }
 }
 
@@ -700,13 +701,13 @@ internal static partial class ActionsMission_cpp
     {
         public NNPathObjectFinder(string name)
         {
-            this.name = Text.Fit(name, 47);
+            this.name = CutText(name, MaxNicknameLength);
             found = false;
         }
 
         public override bool Invoke(Pub.System.SysObj @object)
         {
-            if (found || CRuntime.StrICmp(@object.nickname, name) != 0)
+            if (found || !string.Equals(@object.nickname, name, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

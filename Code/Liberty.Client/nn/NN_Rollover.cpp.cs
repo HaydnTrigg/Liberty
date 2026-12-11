@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_Rollover_cpp;
 
@@ -34,7 +36,7 @@ public partial class Rollover
         text.set_wrap(true);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         base.setup(parent, param);
         visible = false;
@@ -100,7 +102,7 @@ public partial class Rollover
         }
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == WIN_COMMAND_HIDE)
         {
@@ -112,7 +114,7 @@ public partial class Rollover
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || !visible || Letterbox_IsOn())
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !visible || Letterbox_IsOn())
         {
             return;
         }
@@ -149,7 +151,7 @@ public partial class Rollover
         GetFileSysPath(ref path, "interface\\Rollover.ini", null);
 
         INI_Reader ini = new();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -166,7 +168,7 @@ public partial class Rollover
                 {
                     uint ids = (uint)FloatToInt(ini.get_value_float(0));
                     uint rollover = (uint)FloatToInt(ini.get_value_float(1));
-                    table.insert(new StdPair<uint, uint>(ids, rollover));
+                    table.TryAdd(ids, rollover);
                 }
             }
         }
@@ -187,14 +189,13 @@ public partial class Rollover
             return;
         }
 
-        var it = table.find(tip.ids);
-        if (it == table.end())
+        if (!table.TryGetValue(tip.ids, out uint rolloverIds))
         {
             return;
         }
 
         using ToolTipInfo rollover = new();
-        rollover.ids = it.Value.second;
+        rollover.ids = rolloverIds;
         rollover.id = tip.id;
         rollover.text.CopyFrom(tip.text);
 
@@ -375,14 +376,11 @@ public static partial class Globals
         {
             return;
         }
-        foreach (ref var e in rolloverWindow.table)
+        foreach ((uint ids, uint rollover) in rolloverWindow.table)
         {
-            uint ids = e.first;
-            uint rollover = e.second;
-            string key = Text.Fit(CFormat.Sprintf("rollover %u", ids), 32 - 1);
-            census.integer(key, rollover);
+            census.integer($"rollover {ids}", rollover);
         }
-        census.integer("rollover.count", (long)rolloverWindow.table.size());
+        census.integer("rollover.count", rolloverWindow.table.Count);
     }
 }
 

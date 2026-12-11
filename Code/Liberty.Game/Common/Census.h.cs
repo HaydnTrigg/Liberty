@@ -3,18 +3,18 @@ namespace Liberty.Game.Common;
 
 public partial class CensusWriter
 {
-    private CFile? file;
-    private string path { get; set => field = Text.Fit(value, 1023); } = "";
-    private int[] lengths = new int[32];
-    private int depth;
+    private readonly System.IO.StreamWriter file;
+    private bool failed;
+    private string path = "";
+    private readonly System.Collections.Generic.Stack<int> lengths = new();
 }
 
 public partial class CensusScope : global::System.IDisposable
 {
-    public CensusScope(CensusWriter census, string? format, params object?[] args)
+    public CensusScope(CensusWriter census, string name)
     {
         this.census = census;
-        census.push_v(format, args);
+        census.push(name);
     }
 
     protected virtual void Destruct()

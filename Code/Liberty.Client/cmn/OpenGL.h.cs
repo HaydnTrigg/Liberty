@@ -27,8 +27,6 @@ public static partial class Globals
     public const uint GL_VIEWPORT = 0x0BA2;
     public const uint GL_BLEND = 0x0BE2;
     public const uint GL_TEXTURE_2D = 0x0DE1;
-    public const uint GL_DEPTH_BUFFER_BIT = 0x0100;
-    public const uint GL_COLOR_BUFFER_BIT = 0x4000;
 
     public static void glVertex3fv(in Vector v)
     {

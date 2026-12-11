@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.ship_cpp;
 
@@ -33,7 +34,7 @@ public partial class Ship
         landing = false;
 
         jumpState = 0;
-        zoneTimer = CRuntime.rand() * (1.0f / 32768);
+        zoneTimer = GameRandom.NextSingle();
     }
 
     protected override void Destruct()
@@ -83,7 +84,7 @@ public partial class Ship
         jumpEffect?.Delete();
         jumpEffect = new JumpEffect(this, (Solar?)gate);
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (gate != null)
         {
             gate.get_type(ref type);
@@ -130,7 +131,7 @@ public partial class Ship
                 jumpEffect = null;
                 if (jumpState == 5 && this == Space_GetPlayer())
                 {
-                    CShip.cast(this)!.set_control_exclusion(0);
+                    CShip.cast(this)!.set_control_exclusion(ControlExclusion.NONE);
                     neuroNetDialogOpen = false;
                 }
                 break;
@@ -144,11 +145,11 @@ public partial class Ship
                 {
                     Space_SetCamera("player");
                     CShip? cship = CShip.cast(this);
-                    if (cship!.is_control_excluded(CEqObj.EXCLUDE_ALL))
+                    if (cship!.is_control_excluded(ControlExclusion.ALL))
                     {
-                        cship.set_control_exclusion(0);
+                        cship.set_control_exclusion(ControlExclusion.NONE);
                     }
-                    cship.set_control_exclusion(CEqObj.EXCLUDE_ALL);
+                    cship.set_control_exclusion(ControlExclusion.ALL);
                     neuroNetDialogOpen = true;
                 }
                 CShip.cast(this)!.set_target(null);
@@ -176,7 +177,7 @@ public partial class Ship
                         if (cship.Release() != 1)
                         {
                             cship.SetOwnerPlayer(0);
-                            cship.set_control_exclusion(0);
+                            cship.set_control_exclusion(ControlExclusion.NONE);
                         }
                     }
                 }
@@ -217,8 +218,7 @@ public partial class Ship
                 break;
 
             default:
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/ship.cpp", 639,
-                    "invalid jump state set in ship");
+                GameLog.Warning("Lancer/space/ship.cpp(639) : WARNING:General:invalid jump state set in ship");
                 break;
         }
 
@@ -254,8 +254,7 @@ public partial class Ship
         {
             if (@base == 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/ship.cpp", 681,
-                    "Cannot land on BASE_ID_NONE");
+                GameLog.Error("Lancer/space/ship.cpp(681) : ERROR:General:Cannot land on BASE_ID_NONE");
             }
             Space_SetPendingBase(@base);
             FadeToBlack_SetAlpha(1.0f);
@@ -369,23 +368,23 @@ public partial class Ship
         {
             if (!update_noCollisions_guard)
             {
-                update_noCollisions = GetConfigOption((int)CONFIG_DISABLE_COLLIDE);
+                update_noCollisions = GetConfigOption(CONFIG_DISABLE_COLLIDE);
                 update_noCollisions_guard = true;
             }
-            if (update_noCollisions != GetConfigOption((int)CONFIG_DISABLE_COLLIDE))
+            if (update_noCollisions != GetConfigOption(CONFIG_DISABLE_COLLIDE))
             {
-                update_noCollisions = GetConfigOption((int)CONFIG_DISABLE_COLLIDE);
+                update_noCollisions = GetConfigOption(CONFIG_DISABLE_COLLIDE);
                 cship!.enable_collisions_r(update_noCollisions == 0);
             }
         }
 
         if (owner_player() == Space_GetClientID())
         {
-            cship!.update(dt, CObject.UPDATE_DEFAULT);
+            cship!.update(dt, UpdateFlags.DEFAULT);
         }
         else if (!global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            cship!.update(dt, CObject.UPDATE_DUMB);
+            cship!.update(dt, UpdateFlags.DUMB);
         }
         base.update(dt);
 
@@ -484,7 +483,7 @@ public partial class Ship
             effects.remove(burnEffect);
         }
 
-        if (thrusterSound == null && cship!.equipManager.FindFirst(CEquip.THRUSTER_TYPE) != null)
+        if (thrusterSound == null && cship!.equipManager.FindFirst(EquipType.THRUSTER) != null)
         {
             thrusterSound = new CliThrusterSound(this);
         }
@@ -523,7 +522,7 @@ public partial class Ship
         }
         if (zoneTimer > interval)
         {
-            zone = StarSys_FindZone(get_position(), ref zoneImmersion, zone);
+            zone = StarSys_FindZone(get_position(), out zoneImmersion, zone);
             while (zoneTimer > interval)
             {
                 zoneTimer -= interval;
@@ -636,7 +635,7 @@ public partial class Ship
         fireFailedTimer = FIRE_FAILED_DELAY;
     }
 
-    public override void explode(in Vector position)
+    public override void explode(Vector? position)
     {
         burnEffect.stop();
         base.explode(position);
@@ -697,14 +696,14 @@ public partial class Ship
         StarSys_OnShipDamaged(this, damage);
     }
 
-    public override ObjectLod draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, in Transform modifier, global::Liberty.Rendering.Materials.IMaterial? appearance)
+    public override ObjectLod draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
     {
         if (Space_IsInside() && Space_GetPlayer() == this)
         {
             return new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Undetermined, -1);
         }
 
-        if (GetConfigOption((int)CONFIG_SHIPS) > 0 && lod.visibility >= (int)global::Liberty.Engine.Cameras.Visibility.PartiallyVisible &&
+        if (GetConfigOption(CONFIG_SHIPS) > 0 && lod.visibility >= (int)global::Liberty.Engine.Cameras.Visibility.PartiallyVisible &&
             lod.level < 1 && pilot.is_valid())
         {
             if (CEqObj.cast(this)!.cloakPercentage > 0.0f)
@@ -716,19 +715,19 @@ public partial class Ship
             }
             set_lights(camera);
             pilot.set_transform(get_transform() * pilotTransform);
-            ClientDALib.Renderer!.RenderInstance(camera!, pilot.instance, 1.0f, 8, null, appearance);
+            RenderHost.Renderer.RenderInstance(camera!, pilot.instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod, null, appearance);
         }
-        StdList<StarEffects.Star?>? stars = StarEffects_GetStars();
-        if (stars != null && !stars.empty())
+        List<StarEffects.Star>? stars = StarEffects_GetStars();
+        if (stars != null && stars.Count != 0)
         {
-            StarEffects.Star? star = stars.front();
+            StarEffects.Star? star = stars[0];
             if (star != null)
             {
                 Vector direction = get_position() - star.get_center();
                 direction.Normalize();
             }
         }
-        return base.draw(camera, lod.Clone(), modifier, appearance);
+        return base.draw(camera, lod.Clone(), appearance);
     }
 
     public override void set_lights(global::Liberty.Engine.Cameras.IRenderCamera? camera)
@@ -800,7 +799,7 @@ public partial class Ship
         float bestDistance = 1.0e9f;
 
         CShip? ship = CShip.cast(cobject());
-        CEScanner? scanner = (CEScanner?)ship!.equipManager.FindFirst(CEquip.SCANNER_TYPE);
+        CEScanner? scanner = (CEScanner?)ship!.equipManager.FindFirst(EquipType.SCANNER);
         if (scanner == null)
         {
             return null;
@@ -846,7 +845,7 @@ public partial class Ship
     public void target_object(IObjRW? target, ushort sub_target)
     {
         set_target(target, sub_target, (int)clientID);
-        CEquipTraverser traverser = new((int)CEquip.GUN_TYPE);
+        CEquipTraverser traverser = new(EquipType.GUN);
         CEquip? gun;
         while ((gun = CShip.cast(this)!.equipManager.Traverse(traverser)) != null)
         {
@@ -856,7 +855,7 @@ public partial class Ship
 
     public void tractor_object(IObjRW? @object)
     {
-        CEquip? tractor = CShip.cast(this)!.equipManager.FindFirst(CEquip.TRACTOR_TYPE);
+        CEquip? tractor = CShip.cast(this)!.equipManager.FindFirst(EquipType.TRACTOR);
         if (tractor == null)
         {
             return;
@@ -874,9 +873,9 @@ public partial class Ship
         }
     }
 
-    public void tractor_all(StdVector<IObjRW?> objects)
+    public void tractor_all(List<IObjRW> objects)
     {
-        CEquip? tractor = CShip.cast(this)!.equipManager.FindFirst(CEquip.TRACTOR_TYPE);
+        CEquip? tractor = CShip.cast(this)!.equipManager.FindFirst(EquipType.TRACTOR);
         if (tractor == null)
         {
             return;
@@ -925,7 +924,7 @@ public partial class Ship
             return;
         }
 
-        CEquipTraverser traverser = new((int)CEquip.ATTACHED_TYPES);
+        CEquipTraverser traverser = new(EquipType.ATTACHED);
         switch (command!.@event)
         {
             case USER_PREV_ITEM:
@@ -961,7 +960,7 @@ public partial class Ship
     {
         if (CShipOf(this)!.get_strafe_dir() != direction)
         {
-            CEquipTraverser traverser = new((int)CEquip.ENGINE_TYPE);
+            CEquipTraverser traverser = new(EquipType.ENGINE);
             while (CShipOf(this)!.equipManager.Traverse(traverser) is CEquip engine)
             {
                 if (!engine.IsActive())
@@ -1042,7 +1041,7 @@ public partial class Ship
 
         bool found = false;
         bool changed = false;
-        CEquipTraverser traverser = new((int)CEquip.ENGINE_TYPE);
+        CEquipTraverser traverser = new(EquipType.ENGINE);
         while (CEEngine.cast(CShipOf(this)!.equipManager.Traverse(traverser)) is CEEngine engine)
         {
             found = true;
@@ -1083,7 +1082,7 @@ public partial class Ship
         }
 
         bool found = false;
-        CEquipTraverser traverser = new((int)CEquip.ENGINE_TYPE);
+        CEquipTraverser traverser = new(EquipType.ENGINE);
         while (CEEngine.cast(CShipOf(this)!.equipManager.Traverse(traverser)) is CEEngine engine)
         {
             found = true;
@@ -1098,7 +1097,7 @@ public partial class Ship
         }
         if (local && on)
         {
-            traverser = new CEquipTraverser((int)CEquip.ENGINE_TYPE);
+            traverser = new CEquipTraverser(EquipType.ENGINE);
             while (CShipOf(this)!.equipManager.Traverse(traverser) is CEquip engine)
             {
                 if (!engine.IsActive())
@@ -1109,7 +1108,7 @@ public partial class Ship
         }
 
         bool changed = false;
-        traverser = new CEquipTraverser((int)CEquip.THRUSTER_TYPE);
+        traverser = new CEquipTraverser(EquipType.THRUSTER);
         CEquip? thruster;
         while ((thruster = CShipOf(this)!.equipManager.Traverse(traverser)) != null)
         {
@@ -1133,8 +1132,7 @@ public partial class Ship
     {
         if (requestCallback == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/ship.cpp", 1664,
-                "stale request detected");
+            GameLog.Warning("Lancer/space/ship.cpp(1664) : WARNING:General:stale request detected");
             return;
         }
 
@@ -1192,7 +1190,7 @@ public partial class Ship
         }
     }
 
-    public override void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback)
+    public override void request_event(uint type, uint target, uint param, bool noTimeout, IObjAffect.RequestCB? callback)
     {
         requestCallback = callback;
         Globals.g_pServer!.RequestEvent((int)type, get_id(), target, param, noTimeout);
@@ -1399,7 +1397,7 @@ internal static partial class ship_cpp
 
     internal static void Appearance_GetValue(int instance, ref global::Liberty.Rendering.Materials.Appearance.AppearanceValue value)
     {
-        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = ClientDALib.Appearance;
+        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = RenderHost.Appearance;
         if (appearance != null)
         {
             appearance.GetValue(instance, out value);
@@ -1408,7 +1406,7 @@ internal static partial class ship_cpp
 
     internal static bool FindDockCamera(GameObject? @object, string? kind, uint dock, ref Transform camera)
     {
-        string name = Text.Fit(CFormat.Sprintf("%s%c", kind, 'A' + dock), 64 - 1);
+        string name = $"{kind}{(char)('A' + dock)}";
         return @object!.get_hardpoint(name, ref camera.Translation, ref camera.Orientation) == 0;
     }
 
@@ -1458,7 +1456,7 @@ internal static partial class ship_cpp
             return "JumpOut";
         }
 
-        public uint gateType;
+        public ObjectType gateType;
         public float elapsed = 0.0f;
         public float duration;
         public GameObject? ship;
@@ -1507,11 +1505,11 @@ internal static partial class ship_cpp
             CShip? cship = CShip.cast(ship);
             PhySys.Controller.Register(this, cship);
             cship!.enable_collisions_r(false);
-            if (cship.is_control_excluded(CEqObj.EXCLUDE_ALL))
+            if (cship.is_control_excluded(ControlExclusion.ALL))
             {
-                cship.set_control_exclusion(0);
+                cship.set_control_exclusion(ControlExclusion.NONE);
             }
-            cship.set_control_exclusion(CEqObj.EXCLUDE_ALL);
+            cship.set_control_exclusion(ControlExclusion.ALL);
 
             dockTarget = target!.dockTarget;
             Vector position = default;
@@ -1568,7 +1566,7 @@ internal static partial class ship_cpp
 
     public partial class JumpOut
     {
-        public JumpOut(GameObject? ship, float duration, uint gateType)
+        public JumpOut(GameObject? ship, float duration, ObjectType gateType)
         {
             this.gateType = gateType;
             this.duration = duration;

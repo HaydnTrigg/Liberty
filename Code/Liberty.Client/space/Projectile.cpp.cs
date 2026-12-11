@@ -54,10 +54,10 @@ public partial class Projectile
         }
     }
 
-    public override void explode(in Vector position)
+    public override void explode(Vector? position)
     {
         effects.remove(constEffect);
-        base.explode(in position);
+        base.explode(position);
     }
 
     public virtual Transform get_const_effect_transform()
@@ -69,11 +69,11 @@ public partial class Projectile
     {
         if (owner_player() == Space_GetClientID())
         {
-            ((CBase)this).cobject()!.update(dt, CObject.UPDATE_DEFAULT);
+            ((CBase)this).cobject()!.update(dt, UpdateFlags.DEFAULT);
         }
         else if (!global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            ((CBase)this).cobject()!.update(dt, CObject.UPDATE_DUMB);
+            ((CBase)this).cobject()!.update(dt, UpdateFlags.DUMB);
         }
     }
 
@@ -81,7 +81,7 @@ public partial class Projectile
     {
         if (zoneTimer == 0.0f)
         {
-            zone = StarSys_FindZone(get_position(), ref zoneImmersion, null);
+            zone = StarSys_FindZone(get_position(), out zoneImmersion, null);
             zoneTimer = 1.0f;
         }
     }

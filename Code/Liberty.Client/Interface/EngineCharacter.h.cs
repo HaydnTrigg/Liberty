@@ -1,7 +1,7 @@
 
 namespace Liberty.Client;
 
-public partial class BodyPartDesc : global::Liberty.Rendering.Characters.DeformPartDesc, IClone<BodyPartDesc>
+public partial class BodyPartDesc : global::Liberty.Rendering.Characters.DeformPartDesc
 {
     public BodyPartDesc()
     {
@@ -10,13 +10,6 @@ public partial class BodyPartDesc : global::Liberty.Rendering.Characters.DeformP
         FileName = null;
         Flags = 0;
         NumDynamicLods = uint.MaxValue;
-    }
-
-    public BodyPartDesc Clone()
-    {
-        BodyPartDesc copy = new();
-        copy.CopyFrom(this);
-        return copy;
     }
 
     public void CopyFrom(BodyPartDesc other)
@@ -31,7 +24,7 @@ public partial class BodyPartDesc : global::Liberty.Rendering.Characters.DeformP
 
 public partial class BodyPartMesh
 {
-    public string name { get; set => field = Text.Fit(value, 127); } = "";
+    public string name = "";
     public global::Liberty.Rendering.Characters.DeformPartMeshDesc desc = new();
 }
 
@@ -46,27 +39,25 @@ public partial class Accessory
 
     public int attach(int root)
     {
-        int instance = LoadModelInstance(mesh, null, materials, null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+        int instance = LoadModelInstance(mesh, null, null, null);
         int part = -1;
         int result = -1;
         if (FindHardpoint(root, characterHardpoint, ref part))
         {
-            result = DALib.Hardpoint.Connect(part, global::Liberty.Engine.Scene.PartName.Of(characterHardpoint), instance,
+            result = EngineHost.Hardpoint.Connect(part, global::Liberty.Engine.Scene.PartName.Of(characterHardpoint), instance,
                 global::Liberty.Engine.Scene.PartName.Of(accessoryHardpoint));
         }
         if (result != 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                "%s(%d) : *** WARNING: Accessory - connection failed! (%s)  acc_hp='%s'  obj_hp='%s'\n", "Lancer/Interface/EngineCharacter.h",
-                90, mesh, accessoryHardpoint, characterHardpoint);
+            GameLog.Warning(
+                $"Lancer/Interface/EngineCharacter.h(90) : *** WARNING: Accessory - connection failed! ({mesh})  acc_hp='{accessoryHardpoint}'  obj_hp='{characterHardpoint}'\n");
         }
         return instance;
     }
 
-    public string mesh { get; set => field = Text.Fit(value, 127); } = "";
-    public string accessoryHardpoint { get; set => field = Text.Fit(value, 63); } = "";
-    public string characterHardpoint { get; set => field = Text.Fit(value, 63); } = "";
-    public StdVector<Archetype_Client.MaterialLibRef> materials = new();
+    public string mesh = "";
+    public string accessoryHardpoint = "";
+    public string characterHardpoint = "";
 }
 
 public partial class BodyDesc : global::Liberty.Rendering.Characters.DeformDesc
@@ -108,12 +99,12 @@ public partial class BodyDesc : global::Liberty.Rendering.Characters.DeformDesc
     public void set(int index, string? mesh)
     {
         meshes[index].name = mesh ?? "";
-        meshes[index].desc.MeshParent = DALib.Data;
+        meshes[index].desc.MeshParent = global::Liberty.Files.FileSystems.DataFolder.Files;
         meshes[index].desc.MeshName = meshes[index].name;
         partDescs[index].Meshes = [meshes[index].desc];
         partDescs[index].NumMeshes = 1;
         partDescs[index].FileName = null;
-        partDescs[index].Flags = global::Liberty.Rendering.Characters.DeformPartDesc.SkipHighLods;
+        partDescs[index].Flags = global::Liberty.Rendering.Characters.DeformPartFlags.SkipHighLods;
     }
 
     public void shift()
@@ -138,12 +129,11 @@ public partial class BodyDesc : global::Liberty.Rendering.Characters.DeformDesc
             MaterialLibEntry?[] libs = new MaterialLibEntry?[MAX_PARTS];
             for (int i = 0; i < NumParts; i++)
                 libs[i] = MaterialLib_Load(Parts[i].Meshes[0].MeshName, true, -1);
-            handle = ClientDALib.Deform!.Create(Parts[..NumParts]);
+            handle = RenderHost.Deformables.Create(Parts[..NumParts]);
             if (handle == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                    "%s(%d) : *** WARNING: BodyDesc - failed to create deformable with %d parts\n", "Lancer/Interface/EngineCharacter.h",
-                    188, NumParts);
+                GameLog.Warning(
+                    $"Lancer/Interface/EngineCharacter.h(188) : *** WARNING: BodyDesc - failed to create deformable with {NumParts} parts\n");
                 handle = null;
             }
             for (int i = 0; i < NumParts; i++)
@@ -204,7 +194,7 @@ public partial class EngineCharacter
             accessories[i].release();
         if (deformable != null)
         {
-            ClientDALib.Deform!.Destroy(deformable);
+            RenderHost.Deformables.Destroy(deformable);
             deformable = null;
         }
     }
@@ -242,9 +232,9 @@ public partial class EngineCharacter
                 Accessory desc = new();
                 desc.set(found);
                 accessories[i].instance = desc.attach(get_root());
-                StdList<string> materials = found.get_materials();
-                if (!materials.empty())
-                    accessories[i].load_materials(materials.front(), null);
+                System.Collections.Generic.List<string> materials = found.get_materials();
+                if (materials.Count != 0)
+                    accessories[i].load_materials(materials[0], null);
             }
         }
         return deformable != null;
@@ -271,8 +261,8 @@ public partial class EngineCharacter
         if (deformable != null)
         {
             dt *= timeScale;
-            DALib.Anim.UpdateInstance(get_root(), dt);
-            DALib.Engine.UpdateInstance(get_root(), global::Liberty.Engine.Scene.EngineFlags.None, dt);
+            EngineHost.Anim.UpdateInstance(get_root(), dt);
+            EngineHost.Engine.UpdateInstance(get_root(), global::Liberty.Engine.Scene.EngineFlags.None, dt);
             if (is_idle())
             {
                 for (int i = 0; i < MAX_SCRIPTS; i++)
@@ -284,7 +274,7 @@ public partial class EngineCharacter
         }
     }
 
-    public void play(string? name, float start, float transition, float scale, uint flags)
+    public void play(string? name, float start, float transition, float scale, global::Liberty.Engine.Scene.Animation.AnimationFlags flags)
     {
         int result = -1;
         if (name != null && name.Length != 0)
@@ -300,14 +290,14 @@ public partial class EngineCharacter
             }
             if (slot == -1)
                 return;
-            scriptNames[slot] = Text.Fit(name, 127);
+            scriptNames[slot] = name;
             global::Liberty.Engine.Scene.Animation.ScriptSet? set = CharacterInfo_GetManager()!.load_scripts(scriptNames[slot]);
             scripts[slot] = deformable?.StartMotion(set, name, start, transition, scale, 1.0f, flags, -1.0f) ?? -1;
             result = scripts[slot] != -1 ? 0 : -1;
             if (result != 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                    "%s(%d) : *** WARNING: failed to play character animation '%s'\n", "Lancer/Interface/EngineCharacter.h", 366, name);
+                GameLog.Warning(
+                    $"Lancer/Interface/EngineCharacter.h(366) : *** WARNING: failed to play character animation '{name}'\n");
             }
         }
     }

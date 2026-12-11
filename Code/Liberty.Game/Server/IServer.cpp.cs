@@ -6,24 +6,23 @@ public partial class IServerImpl
 {
     public override bool Startup(SStartupInfo info)
     {
-        startTime = 0.0;
-        gameClock.start();
-        CRuntime.srand(CRuntime.GetTickCount());
+        ServerModule.Current.startTime = 0.0;
+        ServerModule.Current.gameClock.start();
+        GameRandom.Seed(unchecked((int)global::System.Environment.TickCount64));
 
         RefreshLoadingProgress();
         if (CreateID(GAME_NAME) == 0)
         {
             return false;
         }
-        Players.init((uint)info.maxPlayers, info.allowNewPlayers, info.multipleCharacters);
+        ServerModule.Current.Players.init((uint)info.maxPlayers, info.allowNewPlayers, info.multipleCharacters);
 
         RefreshLoadingProgress();
-        LoadClient(info.clientDll);
-        pClient = GetClient();
-        pChatClient = GetChatClient();
-        if (pClient == null)
+        ServerModule.Current.pClient = info.client;
+        ServerModule.Current.pChatClient = info.chatClient;
+        if (ServerModule.Current.pClient == null)
         {
-            SERVER_ERROR("Server/IServer.cpp", 219, "cannot load the client interface '%s'\n", info.clientDll);
+            SERVER_ERROR("Server/IServer.cpp", 219, "cannot load the client interface\n");
             return false;
         }
 
@@ -50,7 +49,7 @@ public partial class IServerImpl
             RefreshLoadingProgress();
         }
 
-        bool started = pClient.Startup((uint)info.maxPlayers, (uint)info.port);
+        bool started = ServerModule.Current.pClient.Startup((uint)info.maxPlayers, (uint)info.port);
 
         RefreshLoadingProgress();
         return result && started;
@@ -58,7 +57,7 @@ public partial class IServerImpl
 
     public override void Shutdown()
     {
-        Players.logout_all();
+        ServerModule.Current.Players.logout_all();
 
         ShutdownSpace();
         CObject.ReleaseAll();
@@ -66,29 +65,28 @@ public partial class IServerImpl
         ShutdownControllers();
         DataConfig.shutdown();
 
-        if (pClient != null)
+        if (ServerModule.Current.pClient != null)
         {
-            pClient.Shutdown();
-            FreeClient();
-            pClient = null;
+            ServerModule.Current.pClient.Shutdown();
+            ServerModule.Current.pClient = null;
         }
 
-        Players.free();
+        ServerModule.Current.Players.free();
     }
 
     public override void Update()
     {
-        pClient!.DispatchMsgs();
+        ServerModule.Current.pClient!.DispatchMsgs();
     }
 
     public override void ElapseTime(float seconds)
     {
-        double delta = gameClock.read_dt();
+        double delta = ServerModule.Current.gameClock.read_dt();
         if (delta < 0.0)
         {
             delta = 0.0;
         }
-        elapsedTime += delta;
+        ServerModule.Current.elapsedTime += delta;
 
         UpdateSpace(seconds);
         UpdateBases();
@@ -96,56 +94,56 @@ public partial class IServerImpl
         UpdateTimers(seconds);
     }
 
-    public override void Connect(string? address, ref string password)
+    public override void Connect(string? address, string? password)
     {
     }
 
     public override void DisConnect(uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        if ((Players[client].location & 0x3FFFFFFF) != 0)
+        if ((ServerModule.Current.Players[client].location & 0x3FFFFFFF) != 0)
         {
-            Globals.Server.LocationInfoRequest(Players[client].location, client, false);
-            Globals.Server.LocationExit(Players[client].location, client);
+            ServerModule.Current.Server.LocationInfoRequest(ServerModule.Current.Players[client].location, client, false);
+            ServerModule.Current.Server.LocationExit(ServerModule.Current.Players[client].location, client);
         }
-        if ((Players[client].@base & 0x3FFFFFFF) != 0)
+        if ((ServerModule.Current.Players[client].@base & 0x3FFFFFFF) != 0)
         {
-            Globals.Server.BaseInfoRequest(Players[client].@base, client, false);
-            Globals.Server.BaseExit(Players[client].@base, client);
+            ServerModule.Current.Server.BaseInfoRequest(ServerModule.Current.Players[client].@base, client, false);
+            ServerModule.Current.Server.BaseExit(ServerModule.Current.Players[client].@base, client);
         }
 
-        Players.logout(client);
+        ServerModule.Current.Players.logout(client);
     }
 
     public override void OnConnect(uint client)
     {
-        pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(client, Players.GetMOTD());
+        ServerModule.Current.pClient!.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(client, ServerModule.Current.Players.GetMOTD());
     }
 
     public override void Login(SLoginInfo info, uint client)
     {
-        if (!SinglePlayer() && Players[client].client != 0)
+        if (!SinglePlayer() && ServerModule.Current.Players[client].client != 0)
         {
             return;
         }
 
         FLPACKET_LOGINRESPONSE response = new();
-        response.result = Players.login(info, client);
+        response.result = ServerModule.Current.Players.login(info, client);
         if (response.result == 3)
         {
             SendControllerMessage((int)CONTROLLER_MSG_LOGIN, client);
         }
 
-        pClient!.Send_FLPACKET_SERVER_LOGINRESPONSE(client, response);
+        ServerModule.Current.pClient!.Send_FLPACKET_SERVER_LOGINRESPONSE(client, response);
     }
 
     public override void CharacterInfoReq(uint client, bool none)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
@@ -153,44 +151,44 @@ public partial class IServerImpl
         FLPACKET_CHARACTERINFO info = new();
         if (!none)
         {
-            Players[client].get_character_list(info);
+            ServerModule.Current.Players[client].get_character_list(info);
         }
-        pClient!.Send_FLPACKET_SERVER_CHARACTERINFO(client, info);
+        ServerModule.Current.pClient!.Send_FLPACKET_SERVER_CHARACTERINFO(client, info);
     }
 
     public override void CharacterSkipAutosave(uint client)
     {
-        if (Players.is_valid(client))
+        if (ServerModule.Current.Players.is_valid(client))
         {
-            Players[client].set_skip_autosave();
+            ServerModule.Current.Players[client].set_skip_autosave();
         }
     }
 
     public override uint GetServerID()
     {
-        return Players.GetServerID();
+        return ServerModule.Current.Players.GetServerID();
     }
 
     public override string? GetServerSig()
     {
-        return Players.GetServerSig();
+        return ServerModule.Current.Players.GetServerSig();
     }
 
     public override void CharacterSelect(in CHARACTER_ID id, uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
-        if (!Players[client].select_character(id, client))
+        if (!ServerModule.Current.Players[client].select_character(id, client))
         {
             FLPACKET_CHARSELECTVERIFIED refused = new();
-            pClient!.Send_FLPACKET_SERVER_CHARSELECTVERIFIED(client, refused);
+            ServerModule.Current.pClient!.Send_FLPACKET_SERVER_CHARSELECTVERIFIED(client, refused);
             return;
         }
 
         FLPACKET_SETREPUTATION info = new();
-        info.vibe = Players[client].get_reputation();
+        info.vibe = ServerModule.Current.Players[client].get_reputation();
         info.relations = new FLPACKET_REPRELATION[Reputation.group_count()];
 
         Reputation.Relation[] relations = new Reputation.Relation[info.relations.Length];
@@ -202,59 +200,48 @@ public partial class IServerImpl
             info.relations[i].group = relations[i].group;
             info.relations[i].feeling = relations[i].feelings;
         }
-        if (name == null)
-        {
-            info.name[0] = 0;
-        }
-        else
-        {
-            for (int i = 0; i < name.Length; i++)
-            {
-                info.name[i] = name[i];
-            }
-            info.name[name.Length] = 0;
-        }
+        info.name = name ?? "";
 
-        for (PlayerData? player = Players.traverse_active(null); player != null; player = Players.traverse_active(player))
+        for (PlayerData? player = ServerModule.Current.Players.traverse_active(null); player != null; player = ServerModule.Current.Players.traverse_active(player))
         {
-            pClient!.Send_FLPACKET_SERVER_SETREPUTATION(player.get_client_id(), info);
+            ServerModule.Current.pClient!.Send_FLPACKET_SERVER_SETREPUTATION(player.get_client_id(), info);
         }
 
         SystemEnterMessage selected = new();
-        selected.system = Players[client].system;
+        selected.system = ServerModule.Current.Players[client].system;
         selected.client = client;
         SendControllerMessage((int)CONTROLLER_MSG_CHARACTER_SELECTED, selected);
 
         FLPACKET_CHARSELECTVERIFIED verified = new();
         verified.vibe = (uint)info.vibe;
         verified.accepted = true;
-        pClient!.Send_FLPACKET_SERVER_CHARSELECTVERIFIED(client, verified);
+        ServerModule.Current.pClient!.Send_FLPACKET_SERVER_CHARSELECTVERIFIED(client, verified);
 
         uint affiliation = unchecked((uint)(-1));
-        int vibe = Players[client].get_reputation();
+        int vibe = ServerModule.Current.Players[client].get_reputation();
         Reputation.Vibe.GetAffiliation(vibe, ref affiliation, false);
-        pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(client, Players[client].ship, affiliation);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_AFFILIATION(client, ServerModule.Current.Players[client].ship, affiliation);
 
     }
 
-    public override void CreateNewCharacter(in SCreateCharacterInfo info, uint client)
+    public override void CreateNewCharacter(SCreateCharacterInfo info, uint client)
     {
-        bool created = Players.create_new_character(info, client);
+        bool created = ServerModule.Current.Players.create_new_character(info, client);
         CharacterInfoReq(client, !created);
     }
 
     public override void DestroyCharacter(in CHARACTER_ID id, uint client)
     {
-        if (Players.is_valid(client))
+        if (ServerModule.Current.Players.is_valid(client))
         {
-            Players[client].destroy_character(id, client);
+            ServerModule.Current.Players[client].destroy_character(id, client);
             CharacterInfoReq(client, false);
         }
     }
 
     public override void GFObjSelect(uint @object, uint client)
     {
-        if ((Players[client].@base & 0x3FFFFFFF) == 0 || Universe.get_base(Players[client].@base) == null)
+        if ((ServerModule.Current.Players[client].@base & 0x3FFFFFFF) == 0 || Universe.get_base(ServerModule.Current.Players[client].@base) == null)
         {
             return;
         }
@@ -287,32 +274,32 @@ public partial class IServerImpl
 
     public override void SaveGame(in CHARACTER_ID id, string? description, uint client)
     {
-        if (SinglePlayer() && Players.is_valid(client) && (Players[client].ship & 0x3FFFFFFF) == 0)
+        if (SinglePlayer() && ServerModule.Current.Players.is_valid(client) && (ServerModule.Current.Players[client].ship & 0x3FFFFFFF) == 0)
         {
-            Players[client].save_game(id, description, 0);
+            ServerModule.Current.Players[client].save_game(id, description, 0);
         }
     }
 
     public override void MissionSaveB(uint client, uint slot)
     {
-        if (SinglePlayer() && Players.is_valid(client))
+        if (SinglePlayer() && ServerModule.Current.Players.is_valid(client))
         {
-            Players[client].save(slot);
+            ServerModule.Current.Players[client].save(slot);
         }
     }
 
     public override void ReqDifficultyScale(float scale, uint client)
     {
-        if (SinglePlayer() && Players.is_valid(client))
+        if (SinglePlayer() && ServerModule.Current.Players.is_valid(client))
         {
-            Players[client].set_difficulty_scale(scale);
+            ServerModule.Current.Players[client].set_difficulty_scale(scale);
         }
     }
 
     public void GetServerStats(ServerStats stats)
     {
         uint count = 0;
-        for (PlayerData? player = Players.traverse_active(null); player != null; player = Players.traverse_active(player))
+        for (PlayerData? player = ServerModule.Current.Players.traverse_active(null); player != null; player = ServerModule.Current.Players.traverse_active(player))
         {
             count++;
         }
@@ -324,7 +311,7 @@ public static partial class Globals
 {
     public static double GetGameTime()
     {
-        return startTime + elapsedTime;
+        return ServerModule.Current.startTime + ServerModule.Current.elapsedTime;
     }
 
     public static void SaveGameTime(ISave? save)
@@ -351,8 +338,8 @@ public static partial class Globals
         }
         ini.set_state(state);
 
-        startTime = seconds;
-        gameClock.start();
+        ServerModule.Current.startTime = seconds;
+        ServerModule.Current.gameClock.start();
 
         Reputation.FreeFeelings();
         Reputation.LoadFeelings(ini);
@@ -362,14 +349,15 @@ public static partial class Globals
 
     public static void AllocReputationID(ref int id)
     {
-        uint i = lastReputationID + 1;
+        ServerModule module = ServerModule.Current;
+        uint i = module.lastReputationID + 1;
         if (i >= REPUTATION_ID_COUNT)
         {
             i = 0;
         }
 
         bool searching = true;
-        while (reputationIDs[(int)i])
+        while (module.reputationIDs[(int)i])
         {
             if (!searching)
             {
@@ -379,7 +367,7 @@ public static partial class Globals
             {
                 i = 0;
             }
-            if (i == lastReputationID)
+            if (i == module.lastReputationID)
             {
                 searching = false;
             }
@@ -390,8 +378,8 @@ public static partial class Globals
             id = -1;
             return;
         }
-        reputationIDs[(int)i] = true;
-        lastReputationID = i;
+        module.reputationIDs[(int)i] = true;
+        module.lastReputationID = i;
         id = (int)i;
     }
 
@@ -399,35 +387,20 @@ public static partial class Globals
     {
         if (id >= 0 && (uint)id < REPUTATION_ID_COUNT)
         {
-            reputationIDs[id] = false;
+            ServerModule.Current.reputationIDs[id] = false;
         }
-    }
-
-    public static IServer? GetServerInterface()
-    {
-        return Globals.Server;
-    }
-
-    public static IChatServer? GetChatServerInterface()
-    {
-        return Globals.Server;
     }
 }
 
 internal static partial class IServer_cpp
 {
     internal const string GAME_NAME = "Liberty";
-    internal static Timing.Delta gameClock = new();
-    internal static double startTime = 0.0;
-    internal static double elapsedTime = 0.0;
     internal const uint REPUTATION_ID_COUNT = 4096;
-    internal static global::System.Collections.BitArray reputationIDs = new((int)REPUTATION_ID_COUNT);
-    internal static uint lastReputationID = 0;
 
     internal static void ReadInitialWorld(string? ini_file)
     {
         INI_Reader ini = new();
-        if (!ini.open(ini_file, false))
+        if (!ini.open(ini_file))
         {
             return;
         }
@@ -443,9 +416,7 @@ internal static partial class IServer_cpp
             {
                 if (ini.is_value("initial_world"))
                 {
-                    string world = initialWorld;
-                    CopyTruncated(ref world, CRuntime.MAX_PATH, ini.get_value_string());
-                    initialWorld = world;
+                    ServerModule.Current.initialWorld = ini.get_value_string()!;
                     found = true;
                 }
             }
@@ -454,13 +425,19 @@ internal static partial class IServer_cpp
 
     internal static void LoadInitialWorld()
     {
-        string directory;
-        string path;
-        directory = Text.Fit(DALib.Data!.GetFileName(), CRuntime.MAX_PATH - 1);
-        path = CRuntime._makepath(null, directory, initialWorld, null);
+        string path = MakePath(global::Liberty.Files.FileSystems.DataFolder.Files!.GetFileName(), ServerModule.Current.initialWorld, null);
 
         INI_Reader ini = new();
-        ini.open(path, false);
+        ini.open(path);
         LoadGameTime(ini);
     }
+}
+
+public sealed partial class ServerModule
+{
+    internal readonly Timing.Delta gameClock = new();
+    internal double startTime = 0.0;
+    internal double elapsedTime = 0.0;
+    internal readonly global::System.Collections.BitArray reputationIDs = new((int)IServer_cpp.REPUTATION_ID_COUNT);
+    internal uint lastReputationID = 0;
 }

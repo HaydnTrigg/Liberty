@@ -8,8 +8,8 @@ public static partial class Timing
         public double dt;
         public long startTicks;
         public long stopTicks;
-        public uint startTime;
-        public uint stopTime;
+        public long startTime;
+        public long stopTime;
         public bool started;
         public bool stopped;
     }

@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.PlanetRing_cpp;
 
@@ -28,7 +29,7 @@ public static partial class PlanetaryRings
         public Shape? detailShape;
         public float detailTileV;
         public int detailTileU;
-        public StdList<RingClouds?> clouds = new();
+        public List<RingClouds> clouds = [];
         public float fade;
         public bool loaded;
     }
@@ -81,8 +82,8 @@ public static partial class PlanetaryRings
 
             INI_Reader ini = new();
             string path = "";
-            GetFileSysPath(ref path, file, DALib.Data);
-            if (ini.open(path, false))
+            GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+            if (ini.open(path))
             {
                 while (ini.read_header())
                 {
@@ -109,8 +110,7 @@ public static partial class PlanetaryRings
                                 shape = shapes.find_shape(ini.get_value_string());
                                 if (shape == null)
                                 {
-                                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: shape \"%s\" not found for planet rings",
-                                        "Lancer/space/PlanetRing.cpp", 205, ini.get_value_string());
+                                    GameLog.Error($"Lancer/space/PlanetRing.cpp(205) : *** ERROR: shape \"{ini.get_value_string()}\" not found for planet rings");
                                 }
                             }
                             else if (ini.is_value("detail_shape"))
@@ -118,8 +118,7 @@ public static partial class PlanetaryRings
                                 detailShape = shapes.find_shape(ini.get_value_string());
                                 if (detailShape == null)
                                 {
-                                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: shape \"%s\" not found for planet rings",
-                                        "Lancer/space/PlanetRing.cpp", 214, ini.get_value_string());
+                                    GameLog.Error($"Lancer/space/PlanetRing.cpp(214) : *** ERROR: shape \"{ini.get_value_string()}\" not found for planet rings");
                                 }
                             }
                             else if (ini.is_value("detail_tile"))
@@ -149,7 +148,7 @@ public static partial class PlanetaryRings
                         c.fadeFull = 0.5f;
                         c.fadeCount = 0.9f;
                         c.fadeSpawn = 1.1f;
-                        clouds.push_back(c);
+                        clouds.Add(c);
                     }
                 }
             }
@@ -157,7 +156,7 @@ public static partial class PlanetaryRings
             loaded = true;
             if (zone == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/PlanetRing.cpp", 264, "planet ring must have zone");
+                GameLog.Error("Lancer/space/PlanetRing.cpp(264) : *** ERROR: planet ring must have zone");
                 return;
             }
 
@@ -239,11 +238,11 @@ public static partial class PlanetaryRings
                 detailShape = null;
             }
 
-            if (shape != null && ClientDALib.Pipeline.IsTexture(shape.get_rp_handle(0)) != global::Liberty.Graphics.GraphicsResult.Ok)
+            if (shape != null && RenderHost.Pipeline.IsTexture(shape.get_rp_handle(0)) != global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 shape = null;
             }
-            if (detailShape != null && ClientDALib.Pipeline.IsTexture(detailShape.get_rp_handle(0)) != global::Liberty.Graphics.GraphicsResult.Ok)
+            if (detailShape != null && RenderHost.Pipeline.IsTexture(detailShape.get_rp_handle(0)) != global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 detailShape = null;
             }
@@ -251,11 +250,11 @@ public static partial class PlanetaryRings
             if (shape != null || detailShape != null)
             {
                 set_textures();
-                if (ClientDALib.Pipeline.VerifyState() < global::Liberty.Graphics.GraphicsResult.Ok && detailShape != null)
+                if (RenderHost.Pipeline.VerifyState() < global::Liberty.Graphics.GraphicsResult.Ok && detailShape != null)
                 {
                     detailShape = null;
                     set_textures();
-                    if (ClientDALib.Pipeline.VerifyState() < global::Liberty.Graphics.GraphicsResult.Ok)
+                    if (RenderHost.Pipeline.VerifyState() < global::Liberty.Graphics.GraphicsResult.Ok)
                     {
                         shape = null;
                     }
@@ -275,7 +274,7 @@ public static partial class PlanetaryRings
                 {
                     c?.Delete();
                 }
-                clouds.clear();
+                clouds.Clear();
 
                 vertexCount = 0;
                 vertices = null;
@@ -301,25 +300,25 @@ public static partial class PlanetaryRings
         {
             if (detailShape != null && shape != null)
             {
-                ClientDALib.Pipeline.SetTexture(0, shape.get_rp_handle(0));
-                ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
-                ClientDALib.Pipeline.SetTexture(1, detailShape.get_rp_handle(0));
-                ClientDALib.Pipeline.SetStageState(1, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 1);
-                set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
-                set_texture_stage_states(ClientDALib.Pipeline, 1, modulate2x_stage_states);
-                set_texture_stage_states(ClientDALib.Pipeline, 2, disabled_stage_states);
-                set_render_states(ClientDALib.Pipeline, unlit_translucent_states);
-                ClientDALib.Pipeline.VerifyState();
+                RenderHost.Pipeline.SetTexture(0, shape.get_rp_handle(0));
+                RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+                RenderHost.Pipeline.SetTexture(1, detailShape.get_rp_handle(0));
+                RenderHost.Pipeline.SetStageState(1, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 1);
+                set_texture_stage_states(RenderHost.Pipeline, 0, modulate_stage_states);
+                set_texture_stage_states(RenderHost.Pipeline, 1, modulate2x_stage_states);
+                set_texture_stage_states(RenderHost.Pipeline, 2, disabled_stage_states);
+                set_render_states(RenderHost.Pipeline, unlit_translucent_states);
+                RenderHost.Pipeline.VerifyState();
                 return true;
             }
 
             if (shape != null)
             {
-                ClientDALib.Pipeline.SetTexture(0, shape.get_rp_handle(0));
-                ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
-                set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
-                set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
-                set_render_states(ClientDALib.Pipeline, unlit_translucent_states);
+                RenderHost.Pipeline.SetTexture(0, shape.get_rp_handle(0));
+                RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+                set_texture_stage_states(RenderHost.Pipeline, 0, modulate_stage_states);
+                set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
+                set_render_states(RenderHost.Pipeline, unlit_translucent_states);
                 return true;
             }
 
@@ -333,9 +332,9 @@ public static partial class PlanetaryRings
                 return;
             }
 
-            using ScopedRenderState cull = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-            using ScopedRenderState zwrite = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-            using ScopedRenderState zfunc = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            using ScopedRenderState cull = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+            using ScopedRenderState zwrite = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            using ScopedRenderState zfunc = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
 
             new GLTextureClamp().Destruct();
 
@@ -348,7 +347,7 @@ public static partial class PlanetaryRings
             }
 
             PlanetaryRings.Piece p = pieces![piece];
-            builder.SetPipeline(ClientDALib.Pipeline);
+            builder.SetPipeline(RenderHost.Pipeline);
             builder.Begin(PB_TRIANGLE_STRIP);
             builder.Color4f(color.X, color.Y, color.Z, opacity);
             for (int k = p.first; k <= p.last; k++)
@@ -370,9 +369,9 @@ public static partial class PlanetaryRings
 
             if (detailShape != null)
             {
-                set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
+                set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
             }
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0u);
         }
 
         public override void draw_clouds(global::Liberty.Engine.Cameras.IRenderCamera? camera)
@@ -391,16 +390,15 @@ public static partial class PlanetaryRings
             return pieceCount;
         }
 
-        public override ref Vector get_piece_position(int piece)
+        public override Vector? get_piece_position(int piece)
         {
             if (piece < pieceCount)
             {
-                return ref pieces![piece].center;
+                return pieces![piece].center;
             }
 
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/PlanetRing.cpp", 512,
-                "piece num specified in plantary ring is out of range");
-            return ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>();
+            GameLog.Error("Lancer/space/PlanetRing.cpp(512) : *** ERROR: piece num specified in plantary ring is out of range");
+            return null;
         }
 
         public override float get_piece_radius(int piece)
@@ -410,8 +408,7 @@ public static partial class PlanetaryRings
                 return pieces![piece].radius;
             }
 
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/PlanetRing.cpp", 524,
-                "piece num specified in plantary ring is out of range");
+            GameLog.Error("Lancer/space/PlanetRing.cpp(524) : *** ERROR: piece num specified in plantary ring is out of range");
             return 0.0f;
         }
 
@@ -486,7 +483,7 @@ public static partial class PlanetaryRings
 
 public static partial class Globals
 {
-    public static StdList<IPlanetRing?> PlanetRing_GetRings()
+    public static List<IPlanetRing> PlanetRing_GetRings()
     {
         return planetRings;
     }
@@ -510,7 +507,7 @@ public static partial class Globals
     public static IPlanetRing? PlanetRing_Create()
     {
         IPlanetRing ring = new PlanetaryRings.PlanetRing();
-        planetRings.push_back(ring);
+        planetRings.Add(ring);
         return ring;
     }
 
@@ -520,13 +517,13 @@ public static partial class Globals
         {
             ring?.Delete();
         }
-        planetRings.clear();
+        planetRings.Clear();
     }
 }
 
 internal static partial class PlanetRing_cpp
 {
-    internal static StdList<IPlanetRing?> planetRings = new();
+    internal static List<IPlanetRing> planetRings = [];
     internal static MTPrimitiveBuilder builder = new();
     internal const int TEXTURE_DETAIL_OPTION = 1624;
 

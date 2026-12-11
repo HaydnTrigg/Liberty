@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.RandomEncounterParams_cpp;
 
 public partial class RandomEncounterParams
@@ -23,7 +25,7 @@ public partial class RandomEncounterParams
         ship_counter = 0;
     }
 
-    public void create_ships(in Transform spawn, int count, DirectiveList directives, StdList<StdPair<VectorSet<uint>, float>>? classes, StdList<string>? names, Pub.AI.DirectivePriority priority, uint flags)
+    public void create_ships(in Transform spawn, int count, DirectiveList directives, List<(VectorSet<uint> Value, float Weight)>? classes, List<string>? names, Pub.AI.DirectivePriority priority, uint flags)
     {
         SystemInfo? system = player.get_system();
         if (system == null)
@@ -31,13 +33,13 @@ public partial class RandomEncounterParams
             return;
         }
 
-        StdList<StdPair<RandomEncounterParams.ShipGroup, float>>.Iterator group = groups.Pick();
-        if (group == groups.end())
+        int group = groups.Pick();
+        if (group == -1)
         {
             return;
         }
 
-        RandomEncounterParams.ShipGroup ship_group = group.Value.first;
+        RandomEncounterParams.ShipGroup ship_group = groups[group].Value;
         if (count == -1)
         {
             ship_group.num_ships = (int)RandomRange(ship_group.min_ships, ship_group.max_ships);
@@ -47,7 +49,7 @@ public partial class RandomEncounterParams
             ship_group.num_ships = count;
         }
 
-        StdList<NpcShipInfo> ships = new();
+        List<NpcShipInfo> ships = new();
         ships_created += ship_group.num_ships;
 
         for (int i = 0; i < ship_group.num_ships; i++)
@@ -63,32 +65,30 @@ public partial class RandomEncounterParams
             info.priority = priority;
             foreach (uint id in ids)
             {
-                info.labels.push_back(id);
+                info.labels.Add(id);
             }
 
-            VectorSet<uint> choice = new();
+            VectorSet<uint> choice;
             if (classes == null)
             {
-                StdList<StdPair<VectorSet<uint>, float>>.Iterator picked = ship_group.choices.Pick();
-                if (picked == ship_group.choices.end())
+                int picked = ship_group.choices.Pick();
+                if (picked == -1)
                 {
                     DeleteShips(ships);
                     return;
                 }
-                choice.CopyFrom(picked.Value.first);
+                choice = new VectorSet<uint>(ship_group.choices[picked].Value);
             }
             else
             {
-                StdList<StdPair<VectorSet<uint>, float>>.Iterator it = classes.begin();
-                Std.advance(ref it, i);
-                choice.CopyFrom(it.Value.first);
+                choice = new VectorSet<uint>(classes[i].Value);
             }
 
             ID_String ship_class = new();
             PickShipClass(ref ship_class, choice);
 
             VectorSet<uint> archs = new();
-            archs.insert(ship_class.id);
+            archs.AddUnique(ship_class.id);
 
             NpcShipArch? ship_arch = PickNpcShipArch((uint)faction, archs, -1);
             if (ship_arch == null)
@@ -106,9 +106,9 @@ public partial class RandomEncounterParams
             if (CreateNpcName((uint)faction, new NpcNameInfo(), rep, true))
             {
                 PickNpcLooks((uint)faction, rep.gender, info);
-                ApplyNpcShipArch(info, ship_arch, in global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>(),
-                    in global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>());
-                CreateNpcRep(rep, ref info.rep.Out());
+                ApplyNpcShipArch(info, ship_arch, null, null);
+                info.rep.release();
+                CreateNpcRep(rep, ref info.rep.@object);
             }
             info.level = ship_arch.level;
 
@@ -116,7 +116,7 @@ public partial class RandomEncounterParams
             {
                 info.directives.CopyFrom(directives);
             }
-            ships.push_back(info);
+            ships.Add(info);
         }
 
         FormUpShips(ships, ship_group.formation, spawn);
@@ -134,24 +134,20 @@ public partial class RandomEncounterParams
         Pub.SpaceObj.GetLocation(target_ship, ref position, ref orientation);
 
         weighted_list<Vector> choices = new();
-        choices.CopyFrom(spawns);
+        choices.AddRange(spawns);
         Matrix3 turn = new Matrix3();
         turn.SetYRotation(MathConstants.Pi);
 
         DirectiveList directives = new();
-        ComPtr<NpcGotoDirective> directive = new();
-        ref NpcGotoDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(NPC_DIRECTIVE_GOTO_SHIP, ref created);
-        slot = (NpcGotoDirective?)created;
-        directive.ptr.set_target(target, 200.0f, -1.0f);
-        directive.ptr.op.forceCruise = false;
-        directive.ptr.op.keepMoving = true;
-        directives.add(directive.ptr);
+        NpcGotoDirective? directive = (NpcGotoDirective?)CreateDirective(NPC_DIRECTIVE_GOTO_SHIP);
+        directive.set_target(target, 200.0f, -1.0f);
+        directive.op.forceCruise = false;
+        directive.op.keepMoving = true;
+        directives.Add(directive);
 
         for (int i = 0; i < encounters; i++)
         {
-            StdList<StdPair<Vector, float>>.Iterator it = choices.Pick();
+            int it = choices.Pick();
 
             Transform origin = Transform.Identity;
             origin.Translation = position;
@@ -174,9 +170,9 @@ public partial class RandomEncounterParams
             }
 
             Transform spawn_at = placement;
-            if (it != choices.end())
+            if (it != -1)
             {
-                choices.erase(it);
+                choices.RemoveAt(it);
             }
             spawn_at.Orientation = turn * orientation;
             create_ships(spawn_at, -1, directives, null, null, (Pub.AI.DirectivePriority)0, flags);
@@ -184,61 +180,57 @@ public partial class RandomEncounterParams
 
         encounters = 0;
 
-        directive.Dispose();
-        directives.Delete();
     }
 }
 
 public static partial class Globals
 {
-    public static void CreateEncounterParams(string? type, ref RandomEncounterParams? @params)
+    public static RandomEncounterParams? CreateEncounterParams(string? type)
     {
         RandomEncounterParams? created = null;
-        if (CRuntime.StrICmp(type, TLParams.NAME) == 0)
+        if (string.Equals(type, TLParams.NAME, StringComparison.OrdinalIgnoreCase))
         {
             created = new TLParams();
         }
-        else if (CRuntime.StrICmp(type, SPParams.NAME) == 0)
+        else if (string.Equals(type, SPParams.NAME, StringComparison.OrdinalIgnoreCase))
         {
             created = new SPParams();
         }
 
-        @params = created;
+        return created;
     }
 
-    public static void CreateEncounterParams(int type, ref RandomEncounterParams? @params)
+    public static RandomEncounterParams? CreateEncounterParams(int type)
     {
-        @params = null;
         switch (type)
         {
             case 3:
-                @params = new TLParams();
-                break;
+                return new TLParams();
             case 2:
-                @params = new SPParams();
-                break;
+                return new SPParams();
         }
+        return null;
     }
 
-    public static void CreateEncounterPzr(string? type, ref RandomEncounterPzr? pzr)
+    public static RandomEncounterPzr? CreateEncounterPzr(string? type)
     {
         RandomEncounterPzr? created = null;
-        if (CRuntime.StrICmp(type, TLPzr.NAME) == 0)
+        if (string.Equals(type, TLPzr.NAME, StringComparison.OrdinalIgnoreCase))
         {
             created = new TLPzr();
         }
-        else if (CRuntime.StrICmp(type, SPPzr.NAME) == 0)
+        else if (string.Equals(type, SPPzr.NAME, StringComparison.OrdinalIgnoreCase))
         {
             created = new SPPzr();
         }
 
-        pzr = created;
+        return created;
     }
 }
 
 internal static partial class RandomEncounterParams_cpp
 {
-    internal static void DeleteShips(StdList<NpcShipInfo> ships)
+    internal static void DeleteShips(List<NpcShipInfo> ships)
     {
         foreach (NpcShipInfo ship in ships)
         {

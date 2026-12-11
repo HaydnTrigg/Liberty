@@ -1,4 +1,3 @@
-using static Liberty.Game.Network.DAPacketFactory_cpp;
 
 namespace Liberty.Game.Network;
 
@@ -8,46 +7,31 @@ public partial class CDAPacketFactory
     {
     }
 
-    public void Release()
+    public void Release(ref CDAPacketFactory? moduleFactory)
     {
-        if (factory == this)
+        if (moduleFactory == this)
         {
-            factory = null;
+            moduleFactory = null;
         }
     }
 
-    public void Register(uint type, PACKET_CREATE_PROC? create)
+    public void Register(uint type, global::System.Func<CDAPacket> create)
     {
-        if (classes.find(type) != classes.end())
-        {
-            return;
-        }
-        CDAPacketFactory.PacketClass packetClass = new CDAPacketFactory.PacketClass();
-        packetClass.create = create;
-        classes[type] = packetClass;
+        classes.TryAdd(type, create);
     }
 
-    public int CreatePacket(uint direction, uint message, ref CDAPacket? packet)
+    public CDAPacket? CreatePacket(uint direction, uint message)
     {
-
-        StdMap<uint, CDAPacketFactory.PacketClass>.Iterator it = classes.find(MakePacketType(direction & 0xFFFF, message & 0xFFFF));
-        if (it == classes.end())
-        {
-            return PACKET_E_UNKNOWN_TYPE;
-        }
-        return it.Value.second.create!(ref packet);
+        return classes.TryGetValue(MakePacketType(direction & 0xFFFF, message & 0xFFFF), out global::System.Func<CDAPacket>? create)
+            ? create()
+            : null;
     }
 }
 
 public static partial class Globals
 {
-    public static CDAPacketFactory GetPacketFactory()
+    public static CDAPacketFactory GetPacketFactory(ref CDAPacketFactory? moduleFactory)
     {
-        return factory ??= new CDAPacketFactory();
+        return moduleFactory ??= new CDAPacketFactory();
     }
-}
-
-internal static partial class DAPacketFactory_cpp
-{
-    internal static CDAPacketFactory? factory = null;
 }

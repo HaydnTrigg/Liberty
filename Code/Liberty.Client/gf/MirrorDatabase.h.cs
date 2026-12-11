@@ -1,7 +1,8 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
-public partial class MirrorDatabase<T> where T : class, IClone<T>
+public partial class MirrorDatabase<T> where T : class
 {
     private static uint get_key(T record)
     {
@@ -16,6 +17,19 @@ public partial class MirrorDatabase<T> where T : class, IClone<T>
         };
     }
 
+    private static T copy_of(T record)
+    {
+        return record switch
+        {
+            MissionVendorProperties mission => (T)(object)mission.Clone(),
+            NewsBroadcastProperties news => (T)(object)news.Clone(),
+            CharacterProperties character => (T)(object)character.Clone(),
+            ScriptBehavior behavior => (T)(object)behavior.Clone(),
+            AmbientScriptProperties ambient => (T)(object)ambient.Clone(),
+            _ => throw new global::System.InvalidOperationException("MirrorDatabase: no copy for " + typeof(T).Name),
+        };
+    }
+
     public void reset()
     {
         synchronized = false;
@@ -23,7 +37,7 @@ public partial class MirrorDatabase<T> where T : class, IClone<T>
 
     public T? find(uint key)
     {
-        foreach (var record in records)
+        foreach (T record in records)
         {
             if (get_key(record) == key)
             {
@@ -35,7 +49,7 @@ public partial class MirrorDatabase<T> where T : class, IClone<T>
 
     public int count()
     {
-        return records.size();
+        return records.Count;
     }
 
     public T? at(int index)
@@ -49,11 +63,11 @@ public partial class MirrorDatabase<T> where T : class, IClone<T>
 
     public bool remove(uint key)
     {
-        for (var it = records.begin(); it != records.end(); ++it)
+        for (int i = 0; i < records.Count; i++)
         {
-            if (get_key(it.Value) == key)
+            if (get_key(records[i]) == key)
             {
-                records.erase(it);
+                records.RemoveAt(i);
                 return true;
             }
         }
@@ -63,15 +77,14 @@ public partial class MirrorDatabase<T> where T : class, IClone<T>
     public void update(T record)
     {
         remove(get_key(record));
-        records.push_back(record.Clone());
+        records.Add(copy_of(record));
     }
 
     public void destroy(uint key)
     {
         if (!remove(key))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/gf/MirrorDatabase.h", 97,
-                "Cannot find record to remove\n");
+            GameLog.Warning("Lancer/gf/MirrorDatabase.h(97) : *** WARNING: Cannot find record to remove\n");
         }
     }
 
@@ -84,13 +97,12 @@ public partial class MirrorDatabase<T> where T : class, IClone<T>
     {
         if (WaitForAnswer(ref synchronized, 5.0f, 60.0f) != 1)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/gf/MirrorDatabase.h", 114,
-                "Synchronization failed\n");
+            GameLog.Warning("Lancer/gf/MirrorDatabase.h(114) : *** WARNING: Synchronization failed\n");
             synchronized = false;
         }
         return synchronized;
     }
 
-    public StdVector<T> records = new();
+    public List<T> records = [];
     public bool synchronized = false;
 }

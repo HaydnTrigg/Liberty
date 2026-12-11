@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.ShipAttitudes_cpp;
 
 public partial class SpaceSupport
@@ -21,7 +22,7 @@ public partial class SpaceSupport
 
         int player_rep = -1;
 
-        if (Pub.SpaceObj.GetRep(ship, ref player_rep) != 0 || player_rep == -1)
+        if (!Pub.SpaceObj.GetRep(ship, ref player_rep) || player_rep == -1)
         {
             return;
         }
@@ -31,8 +32,8 @@ public partial class SpaceSupport
             int solar_rep = -1;
             uint affiliation = unchecked((uint)-1);
 
-            if (Pub.SpaceObj.GetSolarRep(objects[i], ref solar_rep) == 0 &&
-                Pub.Reputation.GetAffiliation(solar_rep, ref affiliation) == 0)
+            if (Pub.SpaceObj.GetSolarRep(objects[i], ref solar_rep) &&
+                Pub.Reputation.GetAffiliation(solar_rep, ref affiliation))
             {
                 float attitude = 0.0f;
                 float reputation = 0.0f;
@@ -57,7 +58,7 @@ public static partial class Globals
             int rep1 = 0;
             int rep2 = 0;
 
-            if (Pub.SpaceObj.GetRep(ship1, ref rep1) == 0 && Pub.SpaceObj.GetRep(ship2, ref rep2) == 0)
+            if (Pub.SpaceObj.GetRep(ship1, ref rep1) && Pub.SpaceObj.GetRep(ship2, ref rep2))
             {
                 if (FindPlayerByShip(ship1) == null)
                 {
@@ -71,18 +72,14 @@ public static partial class Globals
             return;
         }
 
-        StdVector<NpcDirectives?> group1 = new();
+        List<NpcDirectives?> group1 = CollectGroup(system.find_ship(ship1));
 
-        CollectGroup(system.find_ship(ship1), group1);
-
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
 
         Pub.SpaceObj.GetType(ship2, ref type);
         if ((type & OBJ_SHIPS) != 0)
         {
-            StdVector<NpcDirectives?> group2 = new();
-
-            CollectGroup(system.find_ship(ship2), group2);
+            List<NpcDirectives?> group2 = CollectGroup(system.find_ship(ship2));
             foreach (NpcDirectives? npc1 in group1)
             {
                 foreach (NpcDirectives? npc2 in group2)
@@ -106,7 +103,7 @@ public static partial class Globals
 
         int rep2_2 = 0;
 
-        if (Pub.SpaceObj.GetRep(ship2, ref rep2_2) != 0)
+        if (!Pub.SpaceObj.GetRep(ship2, ref rep2_2))
         {
             return;
         }
@@ -143,7 +140,7 @@ public static partial class Globals
         int rep1 = 0;
         int rep2 = 0;
 
-        if (Pub.SpaceObj.GetRep(ship1, ref rep1) != 0 || Pub.SpaceObj.GetRep(ship2, ref rep2) != 0)
+        if (!Pub.SpaceObj.GetRep(ship1, ref rep1) || !Pub.SpaceObj.GetRep(ship2, ref rep2))
         {
             return -2.0f;
         }
@@ -165,30 +162,22 @@ public static partial class Globals
 
         Pub.SpaceObj.GetRep(ship1, ref rep1);
         Pub.SpaceObj.GetRep(ship2, ref rep2);
-        return Pub.Reputation.GetAttitude(rep1, rep2, ref attitude) == 0;
+        return Pub.Reputation.GetAttitude(rep1, rep2, ref attitude);
     }
 
     public static bool IsSolar(uint @object)
     {
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
 
-        return Pub.SpaceObj.GetType(@object, ref type) == 0 && (type & OBJ_SOLARS) != 0;
+        return Pub.SpaceObj.GetType(@object, ref type) && (type & OBJ_SOLARS) != 0;
     }
 }
 
 internal static partial class ShipAttitudes_cpp
 {
-    internal static void CollectGroup(NpcDirectives? npc, StdVector<NpcDirectives?> group)
+    internal static List<NpcDirectives?> CollectGroup(NpcDirectives? npc)
     {
-        if (npc.get_leader_id() == -1)
-        {
-            group.push_back(npc);
-        }
-        else
-        {
-            group.reserve(5);
-            CollectFollowers(group, npc.get_leader_id());
-        }
+        return npc.get_leader_id() == -1 ? [npc] : CollectFollowers(npc.get_leader_id());
     }
 
     internal static int GetNpcRep(NpcDirectives? npc)

@@ -38,7 +38,7 @@ public partial class FuseAction
     {
         float high = triggerTimeMax;
         float low = triggerTime;
-        float fraction = CRuntime.rand() / 32768.0f;
+        float fraction = GameRandom.NextSingle();
 
         triggerTimeMax = -1.0f;
         triggerTime = low + fraction * (high - low);

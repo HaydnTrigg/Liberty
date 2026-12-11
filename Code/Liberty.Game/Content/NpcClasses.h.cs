@@ -1,6 +1,8 @@
 global using static Liberty.Game.Content.NpcClasses_h;
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 
 public partial class SystemConnection
 {
@@ -11,7 +13,7 @@ public partial class SystemConnection
     public uint destination;
 }
 
-public abstract partial class NpcDirective : RefCounted
+public abstract partial class NpcDirective
 {
     public abstract bool execute(NpcDirectives? npc);
 
@@ -26,9 +28,7 @@ public abstract partial class NpcDirective : RefCounted
         name = ini.get_line_ptr();
     }
 
-    public string name { get; set => field = Text.Fit(value ?? "", 255); } = "";
-
-    public RefCounted_State RefCounted_state { get; } = new();
+    public string name { get; set => field = CutText(value ?? "", MaxLineLength); } = "";
 
 }
 
@@ -40,7 +40,7 @@ public partial class NpcDockDirective : NpcDirective
     }
 
     public Pub.AI.DirectiveDockOp op = new();
-    public string pace_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string pace_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
 }
 
 public abstract partial class NpcGotoDirective : NpcDirective
@@ -59,60 +59,23 @@ public partial class NpcDelayDirective : NpcDirective
     public Pub.AI.DirectiveDelayOp op = new();
 }
 
-public partial class DirectiveList : StdList<NpcDirective?>
+public partial class DirectiveList : List<NpcDirective?>
 {
-    protected virtual void Destruct()
+    public DirectiveList()
     {
-        release_all();
     }
 
-    public void Delete() => Destruct();
-
-    public void release_all()
+    public DirectiveList(IEnumerable<NpcDirective?> directives)
+        : base(directives)
     {
-        for (StdList<NpcDirective?>.Iterator it = begin(); it != end(); ++it)
-        {
-            ((IRefCounted)it.Value!).Release();
-        }
-        clear();
     }
 
-    public void add(NpcDirective? directive)
-    {
-        push_back(directive);
-        ((IRefCounted)directive!).AddRef();
-    }
-
-    public void add_front(NpcDirective? directive)
-    {
-        push_front(directive);
-        ((IRefCounted)directive!).AddRef();
-    }
-
-    public StdList<NpcDirective?>.Iterator release(StdList<NpcDirective?>.Iterator it)
-    {
-        if (it.Value != null)
-        {
-            ((IRefCounted)it.Value).Release();
-        }
-        return erase(it);
-    }
-
-    public new DirectiveList Clone()
-    {
-        DirectiveList copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
+    public DirectiveList Clone() => new(this);
 
     public void CopyFrom(DirectiveList other)
     {
-        release_all();
-        base.CopyFrom(other);
-        for (StdList<NpcDirective?>.Iterator it = begin(); it != end(); ++it)
-        {
-            ((IRefCounted)it.Value!).AddRef();
-        }
+        Clear();
+        AddRange(other);
     }
 }
 
@@ -120,14 +83,14 @@ public partial class RepInstance : RefCounted
 {
     public int rep;
 
-    public RefCounted_State RefCounted_state { get; } = new();
+    public int refCount { get; set; } = 1;
 }
 
 public partial class NpcObjectInfo
 {
-    public global::Liberty.Game.Runtime.ComPtr<RepInstance> rep = new();
+    public RefPtr<RepInstance> rep = new();
     public BaseInfo? @base;
-    public string nickname { get; set => field = Text.Fit(value, 47); } = "";
+    public string nickname { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public SystemInfo? system;
     public int hit_points;
 }
@@ -154,7 +117,7 @@ public partial class ObjDistance
         public bool hostile;
     }
 
-    public partial class Comm : IClone<Comm>
+    public partial class Comm
     {
         public uint id;
         public uint voice;
@@ -190,7 +153,7 @@ public partial class ObjDistance
     public SystemInfo? system;
     public ObjDistance.Attacker[] attackers = Arrays.New<ObjDistance.Attacker>(8);
     public string nickname = "";
-    public StdVector<ObjDistance.Comm> comms = new(() => new ObjDistance.Comm());
+    public List<ObjDistance.Comm> comms = new();
 }
 
 public partial class NpcPersonalityInfo : NpcObjectInfo, CommReferrable
@@ -232,7 +195,7 @@ public partial class NpcDirectivesInfo : NpcObjectInfo
         ship_arch = 0;
     }
 
-    public StdVector<uint> get_members()
+    public VectorSet<uint> get_members()
     {
         return members;
     }
@@ -278,7 +241,7 @@ public partial class NpcDirectivesInfo : NpcObjectInfo
 
     protected override void Destruct()
     {
-        directives.Delete();
+        directives.Clear();
         base.Destruct();
     }
 }
@@ -295,15 +258,11 @@ public partial class NpcDirectives : ObjDistance, Pub.AI.DirectiveCallback
         return in_combat;
     }
 
-    public StdVector<uint>.Iterator find_member(uint id)
-    {
-        return Std.find(members.begin(), members.end(), id);
-    }
 
     public void reset_directives()
     {
-        directives.release_all();
-        current_it = directives.end();
+        directives.Clear();
+        current_index = -1;
     }
 
     public DirectiveList get_directives()
@@ -330,22 +289,21 @@ public partial class NpcDirectives : ObjDistance, Pub.AI.DirectiveCallback
     public bool being_scanned;
     public uint lane_entry_ring;
     public uint lane_end_ring;
-    public StdVector<uint> members = new();
+    public List<uint> members = new();
     public uint ship_arch;
-    public StdVector<StdPair<uint, float>> threats = new();
+    public List<(uint Ship, float Value)> threats = new();
     public uint formation_position;
     public Formation? formation;
     public int leader;
     public DirectiveList directives = new();
-    public StdList<NpcDirective?>.Iterator current_it = new();
+    public int current_index = -1;
     public Pub.AI.DirectivePriority priority;
-    public global::Liberty.Game.Runtime.ComPtr<NpcDirective> current = new();
+    public NpcDirective? current;
     public uint controller;
 
     protected override void Destruct()
     {
-        current.Dispose();
-        directives.Delete();
+        directives.Clear();
         base.Destruct();
     }
 }
@@ -379,7 +337,7 @@ public partial struct NpcNameInfo
     public uint ship_arch;
 }
 
-public partial class NpcRepInfo : IClone<NpcRepInfo>
+public partial class NpcRepInfo
 {
     public NpcRepInfo()
     {
@@ -397,16 +355,6 @@ public partial class NpcRepInfo : IClone<NpcRepInfo>
     }
 
     public void Delete() => Destruct();
-
-    public NpcRepInfo Clone()
-    {
-        NpcRepInfo copy = new();
-        copy.name = name.Clone();
-        copy.call_sign = call_sign.Clone();
-        copy.gender = gender;
-        copy.affiliation = affiliation;
-        return copy;
-    }
 
     public void CopyFrom(NpcRepInfo other)
     {
@@ -457,7 +405,7 @@ public partial class CombatStateMessage
     public uint system;
 }
 
-public partial class MetaBehaviorInfo : RefCounted
+public partial class MetaBehaviorInfo
 {
     public MetaBehaviorInfo(int type, NpcShip? owner)
     {
@@ -467,11 +415,9 @@ public partial class MetaBehaviorInfo : RefCounted
 
     public int type;
     public NpcShip? owner;
-
-    public RefCounted_State RefCounted_state { get; } = new();
 }
 
-public partial class MetaBehaviorRoute : IClone<MetaBehaviorRoute>
+public partial class MetaBehaviorRoute
 {
     public MetaBehaviorRoute()
     {
@@ -502,13 +448,6 @@ public partial class MetaBehaviorRoute : IClone<MetaBehaviorRoute>
     public uint ring2;
     public uint home;
     public MetaBehaviorRoute.Patrol patrol = new();
-
-    public MetaBehaviorRoute Clone()
-    {
-        MetaBehaviorRoute copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(MetaBehaviorRoute other)
     {
@@ -547,7 +486,7 @@ public partial class MetaBehaviorDef : MetaBehaviorInfo
         read(ini);
     }
 
-    public string line { get; set => field = Text.Fit(value, 255); } = "";
+    public string line { get; set => field = CutText(value, MaxLineLength); } = "";
 }
 
 public abstract partial class MetaBehavior : RefCounted
@@ -592,19 +531,13 @@ public abstract partial class MetaBehavior : RefCounted
     {
         destination = 0;
         home = 0;
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref home_base))
-        {
-            home_base = null;
-        }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref destination_base))
-        {
-            destination_base = null;
-        }
+        home_base = null;
+        destination_base = null;
     }
 
     protected MetaBehavior(MetaBehavior other)
     {
-        RefCounted_state.refCount = other.RefCounted_state.refCount;
+        refCount = other.refCount;
         owner = other.owner;
         type = other.type;
         done = other.done;
@@ -620,10 +553,10 @@ public abstract partial class MetaBehavior : RefCounted
     public int type;
     public bool done;
 
-    public RefCounted_State RefCounted_state { get; } = new();
+    public int refCount { get; set; } = 1;
 }
 
-public abstract partial class RouteBehavior : MetaBehavior, IClone<RouteBehavior>
+public abstract partial class RouteBehavior : MetaBehavior
 {
     public RouteBehavior(MetaBehaviorParams? @params) : base(@params)
     {
@@ -651,14 +584,9 @@ public abstract partial class RouteBehavior : MetaBehavior, IClone<RouteBehavior
     public uint destination;
     public BaseInfo? home_base;
     public BaseInfo? destination_base;
-
-    public RouteBehavior Clone()
-    {
-        return (RouteBehavior)clone()!;
-    }
 }
 
-public abstract partial class BehaviorTask : IClone<BehaviorTask>
+public abstract partial class BehaviorTask
 {
     public BehaviorTask(NpcShip? owner)
     {
@@ -686,11 +614,6 @@ public abstract partial class BehaviorTask : IClone<BehaviorTask>
     public void Delete() => Destruct();
 
     public NpcShip? owner;
-
-    public BehaviorTask Clone()
-    {
-        return clone()!;
-    }
 }
 
 public partial class ApproachTask : BehaviorTask
@@ -794,25 +717,25 @@ public abstract partial class GuideBehavior : MetaBehavior
         line = other.line;
     }
 
-    public string line { get; set => field = Text.Fit(value, 255); } = "";
+    public string line { get; set => field = CutText(value, MaxLineLength); } = "";
 }
 
-public partial class NpcShipInfo : NpcDirectivesInfo, IClone<NpcShipInfo>
+public partial class NpcShipInfo : NpcDirectivesInfo
 {
     public uint loadout;
-    public StdVector<StdPair<uint, uint>> cargo = new();
+    public List<GoodCount> cargo = new();
     public Matrix3 orientation;
     public Vector position;
     public int state_graph;
     public Costume costume = new();
     public uint voice;
-    public global::Liberty.Game.Runtime.ComPtr<MetaBehaviorInfo> behavior = new();
+    public MetaBehaviorInfo? behavior;
     public ID_String pilot = new();
     public float despawn_time;
     public float despawn_timer;
     public int dock_index;
     public uint spawn_object;
-    public StdList<uint> labels = new();
+    public List<uint> labels = new();
     public Pub.AI.Personality personality = new();
     public int creation_type;
     public int level;
@@ -826,7 +749,8 @@ public partial class NpcShipInfo : NpcDirectivesInfo, IClone<NpcShipInfo>
 
     public void CopyFrom(NpcShipInfo other)
     {
-        rep.CopyFrom(other.rep);
+        rep.release();
+        rep.CopyFrom(other.rep.@object);
         @base = other.@base;
         nickname = other.nickname;
         system = other.system;
@@ -834,34 +758,32 @@ public partial class NpcShipInfo : NpcDirectivesInfo, IClone<NpcShipInfo>
         formation = other.formation;
         formation_position = other.formation_position;
         leader = other.leader;
-        members.CopyFrom(other.members);
+        members.Clear();
+        members.AddRange(other.members);
         directives.CopyFrom(other.directives);
         controller = other.controller;
         priority = other.priority;
         ship_arch = other.ship_arch;
         loadout = other.loadout;
-        cargo.CopyFrom(other.cargo);
+        cargo.Clear();
+        cargo.AddRange(other.cargo);
         orientation = other.orientation;
         position = other.position;
         state_graph = other.state_graph;
         costume = other.costume;
         voice = other.voice;
-        behavior.CopyFrom(other.behavior);
+        behavior = null;
+        behavior = other.behavior;
         pilot = other.pilot;
         despawn_time = other.despawn_time;
         despawn_timer = other.despawn_timer;
         dock_index = other.dock_index;
         spawn_object = other.spawn_object;
-        labels.CopyFrom(other.labels);
+        labels.Clear();
+        labels.AddRange(other.labels);
         personality.CopyFrom(other.personality);
         creation_type = other.creation_type;
         level = other.level;
-    }
-
-    protected override void Destruct()
-    {
-        behavior.Dispose();
-        base.Destruct();
     }
 }
 
@@ -899,11 +821,11 @@ public partial class NpcShip : NpcDirectives, Pub.AI.ContentCallback
 
     public bool has_label(uint label)
     {
-        return Std.find(labels.begin(), labels.end(), label) != labels.end();
+        return labels.Contains(label);
     }
 
-    public global::Liberty.Game.Runtime.ComPtr<MetaBehavior> behavior = new();
-    public StdList<uint> labels = new();
+    public RefPtr<MetaBehavior> behavior = new();
+    public List<uint> labels = new();
     public int flee_mode;
     public float flee_distance;
     public Vector flee_position;
@@ -919,29 +841,37 @@ public partial class NpcShip : NpcDirectives, Pub.AI.ContentCallback
     public Pub.AI.Personality personality = new();
 }
 
-public partial class PatrolPathObject : IEqual<PatrolPathObject>
+public partial class PatrolPathObject : IEquatable<PatrolPathObject>
 {
     public PatrolPathObject(uint @object)
     {
         this.@object = @object;
     }
 
-    public bool Equal(PatrolPathObject other)
+    public bool Equals(PatrolPathObject? other)
     {
-        return @object == other.@object;
+        return other != null && @object == other.@object;
     }
 
     public uint @object;
-    public StdVector<int> points = new();
+    public List<int> points = new();
 }
 
 public partial class SystemPatrolPath
 {
     public VectorSet<PatrolPathObject> objects = new();
-    public StdVector<Vector> points = new();
-    public StdMap<uint, StdVector<uint>> zones = new(() => new StdVector<uint>());
+    public List<Vector> points = new();
+    public SortedDictionary<uint, List<uint>> zones = new();
     public bool loop;
-    public uint usage;
+    public PathUsage usage;
+}
+
+[global::System.Flags]
+public enum PathUsage : uint
+{
+    None = 0,
+    Patrol = 0x1,
+    Trade = 0x10,
 }
 
 public partial class EncounterDensity
@@ -956,7 +886,7 @@ public partial class ZonePopulation
     public float repop_time;
     public bool populated;
     public float tradelane_attack;
-    public StdList<EncounterDensity> density_restrictions = new(() => new EncounterDensity());
+    public List<EncounterDensity> density_restrictions = new();
     public weighted_vector<Encounter> encounters = new();
     public bool population_additive;
     public int max_battle_size;
@@ -964,7 +894,7 @@ public partial class ZonePopulation
     public SystemInfo? system;
 }
 
-public partial class TradeLaneRing : IClone<TradeLaneRing>
+public partial class TradeLaneRing
 {
     public TradeLaneRing()
     {
@@ -1027,7 +957,7 @@ public partial class SystemZone
 
 public partial class SystemZoneReader : Pub.System.ZoneEnumerator
 {
-    public SystemZoneReader(SystemInfo? system, bool full, StdVector<SystemZone>? zones, StdVector<SystemPathLabel>? points)
+    public SystemZoneReader(SystemInfo? system, bool full, List<SystemZone>? zones, List<SystemPathLabel>? points)
     {
         this.system = system;
         this.full = full;
@@ -1037,37 +967,38 @@ public partial class SystemZoneReader : Pub.System.ZoneEnumerator
 
     public SystemInfo? system;
     public bool full;
-    public StdVector<SystemZone>? zones;
-    public StdVector<SystemPathLabel>? points;
+    public List<SystemZone>? zones;
+    public List<SystemPathLabel>? points;
 }
 
-public partial class TradeLaneRings : StdVector<TradeLaneRing>, IEqual<TradeLaneRings>
+public partial class TradeLaneRings : List<TradeLaneRing>, IEquatable<TradeLaneRings>
 {
-    public new TradeLaneRings Clone()
+    public TradeLaneRings Clone()
     {
         TradeLaneRings copy = new();
-        copy.CopyFromDeep(this);
+        CopyRings(this, copy);
         return copy;
     }
 
     public void CopyFrom(TradeLaneRings other)
     {
-        CopyFromDeep(other);
+        CopyRings(other, this);
+    }
+
+    public static void CopyRings(List<TradeLaneRing> from, List<TradeLaneRing> to)
+    {
+        to.Clear();
+        foreach (TradeLaneRing ring in from)
+        {
+            to.Add(ring.Clone());
+        }
     }
 }
 
-public partial class TradeLaneTarget : IClone<TradeLaneTarget>
+public partial class TradeLaneTarget
 {
     public int ring;
     public weighted_vector<SystemZone?> zones = new();
-
-    public TradeLaneTarget Clone()
-    {
-        TradeLaneTarget copy = new();
-        copy.ring = ring;
-        copy.zones = zones.Clone();
-        return copy;
-    }
 }
 
 public partial class TradeLane
@@ -1080,24 +1011,18 @@ public partial class TradeLane
         attack_time = 0.0f;
     }
 
-    public StdVector<TradeLaneRing>.Iterator find_ring(uint ring)
+    public int find_ring(uint ring)
     {
-        for (StdVector<TradeLaneRing>.Iterator it = rings.begin(); it != rings.end(); ++it)
-        {
-            if (it.Value.ring == ring)
-            {
-                return it;
-            }
-        }
-        return rings.end();
+        int index = rings.FindIndex(it => it.ring == ring);
+        return index < 0 ? rings.Count : index;
     }
 
     public TradeLaneRings rings = new();
     public Vector start;
     public Vector end;
     public Transform orientation = Transform.Identity;
-    public StdVector<uint> forward = new();
-    public StdVector<uint> backward = new();
+    public List<uint> forward = new();
+    public List<uint> backward = new();
     public float forward_time;
     public float backward_time;
     public float attack_chance;
@@ -1105,12 +1030,12 @@ public partial class TradeLane
     public weighted_vector<TradeLaneTarget> targets = new();
 }
 
-public partial class SystemPathLabel : IClone<SystemPathLabel>
+public partial class SystemPathLabel
 {
     public SystemPathLabel()
     {
         zone = 0;
-        usage = 0;
+        usage = PathUsage.None;
     }
 
     public partial class Ends
@@ -1123,24 +1048,7 @@ public partial class SystemPathLabel : IClone<SystemPathLabel>
     public ID_String label = new();
     public VectorSet<uint> indices = new();
     public SystemPathLabel.Ends ends = new();
-    public uint usage;
-
-    public SystemPathLabel Clone()
-    {
-        SystemPathLabel copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(SystemPathLabel other)
-    {
-        zone = other.zone;
-        label = other.label;
-        indices.CopyFrom(other.indices);
-        ends.start = other.ends.start;
-        ends.end = other.ends.end;
-        usage = other.usage;
-    }
+    public PathUsage usage;
 }
 
 public partial struct SystemPathLabelLess
@@ -1155,8 +1063,7 @@ public partial class SystemInfo : CommReferrable
 {
     public TradeLane? find_lane(uint ring)
     {
-        StdMap<uint, TradeLane?>.Iterator it = lane_index.find(ring);
-        return it != lane_index.end() ? it.Value.second : null;
+        return lane_index.GetValueOrDefault(ring);
     }
 
     public uint get_id()
@@ -1166,17 +1073,17 @@ public partial class SystemInfo : CommReferrable
 
     public uint system_id;
     public int use_count;
-    public StdVector<SystemPatrolPath> patrol_paths = new();
-    public StdVector<SystemZone> zone_list = new();
-    public StdMap<uint, SystemZone?> zones = new();
-    public StdVector<NpcPersonality> objects = new();
-    public StdVector<uint> solars = new();
-    public StdVector<uint> far_solars = new();
+    public List<SystemPatrolPath> patrol_paths = new();
+    public List<SystemZone> zone_list = new();
+    public Dictionary<uint, SystemZone?> zones = new();
+    public List<NpcPersonality> objects = new();
+    public List<uint> solars = new();
+    public List<uint> far_solars = new();
     public VectorSet<MPlayer?> players = new();
-    public StdList<NpcShip?> ships = new();
-    public StdVector<TradeLane> lanes = new(() => new TradeLane());
-    public StdMap<uint, TradeLane?> lane_index = new();
-    public StdVector<SystemConnection> connections = new(() => new SystemConnection());
+    public List<NpcShip?> ships = new();
+    public List<TradeLane> lanes = new();
+    public Dictionary<uint, TradeLane?> lane_index = new();
+    public List<SystemConnection> connections = new();
     public bool rpop_solar_detection;
     public SystemEncounters? encounter_params;
 
@@ -1186,67 +1093,46 @@ public partial class SystemInfo : CommReferrable
 public static partial class Globals
 {
 
-    public static void NewDirective(int type, global::Liberty.Game.Runtime.ComPtr<NpcDelayDirective> directive, int priority)
+    public static void NewDirective(int type, out NpcDelayDirective directive, int priority)
     {
-        ref NpcDelayDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(type, ref created);
-        slot = (NpcDelayDirective?)created;
-        directive.ptr!.op.fireWeapons = priority;
+        directive = (NpcDelayDirective)CreateDirective(type)!;
+        directive.op.fireWeapons = priority;
     }
 
-    public static void NewDirective(int type, global::Liberty.Game.Runtime.ComPtr<NpcDockDirective> directive, int priority)
+    public static void NewDirective(int type, out NpcDockDirective directive, int priority)
     {
-        ref NpcDockDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(type, ref created);
-        slot = (NpcDockDirective?)created;
-        directive.ptr!.op.fireWeapons = priority;
+        directive = (NpcDockDirective)CreateDirective(type)!;
+        directive.op.fireWeapons = priority;
     }
 
-    public static void NewDirective(int type, global::Liberty.Game.Runtime.ComPtr<NpcGotoDirective> directive, int priority)
+    public static void NewDirective(int type, out NpcGotoDirective directive, int priority)
     {
-        ref NpcGotoDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(type, ref created);
-        slot = (NpcGotoDirective?)created;
-        directive.ptr!.op.fireWeapons = priority;
+        directive = (NpcGotoDirective)CreateDirective(type)!;
+        directive.op.fireWeapons = priority;
     }
 
-    public static void NewDirective(int type, global::Liberty.Game.Runtime.ComPtr<NpcGuideDirective> directive, int priority)
+    public static void NewDirective(int type, out NpcGuideDirective directive, int priority)
     {
-        ref NpcGuideDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(type, ref created);
-        slot = (NpcGuideDirective?)created;
-        directive.ptr!.op.fireWeapons = priority;
+        directive = (NpcGuideDirective)CreateDirective(type)!;
+        directive.op.fireWeapons = priority;
     }
 
-    public static void NewDirective(int type, global::Liberty.Game.Runtime.ComPtr<NpcLaunchDirective> directive, int priority)
+    public static void NewDirective(int type, out NpcLaunchDirective directive, int priority)
     {
-        ref NpcLaunchDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(type, ref created);
-        slot = (NpcLaunchDirective?)created;
-        directive.ptr!.op.fireWeapons = priority;
+        directive = (NpcLaunchDirective)CreateDirective(type)!;
+        directive.op.fireWeapons = priority;
     }
 
-    public static void NewDirective(int type, global::Liberty.Game.Runtime.ComPtr<NpcTractorBeamDirective> directive, int priority)
+    public static void NewDirective(int type, out NpcTractorBeamDirective directive, int priority)
     {
-        ref NpcTractorBeamDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(type, ref created);
-        slot = (NpcTractorBeamDirective?)created;
-        directive.ptr!.op.fireWeapons = priority;
+        directive = (NpcTractorBeamDirective)CreateDirective(type)!;
+        directive.op.fireWeapons = priority;
     }
 
-    public static void NewDirective(int type, global::Liberty.Game.Runtime.ComPtr<NpcTrailDirective> directive, int priority)
+    public static void NewDirective(int type, out NpcTrailDirective directive, int priority)
     {
-        ref NpcTrailDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(type, ref created);
-        slot = (NpcTrailDirective?)created;
-        directive.ptr!.op.fireWeapons = priority;
+        directive = (NpcTrailDirective)CreateDirective(type)!;
+        directive.op.fireWeapons = priority;
     }
 
     public static bool IsFollower(NpcDirectives? npc)
@@ -1254,8 +1140,6 @@ public static partial class Globals
         return npc!.formation_position != 0 && npc.leader != -1;
     }
 
-    public static StdMap<uint, NpcShipArch> g_npc_ship_archs = new(() => new NpcShipArch());
-    public static StdMap<uint, NpcCharacter> g_npc_characters = new(() => new NpcCharacter());
     public const float PATH_OBJECT_RANGE_SQUARED = (float)(5000.0f * 5000.0f);
 }
 
@@ -1285,4 +1169,12 @@ public static partial class NpcClasses_h
     public const int NPC_DIRECTIVE_LAUNCH = 0x15;
     public const int NPC_DIRECTIVE_WAIT_FOR_PLAYER_MANEUVER = 0x16;
     public const int NPC_DIRECTIVE_TRACTOR_BEAM = 0x19;
+}
+
+public record struct GoodCount(uint id, uint count);
+
+public sealed partial class ContentModule
+{
+    internal readonly SortedDictionary<uint, NpcShipArch> g_npc_ship_archs = new();
+    internal readonly SortedDictionary<uint, NpcCharacter> g_npc_characters = new();
 }

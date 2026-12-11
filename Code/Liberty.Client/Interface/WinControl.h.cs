@@ -54,14 +54,14 @@ public partial class WinControl : Win3D, IDataViewOwner
         }
     }
 
-    public void notify_parent(uint message, MsgArg lParam)
+    public void notify_parent(uint message, int value)
     {
         if (parent != null)
         {
             WinControl? control = parent.as_control();
             if (control != null)
             {
-                control.handle_message(message, MsgArg.Of(as_control()), lParam);
+                control.handle_message(message, as_control(), value);
             }
         }
     }
@@ -71,13 +71,13 @@ public partial class WinControl : Win3D, IDataViewOwner
     public WinSize size = new();
     public Vector mouseAreaOffset;
     public int toolTip;
-    public string modelFile { get; set => field = Text.Fit(value, 255); } = "";
-    public string hardpoint { get; set => field = Text.Fit(value, 255); } = "";
+    public string modelFile = "";
+    public string hardpoint = "";
     public bool hasCapture;
     public bool zEnable;
     public Vector homePosition;
-    public MsgArg userData1;
-    public MsgArg userData2;
+    public int userValue;
+    public object? userObject;
     public Transform hardpointTransform = Transform.Identity;
     public bool hardpointFound;
 }
@@ -86,30 +86,19 @@ public static partial class Globals
 {
     public const int ToolTip_IdStride = 4096;
 
+    private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<object, global::System.Runtime.CompilerServices.StrongBox<long>> toolTipNumbers = new();
+    private static long toolTipObjects;
+
     public static int ToolTip_ObjectId(object item, int offset = 0)
     {
         global::System.Diagnostics.Debug.Assert(offset >= 0 && offset < ToolTip_IdStride);
-        return (int)(0x40000000 | ((ObjectSerial.Of(item) * ToolTip_IdStride + offset) & 0x3FFFFFFF));
+        long number = toolTipNumbers.GetValue(item, static _ => new(++toolTipObjects)).Value;
+        return (int)(0x40000000 | ((number * ToolTip_IdStride + offset) & 0x3FFFFFFF));
     }
 }
 
 public static partial class WinControl_h
 {
-    public const int WIN_HIDE = 0x01;
-    public const int WIN_DISABLE = 0x02;
-    public const int WIN_SET_TOOLTIP = 0x03;
-    public const int WIN_SET_MODEL = 0x04;
-    public const int WIN_SET_POSITION = 0x05;
-    public const int WIN_SET_OFFSET = 0x06;
-    public const int WIN_GET_OFFSET = 0x07;
-    public const int WIN_GET_MODEL_FILE = 0x0B;
-    public const int WIN_SET_SELECTED = 0x0C;
-    public const int WIN_SET_RENDER_FLAGS = 0x19;
-    public const int WIN_SET_COLOR = 0x33;
-    public const int WIN_SET_DRAW_DISABLED = 0x34;
-    public const int WIN_SET_BLINK = 0x51;
-    public const int WIN_VENDOR_SHOW_AT = 0x42;
-    public const int WIN_VENDOR_CLOSE = 0x4E;
     public const int WIN_MOUSE_OVER = 0x25;
     public const int WIN_CLICKED = 0x26;
     public const int WIN_DOUBLE_CLICKED = 0x27;

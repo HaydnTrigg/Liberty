@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 
@@ -45,7 +46,7 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_SERVER_SETHULLSTATUS(uint client, float status);
 
-    public abstract void Send_FLPACKET_SERVER_SETCOLLISIONGROUPS(uint client, StdList<CollisionGroupDesc> groups);
+    public abstract void Send_FLPACKET_SERVER_SETCOLLISIONGROUPS(uint client, List<CollisionGroupDesc> groups);
 
     public abstract void Send_FLPACKET_SERVER_SETEQUIPMENT(uint client, EquipDescVector equipment);
 
@@ -161,7 +162,7 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_COMMON_SET_WEAPON_GROUP(uint client, string groups);
 
-    public abstract void Send_FLPACKET_COMMON_SET_VISITED_STATE(uint client, StdVector<VisitEntry> visits);
+    public abstract void Send_FLPACKET_COMMON_SET_VISITED_STATE(uint client, global::System.Collections.Generic.List<VisitEntry> visits);
 
     public abstract void Send_FLPACKET_COMMON_REQUEST_BEST_PATH(uint client, BestPath path);
 
@@ -169,7 +170,7 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_COMMON_POP_UP_DIALOG(uint client, FmtStr title, FmtStr text, uint buttons);
 
-    public abstract void Send_FLPACKET_COMMON_REQUEST_GROUP_POSITIONS(uint client, StdVector<GroupPosition> positions);
+    public abstract void Send_FLPACKET_COMMON_REQUEST_GROUP_POSITIONS(uint client, global::System.Collections.Generic.List<GroupPosition> positions);
 
     public abstract void Send_FLPACKET_COMMON_SET_MISSION_LOG(uint client, MissionLogData log);
 
@@ -177,11 +178,11 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_COMMON_REQUEST_RANK_LEVEL(uint client, int level);
 
-    public abstract void Send_FLPACKET_SERVER_SETDIRECTIVE(uint client, ref FLPACKET_SETDIRECTIVE info);
+    public abstract void Send_FLPACKET_SERVER_SETDIRECTIVE(uint client, in FLPACKET_SETDIRECTIVE info);
 
     public abstract void PlayerInitiateTrade(uint client, uint target);
 
-    public abstract void PlayerTradeTarget(uint client, uint accepted);
+    public abstract void PlayerTradeTarget(uint client, TradeResult result);
 
     public abstract void PlayerAcceptTrade(uint client, uint target, bool accept);
 
@@ -197,7 +198,7 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_SERVER_SCANNOTIFY(uint client, uint scanner, uint good);
 
-    public abstract void Send_FLPACKET_SERVER_PLAYERLIST(uint client, string? name, uint player, sbyte quiet);
+    public abstract void Send_FLPACKET_SERVER_PLAYERLIST(uint client, string? name, uint player, bool quiet);
 
     public abstract void PlayerIsLeavingServer(uint client, uint player);
 
@@ -215,7 +216,7 @@ public abstract partial class IClient
 
     public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(uint client, uint player, uint system);
 
-    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(uint client, StdVector<uint> list);
+    public abstract void Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(uint client, global::System.Collections.Generic.List<uint> list);
 
     public abstract void Send_FLPACKET_SERVER_FORMATION_UPDATE(uint client, uint ship, ref Vector offset);
 
@@ -228,14 +229,5 @@ public abstract partial class IClient
 
 public partial interface IChatClient
 {
-    void DispatchChat(CHAT_ID to, CHAT_ID from, uint size, object? rdl);
-}
-
-public delegate IClient? GetClientInterfaceProc();
-
-public delegate IChatClient? GetChatClientInterfaceProc();
-
-public static partial class Globals
-{
-    public const string GAME_CLIENT_MODULE = "Lancer.Native.dll";
+    void DispatchChat(CHAT_ID to, CHAT_ID from, uint size, byte[]? rdl);
 }

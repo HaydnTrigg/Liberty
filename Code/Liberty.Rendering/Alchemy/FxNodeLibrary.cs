@@ -329,7 +329,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
         {
             return -6;
         }
-        Span<byte> rgb = stackalloc byte[12];
+        Span<byte> rgb = new byte[12];
         for (int index = 0; index < count; index++)
         {
             if (!file.ReadSingle(out float time) || !file.Read(rgb))
@@ -349,7 +349,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
             return -6;
         }
         curve.DefaultValue = defaultValue;
-        Span<byte> key = stackalloc byte[12];
+        Span<byte> key = new byte[12];
         for (int index = 0; index < count; index++)
         {
             if (!file.ReadSingle(out float time) || !file.Read(key))
@@ -414,7 +414,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
 
     private static void ReadTransform(FxFileReader file, FxAnimatedTransform transform, float version)
     {
-        Span<byte> header = stackalloc byte[4];
+        Span<byte> header = new byte[4];
         if (!file.Read(header))
         {
             return;

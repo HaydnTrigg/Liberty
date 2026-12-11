@@ -1,5 +1,9 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.ConditionsSpace_cpp;
 
 public partial class Cnd_CargoScanned
@@ -15,11 +19,11 @@ public partial class Cnd_CargoScanned
 
     public override void activate()
     {
-        if (CRuntime.StrCmp(scanner, "none") != 0)
+        if (scanner != "none")
         {
             scanner_id = mission.find_ship_id(scanner);
         }
-        if (CRuntime.StrCmp(scanned, "none") != 0)
+        if (scanned != "none")
         {
             scanned_id = mission.find_ship_id(scanned);
         }
@@ -34,7 +38,7 @@ public partial class Cnd_CargoScanned
 
         bool missing = false;
 
-        if (CRuntime.StrCmp(scanner, "none") != 0 && IsNullID(scanner_id))
+        if (scanner != "none" && IsNullID(scanner_id))
         {
             scanner_id = mission.find_ship_id(scanner);
             if (IsNullID(scanner_id))
@@ -43,7 +47,7 @@ public partial class Cnd_CargoScanned
             }
         }
 
-        if (CRuntime.StrCmp(scanned, "none") != 0 && IsNullID(scanned_id))
+        if (scanned != "none" && IsNullID(scanned_id))
         {
             scanned_id = mission.find_ship_id(scanned);
             if (IsNullID(scanned_id))
@@ -82,19 +86,19 @@ public partial class Cnd_Destroyed
         {
             string? how = ini.get_value_string(2);
 
-            if (CRuntime.StrICmp(how, "EXPLODE") == 0)
+            if (string.Equals(how, "EXPLODE", StringComparison.OrdinalIgnoreCase))
             {
                 kind = (int)FUSE;
             }
-            else if (CRuntime.StrICmp(how, "SILENT") == 0)
+            else if (string.Equals(how, "SILENT", StringComparison.OrdinalIgnoreCase))
             {
                 kind = (int)VANISH;
             }
-            else if (CRuntime.StrICmp(how, "ALL") == 0)
+            else if (string.Equals(how, "ALL", StringComparison.OrdinalIgnoreCase))
             {
                 kind = 999;
             }
-            else if (CRuntime.StrICmp(how, "ALL_IGNORE_LANDING") == 0)
+            else if (string.Equals(how, "ALL_IGNORE_LANDING", StringComparison.OrdinalIgnoreCase))
             {
                 kind = 998;
             }
@@ -147,14 +151,14 @@ public partial class Cnd_Destroyed
 
         if (expected == -1)
         {
-            return mission.label_objects.count(@object.id) <= 1;
+            return mission.label_objects.Count(@object.id) <= 1;
         }
         return ++count == expected;
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_Destroyed = %d\n", count);
+        file!.WriteLine(Invariant($"Cnd_Destroyed = {count}"));
     }
 
     public override void load(INI_Reader ini)
@@ -218,7 +222,7 @@ public partial class Cnd_HealthDec
                 }
             }
 
-            return !missing && object_id == damage.@object && damage.equipType == 0 && damage.groupType == 0 &&
+            return !missing && object_id == damage.@object && damage.equipType == EquipType.NONE && damage.groupType == 0 &&
                 damage.relativeHealth <= health && (attacker.Length == 0 || attacker_id == damage.inflictor);
         }
 
@@ -280,9 +284,9 @@ public partial class Cnd_ProjHit
         return !IsNullID(target_id) && hit.@object == target_id && Matches(hit.inflictor, source_id) && ++count >= hits;
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_ProjHit = %d\n", count);
+        file!.WriteLine(Invariant($"Cnd_ProjHit = {count}"));
     }
 
     public override void load(INI_Reader ini)
@@ -340,9 +344,9 @@ public partial class Cnd_ProjHitShipToLbl
         return Matches(hit.inflictor, source_id) && ++count >= hits;
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_ProjHitShipToLbl = %d\n", count);
+        file!.WriteLine(Invariant($"Cnd_ProjHitShipToLbl = {count}"));
     }
 
     public override void load(INI_Reader ini)
@@ -389,13 +393,13 @@ public partial class Cnd_LootAcquired
             count++;
         }
 
-        return (ship_id == acquired.ship && amount == -1 && count == mission.label_objects.count(loot.id)) ||
+        return (ship_id == acquired.ship && amount == -1 && count == mission.label_objects.Count(loot.id)) ||
             amount == count;
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_LootAcquired = %d\n", count);
+        file!.WriteLine(Invariant($"Cnd_LootAcquired = {count}"));
     }
 
     public override void load(INI_Reader ini)
@@ -583,9 +587,9 @@ public partial class Cnd_SpaceEnter
 {
     public override void read(INI_Reader ini)
     {
-        string name = Text.Fit(ini.get_value_string(0), 63);
+        string name = CutText(ini.get_value_string(0), MaxLongNameLength);
 
-        if (!ini.is_value_empty(0) && CRuntime.StrCmp(name, "no_params") != 0)
+        if (!ini.is_value_empty(0) && name != "no_params")
         {
             Pub.GetSystemID(ref system, ini.get_value_string(0));
         }
@@ -601,9 +605,9 @@ public partial class Cnd_SpaceExit
 {
     public override void read(INI_Reader ini)
     {
-        string name = Text.Fit(ini.get_value_string(0), 63);
+        string name = CutText(ini.get_value_string(0), MaxLongNameLength);
 
-        if (!ini.is_value_empty(0) && CRuntime.StrCmp(name, "no_params") != 0)
+        if (!ini.is_value_empty(0) && name != "no_params")
         {
             Pub.GetSystemID(ref system, ini.get_value_string(0));
         }
@@ -719,7 +723,7 @@ public partial class Cnd_TLExited
     {
         ship = ini.get_value_string(0);
         ring = ini.get_value_string(1);
-        if (CRuntime.StrICmp(ring, "ANY") != 0)
+        if (!string.Equals(ring, "ANY", StringComparison.OrdinalIgnoreCase))
         {
             ring_id = Pub.GetNicknameId(ring);
         }
@@ -765,7 +769,7 @@ public partial class Cnd_NPCSystemEnter
 
     public override void read(INI_Reader ini)
     {
-        if (CRuntime.StrICmp(ini.get_value_string(0), "ANY") == 0)
+        if (string.Equals(ini.get_value_string(0), "ANY", StringComparison.OrdinalIgnoreCase))
         {
             any = true;
         }
@@ -776,17 +780,17 @@ public partial class Cnd_NPCSystemEnter
 
         for (int i = 1; !ini.is_value_empty((uint)i) && i < 50; i++)
         {
-            if (CRuntime.StrICmp(ini.get_value_string((uint)i), PLAYER_NICKNAME) != 0)
+            if (!string.Equals(ini.get_value_string((uint)i), PLAYER_NICKNAME, StringComparison.OrdinalIgnoreCase))
             {
-                npcs.push_back(new CndNpcEntry(ini.get_value_string((uint)i)));
+                npcs.Add(new CndNpcEntry(ini.get_value_string((uint)i)));
             }
         }
-        npcs.push_back(new CndNpcEntry(PLAYER_NICKNAME));
+        npcs.Add(new CndNpcEntry(PLAYER_NICKNAME));
     }
 
     public override void activate()
     {
-        tracked.CopyFromDeep(npcs);
+        tracked = npcs.ConvertAll(npc => npc.Clone());
     }
 
     public override bool test(int @event, object? data)
@@ -798,9 +802,10 @@ public partial class Cnd_NPCSystemEnter
             ShipSystemEnterEvent? jump = (ShipSystemEnterEvent?)data;
 
             result = true;
-            for (StdList<CndNpcEntry>.Iterator it = tracked.begin(); it != tracked.end();)
+            for (int index = 0; index < tracked.Count;)
             {
-                uint ship = mission.find_ship_id(it.Value.name);
+                CndNpcEntry entry = tracked[index];
+                uint ship = mission.find_ship_id(entry.name);
 
                 if (!IsNullID(ship))
                 {
@@ -808,34 +813,34 @@ public partial class Cnd_NPCSystemEnter
                     {
                         if (!IsNullID(jump.system) && (jump.system == system || any))
                         {
-                            it.Value.system = jump.system;
+                            entry.system = jump.system;
                         }
                         else
                         {
                             result = false;
                         }
                     }
-                    else if (it.Value.system != jump.system)
+                    else if (entry.system != jump.system)
                     {
                         result = false;
                     }
                 }
-                else if (expected.empty())
+                else if (expected.Count == 0)
                 {
-                    it = tracked.erase(it);
+                    tracked.RemoveAt(index);
                     continue;
                 }
                 else
                 {
                     result = false;
                 }
-                ++it;
+                index++;
             }
 
             if (result && FindPlayer(mission.owner_client) != null && mission.owner_player.ship != null &&
                 mission.owner_player.ship.get_id() == jump.ship && !IsNullID(jump.gate))
             {
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
 
                 Pub.SpaceObj.GetType(jump.gate, ref type);
                 if ((type & (OBJ_JUMP_GATE | OBJ_JUMP_HOLE)) != 0)
@@ -850,22 +855,19 @@ public partial class Cnd_NPCSystemEnter
         }
         else if (@event == CONTENT_MSG_NPC_CREATED)
         {
-            if (!expected.empty() && (mission.owner_player.get_system_id() == system || any))
+            if (expected.Count > 0 && (mission.owner_player.get_system_id() == system || any))
             {
                 NpcShip? created = (NpcShip?)data;
 
-                for (StdList<CndNpcEntry>.Iterator it = expected.begin(); it != expected.end(); ++it)
+                int found = expected.FindIndex(entry => created.nickname == entry.name);
+                if (found >= 0)
                 {
-                    if (CRuntime.StrCmp(created.nickname, it.Value.name) == 0)
-                    {
-                        expected.erase(it);
-                        break;
-                    }
+                    expected.RemoveAt(found);
                 }
 
-                if (expected.empty() || (expected.size() == 1 && CRuntime.StrCmp(expected.front().name, PLAYER_NICKNAME) == 0))
+                if (expected.Count == 0 || (expected.Count == 1 && expected[0].name == PLAYER_NICKNAME))
                 {
-                    expected.clear();
+                    expected.Clear();
                     waiting = true;
                     start = mission.script_time;
                     elapsed = 0.0f;
@@ -884,12 +886,12 @@ public partial class Cnd_NPCSystemEnter
         return result;
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_NPCSystemEnter = ");
+        file!.Write("Cnd_NPCSystemEnter = ");
         foreach (CndNpcEntry npc in tracked)
         {
-            CFile.fprintf(file!, "%s,%u, ", npc.name, npc.system);
+            file!.Write(Invariant($"{npc.name},{npc.system}, "));
         }
     }
 
@@ -899,16 +901,16 @@ public partial class Cnd_NPCSystemEnter
         {
             if (ini.is_value("Cnd_NPCSystemEnter"))
             {
-                tracked.clear();
+                tracked.Clear();
 
                 for (int i = 0; !ini.is_value_empty((uint)i) && i < 50; i += 2)
                 {
                     CndNpcEntry entry = new(ini.get_value_string((uint)i));
 
                     entry.system = (uint)ini.get_value_int((uint)(i + 1));
-                    tracked.push_back(entry);
+                    tracked.Add(entry);
                 }
-                expected.CopyFromDeep(tracked);
+                expected = tracked.ConvertAll(npc => npc.Clone());
             }
         }
     }
@@ -924,7 +926,7 @@ public partial class Cnd_NPCSystemExit
 
     public override void read(INI_Reader ini)
     {
-        if (CRuntime.StrICmp(ini.get_value_string(0), "ANY") == 0)
+        if (string.Equals(ini.get_value_string(0), "ANY", StringComparison.OrdinalIgnoreCase))
         {
             any = true;
         }
@@ -935,13 +937,13 @@ public partial class Cnd_NPCSystemExit
 
         for (int i = 1; !ini.is_value_empty((uint)i) && i < 50; i++)
         {
-            npcs.push_back(new CndNpcEntry(ini.get_value_string((uint)i)));
+            npcs.Add(new CndNpcEntry(ini.get_value_string((uint)i)));
         }
     }
 
     public override void activate()
     {
-        tracked.CopyFromDeep(npcs);
+        tracked = npcs.ConvertAll(npc => npc.Clone());
     }
 
     public override bool test(int @event, object? data)
@@ -954,53 +956,51 @@ public partial class Cnd_NPCSystemExit
         ShipSystemMessage exit = (ShipSystemMessage)data;
         bool result = true;
 
-        for (StdList<CndNpcEntry>.Iterator it = tracked.begin(); it != tracked.end();)
+        for (int index = 0; index < tracked.Count;)
         {
-            uint ship = mission.find_ship_id(it.Value.name);
+            CndNpcEntry entry = tracked[index];
+            uint ship = mission.find_ship_id(entry.name);
 
             if (!IsNullID(ship))
             {
-                for (StdList<CndNpcEntry>.Iterator met = expected.begin(); met != expected.end(); ++met)
+                int met = expected.FindIndex(other => entry.name == other.name);
+                if (met >= 0)
                 {
-                    if (CRuntime.StrCmp(it.Value.name, met.Value.name) == 0)
-                    {
-                        expected.erase(met);
-                        break;
-                    }
+                    expected.RemoveAt(met);
                 }
 
                 if (ship == exit.ship)
                 {
                     if (!IsNullID(exit.system) && (exit.system == system || any))
                     {
-                        it.Value.system = exit.system;
+                        entry.system = exit.system;
                     }
                 }
-                else if (it.Value.system != exit.system)
+                else if (entry.system != exit.system)
                 {
                     result = false;
                 }
-                ++it;
+                index++;
             }
-            else if (expected.empty())
+            else if (expected.Count == 0)
             {
-                it = tracked.erase(it);
+                tracked.RemoveAt(index);
             }
             else
             {
                 result = false;
-                ++it;
+                index++;
             }
         }
         return result;
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_NPCSystemExit = ");
+        file!.Write("Cnd_NPCSystemExit = ");
         foreach (CndNpcEntry npc in tracked)
         {
-            CFile.fprintf(file!, "%s,%u, ", npc.name, npc.system);
+            file!.Write(Invariant($"{npc.name},{npc.system}, "));
         }
     }
 
@@ -1010,7 +1010,7 @@ public partial class Cnd_NPCSystemExit
         {
             if (ini.is_value("Cnd_NPCSystemExit"))
             {
-                tracked.clear();
+                tracked.Clear();
 
                 for (int i = 0; i < 50; i += 2)
                 {
@@ -1023,9 +1023,9 @@ public partial class Cnd_NPCSystemExit
                     CndNpcEntry entry = new(name);
 
                     entry.system = (uint)ini.get_value_int((uint)(i + 1));
-                    tracked.push_back(entry);
+                    tracked.Add(entry);
                 }
-                expected.CopyFromDeep(tracked);
+                expected = tracked.ConvertAll(npc => npc.Clone());
             }
         }
     }
@@ -1045,7 +1045,7 @@ public partial class Cnd_EncLaunched
             return false;
         }
 
-        foreach (uint launched in (StdList<uint>)data)
+        foreach (uint launched in (List<uint>)data)
         {
             if (launched == encounter.id)
             {
@@ -1060,7 +1060,7 @@ internal static partial class ConditionsSpace_cpp
 {
     internal static void ReadSystem(string? name, ref uint system)
     {
-        if (CRuntime.StrICmp(name, "ANY") != 0)
+        if (!string.Equals(name, "ANY", StringComparison.OrdinalIgnoreCase))
         {
             Pub.GetSystemID(ref system, name);
         }

@@ -3,6 +3,7 @@ global using static Liberty.Game.Server.ListKind;
 global using static Liberty.Game.Server.PlayerFiles_h;
 
 namespace Liberty.Game.Server;
+using System.IO;
 
 public enum ListKind
 {
@@ -11,31 +12,19 @@ public enum ListKind
     LIST_FILES = 2,
 }
 
-public partial class SaveGameReader
-{
-    public string? text()
-    {
-        return data;
-    }
-
-    public uint size()
-    {
-        return (uint)data.Length;
-    }
-
-    private string data = "";
-}
-
 public partial class SaveGameWriter : ISave, global::System.IDisposable
 {
     public void Dispose() => Delete();
 
-    public CFile? file()
+    public TextWriter? file()
     {
         return stream;
     }
 
-    private CFile? stream;
+    private StreamWriter? stream;
+    private bool error;
+
+    private const int SAVE_BUFFER_SIZE = 1 << 20;
 }
 
 public enum CheatReason
@@ -53,13 +42,6 @@ public static partial class Globals
     public const int MAX_MONEY = 999999999;
     public const float SHIP_VALUE = 0.8f;
     public const float CARGO_VALUE = 0.3f;
-
-    public static string NewCharacterName(in SCreateCharacterInfo info)
-    {
-        global::System.ReadOnlySpan<char> name = global::System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, char>((global::System.ReadOnlySpan<ushort>)info.name);
-        int length = global::System.MemoryExtensions.IndexOf(name, '\0');
-        return new string(name.Slice(0, length >= 0 ? length : name.Length));
-    }
 
     public const string RESTART_NAME = "Restart";
     public const string AUTOSAVE_NAME = "AutoSave";

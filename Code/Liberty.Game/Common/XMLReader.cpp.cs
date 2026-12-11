@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.XMLReader_cpp;
@@ -37,7 +38,7 @@ internal static partial class XMLReader_cpp
 
     internal static uint hex_value(char c)
     {
-        if (CRuntime.iswdigit(c))
+        if (char.IsAsciiDigit(c))
         {
             return (uint)(c - '0');
         }
@@ -57,9 +58,9 @@ internal static partial class XMLReader_cpp
         string text = value!.Substring(0, length);
         if (length > 2 && text[0] == '0' && text[1] == 'x')
         {
-            return CRuntime.strtoul(text, 16);
+            return LeadingNumber.Hexadecimal(text);
         }
-        return (uint)CRuntime.strtol(text, 10);
+        return (uint)LeadingNumber.Integer(text);
     }
 
     internal static bool get_bool(string? value, int length)
@@ -70,8 +71,7 @@ internal static partial class XMLReader_cpp
         }
         if (!@is(value, length, "false"))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s",
-                "Common/XMLReader.cpp", 101, "Invalid boolean in RDLX file. Assuming false.\n");
+            GameLog.Warning("Common/XMLReader.cpp(101) : WARNING:General:Invalid boolean in RDLX file. Assuming false.\n");
         }
         return false;
     }
@@ -80,8 +80,7 @@ internal static partial class XMLReader_cpp
     {
         if (length != 6)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s",
-                "Common/XMLReader.cpp", 112, "Invalid color name in RDLX file. Assuming white.\n");
+            GameLog.Warning("Common/XMLReader.cpp(112) : WARNING:General:Invalid color name in RDLX file. Assuming white.\n");
             return 0xFFFFFF;
         }
         uint r = (hex_value(digits![0]) + 16 * hex_value(digits[1])) & 0xFFFF;
@@ -110,7 +109,7 @@ internal static partial class XMLReader_cpp
 
     internal static uint get_color(string? value, int length)
     {
-        if (CRuntime.iswdigit(CRuntime.CharAt(value!, 0)))
+        if (value!.Length != 0 && char.IsAsciiDigit(value[0]))
         {
             return get_int(value, length) - 1;
         }
@@ -121,8 +120,7 @@ internal static partial class XMLReader_cpp
                 return named.color;
             }
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s",
-            "Common/XMLReader.cpp", 154, "Invalid color name in RDLX file. Assuming white.\n");
+        GameLog.Warning("Common/XMLReader.cpp(154) : WARNING:General:Invalid color name in RDLX file. Assuming white.\n");
         return 0xFFFFFF;
     }
 
@@ -160,8 +158,12 @@ internal static partial class XMLReader_cpp
 
         public bool parse(global::System.ReadOnlySpan<byte> buffer, uint size)
         {
-            string input = new(global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(
-                buffer.Slice(0, (int)(size / 2) * 2)));
+            char[] units = new char[size / 2];
+            for (int i = 0; i < units.Length; i++)
+            {
+                units[i] = (char)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(buffer.Slice(i * 2, 2));
+            }
+            string input = new(units);
             reader = global::System.Xml.XmlReader.Create(new global::System.IO.StringReader(input), settings);
             return run() == S_OK;
         }
@@ -169,7 +171,7 @@ internal static partial class XMLReader_cpp
         private int run()
         {
             global::System.Xml.XmlReader document = reader!;
-            StdVector<StdVector<string>> open = new();
+            Stack<List<string>> open = [];
             try
             {
                 startDocument();
@@ -181,8 +183,8 @@ internal static partial class XMLReader_cpp
                             {
                                 string local = document.LocalName;
                                 bool empty = document.IsEmptyElement;
-                                StdVector<string> prefixes = new();
-                                StdVector<StdPair<string, string>> attributes = new();
+                                List<string> prefixes = [];
+                                List<(string name, string value)> attributes = [];
                                 if (document.MoveToFirstAttribute())
                                 {
                                     do
@@ -191,11 +193,11 @@ internal static partial class XMLReader_cpp
                                         {
                                             string prefix = document.Prefix == "xmlns" ? document.LocalName : "";
                                             startPrefixMapping();
-                                            prefixes.push_back(prefix);
+                                            prefixes.Add(prefix);
                                         }
                                         else
                                         {
-                                            attributes.push_back(new StdPair<string, string>(document.LocalName, document.Value));
+                                            attributes.Add((document.LocalName, document.Value));
                                         }
                                     }
                                     while (document.MoveToNextAttribute());
@@ -209,7 +211,7 @@ internal static partial class XMLReader_cpp
                                 }
                                 else
                                 {
-                                    open.push_back(prefixes);
+                                    open.Push(prefixes);
                                 }
                             }
                             break;
@@ -218,9 +220,7 @@ internal static partial class XMLReader_cpp
                             {
                                 string local = document.LocalName;
                                 endElement(local, local.Length);
-                                StdVector<string> prefixes = open.back();
-                                open.pop_back();
-                                end_prefix_mappings(prefixes);
+                                end_prefix_mappings(open.Pop());
                             }
                             break;
 
@@ -250,7 +250,7 @@ internal static partial class XMLReader_cpp
             }
         }
 
-        private void end_prefix_mappings(StdVector<string> prefixes)
+        private void end_prefix_mappings(List<string> prefixes)
         {
             foreach (string _ in prefixes)
             {
@@ -274,7 +274,7 @@ internal static partial class XMLReader_cpp
         {
         }
 
-        public virtual void startElement(string? name, int length, StdVector<StdPair<string, string>> attributes)
+        public virtual void startElement(string? name, int length, List<(string name, string value)> attributes)
         {
             if (@is(name, length, "RDL"))
             {
@@ -287,13 +287,13 @@ internal static partial class XMLReader_cpp
             {
                 if (!in_text)
                 {
-                    list.nodes.push_back(new RDLNodePtr(new TextNode()));
+                    list.nodes.Add(new RDLNodePtr(new TextNode()));
                     in_text = true;
                 }
             }
             else if (@is(name, length, "PARA"))
             {
-                list.nodes.push_back(new RDLNodePtr(new ParagraphNode()));
+                list.nodes.Add(new RDLNodePtr(new ParagraphNode()));
             }
             else if (@is(name, length, "POS"))
             {
@@ -302,11 +302,11 @@ internal static partial class XMLReader_cpp
                 {
                     if (@is(attribute, attribute_length, "v"))
                     {
-                        node.set_pos_v((float)CRuntime.strtol(value, 10));
+                        node.set_pos_v(LeadingNumber.Integer(value));
                     }
                     else if (@is(attribute, attribute_length, "h"))
                     {
-                        node.set_pos_h((float)CRuntime.strtol(value, 10));
+                        node.set_pos_h(LeadingNumber.Integer(value));
                     }
                     else if (@is(attribute, attribute_length, "relV"))
                     {
@@ -317,7 +317,7 @@ internal static partial class XMLReader_cpp
                         node.set_rel_h(get_bool(value, value_length));
                     }
                 });
-                list.nodes.push_back(new RDLNodePtr(node));
+                list.nodes.Add(new RDLNodePtr(node));
             }
             else if (@is(name, length, "STYLE"))
             {
@@ -329,7 +329,7 @@ internal static partial class XMLReader_cpp
                         node.set_style_id((ushort)get_int(value, value_length));
                     }
                 });
-                list.nodes.push_back(new RDLNodePtr(node));
+                list.nodes.Add(new RDLNodePtr(node));
             }
             else if (@is(name, length, "JUST"))
             {
@@ -338,7 +338,7 @@ internal static partial class XMLReader_cpp
                 {
                     if (@is(attribute, attribute_length, "loc"))
                     {
-                        switch (CRuntime.CharAt(value, 0))
+                        switch (value.Length != 0 ? value[0] : '\0')
                         {
                             case 'R':
                             case 'r':
@@ -354,15 +354,15 @@ internal static partial class XMLReader_cpp
                         }
                     }
                 });
-                list.nodes.push_back(new RDLNodePtr(node));
+                list.nodes.Add(new RDLNodePtr(node));
             }
             else if (@is(name, length, "PUSH"))
             {
-                list.nodes.push_back(new RDLNodePtr(new AttribStackNode(PUSH_DEFAULTS)));
+                list.nodes.Add(new RDLNodePtr(new AttribStackNode(PUSH_DEFAULTS)));
             }
             else if (@is(name, length, "POP"))
             {
-                list.nodes.push_back(new RDLNodePtr(new AttribStackNode(POP_DEFAULTS)));
+                list.nodes.Add(new RDLNodePtr(new AttribStackNode(POP_DEFAULTS)));
             }
         }
 
@@ -376,9 +376,9 @@ internal static partial class XMLReader_cpp
 
         public virtual void characters(string? chars, int length)
         {
-            if (!list.nodes.empty() && in_text)
+            if (list.nodes.Count != 0 && in_text)
             {
-                TextNode? node = list.nodes.back().node!.ToTextNode();
+                TextNode? node = list.nodes[^1].node!.ToTextNode();
                 if (node != null)
                 {
                     node.append_text(chars, length);
@@ -390,18 +390,15 @@ internal static partial class XMLReader_cpp
         {
         }
 
-        private static void for_each_attribute(StdVector<StdPair<string, string>> attributes, global::System.Action<string, int, string, int> function)
+        private static void for_each_attribute(List<(string name, string value)> attributes, global::System.Action<string, int, string, int> function)
         {
-            int count = attributes.size();
-            for (int i = 0; i < count; i++)
+            foreach ((string attribute, string value) in attributes)
             {
-                string attribute = attributes[i].first;
-                string value = attributes[i].second;
                 function(attribute, attribute.Length, value, value.Length);
             }
         }
 
-        private void add_attributes(StdVector<StdPair<string, string>> attributes)
+        private void add_attributes(List<(string name, string value)> attributes)
         {
             TextRenderAttributes data = new();
             data.value = 0;
@@ -431,7 +428,7 @@ internal static partial class XMLReader_cpp
                 if (@is(attribute, attribute_length, "color"))
                 {
                     bits = COLOR_BITS;
-                    if (CRuntime.CharAt(value, 0) == '#')
+                    if (value.StartsWith('#'))
                     {
                         data.color = get_hex_color(value.Substring(1), value_length - 1);
                         mask |= bits;
@@ -484,7 +481,7 @@ internal static partial class XMLReader_cpp
             TRANode node = new();
             node.set_attributes(data, mask);
             node.set_default_mask(def);
-            list.nodes.push_back(new RDLNodePtr(node));
+            list.nodes.Add(new RDLNodePtr(node));
         }
 
         private global::System.Xml.XmlReaderSettings? settings;

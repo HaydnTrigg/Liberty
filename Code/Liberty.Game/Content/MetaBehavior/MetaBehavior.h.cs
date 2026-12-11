@@ -1,14 +1,15 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class GotoGuideDef : MetaBehaviorDef
 {
     public int priority;
-    public StdList<GuideWaypoint> waypoints = new(() => new GuideWaypoint());
+    public List<GuideWaypoint> waypoints = new();
     public Vector offset;
     public Vector destination;
     public float radius;
-    public string target { get; set => field = Text.Fit(value, 47); } = "";
+    public string target { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public bool lead;
 }
 
@@ -24,17 +25,11 @@ public partial class NothingBehavior : RouteBehavior
         apply();
     }
 
-    public global::Liberty.Game.Runtime.ComPtr<NpcDirective> directive = new();
+    public NpcDirective? directive;
 
     protected NothingBehavior(NothingBehavior other) : base(other)
     {
-        directive = new global::Liberty.Game.Runtime.ComPtr<NpcDirective>(other.directive);
-    }
-
-    protected override void Destruct()
-    {
-        directive.Dispose();
-        base.Destruct();
+        directive = other.directive;
     }
 
     public new NothingBehavior Clone()
@@ -56,7 +51,7 @@ public partial class WanderBehavior : RouteBehavior
     }
 
     public int state;
-    public global::Liberty.Game.Runtime.ComPtr<NpcDirective> directive = new();
+    public NpcDirective? directive;
     public uint[]? zone;
     public float radius;
     public float max_radius;
@@ -65,17 +60,11 @@ public partial class WanderBehavior : RouteBehavior
     protected WanderBehavior(WanderBehavior other) : base(other)
     {
         state = other.state;
-        directive = new global::Liberty.Game.Runtime.ComPtr<NpcDirective>(other.directive);
+        directive = other.directive;
         zone = other.zone;
         radius = other.radius;
         max_radius = other.max_radius;
         height = other.height;
-    }
-
-    protected override void Destruct()
-    {
-        directive.Dispose();
-        base.Destruct();
     }
 
     public new WanderBehavior Clone()
@@ -161,7 +150,7 @@ public partial class ScanTask : BehaviorTask
     {
         GcsScanEvent @event = new GcsScanEvent(owner.get_system(), kind, owner.get_id(), target, other);
         scanner = owner.get_id();
-        GcsManager.instance.handle(@event);
+        ContentModule.Current.gcs_manager.handle(@event);
     }
 
     public DirectiveList directives = new();
@@ -210,7 +199,7 @@ public partial class PatrolBehavior : RouteBehavior
     }
 }
 
-public partial class GotoGuideBehavior : GuideBehavior, IClone<GotoGuideBehavior>
+public partial class GotoGuideBehavior : GuideBehavior
 {
     public override void directive_event()
     {
@@ -218,7 +207,7 @@ public partial class GotoGuideBehavior : GuideBehavior, IClone<GotoGuideBehavior
 
     public GuideWaypoint current_waypoint()
     {
-        return waypoints.empty() ? new GuideWaypoint() : waypoints.front().Clone();
+        return waypoints.Count == 0 ? new GuideWaypoint() : waypoints[0].Clone();
     }
 
     public bool target_in_group()
@@ -246,18 +235,18 @@ public partial class GotoGuideBehavior : GuideBehavior, IClone<GotoGuideBehavior
     public Vector offset;
     public Vector destination;
     public float radius;
-    public string target_name { get; set => field = Text.Fit(value, 47); } = "";
+    public string target_name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint target;
     public bool lead;
-    public global::Liberty.Game.Runtime.ComPtr<NpcDirective> directive = new();
+    public NpcDirective? directive;
     public int state;
     public int last_state;
     public int priority;
-    public StdList<GuideWaypoint> waypoints = new(() => new GuideWaypoint());
+    public List<GuideWaypoint> waypoints = new();
     public Vector lane_entry;
     public float get_going_timer;
     public int get_going_calls;
-    public StdList<uint> attackers = new();
+    public List<uint> attackers = new();
     public bool changed;
     public bool node_end_called;
 
@@ -269,15 +258,15 @@ public partial class GotoGuideBehavior : GuideBehavior, IClone<GotoGuideBehavior
         target_name = other.target_name;
         target = other.target;
         lead = other.lead;
-        directive = new global::Liberty.Game.Runtime.ComPtr<NpcDirective>(other.directive);
+        directive = other.directive;
         state = other.state;
         last_state = other.last_state;
         priority = other.priority;
-        waypoints.CopyFromDeep(other.waypoints);
+        waypoints = other.waypoints.ConvertAll(waypoint => waypoint.Clone());
         lane_entry = other.lane_entry;
         get_going_timer = other.get_going_timer;
         get_going_calls = other.get_going_calls;
-        attackers.CopyFrom(other.attackers);
+        attackers = new List<uint>(other.attackers);
         changed = other.changed;
         node_end_called = other.node_end_called;
     }

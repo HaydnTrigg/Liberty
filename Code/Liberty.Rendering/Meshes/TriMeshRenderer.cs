@@ -63,13 +63,13 @@ public sealed class TriMeshRenderer(MaterialServices services, IEngineServices e
         return true;
     }
 
-    public void RenderInstance(IRenderCamera camera, nint instance, uint flags, Transform? modifier, IMaterial? material)
+    public void RenderInstance(IRenderCamera camera, nint instance, RenderFlags flags, Transform? modifier, IMaterial? material)
     {
         if (!instances.TryGetValue(instance, out TriMeshInstance? mesh))
         {
             return;
         }
-        uint renderFlags = (flags & RenderFlags.DontSort) == 0 ? MaterialRenderFlags.Sorted : 0;
+        MaterialRenderFlags renderFlags = (flags & RenderFlags.DontSort) == 0 ? MaterialRenderFlags.Sorted : 0;
         renderFlags |= (flags & RenderFlags.DontClip) != 0 ? MaterialRenderFlags.DontClip : 0;
         renderFlags |= (flags & RenderFlags.NoVertexBuffer) != 0 ? MaterialRenderFlags.NoVertexBuffer : 0;
         mesh.Render(services.Pipeline, engine, camera, renderFlags, modifier, material);

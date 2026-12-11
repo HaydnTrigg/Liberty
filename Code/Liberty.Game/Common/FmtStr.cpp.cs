@@ -71,7 +71,9 @@ public partial class FmtStr
                         NavMarker marker = (NavMarker)value!;
                         global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(p[3..], marker.system);
                         global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(p[7..], marker.idsName);
-                        global::System.Runtime.InteropServices.MemoryMarshal.Write(p[11..], in marker.pos);
+                        global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(p[11..], marker.pos.X);
+                        global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(p[15..], marker.pos.Y);
+                        global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(p[19..], marker.pos.Z);
                         written += NavMarker.Size;
                     }
                     break;

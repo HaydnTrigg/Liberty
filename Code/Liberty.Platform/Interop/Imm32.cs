@@ -19,7 +19,7 @@ public struct CandidateForm
     public Rect Area;
 }
 
-public static unsafe partial class Imm32
+public static partial class Imm32
 {
     public const uint StylePoint = 0x2;
 
@@ -31,14 +31,18 @@ public static unsafe partial class Imm32
     public static partial nint ImmGetContext(nint window);
 
     [LibraryImport("imm32.dll")]
-    public static partial int ImmReleaseContext(nint window, nint context);
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ImmReleaseContext(nint window, nint context);
 
     [LibraryImport("imm32.dll")]
-    public static partial int ImmSetCompositionWindow(nint context, CompositionForm* form);
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ImmSetCompositionWindow(nint context, in CompositionForm form);
 
     [LibraryImport("imm32.dll")]
-    public static partial int ImmSetCandidateWindow(nint context, CandidateForm* form);
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ImmSetCandidateWindow(nint context, in CandidateForm form);
 
     [LibraryImport("imm32.dll")]
-    public static partial int ImmAssociateContextEx(nint window, nint context, uint flags);
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ImmAssociateContextEx(nint window, nint context, uint flags);
 }

@@ -41,7 +41,7 @@ public partial class FlashLight
         Shape? shape = effectShapes.find_shape("shine");
         if (shape != null)
         {
-            ClientDALib.TextureLib!.GetFrame(shape.texture, 0, out global::Liberty.Graphics.Textures.TextureFrame frame);
+            RenderHost.Textures!.GetFrame(shape.texture, 0, out global::Liberty.Graphics.Textures.TextureFrame frame);
             image.CopyFrom(ToQuadImage(frame));
         }
 
@@ -49,8 +49,7 @@ public partial class FlashLight
         {
             if (rate != 0.0f)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/FlashLight.cpp", 95,
-                    "CliEquipLight: real light sources so no longer blink");
+                GameLog.Warning("Lancer/space/FlashLight.cpp(95) : WARNING:General:CliEquipLight: real light sources so no longer blink");
             }
 
             if (headlight)
@@ -135,7 +134,7 @@ public partial class FlashLight
 
     public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption((int)CONFIG_FLASHLIGHTS) == 0)
+        if (!ConfigOptionOn(CONFIG_FLASHLIGHTS))
         {
             return;
         }
@@ -143,7 +142,7 @@ public partial class FlashLight
         {
             return;
         }
-        if (GetConfigOption((int)CONFIG_FLASHLIGHTS) == 1)
+        if (GetConfigOption(CONFIG_FLASHLIGHTS) == 1)
         {
             draw_flare(camera);
         }

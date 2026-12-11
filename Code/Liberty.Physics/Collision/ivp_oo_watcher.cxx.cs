@@ -29,7 +29,7 @@ public partial class IVP_Synapse_OO
 	}
 }
 
-public unsafe partial class IVP_OO_Watcher
+public partial class IVP_OO_Watcher
 {
 	public void hull_limit_exceeded_event()
 	{
@@ -83,7 +83,7 @@ public unsafe partial class IVP_OO_Watcher
 		objects_out[1] = get_synapse(1).@object;
 	}
 
-	public override void get_ledges(IVP_Compact_Ledge** ledges_out)
+	public override void get_ledges(Span<IVP_Compact_Ledge> ledges_out)
 	{
 		ledges_out[0] = null;
 		ledges_out[1] = null;

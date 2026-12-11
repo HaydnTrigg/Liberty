@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class VisEffectArch
@@ -12,11 +13,12 @@ public partial class VisEffectArch
 
     public void release_textures()
     {
-        foreach (ref MaterialLibEntry? material in materials)
+        foreach (MaterialLibEntry? loaded in materials)
         {
+            MaterialLibEntry? material = loaded;
             MaterialLib_Release(ref material);
         }
-        materials.clear();
+        materials.Clear();
     }
 
     public void unload()
@@ -29,11 +31,11 @@ public partial class VisEffectArch
     public CacheString nickname = new();
     public int effect_crc;
     public UniqueCacheString alchemy = new();
-    public StdVector<UniqueCacheString> textures = new();
+    public List<UniqueCacheString> textures = [];
 
     public int references;
     public int library;
-    public StdVector<MaterialLibEntry?> materials = new();
+    public List<MaterialLibEntry?> materials = [];
 }
 
 public partial class VisBeamArch

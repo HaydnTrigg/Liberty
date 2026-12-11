@@ -5,16 +5,16 @@ public static partial class Phantom
 {
     public partial class Listener : PhySys.CObjectCB
     {
-        public StdList<uint> entered = new();
-        public StdList<uint> left = new();
-        public uint types;
+        public global::System.Collections.Generic.List<uint> entered = new();
+        public global::System.Collections.Generic.List<uint> left = new();
+        public ObjectType types;
         public object? phantom;
         public uint system;
     }
 }
 
-public static partial class Globals
+public sealed partial class ServerModule
 {
-    public static StdList<Phantom.Listener?> phantoms = new();
-    public static bool phantomsUpdating;
+    internal readonly global::System.Collections.Generic.List<Phantom.Listener> phantoms = new();
+    internal bool phantomsUpdating;
 }

@@ -21,15 +21,15 @@ internal static partial class WinMain_cpp
     {
         int p = 0;
         bool quoted = false;
-        while (CRuntime.CharAt(line, p) != '\0' && (quoted || (CRuntime.CharAt(line, p) != ' ' && CRuntime.CharAt(line, p) != '\t')))
+        while (p < line.Length && (quoted || line[p] is not (' ' or '\t')))
         {
-            if (CRuntime.CharAt(line, p) == '"')
+            if (line[p] == '"')
             {
                 quoted = !quoted;
             }
             p++;
         }
-        while (CRuntime.CharAt(line, p) == ' ' || CRuntime.CharAt(line, p) == '\t')
+        while (p < line.Length && line[p] is ' ' or '\t')
         {
             p++;
         }

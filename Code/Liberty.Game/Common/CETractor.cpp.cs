@@ -108,7 +108,7 @@ public partial class TractorArm
 
 public partial class CETractor
 {
-    public CETractor(CShip? ship, ushort id, Archetype.Tractor? archetype, bool temporary) : base(TRACTOR_TYPE, ship, id, archetype, temporary)
+    public CETractor(CShip? ship, ushort id, Archetype.Tractor? archetype, bool temporary) : base(EquipType.TRACTOR, ship, id, archetype, temporary)
     {
         if (CShip.cast(ship) != null)
         {
@@ -138,7 +138,7 @@ public partial class CETractor
 
     public new static CETractor? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == TRACTOR_TYPE)
+        if (equip != null && equip.GetType() == EquipType.TRACTOR)
         {
             return (CETractor)equip;
         }
@@ -178,8 +178,8 @@ public partial class CETractor
         }
         if (arm == null)
         {
-            arms.push_back(new TractorArm(this));
-            arm = arms.back();
+            arm = new TractorArm(this);
+            arms.Add(arm);
         }
         arm.SetTarget(loot);
 
@@ -214,7 +214,7 @@ public partial class CETractor
         }
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         if (IsFunctioning())
         {

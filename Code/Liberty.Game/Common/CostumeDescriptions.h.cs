@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -39,10 +40,10 @@ public partial class CostumeDescriptions
         return mesh;
     }
 
-    public StdList<string> animations = new();
-    public StdList<string> preloads = new();
-    public StdList<DetailSwitchTable> switchTables = new(() => new DetailSwitchTable());
-    public StdMap<uint, bodypart>[] bodyparts = Arrays.New(4, () => new StdMap<uint, bodypart>(() => new bodypart()));
-    public StdMap<uint, accessory> accessories = new(() => new accessory());
-    public StdMap<uint, costume> costumes = new(() => new costume());
+    public List<string> animations = [];
+    public List<string> preloads = [];
+    public List<DetailSwitchTable> switchTables = [];
+    public SortedDictionary<uint, bodypart>[] bodyparts = [[], [], [], []];
+    public SortedDictionary<uint, accessory> accessories = [];
+    public SortedDictionary<uint, costume> costumes = [];
 }

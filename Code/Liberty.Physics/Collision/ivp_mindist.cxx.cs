@@ -1,58 +1,63 @@
 
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Liberty.Physics;
 
-internal static unsafe class ivp_mindist_cxx
+internal static class ivp_mindist_cxx
 {
 	internal static IVP_Collision current_impact_mindist = null;
 	internal static IVP_Collision delete_after_impact = null;
 
 	internal static int update_exact_mindist_events_count = 0;
 
-	internal static IVP_BOOL ivp_holds_impact_mindist(IVP_Collision c)
+	internal static bool ivp_holds_impact_mindist(IVP_Collision c)
 	{
 		for (IVP_Collision held = current_impact_mindist; held != null; held = held.delegator as IVP_Collision)
 		{
 			if (held == c)
 			{
-				return IVP_TRUE;
+				return true;
 			}
 		}
-		return IVP_FALSE;
+		return false;
 	}
 
 	internal sealed class IVP_MM_CMP_Key
 	{
-		public IVP_Array2<nint> ledge;
+		public IVP_Array2<IVP_Compact_Ledge> ledge;
 	}
 
 	internal struct IVP_MM_CMP : IVP_Diff_Hash_CMP<IVP_Collision, IVP_MM_CMP_Key>
 	{
+		private static int hash_index(IVP_Compact_Ledge ledge0, IVP_Compact_Ledge ledge1)
+		{
+			int x = RuntimeHelpers.GetHashCode(ledge0) ^ (RuntimeHelpers.GetHashCode(ledge1) * 75);
+			return x + 1023 * (x >> 8);
+		}
+
 		public static int calc_hash_index(IVP_MM_CMP_Key o)
 		{
-			int x = (int)o.ledge[0] ^ ((int)o.ledge[1] * 75);
-			return x + 1023 * (x >> 8);
+			return hash_index(o.ledge[0], o.ledge[1]);
 		}
 
 		public static int calc_hash_index(IVP_Collision c, IVP_MM_CMP_Key ref_key)
 		{
-			IVP_Compact_Ledge** ledge = stackalloc IVP_Compact_Ledge*[2];
+			IVP_Array2<IVP_Compact_Ledge> ledge = default;
 			c.get_ledges(ledge);
-			int x = (int)(nint)ledge[0] ^ ((int)(nint)ledge[1] * 75);
-			return x + 1023 * (x >> 8);
+			return hash_index(ledge[0], ledge[1]);
 		}
 
-		public static IVP_BOOL are_equal(IVP_Collision c, IVP_MM_CMP_Key search)
+		public static bool are_equal(IVP_Collision c, IVP_MM_CMP_Key search)
 		{
-			IVP_Compact_Ledge** ledge = stackalloc IVP_Compact_Ledge*[2];
+			IVP_Array2<IVP_Compact_Ledge> ledge = default;
 			c.get_ledges(ledge);
-			if ((nint)ledge[0] == search.ledge[0] && (nint)ledge[1] == search.ledge[1])
+			if (ledge[0] == search.ledge[0] && ledge[1] == search.ledge[1])
 			{
-				return IVP_TRUE;
+				return true;
 			}
 
-			return IVP_FALSE;
+			return false;
 		}
 	}
 
@@ -77,13 +82,13 @@ internal static unsafe class ivp_mindist_cxx
 			return x + 1023 * (x >> 8);
 		}
 
-		public static IVP_BOOL are_equal(IVP_Collision c, IVP_Real_Object search)
+		public static bool are_equal(IVP_Collision c, IVP_Real_Object search)
 		{
 			IVP_Array2<IVP_Real_Object> objects = default;
 			c.get_objects(objects);
-			if (objects[0] == search) return IVP_TRUE;
-			if (objects[1] == search) return IVP_TRUE;
-			return IVP_FALSE;
+			if (objects[0] == search) return true;
+			if (objects[1] == search) return true;
+			return false;
 		}
 	}
 
@@ -134,18 +139,18 @@ public partial class IVP_Mindist_Settings
 	}
 }
 
-public unsafe partial class IVP_Mindist_Base
+public partial class IVP_Mindist_Base
 {
 	public IVP_Mindist_Base(IVP_Collision_Delegator del) : base(del)
 	{
 		coll_type = IVP_COLL_NONE;
 		synapse_sort_flag = 0;
 		recalc_result = IVP_MDRR_OK;
-		is_in_phantom_set = IVP_FALSE;
+		is_in_phantom_set = false;
 		mindist_status = IVP_MD_UNINITIALIZED;
 		mindist_function = IVP_MF_COLLISION;
 		coll_dist_selector = IVP_MAX_STEPS_FOR_COLLDIST_DECREASE - 1;
-		disable_halfspace_optimization = IVP_FALSE;
+		disable_halfspace_optimization = false;
 		sum_angular_hull_time = 0.0f;
 		index = IVP_U_MINLIST_UNUSED;
 		ivp_serial = 0;
@@ -157,10 +162,10 @@ public unsafe partial class IVP_Mindist_Base
 		objects_out[1] = get_mindist_synapse(1).get_object();
 	}
 
-	public override void get_ledges(IVP_Compact_Ledge** ledges_out)
+	public override void get_ledges(Span<IVP_Compact_Ledge> ledges_out)
 	{
-		ledges_out[0] = get_mindist_synapse(0).edge->get_compact_ledge();
-		ledges_out[1] = get_mindist_synapse(1).edge->get_compact_ledge();
+		ledges_out[0] = get_mindist_synapse(0).edge.get_compact_ledge();
+		ledges_out[1] = get_mindist_synapse(1).edge.get_compact_ledge();
 	}
 }
 
@@ -179,11 +184,11 @@ public abstract partial class IVP_Collision
 	}
 }
 
-public unsafe partial class IVP_Synapse
+public partial class IVP_Synapse
 {
-	public IVP_Compact_Ledge* get_ledge()
+	public IVP_Compact_Ledge get_ledge()
 	{
-		return edge->get_compact_ledge();
+		return edge.get_compact_ledge();
 	}
 
 	public override void hull_manager_is_reset(IVP_FLOAT dt, IVP_FLOAT center_dt)
@@ -204,7 +209,7 @@ public unsafe partial class IVP_Synapse
 	}
 }
 
-public unsafe partial class IVP_Mindist
+public partial class IVP_Mindist
 {
 	public IVP_Mindist(IVP_Environment my_env, IVP_Collision_Delegator del) : base(del)
 	{
@@ -218,7 +223,7 @@ public unsafe partial class IVP_Mindist
 
 		IVP_Mindist_Manager mm = l_environment.get_mindist_manager();
 		IVP_Mindist md = (IVP_Mindist)this;
-		if (is_in_phantom_set != IVP_FALSE)
+		if (is_in_phantom_set)
 		{
 			IVP_Mindist_Manager.mindist_left_phantom(md);
 		}
@@ -248,7 +253,7 @@ public unsafe partial class IVP_Mindist
 		base.Destruct();
 	}
 
-	public void init_mindist(IVP_Real_Object pop0, IVP_Real_Object pop1, IVP_Compact_Edge* e0, IVP_Compact_Edge* e1)
+	public void init_mindist(IVP_Real_Object pop0, IVP_Real_Object pop1, IVP_Compact_Edge e0, IVP_Compact_Edge e1)
 	{
 		IVP_Synapse_Real syn0 = this.get_synapse(0);
 		IVP_Synapse_Real syn1 = this.get_synapse(1);
@@ -313,7 +318,7 @@ public unsafe partial class IVP_Mindist
 		mm.insert_invalid_mindist(this);
 	}
 
-	public void update_exact_mindist_events(IVP_BOOL allow_hull_conversion, IVP_MINDIST_EVENT_HINT event_hint)
+	public void update_exact_mindist_events(bool allow_hull_conversion, IVP_MINDIST_EVENT_HINT event_hint)
 	{
 		IVP_Synapse_Real syn0 = get_sorted_synapse(0);
 		IVP_Synapse_Real syn1 = get_sorted_synapse(1);
@@ -341,7 +346,7 @@ public unsafe partial class IVP_Mindist
 
 			if (get_length() > hull_check_len)
 			{
-				if (allow_hull_conversion != IVP_FALSE)
+				if (allow_hull_conversion)
 				{
 					my_manager.remove_exact_mindist(this);
 					IVP_Mindist_Manager.insert_hull_mindist(this, get_length() - coll_dist);
@@ -493,7 +498,7 @@ public unsafe partial class IVP_Mindist
 		IVP_DOUBLE speed1 = core1.current_speed + core1.max_surface_rot_speed + P_DOUBLE_EPS;
 		IVP_DOUBLE speed = speed0 + speed1;
 
-		if (disable_halfspace_optimization == IVP_FALSE)
+		if (!disable_halfspace_optimization)
 		{
 			IVP_DOUBLE new_contact_dot_diff_center = diff.dot_product(in contact_plane);
 			IVP_DOUBLE delta_center_distance = contact_dot_diff_center - new_contact_dot_diff_center;
@@ -562,24 +567,24 @@ public unsafe partial class IVP_Mindist
 				}
 				else
 				{
-					l_mindist.update_exact_mindist_events(IVP_FALSE, IVP_EH_BIG_DELAY);
+					l_mindist.update_exact_mindist_events(false, IVP_EH_BIG_DELAY);
 				}
 			}
 			else
 			{
-				l_mindist.update_exact_mindist_events(IVP_FALSE, IVP_EH_SMALL_DELAY);
+				l_mindist.update_exact_mindist_events(false, IVP_EH_SMALL_DELAY);
 			}
 		}
 	}
 }
 
-public unsafe partial class IVP_Mindist_Manager
+public partial class IVP_Mindist_Manager
 {
 	public static void create_exact_mindists(IVP_Real_Object pop0, IVP_Real_Object pop1,
 		IVP_DOUBLE scan_radius,
 		IVP_U_FVector<IVP_Collision> mindists,
-		IVP_Compact_Ledge* single_ledge0, IVP_Compact_Ledge* single_ledge1,
-		IVP_Compact_Ledge* root_ledge0, IVP_Compact_Ledge* root_ledge1,
+		IVP_Compact_Ledge single_ledge0, IVP_Compact_Ledge single_ledge1,
+		IVP_Compact_Ledge root_ledge0, IVP_Compact_Ledge root_ledge1,
 		IVP_Collision_Delegator oo_watcher)
 	{
 		IVP_Environment env = pop0.get_environment();
@@ -618,7 +623,6 @@ public unsafe partial class IVP_Mindist_Manager
 			ledges1.add(single_ledge1);
 		}
 
-		Span<short> a_buffer = stackalloc short[1024];
 		int buffer_size = 1024;
 
 		{
@@ -626,6 +630,7 @@ public unsafe partial class IVP_Mindist_Manager
 			ref_size <<= 1;
 			while (buffer_size > ref_size) buffer_size >>= 1;
 		}
+		short[] a_buffer = new short[buffer_size];
 
 		IVP_Diff_Hash<ivp_mindist_cxx.IVP_MM_CMP, IVP_Collision, ivp_mindist_cxx.IVP_MM_CMP_Key> diff_hash =
 			new IVP_Diff_Hash<ivp_mindist_cxx.IVP_MM_CMP, IVP_Collision, ivp_mindist_cxx.IVP_MM_CMP_Key>(mindists, a_buffer, buffer_size, null);
@@ -633,14 +638,14 @@ public unsafe partial class IVP_Mindist_Manager
 
 		for (int i = ledges0.len() - 1; i >= 0; i--)
 		{
-			IVP_Compact_Ledge* l0 = ledges0.element_at(i);
-			IVP_Compact_Triangle* tri0 = l0->get_first_triangle();
-			ivp_mindist_cxx.IVP_MM_CMP_Key key = new ivp_mindist_cxx.IVP_MM_CMP_Key(); key.ledge[0] = (nint)l0;
+			IVP_Compact_Ledge l0 = ledges0.element_at(i);
+			IVP_Compact_Triangle tri0 = l0.get_first_triangle();
+			ivp_mindist_cxx.IVP_MM_CMP_Key key = new ivp_mindist_cxx.IVP_MM_CMP_Key(); key.ledge[0] = l0;
 
 			for (int j = ledges1.len() - 1; j >= 0; j--)
 			{
-				IVP_Compact_Ledge* l1 = ledges1.element_at(j);
-				key.ledge[1] = (nint)l1;
+				IVP_Compact_Ledge l1 = ledges1.element_at(j);
+				key.ledge[1] = l1;
 
 				if (diff_hash.check_element(key, null) != null)
 				{
@@ -648,7 +653,7 @@ public unsafe partial class IVP_Mindist_Manager
 				}
 
 				IVP_Mindist new_mindist;
-				if (l0->is_terminal() == IVP_FALSE || l1->is_terminal() == IVP_FALSE)
+				if (!l0.is_terminal() || !l1.is_terminal())
 				{
 					new_mindist = new IVP_Mindist_Recursive(env, oo_watcher);
 				}
@@ -656,8 +661,8 @@ public unsafe partial class IVP_Mindist_Manager
 				{
 					new_mindist = new IVP_Mindist(env, oo_watcher);
 				}
-				IVP_Compact_Triangle* tri1 = l1->get_first_triangle();
-				new_mindist.init_mindist(pop0, pop1, tri0->get_first_edge(), tri1->get_first_edge());
+				IVP_Compact_Triangle tri1 = l1.get_first_triangle();
+				new_mindist.init_mindist(pop0, pop1, tri0.get_first_edge(), tri1.get_first_edge());
 				new_collisions.add(new_mindist);
 			}
 		}
@@ -740,14 +745,14 @@ public unsafe partial class IVP_Mindist_Manager
 			IVP_Core core1 = new_mindist.get_synapse(1).l_obj.physical_core;
 			IVP_Movement_Type allow_hull_bit;
 			allow_hull_bit = (IVP_Movement_Type)((core0.movement_state) | (core1.movement_state));
-			IVP_BOOL allow_hull_conversion;
+			bool allow_hull_conversion;
 			if (allow_hull_bit >= IVP_MT_GET_MINDIST)
 			{
-				allow_hull_conversion = IVP_FALSE;
+				allow_hull_conversion = false;
 			}
 			else
 			{
-				allow_hull_conversion = IVP_TRUE;
+				allow_hull_conversion = true;
 			}
 			new_mindist.update_exact_mindist_events(allow_hull_conversion, IVP_EH_NOW);
 		}
@@ -766,12 +771,12 @@ public unsafe partial class IVP_Mindist_Manager
 		{
 			if (new_mindist.get_length() > 0.0f)
 			{
-				if (new_mindist.is_in_phantom_set != IVP_FALSE)
+				if (new_mindist.is_in_phantom_set)
 				{
 					mindist_left_phantom(new_mindist);
 				}
 				insert_exact_mindist(new_mindist);
-				new_mindist.update_exact_mindist_events(IVP_TRUE, IVP_EH_BIG_DELAY);
+				new_mindist.update_exact_mindist_events(true, IVP_EH_BIG_DELAY);
 
 				return;
 			}
@@ -782,7 +787,7 @@ public unsafe partial class IVP_Mindist_Manager
 			uncertanty = new_mindist.sum_extra_radius;
 		}
 
-		IVP_BOOL full_collision = IVP_FALSE;
+		bool full_collision = false;
 		{
 			IVP_Synapse_Real syn = new_mindist.get_synapse(0);
 			IVP_Real_Object obj = syn.l_obj;
@@ -805,15 +810,15 @@ public unsafe partial class IVP_Mindist_Manager
 			}
 		}
 		insert_lazy_hull_mindist(new_mindist, uncertanty);
-		if (full_collision == IVP_TRUE)
+		if (full_collision)
 		{
-			if (new_mindist.is_recursive() != IVP_FALSE)
+			if (new_mindist.is_recursive())
 			{
 				((IVP_Mindist_Recursive)new_mindist).exact_phantom_mindist_went_invalid();
 				return;
 			}
 		}
-		else if (new_mindist.is_in_phantom_set != IVP_FALSE)
+		else if (new_mindist.is_in_phantom_set)
 		{
 			return;
 		}
@@ -853,13 +858,13 @@ public unsafe partial class IVP_Mindist_Manager
 
 		IVP_Collision_Filter coll_filter = environment.get_collision_filter();
 
-		Span<short> a_buffer = stackalloc short[1024];
 		int buffer_size = 1024;
 		{
 			int ref_size = elem.collision_fvector.len() + colliding_elements.len() + 1;
 			ref_size <<= 2;
 			while (buffer_size > ref_size) buffer_size >>= 1;
 		}
+		short[] a_buffer = new short[buffer_size];
 		IVP_Diff_Hash<ivp_mindist_cxx.IVP_OO_CMP, IVP_Collision, IVP_Real_Object> diff_hash =
 			new IVP_Diff_Hash<ivp_mindist_cxx.IVP_OO_CMP, IVP_Collision, IVP_Real_Object>(elem.collision_fvector, a_buffer, buffer_size, @object);
 
@@ -879,7 +884,7 @@ public unsafe partial class IVP_Mindist_Manager
 				if (obj0.friction_core == obj1.friction_core)
 					continue;
 
-				if (coll_filter.check_objects_for_collision_detection(obj0, obj1) == IVP_FALSE) continue;
+				if (!coll_filter.check_objects_for_collision_detection(obj0, obj1)) continue;
 				if (diff_hash.check_element(obj1, obj0) != null)
 				{
 					continue;
@@ -891,7 +896,7 @@ public unsafe partial class IVP_Mindist_Manager
 			for (int x = elem.collision_fvector.len() - 1; x >= diff_hash.n_found_objects; x--)
 			{
 				IVP_Collision c = elem.collision_fvector.element_at(x);
-				if (ivp_mindist_cxx.ivp_holds_impact_mindist(c) != IVP_FALSE)
+				if (ivp_mindist_cxx.ivp_holds_impact_mindist(c))
 				{
 					ivp_mindist_cxx.delete_after_impact = c;
 					continue;
@@ -928,7 +933,7 @@ public unsafe partial class IVP_Mindist_Manager
 		for (mdist = this.exact_mindists; mdist != null; mdist = mdist_next)
 		{
 			mdist_next = mdist.next;
-			mdist.update_exact_mindist_events(IVP_TRUE, IVP_EH_SMALL_DELAY);
+			mdist.update_exact_mindist_events(true, IVP_EH_SMALL_DELAY);
 		}
 	}
 
@@ -1072,10 +1077,10 @@ public unsafe partial class IVP_Mindist_Manager
 
 	public static void mindist_entered_phantom(IVP_Mindist mdist)
 	{
-		if (mdist.is_in_phantom_set == IVP_FALSE)
+		if (!mdist.is_in_phantom_set)
 		{
-			mdist.is_in_phantom_set = IVP_TRUE;
-			mdist.disable_halfspace_optimization = IVP_TRUE;
+			mdist.is_in_phantom_set = true;
+			mdist.disable_halfspace_optimization = true;
 			{
 				IVP_Real_Object obj0 = mdist.get_synapse(0).get_object();
 				{
@@ -1095,10 +1100,10 @@ public unsafe partial class IVP_Mindist_Manager
 
 	public static void mindist_left_phantom(IVP_Mindist mdist)
 	{
-		if (mdist.is_in_phantom_set != IVP_FALSE)
+		if (mdist.is_in_phantom_set)
 		{
-			mdist.disable_halfspace_optimization = IVP_FALSE;
-			mdist.is_in_phantom_set = IVP_FALSE;
+			mdist.disable_halfspace_optimization = false;
+			mdist.is_in_phantom_set = false;
 			{
 				IVP_Synapse_Real syn0 = mdist.get_synapse(0);
 				IVP_Controller_Phantom cp0 = syn0.get_object().get_controller_phantom();
@@ -1156,7 +1161,7 @@ public unsafe partial class IVP_Mindist_Manager
 		{
 			if (mdist.get_length() > 0.0f)
 			{
-				if (mdist.is_in_phantom_set != IVP_FALSE)
+				if (mdist.is_in_phantom_set)
 				{
 					mindist_left_phantom(mdist);
 				}
@@ -1177,7 +1182,7 @@ public unsafe partial class IVP_Mindist_Manager
 			return;
 		}
 
-		IVP_BOOL full_collision;
+		bool full_collision;
 		if (obj0.get_controller_phantom() != null)
 		{
 			uncertanty += obj0.get_controller_phantom().exit_policy_extra_radius;
@@ -1189,22 +1194,22 @@ public unsafe partial class IVP_Mindist_Manager
 			full_collision = obj1.get_controller_phantom().full_collision;
 		}
 
-		if (mdist.is_recursive() == IVP_FALSE)
+		if (!mdist.is_recursive())
 		{
-			if (mdist.is_in_phantom_set == IVP_FALSE)
+			if (!mdist.is_in_phantom_set)
 			{
 				mindist_entered_phantom(mdist);
 				this.remove_exact_mindist(mdist);
 				insert_lazy_hull_mindist(mdist, uncertanty);
 			}
 		}
-		else if (full_collision == IVP_TRUE)
+		else if (full_collision)
 		{
 			mdist.exact_mindist_went_invalid(this);
 		}
 		else
 		{
-			if (mdist.is_in_phantom_set == IVP_FALSE)
+			if (!mdist.is_in_phantom_set)
 			{
 				mindist_entered_phantom(mdist);
 				this.remove_exact_mindist(mdist);

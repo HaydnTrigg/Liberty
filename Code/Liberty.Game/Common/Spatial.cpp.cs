@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.Spatial_cpp;
@@ -15,11 +18,11 @@ public static partial class Globals
 {
     public static ISpatialPartition? NewSpatial(string? type)
     {
-        if (CRuntime.StrICmp(type, "BSP") == 0)
+        if (string.Equals(type, "BSP", StringComparison.OrdinalIgnoreCase))
         {
             return new BspPartition();
         }
-        if (CRuntime.StrICmp(type, "Linear") == 0)
+        if (string.Equals(type, "Linear", StringComparison.OrdinalIgnoreCase))
         {
             return new LinearPartition();
         }
@@ -34,18 +37,11 @@ public static partial class Globals
 
 internal static partial class Spatial_cpp
 {
-    public partial class Plane : Geometry.Plane, IClone<Plane>
+    public partial class Plane : Geometry.Plane
     {
         public int classify_entry(Geometry.Sphere sphere)
         {
             return classify(sphere.center, sphere.radius);
-        }
-
-        public Plane Clone()
-        {
-            Plane copy = new Plane();
-            copy.CopyFrom(this);
-            return copy;
         }
 
         public void CopyFrom(Plane other)
@@ -55,7 +51,7 @@ internal static partial class Spatial_cpp
         }
     }
 
-    public partial class SplitTest : IClone<SplitTest>
+    public partial class SplitTest
     {
         public bool valid()
         {
@@ -82,20 +78,13 @@ internal static partial class Spatial_cpp
             }
         }
 
-        public void count(Plane p, StdVector<ISpatialPartition.Entry> entries)
+        public void count(Plane p, List<ISpatialPartition.Entry> entries)
         {
-            count(p, entries.data(), entries.size());
+            count(p, CollectionsMarshal.AsSpan(entries), entries.Count);
         }
 
         public uint[] counts = new uint[3];
         public Plane plane = new();
-
-        public SplitTest Clone()
-        {
-            SplitTest copy = new SplitTest();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(SplitTest other)
         {
@@ -106,7 +95,7 @@ internal static partial class Spatial_cpp
         }
     }
 
-    public partial class BspNode : IClone<BspNode>
+    public partial class BspNode
     {
         public BspNode()
         {
@@ -200,45 +189,20 @@ internal static partial class Spatial_cpp
         public Plane plane = new();
         public BspNode?[] child = new BspNode?[3];
         public ISpatialPartition.Entry[] entries = Arrays.New<ISpatialPartition.Entry>(8);
-
-        public BspNode Clone()
-        {
-            BspNode copy = new BspNode();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(BspNode other)
-        {
-            plane.CopyFrom(other.plane);
-            for (int i = 0; i < 3; i++)
-            {
-                child[i] = other.child[i];
-            }
-            for (int i = 0; i < 8; i++)
-            {
-                entries[i].CopyFrom(other.entries[i]);
-            }
-        }
     }
 
-    internal static StdList<BspNode> bsp_nodes = new(() => new BspNode());
+    internal static List<BspNode> bsp_nodes = [];
 
     internal static BspNode? new_node()
     {
-        return bsp_nodes.emplace_back();
+        BspNode node = new();
+        bsp_nodes.Add(node);
+        return node;
     }
 
     internal static void release_node(BspNode? node)
     {
-        for (StdList<BspNode>.Iterator it = bsp_nodes.begin(); it != bsp_nodes.end(); ++it)
-        {
-            if (node == it.Value)
-            {
-                bsp_nodes.erase(it);
-                break;
-            }
-        }
+        bsp_nodes.Remove(node!);
     }
 
     internal static Geometry.Sphere bounding_sphere(Geometry.Frustum frustum)
@@ -273,18 +237,17 @@ internal static partial class Spatial_cpp
 
         public override void clear()
         {
-            entries.resize(0);
+            entries.Clear();
         }
 
         public override void remove(object? @object)
         {
-            entries.erase(Std.remove_if(entries.begin(), entries.end(),
-                (ISpatialPartition.Entry entry) => entry.@object == @object), entries.end());
+            entries.RemoveAll(entry => entry.@object == @object);
         }
 
         public override void add(ISpatialPartition.Entry entry)
         {
-            entries.push_back(entry.Clone());
+            entries.Add(entry.Clone());
         }
 
         public override void build(global::System.ReadOnlySpan<ISpatialPartition.Entry> list, uint size)
@@ -313,7 +276,7 @@ internal static partial class Spatial_cpp
         {
         }
 
-        public StdVector<ISpatialPartition.Entry> entries = new(() => new ISpatialPartition.Entry());
+        public List<ISpatialPartition.Entry> entries = [];
     }
 
     public partial class BspPartition : ISpatialPartition
@@ -416,10 +379,10 @@ internal static partial class Spatial_cpp
 
         public override void build(global::System.ReadOnlySpan<ISpatialPartition.Entry> list, uint size)
         {
-            StdVector<ISpatialPartition.Entry> entries = new(() => new ISpatialPartition.Entry());
+            List<ISpatialPartition.Entry> entries = [];
             for (int i = 0; i < size; i++)
             {
-                entries.push_back(list[i].Clone());
+                entries.Add(list[i].Clone());
             }
             if (root == null)
             {
@@ -428,9 +391,9 @@ internal static partial class Spatial_cpp
             }
         }
 
-        public Plane split(StdVector<ISpatialPartition.Entry> entries, StdVector<ISpatialPartition.Entry> on, StdVector<ISpatialPartition.Entry> front, StdVector<ISpatialPartition.Entry> back)
+        public Plane split(List<ISpatialPartition.Entry> entries, List<ISpatialPartition.Entry> on, List<ISpatialPartition.Entry> front, List<ISpatialPartition.Entry> back)
         {
-            int n = entries.size();
+            int n = entries.Count;
             Vector sum = new Vector(0.0f, 0.0f, 0.0f);
             foreach (ISpatialPartition.Entry entry in entries)
             {
@@ -469,22 +432,22 @@ internal static partial class Spatial_cpp
                 switch (plane.classify_entry(entry.sphere))
                 {
                     case 1:
-                        front.push_back(entry.Clone());
+                        front.Add(entry.Clone());
                         break;
                     case 2:
-                        back.push_back(entry.Clone());
+                        back.Add(entry.Clone());
                         break;
                     default:
-                        on.push_back(entry.Clone());
+                        on.Add(entry.Clone());
                         break;
                 }
             }
             return plane;
         }
 
-        public void build_node(BspNode? node, StdVector<ISpatialPartition.Entry> entries)
+        public void build_node(BspNode? node, List<ISpatialPartition.Entry> entries)
         {
-            if (entries.size() <= 8)
+            if (entries.Count <= 8)
             {
                 foreach (ISpatialPartition.Entry entry in entries)
                 {
@@ -493,20 +456,20 @@ internal static partial class Spatial_cpp
                 return;
             }
 
-            StdVector<ISpatialPartition.Entry> on = new(() => new ISpatialPartition.Entry());
-            StdVector<ISpatialPartition.Entry> front = new(() => new ISpatialPartition.Entry());
-            StdVector<ISpatialPartition.Entry> back = new(() => new ISpatialPartition.Entry());
+            List<ISpatialPartition.Entry> on = [];
+            List<ISpatialPartition.Entry> front = [];
+            List<ISpatialPartition.Entry> back = [];
             node!.plane.CopyFrom(split(entries, on, front, back));
             foreach (ISpatialPartition.Entry entry in on)
             {
                 add_below(node, entry);
             }
-            if (!front.empty())
+            if (front.Count != 0)
             {
                 node.child[1] = new_node();
                 build_node(node.child[1], front);
             }
-            if (!back.empty())
+            if (back.Count != 0)
             {
                 node.child[2] = new_node();
                 build_node(node.child[2], back);

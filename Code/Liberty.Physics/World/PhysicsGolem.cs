@@ -54,7 +54,7 @@ public sealed class PhysicsGolem : IVP_Controller_Golem
 		ref readonly IVP_U_Matrix m_world_f_core = ref core.get_m_world_f_core_PSI();
 		IVP_U_Float_Point delta_position = default;
 		delta_position.subtract(in target_pos_ws, in m_world_f_core.get_position());
-		if (real_object.flags.shift_core_f_object_is_zero == IVP_FALSE)
+		if (!real_object.flags.shift_core_f_object_is_zero)
 		{
 			IVP_U_Float_Point shift_cs_os_ws = default;
 			m_world_f_core.vmult3(in real_object.get_shift_core_f_object(), ref shift_cs_os_ws);
@@ -90,7 +90,7 @@ public sealed class PhysicsGolem : IVP_Controller_Golem
 		IVP_U_Float_Point ivp_velocity = default;
 		ToIvp(ref ivp_velocity, velocity);
 		set_prime_position(in ivp_position, in ivp_velocity, in now);
-		set_prime_orientation(in ivp_orientation, in now);
+		set_prime_orientation(in ivp_orientation);
 	}
 
 	public void Wake()

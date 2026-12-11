@@ -12,8 +12,8 @@ public partial struct ContinualAnimHandle
     {
         if (handle != -1)
         {
-            DALib.Anim.ScriptStop(handle);
-            DALib.Anim.ReleaseScriptInstance(handle);
+            EngineHost.Anim.ScriptStop(handle);
+            EngineHost.Anim.ReleaseScriptInstance(handle);
             handle = -1;
         }
     }

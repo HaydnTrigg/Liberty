@@ -1,6 +1,8 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using Liberty.Platform.Interop;
 
@@ -14,8 +16,13 @@ public static class Platform
 
     public const string SpewFileName = "FLSpew.txt";
 
+    public static CultureInfo UserCulture => userCulture ?? CultureInfo.CurrentCulture;
+
+    private static CultureInfo? userCulture;
+
     public static void Start(PlatformOptions options)
     {
+        UseInvariantCulture();
         Options = options;
         CrashDumps.Install(options.Program);
         try
@@ -35,6 +42,15 @@ public static class Platform
                 Log.OpenFile(Path.Combine(folder, SpewFileName), LogSeverity.Trace4, append: false);
             }
         }
+    }
+
+    public static void UseInvariantCulture()
+    {
+        userCulture ??= CultureInfo.CurrentCulture;
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
     }
 
     public static void Stop()
@@ -64,10 +80,10 @@ public static class Platform
         }
     }
 
-    public static unsafe MemoryStatus GetMemoryStatus()
+    public static MemoryStatus GetMemoryStatus()
     {
-        Kernel32.MemoryStatusEx status = new() { Length = (uint)sizeof(Kernel32.MemoryStatusEx) };
-        Kernel32.GlobalMemoryStatusEx(&status);
+        Kernel32.MemoryStatusEx status = new() { Length = (uint)Marshal.SizeOf<Kernel32.MemoryStatusEx>() };
+        Kernel32.GlobalMemoryStatusEx(ref status);
         return new MemoryStatus(status.TotalPhysical, status.AvailableVirtual);
     }
 }

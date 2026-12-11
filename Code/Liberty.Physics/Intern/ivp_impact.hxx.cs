@@ -17,18 +17,18 @@ public partial class IVP_Impact_System
 	private void add_pushed_core_to_impact_system(IVP_Core new_core)
 	{
 		i_s_pushed_cores.add(new_core);
-		new_core.old_sync_info.was_pushed_during_i_s = IVP_TRUE;
+		new_core.old_sync_info.was_pushed_during_i_s = true;
 	}
 
-	private IVP_BOOL core_was_already_pushed_in_system(IVP_Core test_core)
+	private bool core_was_already_pushed_in_system(IVP_Core test_core)
 	{
 		return test_core.old_sync_info.was_pushed_during_i_s;
 	}
 
-	private IVP_BOOL core_is_already_known_to_system(IVP_Core test_core)
+	private bool core_is_already_known_to_system(IVP_Core test_core)
 	{
 		object p = test_core.old_sync_info;
-		return ivp_bool(p != null);
+		return (p != null);
 	}
 }
 
@@ -36,7 +36,7 @@ public ref partial struct IVP_Impact_Solver
 {
 	internal IVP_FLOAT rescue_speed_impact_solver;
 	internal IVP_Array2<IVP_DOUBLE> virt_mass;
-	internal IVP_BOOL delaying_is_allowed;
+	internal bool delaying_is_allowed;
 	internal ref IVP_U_Matrix m_world_f_core_0;
 	internal ref IVP_U_Matrix m_world_f_core_1;
 	internal IVP_Array2<IVP_U_Float_Point> rot_speed;

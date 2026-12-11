@@ -1,10 +1,36 @@
 
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Liberty.Files.Text;
+
 namespace Liberty.Client;
 using static Liberty.Client.Intro_cpp;
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential, Pack = 1)]
 public partial struct TGAHeader
 {
+    public const int Size = 18;
+
+    public static TGAHeader Read(global::System.ReadOnlySpan<byte> file)
+    {
+        return new TGAHeader
+        {
+            id_length = file[0],
+            color_map_type = file[1],
+            image_type = file[2],
+            color_map_first = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[3..]),
+            color_map_length = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[5..]),
+            color_map_bits = file[7],
+            x_origin = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[8..]),
+            y_origin = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[10..]),
+            width = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[12..]),
+            height = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[14..]),
+            bits = file[16],
+            descriptor = file[17],
+        };
+    }
+
     public readonly bool has_alpha()
     {
         if ((image_type & 7) == 1)
@@ -50,7 +76,7 @@ public partial struct TGAHeader
         {
             return (color_map_size() + 6) * 3 + id_length;
         }
-        return id_length + global::System.Runtime.CompilerServices.Unsafe.SizeOf<TGAHeader>();
+        return id_length + Size;
     }
 
     public byte id_length;
@@ -71,13 +97,13 @@ public partial class MappedFile : global::System.IDisposable
 {
     public MappedFile(global::Liberty.Files.FileSystems.FileSystem? fs)
     {
-        this.fs = new(fs);
+        this.fs = fs;
+        fs?.AddReference();
     }
 
     protected virtual void Destruct()
     {
         close();
-        fs.Dispose();
     }
 
     public void Delete() => Destruct();
@@ -87,16 +113,16 @@ public partial class MappedFile : global::System.IDisposable
     public global::Liberty.Files.FileSystems.GenResult open(string? name)
     {
         global::Liberty.Files.FileSystems.OpenDescription desc = new(name);
-        if ((file = fs.ptr.OpenChild(desc)) == global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
+        if ((file = fs!.OpenChild(desc)) == global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
         {
             return (global::Liberty.Files.FileSystems.GenResult)(-8);
         }
-        fs.ptr.GetSize(file, out _);
+        fs.GetSize(file, out _);
         if (file == 0)
         {
             return global::Liberty.Files.FileSystems.GenResult.FileError;
         }
-        if ((view = fs.ptr.MapViewBytes(file, 0, 0)) == null)
+        if ((view = fs.MapView(file, 0, 0)) == null)
         {
             return global::Liberty.Files.FileSystems.GenResult.Generic;
         }
@@ -107,20 +133,17 @@ public partial class MappedFile : global::System.IDisposable
     {
         if (file != global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
         {
-            if (view != null)
-            {
-                fs.ptr.UnmapView(view);
-                view = null;
-            }
-            fs.ptr.CloseHandle(file);
+            view = null;
+            fs!.CloseHandle(file);
             file = global::Liberty.Files.FileSystems.FileSystem.InvalidHandle;
         }
-        fs.free();
+        fs?.Release();
+        fs = null;
     }
 
     public nint file = global::Liberty.Files.FileSystems.FileSystem.InvalidHandle;
     public byte[]? view;
-    public global::Liberty.Game.Runtime.ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
+    public global::Liberty.Files.FileSystems.FileSystem? fs;
 }
 
 public delegate bool ServerCompare(ServerInfo? a, ServerInfo? b);
@@ -172,7 +195,7 @@ public partial class TypeSelect : Win3D, Event.Handler
         }
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         time = 1.0;
         base.setup(parent, param);
@@ -195,7 +218,7 @@ public partial class TypeSelect : Win3D, Event.Handler
 
     private static bool handle_command_asked = false;
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command != TEXTMSGBUTTON_CLICKED)
         {
@@ -203,7 +226,7 @@ public partial class TypeSelect : Win3D, Event.Handler
         }
 
         InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-        switch (wParam.Value)
+        switch (value)
         {
             case INTRO_MULTIPLAYER:
             {
@@ -222,7 +245,7 @@ public partial class TypeSelect : Win3D, Event.Handler
                         enumerateLan = true;
                         useInternet = choice == 1;
                         loginMgr.ResetServerLists();
-                        return slide_out(wParam.AsInt());
+                        return slide_out(value);
                     }
                 }
                 return true;
@@ -231,7 +254,7 @@ public partial class TypeSelect : Win3D, Event.Handler
             case INTRO_LOAD_GAME:
             case INTRO_OPTIONS:
             case INTRO_NEW_GAME:
-                return slide_out(wParam.AsInt());
+                return slide_out(value);
 
             case INTRO_EXIT:
                 NN_Exit_Open();
@@ -286,7 +309,7 @@ public partial class TypeSelect : Win3D, Event.Handler
         float height = (uint)Font.FindFont("Normal").get_height() * 0.002f;
         for (int i = 0; i < BUTTON_COUNT; i++)
         {
-            StaticControl? frame = (StaticControl?)Win3D_CreateWindow("bImg", "StaticControl", this, 0);
+            StaticControl? frame = (StaticControl?)Win3D_CreateWindow("bImg", "StaticControl", this, null);
             frames[i] = frame;
             if (frame != null)
             {
@@ -307,15 +330,14 @@ public partial class TypeSelect : Win3D, Event.Handler
         }
         time = -2.0;
 
-        versionText = (TextControl?)Win3D_CreateWindow("Version", "TextControl", this, 0);
+        versionText = (TextControl?)Win3D_CreateWindow("Version", "TextControl", this, null);
         if (versionText != null)
         {
             versionText.init("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, 0, 1, 0, false);
             string format = "";
             LoadResourceString(1271, ref format, 256);
-            ushort hiword = (ushort)(clientVersion >> 16);
-            string version = Text.Fit(CFormat.Swprintf(format, (int)(byte)(hiword >> 8), hiword & 0xFF), 255);
-            versionText.handle_message(TEXT_SET_TEXT, version, 0);
+            string version = ResourceFormat.FormatWide(format, (int)(byte)(clientVersion >> 24), (int)((clientVersion >> 16) & 0xFF));
+            versionText.replace_text(version);
         }
         ((Event.Handler)this).add(USER_CANCEL);
     }
@@ -408,7 +430,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         motd.CopyFrom(null);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         base.setup(parent, 0);
         next = INTRO_NONE;
@@ -434,7 +456,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         sortImageAscending = table.Arrow().get_context().create_image("interface\\intro\\images\\DownPip.bmp");
         for (int i = 0; i < COLUMN_COUNT; i++)
         {
-            headers[i].nodes.clear();
+            headers[i].nodes.Clear();
             ReadInfocard(characterHeadings[i], headers[i]);
             ascending[i] = true;
             ToolTipInfo? tip = table.Arrow().get_cell_tip(0, (uint)i);
@@ -443,19 +465,19 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                 tip.ids = characterTips[i];
             }
         }
-        nameHeading.nodes.clear();
+        nameHeading.nodes.Clear();
         RichText_ReadInfocard(1833, nameHeading);
-        descriptionHeading.nodes.clear();
+        descriptionHeading.nodes.Clear();
         RichText_ReadInfocard(1860, descriptionHeading);
-        passwordText.nodes.clear();
+        passwordText.nodes.Clear();
         RichText_ReadInfocard(1872, passwordText);
-        noNewPlayersText.nodes.clear();
+        noNewPlayersText.nodes.Clear();
         RichText_ReadInfocard(1871, noNewPlayersText);
-        titleText.nodes.clear();
+        titleText.nodes.Clear();
         ReadInfocard(0x6004E, titleText);
-        motdHeading.nodes.clear();
+        motdHeading.nodes.Clear();
         ReadInfocard(0x60007, motdHeading);
-        notesHeading.nodes.clear();
+        notesHeading.nodes.Clear();
         ReadInfocard(0x6007C, notesHeading);
 
         table.Arrow().set_line_color(colorLightBlueAlpha);
@@ -531,7 +553,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
 
     public void show_headings()
     {
-        if (table.Arrow().columns.size() == COLUMN_COUNT)
+        if (table.Arrow().columns.Length == COLUMN_COUNT)
         {
             for (uint column = 0; column < COLUMN_COUNT; column++)
             {
@@ -602,7 +624,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
             scroll.Arrow().hide();
         }
 
-        StdVector<CCharacterSet.CharacterInfo?> characters = new(count);
+        CCharacterSet.CharacterInfo?[] characters = new CCharacterSet.CharacterInfo?[count];
         for (int i = 0; i < count; i++)
         {
             characters[i] = loginMgr.GetCharacter(i);
@@ -611,7 +633,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         if (count != 0)
         {
             bool up = ascending[sortColumn];
-            Std.sort(characters.begin(), characters.end(), (CCharacterSet.CharacterInfo? a, CCharacterSet.CharacterInfo? b) =>
+            characters = [.. characters.Order(Comparer<CCharacterSet.CharacterInfo?>.Create((a, b) =>
             {
                 int order = 0;
                 switch (sortColumn)
@@ -632,8 +654,8 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                         order = CompareCharacterSystems(a, b);
                         break;
                 }
-                return up ? order < 0 : order > 0;
-            });
+                return up ? order : -Math.Sign(order);
+            }))];
         }
         else
         {
@@ -677,8 +699,8 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         bool active = !info.inUse;
         bool isSelected = active && info.id == selected;
         set_text(row, COLUMN_NAME, info.name, active, isSelected);
-        set_text(row, COLUMN_MONEY, CFormat.Swprintf("%d", (int)info.money), active, isSelected);
-        set_text(row, COLUMN_RANK, CFormat.Swprintf("%u", info.rank), active, isSelected);
+        set_text(row, COLUMN_MONEY, ((int)info.money).ToString(CultureInfo.InvariantCulture), active, isSelected);
+        set_text(row, COLUMN_RANK, info.rank.ToString(CultureInfo.InvariantCulture), active, isSelected);
         set_cell(row, COLUMN_SHIP, Chat_GetShipName(info.shipArch), active, isSelected);
         set_cell(row, COLUMN_SYSTEM, Chat_GetSystemName(info.system), active, isSelected);
 
@@ -695,12 +717,12 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         return (PageCharacterSelect.CharRowData?)table.Arrow().get_row(row).data.ptr;
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            switch (wParam.Value)
+            switch (value)
             {
                 case PAGE_BUTTON_MAIN_MENU:
                     close();
@@ -742,7 +764,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
         switch (command)
         {
             case TABLE_SELECTED:
-                if (wParam != MsgArg.Of(table.ToT()))
+                if (sender != table.ToT())
                 {
                     break;
                 }
@@ -750,11 +772,11 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                 return true;
 
             case CONFIRM_ANSWERED:
-                if (wParam == 0)
+                if (value == 0)
                 {
-                    handle_command(TEXTMSGBUTTON_CLICKED, PAGE_BUTTON_CANCELLED, 0);
+                    handle_command(TEXTMSGBUTTON_CLICKED, null, PAGE_BUTTON_CANCELLED);
                 }
-                else if (wParam == 1)
+                else if (value == 1)
                 {
                     uint row = 0;
                     if (!table.Arrow().get_selection(ref row))
@@ -792,10 +814,10 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                 return true;
 
             case TABLE_CLICKED:
-                if (wParam == MsgArg.Of(table.ToT()))
+                if (sender == table.ToT())
                 {
-                    uint column = (uint)(lParam.Value & 0xFFFF);
-                    if ((lParam.Value & 0xFFFF0000) == 0 && column < COLUMN_COUNT)
+                    uint column = (uint)(value & 0xFFFF);
+                    if ((value & 0xFFFF0000) == 0 && column < COLUMN_COUNT)
                     {
                         if (column == sortColumn)
                         {
@@ -821,7 +843,7 @@ public partial class PageCharacterSelect : UIPage.MasterWin
                 return true;
 
             case TABLE_DOUBLECLICKED:
-                if (wParam == MsgArg.Of(table.ToT()))
+                if (sender == table.ToT())
                 {
                     close();
                     choice = 1;
@@ -1050,12 +1072,12 @@ public partial class PageCharacterSelect : UIPage.MasterWin
 
                     case 2:
                     {
-                        createCharacter.info = default;
+                        createCharacter.info = new SCreateCharacterInfo();
                         NewChar.Faction from = loginMgr.GetNewCharacters()[0];
                         createCharacter.info.nickName = from.id;
-                        createCharacter.info.@base = from.bases.begin().Value;
-                        createCharacter.info.package = from.packages.begin().Value;
-                        createCharacter.info.pilot = from.pilots.begin().Value;
+                        createCharacter.info.@base = from.bases.Min;
+                        createCharacter.info.package = from.packages.Min;
+                        createCharacter.info.pilot = from.pilots.Min;
                         next = INTRO_NEW_CHARACTER;
                         break;
                     }
@@ -1241,11 +1263,11 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
         title.CopyFrom(null);
     }
 
-    public StdVector<Win3D?> page_windows()
+    public Win3D?[] page_windows()
     {
-        return new StdVector<Win3D?>(new Win3D?[] { money.ToT(), rank.ToT(), location.ToT(), ship.ToT(), loadCharacter.ToT(),
-            deleteCharacter.ToT(), mainMenu.ToT(), scroll.ToT(), descriptions.ToT(), times.ToT(), moneyLabel.ToT(),
-            rankLabel.ToT(), locationLabel.ToT(), shipLabel.ToT(), title.ToT() });
+        return [money.ToT(), rank.ToT(), location.ToT(), ship.ToT(), loadCharacter.ToT(), deleteCharacter.ToT(), mainMenu.ToT(),
+            scroll.ToT(), descriptions.ToT(), times.ToT(), moneyLabel.ToT(), rankLabel.ToT(), locationLabel.ToT(), shipLabel.ToT(),
+            title.ToT()];
     }
 
     public void show_none()
@@ -1262,14 +1284,14 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
 
     public static void set_label(RichTextWin? label, RenderDisplayList text, uint ids)
     {
-        text.nodes.clear();
+        text.nodes.Clear();
         RichText_ReadInfocard(ids, text);
         label.clear();
         label.append(new StyleNode(RICHTEXT_LABEL_STYLE));
         label.append(new RDLRefNode(text));
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         base.setup(parent, 0);
         next = INTRO_NONE;
@@ -1324,7 +1346,7 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
         set_label(rankLabel.ToT(), rankText, 1516);
         set_label(locationLabel.ToT(), locationText, 1427);
         set_label(shipLabel.ToT(), shipText, 1425);
-        titleText.nodes.clear();
+        titleText.nodes.Clear();
         RichText_ReadInfocard(1269, titleText);
         title.Arrow().clear();
         title.Arrow().append(new StyleNode(RICHTEXT_TITLE_STYLE));
@@ -1368,13 +1390,11 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
             return;
         }
 
-        string text = Text.Fit(CFormat.Swprintf("%d", (int)info.money), 127);
         money.Arrow().clear();
-        set_value(money.ToT(), text);
+        set_value(money.ToT(), ((int)info.money).ToString(CultureInfo.InvariantCulture));
 
-        text = Text.Fit(CFormat.Swprintf("%d", (int)info.rank), 127);
         rank.Arrow().clear();
-        set_value(rank.ToT(), text);
+        set_value(rank.ToT(), ((int)info.rank).ToString(CultureInfo.InvariantCulture));
 
         ship.Arrow().clear();
         if (info.shipArch != 0)
@@ -1444,15 +1464,15 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
 
     public CCharacterSet.CharacterInfo? selected_character()
     {
-        return descriptions.Arrow().get_value(descriptions.Arrow().selected).AsObject<CCharacterSet.CharacterInfo>();
+        return (CCharacterSet.CharacterInfo?)descriptions.Arrow().get_value(descriptions.Arrow().selected);
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            switch (wParam.Value)
+            switch (value)
             {
                 case PAGE_BUTTON_LOAD:
                     if (!closing)
@@ -1501,19 +1521,19 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
         switch (command)
         {
             case LISTBOX_CLICKED:
-                descriptions.Arrow().set_selected(lParam.AsInt());
-                times.Arrow().set_selected(lParam.AsInt());
-                show(descriptions.Arrow().get_value(lParam.AsInt()).AsObject<CCharacterSet.CharacterInfo>());
+                descriptions.Arrow().set_selected(value);
+                times.Arrow().set_selected(value);
+                show((CCharacterSet.CharacterInfo?)descriptions.Arrow().get_value(value));
                 return false;
 
             case CONFIRM_ANSWERED:
-                if (wParam == 0)
+                if (value == 0)
                 {
-                    handle_command(TEXTMSGBUTTON_CLICKED, PAGE_BUTTON_CANCELLED, 0);
+                    handle_command(TEXTMSGBUTTON_CLICKED, null, PAGE_BUTTON_CANCELLED);
                 }
-                else if (wParam == 1)
+                else if (value == 1)
                 {
-                    handle_command(TEXTMSGBUTTON_CLICKED, PAGE_BUTTON_DELETE, 0);
+                    handle_command(TEXTMSGBUTTON_CLICKED, null, PAGE_BUTTON_DELETE);
                 }
                 return true;
 
@@ -1589,10 +1609,9 @@ public partial class PageCharacterSelectSingle : UIPage.MasterWin
             }
 
             string description = LoadSave_GetDescription(info);
-            string time = filetime_to_wstring(new FILETIME(info.fileTimeLow, info.fileTimeHigh));
-            MsgArg value = MsgArg.Of(info);
-            descriptions.Arrow().add(description, value);
-            times.Arrow().add(time, value);
+            string time = filetime_to_wstring((long)((ulong)info.fileTimeHigh << 32 | info.fileTimeLow));
+            descriptions.Arrow().add(description, info);
+            times.Arrow().add(time, info);
             shown++;
         }
 
@@ -1863,15 +1882,15 @@ public partial class PageServerSelect : UIPage.MasterWin
 
     public static void read_text(RenderDisplayList list, uint ids, ushort style)
     {
-        list.nodes.clear();
+        list.nodes.Clear();
         if (style != 0)
         {
-            list.nodes.push_back(new RDLNodePtr(new StyleNode(style)));
+            list.nodes.Add(new RDLNodePtr(new StyleNode(style)));
         }
         ReadInfocard(ids, list);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         if (!base.setup(parent, 0))
         {
@@ -1893,16 +1912,15 @@ public partial class PageServerSelect : UIPage.MasterWin
         subtitle.CopyFrom(find("SubTitle"));
         legend.CopyFrom(find("Legend"));
 
-        version = (TextControl?)Win3D_CreateWindow("Version", "TextControl", this, 0);
+        version = (TextControl?)Win3D_CreateWindow("Version", "TextControl", this, null);
         if (version != null)
         {
             float height = (uint)Font.FindFont("Normal").get_height() * 0.002f;
             version.init("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, 0, 1, 0, false);
             string format = "";
             LoadResourceString(1271, ref format, 256);
-            ushort hiword = (ushort)(clientVersion >> 16);
-            string text = Text.Fit(CFormat.Swprintf(format, (int)(byte)(hiword >> 8), hiword & 0xFF), 255);
-            version.handle_message(TEXT_SET_TEXT, text, 0);
+            string text = ResourceFormat.FormatWide(format, (int)(byte)(clientVersion >> 24), (int)((clientVersion >> 16) & 0xFF));
+            version.replace_text(text);
             version.hide();
         }
         ((Event.Handler)this).add(USER_CANCEL);
@@ -1922,17 +1940,17 @@ public partial class PageServerSelect : UIPage.MasterWin
         refresh.Arrow().get_tool_tip().ids = 2761;
         table.Arrow().set_tip_mode(UIFastTable.TIP_CELL);
 
-        yesText.nodes.clear();
+        yesText.nodes.Clear();
         RichText_ReadInfocard(1831, yesText);
-        noText.nodes.clear();
+        noText.nodes.Clear();
         RichText_ReadInfocard(1832, noText);
         pingNotAsked.CopyFrom(TextList("????"));
         pingNoAnswer.CopyFrom(TextList("--"));
-        detailsHeading.nodes.clear();
+        detailsHeading.nodes.Clear();
         RichText_ReadInfocard(1860, detailsHeading);
-        passwordText.nodes.clear();
+        passwordText.nodes.Clear();
         RichText_ReadInfocard(1872, passwordText);
-        noNewPlayersText.nodes.clear();
+        noNewPlayersText.nodes.Clear();
         RichText_ReadInfocard(1871, noNewPlayersText);
         read_text(notesHeading, 0x6007C, 0);
         read_text(subtitleText, 0x6007D, RICHTEXT_SUBTITLE_STYLE);
@@ -1944,7 +1962,7 @@ public partial class PageServerSelect : UIPage.MasterWin
 
         for (int i = 0; i < COLUMN_COUNT; i++)
         {
-            headers[i].nodes.clear();
+            headers[i].nodes.Clear();
             RichText_ReadInfocard(serverHeadings[i], headers[i]);
             ToolTipInfo? tip = table.Arrow().get_cell_tip(0, (uint)i);
             if (tip != null)
@@ -2018,7 +2036,7 @@ public partial class PageServerSelect : UIPage.MasterWin
 
     public void show_headings()
     {
-        if (table.Arrow().columns.size() == COLUMN_COUNT)
+        if (table.Arrow().columns.Length == COLUMN_COUNT)
         {
             for (uint column = 0; column < COLUMN_COUNT; column++)
             {
@@ -2148,11 +2166,11 @@ public partial class PageServerSelect : UIPage.MasterWin
 
     public void fill()
     {
-        StdVector<ServerInfo?> servers = new();
+        global::System.Collections.Generic.List<ServerInfo?> servers = new();
         global::System.Func<ServerInfo?, ServerInfo?, bool> compare = (ascending[sortColumn] ? serverLess[sortColumn] : serverGreater[sortColumn]).Invoke;
         loginMgr.GetServerList(servers, compare, filter);
         table.Arrow().clear_selection();
-        int count = servers.size();
+        int count = servers.Count;
         int rows = (int)table.Arrow().get_row_count();
         scroll.Arrow().set_range(0.0f, (float)count);
         int page = rows - 1;
@@ -2194,7 +2212,7 @@ public partial class PageServerSelect : UIPage.MasterWin
     public void set_ref(uint row, uint column, RenderDisplayList text, bool active, bool isSelected)
     {
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new RDLRefNode(text)));
+        list.nodes.Add(new RDLNodePtr(new RDLRefNode(text)));
         set_cell(row, column, list, active, isSelected);
     }
 
@@ -2214,28 +2232,24 @@ public partial class PageServerSelect : UIPage.MasterWin
         }
         else
         {
-            set_text(row, COLUMN_PING, CFormat.Swprintf("%u", server.ping), active, isSelected);
+            set_text(row, COLUMN_PING, server.ping.ToString(CultureInfo.InvariantCulture), active, isSelected);
         }
 
         set_cell(row, COLUMN_LOGIN, loginMgr.HasLogin(server) ? yesText : noText, active, isSelected);
         set_text(row, COLUMN_NAME, server.name, active, isSelected);
         {
-            string maxPlayers = CFormat.Swprintf("%u", server.maxPlayers);
-            string players = CFormat.Swprintf("%u", server.players) + "/";
-            set_text(row, COLUMN_PLAYERS, players + maxPlayers, active, isSelected);
+            set_text(row, COLUMN_PLAYERS, $"{server.players}/{server.maxPlayers}", active, isSelected);
         }
 
         {
-            string minor = CFormat.Swprintf("%d", (ushort)(server.version >> 16) & 0xFF);
-            string major = CFormat.Swprintf("%d", (int)(byte)((ushort)(server.version >> 16) >> 8)) + ".";
-            string text = major + minor;
+            string text = $"{(byte)(server.version >> 24)}.{(server.version >> 16) & 0xFF}";
             RenderDisplayList list = new();
             if (server.version != clientVersion)
             {
                 TextRenderAttributes red = new(false, false, false, 0, 0x1D1DBF);
-                list.nodes.push_back(new RDLNodePtr(new TRANode(red, 0xFFFFFF00, 0)));
+                list.nodes.Add(new RDLNodePtr(new TRANode(red, 0xFFFFFF00, 0)));
             }
-            list.nodes.push_back(new RDLNodePtr(new TextNode(text, -1)));
+            list.nodes.Add(new RDLNodePtr(new TextNode(text, -1)));
             set_cell(row, COLUMN_VERSION, list, active, isSelected);
         }
 
@@ -2245,11 +2259,11 @@ public partial class PageServerSelect : UIPage.MasterWin
             RenderDisplayList marks = new();
             if (server.password)
             {
-                marks.nodes.push_back(new RDLNodePtr(new ImageNode(isSelected ? locked : active ? blueLocked : grayLocked)));
+                marks.nodes.Add(new RDLNodePtr(new ImageNode(isSelected ? locked : active ? blueLocked : grayLocked)));
             }
             if (server.allowPvp)
             {
-                marks.nodes.push_back(new RDLNodePtr(new ImageNode(isSelected ? skull : active ? blueSkull : graySkull)));
+                marks.nodes.Add(new RDLNodePtr(new ImageNode(isSelected ? skull : active ? blueSkull : graySkull)));
             }
             set_cell(row, COLUMN_MARKS, marks, active, isSelected);
         }
@@ -2307,12 +2321,12 @@ public partial class PageServerSelect : UIPage.MasterWin
         return true;
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            switch (wParam.Value)
+            switch (value)
             {
                 case SERVER_BUTTON_FILTER:
                     set_tips(false);
@@ -2351,10 +2365,10 @@ public partial class PageServerSelect : UIPage.MasterWin
         switch (command)
         {
             case TABLE_CLICKED:
-                if (wParam == MsgArg.Of(table.ToT()))
+                if (sender == table.ToT())
                 {
-                    uint column = (uint)(lParam.Value & 0xFFFF);
-                    if ((lParam.Value & 0xFFFF0000) == 0 && column < COLUMN_COUNT)
+                    uint column = (uint)(value & 0xFFFF);
+                    if ((value & 0xFFFF0000) == 0 && column < COLUMN_COUNT)
                     {
                         if (column == sortColumn)
                         {
@@ -2376,7 +2390,7 @@ public partial class PageServerSelect : UIPage.MasterWin
                 break;
 
             case TABLE_SELECTED:
-                if (wParam == MsgArg.Of(table.ToT()))
+                if (sender == table.ToT())
                 {
                     clear_details();
                     uint old = selected;
@@ -2398,7 +2412,7 @@ public partial class PageServerSelect : UIPage.MasterWin
                 break;
 
             case TABLE_DOUBLECLICKED:
-                if (wParam == MsgArg.Of(table.ToT()))
+                if (sender == table.ToT())
                 {
                     bool connected = false;
                     if (connect_selected(ref connected) && connected)
@@ -2527,16 +2541,14 @@ public partial class PageServerSelect : UIPage.MasterWin
     {
         if (!loginMgr.SetServer(server))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/Interface/Intro.cpp", 3381,
-                "Internal error: invalid server data.\n");
+            GameLog.Error("Lancer/Interface/Intro.cpp(3381) : ERROR:General:Internal error: invalid server data.\n");
             return false;
         }
 
         string password = "";
         if (server.password && !NN_GeneralDialogs_PromptText(0x60071, ref password))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/Interface/Intro.cpp", 3388,
-                "Password cancelled.\n");
+            GameLog.Notice("Lancer/Interface/Intro.cpp(3388) : NOTICE:General:Password cancelled.\n");
             return false;
         }
         loginMgr.serverPassword = password;
@@ -2544,8 +2556,7 @@ public partial class PageServerSelect : UIPage.MasterWin
         {
             return true;
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/Interface/Intro.cpp", 3394,
-            "Failed to connect to the server.\n");
+        GameLog.Notice("Lancer/Interface/Intro.cpp(3394) : NOTICE:General:Failed to connect to the server.\n");
         return false;
     }
 
@@ -2660,7 +2671,7 @@ public partial class PageAccountSelect : UIPage.MasterWin
 
     private const string setup_keyChars = "0123456789-ABCDEF";
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         if (!base.setup(parent, 0))
         {
@@ -2677,15 +2688,15 @@ public partial class PageAccountSelect : UIPage.MasterWin
         back.Arrow().get_tool_tip().ids = 2758;
         ((Event.Handler)this).add(USER_CANCEL);
 
-        explainText.nodes.clear();
-        explainText.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        explainText.nodes.Clear();
+        explainText.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         ReadInfocard(0x60005, explainText);
 
         accountID.Arrow().set_use_style(true);
         accountID.Arrow().set_ime(false);
-        accountID.Arrow().get_style().nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
-        accountID.Arrow().get_prefix().nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
-        accountID.Arrow().get_prefix().nodes.push_back(new RDLNodePtr(new TextNode(" ", -1)));
+        accountID.Arrow().get_style().nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        accountID.Arrow().get_prefix().nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+        accountID.Arrow().get_prefix().nodes.Add(new RDLNodePtr(new TextNode(" ", -1)));
         accountID.Arrow().set_max_length(40);
         accountID.Arrow().set_outline(true);
         accountID.Arrow().set_outline_color(colorLightBlueAlpha);
@@ -2703,7 +2714,7 @@ public partial class PageAccountSelect : UIPage.MasterWin
         if (CPlayerAccount.GenerateTextKey(ref key))
         {
             string text = key;
-            accountID.Arrow().set_text(text, in global::System.Runtime.CompilerServices.Unsafe.NullRef<RGBA>());
+            accountID.Arrow().set_text(text);
         }
         accountID.Arrow().focus();
 
@@ -2800,12 +2811,12 @@ public partial class PageAccountSelect : UIPage.MasterWin
         string text = "";
         accountID.Arrow().get_text(ref text, 41);
         char[] chars = text.ToCharArray();
-        for (int p = 0; p < chars.Length && chars[p] != '\0'; p++)
+        for (int p = 0; p < chars.Length; p++)
         {
-            chars[p] = CRuntime.tolower(chars[p]);
+            char c = chars[p];
+            chars[p] = c is >= 'A' and <= 'Z' ? (char)(c + ('a' - 'A')) : c > (char)0xFF ? '?' : c;
         }
-        text = new string(chars);
-        string key = CRuntime.FromAnsi(CRuntime.Ansi(text));
+        string key = new string(chars);
         if (CPlayerAccount.SetTextKey(ref key))
         {
             close();
@@ -2818,12 +2829,12 @@ public partial class PageAccountSelect : UIPage.MasterWin
         }
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            switch (wParam.Value)
+            switch (value)
             {
                 case ACCOUNT_BUTTON_SELECT_SERVER:
                     accept();
@@ -2895,7 +2906,7 @@ public partial class PageOptions : UIPage.MasterWin
         preferences = null;
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         base.setup(parent, 0);
         next = INTRO_NONE;
@@ -2903,12 +2914,12 @@ public partial class PageOptions : UIPage.MasterWin
         return true;
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            if (wParam != TEXTMSGBUTTON_BACK)
+            if (value != TEXTMSGBUTTON_BACK)
             {
                 return false;
             }
@@ -3262,10 +3273,10 @@ public partial class IntroFocus : IEnvironment
             LoadingScreen_Start();
             glViewportCamera(null);
             glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            glClear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
             locationController.draw_current_room();
             image.draw();
-            glClear(GL_DEPTH_BUFFER_BIT);
+            glClear(global::Liberty.Graphics.ClearFlags.Depth);
             Win3D_Draw();
             if (!Timing_IsSuspended())
             {
@@ -3382,7 +3393,7 @@ public partial class IntroFocus : IEnvironment
                     {
                         this.state = INTRO_CHARACTERS;
                     }
-                    else if (loginMgr.SelectCharacter(loginMgr.FindCharacter(Text.FromWide(playerName))))
+                    else if (loginMgr.SelectCharacter(loginMgr.FindCharacter(playerName)))
                     {
                         this.state = INTRO_GAME;
                     }
@@ -3529,8 +3540,7 @@ public partial class IntroFocus : IEnvironment
                 CCharacterSet.CharacterInfo? newGame = loginMgr.GetNewGameCharacter();
                 if (newGame == null)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/Interface/Intro.cpp", 4433,
-                        "New game character file not found\n");
+                    GameLog.Error("Lancer/Interface/Intro.cpp(4433) : *** ERROR: New game character file not found\n");
                     this.state = INTRO_MENU;
                 }
                 else
@@ -3563,18 +3573,17 @@ public partial class Image
     protected override void Destruct()
     {
         release();
-        image.Dispose();
         base.Destruct();
     }
 
     public void release()
     {
-        image.free();
+        image = null;
     }
 
     public bool load_bmp(string? file)
     {
-        if (image.IsTrue())
+        if (image != null)
         {
             return true;
         }
@@ -3612,16 +3621,15 @@ public partial class Image
             PixelFormatID dst = new(32, 8, 8, 8, 0);
             byte[] bits = new byte[dib.dsBm.bmWidthBytes * dib.dsBm.bmHeight];
             global::System.Runtime.InteropServices.Marshal.Copy(dib.dsBm.bmBits, bits, 0, bits.Length);
-            global::Liberty.Client.Ximage.BIGIMAGEDESC desc = new(ClientDALib.Pipeline, ClientDALib.TextureLib, ref dst.pf, bits, ref src.pf, dib.dsBm.bmWidth,
+            global::Liberty.Client.Ximage.BIGIMAGEDESC desc = new(RenderHost.Pipeline, RenderHost.Textures, ref dst.pf, bits, ref src.pf, dib.dsBm.bmWidth,
                 dib.dsBm.bmHeight, dib.dsBm.bmWidthBytes, QuadCache.DrawImage);
-            if ((image.Out() = global::Liberty.Client.Ximage.BigImage.Create(desc)) != null)
+            if ((image = global::Liberty.Client.Ximage.BigImage.Create(desc)) != null)
             {
                 result = true;
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/Interface/Intro.cpp", 266,
-                    "Failed to create a BigImage from an image source!\n");
+                GameLog.Error("Lancer/Interface/Intro.cpp(266) : ERROR:General:Failed to create a BigImage from an image source!\n");
             }
         }
         global::Liberty.Platform.Gdi.DeleteObject(bitmap);
@@ -3631,7 +3639,7 @@ public partial class Image
     public override bool load(string? file)
     {
         int ext = file.LastIndexOf('.');
-        if (ext != -1 && CRuntime.StrICmp(file.Substring(ext + 1), "bmp") == 0)
+        if (ext != -1 && string.Equals(file[(ext + 1)..], "bmp", StringComparison.OrdinalIgnoreCase))
         {
             return load_bmp(file);
         }
@@ -3640,69 +3648,74 @@ public partial class Image
 
     public bool load_tga(string? file)
     {
-        if (image.IsTrue())
+        if (image != null)
         {
             return true;
         }
 
         global::Liberty.Files.FileSystems.OpenDescription desc = new(tgaPath);
-        using ComPtr<global::Liberty.Files.FileSystems.FileSystem> dir = new();
-        if (DALib.Data.CreateInstance(desc, out dir.Out()) != global::Liberty.Files.FileSystems.GenResult.Ok)
+        global::Liberty.Files.FileSystems.FileSystem? dir = null;
+        try
         {
-            return false;
-        }
+            if (global::Liberty.Files.FileSystems.DataFolder.Files.CreateInstance(desc, out dir) != global::Liberty.Files.FileSystems.GenResult.Ok)
+            {
+                return false;
+            }
 
-        using MappedFile map = new(dir.ptr);
-        if (map.open(file) < 0)
-        {
-            return false;
-        }
+            using MappedFile map = new(dir);
+            if (map.open(file) < 0)
+            {
+                return false;
+            }
 
-        if (map.view!.Length < global::System.Runtime.CompilerServices.Unsafe.SizeOf<TGAHeader>() ||
-            global::System.Runtime.InteropServices.MemoryMarshal.Read<TGAHeader>(map.view).pixels() > map.view.Length)
-        {
-            return false;
-        }
-        TGAHeader header = global::System.Runtime.InteropServices.MemoryMarshal.Read<TGAHeader>(map.view);
-        PixelFormatID src = new();
-        header.get_format(src);
-        if (src.get_bits() < 32)
-        {
-            return false;
-        }
+            if (map.view!.Length < TGAHeader.Size || TGAHeader.Read(map.view).pixels() > map.view.Length)
+            {
+                return false;
+            }
+            TGAHeader header = TGAHeader.Read(map.view);
+            PixelFormatID src = new();
+            header.get_format(src);
+            if (src.get_bits() < 32)
+            {
+                return false;
+            }
 
-        int stride = (int)(((src.get_bits() + 7) >> 3) * (uint)header.width);
-        PixelFormatID dst = new(32, 8, 8, 8, 8);
-        global::Liberty.Client.Ximage.BIGIMAGEDESC bigDesc = new(ClientDALib.Pipeline, ClientDALib.TextureLib, ref dst.pf, global::System.MemoryExtensions.AsSpan(map.view, header.pixels()), ref src.pf, header.width,
-            header.height, stride, QuadCache.DrawImage);
-        if ((image.Out() = global::Liberty.Client.Ximage.BigImage.Create(bigDesc)) == null)
-        {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/Interface/Intro.cpp", 422,
-                "Failed to create a BigImage from an image source!\n");
-            return false;
+            int stride = (int)(((src.get_bits() + 7) >> 3) * (uint)header.width);
+            PixelFormatID dst = new(32, 8, 8, 8, 8);
+            global::Liberty.Client.Ximage.BIGIMAGEDESC bigDesc = new(RenderHost.Pipeline, RenderHost.Textures, ref dst.pf, global::System.MemoryExtensions.AsSpan(map.view, header.pixels()), ref src.pf, header.width,
+                header.height, stride, QuadCache.DrawImage);
+            if ((image = global::Liberty.Client.Ximage.BigImage.Create(bigDesc)) == null)
+            {
+                GameLog.Error("Lancer/Interface/Intro.cpp(422) : ERROR:General:Failed to create a BigImage from an image source!\n");
+                return false;
+            }
+            return true;
         }
-        return true;
+        finally
+        {
+            dir?.Release();
+        }
     }
 
     public override void draw()
     {
-        if (image.ptr == null)
+        if (image == null)
         {
             return;
         }
 
         glOrthoScreen();
 
-        using ScopedRenderState cull = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-        using ScopedRenderState zfunc = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        using ScopedRenderState zwrite = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
-        using ScopedRenderState zenable = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
-        using ScopedRenderState srcblend = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.SourceBlend, global::Liberty.Graphics.D3D8Values.BlendSourceAlpha);
-        using ScopedRenderState destblend = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.DestinationBlend, global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha);
-        using ScopedRenderState blend = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, 1);
+        using ScopedRenderState cull = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+        using ScopedRenderState zfunc = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        using ScopedRenderState zwrite = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
+        using ScopedRenderState zenable = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
+        using ScopedRenderState srcblend = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.SourceBlend, global::Liberty.Graphics.D3D8Values.BlendSourceAlpha);
+        using ScopedRenderState destblend = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.DestinationBlend, global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha);
+        using ScopedRenderState blend = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, 1);
 
-        set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
-        set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
+        set_texture_stage_states(RenderHost.Pipeline, 0, modulate_stage_states);
+        set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
 
         global::Liberty.Platform.Interop.Rect dst = default;
         dst.Left = 0;
@@ -3710,9 +3723,9 @@ public partial class Image
         dst.Top = screenHeight;
         dst.Bottom = 0;
         Vector color = new(1.0f, 1.0f, 1.0f);
-        image.ptr.SetAlpha(1.0f);
-        image.ptr.SetColor(ref color);
-        image.ptr.RenderRects(null, dst);
+        image.SetAlpha(1.0f);
+        image.SetColor(ref color);
+        image.RenderRects(null, dst);
     }
 }
 
@@ -3746,25 +3759,24 @@ public partial class MoviePicture
     {
         PixelFormatID format = new(32, 8, 8, 8, 0);
         byte[] pixels = frame.Pixels!;
-        if (image.IsTrue() && (frame.Width != width || frame.Height != height))
+        if (image != null && (frame.Width != width || frame.Height != height))
         {
-            image.free();
+            image = null;
         }
-        if (!image.IsTrue())
+        if (image == null)
         {
-            global::Liberty.Client.Ximage.BIGIMAGEDESC desc = new(ClientDALib.Pipeline, ClientDALib.TextureLib, ref format.pf, pixels, ref format.pf, frame.Width, frame.Height, frame.Stride,
+            global::Liberty.Client.Ximage.BIGIMAGEDESC desc = new(RenderHost.Pipeline, RenderHost.Textures, ref format.pf, pixels, ref format.pf, frame.Width, frame.Height, frame.Stride,
                 QuadCache.DrawImage);
             global::Liberty.Client.Ximage.BigImage? instance = global::Liberty.Client.Ximage.BigImage.Create(desc);
-            if (instance == null || (image.Out() = instance) == null)
+            if (instance == null || (image = instance) == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/Interface/Intro.cpp", 487,
-                    "Failed to create a BigImage for a movie!\n");
+                GameLog.Error("Lancer/Interface/Intro.cpp(487) : ERROR:General:Failed to create a BigImage for a movie!\n");
                 return;
             }
             width = frame.Width;
             height = frame.Height;
         }
-        else if (image.ptr.UpdateTextures(pixels, ref format.pf, (uint)width, (uint)height, frame.Stride) != global::Liberty.Files.FileSystems.GenResult.Ok)
+        else if (image.UpdateTextures(pixels, format.pf, (uint)width, (uint)height, frame.Stride) != global::Liberty.Files.FileSystems.GenResult.Ok)
         {
             return;
         }
@@ -3775,22 +3787,22 @@ public partial class MoviePicture
         }
         glViewportCamera(null);
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glClear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
         glOrthoScreen();
 
-        using ScopedRenderState cull = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-        using ScopedRenderState zfunc = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        using ScopedRenderState zwrite = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
-        using ScopedRenderState zenable = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
-        using ScopedRenderState blend = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0);
-        set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
-        set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
+        using ScopedRenderState cull = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+        using ScopedRenderState zfunc = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        using ScopedRenderState zwrite = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
+        using ScopedRenderState zenable = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
+        using ScopedRenderState blend = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0);
+        set_texture_stage_states(RenderHost.Pipeline, 0, modulate_stage_states);
+        set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
 
         global::Liberty.Platform.Interop.Rect dst = place(width, height);
         Vector color = new(1.0f, 1.0f, 1.0f);
-        image.ptr.SetAlpha(1.0f);
-        image.ptr.SetColor(ref color);
-        image.ptr.RenderRects(null, dst);
+        image.SetAlpha(1.0f);
+        image.SetColor(ref color);
+        image.RenderRects(null, dst);
 
         RenderMgr_EndScene();
         RenderMgr_SwapBuffers();
@@ -3830,7 +3842,7 @@ public static partial class Globals
     public static void Intro_ClearScreen(in RGBA color)
     {
         glClearColor(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glClear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
     }
 
     public static IImage? Intro_CreateImage()
@@ -3853,7 +3865,7 @@ public static partial class Globals
 
     public static void Intro_ChooseMenuButton(int state)
     {
-        GetTypeSelect().handle_command(TEXTMSGBUTTON_CLICKED, state, 0);
+        GetTypeSelect().handle_command(TEXTMSGBUTTON_CLICKED, null, state);
     }
 
     public static bool Intro_GetMenuButtonCenter(int state, ref global::Liberty.Platform.Interop.Point center)
@@ -3899,6 +3911,59 @@ public static partial class Globals
         intro.state = INTRO_START_GAME;
     }
 
+    public static void Intro_ShowCharacters()
+    {
+        GetIntroFocus().state = INTRO_CHARACTERS;
+    }
+
+    public static bool Intro_IsCharacterSelectIdle()
+    {
+        IntroFocus intro = GetIntroFocus();
+        PageCharacterSelect page = GetPageCharacterSelect();
+        return currentEnvironment == intro && intro.state == INTRO_CHARACTERS && intro.prevState == INTRO_CHARACTERS &&
+            intro.openPage == page && !page.closing && page.time >= 2.0;
+    }
+
+    public static void Intro_ClickCharacterSelect(int button)
+    {
+        GetPageCharacterSelect().handle_command(TEXTMSGBUTTON_CLICKED, null, button);
+    }
+
+    public static PagePilotSelect? Intro_GetPilotSelect()
+    {
+        IntroFocus intro = GetIntroFocus();
+        PagePilotSelect page = GetPagePilotSelect();
+        bool shown = intro.state == INTRO_NEW_CHARACTER && intro.prevState == INTRO_NEW_CHARACTER && intro.openPage == page &&
+            !page.closing && page.time >= 2.0;
+        return shown ? page : null;
+    }
+
+    public static void Intro_ClickPilotSelect(int button)
+    {
+        GetPagePilotSelect().handle_command(TEXTMSGBUTTON_CLICKED, null, button);
+    }
+
+    public static UIPage.MasterWin? Intro_OpenPage(string file)
+    {
+        UIPage.PageLoader loader = new();
+        if (!loader.load(file))
+        {
+            return null;
+        }
+        UIPage.MasterWin page = new(loader.get_page());
+        IntroFocus intro = GetIntroFocus();
+        intro.close_window();
+        intro.open_window(page);
+        return page;
+    }
+
+    public static void Intro_ClosePage()
+    {
+        IntroFocus intro = GetIntroFocus();
+        intro.close_window();
+        intro.state = INTRO_CHARACTER_MADE;
+    }
+
     public static void Intro_LoadIni(string? file)
     {
         Intro_ReadIni(file);
@@ -3931,8 +3996,8 @@ internal static partial class Intro_cpp
 
     public const int ACCOUNT_BUTTON_SELECT_SERVER = 1002;
     public const int ACCOUNT_BUTTON_BACK = 1001;
-    internal static string tgaPath { get; set => field = Text.Fit(value, 63); } = "";
-    internal static string screenLogo { get; set => field = Text.Fit(value, 63); } = "";
+    internal static string tgaPath = "";
+    internal static string screenLogo = "";
     internal static bool drawScripts = true;
     internal static int introScene;
     internal static int chosenScene = -1;
@@ -3942,10 +4007,10 @@ internal static partial class Intro_cpp
     internal static void Intro_ReadIni(string? file)
     {
         string path = "";
-        GetFileSysPath(ref path, file, DALib.Data);
+        GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
 
         INI_Reader ini = new();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -3974,7 +4039,7 @@ internal static partial class Intro_cpp
             }
         }
         screenLogo = "FRONT_freelancerlogo.tga";
-        introScene = CRuntime.rand() * 3 / 32768;
+        introScene = GameRandom.Next(3);
         if (chosenScene != -1)
         {
             introScene = chosenScene;
@@ -4017,7 +4082,7 @@ internal static partial class Intro_cpp
 
     internal static bool ServerLess_Name(ServerInfo? a, ServerInfo? b)
     {
-        return CRuntime.WcsICmp(a.name, b.name) < 0;
+        return AsciiLowerCaseComparer.Instance.Compare(a.name, b.name) < 0;
     }
 
     internal static bool ServerLess_Ping(ServerInfo? a, ServerInfo? b)
@@ -4045,7 +4110,7 @@ internal static partial class Intro_cpp
         {
             return a.lan;
         }
-        return ObjectSerial.Of(a) < ObjectSerial.Of(b);
+        return a.creationOrder < b.creationOrder;
     }
 
     internal static bool ServerLess_Password(ServerInfo? a, ServerInfo? b)
@@ -4058,7 +4123,7 @@ internal static partial class Intro_cpp
         {
             return a.allowPvp;
         }
-        return ObjectSerial.Of(a) < ObjectSerial.Of(b);
+        return a.creationOrder < b.creationOrder;
     }
 
     internal static bool ServerGreater_Ip(ServerInfo? a, ServerInfo? b)
@@ -4083,7 +4148,7 @@ internal static partial class Intro_cpp
 
     internal static bool ServerGreater_Name(ServerInfo? a, ServerInfo? b)
     {
-        return CRuntime.WcsICmp(a.name, b.name) > 0;
+        return AsciiLowerCaseComparer.Instance.Compare(a.name, b.name) > 0;
     }
 
     internal static bool ServerGreater_Ping(ServerInfo? a, ServerInfo? b)
@@ -4111,7 +4176,7 @@ internal static partial class Intro_cpp
         {
             return b.lan;
         }
-        return ObjectSerial.Of(a) > ObjectSerial.Of(b);
+        return a.creationOrder > b.creationOrder;
     }
 
     internal static bool ServerGreater_Password(ServerInfo? a, ServerInfo? b)
@@ -4124,7 +4189,7 @@ internal static partial class Intro_cpp
         {
             return b.allowPvp;
         }
-        return ObjectSerial.Of(a) > ObjectSerial.Of(b);
+        return a.creationOrder > b.creationOrder;
     }
 
     internal static readonly ServerCompare?[] serverLess = new ServerCompare?[]
@@ -4164,7 +4229,7 @@ internal static partial class Intro_cpp
         for (Win3D? child = window.child; child != null; child = next)
         {
             next = child.next;
-            string type = Text.Fit(child.type, 31);
+            string? type = child.type;
             child.on_close();
             if (string.CompareOrdinal(type, "StaticControl") == 0)
             {
@@ -4186,7 +4251,7 @@ internal static partial class Intro_cpp
 
     internal static void SetOffset(WinControl? control, in Vector offset)
     {
-        control.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+        control.set_model_offset(offset);
     }
 
     internal static void SetTableCell(UIFastTable? table, uint row, uint column, RenderDisplayList? list, bool active, bool selected, uint sortColumn, bool ascending, TextRenderContext.Image? sortImage, TextRenderContext.Image? sortImageAscending)
@@ -4197,46 +4262,46 @@ internal static partial class Intro_cpp
             return;
         }
 
-        cell.nodes.clear();
+        cell.nodes.Clear();
         bool sorted = false;
         if (row == 0)
         {
             if (column == sortColumn)
             {
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_COLUMN_SORTED_STYLE)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_COLUMN_SORTED_STYLE)));
                 sorted = true;
             }
             else
             {
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_COLUMN_STYLE)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_COLUMN_STYLE)));
             }
-            cell.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+            cell.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
         }
         else
         {
             if (!active)
             {
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_INACTIVE_STYLE)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_INACTIVE_STYLE)));
             }
             else if (selected)
             {
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_SELECTED_STYLE)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_SELECTED_STYLE)));
             }
             else
             {
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_STYLE)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_STYLE)));
             }
-            cell.nodes.push_back(new RDLNodePtr(new JustifyNode(column == 0 ? JUSTIFY_LEFT : JUSTIFY_CENTER)));
+            cell.nodes.Add(new RDLNodePtr(new JustifyNode(column == 0 ? JUSTIFY_LEFT : JUSTIFY_CENTER)));
         }
 
         foreach (RDLNodePtr node in list.nodes)
         {
-            cell.nodes.push_back(node.Clone());
+            cell.nodes.Add(node.Clone());
         }
 
         if (sorted)
         {
-            cell.nodes.push_back(new RDLNodePtr(new ImageNode(ascending ? sortImageAscending : sortImage)));
+            cell.nodes.Add(new RDLNodePtr(new ImageNode(ascending ? sortImageAscending : sortImage)));
         }
         table.update_cell(row, column);
     }
@@ -4269,13 +4334,13 @@ internal static partial class Intro_cpp
     internal static RenderDisplayList TextList(string? text)
     {
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new TextNode(text, -1)));
+        list.nodes.Add(new RDLNodePtr(new TextNode(text, -1)));
         return list;
     }
 
     internal static StaticControl? CreateFrame(Win3D? parent, string? name, string? model, in Vector position)
     {
-        StaticControl? frame = (StaticControl?)Win3D_CreateWindow(name, "StaticControl", parent, 0);
+        StaticControl? frame = (StaticControl?)Win3D_CreateWindow(name, "StaticControl", parent, null);
         if (frame != null)
         {
             frame.init(model, position, null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false, 0);
@@ -4299,7 +4364,7 @@ internal static partial class Intro_cpp
 
     internal static int CompareCharacterNames(CCharacterSet.CharacterInfo? a, CCharacterSet.CharacterInfo? b)
     {
-        return CRuntime.WcsICmp(a.name, b.name);
+        return AsciiLowerCaseComparer.Instance.Compare(a.name, b.name);
     }
 
     internal static int CompareCharacterShips(CCharacterSet.CharacterInfo? a, CCharacterSet.CharacterInfo? b)

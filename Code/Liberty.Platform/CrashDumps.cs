@@ -18,7 +18,7 @@ internal static class CrashDumps
         AppDomain.CurrentDomain.UnhandledException += (_, _) => Write();
     }
 
-    private static unsafe void Write()
+    private static void Write()
     {
         if (Interlocked.Exchange(ref written, 1) != 0)
         {
@@ -35,8 +35,16 @@ internal static class CrashDumps
                 ThreadId = Kernel32.GetCurrentThreadId(),
                 ExceptionPointers = Marshal.GetExceptionPointers(),
             };
-            DbgHelp.MiniDumpWriteDump(Kernel32.GetCurrentProcess(), (uint)Environment.ProcessId, file.SafeFileHandle, DbgHelp.CrashDumpType,
-                exception.ExceptionPointers != 0 ? &exception : null, 0, 0);
+            if (exception.ExceptionPointers != 0)
+            {
+                DbgHelp.MiniDumpWriteDump(Kernel32.GetCurrentProcess(), (uint)Environment.ProcessId, file.SafeFileHandle, DbgHelp.CrashDumpType,
+                    exception, 0, 0);
+            }
+            else
+            {
+                DbgHelp.MiniDumpWriteDump(Kernel32.GetCurrentProcess(), (uint)Environment.ProcessId, file.SafeFileHandle, DbgHelp.CrashDumpType,
+                    0, 0, 0);
+            }
             Console.Error.WriteLine($"Crash: dump written to {path}");
         }
         catch (IOException)

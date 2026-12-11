@@ -8,7 +8,7 @@ public static partial class SubObjectID
         private ushort lastID;
     }
 
-    public partial class EquipIdMaker : IClone<EquipIdMaker>
+    public partial class EquipIdMaker
     {
         private ushort lastID;
 

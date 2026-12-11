@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System;
 using static Liberty.Game.Content.ActionsPlayer_cpp;
 
 public partial class Act_AdjAcct
@@ -70,7 +72,7 @@ public partial class Act_SetShipAndLoadout
     {
         if (!ini.is_value_empty(0))
         {
-            if (CRuntime.StrICmp(ini.get_value_string(0), "none") != 0)
+            if (!string.Equals(ini.get_value_string(0), "none", StringComparison.OrdinalIgnoreCase))
             {
                 Pub.GetShipID(ref ship, ini.get_value_string(0));
             }
@@ -78,10 +80,10 @@ public partial class Act_SetShipAndLoadout
 
         if (!ini.is_value_empty(1))
         {
-            if (CRuntime.StrICmp(ini.get_value_string(1), "none") != 0)
+            if (!string.Equals(ini.get_value_string(1), "none", StringComparison.OrdinalIgnoreCase))
             {
                 uint id = 0;
-                if (Pub.GetLoadoutID(ref id, ini.get_value_string(1)) == 0)
+                if (Pub.GetLoadoutID(ref id, ini.get_value_string(1)))
                 {
                     Pub.GetLoadout(loadout, id);
                 }
@@ -174,7 +176,7 @@ public partial class Act_SetInitialPlayerPos
 
     public override void execute()
     {
-        if (Pub.Player.SetInitialPos(mission.owner_client, transform.Translation) == 0)
+        if (Pub.Player.SetInitialPos(mission.owner_client, transform.Translation))
         {
             Pub.Player.SetInitialOrnt(mission.owner_client, transform.Orientation);
         }
@@ -190,7 +192,7 @@ public partial class Act_ForceLand
 
     public override void read(INI_Reader ini)
     {
-        string name = Text.Fit(ini.get_value_string(0), 31);
+        string name = CutText(ini.get_value_string(0), MaxShortNameLength);
         Pub.GetBaseID(ref @base, name);
     }
 
@@ -234,7 +236,7 @@ public partial class Act_LockDock
     {
         @object = "";
         gate = "";
-        @lock = -1;
+        @lock = null;
     }
 
     public override void read(INI_Reader ini)
@@ -242,13 +244,13 @@ public partial class Act_LockDock
         @object = ini.get_value_string(0);
         gate = ini.get_value_string(1);
 
-        if (CRuntime.StrICmp(ini.get_value_string(2), "lock") == 0)
+        if (string.Equals(ini.get_value_string(2), "lock", StringComparison.OrdinalIgnoreCase))
         {
-            @lock = 1;
+            @lock = true;
         }
-        else if (CRuntime.StrICmp(ini.get_value_string(2), "unlock") == 0)
+        else if (string.Equals(ini.get_value_string(2), "unlock", StringComparison.OrdinalIgnoreCase))
         {
-            @lock = 0;
+            @lock = false;
         }
     }
 
@@ -257,26 +259,26 @@ public partial class Act_LockDock
         uint id = Pub.GetNicknameId(gate);
         uint client = mission.owner_client;
 
-        if (CRuntime.StrCmp(@object, PLAYER_NICKNAME) == 0)
+        if (@object == PLAYER_NICKNAME)
         {
-            if (@lock == 1)
+            if (@lock == true)
             {
                 LockGate(client, id);
             }
-            else if (@lock == 0)
+            else if (@lock == false)
             {
                 UnlockGate(client, id);
                 UnlockGate(ALL_OBJECTS, id);
             }
         }
-        else if (CRuntime.StrCmp(@object, "Everyone") == 0)
+        else if (@object == "Everyone")
         {
-            if (@lock == 1)
+            if (@lock == true)
             {
                 LockGate(client, id);
                 LockGateForNpcs(id);
             }
-            else if (@lock == 0)
+            else if (@lock == false)
             {
                 UnlockGateForNpcs(id);
                 UnlockGate(client, id);
@@ -298,7 +300,7 @@ public partial class Act_PlayerCanDock
 
         for (uint i = 1; !ini.is_value_empty(i); i++)
         {
-            exceptions.push_back(Pub.GetNicknameId(ini.get_value_string(i)));
+            exceptions.Add(Pub.GetNicknameId(ini.get_value_string(i)));
         }
     }
 
@@ -324,10 +326,9 @@ public partial class Act_PlayerCanTradelane
 
         for (uint i = 1; !ini.is_value_empty(i); i += 2)
         {
-            StdPair<uint, uint> lane = default;
-            lane.first = Pub.GetNicknameId(ini.get_value_string(i));
-            lane.second = Pub.GetNicknameId(ini.get_value_string(i + 1));
-            exceptions.push_back(lane);
+            uint first = Pub.GetNicknameId(ini.get_value_string(i));
+            uint last = Pub.GetNicknameId(ini.get_value_string(i + 1));
+            exceptions.Add(new TradeLaneException(first, last));
         }
     }
 
@@ -411,10 +412,7 @@ public partial class Act_PlayerForm
     {
         if (FindPlayer(mission.owner_client) != null)
         {
-            StdList<NpcDirectives?> ships = new();
-            ships.push_back(mission.owner_player.get_ship());
-            ships.push_back(mission.find_ship(ship));
-            FormShips(ships, formation, false);
+            FormShips([mission.owner_player.get_ship(), mission.find_ship(ship)], formation, false);
         }
     }
 }
@@ -465,7 +463,7 @@ public partial class Act_StaticCam
 
     public override void execute()
     {
-        if (Pub.Player.SetCamera(mission.owner_client, transform) == 0)
+        if (Pub.Player.SetCamera(mission.owner_client, transform))
         {
             mission.hold_player();
         }
@@ -480,7 +478,7 @@ public partial class Act_RevertCam
 
     public override void execute()
     {
-        if (Pub.Player.RevertCamera(mission.owner_client) == 0)
+        if (Pub.Player.RevertCamera(mission.owner_client))
         {
             mission.release_player();
         }

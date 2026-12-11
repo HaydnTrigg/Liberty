@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.IO;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.Triggers_cpp;
 
 public partial class MissionTrigger
@@ -15,14 +18,14 @@ public partial class MissionTrigger
                 if (ini.is_value(type.name))
                 {
                     condition?.Delete();
-                    events.clear();
+                    events.Clear();
                     condition = type.create!(mission);
                     condition!.read(ini);
                     foreach (int @event in type.events)
                     {
                         if (@event != 0)
                         {
-                            events.push_back(@event);
+                            events.Add(@event);
                         }
                     }
                     known = true;
@@ -41,7 +44,7 @@ public partial class MissionTrigger
                     TriggerAction? action = type.create!(mission);
 
                     action!.read(ini);
-                    actions.push_back(action);
+                    actions.Add(action);
                     action.set_trigger(id);
                     known = true;
                     break;
@@ -56,15 +59,15 @@ public partial class MissionTrigger
             {
                 string? value = ini.get_value_string(0);
 
-                if (CRuntime.StrICmp("ACTIVE", value) == 0)
+                if (string.Equals("ACTIVE", value, StringComparison.OrdinalIgnoreCase))
                 {
                     state = ACTIVE;
                 }
-                else if (CRuntime.StrICmp("INACTIVE", value) == 0)
+                else if (string.Equals("INACTIVE", value, StringComparison.OrdinalIgnoreCase))
                 {
                     state = INACTIVE;
                 }
-                else if (CRuntime.StrICmp("COMPLETE", value) == 0)
+                else if (string.Equals("COMPLETE", value, StringComparison.OrdinalIgnoreCase))
                 {
                     state = COMPLETE;
                 }
@@ -96,7 +99,7 @@ public partial class MissionTrigger
         }
     }
 
-    public void save(CFile? file)
+    public void save(TextWriter? file)
     {
         condition!.save(file);
     }
@@ -124,20 +127,20 @@ public partial class MissionTrigger
 internal static partial class Triggers_cpp
 {
 
-    public partial class ConditionType
+    public sealed partial class ConditionType
     {
-        public string? name;
-        public global::System.Func<MissionBase?, TriggerCondition?>? create;
-        public int[] events = new int[3];
+        public string? name { get; init; }
+        public global::System.Func<MissionBase?, TriggerCondition?>? create { get; init; }
+        public ImmutableArray<int> events { get; init; }
     }
 
-    public partial class ActionType
+    public sealed partial class ActionType
     {
-        public string? name;
-        public global::System.Func<MissionBase?, TriggerAction?>? create;
+        public string? name { get; init; }
+        public global::System.Func<MissionBase?, TriggerAction?>? create { get; init; }
     }
 
-    internal static ConditionType[] CONDITION_TYPES =
+    internal static readonly ImmutableArray<ConditionType> CONDITION_TYPES =
     [
         new() { name = "Cnd_BaseEnter", create = static mission => new Cnd_BaseEnter(mission), events = [(int)CONTROLLER_MSG_BASE_ENTER, 0, 0] },
         new() { name = "Cnd_BaseExit", create = static mission => new Cnd_BaseExit(mission), events = [(int)CONTROLLER_MSG_BASE_EXIT, 0, 0] },
@@ -185,7 +188,7 @@ internal static partial class Triggers_cpp
         new() { name = "Cnd_WatchVibe", create = static mission => new Cnd_WatchVibe(mission), events = [(int)CONTROLLER_MSG_HEARTBEAT, 0, 0] },
     ];
 
-    internal static ActionType[] ACTION_TYPES =
+    internal static readonly ImmutableArray<ActionType> ACTION_TYPES =
     [
         new() { name = "Act_ActTrig", create = static mission => new Act_ActTrig(mission) },
         new() { name = "Act_AddAmbient", create = static mission => new Act_AddAmbient(mission) },

@@ -19,7 +19,7 @@ public enum ObjDBKind
 
 public partial class ObjDB_LargeObjects
 {
-    public StdVector<GameObject?>.Iterator it = new();
+    public int index;
 }
 
 public static partial class Globals

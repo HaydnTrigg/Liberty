@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.StarSys_cpp;
 
@@ -6,14 +7,14 @@ public partial class StarSphere
 {
     public void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption((int)CONFIG_BACKGROUND) == 0)
+        if (!ConfigOptionOn(CONFIG_BACKGROUND))
         {
             return;
         }
 
         update();
 
-        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = ClientDALib.Appearance;
+        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = RenderHost.Appearance;
         if (appearance == null)
         {
             return;
@@ -38,7 +39,7 @@ public static partial class Globals
 
     public static void StarSys_DrawBackground(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption((int)CONFIG_BACKGROUND) != 0 && GetConfigOption((int)CONFIG_STARS) != 0)
+        if (ConfigOptionOn(CONFIG_BACKGROUND) && ConfigOptionOn(CONFIG_STARS))
         {
             starSphere.draw(camera);
         }
@@ -114,20 +115,19 @@ public static partial class Globals
         VoiceProfile? profile = Voice_Find(voice);
         if (profile == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Voice %u is invalid\n", "Lancer/space/StarSys.cpp", 726, voice);
+            GameLog.Warning($"Lancer/space/StarSys.cpp(726) : *** WARNING: Voice {voice} is invalid\n");
             return;
         }
 
         Archetype_Client.ISound? sound = profile.find_line(line);
         if (sound == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Voice message %u is invalid for voice %u\n",
-                "Lancer/space/StarSys.cpp", 734, line, voice);
+            GameLog.Warning($"Lancer/space/StarSys.cpp(734) : *** WARNING: Voice message {line} is invalid for voice {voice}\n");
             return;
         }
 
         sound.AddRef();
-        voiceLines.push_back(new VoiceLine { voice = voice, line = line });
+        voiceLines.Add(new VoiceLine { voice = voice, line = line });
     }
 
     public static bool StarSys_IsVoiceLinePreloaded(uint voice, uint line)
@@ -155,8 +155,7 @@ public static partial class Globals
         currentSystem = Universe.get_system(system);
         if (currentSystem == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/StarSys.cpp", 770,
-                "Player trying to ENTER invalid system");
+            GameLog.Error("Lancer/space/StarSys.cpp(770) : *** ERROR: Player trying to ENTER invalid system");
         }
         else
         {
@@ -247,7 +246,7 @@ public static partial class Globals
         {
             Nebula_Destroy(nebula);
         }
-        nebulae.clear();
+        nebulae.Clear();
 
         PlanetRing_DestroyAll();
         texturePanels.unload();
@@ -282,13 +281,12 @@ public static partial class Globals
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/StarSys.cpp", 896,
-                "No active camera available upon StarSys update");
+            GameLog.Error("Lancer/space/StarSys.cpp(896) : *** ERROR: No active camera available upon StarSys update");
         }
 
-        if (GetConfigOption((int)CONFIG_EFFECTS) != 0)
+        if (ConfigOptionOn(CONFIG_EFFECTS))
         {
-            if (GetConfigOption((int)CONFIG_NEBULA) != 0)
+            if (ConfigOptionOn(CONFIG_NEBULA))
             {
                 foreach (INebula? nebula in nebulae)
                 {
@@ -304,7 +302,7 @@ public static partial class Globals
 
         if (CliAsteroid_GetFieldCount() > 0)
         {
-            if (!global::Liberty.Game.Common.Globals.SinglePlayer() && GetConfigOption((int)CONFIG_ASTEROIDS) != 0)
+            if (!global::Liberty.Game.Common.Globals.SinglePlayer() && ConfigOptionOn(CONFIG_ASTEROIDS))
             {
                 CmnAsteroid.Update(clientObjDB, dt);
             }
@@ -331,7 +329,7 @@ public static partial class Globals
             GameObject? player2 = Space_GetPlayer();
             if (currentSystem != null && player2 != null)
             {
-                Universe.IZone? zone = currentSystem.find_zone_with_properties(player2.get_position(), ZONE_MUSIC);
+                Universe.IZone? zone = currentSystem.find_zone_with_properties(player2.get_position(), ZoneProperties.MUSIC);
                 if (zone != null)
                 {
                     ID_String zoneMusic = zone.get_music();
@@ -440,7 +438,7 @@ public static partial class Globals
     public static void StarSys_GetClearColor(in Vector position, byte[] color)
     {
         float immersion = 0.0f;
-        INebula? nebula = StarSys_FindZone(position, ref immersion, null);
+        INebula? nebula = StarSys_FindZone(position, out immersion, null);
         if (nebula != null && immersion >= 1.0f)
         {
             Vector fog = nebula.get_fog_color();
@@ -456,24 +454,21 @@ public static partial class Globals
         }
     }
 
-    public static StdList<INebula?> StarSys_GetNebulae()
+    public static List<INebula> StarSys_GetNebulae()
     {
         return nebulae;
     }
 
-    public static INebula? StarSys_FindZone(in Vector position, ref float immersion, INebula? first)
+    public static INebula? StarSys_FindZone(in Vector position, out float immersion, INebula? first)
     {
-        if (GetConfigOption((int)CONFIG_EFFECTS) != 0 && GetConfigOption((int)CONFIG_NEBULA) != 0)
+        if (ConfigOptionOn(CONFIG_EFFECTS) && ConfigOptionOn(CONFIG_NEBULA))
         {
             if (first != null)
             {
                 float value = first.get_immersion(position);
                 if (value > 0.0f)
                 {
-                    if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref immersion))
-                    {
-                        immersion = value;
-                    }
+                    immersion = value;
                     return first;
                 }
             }
@@ -483,19 +478,13 @@ public static partial class Globals
                 float value = nebula!.get_immersion(position);
                 if (value > 0.0f)
                 {
-                    if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref immersion))
-                    {
-                        immersion = value;
-                    }
+                    immersion = value;
                     return nebula;
                 }
             }
         }
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref immersion))
-        {
-            immersion = 0.0f;
-        }
+        immersion = 0.0f;
         return null;
     }
 
@@ -506,7 +495,7 @@ public static partial class Globals
 
     public static global::Liberty.Client.RGB StarSys_GetAmbient()
     {
-        int brightness = GetConfigOption((int)CONFIG_AMBIENT);
+        int brightness = GetConfigOption(CONFIG_AMBIENT);
         int r = systemAmbient[0] + brightness;
         int g = systemAmbient[1] + brightness;
         int b = systemAmbient[2] + brightness;
@@ -520,7 +509,7 @@ public static partial class Globals
     {
         glDisable(GL_FOG);
 
-        if (GetConfigOption((int)CONFIG_LIGHTING) == 0)
+        if (!ConfigOptionOn(CONFIG_LIGHTING))
         {
             EngineLight.disable_all();
             global::Liberty.Client.RGB white = new() { r = 255, g = 255, b = 255 };
@@ -566,7 +555,6 @@ internal static partial class StarSys_cpp
         MUSIC_NONE = 4,
     }
 
-    internal const uint ZONE_MUSIC = 0x00400000;
     internal const float DANGER_INTERVAL = 2.0f;
     internal const float DANGER_NOW = 1000.0f;
     internal const int IDS_STAR_SPHERE = 1403;
@@ -578,7 +566,7 @@ internal static partial class StarSys_cpp
         public uint line;
     }
 
-    internal static StdList<Archetype.Root?> switchArchetypes = new();
+    internal static List<Archetype.Root> switchArchetypes = [];
 
     public partial class SystemSwitchArchEnumerator : Archetype.ArchEnumerator
     {
@@ -587,7 +575,7 @@ internal static partial class StarSys_cpp
             if (arch!.GetRef() > 0)
             {
                 arch.AddRef();
-                switchArchetypes.push_back(arch);
+                switchArchetypes.Add(arch);
             }
             return true;
         }
@@ -617,12 +605,12 @@ internal static partial class StarSys_cpp
     internal static bool danger = false;
     internal static double collisionTime = 0.0;
     internal static StarSphere starSphere = new();
-    internal static StdList<INebula?> nebulae = new();
+    internal static List<INebula> nebulae = [];
     internal static ShapeMap texturePanels = new();
-    internal static StdList<Archetype.Root?> solarArchetypes = new();
-    internal static StdList<Archetype.Root?> preloadedArchetypes = new();
-    internal static StdList<ID_String> sounds = new();
-    internal static StdList<VoiceLine> voiceLines = new(() => new VoiceLine());
+    internal static List<Archetype.Root> solarArchetypes = [];
+    internal static List<Archetype.Root> preloadedArchetypes = [];
+    internal static List<ID_String> sounds = [];
+    internal static List<VoiceLine> voiceLines = [];
 
     internal static void SetStarSphereDetail(float value)
     {
@@ -659,8 +647,7 @@ internal static partial class StarSys_cpp
                 uint id = Archetype.GetSolarID(new ID_String(name));
                 if (IsNullID(id))
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: unknown Solar archetype (%s)\n", "Lancer/space/StarSys.cpp",
-                        215, name);
+                    GameLog.Error($"Lancer/space/StarSys.cpp(215) : *** ERROR: unknown Solar archetype ({name})\n");
                     break;
                 }
                 arch = Archetype.GetSolar(id);
@@ -672,8 +659,7 @@ internal static partial class StarSys_cpp
                 uint id = Archetype.GetAsteroidID(new ID_String(name));
                 if (IsNullID(id))
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: unknown Asteroid archetype (%s)\n", "Lancer/space/StarSys.cpp",
-                        228, name);
+                    GameLog.Error($"Lancer/space/StarSys.cpp(228) : *** ERROR: unknown Asteroid archetype ({name})\n");
                     break;
                 }
                 arch = Archetype.GetAsteroid(id);
@@ -691,13 +677,13 @@ internal static partial class StarSys_cpp
 
         ((Archetype_Client.CliRoot)arch.cliObj!).InitMaterials(false);
         arch.AddRef();
-        solarArchetypes.push_back(arch);
+        solarArchetypes.Add(arch);
     }
 
     internal static void PreloadSolars(string? file)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -717,13 +703,13 @@ internal static partial class StarSys_cpp
         }
     }
 
-    internal static void ReleaseList(StdList<Archetype.Root?> archetypes)
+    internal static void ReleaseList(List<Archetype.Root> archetypes)
     {
-        foreach (Archetype.Root? arch in archetypes)
+        foreach (Archetype.Root arch in archetypes)
         {
-            arch!.Release();
+            arch.Release();
         }
-        archetypes.clear();
+        archetypes.Clear();
     }
 
     internal static void PreloadArchetypes(INI_Reader ini)
@@ -734,7 +720,7 @@ internal static partial class StarSys_cpp
             if (ini.is_value("snd"))
             {
                 Sound_AddRef(new ID_String(name));
-                sounds.push_back(new ID_String(name));
+                sounds.Add(new ID_String(name));
                 continue;
             }
             if (ini.is_value("voice"))
@@ -769,8 +755,7 @@ internal static partial class StarSys_cpp
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown (or old-style) preload archetype\n  (%s)",
-                    "Lancer/space/StarSys.cpp", 329, ini.get_line_ptr());
+                GameLog.Warning($"Lancer/space/StarSys.cpp(329) : *** WARNING: unknown (or old-style) preload archetype\n  ({ini.get_line_ptr()})");
             }
 
             if (arch != null)
@@ -780,12 +765,11 @@ internal static partial class StarSys_cpp
                 {
                     arch.cliObj.load();
                 }
-                preloadedArchetypes.push_back(arch);
+                preloadedArchetypes.Add(arch);
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to preload archetype\n  %s", "Lancer/space/StarSys.cpp",
-                    344, ini.get_line_ptr());
+                GameLog.Warning($"Lancer/space/StarSys.cpp(344) : *** WARNING: Failed to preload archetype\n  {ini.get_line_ptr()}");
             }
         }
     }
@@ -798,9 +782,9 @@ internal static partial class StarSys_cpp
         bool asteroidsLoaded = false;
 
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown system (%s)\n", "Lancer/space/StarSys.cpp", 360, file);
+            GameLog.Warning($"Lancer/space/StarSys.cpp(360) : *** WARNING: unknown system ({file})\n");
             ObjDB_BuildSpatial();
             return;
         }
@@ -841,8 +825,7 @@ internal static partial class StarSys_cpp
                     }
                     else if (ini.is_value("explore"))
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: explore music is obsolete in system file %s, valid types are space, danger and battle",
-                            "Lancer/space/StarSys.cpp", 402, file);
+                        GameLog.Warning($"Lancer/space/StarSys.cpp(402) : *** WARNING: explore music is obsolete in system file {file}, valid types are space, danger and battle");
                     }
                 }
             }
@@ -912,11 +895,11 @@ internal static partial class StarSys_cpp
                 {
                     if (ini.is_value("file"))
                     {
-                        fieldName = Text.Fit(ini.get_value_string() ?? "", 255);
+                        fieldName = ini.get_value_string() ?? "";
                     }
                     else if (ini.is_value("zone"))
                     {
-                        zone = Text.Fit(ini.get_value_string() ?? "", 63);
+                        zone = ini.get_value_string() ?? "";
                     }
                 }
                 CliAsteroid_CreateField(fieldName, zone);
@@ -930,7 +913,7 @@ internal static partial class StarSys_cpp
                 {
                     if (ini.is_value("file"))
                     {
-                        fieldName = Text.Fit(ini.get_value_string() ?? "", 255);
+                        fieldName = ini.get_value_string() ?? "";
                         if (nebula == null)
                         {
                             nebula = Nebula_Create();
@@ -938,7 +921,7 @@ internal static partial class StarSys_cpp
                     }
                     else if (ini.is_value("zone"))
                     {
-                        zone = Text.Fit(ini.get_value_string() ?? "", 63);
+                        zone = ini.get_value_string() ?? "";
                     }
                 }
                 if (nebula != null)
@@ -946,7 +929,7 @@ internal static partial class StarSys_cpp
                     nebula.load(fieldName, zone);
                     if (nebula.get_zone() != null)
                     {
-                        nebulae.push_back(nebula);
+                        nebulae.Add(nebula);
                     }
                     else
                     {
@@ -987,19 +970,18 @@ internal static partial class StarSys_cpp
     {
         ReleaseList(preloadedArchetypes);
 
-        foreach (ref ID_String sound in sounds)
+        foreach (ID_String sound in sounds)
         {
             Sound_Release(sound);
         }
-        sounds.clear();
+        sounds.Clear();
 
         foreach (VoiceLine line in voiceLines)
         {
             VoiceProfile? profile = Voice_Find(line.voice);
             if (profile == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Voice %u is invalid\n", "Lancer/space/StarSys.cpp", 563,
-                    line.voice);
+                GameLog.Warning($"Lancer/space/StarSys.cpp(563) : *** WARNING: Voice {line.voice} is invalid\n");
                 continue;
             }
 
@@ -1010,11 +992,10 @@ internal static partial class StarSys_cpp
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Voice message %u is invalid for voice %u\n",
-                    "Lancer/space/StarSys.cpp", 576, line.line, line.voice);
+                GameLog.Warning($"Lancer/space/StarSys.cpp(576) : *** WARNING: Voice message {line.line} is invalid for voice {line.voice}\n");
             }
         }
-        voiceLines.clear();
+        voiceLines.Clear();
     }
 
     internal static bool IsHostile(GameObject? @object)
@@ -1030,7 +1011,7 @@ internal static partial class StarSys_cpp
             return false;
         }
 
-        CEScanner? scanner = (CEScanner?)ship.equipManager.FindFirst(CEquip.SCANNER_TYPE);
+        CEScanner? scanner = (CEScanner?)ship.equipManager.FindFirst(EquipType.SCANNER);
         if (scanner == null)
         {
             return false;

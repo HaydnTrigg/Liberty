@@ -41,7 +41,7 @@ public partial class CliEngine
         disruptEffect = null;
 
         maxSpeed = CShip.cast(this.owner)!.get_speed(1.0f, IObject.ThrustEquipType.ThrustEquipType_Normal);
-        if (GetConfigOption((int)CONFIG_AUDIO) == AUDIO_THRUSTER_SPEED)
+        if (GetConfigOption(CONFIG_AUDIO) == AUDIO_THRUSTER_SPEED)
         {
             maxSpeed = CShip.cast(this.owner)!.get_speed(1.0f, IObject.ThrustEquipType.ThrustEquipType_Thruster);
         }
@@ -210,7 +210,7 @@ public partial class CliEngine
                     PlaySoundA(rumble);
 
                     speed = speed / maxSpeed;
-                    if (GetConfigOption((int)CONFIG_AUDIO) == AUDIO_THRUSTER_SPEED)
+                    if (GetConfigOption(CONFIG_AUDIO) == AUDIO_THRUSTER_SPEED)
                     {
                         speed = 1.0f < speed ? 1.0f : speed;
                     }
@@ -417,9 +417,8 @@ public partial class CliEngine
                 continue;
             }
 
-            nozzles.push_back(new EngineNozzle());
-            EngineNozzle nozzle = nozzles.back();
-            nozzle.archGroup = info.subObjID;
+            EngineNozzle nozzle = new() { archGroup = info.subObjID };
+            nozzles.Add(nozzle);
 
             if (flameArch != null)
             {
@@ -439,7 +438,7 @@ public partial class CliEngine
     public int get_nozzle_center(ref Vector center)
     {
         CEEngine? eng = engine();
-        if (eng!.nozzles.empty())
+        if (eng!.nozzles.Count == 0)
         {
             return 0;
         }
@@ -450,7 +449,7 @@ public partial class CliEngine
         {
             if (info.GetHardpointOffset_NS(ref offset))
             {
-                Transform world = DALib.Engine.GetTransform(info.hardpoint) * offset;
+                Transform world = EngineHost.Engine.GetTransform(info.hardpoint) * offset;
                 Transform local = owner!.get_transform().Inverse() * world;
                 center += local.Translation;
                 count++;
@@ -471,7 +470,7 @@ public partial class CliEngine
         {
             return;
         }
-        if (ClientDALib.Sound == null)
+        if (ClientSoundManager.Current == null)
         {
             return;
         }

@@ -46,38 +46,30 @@ public abstract partial class IGraph
         public float high;
     }
 
-    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]
     public partial struct Point
     {
-        [global::System.Runtime.InteropServices.FieldOffset(0)]
         public float t;
 
-        [global::System.Runtime.InteropServices.FieldOffset(4)]
-        public float value;
+        private uint bits;
 
-        [global::System.Runtime.InteropServices.FieldOffset(4)]
-        public uint packed;
+        public float value
+        {
+            readonly get => global::System.BitConverter.UInt32BitsToSingle(bits);
+            set => bits = global::System.BitConverter.SingleToUInt32Bits(value);
+        }
+
+        public uint packed
+        {
+            readonly get => bits;
+            set => bits = value;
+        }
     }
 
-    public partial class Desc : IClone<Desc>
+    public partial class Desc
     {
         public IGraph.ElemType type;
         public uint count;
         public IGraph.Point[]? points;
-
-        public Desc Clone()
-        {
-            Desc copy = new Desc();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(Desc other)
-        {
-            type = other.type;
-            count = other.count;
-            points = other.points;
-        }
     }
 
     public abstract string? get_name();

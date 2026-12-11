@@ -1,18 +1,21 @@
 global using static Liberty.Client.LoginMgr_h;
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 
-public partial class ServerInfo : IClone<ServerInfo>
+public partial class ServerInfo
 {
     public const uint PING_NO_ANSWER = 0xFFFFFFFF;
     public const uint PING_NOT_ASKED = 0xFFFFFFFE;
+    private static long made;
+    public readonly long creationOrder = global::System.Threading.Interlocked.Increment(ref made);
     public string address = "";
     public uint ip = 0xFFFFFFFF;
     public uint port = 0;
-    public StdVector<uint> ports = new();
+    public List<uint> ports = new();
     public bool valid = false;
     public uint ping = PING_NOT_ASKED;
-    public uint enumTime = 0;
+    public long enumTime = 0;
     public uint enumCount = 0;
     public bool enumerating = false;
     public bool lan = false;
@@ -39,7 +42,8 @@ public partial class ServerInfo : IClone<ServerInfo>
         address = other.address;
         ip = other.ip;
         port = other.port;
-        ports.CopyFrom(other.ports);
+        ports.Clear();
+        ports.AddRange(other.ports);
         valid = other.valid;
         ping = other.ping;
         enumTime = other.enumTime;
@@ -78,10 +82,10 @@ public partial class CLoginMgr : global::Liberty.Client.DPClient
 
     public ServerInfo server = new();
     public string serverPassword = "";
-    public StdVector<ServerInfo> servers = new(() => new ServerInfo());
-    public StdVector<ServerInfo> addressServers = new(() => new ServerInfo());
-    public StdVector<ServerInfo> enumerations = new(() => new ServerInfo());
-    public StdVector<ServerInfo> enumerationQueue = new(() => new ServerInfo());
+    public List<ServerInfo> servers = new();
+    public List<ServerInfo> addressServers = new();
+    public List<ServerInfo> enumerations = new();
+    public List<ServerInfo> enumerationQueue = new();
     public bool connected = false;
     public string accountName = "SinglePlayer";
     public bool newPlayer = false;
@@ -90,8 +94,8 @@ public partial class CLoginMgr : global::Liberty.Client.DPClient
     public OwnerList<CCharacterSet.CharacterInfo> characters = new();
     public uint failedSaves = 0;
     public bool charactersAnswered = false;
-    public StdVector<NewChar.Faction> newCharacters = new(() => new NewChar.Faction());
-    public string characterName { get; set => field = Text.Fit(value, 23); } = "";
+    public List<NewChar.Faction> newCharacters = new();
+    public string characterName = "";
     public bool characterAnswered = false;
     public bool characterVerified = false;
     public bool listsChanged = false;

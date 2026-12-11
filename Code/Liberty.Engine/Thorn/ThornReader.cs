@@ -15,7 +15,6 @@ public static class ThornReader
     private static readonly string[] LightPropertyNames =
         ["color", "direction", "range", "cutoff", "on", "infinite", "atten", "theta", "type", "specular", "ambient", "diffuse"];
 
-    private static readonly string[] AudioPropertyNames = ["attenuation", "pan", "dmin", "dmax", "ain", "aout", "atout", "rmix"];
 
     private static readonly string[] FogPropertyNames = ["fogon", "fogtable", "fogcolor", "fogmode", "fogstart", "fogend", "fogdensity"];
 
@@ -176,7 +175,7 @@ public static class ThornReader
     private static LightRgb GetColor(ThnValue table)
     {
         Vector vector = GetVector(table);
-        return new LightRgb { R = CRuntime.Truncate(vector.X), G = CRuntime.Truncate(vector.Y), B = CRuntime.Truncate(vector.Z) };
+        return new LightRgb { R = FloatConversion.DoubleToInt(vector.X), G = FloatConversion.DoubleToInt(vector.Y), B = FloatConversion.DoubleToInt(vector.Z) };
     }
 
     private static void GetOrientation(ref Matrix3 orientation, ThnValue table)
@@ -345,7 +344,7 @@ public static class ThornReader
 
         if ((light.PropertyMask & Bit(LightPropertyIndex.Infinite)) != 0)
         {
-            d3dLight.Type = light.TargetProps.Infinite != 0 ? D3DLightType.Directional : D3DLightType.Spot;
+            d3dLight.Type = light.TargetProps.Infinite ? D3DLightType.Directional : D3DLightType.Spot;
             light.PropertyMask &= ~Bit(LightPropertyIndex.Infinite);
             light.PropertyMask |= Bit(LightPropertyIndex.Type);
         }
@@ -381,40 +380,40 @@ public static class ThornReader
         return given;
     }
 
-    private static uint ReadAudioProperties(ThnValue table, ref ThornAudioProperties props)
+    private static AudioProperties ReadAudioProperties(ThnValue table, ref ThornAudioProperties props)
     {
-        uint given = 0;
-        if (GetValue(ref props.Attenuation, table, AudioPropertyNames[(int)AudioPropertyIndex.Attenuation]))
+        AudioProperties given = AudioProperties.None;
+        if (GetValue(ref props.Attenuation, table, "attenuation"))
         {
-            given |= Bit(AudioPropertyIndex.Attenuation);
+            given |= AudioProperties.Attenuation;
         }
-        if (GetValue(ref props.Pan, table, AudioPropertyNames[(int)AudioPropertyIndex.Pan]))
+        if (GetValue(ref props.Pan, table, "pan"))
         {
-            given |= Bit(AudioPropertyIndex.Pan);
+            given |= AudioProperties.Pan;
         }
-        if (GetValue(ref props.DMin, table, AudioPropertyNames[(int)AudioPropertyIndex.DMin]))
+        if (GetValue(ref props.DMin, table, "dmin"))
         {
-            given |= Bit(AudioPropertyIndex.DMin);
+            given |= AudioProperties.DMin;
         }
-        if (GetValue(ref props.DMax, table, AudioPropertyNames[(int)AudioPropertyIndex.DMax]))
+        if (GetValue(ref props.DMax, table, "dmax"))
         {
-            given |= Bit(AudioPropertyIndex.DMax);
+            given |= AudioProperties.DMax;
         }
-        if (GetValue(ref props.AIn, table, AudioPropertyNames[(int)AudioPropertyIndex.AIn]))
+        if (GetValue(ref props.AIn, table, "ain"))
         {
-            given |= Bit(AudioPropertyIndex.AIn);
+            given |= AudioProperties.AIn;
         }
-        if (GetValue(ref props.AOut, table, AudioPropertyNames[(int)AudioPropertyIndex.AOut]))
+        if (GetValue(ref props.AOut, table, "aout"))
         {
-            given |= Bit(AudioPropertyIndex.AOut);
+            given |= AudioProperties.AOut;
         }
-        if (GetValue(ref props.AtOut, table, AudioPropertyNames[(int)AudioPropertyIndex.AtOut]))
+        if (GetValue(ref props.AtOut, table, "atout"))
         {
-            given |= Bit(AudioPropertyIndex.AtOut);
+            given |= AudioProperties.AtOut;
         }
-        if (GetValue(ref props.RMix, table, AudioPropertyNames[(int)AudioPropertyIndex.RMix]))
+        if (GetValue(ref props.RMix, table, "rmix"))
         {
-            given |= Bit(AudioPropertyIndex.RMix);
+            given |= AudioProperties.RMix;
         }
         return given;
     }
@@ -511,7 +510,7 @@ public static class ThornReader
             {
                 Orientation = Matrix3.Identity,
                 EntityType = (ThornEntityType)ToInt32(value.Number),
-                Flags = ToUInt32(ValueOf(table, "flags").Number),
+                Flags = (ThornEntityFlags)ToUInt32(ValueOf(table, "flags").Number),
             };
 
             value = ValueOf(table, "entity_name");
@@ -674,14 +673,16 @@ public static class ThornReader
                 ThnValue value = ValueOf(props, "duration");
                 if (value.IsNil)
                 {
-                    scriptEvent.Flags |= ThornFlags.UseScriptDuration;
+                    scriptEvent.Flags |= ThornEventFlags.UseScriptDuration;
                 }
                 else
                 {
                     scriptEvent.Duration = ToInt32(value.Number * 1000.0);
                 }
 
-                GetValue(ref scriptEvent.Flags, props, "flags");
+                uint flags = (uint)scriptEvent.Flags;
+                GetValue(ref flags, props, "flags");
+                scriptEvent.Flags = (ThornEventFlags)flags;
                 GetValue(ref scriptEvent.EventFlags, props, "event_flags");
 
                 value = ValueOf(props, "param_curve");
@@ -710,7 +711,7 @@ public static class ThornReader
 
                 if (type == (uint)ThornEventType.StartSound)
                 {
-                    if ((scriptEvent.Flags & ThornFlags.Sound3D) != 0 && entity1 != null)
+                    if ((scriptEvent.Flags & ThornEventFlags.Sound3D) != 0 && entity1 != null)
                     {
                         ThornSoundEntity sound = new();
                         sound.CopyFrom(entity1);
@@ -718,10 +719,10 @@ public static class ThornReader
                         {
                             sound.Props = soundEntity.Props;
                         }
-                        sound.Flags |= ThornFlags.Sound3D;
+                        sound.Flags |= ThornEntityFlags.Sound3D;
                         player.SetEntityData(scriptEvent.EntityIndex1, sound);
                     }
-                    scriptEvent.Flags &= ~(ThornFlags.Sound3D | ThornFlags.StreamSound);
+                    scriptEvent.Flags &= ~(ThornEventFlags.Sound3D | ThornEventFlags.StreamSound);
                 }
             }
 
@@ -842,7 +843,7 @@ public static class ThornReader
                         value = ValueOf(props, "loop");
                         if (!value.IsNil && value.Number > 0)
                         {
-                            motion.Flags |= ThornFlags.LoopMotion;
+                            motion.Flags |= ThornEventFlags.LoopMotion;
                         }
 
                         if (entity1 != null && entity1.EntityType == ThornEntityType.Compound)
@@ -986,7 +987,7 @@ public static class ThornReader
                         {
                             spatial.PropertyMask |= Bit(SpatialPropertyIndex.Orientation);
                             spatial.TargetProps.Orientation = GetQuaternion(value);
-                            spatial.Flags |= ThornFlags.QuaternionOrientation;
+                            spatial.Flags |= ThornEventFlags.QuaternionOrientation;
                         }
                         else
                         {
@@ -1028,7 +1029,7 @@ public static class ThornReader
                 case ThornEventType.StartAudioPropertyAnimation:
                 {
                     ThornAudioPropertyAnimEvent audio = (ThornAudioPropertyAnimEvent)data;
-                    audio.PropertyMask |= ReadAudioProperties(ValueOf(props, "audioprops"), ref audio.TargetProps);
+                    audio.PropertyMask |= (uint)ReadAudioProperties(ValueOf(props, "audioprops"), ref audio.TargetProps);
                     break;
                 }
 

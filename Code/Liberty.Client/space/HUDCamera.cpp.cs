@@ -44,7 +44,7 @@ public partial class HUDCamera
         CShip? ship = CShip.cast((GameObject?)target.get());
         if (ship != null)
         {
-            if (ship.is_control_excluded(CEqObj.EXCLUDE_PLAYER))
+            if (ship.is_control_excluded(ControlExclusion.PLAYER))
             {
                 if (!Timing_IsSuspended())
                 {
@@ -61,14 +61,14 @@ public partial class HUDCamera
             }
         }
 
-        if (firing && (ship == null || !KeyMap_IsCmdKeyDown(USER_FIRE_WEAPONS) || ship.is_control_excluded(CEqObj.EXCLUDE_PLAYER) ||
+        if (firing && (ship == null || !KeyMap_IsCmdKeyDown(USER_FIRE_WEAPONS) || ship.is_control_excluded(ControlExclusion.PLAYER) ||
             neuroNetDialogOpen))
             firing = false;
 
         Vector aim = targetableObjects!.get_aim();
         if (ship != null)
         {
-            CEquipTraverser traverser = new CEquipTraverser((int)CEquip.GUN_TYPE);
+            CEquipTraverser traverser = new CEquipTraverser(EquipType.GUN);
             for (CEGun? gun = CEGun.cast(ship.equipManager.Traverse(traverser)); gun != null;
                 gun = CEGun.cast(ship.equipManager.Traverse(traverser)))
                 gun.SetTargetPoint(aim);
@@ -76,7 +76,7 @@ public partial class HUDCamera
 
         if (firing)
         {
-            Win3D_Broadcast(FIRING_COMMAND, 0, 0);
+            Win3D_Broadcast(FIRING_COMMAND, null, 0);
             if (firingStarted)
             {
                 firingStarted = false;
@@ -86,7 +86,7 @@ public partial class HUDCamera
             {
                 global::System.Span<ushort> guns = stackalloc ushort[32];
                 uint count = 0;
-                CEquipTraverser traverser = new CEquipTraverser((int)CEquip.GUN_TYPE);
+                CEquipTraverser traverser = new CEquipTraverser(EquipType.GUN);
                 for (CEGun? gun = CEGun.cast(ship!.equipManager.Traverse(traverser)); gun != null;
                     gun = CEGun.cast(ship.equipManager.Traverse(traverser)))
                 {
@@ -201,16 +201,16 @@ public partial class HUDCamera
         }
     }
 
-    public override int handle_key_event(global::System.ReadOnlySpan<int> @event)
+    public override bool handle_key_event(global::System.ReadOnlySpan<int> @event)
     {
         if (neuroNetDialogOpen)
-            return 0;
-        return HUD_KeyEvent() ? 1 : 0;
+            return false;
+        return HUD_KeyEvent();
     }
 
-    public override void render(uint flags)
+    public override void render(SceneParts flags)
     {
-        if (target.get() != null && GetConfigOption((int)CONFIG_INTERFACE) != 0 && GetConfigOption((int)CONFIG_HUD) != 0)
+        if (target.get() != null && ConfigOptionOn(CONFIG_INTERFACE) && ConfigOptionOn(CONFIG_HUD))
         {
             glCamera(this);
             HUD_Render((float)Timing_GetDelta());
@@ -264,9 +264,8 @@ internal static partial class HUDCamera_cpp
     internal const float SOLAR_QUERY_RANGE = 20000.0f;
     internal const float SOLAR_MIN_RANGE = 10000.0f;
     internal const float SOLAR_SHORT_RANGE = 7000.0f;
-    internal const byte SOLAR_SHORT_RANGE_VISIT = 0x10;
     internal const float ZONE_RANGE = 7500.0f;
-    internal const byte ZONE_VISITED = 0x29;
+    internal const VisitFlags ZONE_VISITED = VisitFlags.SEEN | VisitFlags.ZONE_DESCRIBED | VisitFlags.ZONE;
     internal const float SHAKE_DECAY = 0.001f;
     internal const float HULL_HIT_SHAKE = 0.02f;
     internal const float SHIELD_HIT_SHAKE = 0.005f;
@@ -302,17 +301,17 @@ internal static partial class HUDCamera_cpp
             for (uint i = 0; i < found.size(); i++)
             {
                 CSolar? solar = CSolar.cast(((GameObject)found[i]!).CBase_state.cobj);
-                byte visit = solar!.GetVisitValue();
-                if ((visit & (VISITED_SEEN | VISITED_NEVER)) != 0)
+                VisitFlags visit = solar!.GetVisitValue();
+                if ((visit & (VisitFlags.SEEN | VisitFlags.NEVER)) != 0)
                     continue;
                 float radius = solar.get_radius();
                 float distance = (solar.get_position() - position).Magnitude() - radius;
                 float sevenRadii = radius * 7.0f;
                 float range1 = sevenRadii < SOLAR_MIN_RANGE ? SOLAR_MIN_RANGE : sevenRadii;
-                if ((visit & SOLAR_SHORT_RANGE_VISIT) != 0)
+                if ((visit & VisitFlags.WRECK) != 0)
                     range1 = SOLAR_SHORT_RANGE;
                 if (distance < range1)
-                    Player_SetVisitedState(solar.get_id(), (byte)(visit | VISITED_SEEN), true);
+                    Player_SetVisitedState(solar.get_id(), visit | VisitFlags.SEEN, true);
             }
         }
 
@@ -325,16 +324,16 @@ internal static partial class HUDCamera_cpp
                 for (uint i = 0; i < zones.size(); i++)
                 {
                     Universe.IZone zone = (Universe.IZone)zones[i]!;
-                    byte visit = zone.get_visit();
-                    if ((visit & (VISITED_SEEN | VISITED_NEVER)) == 0 && zone.in_zone(position, ZONE_RANGE))
-                        Player_SetVisitedState(zone.get_id(), (byte)(visit | ZONE_VISITED), true);
+                    VisitFlags visit = zone.get_visit();
+                    if ((visit & (VisitFlags.SEEN | VisitFlags.NEVER)) == 0 && zone.in_zone(position, ZONE_RANGE))
+                        Player_SetVisitedState(zone.get_id(), visit | ZONE_VISITED, true);
                 }
             }
         }
 
         CShip? ship = CShip.cast(player.CBase_state.cobj);
         float range = defaultScannerRange;
-        CEquip? scanner = ship!.equipManager.FindFirst(CEquip.SCANNER_TYPE);
+        CEquip? scanner = ship!.equipManager.FindFirst(EquipType.SCANNER);
         if (scanner != null)
             range = ((CEScanner)scanner).GetRadarRange();
         for (GameObject? @object = ObjDB_First((int)OBJDB_SHIP); @object != null; @object = @object.next)
@@ -342,7 +341,7 @@ internal static partial class HUDCamera_cpp
             if (@object.get_scanned() || @object == player)
                 continue;
             CShip? other = CShip.cast(@object.CBase_state.cobj);
-            if (other!.is_cloaked() != 0)
+            if (other!.is_cloaked())
                 continue;
             if ((other.get_position() - position).MagnitudeSquared() < range * range)
             {
@@ -350,10 +349,10 @@ internal static partial class HUDCamera_cpp
                 uint affiliation = 0;
                 if (Reputation.Vibe.GetAffiliation(other.get_vibe(), ref affiliation, false) == 0)
                 {
-                    byte state = 0;
+                    VisitFlags state = VisitFlags.NONE;
                     Player_GetVisitedState(affiliation, ref state);
-                    if ((state & VISITED_SEEN) == 0)
-                        Player_SetVisitedState(affiliation, (byte)(state | VISITED_FACTION | VISITED_SEEN), true);
+                    if ((state & VisitFlags.SEEN) == 0)
+                        Player_SetVisitedState(affiliation, state | VisitFlags.FACTION | VisitFlags.SEEN, true);
                 }
             }
         }

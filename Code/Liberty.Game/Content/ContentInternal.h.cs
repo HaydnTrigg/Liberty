@@ -1,6 +1,10 @@
 global using static Liberty.Game.Content.ContentInternal_h;
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Collections.Immutable;
 
 public partial class ShipSystemMessage
 {
@@ -17,7 +21,7 @@ public partial class ShipObjectMessage
 
 public partial class AngerMessage
 {
-    public int hostile;
+    public bool hostile;
     public uint playerShip;
     public uint @object;
     public uint system;
@@ -37,15 +41,15 @@ public partial class ShipTetherMessage
 public partial class RumorHeardMessage
 {
     public uint client;
-    public string fixture { get; set => field = Text.Fit(value, 31); } = "";
+    public string fixture { get; set => field = CutText(value, MaxShortNameLength); } = "";
 }
 
 public partial class TimerMessageRouter : IMessageRouter
 {
-    public StdList<StateMachineMessage?> messages = new();
+    public LinkedList<StateMachineMessage?> messages = new();
     public uint timer_id;
     public uint last_handler;
-    public StdList<MessageHandler?> handlers = new();
+    public List<MessageHandler?> handlers = new();
 }
 
 public partial class RandomMissionInfo : Pub.Controller.CreateParms, RefCounted
@@ -63,10 +67,10 @@ public partial class RandomMissionInfo : Pub.Controller.CreateParms, RefCounted
     public float difficulty;
     public int jump_pref;
 
-    public RefCounted_State RefCounted_state { get; } = new();
+    public int refCount { get; set; } = 1;
 }
 
-public partial class BribeRecord : IClone<BribeRecord>
+public partial class BribeRecord
 {
     public uint cost;
     public uint faction;
@@ -87,7 +91,7 @@ public partial class BribeRecord : IClone<BribeRecord>
     }
 }
 
-public partial class KnowRecord : IClone<KnowRecord>
+public partial class KnowRecord
 {
     public bool Equal(KnowRecord other)
     {
@@ -144,7 +148,7 @@ public partial class SceneActor
         placement = -1;
     }
 
-    public string fixture { get; set => field = Text.Fit(value, 31); } = "";
+    public string fixture { get; set => field = CutText(value, MaxShortNameLength); } = "";
     public NpcCharacter? npc;
     public int placement;
     public string name = "";
@@ -162,7 +166,7 @@ public partial class SceneString
     }
 
     public int id;
-    public string text { get; set => field = Text.Fit(value, 63); } = "";
+    public string text { get; set => field = CutText(value, MaxLongNameLength); } = "";
 }
 
 public partial class SceneInfo
@@ -170,14 +174,14 @@ public partial class SceneInfo
     public uint location;
     public uint @base;
     public bool autoplay;
-    public StdVector<SceneActor> actors = new(() => new SceneActor());
-    public StdVector<int> users = new();
+    public List<SceneActor> actors = new();
+    public List<int> users = new();
     public uint text;
     public uint mission_text;
     public uint relocate_location;
     public uint start_room;
     public uint rtc;
-    public StdVector<SceneString> strings = new(() => new SceneString());
+    public List<SceneString> strings = new();
 }
 
 public partial class DialogLine
@@ -187,8 +191,8 @@ public partial class DialogLine
         first = false;
     }
 
-    public string speaker { get; set => field = Text.Fit(value, 47); } = "";
-    public string listener { get; set => field = Text.Fit(value, 47); } = "";
+    public string speaker { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string listener { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public bool first;
     public ObjDistance.Comm comm = new();
 }
@@ -202,7 +206,7 @@ public partial class Dialog
     }
 
     public uint client;
-    public StdMap<string, StdVector<DialogLine>> lines = new(() => new StdVector<DialogLine>(() => new DialogLine()));
+    public SortedDictionary<string, List<DialogLine>> lines = new(StringComparer.Ordinal);
     public SystemInfo? system;
 }
 
@@ -231,10 +235,10 @@ public partial class Formation
     public ID_String id = new();
     public Vector pos;
     public Matrix3 orient;
-    public StdVector<FormationPos> positions = new();
+    public List<FormationPos> positions = new();
 }
 
-public abstract partial class RandomEncounterParams : RefCounted
+public abstract partial class RandomEncounterParams
 {
     public partial class ShipGroup
     {
@@ -256,20 +260,19 @@ public abstract partial class RandomEncounterParams : RefCounted
         public weighted_list<VectorSet<uint>> choices = new();
     }
 
-    public abstract void dump(CFile? file);
+    public abstract void dump(TextWriter? file);
 
-    public void get_ship_name(ref string name, StdList<string>? names)
+    public void get_ship_name(ref string name, List<string>? names)
     {
         if (names == null)
         {
-            string buffer = CFormat.Sprintf("rand_enc_ship_%d", ship_counter);
+            name = $"rand_enc_ship_{ship_counter}";
             ship_counter++;
-            name = Text.Fit(buffer, 47);
         }
         else
         {
-            name = Text.Fit(names.front(), 47);
-            names.erase(names.begin());
+            name = CutText(names[0], MaxNicknameLength);
+            names.RemoveAt(0);
         }
     }
 
@@ -278,14 +281,14 @@ public abstract partial class RandomEncounterParams : RefCounted
     public MPlayer? player;
     public int faction;
     public ID_String pilot = new();
-    public StdList<uint> ids = new();
+    public List<uint> ids = new();
     public weighted_list<Vector> spawns = new();
     public int ships_created;
     public int encounters;
     public int min_forms;
     public int max_forms;
     public weighted_list<RandomEncounterParams.ShipGroup> groups = new();
-    public string target_name { get; set => field = Text.Fit(value, 47); } = "";
+    public string target_name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint target;
     public uint target_ship;
     public uint flags;
@@ -293,19 +296,15 @@ public abstract partial class RandomEncounterParams : RefCounted
     public float spawn_distance;
     public int empty_radius;
     public int ship_counter;
-
-    public RefCounted_State RefCounted_state { get; } = new();
 }
 
-public abstract partial class RandomEncounterPzr : RefCounted
+public abstract partial class RandomEncounterPzr
 {
     public abstract bool handle_event(RandomEncounterParams? @params, int @event, object? data);
 
     public abstract void read(RandomEncounterParams? @params, INI_Reader ini);
 
     public abstract void reset(RandomEncounterParams? @params);
-
-    public RefCounted_State RefCounted_state { get; } = new();
 }
 
 public partial class SPParams : RandomEncounterParams
@@ -409,15 +408,15 @@ public partial class NameRange
 
     public void add(uint first, int last)
     {
-        ranges.push_back(new StdPair<uint, int>(first, last));
+        ranges.Add((first, last));
         count += (int)((uint)last - first + 1);
     }
 
     public int count;
-    public StdVector<StdPair<uint, int>> ranges = new();
+    public List<(uint First, int Last)> ranges = new();
 }
 
-public partial class ScanCargo : IEqual<ScanCargo>
+public partial class ScanCargo : IEquatable<ScanCargo>
 {
     public ScanCargo()
     {
@@ -425,9 +424,9 @@ public partial class ScanCargo : IEqual<ScanCargo>
         level = 0;
     }
 
-    public bool Equal(ScanCargo other)
+    public bool Equals(ScanCargo? other)
     {
-        return archetype == other.archetype && level == other.level;
+        return other != null && archetype == other.archetype && level == other.level;
     }
 
     public uint archetype;
@@ -449,15 +448,15 @@ public partial class ScanParams
 
 public partial class FactionProps : CommReferrable
 {
-    public StdVector<uint> npc_ships = new();
+    public List<uint> npc_ships = new();
     public int jump_preference;
     public ScanParams scan = new();
-    public StdVector<uint> goods = new();
+    public List<uint> goods = new();
     public int legality;
     public bool singular;
-    public StdMap<uint, uint> formations = new();
-    public StdVector<Costume> costumes = new();
-    public StdVector<uint> voices = new();
+    public SortedDictionary<uint, uint> formations = new();
+    public List<Costume> costumes = new();
+    public List<uint> voices = new();
     public int mc_costume;
 
     public CommReferrable_State CommReferrable_state { get; } = new();
@@ -478,11 +477,11 @@ public partial class FactionNames
     public int middle_rank;
     public int high_rank;
     public CountedSet<uint> large_ships_used = new();
-    public CountedSet<StdPair<uint, uint>> names_used = new();
-    public CountedSet<StdPair<uint, uint>> formations_used = new();
-    public StdList<StdPair<int, int>> names_released = new();
-    public StdList<uint> large_ships_released = new();
-    public StdList<StdPair<int, int>> formations_released = new();
+    public CountedSet<(uint first, uint last)> names_used = new();
+    public CountedSet<(uint designation, uint number)> formations_used = new();
+    public Queue<(int first, int last)> names_released = new();
+    public Queue<uint> large_ships_released = new();
+    public Queue<(int designation, int number)> formations_released = new();
 }
 
 public partial class KillableSolar
@@ -498,7 +497,7 @@ public partial class KillableSolar
         max_hit_points = 0.0f;
         min_difficulty = -1.0f;
         max_difficulty = -1.0f;
-        zone_types = 0;
+        zone_types = ZoneProperties.NONE;
         pilot_choices = 1;
     }
 
@@ -513,7 +512,7 @@ public partial class KillableSolar
     public float max_hit_points;
     public float min_difficulty;
     public float max_difficulty;
-    public uint zone_types;
+    public ZoneProperties zone_types;
     public int pilot_choices;
 }
 
@@ -532,23 +531,52 @@ public partial class VignetteCriticalLoot
     public VectorSet<uint> factions = new();
 }
 
+[global::System.Flags]
+public enum Attitude
+{
+    None = 0,
+    Friendly = 1,
+    Neutral = 2,
+    Hostile = 4,
+}
+
+[global::System.Flags]
+public enum VoiceFlags : uint
+{
+    None = 0,
+    Male = 0x1,
+    Female = 0x2,
+    CombatLevel2 = 0x4,
+    Scan = 0x8,
+    HailHailee = 0x10,
+    HailDock = 0x20,
+    DockRequestDock = 0x40,
+    DockRequestDocker = 0x80,
+    Behavior = 0x100,
+    MiscChatter = 0x200,
+    Fidget = 0x400,
+    CombatDock = 0x800,
+    RandomMissionShip = 0x1000,
+    MissionCommission = 0x2000,
+    CombatLevel1 = 0x4000,
+    CombatLevel3 = 0xC004,
+}
+
 public partial class VoiceInfo
 {
     public VoiceInfo()
     {
         voice = 0;
-        flags = 0;
+        flags = VoiceFlags.None;
     }
 
     public uint voice;
-    public uint flags;
-    public StdMap<uint, uint> lines = new();
+    public VoiceFlags flags;
+    public SortedDictionary<uint, uint> lines = new();
 }
 
 public static partial class Globals
 {
-    public static IMessageRouter? g_message_router;
-
     public static bool IsEnterEvent(SMEventData? @event)
     {
         return @event!.is_sm_event() && @event.get_event_type() == SM_EVENT_ENTER;
@@ -586,11 +614,9 @@ public static partial class Globals
         return controller.@event == message ? controller.data : null;
     }
 
-    public static uint g_space_support_id = 0;
-    public static uint g_space_pop_controller;
     public const float NO_TIME = -1.0f;
     public const int STORY_STATE_END = 42;
-    public static NamedValue[] g_story_state_names =
+    public static readonly ImmutableArray<NamedValue> g_story_state_names =
     [
         new NamedValue { name = "base_0_rank", value = 0 },
         new NamedValue { name = "mission_01a_loaded", value = 1 },
@@ -638,40 +664,34 @@ public static partial class Globals
     ];
     public const float DENSITY_RANGE_MP = 850.0f + 850.0f + 7500.0f;
     public const float DOCK_ARRIVAL_RANGE = 2700.0f;
-    public static bool g_att_clamp = false;
-    public static bool g_scan_clamp = false;
     public const float NPC_UNSET = -1.0f;
     public const float NPC_IN_WING = 24.0f;
-    public static StdMap<uint, Dialog> g_dialogs = new();
 
-    public static void FindHostileFactions(StdList<StdPair<uint, float>> factions, int rep, StdList<StdPair<uint, float>> hostile)
+    public static void FindHostileFactions(List<(uint faction, float weight)> factions, int rep, List<(uint faction, float weight)> hostile)
     {
-        hostile.clear();
-        for (StdList<StdPair<uint, float>>.Iterator it = factions.begin(); it != factions.end(); ++it)
+        hostile.Clear();
+        foreach ((uint faction, float weight) in factions)
         {
-            if ((GetAttitude(it.Value.first, rep) & ATTITUDE_FLAG_HOSTILE) != 0)
+            if (GetAttitude(faction, rep) == Attitude.Hostile)
             {
-                hostile.push_back(it.Value);
+                hostile.Add((faction, weight));
             }
         }
     }
 
-    public static void FindZoneFactions(weighted_vector<uint> population, VectorSet<uint> factions, StdList<StdPair<uint, float>> candidates)
+    public static void FindZoneFactions(weighted_vector<uint> population, VectorSet<uint> factions, List<(uint faction, float weight)> candidates)
     {
-        foreach (ref StdPair<uint, float> entry in population)
+        foreach ((uint faction, float weight) in population)
         {
-            if (factions.contains(entry.first))
+            if (factions.Contains(faction))
             {
-                candidates.push_back(entry);
+                candidates.Add((faction, weight));
             }
         }
     }
 
-    public static StdMap<uint, MPlayer?> g_players = new();
     public const string PLAYER_NICKNAME = "Player";
-    public static StdVector<LootProps> g_loot_props = new(() => new LootProps());
-    public static StdVector<PhantomLoot> g_phantom_loot = new(() => new PhantomLoot());
-    public static NamedValue[] g_solar_kinds =
+    public static readonly ImmutableArray<NamedValue> g_solar_kinds =
     [
         new NamedValue { name = "big_solar", value = 0 },
         new NamedValue { name = "defensive_solar", value = 1 },
@@ -699,27 +719,21 @@ public static partial class ContentInternal_h
     public const int CONTENT_MSG_SHIP_SYSTEM_ENTER = 0x100F;
     public const int CONTENT_MSG_NPC_CREATED = 0x1010;
     public const int CONTENT_MSG_SHIP_TETHER = 0x1011;
-    public const int ATTITUDE_FLAG_FRIENDLY = 1;
-    public const int ATTITUDE_FLAG_NEUTRAL = 2;
-    public const int ATTITUDE_FLAG_HOSTILE = 4;
     public const int EMPATHY_OBJECT_DESTRUCTION = 0;
     public const int EMPATHY_SUCCESS = 1;
     public const int EMPATHY_FAILURE = 2;
     public const int EMPATHY_ABORTION = 3;
-    public const uint VOICE_MALE = 0x1;
-    public const uint VOICE_FEMALE = 0x2;
-    public const uint VOICE_COMBAT_LEV_2 = 0x4;
-    public const uint VOICE_SCAN = 0x8;
-    public const uint VOICE_HAIL_HAILEE = 0x10;
-    public const uint VOICE_HAIL_DOCK = 0x20;
-    public const uint VOICE_DOCKREQUEST_DOCK = 0x40;
-    public const uint VOICE_DOCKREQUEST_DOCKER = 0x80;
-    public const uint VOICE_BEHAVIOR = 0x100;
-    public const uint VOICE_MISC_CHATTER = 0x200;
-    public const uint VOICE_FIDGET = 0x400;
-    public const uint VOICE_COMBAT_DOCK = 0x800;
-    public const uint VOICE_RANDOM_MISSION_SHIP = 0x1000;
-    public const uint VOICE_MISSION_COMMISSION = 0x2000;
-    public const uint VOICE_COMBAT_LEV_1 = 0x4000;
-    public const uint VOICE_COMBAT_LEV_3 = 0xC004;
+}
+
+public sealed partial class ContentModule
+{
+    internal IMessageRouter? g_message_router;
+    internal uint g_space_support_id = 0;
+    internal uint g_space_pop_controller;
+    internal bool g_att_clamp = false;
+    internal bool g_scan_clamp = false;
+    internal readonly Dictionary<uint, Dialog> g_dialogs = new();
+    internal readonly SortedDictionary<uint, MPlayer?> g_players = new();
+    internal readonly List<LootProps> g_loot_props = new();
+    internal readonly List<PhantomLoot> g_phantom_loot = new();
 }

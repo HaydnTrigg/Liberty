@@ -3,7 +3,7 @@ namespace Liberty.Game.Common;
 
 public partial class CECargoPod
 {
-    public CECargoPod(CEqObj? owner, ushort id, Archetype.CargoPod? archetype, bool temporary) : base(CARGO_POD_TYPE, owner, id, archetype, temporary)
+    public CECargoPod(CEqObj? owner, ushort id, Archetype.CargoPod? archetype, bool temporary) : base(EquipType.CARGO_POD, owner, id, archetype, temporary)
     {
         cargo = null;
         base.Activate(true);
@@ -48,7 +48,7 @@ public partial class CECargoPod
 
     public new static CECargoPod? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == CARGO_POD_TYPE)
+        if (equip != null && equip.GetType() == EquipType.CARGO_POD)
         {
             return (CECargoPod)equip;
         }

@@ -3,7 +3,7 @@ namespace Liberty.Client;
 
 public partial class NewCharacter
 {
-    public SCreateCharacterInfo info;
+    public SCreateCharacterInfo info = new();
 }
 
 public partial class PagePilotSelect : UIPage.MasterWin

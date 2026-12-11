@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class AmbientScriptProperties : IClone<AmbientScriptProperties>
+public partial class AmbientScriptProperties
 {
     public uint get_key()
     {

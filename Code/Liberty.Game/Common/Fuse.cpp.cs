@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -17,11 +18,38 @@ public partial class Fuse
 
     private void FreeActions_Own()
     {
-        for (StdMultiMap<float, FuseAction?>.Iterator it = actions.begin(); it != actions.end(); ++it)
+        foreach ((float _, FuseAction action) in actions)
         {
-            it.Value.second!.Delete();
+            action.Delete();
         }
-        actions.clear();
+        actions.Clear();
+    }
+
+    protected int AddAction(float time, FuseAction action)
+    {
+        int index = UpperBound(time);
+        actions.Insert(index, (time, action));
+        return index;
+    }
+
+    private int LowerBound(float time)
+    {
+        int index = 0;
+        while (index < actions.Count && actions[index].time < time)
+        {
+            index++;
+        }
+        return index;
+    }
+
+    private int UpperBound(float time)
+    {
+        int index = 0;
+        while (index < actions.Count && !(time < actions[index].time))
+        {
+            index++;
+        }
+        return index;
     }
 
     protected bool ReadFuseValues(INI_Reader ini)
@@ -77,7 +105,7 @@ public partial class Fuse
         burning1.start = t;
         burning1.high = t;
         burning1.low = t;
-        burnings.push_back(burning1);
+        burnings.Add(burning1);
         return true;
     }
 
@@ -97,13 +125,13 @@ public partial class Fuse
             burning.high = high < 1.0f ? high : 1.0f;
         }
 
-        for (StdList<Burning>.Iterator it = burnings.begin(); it != burnings.end(); ++it)
+        for (int index = 0; index < burnings.Count; index++)
         {
-            Burning burning = it.Value;
-            for (StdMultiMap<float, FuseAction?>.Iterator action = actions.lower_bound(burning.low), last = actions.upper_bound(burning.high); action != last; ++action)
+            Burning burning = burnings[index];
+            for (int action = LowerBound(burning.low), last = UpperBound(burning.high); action < last; action++)
             {
-                FuseAction? a = action.Value.second;
-                if (!a!.IsTriggered(burning.subObj))
+                FuseAction a = actions[action].action;
+                if (!a.IsTriggered(burning.subObj))
                 {
                     a.Trigger(burning.id, burning.subObj);
                 }
@@ -113,39 +141,39 @@ public partial class Fuse
 
     public bool UnBurn(ushort subObj, float t)
     {
-        for (StdList<Burning>.Iterator it = burnings.begin(); it != burnings.end(); ++it)
+        int index = burnings.FindIndex(burning => burning.subObj == subObj && burning.start == t);
+        if (index == -1)
         {
-            if (it.Value.subObj == subObj && it.Value.start == t)
-            {
-                for (StdMultiMap<float, FuseAction?>.Iterator action = actions.lower_bound(it.Value.low), last = actions.upper_bound(it.Value.high); action != last; ++action)
-                {
-                    FuseAction? a = action.Value.second;
-                    if (a!.IsTriggered())
-                    {
-                        a.UnTrigger(it.Value.subObj);
-                    }
-                }
+            return false;
+        }
 
-                burnings.erase(it);
-                return true;
+        Burning burning = burnings[index];
+        for (int action = LowerBound(burning.low), last = UpperBound(burning.high); action < last; action++)
+        {
+            FuseAction a = actions[action].action;
+            if (a.IsTriggered())
+            {
+                a.UnTrigger(burning.subObj);
             }
         }
-        return false;
+
+        burnings.RemoveAt(index);
+        return true;
     }
 
     public void Load()
     {
-        for (StdMultiMap<float, FuseAction?>.Iterator it = actions.begin(); it != actions.end(); ++it)
+        foreach ((float _, FuseAction action) in actions)
         {
-            it.Value.second!.Load();
+            action.Load();
         }
     }
 
     public void UnLoad()
     {
-        for (StdMultiMap<float, FuseAction?>.Iterator it = actions.begin(); it != actions.end(); ++it)
+        foreach ((float _, FuseAction action) in actions)
         {
-            it.Value.second!.UnLoad();
+            action.UnLoad();
         }
     }
 
@@ -156,18 +184,21 @@ public partial class Fuse
             return;
         }
 
-        for (StdMultiMap<float, FuseAction?>.Iterator it = actions.begin(); it != actions.end(); )
+        for (int index = 0; index < actions.Count;)
         {
-            FuseAction? action = it.Value.second;
-            if (action!.ShouldRandomize())
+            FuseAction action = actions[index].action;
+            if (action.ShouldRandomize())
             {
-                it = actions.erase(it);
+                actions.RemoveAt(index);
                 action.Randomize();
-                actions.insert(new StdPair<float, FuseAction?>(action.GetTriggerTime(), action));
+                if (AddAction(action.GetTriggerTime(), action) <= index)
+                {
+                    index++;
+                }
             }
             else
             {
-                ++it;
+                index++;
             }
         }
 
@@ -188,12 +219,12 @@ public partial class FuseDB
 {
     public static void AddFuseINIFile(string? file)
     {
-        m_FuseINIFiles.push_back(Text.Fit(file ?? "", 260 - 1));
+        m_FuseINIFiles.Add(file ?? "");
     }
 
     public static void Shutdown()
     {
-        m_FuseINIFiles.clear();
+        m_FuseINIFiles.Clear();
     }
 }
 

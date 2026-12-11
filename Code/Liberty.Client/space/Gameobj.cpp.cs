@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 using static Liberty.Client.Gameobj_cpp;
@@ -71,7 +72,7 @@ public partial class GameObject
     {
         ((CBase)this).cobject(CObject.Alloc(cls));
         arch!.create_instance(((CBase)this).cobject());
-        DALib.Engine.UpdateInstance(((CBase)this).cobject()!.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(((CBase)this).cobject()!.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
     }
 
     public virtual void on_created()
@@ -86,12 +87,11 @@ public partial class GameObject
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Archtype(%s) explosion_arch(%s) not found.",
-                    "Lancer/space/Gameobj.cpp", 153, CBase_state.cobj!.get_archetype()!.archID.get_string(), explosionArch.get_string());
+                GameLog.Warning($"Lancer/space/Gameobj.cpp(153) : *** WARNING: Archtype({CBase_state.cobj!.get_archetype()!.archID.get_string()}) explosion_arch({explosionArch.get_string()}) not found.");
             }
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         get_type(ref type);
         if ((type & LISTED_TYPES) != 0 && ((Simple)this).listed)
         {
@@ -148,7 +148,7 @@ public partial class GameObject
     {
     }
 
-    public virtual ObjectLod draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, in Transform modifier, global::Liberty.Rendering.Materials.IMaterial? appearance)
+    public virtual ObjectLod draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
     {
         pre_draw();
         lod = get_lod(camera, lod);
@@ -163,35 +163,26 @@ public partial class GameObject
         }
         set_lights(camera);
 
-        uint flags;
+        global::Liberty.Rendering.Meshes.RenderFlags flags;
         if (this != Space_GetPlayer())
         {
             flags = global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod;
         }
         else
         {
-            float scale = 0;
-            ArchLod_GetOptions(ref scale);
-            if (scale <= 0.75f)
+            if (ArchLod_GetScale() <= 0.75f)
             {
                 ArchLod_SetInstanceLod(get_index(), 1, null);
                 flags = global::Liberty.Rendering.Meshes.RenderFlags.SameLod;
             }
             else
             {
-                flags = 0;
+                flags = global::Liberty.Rendering.Meshes.RenderFlags.None;
             }
         }
         if (lod.visibility == (int)global::Liberty.Engine.Cameras.Visibility.FullyVisible && lod.level <= 0)
         {
             flags |= global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum;
-        }
-
-        Transform? transform = null;
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in modifier))
-        {
-            transform = modifier;
-            flags |= global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum | global::Liberty.Rendering.Meshes.RenderFlags.TransformLocal;
         }
 
         int index = get_index();
@@ -205,10 +196,10 @@ public partial class GameObject
             }
         }
 
-        int drawn = (int)ClientDALib.Renderer!.RenderInstance(camera!, index, 1.0f, flags, transform, appearance);
+        int drawn = (int)RenderHost.Renderer.RenderInstance(camera!, index, 1.0f, flags, null, appearance);
         if (drawn >= FLUSH_VISIBILITY)
         {
-            ClientDALib.MaterialBatcher!.Flush(true);
+            RenderHost.Batcher.Flush(true);
         }
 
         return new ObjectLod((ushort)drawn, -1);
@@ -218,7 +209,7 @@ public partial class GameObject
     {
         Vector center = default;
         float radius = get_radius(ref center);
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         get_type(ref type);
         bool all = (type & SELF_LIT_TYPES) == 0;
         if (Effect_GetPerfOption() < 0.999f)
@@ -290,7 +281,7 @@ public partial class GameObject
 
     public void add_hit_effect(uint attacker, EffectArch? arch, in Vector position, in Vector normal)
     {
-        if (this == Space_GetPlayer() && GetConfigOption((int)CONFIG_SURFACE_HIT_EFFECTS) == 0)
+        if (this == Space_GetPlayer() && !ConfigOptionOn(CONFIG_SURFACE_HIT_EFFECTS))
         {
             return;
         }
@@ -346,7 +337,7 @@ public partial class GameObject
 
     public void add_impact_effect(EffectArch? arch, in Vector position, in Vector normal, in Vector velocity, EffectInstance? instance)
     {
-        if (this == Space_GetPlayer() && GetConfigOption((int)CONFIG_SPLASH_HIT_EFFECTS) == 0)
+        if (this == Space_GetPlayer() && !ConfigOptionOn(CONFIG_SPLASH_HIT_EFFECTS))
         {
             return;
         }
@@ -396,7 +387,7 @@ public partial class GameObject
         {
             source = new Sound.Source3D();
             source.attach(get_index(), Transform.Identity);
-            sounds.push_back(new ObjectSound { attacker = attacker, source = source });
+            sounds.Add(new ObjectSound { attacker = attacker, source = source });
         }
 
         source.set_position(position);
@@ -421,7 +412,7 @@ public partial class GameObject
         {
             case DestroyType.FUSE:
                 fused = true;
-                explode(in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                explode(null);
                 break;
 
             case DestroyType.VANISH:
@@ -429,12 +420,12 @@ public partial class GameObject
                 break;
 
             default:
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/Gameobj.cpp", 518, "Invalid DestroyType!");
+                GameLog.Error("Lancer/space/Gameobj.cpp(518) : *** ERROR: Invalid DestroyType!");
                 break;
         }
     }
 
-    public virtual void explode(in Vector position)
+    public virtual void explode(Vector? position)
     {
         if (explosion == null)
         {
@@ -443,7 +434,7 @@ public partial class GameObject
         }
 
         effects.clear(0);
-        actions.add(Explosion_CreateAction(explosion, this, !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in position) ? position : get_position()));
+        actions.add(Explosion_CreateAction(explosion, this, position ?? get_position()));
     }
 
     public virtual void update_zone(float dt)
@@ -503,7 +494,7 @@ public partial class GameObject
     {
     }
 
-    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client)
+    public override void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, int client)
     {
     }
 
@@ -511,7 +502,7 @@ public partial class GameObject
     {
     }
 
-    public override void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client)
+    public override void tractor_objects(ushort tractor, List<IObjRW> objects, int client)
     {
     }
 
@@ -545,7 +536,7 @@ public partial class GameObject
         return NOT_SUPPORTED;
     }
 
-    public override void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback)
+    public override void request_event(uint type, uint target, uint param, bool noTimeout, IObjAffect.RequestCB? callback)
     {
     }
 
@@ -622,8 +613,8 @@ public partial class GameObject
 internal static partial class Gameobj_cpp
 {
     internal const int HIT_EFFECT_SLOTS = 3;
-    internal const uint LISTED_TYPES = 276823551;
-    internal const uint SELF_LIT_TYPES = 2055;
+    internal const ObjectType LISTED_TYPES = OBJ_SHIPS | OBJ_SOLARS | OBJ_LOOT;
+    internal const ObjectType SELF_LIT_TYPES = OBJ_MOON | OBJ_PLANET | OBJ_SUN | OBJ_JUMP_HOLE;
     internal const int FLUSH_VISIBILITY = 3;
     internal const int NOT_SUPPORTED = -3;
 

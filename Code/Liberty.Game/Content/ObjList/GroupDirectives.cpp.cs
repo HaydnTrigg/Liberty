@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System;
 using static Liberty.Game.Content.GroupDirectives_cpp;
 
 public partial class NpcAvoidanceDirective
@@ -16,7 +18,7 @@ public partial class NpcAvoidanceDirective
     public override void read(INI_Reader ini)
     {
         @params.flag = 0;
-        @params.value = CRuntime.StrICmp(ini.get_value_string(0), "true") == 0;
+        @params.value = string.Equals(ini.get_value_string(0), "true", StringComparison.OrdinalIgnoreCase);
     }
 
     public void set(bool on)
@@ -75,11 +77,11 @@ public partial class NpcSetPriorityDirective
 
     public override void read(INI_Reader ini)
     {
-        if (CRuntime.StrICmp(ini.get_value_string(0), "NORMAL") == 0)
+        if (string.Equals(ini.get_value_string(0), "NORMAL", StringComparison.OrdinalIgnoreCase))
         {
             priority = (Pub.AI.DirectivePriority)1;
         }
-        else if (CRuntime.StrICmp(ini.get_value_string(0), "ALWAYS_EXECUTE") == 0)
+        else if (string.Equals(ini.get_value_string(0), "ALWAYS_EXECUTE", StringComparison.OrdinalIgnoreCase))
         {
             priority = (Pub.AI.DirectivePriority)0;
         }
@@ -129,8 +131,7 @@ public partial class NpcMakeNewFormationDirective
         SystemInfo? system = npc!.get_system();
         if (system != null)
         {
-            StdList<NpcDirectives?> ships = new();
-            ships.push_back(npc);
+            List<NpcDirectives?> ships = [npc];
 
             foreach (string member in members)
             {
@@ -138,7 +139,7 @@ public partial class NpcMakeNewFormationDirective
                 if (ship != null && ship.get_id() != npc.get_id())
                 {
                     ship.cancel_directives();
-                    ships.push_back(ship);
+                    ships.Add(ship);
                 }
             }
 
@@ -161,13 +162,13 @@ public partial class NpcMakeNewFormationDirective
         for (uint i = 1; !ini.is_value_empty(i); i++)
         {
             string? member = ini.get_value_string(i);
-            if (CRuntime.StrICmp(member, "ADD_FOLLOWERS") == 0)
+            if (string.Equals(member, "ADD_FOLLOWERS", StringComparison.OrdinalIgnoreCase))
             {
                 add_followers = true;
             }
             else
             {
-                members.push_back(Text.Fit(member, 47));
+                members.Add(CutText(member, MaxNicknameLength));
             }
         }
     }
@@ -179,13 +180,13 @@ public partial class NpcFollowPlayerDirective
     {
         SystemInfo? system = npc!.get_system();
         bool result = true;
-        if (formation == null || formation.positions.empty() || system == null)
+        if (formation == null || formation.positions.Count == 0 || system == null)
         {
             npc.next_directive();
             return result;
         }
 
-        uint last = (uint)formation.positions.size() - 1;
+        uint last = (uint)formation.positions.Count - 1;
         uint leader = formation.is_player_position(last) ? last : unchecked((uint)-1);
 
         uint index = 0;
@@ -225,7 +226,7 @@ public partial class NpcFollowPlayerDirective
             return;
         }
 
-        int count = formation.positions.size();
+        int count = formation.positions.Count;
         if (count == 0)
         {
             return;
@@ -235,7 +236,7 @@ public partial class NpcFollowPlayerDirective
         {
             if (!ini.is_value_empty((uint)i))
             {
-                members.push_back(Text.Fit(ini.get_value_string((uint)i), 47));
+                members.Add(CutText(ini.get_value_string((uint)i), MaxNicknameLength));
             }
         }
     }
@@ -315,7 +316,7 @@ internal static partial class GroupDirectives_cpp
         else
         {
             @params.zoneType = 2;
-            target_name = Text.Fit(ini.get_value_string(i++), 47);
+            target_name = CutText(ini.get_value_string(i++), MaxNicknameLength);
             @params.radius = (float)ini.get_value_int(i++);
         }
 

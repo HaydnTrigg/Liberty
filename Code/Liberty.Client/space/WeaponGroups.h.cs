@@ -1,9 +1,10 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class WeaponGroup
 {
-    public StdVector<string> hardpoints = new();
+    public List<string> hardpoints = [];
     public int id;
 }
 
@@ -17,11 +18,11 @@ public partial class WeaponGroups
 
     public void delete_groups()
     {
-        groups.clear();
+        groups.Clear();
     }
 
     public Watcher<IObjRW> ship = new();
-    public StdVector<WeaponGroup?> groups = new();
+    public List<WeaponGroup> groups = [];
     public string text = "";
     public int current;
 }

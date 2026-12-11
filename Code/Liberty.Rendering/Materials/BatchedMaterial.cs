@@ -36,7 +36,7 @@ public sealed class BatchedMaterial : IMaterial
 
     public bool SuperUnapply(MaterialContext? context) => Inner != null && Inner.Unapply(context);
 
-    public bool SuperRender(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags) =>
+    public bool SuperRender(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
         Inner != null && Inner.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
 
     public bool Initialize(MaterialServices services)
@@ -80,7 +80,7 @@ public sealed class BatchedMaterial : IMaterial
 
     public bool Unapply(MaterialContext? context) => true;
 
-    public bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (Inner == null)
         {
@@ -104,7 +104,7 @@ public sealed class BatchedMaterial : IMaterial
 
     public uint PassCount => Inner?.PassCount ?? 0;
 
-    public uint Flags => Inner != null ? Inner.Flags | MaterialFlags.Batched : 0;
+    public MaterialFlags Flags => Inner != null ? Inner.Flags | MaterialFlags.Batched : 0;
 
     public int OptionCount => Inner?.OptionCount ?? 0;
 

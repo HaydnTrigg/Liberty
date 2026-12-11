@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.VendorMissions_cpp;
 
 public static partial class Globals
@@ -35,15 +36,15 @@ public static partial class Globals
 
     public static void LoadVendorOffers(BaseInfo? @base, BaseVisit? visit, MPlayer? player)
     {
-        weighted_vector<uint> factions = new();
+        weighted_vector<uint> factions = [];
         GetVendorFactions(@base, player, factions);
-        if (factions.empty())
+        if (factions.Count == 0)
         {
             Pub.GF.ReportWhyMissionVendorEmpty(player!.get_client(), (MVEmptyReason)VENDOR_NO_FACTION);
             return;
         }
 
-        StdVector<MissionCreateInfo> missions = new(() => new MissionCreateInfo());
+        List<MissionCreateInfo> missions = new();
         int count = (int)RandomRange(@base!.offers.min_offers, @base.offers.max_offers);
         int reason = PickVendorMissions(missions, player, @base, factions, count);
         Pub.GF.ReportWhyMissionVendorEmpty(player!.get_client(), (MVEmptyReason)reason);
@@ -60,9 +61,9 @@ public static partial class Globals
         {
             Pub.GF.MissionVendorOfferDestroy(ref offer.handle);
             offer.info.mission!.destroy_parms();
-            ((IRefCounted)offer.info.mission).Release();
+            ((RefCounted)offer.info.mission).Release();
         }
-        visit.offers.clear();
+        visit.offers.Clear();
     }
 }
 
@@ -77,51 +78,44 @@ internal static partial class VendorMissions_cpp
 
     internal static void GetVendorFactions(BaseInfo? @base, MPlayer? player, weighted_vector<uint> factions)
     {
-        factions.reserve(@base!.factions.size());
-        foreach (ref StdPair<BaseFaction, float> faction in @base.factions)
+        foreach ((BaseFaction faction, float weight) in @base!.factions)
         {
-            if (faction.second > 0.0f && !faction.first.missions.empty())
+            if (weight > 0.0f && faction.missions.Count != 0)
             {
-                factions.push_back(new StdPair<uint, float>(faction.first.faction, faction.second));
+                factions.Add((faction.faction, weight));
             }
         }
 
-        for (StdVector<StdPair<uint, float>>.Iterator faction = factions.begin(); faction != factions.end();)
+        factions.RemoveAll(faction =>
         {
-            int attitude = GetAttitude(faction.Value.first, player!.get_rep());
-            if (attitude == ATTITUDE_FLAG_FRIENDLY || attitude == ATTITUDE_FLAG_NEUTRAL)
-            {
-                ++faction;
-            }
-            else
-            {
-                faction = factions.erase(faction);
-            }
-        }
+            Attitude attitude = GetAttitude(faction.value, player!.get_rep());
+            return attitude != Attitude.Friendly && attitude != Attitude.Neutral;
+        });
     }
 
-    internal static int PickVendorMissions(StdVector<MissionCreateInfo> missions, MPlayer? player, BaseInfo? @base, weighted_vector<uint> factions, int count)
+    internal static int PickVendorMissions(List<MissionCreateInfo> missions, MPlayer? player, BaseInfo? @base, weighted_vector<uint> factions, int count)
     {
         int reason = VENDOR_HAS_OFFERS;
 
-        missions.reserve(count);
-        if (!factions.empty())
+        missions.EnsureCapacity(count);
+        if (factions.Count != 0)
         {
             uint tries = 20u < 2u * (uint)count ? 2u * (uint)count : 20u;
 
             LoadPendingSystem(player!.get_system()!.get_id());
             for (uint tried = 0; count != 0 && tried <= tries; ++tried)
             {
-                StdVector<StdPair<uint, float>>.Iterator faction = factions.Pick();
-                weighted_vector<NpcMission> types = @base!.find_faction(faction.Value.first)!.missions;
-                StdVector<StdPair<NpcMission, float>>.Iterator mission = types.Pick();
-                if (mission == types.end())
+                uint faction = factions[factions.Pick()].value;
+                weighted_vector<NpcMission> types = @base!.find_faction(faction)!.missions;
+                int picked = types.Pick();
+                if (picked == -1)
                 {
                     continue;
                 }
+                NpcMission mission = types[picked].value;
 
                 MissionCreateInfo create = new();
-                create.name = mission.Value.first.type;
+                create.name = mission.type;
                 if (!CreateMissionCreator(create))
                 {
                     continue;
@@ -130,8 +124,8 @@ internal static partial class VendorMissions_cpp
                 MissionParams @params = default;
                 @params.client = player.get_client();
                 @params.@base = @base.@base;
-                @params.faction = faction.Value.first;
-                @params.difficulty = GetMissionDifficulty(player, mission.Value.first.min_difficulty, mission.Value.first.max_difficulty);
+                @params.faction = faction;
+                @params.difficulty = GetMissionDifficulty(player, mission.min_difficulty, mission.max_difficulty);
                 if (@params.difficulty == DIFFICULTY_MIN)
                 {
                     if (reason == VENDOR_HAS_OFFERS)
@@ -153,20 +147,20 @@ internal static partial class VendorMissions_cpp
 
                     if (result == 0)
                     {
-                        missions.push_back(create);
+                        missions.Add(create);
                         count--;
                         continue;
                     }
                 }
 
                 create.mission!.destroy_parms();
-                ((IRefCounted)create.mission).Release();
+                ((RefCounted)create.mission).Release();
             }
 
             UnloadPendingSystems();
         }
 
-        return missions.empty() ? reason : VENDOR_HAS_OFFERS;
+        return missions.Count == 0 ? reason : VENDOR_HAS_OFFERS;
     }
 
     internal static void AddVendorOffer(BaseVisit? visit, MPlayer? player, MissionCreateInfo info)
@@ -180,6 +174,6 @@ internal static partial class VendorMissions_cpp
         offer.handle = Pub.GF.MissionVendorOfferCreate(description);
         offer.id = description.offerID;
         offer.info.CopyFrom(info);
-        visit!.offers.push_back(offer);
+        visit!.offers.Add(offer);
     }
 }

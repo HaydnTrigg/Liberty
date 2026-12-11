@@ -10,15 +10,14 @@ public partial class SphereObject : ObjectHandle
             if (base.load(file, null))
             {
                 Vector center;
-                DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out center);
+                EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out center);
                 set_position(center);
                 update();
             }
 
             if (!is_valid())
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: couldnt create starsphere %s",
-                    "Lancer/space/StarSphere.h", 48, file.get_string());
+                GameLog.Error($"Lancer/space/StarSphere.h(48) : *** ERROR: couldnt create starsphere {file.get_string()}");
             }
         }
     }

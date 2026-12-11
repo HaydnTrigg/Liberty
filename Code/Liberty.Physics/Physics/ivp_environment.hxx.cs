@@ -35,8 +35,6 @@ public partial class IVP_Environment
 	internal IVP_Cache_Object_Manager cache_object_manager;
 	internal IVP_Material_Manager l_material_manager;
 
-	internal IVP_U_Memory short_term_mem;
-	internal IVP_U_Memory sim_unit_mem;
 
 	internal IVP_DOUBLE delta_PSI_time;
 	internal IVP_DOUBLE inv_delta_PSI_time;
@@ -48,17 +46,17 @@ public partial class IVP_Environment
 
 	internal IVP_Environment_Manager environment_manager;
 
-	internal IVP_BOOL must_perform_movement_check()
+	internal bool must_perform_movement_check()
 	{
 		next_movement_check--;
 		if (next_movement_check == 0)
 		{
 			next_movement_check = (short)(IVP_MOVEMENT_CHECK_COUNT * 3 / 2 + (short)ToInt(ivp_rand() * (IVP_MOVEMENT_CHECK_COUNT / 2)));
-			return IVP_TRUE;
+			return true;
 		}
 		else
 		{
-			return IVP_FALSE;
+			return false;
 		}
 	}
 
@@ -91,8 +89,6 @@ public partial class IVP_Environment
 	public IVP_Sim_Units_Manager get_sim_units_manager() { return sim_units_manager; }
 	public IVP_Cache_Object_Manager get_cache_object_manager() { return cache_object_manager; }
 	public IVP_OV_Tree_Manager get_ov_tree_manager() { return ov_tree_manager; }
-	public IVP_U_Memory get_memory_manager() { return short_term_mem; }
-	public IVP_U_Memory get_sim_unit_mem() { return sim_unit_mem; }
 
 	public IVP_Range_Manager get_range_manager() { return range_manager; }
 	public IVP_Material_Manager get_material_manager() { return l_material_manager; }

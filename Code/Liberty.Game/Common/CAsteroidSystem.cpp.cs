@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Globalization;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CAsteroidSystem_cpp;
@@ -6,47 +8,44 @@ public static partial class CmnAsteroid
 {
     public static void Load(uint system)
     {
-        StdMap<uint, CmnAsteroid.CAsteroidSystem>.Iterator it = asteroid_systems.find(system);
-        if (it != asteroid_systems.end())
+        if (asteroid_systems.TryGetValue(system, out CmnAsteroid.CAsteroidSystem? loaded))
         {
-            it.Value.second.AddRef();
+            loaded.AddRef();
             return;
         }
-        CmnAsteroid.CAsteroidSystem added = asteroid_systems.try_emplace(system).first.Value.second;
+        CmnAsteroid.CAsteroidSystem added = new();
+        asteroid_systems.Add(system, added);
         added.AddRef();
         added.set_sys_id(system);
     }
 
     public static void Unload(uint system)
     {
-        StdMap<uint, CmnAsteroid.CAsteroidSystem>.Iterator it = asteroid_systems.find(system);
-        if (it == asteroid_systems.end())
+        if (!asteroid_systems.TryGetValue(system, out CmnAsteroid.CAsteroidSystem? loaded))
         {
             return;
         }
-        if (it.Value.second.Release() == 0)
+        if (loaded.Release() == 0)
         {
-            it.Value.second.Delete();
-            asteroid_systems.erase(it);
+            loaded.Delete();
+            asteroid_systems.Remove(system);
             return;
         }
     }
 
     public static void Update(IObjDB? database, float delta)
     {
-        StdMap<uint, CmnAsteroid.CAsteroidSystem>.Iterator it = asteroid_systems.find(database!.get_system()!.get_id());
-        if (it != asteroid_systems.end())
+        if (asteroid_systems.TryGetValue(database!.get_system()!.get_id(), out CmnAsteroid.CAsteroidSystem? loaded))
         {
-            it.Value.second.update(database, delta);
+            loaded.update(database, delta);
         }
     }
 
     public static CmnAsteroid.CAsteroidField? CreateAsteroidField(uint system)
     {
-        StdMap<uint, CmnAsteroid.CAsteroidSystem>.Iterator it = asteroid_systems.find(system);
-        if (it != asteroid_systems.end())
+        if (asteroid_systems.TryGetValue(system, out CmnAsteroid.CAsteroidSystem? loaded))
         {
-            return it.Value.second.create_field();
+            return loaded.create_field();
         }
         Load(system);
         return null;
@@ -54,8 +53,7 @@ public static partial class CmnAsteroid
 
     public static CmnAsteroid.CAsteroidSystem? Find(uint system)
     {
-        StdMap<uint, CmnAsteroid.CAsteroidSystem>.Iterator it = asteroid_systems.find(system);
-        return it != asteroid_systems.end() ? it.Value.second : null;
+        return asteroid_systems.GetValueOrDefault(system);
     }
 
     public static bool compute_cube_orientation(uint cube_id, ref Matrix3 orientation, CmnAsteroid.AxisRotations rotations, float empty_freq)
@@ -147,19 +145,19 @@ public static partial class CmnAsteroid
         protected virtual void Destruct()
         {
             system = 0;
-            foreach (CmnAsteroid.CAsteroidField? field in fields)
+            foreach (CmnAsteroid.CAsteroidField field in fields)
             {
-                field!.Release();
+                field.Release();
             }
-            fields.clear();
+            fields.Clear();
         }
 
         public void Delete() => Destruct();
 
         public CmnAsteroid.CAsteroidField? create_field()
         {
-            fields.push_back(new CmnAsteroid.CAsteroidField());
-            CmnAsteroid.CAsteroidField field = fields.back()!;
+            CmnAsteroid.CAsteroidField field = new();
+            fields.Add(field);
             field.AddRef();
             field.set_system(system);
             return field;
@@ -220,26 +218,18 @@ public static partial class CmnAsteroid
 
         public CmnAsteroid.CAsteroidField? FindFirst()
         {
-            findIter = fields.begin();
-            if (findIter == fields.end())
-            {
-                return null;
-            }
-            return findIter.Value;
+            findIndex = 0;
+            return fields.Count != 0 ? fields[0] : null;
         }
 
         public CmnAsteroid.CAsteroidField? FindNext()
         {
-            if (findIter == fields.end())
+            if (findIndex >= fields.Count)
             {
                 return null;
             }
-            ++findIter;
-            if (findIter == fields.end())
-            {
-                return null;
-            }
-            return findIter.Value;
+            ++findIndex;
+            return findIndex < fields.Count ? fields[findIndex] : null;
         }
     }
 }
@@ -261,12 +251,12 @@ public static partial class CmnAsteroid
 
         protected virtual void Destruct()
         {
-            foreach (ref StdPair<uint, CmnAsteroid.CAsteroidCube> entry in cubes)
+            foreach (CmnAsteroid.CAsteroidCube cube in cubes.Values)
             {
-                entry.second.Delete();
+                cube.Delete();
             }
-            cubes.clear();
-            lootZones.clear();
+            cubes.Clear();
+            lootZones.Clear();
             flush_changes();
             exclusionMgr?.Delete();
             cubeArch.Delete();
@@ -346,8 +336,7 @@ public static partial class CmnAsteroid
                             Vector rotation;
                             if (ini.is_value_empty(4) || ini.is_value_empty(5) || ini.is_value_empty(6))
                             {
-                                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Common/CAsteroidSystem.cpp", 437,
-                                    "invalid rotation specified for an asteroid");
+                                GameLog.Error("Common/CAsteroidSystem.cpp(437) : *** ERROR: invalid rotation specified for an asteroid");
                                 rotation = new Vector(0.0f, 0.0f, 0.0f);
                             }
                             else
@@ -393,15 +382,14 @@ public static partial class CmnAsteroid
                             Universe.IZone? excluded = Universe.get_zone(name);
                             if (excluded == null)
                             {
-                                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: AsteroidField linked to missing Exclusion Zone (%s) in file named (%s)",
-                                    "Common/CAsteroidSystem.cpp", 482, name, ini.get_file_name());
+                                GameLog.Error($"Common/CAsteroidSystem.cpp(482) : *** ERROR: AsteroidField linked to missing Exclusion Zone ({name}) in file named ({ini.get_file_name()})");
                             }
                             else
                             {
                                 exclusionMgr.push_back(excluded, zone);
                             }
                         }
-                        else if (exclusionMgr.zones.empty())
+                        else if (exclusionMgr.zones.Count == 0)
                         {
                             continue;
                         }
@@ -502,7 +490,7 @@ public static partial class CmnAsteroid
                     else if (loot_zone != null)
                     {
                         loot_zone.set_lootable(loot);
-                        lootZones.push_back(loot_zone);
+                        lootZones.Add(loot_zone);
                     }
                     else if (zone != null)
                     {
@@ -510,8 +498,7 @@ public static partial class CmnAsteroid
                     }
                     else
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: loot zone information attached to asteroid field (%s) that has no zone",
-                            "Common/CAsteroidSystem.cpp", 601, ini.get_file_name());
+                        GameLog.Error($"Common/CAsteroidSystem.cpp(601) : *** ERROR: loot zone information attached to asteroid field ({ini.get_file_name()}) that has no zone");
                     }
                 }
             }
@@ -519,9 +506,8 @@ public static partial class CmnAsteroid
 
         internal void update(float delta)
         {
-            foreach (ref StdPair<uint, CmnAsteroid.CAsteroidCube> entry in cubes)
+            foreach (CmnAsteroid.CAsteroidCube cube in cubes.Values)
             {
-                CmnAsteroid.CAsteroidCube cube = entry.second;
                 if (cube.get_state() == CubeState.CUBE_UNVISITED)
                 {
                     cube.time += delta;
@@ -537,9 +523,9 @@ public static partial class CmnAsteroid
                 return changes;
             }
             CmnAsteroid.asteroid_marker? last = null;
-            foreach (ref StdPair<uint, CmnAsteroid.CAsteroidCube> entry in cubes)
+            foreach (CmnAsteroid.CAsteroidCube cube in cubes.Values)
             {
-                CmnAsteroid.asteroid_marker? list = entry.second.get_changes();
+                CmnAsteroid.asteroid_marker? list = cube.get_changes();
                 if (list == null)
                 {
                     continue;
@@ -624,19 +610,22 @@ public static partial class CmnAsteroid
 
         public void flush_changes()
         {
-            StdMap<uint, CmnAsteroid.CAsteroidCube>.Iterator it = cubes.begin();
-            while (it != cubes.end())
+            List<uint> expired = [];
+            foreach ((uint id, CmnAsteroid.CAsteroidCube cube) in cubes)
             {
-                if (it.Value.second.get_state() == CubeState.CUBE_EXPIRED)
+                if (cube.get_state() == CubeState.CUBE_EXPIRED)
                 {
-                    it.Value.second.Delete();
-                    it = cubes.erase(it);
+                    expired.Add(id);
                 }
                 else
                 {
-                    it.Value.second.set_state(CubeState.CUBE_UNVISITED);
-                    ++it;
+                    cube.set_state(CubeState.CUBE_UNVISITED);
                 }
+            }
+            foreach (uint id in expired)
+            {
+                cubes[id].Delete();
+                cubes.Remove(id);
             }
             changes?.Delete();
             changes = null;
@@ -695,19 +684,19 @@ public static partial class CmnAsteroid
             {
                 return;
             }
-            StdMap<uint, CmnAsteroid.CAsteroidCube>.Iterator it = cubes.find(cube_id);
-            if (it != cubes.end())
+            if (cubes.TryGetValue(cube_id, out CmnAsteroid.CAsteroidCube? found))
             {
-                CubeState state = it.Value.second.get_state();
+                CubeState state = found.get_state();
                 if (state != CubeState.CUBE_CREATED && state != CubeState.CUBE_ALIVE && (position - cube_position).MagnitudeSquared() < max_distance_squared)
                 {
-                    it.Value.second.set_state(CubeState.CUBE_ALIVE);
-                    it.Value.second.time = 0.0f;
+                    found.set_state(CubeState.CUBE_ALIVE);
+                    found.time = 0.0f;
                 }
             }
             else if ((position - cube_position).MagnitudeSquared() < max_distance_squared && get_immersion(cube_position) != 0.0f)
             {
-                CmnAsteroid.CAsteroidCube cube = cubes.insert(new StdPair<uint, CmnAsteroid.CAsteroidCube>(cube_id, new CmnAsteroid.CAsteroidCube(this))).first.Value.second;
+                CmnAsteroid.CAsteroidCube cube = new(this);
+                cubes.Add(cube_id, cube);
                 cube.set_state(CubeState.CUBE_CREATED);
                 cube.set_system(system);
                 cube.init(cube_position, cube_id, cubeArch, rotations, frequency);
@@ -716,9 +705,9 @@ public static partial class CmnAsteroid
 
         public Universe.IZone? get_lootable_zone(in Vector position)
         {
-            foreach (Universe.IZone? loot_zone in lootZones)
+            foreach (Universe.IZone loot_zone in lootZones)
             {
-                if (loot_zone!.get_immersion(position) != 0.0f)
+                if (loot_zone.get_immersion(position) != 0.0f)
                 {
                     return loot_zone;
                 }
@@ -745,8 +734,7 @@ public static partial class CmnAsteroid
 
         public CmnAsteroid.CAsteroidCube? find_cube(uint cube_id)
         {
-            StdMap<uint, CmnAsteroid.CAsteroidCube>.Iterator it = cubes.find(cube_id);
-            return it != cubes.end() ? it.Value.second : null;
+            return cubes.GetValueOrDefault(cube_id);
         }
     }
 }
@@ -763,11 +751,11 @@ public static partial class CmnAsteroid
 
         protected virtual void Destruct()
         {
-            foreach (CAsteroid? asteroid in asteroids)
+            foreach (CAsteroid asteroid in asteroids)
             {
-                asteroid!.Release();
+                asteroid.Release();
             }
-            asteroids.clear();
+            asteroids.Clear();
         }
 
         public void Delete() => Destruct();
@@ -792,7 +780,7 @@ public static partial class CmnAsteroid
                 {
                     continue;
                 }
-                string name = Text.Fit(CFormat.Sprintf("%i%i", (int)parms.cubeID, (int)parms.asteroidID), 32 - 1);
+                string name = string.Create(CultureInfo.InvariantCulture, $"{(int)parms.cubeID}{(int)parms.asteroidID}");
                 parms.id = maker!.CreateStaticID(name);
                 parms.objectDB = null;
                 parms.ownerPlayer = 0;
@@ -808,7 +796,7 @@ public static partial class CmnAsteroid
                 asteroid.open(cube_asteroid.arch);
                 cube_asteroid.arch!.create_instance(asteroid);
                 asteroid.init(parms);
-                asteroids.push_back(asteroid);
+                asteroids.Add(asteroid);
             }
         }
 
@@ -884,7 +872,7 @@ public static partial class CmnAsteroid
 
 internal static partial class CAsteroidSystem_cpp
 {
-    internal static StdMap<uint, CmnAsteroid.CAsteroidSystem> asteroid_systems = new(() => new CmnAsteroid.CAsteroidSystem());
+    internal static Dictionary<uint, CmnAsteroid.CAsteroidSystem> asteroid_systems = [];
 
     public partial class CubeRandom
     {
@@ -903,7 +891,7 @@ internal static partial class CAsteroidSystem_cpp
     }
 
     internal static CubeRandom cube_random = new();
-    internal const uint POPULATING_OBJECT_TYPES = 8323072;
+    internal const ObjectType POPULATING_OBJECT_TYPES = OBJ_SHIPS;
     internal const float CUBE_EXPIRY_TIME = 3.0f;
     internal const Exclusion.ExcludeObjectType EXCLUDE_CMN_ASTEROID = (Exclusion.ExcludeObjectType)1;
     internal const int EXCLUSION_SHAPE_SPHERE = 1;

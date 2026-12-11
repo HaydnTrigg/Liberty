@@ -1,3 +1,8 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
 using static Liberty.Game.Common.CmnMisc_cpp;
 
 namespace Liberty.Game.Common;
@@ -12,32 +17,23 @@ public static partial class Globals
             path = "";
             return;
         }
-        bool absolute = CRuntime.CharAt(file_name, 0) == '\\' || (CRuntime.CharAt(file_name, 0) != '\0' && CRuntime.CharAt(file_name, 1) == ':');
+        bool absolute = file_name.StartsWith('\\') || (file_name.Length > 1 && file_name[1] == ':');
         if (absolute)
         {
             path = file_name;
             return;
         }
-        if (file_system == null && (file_system = DALib.Data) == null)
+        if (file_system == null && (file_system = global::Liberty.Files.FileSystems.DataFolder.Files) == null)
         {
             path = "";
             return;
         }
-        string directory = Text.Fit(file_system.GetFileName(), CRuntime.MAX_PATH - 1);
-        path = CRuntime._makepath(null, directory, file_name, null);
+        path = Path.Join(file_system.GetFileName(), file_name);
     }
 
-    internal static string GetFullFilename_full_filename = "";
-
-    public static string? GetFullFilename(string? file_name)
+    public static string GetFullFilename(string? file_name)
     {
-        string directory;
-        string path;
-
-        directory = Text.Fit(DALib.Data!.GetFileName(), CRuntime.MAX_PATH - 1);
-        path = CRuntime._makepath(null, directory, file_name, null);
-        GetFullFilename_full_filename = CRuntime._fullpath(path, CRuntime.MAX_PATH) ?? GetFullFilename_full_filename;
-        return GetFullFilename_full_filename;
+        return Path.GetFullPath(Path.Join(global::Liberty.Files.FileSystems.DataFolder.Files!.GetFileName(), file_name));
     }
 
     public static void GetUserDataPath(ref string path)
@@ -58,38 +54,25 @@ public static partial class Globals
     public static void DAEngine_create_filesystem(string? path, ref global::Liberty.Files.FileSystems.FileSystem? file_system, string? implementation)
     {
         file_system = null;
-        if (path != null && CRuntime.CharAt(path, 0) != '\0')
+        if (!string.IsNullOrEmpty(path))
         {
             var desc = new global::Liberty.Files.FileSystems.OpenDescription(path, implementation);
-            DALib.Data!.CreateInstance(desc, out file_system);
+            global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out file_system);
             if (file_system == null)
             {
-                COMMON_ERROR("Common/CmnMisc.cpp", 169, "Could not load file %s\n", path);
+                COMMON_ERROR("Common/CmnMisc.cpp", 169, $"Could not load file {path}\n");
             }
         }
     }
 
     public static void BuildDirectory(string? path)
     {
-        string buffer;
-        buffer = Text.Fit(path!, CRuntime.MAX_PATH - 1);
-
-        buffer = buffer.Replace('/', '\\');
-
-        int p = 0;
-        while (CRuntime.CharAt(buffer, p) != '\0')
+        try
         {
-            int slash = buffer.IndexOf('\\', p);
-            string directory = slash != -1 ? buffer.Substring(0, slash) : buffer;
-            if (CRuntime.CharAt(directory, 0) != '\0' && CRuntime._access(directory, 0) != 0)
-            {
-                CRuntime._mkdir(directory);
-            }
-            if (slash == -1)
-            {
-                break;
-            }
-            p = slash + 1;
+            Directory.CreateDirectory(path!);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
@@ -126,78 +109,60 @@ public static partial class Globals
 
     public static void WideToHex(string? text, ref string hex)
     {
-        string result = "";
-        for (int i = 0; CRuntime.CharAt(text!, i) != 0; i++)
+        StringBuilder result = new();
+        foreach (char character in text!)
         {
-            result += CFormat.Sprintf("%04x", (int)text![i]);
+            if (character == '\0')
+            {
+                break;
+            }
+            result.Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
         }
-        hex = result;
+        hex = result.ToString();
     }
 
     public static void HexToWide(string? hex, ref string text)
     {
-        for (int p = 0; CRuntime.CharAt(hex!, p) != '\0'; p++)
+        if (!hex!.All(char.IsAsciiHexDigit))
         {
-            if (!CRuntime.isxdigit(hex![p]))
+            text = hex;
+            return;
+        }
+
+        StringBuilder result = new();
+        for (int at = 0; at < hex.Length; at += 4)
+        {
+            char character = (char)Convert.ToUInt16(hex.Substring(at, Math.Min(4, hex.Length - at)), 16);
+            if (character == '\0')
             {
-                text = hex;
-                return;
+                break;
             }
+            result.Append(character);
         }
-
-        string @out = "";
-        int at = 0;
-        while (CFormat.Sscanf(hex!.Substring(at), "%04x%n", out ScanValues scanned) == 1)
-        {
-            @out += (char)(ushort)scanned.Int(0);
-            at += scanned.Int(1);
-        }
-        int end = @out.IndexOf('\0');
-        text = end < 0 ? @out : @out.Substring(0, end);
+        text = result.ToString();
     }
 
-    internal static string filetime_to_wstring_text = "";
-
-    public static string? filetime_to_wstring(FILETIME time)
+    public static string filetime_to_wstring(long file_time)
     {
-        if (time.dwHighDateTime == 0 && time.dwLowDateTime == 0)
+        if (file_time == 0)
         {
-            filetime_to_wstring_text = "";
-            return filetime_to_wstring_text;
+            return "";
         }
-
-        global::System.DateTime system_time;
-        string date;
-        string clock;
-        string wide_date;
-        string wide_clock;
-
-        system_time = CRuntime.FileTimeToSystemTime(time);
-        clock = Text.Fit(CRuntime.GetShortTime24(system_time), 63);
-        date = Text.Fit(CRuntime.GetShortDate(system_time), 63);
-        wide_clock = clock;
-        wide_date = date;
-        filetime_to_wstring_text = wide_date;
-        filetime_to_wstring_text += " ";
-        filetime_to_wstring_text += wide_clock;
-        return filetime_to_wstring_text;
+        DateTime time = DateTime.FromFileTimeUtc(file_time);
+        CultureInfo user = global::Liberty.Platform.Platform.UserCulture;
+        string clock = user.DateTimeFormat.ShortTimePattern.Replace('h', 'H').Replace("t", "").Trim();
+        return time.ToString(user.DateTimeFormat.ShortDatePattern, user) + " " + time.ToString(clock, user);
     }
 
-    public static void safe_strcpy(ref string target, int size, string? text)
+    public static uint select_option_from_string(string text, option_spec[] specs)
     {
-        target = Text.Fit(text!, size - 1);
-    }
-
-    public static uint select_option_from_string(ref string text, option_spec[] specs, int count)
-    {
-        if (CRuntime.strtok(ref text, ",;/ ") != null)
+        int end = text.IndexOfAny([',', ';', '/', ' ']);
+        string token = end < 0 ? text : text[..end];
+        foreach (option_spec spec in specs)
         {
-            for (int i = 0; i < count; i++)
+            if (string.Equals(token, spec.name, StringComparison.OrdinalIgnoreCase))
             {
-                if (CRuntime.StrICmp(text, specs[i].name) == 0)
-                {
-                    return specs[i].value;
-                }
+                return spec.value;
             }
         }
         return unchecked((uint)(-1));
@@ -206,9 +171,9 @@ public static partial class Globals
     public static void CompoundInstanceAnalyze(int instance, global::System.Action<int, object?>? callback, object? context)
     {
         callback!(instance, context);
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
             child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+            child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
             CompoundInstanceAnalyze(child, callback, context);
         }
@@ -240,9 +205,9 @@ public static partial class Globals
     public static Vector RandomVector(float length)
     {
         Vector v = default;
-        v.X = (float)(CRuntime.rand() - CRuntime.RAND_MAX / 2);
-        v.Y = (float)(CRuntime.rand() - CRuntime.RAND_MAX / 2);
-        v.Z = (float)(CRuntime.rand() - CRuntime.RAND_MAX / 2);
+        v.X = GameRandom.NextSingle(-1.0f, 1.0f);
+        v.Y = GameRandom.NextSingle(-1.0f, 1.0f);
+        v.Z = GameRandom.NextSingle(-1.0f, 1.0f);
         v *= length / v.Magnitude();
         return v;
     }
@@ -384,12 +349,12 @@ public static partial class Globals
         return m;
     }
 
-    public static int get_projected_bounding_sphere(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref float x, ref float y, ref float r)
+    public static bool get_projected_bounding_sphere(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref float x, ref float y, ref float r)
     {
         Vector view = new Transform(camera!.Orientation, camera.Position).InverseRotateTranslate(center);
         if (view.Z > -camera.ZNear)
         {
-            return 0;
+            return false;
         }
 
         global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
@@ -415,23 +380,23 @@ public static partial class Globals
         float edge = px - global::System.MathF.Tan(angle - spread);
 
         r = camera.Hpc * edge * camera.ZNear;
-        return ((pane.X1 - pane.X0 + 1) >> 1) + r > dx && dy < ((pane.Y1 - pane.Y0 + 1) >> 1) + r ? 1 : 0;
+        return ((pane.X1 - pane.X0 + 1) >> 1) + r > dx && dy < ((pane.Y1 - pane.Y0 + 1) >> 1) + r;
     }
 
-    public static int get_projected_bounding_box(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref global::Liberty.Engine.Cameras.ViewPane rect)
+    public static bool get_projected_bounding_box(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref global::Liberty.Engine.Cameras.ViewPane rect)
     {
         float x = 0;
         float y = 0;
         float r = 0;
-        if (get_projected_bounding_sphere(camera, center, radius, ref x, ref y, ref r) != 0)
+        if (get_projected_bounding_sphere(camera, center, radius, ref x, ref y, ref r))
         {
             rect.X0 = FloatToInt(x - r);
             rect.Y0 = FloatToInt(y - r);
             rect.X1 = FloatToInt(x + r);
             rect.Y1 = FloatToInt(y + r);
-            return 1;
+            return true;
         }
-        return 0;
+        return false;
     }
 }
 
@@ -457,12 +422,12 @@ internal static partial class CmnMisc_cpp
         {
             return;
         }
-        string? part = DALib.Engine.GetInstancePartName(instance).Name;
+        string? part = EngineHost.Engine.GetInstancePartName(instance).Name;
         if (part == null)
         {
             part = "";
         }
-        if (CRuntime.StrICmp(part, search.name) == 0)
+        if (string.Equals(part, search.name, StringComparison.OrdinalIgnoreCase))
         {
             search.found = instance;
         }
@@ -470,13 +435,8 @@ internal static partial class CmnMisc_cpp
 
     internal static bool get_user_folder(int folder, ref string path)
     {
-        string? wide = global::Liberty.Platform.UserFolders.Get((global::Liberty.Platform.UserFolder)folder);
-        if (wide != null && wide.Length < CRuntime.MAX_PATH)
-        {
-            path = wide;
-            return true;
-        }
-        path = "";
-        return false;
+        string? found = global::Liberty.Platform.UserFolders.Get((global::Liberty.Platform.UserFolder)folder);
+        path = found ?? "";
+        return found != null;
     }
 }

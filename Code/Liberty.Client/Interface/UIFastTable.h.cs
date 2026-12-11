@@ -1,11 +1,13 @@
 global using static Liberty.Client.UIFastTable_h;
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
 public partial class UITableState
 {
-    public StdVector<float> rows = new();
-    public StdVector<float> columns = new();
+    public float[] rows = [];
+    public float[] columns = [];
 }
 
 public partial class UIFastTable : BaseRichTextWin
@@ -79,7 +81,7 @@ public partial class UIFastTable : BaseRichTextWin
         public UIFastTable.RefCounter? ptr;
     }
 
-    public partial class Row : IClone<Row>
+    public partial class Row
     {
         public Row()
         {
@@ -100,19 +102,6 @@ public partial class UIFastTable : BaseRichTextWin
         }
 
         public void Delete() => Destruct();
-
-        public Row Clone()
-        {
-            Row copy = new();
-            copy.highlight = highlight;
-            copy.selectable = selectable;
-            copy.line = line;
-            copy.group = 0;
-            copy.data.clear();
-            if ((copy.data.ptr = data.ptr) != null)
-                copy.data.ptr.add_ref();
-            return copy;
-        }
 
     }
 
@@ -157,27 +146,27 @@ public partial class UIFastTable : BaseRichTextWin
 
     public uint get_row_count()
     {
-        return (uint)rows.size();
+        return (uint)rows.Length;
     }
 
     public uint get_column_count()
     {
-        return (uint)columns.size();
+        return (uint)columns.Length;
     }
 
     public uint get_cell_count()
     {
-        return (uint)cells.size();
+        return (uint)cells.Count;
     }
 
     public bool has_cell(uint row, uint column)
     {
-        return row < (uint)rows.size() && column < (uint)columns.size();
+        return row < (uint)rows.Length && column < (uint)columns.Length;
     }
 
     public uint cell_index(uint row, uint column)
     {
-        return (uint)columns.size() * row + column;
+        return (uint)columns.Length * row + column;
     }
 
     public UIFastTable.Cell? find_cell(uint row, uint column)
@@ -185,7 +174,7 @@ public partial class UIFastTable : BaseRichTextWin
         if (has_cell(row, column))
         {
             uint index = cell_index(row, column);
-            if (index < (uint)cells.size())
+            if (index < (uint)cells.Count)
                 return cells[(int)index];
         }
         return null;
@@ -193,17 +182,17 @@ public partial class UIFastTable : BaseRichTextWin
 
     public ToolTipInfo? find_tip(uint index)
     {
-        if (index < (uint)tips.size())
+        if (index < (uint)tips.Count)
             return tips[(int)index];
         return null;
     }
 
     public float tableWidth;
     public float tableHeight;
-    public StdVector<UIFastTable.Cell> cells = new(() => new UIFastTable.Cell());
-    public StdVector<float> rows = new();
-    public StdVector<float> columns = new();
-    public StdVector<UIFastTable.Row> rowInfo = new(() => new UIFastTable.Row());
+    public List<UIFastTable.Cell> cells = [];
+    public float[] rows = [];
+    public float[] columns = [];
+    public List<UIFastTable.Row> rowInfo = [];
     public bool selected;
     public uint selectedRow;
     public uint mouseColumn;
@@ -228,7 +217,7 @@ public partial class UIFastTable : BaseRichTextWin
     public bool selectionBar;
     public uint headerRows;
     public int tipMode;
-    public StdVector<ToolTipInfo> tips = new(() => new ToolTipInfo());
+    public List<ToolTipInfo> tips = [];
     public int marginX;
     public int marginY;
 }

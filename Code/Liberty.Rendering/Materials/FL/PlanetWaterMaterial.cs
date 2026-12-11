@@ -11,7 +11,7 @@ public sealed class PlanetWaterMaterial : StandardMaterial
 
     public override string TypeName => "PlanetWaterMaterial";
 
-    public override uint Flags => MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
@@ -30,11 +30,11 @@ public sealed class PlanetWaterMaterial : StandardMaterial
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
         SetRenderStates(alphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        Span<float> transform = stackalloc float[16];
+        Span<float> transform = new float[16];
         if (animation != null && animation.GetTransform(transform))
         {
             pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
-            PipelineAccess.SetTextureTransform(pipeline, 0, transform);
+            pipeline.SetTextureTransform(0, transform);
         }
         return true;
     }
@@ -48,7 +48,7 @@ public sealed class PlanetWaterMaterial : StandardMaterial
         return base.Unapply(context);
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         using ScopedRenderState zWriteEnable = new(pipeline, RenderState.ZWriteEnable, 0);
         using ScopedRenderState zFunction = new(pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);

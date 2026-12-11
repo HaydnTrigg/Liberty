@@ -19,7 +19,7 @@ public interface IVP_Collision_Delegator_Root : IVP_Collision_Delegator
 	void environment_is_going_to_be_deleted_event();
 }
 
-public abstract unsafe partial class IVP_Collision : IVP_Time_Event, IVP_U_FVector_Elem
+public abstract partial class IVP_Collision : IVP_Time_Event, IVP_U_FVector_Elem
 {
 	public IVP_Collision_Delegator delegator;
 	public IVP_Array2<int> fvector_index;
@@ -39,7 +39,7 @@ public abstract unsafe partial class IVP_Collision : IVP_Time_Event, IVP_U_FVect
 	}
 
 	public abstract void get_objects(Span<IVP_Real_Object> objects_out);
-	public abstract void get_ledges(IVP_Compact_Ledge** ledges_out);
+	public abstract void get_ledges(Span<IVP_Compact_Ledge> ledges_out);
 
 	public virtual void delegator_is_going_to_be_deleted_event()
 	{

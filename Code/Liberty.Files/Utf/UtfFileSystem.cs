@@ -300,11 +300,11 @@ public sealed class UtfFileSystem : FileSystem
 
     public override string GetFileName() => isDirectory ? fileName + current : fileName;
 
-    public override nint MapView(nint handle, uint offset, uint count)
+    public override byte[]? MapView(nint handle, uint offset, uint count)
     {
         if (!CheckHandle(handle))
         {
-            return 0;
+            return null;
         }
         FileSystemSource source = state.Source;
         if (handle == 0)

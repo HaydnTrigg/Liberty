@@ -2,15 +2,15 @@ namespace Liberty.Physics;
 
 public partial class IVP_Hull_Manager
 {
-	public IVP_BOOL are_events_in_hull()
+	public bool are_events_in_hull()
 	{
 		if (sorted_synapses.find_min_value() - hull_value_next_psi < 0.0f)
 		{
-			return IVP_TRUE;
+			return true;
 		}
 		else
 		{
-			return IVP_FALSE;
+			return false;
 		}
 	}
 

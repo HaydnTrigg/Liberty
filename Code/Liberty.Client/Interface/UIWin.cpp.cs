@@ -4,9 +4,9 @@ using static Liberty.Client.UIWin_cpp;
 
 public partial class UIStaticText
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.TextParams? init = param.AsObject<UIPage.TextParams>();
+        UIPage.TextParams? init = (UIPage.TextParams?)param;
 
         base.setup(parent, param);
         active = false;
@@ -44,8 +44,8 @@ public partial class UITextMsgButton
         if (@object.is_valid())
         {
             Matrix3 identity = Matrix3.Identity;
-            DALib.Engine.SetOrientation(@object.instance, identity);
-            DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetOrientation(@object.instance, identity);
+            EngineHost.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -59,9 +59,9 @@ public partial class UITextMsgButton
         base.move_to(position);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.TextMsgButtonParams? init = param.AsObject<UIPage.TextMsgButtonParams>();
+        UIPage.TextMsgButtonParams? init = (UIPage.TextMsgButtonParams?)param;
 
         bool result = base.setup(parent, 0);
         enabled = true;
@@ -76,7 +76,7 @@ public partial class UITextMsgButton
             }
             else
             {
-                text.nodes.push_back(new RDLNodePtr(new TextNode(init.text!, -1)));
+                text.nodes.Add(new RDLNodePtr(new TextNode(init.text!, -1)));
             }
             message = init.message;
         }
@@ -152,7 +152,7 @@ public partial class UITextMsgButton
         {
             if (parent != null)
             {
-                parent.handle_command(TEXTMSGBUTTON_CLICKED, message, 0);
+                parent.handle_command(TEXTMSGBUTTON_CLICKED, null, message);
             }
             return true;
         }
@@ -162,9 +162,9 @@ public partial class UITextMsgButton
 
 public partial class UITextEdit
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.TextParams? init = param.AsObject<UIPage.TextParams>();
+        UIPage.TextParams? init = (UIPage.TextParams?)param;
 
         bool result = base.setup(parent, 0);
         reset_text("TextEdit");
@@ -181,9 +181,9 @@ public partial class UITextEdit
 
 public partial class UIListBox
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.SizeParams? init = param.AsObject<UIPage.SizeParams>();
+        UIPage.SizeParams? init = (UIPage.SizeParams?)param;
 
         reset();
         setup_Own(parent);
@@ -212,9 +212,9 @@ public partial class UIListBox
 
 public partial class UIWinObject
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.WinObjectParams? init = param.AsObject<UIPage.WinObjectParams>();
+        UIPage.WinObjectParams? init = (UIPage.WinObjectParams?)param;
         if (init == null)
         {
             return false;
@@ -291,8 +291,7 @@ public partial class UIWinDeform
         costumes.get_costume((int)id, ref parts);
         if (!character.create(parts))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/Interface/UIWin.cpp", 384,
-                CFormat.Sprintf("Failed to create costume \"%s\".\n", name));
+            GameLog.Notice($"Lancer/Interface/UIWin.cpp(384) : NOTICE:General:Failed to create costume \"{name}\".\n");
             return;
         }
         if (character.is_valid())
@@ -301,9 +300,9 @@ public partial class UIWinDeform
         }
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.SizeParams? init = param.AsObject<UIPage.SizeParams>();
+        UIPage.SizeParams? init = (UIPage.SizeParams?)param;
 
         base.setup(parent, param);
         if (init != null)
@@ -364,9 +363,9 @@ public partial class UIWinDeform
             global::System.Span<int> meshes = stackalloc int[4];
             glCamera(camera);
             glViewportCamera(camera);
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.CullMode,
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode,
                 global::Liberty.Graphics.D3D8Values.CullClockwise);
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction,
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction,
                 global::Liberty.Graphics.D3D8Values.CompareLessEqual);
             character.deformable?.Deform(meshes, 0.0f);
             character.deformable?.Render(camera, null, 0);
@@ -388,9 +387,9 @@ public partial class UIRichTextWin
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.SizeParams? init = param.AsObject<UIPage.SizeParams>();
+        UIPage.SizeParams? init = (UIPage.SizeParams?)param;
 
         bool result = base.setup(parent, 0);
         if (result && init != null)
@@ -413,11 +412,11 @@ public partial class UIShipViewControl
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.SizeParams? init = param.AsObject<UIPage.SizeParams>();
+        UIPage.SizeParams? init = (UIPage.SizeParams?)param;
 
-        bool result = base.setup(parent, 0);
+        bool result = base.setup(parent, null);
         if (result)
         {
             if (init != null)

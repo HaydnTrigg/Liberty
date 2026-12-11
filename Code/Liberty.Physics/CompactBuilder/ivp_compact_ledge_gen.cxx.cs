@@ -1,15 +1,14 @@
-using System;
-using System.Runtime.InteropServices;
+using System.Collections.Generic;
 
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Compact_Ledge_Generator
+public partial class IVP_Compact_Ledge_Generator
 {
 	public IVP_Compact_Ledge_Generator()
 	{
 	}
 
-	public int prepare_compact_ledge(IVP_U_Vector<IVP_Triangle> triangles)
+	public IVP_Compact_Ledge generate_compact_ledge(IVP_U_Vector<IVP_Triangle> triangles)
 	{
 		this.orig_triangles = triangles;
 		n_triangles = triangles.len();
@@ -43,41 +42,47 @@ public unsafe partial class IVP_Compact_Ledge_Generator
 				}
 			}
 		}
-		edge_hash = new IVP_Hash(hash_size * 4, sizeof(int), -1);
+
+		IVP_Compact_Poly_Point[] points = new IVP_Compact_Poly_Point[point_cnt];
+		for (int i = 0; i < point_cnt; i++)
+		{
+			ref IVP_Compact_Poly_Point cpp = ref points[i];
+			cpp.hesse_val = 0.0f;
+			cpp.set(in point_vec.element_at(i).base_point);
+		}
+		IVP_Compact_Ledge c_ledge = new IVP_Compact_Ledge(n_triangles, points, 0);
+
+		edge_hash = new Dictionary<IVP_Tri_Edge, IVP_Compact_Edge>(hash_size * 4);
 		{
 			int i;
 			for (i = 0; i < n_triangles; i++)
 			{
 				IVP_Triangle tri = triangles.element_at(i);
 
-				IVP_Compact_Triangle* c_tri = (IVP_Compact_Triangle*)NativeMemory.Alloc((nuint)sizeof(IVP_Compact_Triangle));
-				*c_tri = new IVP_Compact_Triangle();
-				c_tri->set_tri_index(tri.index);
+				IVP_Compact_Triangle c_tri = c_ledge.get_triangle(i);
 
 				if (tri.pierced_triangle != null)
 				{
-					c_tri->set_pierce_index(tri.pierced_triangle.index);
+					c_tri.set_pierce_index(tri.pierced_triangle.index);
 				}
 				else
 				{
 					IvpLog.Info("no valid pierce index!? Probably a backside triangle...\n");
 				}
 
-				c_tri->set_material_index(0);
+				c_tri.set_material_index(0);
 
 				{
 					int j;
 					IVP_Tri_Edge edge = tri.three_edges[0];
 					for (j = 0; j < 3; edge = edge.next, j++)
 					{
-						IVP_Compact_Edge* c_edge = c_tri->get_edge(j);
-						c_edge->set_start_point_index(edge.start_point.compact_index);
+						IVP_Compact_Edge c_edge = c_tri.get_edge(j);
+						c_edge.set_start_point_index(edge.start_point.compact_index);
 
-						int edge_key = edge.serial;
-						edge_hash.add(MemoryMarshal.AsBytes(new ReadOnlySpan<int>(in edge_key)), (nint)(i * 4 + j + 1));
+						edge_hash.Add(edge, c_edge);
 					}
 				}
-				triangle_vec.add(c_tri);
 			}
 		}
 		{
@@ -86,55 +91,19 @@ public unsafe partial class IVP_Compact_Ledge_Generator
 			{
 				int j;
 				IVP_Triangle tri = triangles.element_at(i);
-				IVP_Compact_Triangle* c_tri = triangle_vec.element_at(i);
+				IVP_Compact_Triangle c_tri = c_ledge.get_triangle(i);
 
 				IVP_Tri_Edge e = tri.three_edges[0];
 				for (j = 0; j < 3; e = e.next, j++)
 				{
-					IVP_Compact_Edge* c_edge = c_tri->get_edge(j);
+					IVP_Compact_Edge c_edge = c_tri.get_edge(j);
 					IVP_Tri_Edge opp = e.opposite;
-					int opp_key = opp != null ? opp.serial : 0;
-					int opp_index = (int)edge_hash.find(MemoryMarshal.AsBytes(new ReadOnlySpan<int>(in opp_key)));
-					int rel_index = opp_index - (i * 4 + j + 1);
-					c_edge->set_opposite_index(rel_index);
+					c_edge.set_opposite(opp != null ? edge_hash.GetValueOrDefault(opp) : null);
 				}
 			}
 		}
 
-		int size = 0;
-		size += sizeof(IVP_Compact_Ledge);
-		size += sizeof(IVP_Compact_Triangle) * n_triangles;
-		size += sizeof(IVP_Compact_Poly_Point) * point_cnt;
-
-		return size;
-	}
-
-	public void generate_compact_ledge(byte* mem)
-	{
-
-		IVP_Compact_Ledge* c_ledge = (IVP_Compact_Ledge*)mem;
-		c_ledge->c_ledge_init();
-		c_ledge->n_triangles = (short)n_triangles;
-		mem += sizeof(IVP_Compact_Ledge);
-
-		int i;
-
-		for (i = 0; i < n_triangles; i++)
-		{
-			NativeMemory.Copy(triangle_vec.element_at(i), mem, (nuint)sizeof(IVP_Compact_Triangle));
-			mem += sizeof(IVP_Compact_Triangle);
-		}
-
-		c_ledge->set_offset_ledge_points((int)(mem - (byte*)c_ledge));
-		for (i = 0; i < point_cnt; i++)
-		{
-			IVP_Compact_Poly_Point* cpp = (IVP_Compact_Poly_Point*)mem;
-			cpp->hesse_val = 0.0f;
-			cpp->set(in point_vec.element_at(i).base_point);
-			mem += sizeof(IVP_Compact_Poly_Point);
-		}
-
-		c_ledge->set_size((int)(mem - (byte*)c_ledge));
+		return c_ledge;
 	}
 
 	public void Delete() => Destruct();
@@ -153,11 +122,5 @@ public unsafe partial class IVP_Compact_Ledge_Generator
 		point_hash = null;
 
 		edge_hash = null;
-
-		for (i = 0; i < n_triangles; i++)
-		{
-			NativeMemory.Free(triangle_vec.element_at(i));
-		}
-		triangle_vec.clear();
 	}
 }

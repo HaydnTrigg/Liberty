@@ -7,10 +7,10 @@ public static partial class Globals
     public static void ReadConstants(string? file_name)
     {
         string path = "";
-        GetFileSysPath(ref path, file_name, DALib.Data);
+        GetFileSysPath(ref path, file_name, global::Liberty.Files.FileSystems.DataFolder.Files);
 
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -57,122 +57,152 @@ public static partial class Globals
 
 internal static partial class Constants_cpp
 {
-    public enum ConstantType
+    internal delegate ref T ConstantVariable<T>();
+
+    internal abstract class Constant(string name)
     {
-        FLOAT = 0,
-        DOUBLE = 1,
-        INT = 2,
-        VECTOR = 3,
-        ID = 4,
+        public readonly string name = name;
+
+        public abstract void read(INI_Reader ini);
+
+        public abstract void census(CensusWriter census);
     }
 
-    public partial class Constant
+    internal sealed class FloatConstant(string name, ConstantVariable<float> variable) : Constant(name)
     {
-        public string? name;
-        public ConstantType type;
-        public object? value;
+        public override void read(INI_Reader ini) => variable() = (float)ini.value_num(0);
+        public override void census(CensusWriter census) => census.real(name, variable());
     }
 
-    internal delegate ref T Pointer<T>();
+    internal sealed class DoubleConstant(string name, ConstantVariable<double> variable) : Constant(name)
+    {
+        public override void read(INI_Reader ini) => variable() = ini.value_num(0);
+        public override void census(CensusWriter census) => census.real64(name, variable());
+    }
+
+    internal sealed class IntConstant(string name, ConstantVariable<int> variable) : Constant(name)
+    {
+        public override void read(INI_Reader ini) => variable() = global::Liberty.Files.Ini.CNumbers.LegacyFtol(ini.value_num(0));
+        public override void census(CensusWriter census) => census.integer(name, variable());
+    }
+
+    internal sealed class VectorConstant(string name, ConstantVariable<Vector> variable) : Constant(name)
+    {
+        public override void read(INI_Reader ini)
+        {
+            ref Vector vector = ref variable();
+            vector.X = (float)ini.value_num(0);
+            vector.Y = (float)ini.value_num(1);
+            vector.Z = (float)ini.value_num(2);
+        }
+
+        public override void census(CensusWriter census) => census.vector(name, variable());
+    }
+
+    internal sealed class IdConstant(string name, ConstantVariable<ID_String> variable) : Constant(name)
+    {
+        public override void read(INI_Reader ini) => variable() = ini.get_value_ptr();
+        public override void census(CensusWriter census) => census.hex(name, variable().get_id());
+    }
 
     internal static Constant[] CONSTANTS =
     {
-        new Constant { name = "COLLISION_DAMAGE_FACTOR", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref COLLISION_DAMAGE_FACTOR) },
-        new Constant { name = "LOOT_OWNER_SAFE_TIME", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref LOOT_OWNER_SAFE_TIME) },
-        new Constant { name = "LOOT_UNSEEN_LIFE_TIME", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref LOOT_UNSEEN_LIFE_TIME) },
-        new Constant { name = "LOOT_UNSEEN_RADIUS", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref LOOT_UNSEEN_RADIUS) },
-        new Constant { name = "MUSIC_CROSS_FADE_DELAY", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref MUSIC_CROSS_FADE_DELAY) },
-        new Constant { name = "JETTISONED_CARGO_VELOCITY", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref JETTISONED_CARGO_VELOCITY) },
-        new Constant { name = "SND_CARGO_JETTISONED", type = ConstantType.ID, value = new Pointer<ID_String>(() => ref SND_CARGO_JETTISONED) },
-        new Constant { name = "MUZZLE_CONE_ANGLE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref MUZZLE_CONE_ANGLE) },
-        new Constant { name = "FIRE_FAILED_SOUND", type = ConstantType.ID, value = new Pointer<ID_String>(() => ref FIRE_FAILED_SOUND) },
-        new Constant { name = "FIRE_FAILED_DELAY", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref FIRE_FAILED_DELAY) },
-        new Constant { name = "PLAYER_COLLISION_GROUP_HIT_PTS_SCALE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PLAYER_COLLISION_GROUP_HIT_PTS_SCALE) },
-        new Constant { name = "PLAYER_ATTACHED_EQUIP_HIT_PTS_SCALE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PLAYER_ATTACHED_EQUIP_HIT_PTS_SCALE) },
-        new Constant { name = "MAX_PLAYER_AMMO", type = ConstantType.INT, value = new Pointer<int>(() => ref MAX_PLAYER_AMMO) },
+        new FloatConstant("COLLISION_DAMAGE_FACTOR", () => ref COLLISION_DAMAGE_FACTOR),
+        new FloatConstant("LOOT_OWNER_SAFE_TIME", () => ref LOOT_OWNER_SAFE_TIME),
+        new FloatConstant("LOOT_UNSEEN_LIFE_TIME", () => ref LOOT_UNSEEN_LIFE_TIME),
+        new FloatConstant("LOOT_UNSEEN_RADIUS", () => ref LOOT_UNSEEN_RADIUS),
+        new FloatConstant("MUSIC_CROSS_FADE_DELAY", () => ref MUSIC_CROSS_FADE_DELAY),
+        new FloatConstant("JETTISONED_CARGO_VELOCITY", () => ref JETTISONED_CARGO_VELOCITY),
+        new IdConstant("SND_CARGO_JETTISONED", () => ref SND_CARGO_JETTISONED),
+        new FloatConstant("MUZZLE_CONE_ANGLE", () => ref MUZZLE_CONE_ANGLE),
+        new IdConstant("FIRE_FAILED_SOUND", () => ref FIRE_FAILED_SOUND),
+        new FloatConstant("FIRE_FAILED_DELAY", () => ref FIRE_FAILED_DELAY),
+        new FloatConstant("PLAYER_COLLISION_GROUP_HIT_PTS_SCALE", () => ref PLAYER_COLLISION_GROUP_HIT_PTS_SCALE),
+        new FloatConstant("PLAYER_ATTACHED_EQUIP_HIT_PTS_SCALE", () => ref PLAYER_ATTACHED_EQUIP_HIT_PTS_SCALE),
+        new IntConstant("MAX_PLAYER_AMMO", () => ref MAX_PLAYER_AMMO),
     };
 
     internal static Constant[] ENGINE_EQUIP_CONSTS =
     {
-        new Constant { name = "CRUISING_SPEED", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.CRUISING_SPEED) },
-        new Constant { name = "CRUISE_ACCEL_TIME", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.CRUISE_ACCEL_TIME) },
-        new Constant { name = "CRUISE_DRAG", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.CRUISE_DRAG) },
-        new Constant { name = "CRUISE_DISRUPT_TIME", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.CRUISE_DISRUPT_TIME) },
-        new Constant { name = "MAX_DELTA_FX_THROTTLE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.MAX_DELTA_FX_THROTTLE) },
-        new Constant { name = "MAX_ENGINE_FX_THROTTLE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.MAX_ENGINE_FX_THROTTLE) },
-        new Constant { name = "THROTTLE_STEADY_TIME", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.THROTTLE_STEADY_TIME) },
-        new Constant { name = "THROTTLE_ATTEN_MOD_RANGE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.THROTTLE_ATTEN_MOD_RANGE) },
-        new Constant { name = "DELTA_THROTTLE_ATTEN_MOD_CHANGING", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.DELTA_THROTTLE_ATTEN_MOD_CHANGING) },
-        new Constant { name = "DELTA_THROTTLE_ATTEN_MOD_STEADY", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.DELTA_THROTTLE_ATTEN_MOD_STEADY) },
-        new Constant { name = "CRUISE_STEADY_TIME", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.CRUISE_STEADY_TIME) },
-        new Constant { name = "DELTA_CRUISE_ATTEN_MOD_STEADY", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.DELTA_CRUISE_ATTEN_MOD_STEADY) },
-        new Constant { name = "CRUISE_ATTEN_MOD_RANGE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref EngineEquipConsts.CRUISE_ATTEN_MOD_RANGE) },
+        new FloatConstant("CRUISING_SPEED", () => ref EngineEquipConsts.CRUISING_SPEED),
+        new FloatConstant("CRUISE_ACCEL_TIME", () => ref EngineEquipConsts.CRUISE_ACCEL_TIME),
+        new FloatConstant("CRUISE_DRAG", () => ref EngineEquipConsts.CRUISE_DRAG),
+        new FloatConstant("CRUISE_DISRUPT_TIME", () => ref EngineEquipConsts.CRUISE_DISRUPT_TIME),
+        new FloatConstant("MAX_DELTA_FX_THROTTLE", () => ref EngineEquipConsts.MAX_DELTA_FX_THROTTLE),
+        new FloatConstant("MAX_ENGINE_FX_THROTTLE", () => ref EngineEquipConsts.MAX_ENGINE_FX_THROTTLE),
+        new FloatConstant("THROTTLE_STEADY_TIME", () => ref EngineEquipConsts.THROTTLE_STEADY_TIME),
+        new FloatConstant("THROTTLE_ATTEN_MOD_RANGE", () => ref EngineEquipConsts.THROTTLE_ATTEN_MOD_RANGE),
+        new FloatConstant("DELTA_THROTTLE_ATTEN_MOD_CHANGING", () => ref EngineEquipConsts.DELTA_THROTTLE_ATTEN_MOD_CHANGING),
+        new FloatConstant("DELTA_THROTTLE_ATTEN_MOD_STEADY", () => ref EngineEquipConsts.DELTA_THROTTLE_ATTEN_MOD_STEADY),
+        new FloatConstant("CRUISE_STEADY_TIME", () => ref EngineEquipConsts.CRUISE_STEADY_TIME),
+        new FloatConstant("DELTA_CRUISE_ATTEN_MOD_STEADY", () => ref EngineEquipConsts.DELTA_CRUISE_ATTEN_MOD_STEADY),
+        new FloatConstant("CRUISE_ATTEN_MOD_RANGE", () => ref EngineEquipConsts.CRUISE_ATTEN_MOD_RANGE),
     };
 
     internal static Constant[] SHIELD_EQUIP_CONSTS =
     {
-        new Constant { name = "HULL_DAMAGE_FACTOR", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref ShieldEquipConsts.HULL_DAMAGE_FACTOR) },
+        new FloatConstant("HULL_DAMAGE_FACTOR", () => ref ShieldEquipConsts.HULL_DAMAGE_FACTOR),
     };
 
     internal static Constant[] THRUSTER_EQUIP_CONSTS =
     {
-        new Constant { name = "INTERIOR_SOUND_NAME", type = ConstantType.ID, value = new Pointer<ID_String>(() => ref ThrusterEquipConsts.INTERIOR_SOUND_NAME) },
-        new Constant { name = "EXTERIOR_SOUND_NAME", type = ConstantType.ID, value = new Pointer<ID_String>(() => ref ThrusterEquipConsts.EXTERIOR_SOUND_NAME) },
-        new Constant { name = "MAX_VOLUME_FORCE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref ThrusterEquipConsts.MAX_VOLUME_FORCE) },
-        new Constant { name = "MIN_VOLUME_FORCE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref ThrusterEquipConsts.MIN_VOLUME_FORCE) },
-        new Constant { name = "INSIDE_CONE_ANGLE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref ThrusterEquipConsts.INSIDE_CONE_ANGLE) },
-        new Constant { name = "OUTSIDE_CONE_ANGLE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref ThrusterEquipConsts.OUTSIDE_CONE_ANGLE) },
-        new Constant { name = "OUTSIDE_CONE_ATTENUATION", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref ThrusterEquipConsts.OUTSIDE_CONE_ATTENUATION) },
+        new IdConstant("INTERIOR_SOUND_NAME", () => ref ThrusterEquipConsts.INTERIOR_SOUND_NAME),
+        new IdConstant("EXTERIOR_SOUND_NAME", () => ref ThrusterEquipConsts.EXTERIOR_SOUND_NAME),
+        new FloatConstant("MAX_VOLUME_FORCE", () => ref ThrusterEquipConsts.MAX_VOLUME_FORCE),
+        new FloatConstant("MIN_VOLUME_FORCE", () => ref ThrusterEquipConsts.MIN_VOLUME_FORCE),
+        new FloatConstant("INSIDE_CONE_ANGLE", () => ref ThrusterEquipConsts.INSIDE_CONE_ANGLE),
+        new FloatConstant("OUTSIDE_CONE_ANGLE", () => ref ThrusterEquipConsts.OUTSIDE_CONE_ANGLE),
+        new FloatConstant("OUTSIDE_CONE_ATTENUATION", () => ref ThrusterEquipConsts.OUTSIDE_CONE_ATTENUATION),
     };
 
     internal static Constant[] PHYSYS_CONSTS =
     {
-        new Constant { name = "PHYSICAL_SIM_RATE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.PHYSICAL_SIM_RATE) },
-        new Constant { name = "MAX_SPAWNED_MINDIST_COUNT", type = ConstantType.INT, value = new Pointer<int>(() => ref PhySys.MAX_SPAWNED_MINDIST_COUNT) },
-        new Constant { name = "ANOM_LIMITS_MAX_VELOCITY", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.ANOM_LIMITS_MAX_VELOCITY) },
-        new Constant { name = "ANOM_LIMITS_MAX_ANGULAR_VELOCITY_PER_PSI", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.ANOM_LIMITS_MAX_ANGULAR_VELOCITY_PER_PSI) },
-        new Constant { name = "MATERIAL_FRICTION", type = ConstantType.DOUBLE, value = new Pointer<double>(() => ref PhySys.MATERIAL_FRICTION) },
-        new Constant { name = "MATERIAL_ELASTICITY", type = ConstantType.DOUBLE, value = new Pointer<double>(() => ref PhySys.MATERIAL_ELASTICITY) },
-        new Constant { name = "MIN_TIME_BETWEEN_COLLISIONS", type = ConstantType.DOUBLE, value = new Pointer<double>(() => ref PhySys.MIN_TIME_BETWEEN_COLLISIONS) },
-        new Constant { name = "RMGR_LOOK_AHEAD_TIME_WORLD", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_TIME_WORLD) },
-        new Constant { name = "RMGR_LOOK_AHEAD_MAX_RADIUS_WORLD", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_MAX_RADIUS_WORLD) },
-        new Constant { name = "RMGR_LOOK_AHEAD_MIN_DISTANCE_WORLD", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_MIN_DISTANCE_WORLD) },
-        new Constant { name = "RMGR_LOOK_AHEAD_MAX_DISTANCE_WORLD", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_MAX_DISTANCE_WORLD) },
-        new Constant { name = "RMGR_LOOK_AHEAD_MIN_SECONDS_WORLD", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_MIN_SECONDS_WORLD) },
-        new Constant { name = "RMGR_LOOK_AHEAD_TIME_INTRA", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_TIME_INTRA) },
-        new Constant { name = "RMGR_LOOK_AHEAD_MAX_RADIUS_INTRA", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_MAX_RADIUS_INTRA) },
-        new Constant { name = "RMGR_LOOK_AHEAD_MIN_DISTANCE_INTRA", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_MIN_DISTANCE_INTRA) },
-        new Constant { name = "RMGR_LOOK_AHEAD_MAX_DISTANCE_INTRA", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_MAX_DISTANCE_INTRA) },
-        new Constant { name = "RMGR_LOOK_AHEAD_MIN_SECONDS_INTRA", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RMGR_LOOK_AHEAD_MIN_SECONDS_INTRA) },
-        new Constant { name = "DEFAULT_LINEAR_DAMPING", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.DEFAULT_LINEAR_DAMPING) },
-        new Constant { name = "DEFAULT_ANGULAR_DAMPING", type = ConstantType.VECTOR, value = new Pointer<Vector>(() => ref PhySys.DEFAULT_ANGULAR_DAMPING) },
-        new Constant { name = "GOLEM_CHILD_MASS", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_CHILD_MASS) },
-        new Constant { name = "GOLEM_CHILD_LINEAR_DAMP", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_CHILD_LINEAR_DAMP) },
-        new Constant { name = "GOLEM_CHILD_ANGULAR_DAMP", type = ConstantType.VECTOR, value = new Pointer<Vector>(() => ref PhySys.GOLEM_CHILD_ANGULAR_DAMP) },
-        new Constant { name = "GOLEM_MAX_DELTA_POSITION", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_MAX_DELTA_POSITION) },
-        new Constant { name = "GOLEM_DELTA_ORIENTATION", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_DELTA_ORIENTATION) },
-        new Constant { name = "GOLEM_MAX_TRANSLATION_FORCE", type = ConstantType.VECTOR, value = new Pointer<Vector>(() => ref PhySys.GOLEM_MAX_TRANSLATION_FORCE) },
-        new Constant { name = "GOLEM_MAX_TORQUE", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_MAX_TORQUE) },
-        new Constant { name = "GOLEM_FORCE_FACTOR", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_FORCE_FACTOR) },
-        new Constant { name = "GOLEM_DAMP_FACTOR", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_DAMP_FACTOR) },
-        new Constant { name = "GOLEM_TORQUE_FACTOR", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_TORQUE_FACTOR) },
-        new Constant { name = "GOLEM_ANGULAR_DAMP_FACTOR", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.GOLEM_ANGULAR_DAMP_FACTOR) },
-        new Constant { name = "RC_MAX_DELTA_POSITION", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RC_MAX_DELTA_POSITION) },
-        new Constant { name = "RC_MAX_DELTA_ORIENTATION", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref PhySys.RC_MAX_DELTA_ORIENTATION) },
+        new FloatConstant("PHYSICAL_SIM_RATE", () => ref PhySys.PHYSICAL_SIM_RATE),
+        new IntConstant("MAX_SPAWNED_MINDIST_COUNT", () => ref PhySys.MAX_SPAWNED_MINDIST_COUNT),
+        new FloatConstant("ANOM_LIMITS_MAX_VELOCITY", () => ref PhySys.ANOM_LIMITS_MAX_VELOCITY),
+        new FloatConstant("ANOM_LIMITS_MAX_ANGULAR_VELOCITY_PER_PSI", () => ref PhySys.ANOM_LIMITS_MAX_ANGULAR_VELOCITY_PER_PSI),
+        new DoubleConstant("MATERIAL_FRICTION", () => ref PhySys.MATERIAL_FRICTION),
+        new DoubleConstant("MATERIAL_ELASTICITY", () => ref PhySys.MATERIAL_ELASTICITY),
+        new DoubleConstant("MIN_TIME_BETWEEN_COLLISIONS", () => ref PhySys.MIN_TIME_BETWEEN_COLLISIONS),
+        new FloatConstant("RMGR_LOOK_AHEAD_TIME_WORLD", () => ref PhySys.RMGR_LOOK_AHEAD_TIME_WORLD),
+        new FloatConstant("RMGR_LOOK_AHEAD_MAX_RADIUS_WORLD", () => ref PhySys.RMGR_LOOK_AHEAD_MAX_RADIUS_WORLD),
+        new FloatConstant("RMGR_LOOK_AHEAD_MIN_DISTANCE_WORLD", () => ref PhySys.RMGR_LOOK_AHEAD_MIN_DISTANCE_WORLD),
+        new FloatConstant("RMGR_LOOK_AHEAD_MAX_DISTANCE_WORLD", () => ref PhySys.RMGR_LOOK_AHEAD_MAX_DISTANCE_WORLD),
+        new FloatConstant("RMGR_LOOK_AHEAD_MIN_SECONDS_WORLD", () => ref PhySys.RMGR_LOOK_AHEAD_MIN_SECONDS_WORLD),
+        new FloatConstant("RMGR_LOOK_AHEAD_TIME_INTRA", () => ref PhySys.RMGR_LOOK_AHEAD_TIME_INTRA),
+        new FloatConstant("RMGR_LOOK_AHEAD_MAX_RADIUS_INTRA", () => ref PhySys.RMGR_LOOK_AHEAD_MAX_RADIUS_INTRA),
+        new FloatConstant("RMGR_LOOK_AHEAD_MIN_DISTANCE_INTRA", () => ref PhySys.RMGR_LOOK_AHEAD_MIN_DISTANCE_INTRA),
+        new FloatConstant("RMGR_LOOK_AHEAD_MAX_DISTANCE_INTRA", () => ref PhySys.RMGR_LOOK_AHEAD_MAX_DISTANCE_INTRA),
+        new FloatConstant("RMGR_LOOK_AHEAD_MIN_SECONDS_INTRA", () => ref PhySys.RMGR_LOOK_AHEAD_MIN_SECONDS_INTRA),
+        new FloatConstant("DEFAULT_LINEAR_DAMPING", () => ref PhySys.DEFAULT_LINEAR_DAMPING),
+        new VectorConstant("DEFAULT_ANGULAR_DAMPING", () => ref PhySys.DEFAULT_ANGULAR_DAMPING),
+        new FloatConstant("GOLEM_CHILD_MASS", () => ref PhySys.GOLEM_CHILD_MASS),
+        new FloatConstant("GOLEM_CHILD_LINEAR_DAMP", () => ref PhySys.GOLEM_CHILD_LINEAR_DAMP),
+        new VectorConstant("GOLEM_CHILD_ANGULAR_DAMP", () => ref PhySys.GOLEM_CHILD_ANGULAR_DAMP),
+        new FloatConstant("GOLEM_MAX_DELTA_POSITION", () => ref PhySys.GOLEM_MAX_DELTA_POSITION),
+        new FloatConstant("GOLEM_DELTA_ORIENTATION", () => ref PhySys.GOLEM_DELTA_ORIENTATION),
+        new VectorConstant("GOLEM_MAX_TRANSLATION_FORCE", () => ref PhySys.GOLEM_MAX_TRANSLATION_FORCE),
+        new FloatConstant("GOLEM_MAX_TORQUE", () => ref PhySys.GOLEM_MAX_TORQUE),
+        new FloatConstant("GOLEM_FORCE_FACTOR", () => ref PhySys.GOLEM_FORCE_FACTOR),
+        new FloatConstant("GOLEM_DAMP_FACTOR", () => ref PhySys.GOLEM_DAMP_FACTOR),
+        new FloatConstant("GOLEM_TORQUE_FACTOR", () => ref PhySys.GOLEM_TORQUE_FACTOR),
+        new FloatConstant("GOLEM_ANGULAR_DAMP_FACTOR", () => ref PhySys.GOLEM_ANGULAR_DAMP_FACTOR),
+        new FloatConstant("RC_MAX_DELTA_POSITION", () => ref PhySys.RC_MAX_DELTA_POSITION),
+        new FloatConstant("RC_MAX_DELTA_ORIENTATION", () => ref PhySys.RC_MAX_DELTA_ORIENTATION),
     };
 
     internal static Constant[] COMM_CONSTS =
     {
-        new Constant { name = "COMM_PLAYER_FAR_DIST", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref COMM_PLAYER_FAR_DIST) },
-        new Constant { name = "COMM_PLAYER_FAR_DIST_ATTEN", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref COMM_PLAYER_FAR_DIST_ATTEN) },
-        new Constant { name = "CHATTER_MAX_DIST", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref CHATTER_MAX_DIST) },
-        new Constant { name = "CHATTER_MAX_DIST_ATTEN", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref CHATTER_MAX_DIST_ATTEN) },
-        new Constant { name = "CHATTER_START_ATTEN", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref CHATTER_START_ATTEN) },
-        new Constant { name = "COMM_CONFLICT_PRIORITY_CUTOFF", type = ConstantType.INT, value = new Pointer<int>(() => ref COMM_CONFLICT_PRIORITY_CUTOFF) },
-        new Constant { name = "WALLA_MAX_DIST", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref WALLA_MAX_DIST) },
-        new Constant { name = "WALLA_MAX_DIST_ATTEN", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref WALLA_MAX_DIST_ATTEN) },
-        new Constant { name = "WALLA_START_ATTEN", type = ConstantType.FLOAT, value = new Pointer<float>(() => ref WALLA_START_ATTEN) },
-        new Constant { name = "WALLA_PRIORITY_CUTOFF", type = ConstantType.INT, value = new Pointer<int>(() => ref WALLA_PRIORITY_CUTOFF) },
+        new FloatConstant("COMM_PLAYER_FAR_DIST", () => ref COMM_PLAYER_FAR_DIST),
+        new FloatConstant("COMM_PLAYER_FAR_DIST_ATTEN", () => ref COMM_PLAYER_FAR_DIST_ATTEN),
+        new FloatConstant("CHATTER_MAX_DIST", () => ref CHATTER_MAX_DIST),
+        new FloatConstant("CHATTER_MAX_DIST_ATTEN", () => ref CHATTER_MAX_DIST_ATTEN),
+        new FloatConstant("CHATTER_START_ATTEN", () => ref CHATTER_START_ATTEN),
+        new IntConstant("COMM_CONFLICT_PRIORITY_CUTOFF", () => ref COMM_CONFLICT_PRIORITY_CUTOFF),
+        new FloatConstant("WALLA_MAX_DIST", () => ref WALLA_MAX_DIST),
+        new FloatConstant("WALLA_MAX_DIST_ATTEN", () => ref WALLA_MAX_DIST_ATTEN),
+        new FloatConstant("WALLA_START_ATTEN", () => ref WALLA_START_ATTEN),
+        new IntConstant("WALLA_PRIORITY_CUTOFF", () => ref WALLA_PRIORITY_CUTOFF),
     };
 
     internal static void read_block(INI_Reader ini, Constant[] table)
@@ -195,59 +225,20 @@ internal static partial class Constants_cpp
                     continue;
                 }
 
-                COMMON_WARNING("Common/Constants.cpp", 197, "Unknown Constant definition: %s", ini.get_line_ptr());
+                COMMON_WARNING("Common/Constants.cpp", 197, $"Unknown Constant definition: {ini.get_line_ptr()}");
                 continue;
             }
 
-            switch (constant.type)
-            {
-                case ConstantType.FLOAT:
-                    ((Pointer<float>)constant.value!)() = (float)ini.value_num(0);
-                    break;
-                case ConstantType.DOUBLE:
-                    ((Pointer<double>)constant.value!)() = ini.value_num(0);
-                    break;
-                case ConstantType.INT:
-                    ((Pointer<int>)constant.value!)() = CRuntime.LegacyFtol(ini.value_num(0));
-                    break;
-                case ConstantType.VECTOR:
-                    {
-                        ref Vector vector = ref ((Pointer<Vector>)constant.value!)();
-                        vector.X = (float)ini.value_num(0);
-                        vector.Y = (float)ini.value_num(1);
-                        vector.Z = (float)ini.value_num(2);
-                    }
-                    break;
-                case ConstantType.ID:
-                    ((Pointer<ID_String>)constant.value!)() = ini.get_value_ptr();
-                    break;
-            }
+            constant.read(ini);
         }
     }
 
     internal static void census_block(CensusWriter census, string? block, Constant[] table)
     {
-        using CensusScope scope = new CensusScope(census, "%s", block);
+        using CensusScope scope = new CensusScope(census, block!);
         foreach (Constant entry in table)
         {
-            switch (entry.type)
-            {
-                case ConstantType.FLOAT:
-                    census.real(entry.name, ((Pointer<float>)entry.value!)());
-                    break;
-                case ConstantType.DOUBLE:
-                    census.real64(entry.name, ((Pointer<double>)entry.value!)());
-                    break;
-                case ConstantType.INT:
-                    census.integer(entry.name, ((Pointer<int>)entry.value!)());
-                    break;
-                case ConstantType.VECTOR:
-                    census.vector(entry.name, ((Pointer<Vector>)entry.value!)());
-                    break;
-                case ConstantType.ID:
-                    census.hex(entry.name, ((Pointer<ID_String>)entry.value!)().get_id());
-                    break;
-            }
+            entry.census(census);
         }
     }
 }

@@ -7,7 +7,7 @@ public partial class BatcherEventHandler : global::Liberty.Rendering.Materials.I
 
     public virtual void BeginPrimitive(object? clientObject, object? clientRoom)
     {
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 0u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 0u);
         if (clientObject != null)
         {
             ((RoomObject)clientRoom!).light_object((SupportObject)clientObject);
@@ -20,38 +20,38 @@ public static partial class Globals
 {
     public static void BatcherEvents_Enable()
     {
-        if (ClientDALib.MaterialBatcher != null)
+        if (RenderHost.Started)
         {
-            ClientDALib.MaterialBatcher.SetBinPriority(1, 1);
-            ClientDALib.MaterialBatcher.Callback = batcherEvents;
+            RenderHost.Batcher.SetBinPriority(1, 1);
+            RenderHost.Batcher.Callback = batcherEvents;
         }
     }
 
     public static void BatcherEvents_Disable()
     {
-        if (ClientDALib.MaterialBatcher != null)
+        if (RenderHost.Started)
         {
-            ClientDALib.MaterialBatcher.Flush(true);
-            ClientDALib.MaterialBatcher.Callback = null;
-            ClientDALib.MaterialBatcher.SetBinPriority(1, -1);
+            RenderHost.Batcher.Flush(true);
+            RenderHost.Batcher.Callback = null;
+            RenderHost.Batcher.SetBinPriority(1, -1);
         }
     }
 
     public static void BatcherEvents_SetObject(RoomObject? room, SupportObject? @object)
     {
-        if (ClientDALib.MaterialBatcher != null)
+        if (RenderHost.Started)
         {
-            ClientDALib.MaterialBatcher.ClientObject = @object;
-            ClientDALib.MaterialBatcher.ClientRoom = room;
+            RenderHost.Batcher.ClientObject = @object;
+            RenderHost.Batcher.ClientRoom = room;
         }
     }
 
     public static void BatcherEvents_ClearObject()
     {
-        if (ClientDALib.MaterialBatcher != null)
+        if (RenderHost.Started)
         {
-            ClientDALib.MaterialBatcher.ClientObject = null;
-            ClientDALib.MaterialBatcher.ClientRoom = null;
+            RenderHost.Batcher.ClientObject = null;
+            RenderHost.Batcher.ClientRoom = null;
         }
     }
 }

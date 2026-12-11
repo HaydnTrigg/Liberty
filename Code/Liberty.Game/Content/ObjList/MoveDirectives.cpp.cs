@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.MoveDirectives_cpp;
 
 public partial class NpcGotoDirective
@@ -52,7 +54,7 @@ public partial class NpcGotoShipDirective
         op.gotoType = 0;
         target_name = ini.get_value_string(1);
         op.range = ini.get_value_float(2);
-        op.keepMoving = CRuntime.StrICmp(ini.get_value_string(3), "true") == 0;
+        op.keepMoving = string.Equals(ini.get_value_string(3), "true", StringComparison.OrdinalIgnoreCase);
         if (!ini.is_value_empty(4))
         {
             op.thrust = (float)ini.get_value_int(4);
@@ -310,11 +312,11 @@ public partial class NpcFaceDirective
 
     public override void read(INI_Reader ini)
     {
-        if (CRuntime.StrICmp(ini.get_value_string(0), "OBJECT") == 0)
+        if (string.Equals(ini.get_value_string(0), "OBJECT", StringComparison.OrdinalIgnoreCase))
         {
             op.faceType = 1;
         }
-        else if (CRuntime.StrICmp(ini.get_value_string(0), "POINT") == 0)
+        else if (string.Equals(ini.get_value_string(0), "POINT", StringComparison.OrdinalIgnoreCase))
         {
             op.faceType = 2;
         }
@@ -371,7 +373,7 @@ public partial class NpcDockDirective
             return;
         }
 
-        if (CRuntime.StrICmp(ini.get_value_string(1), "NONE") == 0)
+        if (string.Equals(ini.get_value_string(1), "NONE", StringComparison.OrdinalIgnoreCase))
         {
             op.directionRing = 0;
         }
@@ -453,7 +455,7 @@ public partial class NpcLaunchDirective
         string? type = ini.get_value_string(2);
         foreach (LaunchType launch in LAUNCH_TYPES)
         {
-            if (CRuntime.StrICmp(type, launch.name) == 0)
+            if (string.Equals(type, launch.name, StringComparison.OrdinalIgnoreCase))
             {
                 op.terminal = launch.type;
                 break;
@@ -538,11 +540,11 @@ public static partial class Globals
 {
     public static void ReadGotoKind(string? kind, Pub.AI.DirectiveGotoOp op)
     {
-        if (CRuntime.StrICmp(kind, "goto_no_cruise") == 0)
+        if (string.Equals(kind, "goto_no_cruise", StringComparison.OrdinalIgnoreCase))
         {
             op.noCruise = true;
         }
-        else if (CRuntime.StrICmp(kind, "goto_cruise") == 0)
+        else if (string.Equals(kind, "goto_cruise", StringComparison.OrdinalIgnoreCase))
         {
             op.forceCruise = true;
         }
@@ -553,13 +555,13 @@ internal static partial class MoveDirectives_cpp
 {
     internal const float DEFAULT_FOLLOW_DISTANCE = 2500.0f;
 
-    public partial class LaunchType
+    public sealed partial class LaunchType
     {
-        public string? name;
-        public uint type;
+        public string? name { get; init; }
+        public uint type { get; init; }
     }
 
-    internal static readonly LaunchType[] LAUNCH_TYPES =
+    internal static readonly ImmutableArray<LaunchType> LAUNCH_TYPES =
     [
         new() { name = "NONE", type = 0 },
         new() { name = "BERTH", type = 1 },
@@ -578,7 +580,7 @@ internal static partial class MoveDirectives_cpp
             return;
         }
 
-        pace_name = Text.Fit(ini.get_value_string(first), 47);
+        pace_name = CutText(ini.get_value_string(first), MaxNicknameLength);
         op.paceNearDistance = (float)ini.get_value_int(first + 1);
         op.paceFarDistance = (float)ini.get_value_int(first + 2);
         if (!ini.is_value_empty(first + 3))

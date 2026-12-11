@@ -53,7 +53,7 @@ public partial class LaneAction
 
         CObject? obj = ship.get()!.cobject();
         obj!.enable_collisions_r(false);
-        eqobj_of(ship.get())!.set_control_exclusion(3);
+        eqobj_of(ship.get())!.set_control_exclusion(ControlExclusion.BEHAVIOR | ControlExclusion.RESERVED);
         PhySys.Controller.Register(this, obj);
         startOrient = new Quaternion(ship.get()!.get_orientation());
         lanePos = ship.get()!.get_position();
@@ -312,7 +312,7 @@ public partial class LaneAction
         if (ship.get() != null)
         {
             CEqObj? eqobj = eqobj_of(ship.get());
-            eqobj!.set_control_exclusion(0);
+            eqobj!.set_control_exclusion(ControlExclusion.NONE);
             eqobj.enable_collisions_r(true);
             if (!stopped)
             {

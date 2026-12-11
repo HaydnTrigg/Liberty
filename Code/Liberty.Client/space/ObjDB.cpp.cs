@@ -1,4 +1,6 @@
 
+using System.Runtime.InteropServices;
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.ObjDB_cpp;
 
@@ -16,7 +18,7 @@ public static partial class Object
             return StarSys_GetCurrentSystem();
         }
 
-        public override ISpatialPartition? get_spatial(uint types)
+        public override ISpatialPartition? get_spatial(ObjectType types)
         {
             return (types & SPATIAL_TYPES) != 0 ? spatial : null;
         }
@@ -27,7 +29,7 @@ public static partial class Object
 {
     public partial class IObjDBImpl
     {
-        public static IObjRW? next_in(uint types, ObjectList objects, ref object? node, ref object? list)
+        public static IObjRW? next_in(ObjectType types, ObjectList objects, ref object? node, ref object? list)
         {
             if (list != null && list != (object)objects)
             {
@@ -75,14 +77,14 @@ public partial class ObjDB_LargeObjects
 {
     public GameObject? first()
     {
-        it = largeObjects.begin();
-        return it != largeObjects.end() ? it.Value : null;
+        index = 0;
+        return index < largeObjects.Count ? largeObjects[index] : null;
     }
 
     public GameObject? next()
     {
-        ++it;
-        return it != largeObjects.end() ? it.Value : null;
+        ++index;
+        return index < largeObjects.Count ? largeObjects[index] : null;
     }
 }
 
@@ -95,7 +97,7 @@ public static partial class Globals
         {
             return false;
         }
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         @object.get_type(ref type);
         return (type & OBJ_TRADELANE_RING) == 0;
     }
@@ -127,7 +129,7 @@ public static partial class Globals
         {
             if (ObjDB_IsLarge(@object))
             {
-                largeObjects.push_back(@object);
+                largeObjects.Add(@object);
             }
             lists[(int)OBJDB_SOLAR].add(@object);
             CSimple? simple = CSimple.cast(@object);
@@ -146,7 +148,7 @@ public static partial class Globals
             RemoteObject entry = new RemoteObject();
             entry.ship = CShip.cast(@object);
             entry.time = 0.0;
-            remoteObjects.push_back(entry);
+            remoteObjects.Add(entry);
         }
     }
 
@@ -181,18 +183,17 @@ public static partial class Globals
             }
         }
 
-        StdVector<ISpatialPartition.Entry> entries = new();
-        entries.reserve(solars.count);
+        List<ISpatialPartition.Entry> entries = new(solars.count);
         GameObject? @object = null;
         while (solars.next(ref @object) != null)
         {
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             if (@object.get_type(ref type) == 0 && (type & SPATIAL_TYPES) != 0)
             {
-                entries.emplace_back(new ISpatialPartition.Entry(@object, @object.CBase_state.cobj.get_position(), @object.CBase_state.cobj.get_radius()));
+                entries.Add(new ISpatialPartition.Entry(@object, @object.CBase_state.cobj.get_position(), @object.CBase_state.cobj.get_radius()));
             }
         }
-        spatial.build(entries.data(), (uint)entries.size());
+        spatial.build(CollectionsMarshal.AsSpan(entries), (uint)entries.Count);
     }
 
     public static GameObject? ObjDB_First(int kind)
@@ -204,12 +205,12 @@ public static partial class Globals
     public static void ObjDB_Remove(GameObject? @object)
     {
         CShip? ship = CShip.cast(@object);
-        for (var it = remoteObjects.begin(); it != remoteObjects.end(); ++it)
+        for (int i = 0; i < remoteObjects.Count; i++)
         {
-            if (it.Value.ship == ship)
+            if (remoteObjects[i].ship == ship)
             {
-                it.Value.Delete();
-                remoteObjects.erase(it);
+                remoteObjects[i].Delete();
+                remoteObjects.RemoveAt(i);
                 break;
             }
         }
@@ -223,16 +224,9 @@ public static partial class Globals
 
         if (@object.kind == (int)OBJDB_SOLAR)
         {
-            for (var large = largeObjects.begin(); large != largeObjects.end(); ++large)
-            {
-                if (large.Value == @object)
-                {
-                    largeObjects.erase(large);
-                    break;
-                }
-            }
+            largeObjects.Remove(@object);
 
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             if (spatial != null && @object.get_type(ref type) == 0 && (type & SPATIAL_TYPES) != 0)
             {
                 spatial.remove(@object);
@@ -242,16 +236,16 @@ public static partial class Globals
 
     public static void ObjDB_RemoveAll(MetaList<GameObject>? keep)
     {
-        var it = remoteObjects.begin();
-        while (it != remoteObjects.end())
+        for (int i = 0; i < remoteObjects.Count;)
         {
+            RemoteObject remote = remoteObjects[i];
             bool kept = false;
             if (keep != null)
             {
                 MetaNode<GameObject>? node = null;
                 while (keep.traverse(ref node))
                 {
-                    if (CShip.cast(node.data) == it.Value.ship)
+                    if (CShip.cast(node.data) == remote.ship)
                     {
                         kept = true;
                         break;
@@ -260,12 +254,12 @@ public static partial class Globals
             }
             if (!kept)
             {
-                it.Value.Delete();
-                it = remoteObjects.erase(it);
+                remote.Delete();
+                remoteObjects.RemoveAt(i);
             }
             else
             {
-                ++it;
+                i++;
             }
         }
 
@@ -273,7 +267,7 @@ public static partial class Globals
         {
             if (kind == (int)OBJDB_SOLAR)
             {
-                largeObjects.clear();
+                largeObjects.Clear();
             }
             lists[kind].remove_all(keep, true);
         }
@@ -300,7 +294,7 @@ public static partial class Globals
             for (uint i = 0; i < result.count; i++)
             {
                 IObjRW? @object = (IObjRW?)result[i];
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
                 bool selected = !(@object.cobject().get_radius() > LARGE_RADIUS);
                 if (!selected)
                 {
@@ -432,7 +426,7 @@ internal static partial class ObjDB_cpp
 {
     internal const float LARGE_RADIUS = 200.0f;
     internal const float SOLAR_UPDATE_RANGE = 10000.0f;
-    internal const uint SPATIAL_TYPES = 65023;
+    internal const ObjectType SPATIAL_TYPES = OBJ_SOLARS;
     internal static ObjectList[] lists = Arrays.New<ObjectList>((int)OBJDB_OBJECT + 1);
     internal static readonly int[] KIND_ORDER = new int[]
     {
@@ -442,7 +436,7 @@ internal static partial class ObjDB_cpp
 
     public partial class TraverseList
     {
-        public uint types;
+        public ObjectType types;
         public int kind;
     }
 
@@ -464,7 +458,7 @@ internal static partial class ObjDB_cpp
         return kind >= (int)OBJDB_SHIP && kind <= (int)OBJDB_OBJECT ? lists[kind] : null;
     }
 
-    internal static StdVector<GameObject?> largeObjects = new();
+    internal static List<GameObject> largeObjects = [];
     internal static ISpatialPartition? spatial;
 
     public partial class RemoteObject
@@ -481,7 +475,7 @@ internal static partial class ObjDB_cpp
         public void Delete() => Destruct();
     }
 
-    internal static StdList<RemoteObject?> remoteObjects = new();
+    internal static List<RemoteObject> remoteObjects = [];
 
     internal static GameObject? FindOfKind(uint id, int kind)
     {

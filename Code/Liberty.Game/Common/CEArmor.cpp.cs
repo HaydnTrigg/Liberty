@@ -3,7 +3,7 @@ namespace Liberty.Game.Common;
 
 public partial class CEArmor
 {
-    public CEArmor(CEqObj? owner, ushort id, Archetype.Armor? archetype, bool temporary) : base(ARMOR_TYPE, owner, id, archetype, temporary)
+    public CEArmor(CEqObj? owner, ushort id, Archetype.Armor? archetype, bool temporary) : base(EquipType.ARMOR, owner, id, archetype, temporary)
     {
         base.Activate(true);
     }

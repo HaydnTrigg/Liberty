@@ -16,7 +16,7 @@ public partial class Simple
             return;
         }
 
-        foreach (ref var entry in damage!.damageEntries)
+        foreach (DamageEntry entry in damage!.damageEntries)
         {
             if (entry.subObj == SUBOBJ_ID_ROOT)
             {
@@ -31,14 +31,14 @@ public partial class Simple
         base.destroy(type);
     }
 
-    public virtual uint get_object_type()
+    public virtual ObjectType get_object_type()
     {
         return CSimple.cast(((CBase)this).cobject())!.type;
     }
 
-    public void set_listed(int state)
+    public void set_listed(bool listed)
     {
-        listed = state == 1;
+        this.listed = listed;
         if (listed)
         {
             NeuroNet_Watch(this);

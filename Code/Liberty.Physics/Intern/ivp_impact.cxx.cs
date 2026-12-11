@@ -1,6 +1,5 @@
 
 using System;
-using System.Runtime.CompilerServices;
 using static Liberty.Physics.ivp_impact_cxx;
 
 namespace Liberty.Physics;
@@ -23,7 +22,7 @@ public class IVP_Vector_of_Hull_Managers_256 : IVP_U_Vector<IVP_Hull_Manager_Bas
 
 public partial class IVP_Mindist
 {
-	public IVP_Contact_Point try_to_generate_managed_friction(ref IVP_Friction_System associated_fs, ref IVP_BOOL having_new, IVP_Simulation_Unit sim_unit_not_destroy, IVP_BOOL call_recalc_svals)
+	public IVP_Contact_Point try_to_generate_managed_friction(ref IVP_Friction_System associated_fs, ref bool having_new, IVP_Simulation_Unit sim_unit_not_destroy, bool call_recalc_svals)
 	{
 		IVP_Mindist my_dist = this;
 		IVP_Real_Object obj0 = get_sorted_synapse(0).l_obj;
@@ -35,7 +34,7 @@ public partial class IVP_Mindist
 		IVP_Core core0 = obj0.friction_core;
 		IVP_Core core1 = obj1.friction_core;
 
-		if (core0.physical_unmoveable != IVP_FALSE)
+		if (core0.physical_unmoveable)
 		{
 			IVP_Core temp_core;
 			temp_core = core0;
@@ -47,20 +46,20 @@ public partial class IVP_Mindist
 
 		IVP_Environment my_env = core0.environment;
 		IVP_Contact_Point friction_dist;
-		IVP_BOOL gen_success = IVP_FALSE;
+		bool gen_success = false;
 
 		friction_dist = IVP_Friction_Manager.generate_contact_point(my_dist, ref gen_success);
 		if (friction_dist == null)
 		{
-			having_new = IVP_FALSE;
+			having_new = false;
 			return null;
 		}
 		{
-			if (gen_success != IVP_TRUE)
+			if (!gen_success)
 			{
 				associated_fs = fr_info0.l_friction_system;
-				having_new = IVP_FALSE;
-				if (call_recalc_svals != IVP_FALSE)
+				having_new = false;
+				if (call_recalc_svals)
 				{
 					friction_dist.recalc_friction_s_vals();
 					friction_dist.read_materials_for_contact_situation(friction_dist.tmp_contact_info);
@@ -68,13 +67,13 @@ public partial class IVP_Mindist
 				return friction_dist;
 			}
 		}
-		if (call_recalc_svals != IVP_FALSE)
+		if (call_recalc_svals)
 		{
 			friction_dist.recalc_friction_s_vals();
 			friction_dist.read_materials_for_contact_situation(friction_dist.tmp_contact_info);
 		}
 
-		having_new = IVP_TRUE;
+		having_new = true;
 
 		IVP_Friction_System affected_fs;
 
@@ -90,23 +89,24 @@ public partial class IVP_Mindist
 			}
 			else
 			{
-				if (core1.physical_unmoveable != IVP_FALSE)
+				bool systems_fused = false;
+				if (!core1.physical_unmoveable)
 				{
-					goto add_second_to_first;
+					fr_info1 = core1.moveable_core_has_friction_info();
+					if (fr_info1 != null)
+					{
+						fr_sys0.fusion_friction_systems(fr_info1.l_friction_system);
+						systems_fused = true;
+					}
 				}
-				fr_info1 = core1.moveable_core_has_friction_info();
-				if (fr_info1 != null)
+				if (!systems_fused)
 				{
-					fr_sys0.fusion_friction_systems(fr_info1.l_friction_system);
-					goto add_second_to_first_dist_only;
+					fr_info1 = new IVP_Friction_Info_For_Core();
+					fr_info1.l_friction_system = fr_sys0;
+					core1.add_friction_info(fr_info1);
+					fr_sys0.add_core_to_system(core1);
 				}
-			add_second_to_first:
-				fr_info1 = new IVP_Friction_Info_For_Core();
-				fr_info1.l_friction_system = fr_sys0;
-				core1.add_friction_info(fr_info1);
-				fr_sys0.add_core_to_system(core1);
 
-			add_second_to_first_dist_only:
 				fr_sys0.add_dist_to_system(friction_dist);
 				fr_sys0.dist_added_update_pair_info(friction_dist);
 				affected_fs = fr_sys0;
@@ -116,11 +116,7 @@ public partial class IVP_Mindist
 		{
 			fr_info0 = new IVP_Friction_Info_For_Core();
 
-			if (core1.physical_unmoveable != IVP_FALSE)
-			{
-				goto new_system_for_both_objects;
-			}
-			fr_info1 = core1.moveable_core_has_friction_info();
+			fr_info1 = !core1.physical_unmoveable ? core1.moveable_core_has_friction_info() : null;
 			if (fr_info1 != null)
 			{
 				fr_sys1 = fr_info1.l_friction_system;
@@ -130,25 +126,25 @@ public partial class IVP_Mindist
 				fr_sys1.add_dist_to_system(friction_dist);
 				fr_sys1.dist_added_update_pair_info(friction_dist);
 				affected_fs = fr_sys1;
-				goto system_chosen;
 			}
-		new_system_for_both_objects:
-			IVP_Friction_System new_system;
-			new_system = new IVP_Friction_System(my_env);
-			fr_info1 = new IVP_Friction_Info_For_Core();
-			fr_info0.l_friction_system = new_system;
-			fr_info1.l_friction_system = new_system;
-			core1.add_friction_info(fr_info1);
-			core0.add_friction_info(fr_info0);
+			else
+			{
+				IVP_Friction_System new_system;
+				new_system = new IVP_Friction_System(my_env);
+				fr_info1 = new IVP_Friction_Info_For_Core();
+				fr_info0.l_friction_system = new_system;
+				fr_info1.l_friction_system = new_system;
+				core1.add_friction_info(fr_info1);
+				core0.add_friction_info(fr_info0);
 
-			new_system.add_dist_to_system(friction_dist);
-			new_system.dist_added_update_pair_info(friction_dist);
-			new_system.add_core_to_system(core0);
-			new_system.add_core_to_system(core1);
-			affected_fs = new_system;
+				new_system.add_dist_to_system(friction_dist);
+				new_system.dist_added_update_pair_info(friction_dist);
+				new_system.add_core_to_system(core0);
+				new_system.add_core_to_system(core1);
+				affected_fs = new_system;
+			}
 		}
 
-	system_chosen:
 		fr_info0.friction_info_insert_friction_dist(friction_dist);
 		fr_info1.friction_info_insert_friction_dist(friction_dist);
 
@@ -159,7 +155,7 @@ public partial class IVP_Mindist
 		sim0 = core0.sim_unit_of_core;
 		sim1 = core1.sim_unit_of_core;
 
-		if ((core1.physical_unmoveable | core0.physical_unmoveable) == IVP_FALSE)
+		if (!(core1.physical_unmoveable | core0.physical_unmoveable))
 		{
 			if (sim0 != sim1)
 			{
@@ -193,8 +189,6 @@ public partial class IVP_Mindist
 			obj.revive_object_for_simulation();
 		}
 
-		env.sim_unit_mem.start_memory_transaction();
-
 		for (int j = 0; j < 2; j++)
 		{
 			IVP_Core core = objects[j].get_core();
@@ -207,7 +201,6 @@ public partial class IVP_Mindist
 		env.mindist_event_timestamp_reference++;
 
 		IVP_Impact_Solver_Long_Term.do_impact_of_two_objects(this, objects[0], objects[1]);
-		env.sim_unit_mem.end_memory_transaction();
 	}
 }
 
@@ -266,19 +259,19 @@ public ref partial struct IVP_Impact_Solver
 
 	private void undo_push()
 	{
-		if (core[0].physical_unmoveable == IVP_FALSE)
+		if (!core[0].physical_unmoveable)
 		{
 			rot_speed[0].subtract(in rot_speed_change[0]);
 			trans_speed[0].subtract(in trans_speed_change[0]);
 		}
-		if (core[1].physical_unmoveable == IVP_FALSE)
+		if (!core[1].physical_unmoveable)
 		{
 			rot_speed[1].subtract(in rot_speed_change[1]);
 			trans_speed[1].subtract(in trans_speed_change[1]);
 		}
 	}
 
-	private void do_rescue_push(scoped ref IVP_U_Float_Point push_dir_norm, IVP_BOOL panic_mode)
+	private void do_rescue_push(scoped ref IVP_U_Float_Point push_dir_norm, bool panic_mode)
 	{
 		IVP_U_Point world_point_obj0 = default, world_point_obj1 = default;
 		m_world_f_core(0).vmult4(in obj_point(0), ref world_point_obj0);
@@ -302,7 +295,7 @@ public ref partial struct IVP_Impact_Solver
 		rel_speed_world.subtract(in world_speed1, in world_speed0);
 
 		IVP_DOUBLE dist_velocity = rel_speed_world.dot_product(in diff_vec_world);
-		if (panic_mode == IVP_TRUE)
+		if (panic_mode)
 		{
 			if (dist_velocity > 0.0f)
 			{
@@ -326,11 +319,10 @@ public ref partial struct IVP_Impact_Solver
 		IVP_DOUBLE speed_change_scalar = 0.0f;
 
 		push_vec_world.set(in diff_vec_world);
-		scoped ref IVP_U_Matrix mat = ref Unsafe.NullRef<IVP_U_Matrix>();
 
-		if (core[1].physical_unmoveable == IVP_FALSE)
+		if (!core[1].physical_unmoveable)
 		{
-			mat = ref m_world_f_core(1);
+			ref IVP_U_Matrix mat = ref m_world_f_core(1);
 			mat.vimult3(in push_vec_world, ref push_vec_obj);
 
 			core[1].test_push_core(in obj_point_1, in push_vec_obj, in push_vec_world, ref translation_vec, ref rotation_vec);
@@ -338,9 +330,9 @@ public ref partial struct IVP_Impact_Solver
 			speed_change_scalar += push_vec_world.dot_product(in speed_change_vec);
 		}
 
-		if (core[0].physical_unmoveable == IVP_FALSE)
+		if (!core[0].physical_unmoveable)
 		{
-			mat = ref m_world_f_core(0);
+			ref IVP_U_Matrix mat = ref m_world_f_core(0);
 			push_vec_world.mult(-1.0f);
 			mat.vimult3(in push_vec_world, ref push_vec_obj);
 
@@ -357,9 +349,9 @@ public ref partial struct IVP_Impact_Solver
 
 		IVP_U_Float_Point obj_push = default, world_push = default;
 
-		if (core[0].physical_unmoveable == IVP_FALSE)
+		if (!core[0].physical_unmoveable)
 		{
-			mat = ref m_world_f_core(0);
+			ref IVP_U_Matrix mat = ref m_world_f_core(0);
 			world_push.set_multiple(in diff_vec_world, -resulting_push);
 			mat.vimult3(in world_push, ref obj_push);
 			core[0].test_push_core(in obj_point_0, in obj_push, in world_push, ref trans_speed_change[0], ref rot_speed_change[0]);
@@ -367,9 +359,9 @@ public ref partial struct IVP_Impact_Solver
 			trans_speed[0].add(in trans_speed_change[0]);
 		}
 
-		if (core[1].physical_unmoveable == IVP_FALSE)
+		if (!core[1].physical_unmoveable)
 		{
-			mat = ref m_world_f_core(1);
+			ref IVP_U_Matrix mat = ref m_world_f_core(1);
 			world_push.set_multiple(in diff_vec_world, resulting_push);
 			mat.vimult3(in world_push, ref obj_push);
 			core[1].test_push_core(in obj_point_1, in obj_push, in world_push, ref trans_speed_change[1], ref rot_speed_change[1]);
@@ -378,7 +370,7 @@ public ref partial struct IVP_Impact_Solver
 		}
 	}
 
-	public void do_impact(Span<IVP_Core> pushed_cores, IVP_BOOL allow_delaying, int pushes_while_system, IVP_FLOAT rescue_speed_addon)
+	public void do_impact(Span<IVP_Core> pushed_cores, bool allow_delaying, int pushes_while_system, IVP_FLOAT rescue_speed_addon)
 	{
 
 		IVP_DOUBLE virtual_speed, give_back_speed = 0.0f;
@@ -400,12 +392,12 @@ public ref partial struct IVP_Impact_Solver
 		IVP_DOUBLE mass0, mass1;
 		mass0 = core[0].get_mass();
 		mass1 = core[1].get_mass();
-		if (core[0].physical_unmoveable != IVP_FALSE)
+		if (core[0].physical_unmoveable)
 		{
 			mass0 = mass1 * 10000000.0f;
 		}
 
-		if (core[1].physical_unmoveable != IVP_FALSE)
+		if (core[1].physical_unmoveable)
 		{
 			mass1 = mass0 * 10000000.0f;
 		}
@@ -427,68 +419,68 @@ public ref partial struct IVP_Impact_Solver
 		if (speed_parallel_mindist > -IMPACT_EPS)
 		{
 			IVP_U_Float_Point push_dir = default; push_dir.set_negative(in surf_normal);
-			do_rescue_push(ref push_dir, IVP_TRUE);
+			do_rescue_push(ref push_dir, true);
 
 			if (pushes_while_system > 10)
 			{
-				delaying_is_allowed = IVP_FALSE;
+				delaying_is_allowed = false;
 			}
-			goto delaying_test;
 		}
-
-		this.get_world_push_direction();
-
-		integral_pushes_world.set_to_zero();
-		virtual_speed = -surf_normal.dot_product(in relative_world_speed);
-
-		give_back_speed = virtual_speed * IVP_Inline_Math.ivp_sqrtf(used_conservation);
-		give_back_speed += IVP_SPEED_ADDON_SYSTEM_IMPACT * IVP_Inline_Math.ivp_sqrtf((IVP_DOUBLE)pushes_while_system);
-
-		while ((virtual_speed > 0.0f) && (push_counter < 100))
+		else
 		{
-			push_counter++;
-			do_push(impulse);
-			get_relative_speed_vector();
+
+			this.get_world_push_direction();
+
+			integral_pushes_world.set_to_zero();
 			virtual_speed = -surf_normal.dot_product(in relative_world_speed);
-			get_world_push_direction();
-		}
 
-		give_back_speed += virtual_speed;
-		world_push_direction.set_multiple(in surf_normal, -1.0f);
-		if ((give_back_speed > 0.0f) && (push_counter != 100))
-		{
-			do_push(1);
-			get_relative_speed_vector();
-			IVP_DOUBLE speed_test = surf_normal.dot_product(in relative_world_speed);
-			IVP_DOUBLE speed_diff = speed_test + virtual_speed;
-			IVP_DOUBLE target_push;
-			if (IVP_Inline_Math.fabsd(speed_diff) > IMPACT_EPS)
+			give_back_speed = virtual_speed * IVP_Inline_Math.ivp_sqrtf(used_conservation);
+			give_back_speed += IVP_SPEED_ADDON_SYSTEM_IMPACT * IVP_Inline_Math.ivp_sqrtf((IVP_DOUBLE)pushes_while_system);
+
+			while ((virtual_speed > 0.0f) && (push_counter < 100))
 			{
-				target_push = give_back_speed / (speed_diff);
+				push_counter++;
+				do_push(impulse);
+				get_relative_speed_vector();
+				virtual_speed = -surf_normal.dot_product(in relative_world_speed);
+				get_world_push_direction();
 			}
-			else
+
+			give_back_speed += virtual_speed;
+			world_push_direction.set_multiple(in surf_normal, -1.0f);
+			if ((give_back_speed > 0.0f) && (push_counter != 100))
 			{
-				target_push = 0.0f;
+				do_push(1);
+				get_relative_speed_vector();
+				IVP_DOUBLE speed_test = surf_normal.dot_product(in relative_world_speed);
+				IVP_DOUBLE speed_diff = speed_test + virtual_speed;
+				IVP_DOUBLE target_push;
+				if (IVP_Inline_Math.fabsd(speed_diff) > IMPACT_EPS)
+				{
+					target_push = give_back_speed / (speed_diff);
+				}
+				else
+				{
+					target_push = 0.0f;
+				}
+				undo_push();
+				do_push(target_push);
 			}
-			undo_push();
-			do_push(target_push);
+
+			do_rescue_push(ref world_push_direction, false);
 		}
-
-		do_rescue_push(ref world_push_direction, IVP_FALSE);
-
-	delaying_test:
 
 		core[0].clip_velocity(ref trans_speed[0], ref rot_speed[0]);
 		core[1].clip_velocity(ref trans_speed[1], ref rot_speed[1]);
 
 		delay_decision(pushed_cores);
 
-		if ((core[0].temporarily_unmovable | core[1].temporarily_unmovable) != IVP_FALSE)
+		if (core[0].temporarily_unmovable | core[1].temporarily_unmovable)
 		{
 
 			{
 				IVP_Core c = core[0];
-				c.temporarily_unmovable = (IVP_BOOL)(1 - (int)c.physical_unmoveable);
+				c.temporarily_unmovable = !c.physical_unmoveable;
 				c.speed_change.add(in c.speed);
 				c.rot_speed_change.add(in c.rot_speed);
 				c.speed.set_to_zero();
@@ -497,7 +489,7 @@ public ref partial struct IVP_Impact_Solver
 			}
 			{
 				IVP_Core c = core[1];
-				c.temporarily_unmovable = (IVP_BOOL)(1 - (int)c.physical_unmoveable);
+				c.temporarily_unmovable = !c.physical_unmoveable;
 				c.speed_change.add(in c.speed);
 				c.rot_speed_change.add(in c.rot_speed);
 				c.speed.set_to_zero();
@@ -511,10 +503,10 @@ public ref partial struct IVP_Impact_Solver
 
 	private void delay_decision(Span<IVP_Core> pushed_cores)
 	{
-		core[0].impacts_since_last_PSI = (short)(core[0].impacts_since_last_PSI + (1 - (int)core[0].physical_unmoveable));
-		core[1].impacts_since_last_PSI = (short)(core[1].impacts_since_last_PSI + (1 - (int)core[1].physical_unmoveable));
+		core[0].impacts_since_last_PSI = (short)(core[0].impacts_since_last_PSI + (core[0].physical_unmoveable ? 0 : 1));
+		core[1].impacts_since_last_PSI = (short)(core[1].impacts_since_last_PSI + (core[1].physical_unmoveable ? 0 : 1));
 
-		if (delaying_is_allowed != IVP_FALSE)
+		if (delaying_is_allowed)
 		{
 			int try_to_delay_core;
 			int other_core;
@@ -530,49 +522,43 @@ public ref partial struct IVP_Impact_Solver
 				other_core = 0;
 			}
 
-			if (pushed_cores[try_to_delay_core].physical_unmoveable != IVP_FALSE)
+			if (!pushed_cores[try_to_delay_core].physical_unmoveable)
 			{
-				goto no_delaying;
-			}
 
-			IVP_U_Float_Point delayer_trans_speed = default, delayer_rot_speed = default;
-			IVP_U_Float_Point other_trans_speed = default, other_rot_speed = default;
+				IVP_U_Float_Point delayer_trans_speed = default, delayer_rot_speed = default;
+				IVP_U_Float_Point other_trans_speed = default, other_rot_speed = default;
 
-			other_rot_speed.set(in rot_speed[other_core]);
-			other_trans_speed.set(in trans_speed[other_core]);
-			delayer_rot_speed.set(in core[try_to_delay_core].rot_speed);
-			delayer_trans_speed.set(in core[try_to_delay_core].speed);
+				other_rot_speed.set(in rot_speed[other_core]);
+				other_trans_speed.set(in trans_speed[other_core]);
+				delayer_rot_speed.set(in core[try_to_delay_core].rot_speed);
+				delayer_trans_speed.set(in core[try_to_delay_core].speed);
 
-			IVP_DOUBLE closing_speed;
-			{
-				IVP_U_Float_Point rel_world_speed = default;
-				IVP_Core.get_diff_surface_speed_of_two_cores_on_test(core[try_to_delay_core], core[other_core],
-					in obj_point(try_to_delay_core), in obj_point(other_core),
-					in delayer_trans_speed, in delayer_rot_speed,
-					in other_trans_speed, in other_rot_speed,
-					ref rel_world_speed);
-				closing_speed = rel_world_speed.dot_product(in surf_normal);
-				if (try_to_delay_core != 0)
+				IVP_DOUBLE closing_speed;
 				{
-					closing_speed *= -1.0f;
+					IVP_U_Float_Point rel_world_speed = default;
+					IVP_Core.get_diff_surface_speed_of_two_cores_on_test(core[try_to_delay_core], core[other_core],
+						in obj_point(try_to_delay_core), in obj_point(other_core),
+						in delayer_trans_speed, in delayer_rot_speed,
+						in other_trans_speed, in other_rot_speed,
+						ref rel_world_speed);
+					closing_speed = rel_world_speed.dot_product(in surf_normal);
+					if (try_to_delay_core != 0)
+					{
+						closing_speed *= -1.0f;
+					}
+				}
+
+				if (closing_speed < -this.rescue_speed_impact_solver * 1.0f / IVP_SAFETY_FACTOR_FOR_DELAY)
+				{
+					pushed_cores[try_to_delay_core] = null;
+					clear_change_values_cores();
+					confirm_impact(1 - try_to_delay_core);
+					delay_of_impact(try_to_delay_core);
+					core[try_to_delay_core].impacts_since_last_PSI--;
+					return;
 				}
 			}
-
-			if (closing_speed < -this.rescue_speed_impact_solver * 1.0f / IVP_SAFETY_FACTOR_FOR_DELAY)
-			{
-				pushed_cores[try_to_delay_core] = null;
-				clear_change_values_cores();
-				confirm_impact(1 - try_to_delay_core);
-				delay_of_impact(try_to_delay_core);
-				core[try_to_delay_core].impacts_since_last_PSI--;
-				return;
-			}
-			else
-			{
-				goto no_delaying;
-			}
 		}
-	no_delaying:
 		clear_change_values_cores();
 		confirm_impact(0);
 		confirm_impact(1);
@@ -602,7 +588,7 @@ public ref partial struct IVP_Impact_Solver
 
 		world_push.mult(impulse_val);
 
-		if (core[0].physical_unmoveable == IVP_FALSE)
+		if (!core[0].physical_unmoveable)
 		{
 			m_world_f_core_0.inline_vimult3(in world_push, ref obj_push);
 			core[0].test_push_core(in obj_point_0, in obj_push, in world_push, ref trans_speed_change[0], ref rot_speed_change[0]);
@@ -610,7 +596,7 @@ public ref partial struct IVP_Impact_Solver
 			trans_speed[0].add(in trans_speed_change[0]);
 		}
 
-		if (core[1].physical_unmoveable == IVP_FALSE)
+		if (!core[1].physical_unmoveable)
 		{
 			world_push.mult(-1.0f);
 			m_world_f_core_1.inline_vimult3(in world_push, ref obj_push);
@@ -633,11 +619,11 @@ public ref partial struct IVP_Impact_Solver
 			direction_world.mult(-1.0f);
 		}
 
-		if (core[0].physical_unmoveable != IVP_FALSE)
+		if (core[0].physical_unmoveable)
 		{
 			virt_mass[0] = virt_mass[1] * 100000.0f;
 		}
-		if (core[1].physical_unmoveable != IVP_FALSE)
+		if (core[1].physical_unmoveable)
 		{
 			virt_mass[1] = virt_mass[0] * 100000.0f;
 		}
@@ -681,7 +667,7 @@ public partial class IVP_Impact_Solver_Long_Term
 	{
 
 		IVP_Friction_System affected_friction_system = null;
-		IVP_BOOL having_new_dist = IVP_FALSE;
+		bool having_new_dist = false;
 
 		IVP_Core core0 = obj0.get_core();
 		IVP_Core core1 = obj1.get_core();
@@ -695,7 +681,7 @@ public partial class IVP_Impact_Solver_Long_Term
 			sim_u = core1.sim_unit_of_core;
 		}
 
-		IVP_Contact_Point my_fr_dist = mindist.try_to_generate_managed_friction(ref affected_friction_system, ref having_new_dist, sim_u, IVP_TRUE);
+		IVP_Contact_Point my_fr_dist = mindist.try_to_generate_managed_friction(ref affected_friction_system, ref having_new_dist, sim_u, true);
 		IVP_Impact_Solver_Long_Term imp_solve = my_fr_dist.tmp_contact_info;
 
 		IVP_Time now_time = default, last_time = default;
@@ -713,7 +699,7 @@ public partial class IVP_Impact_Solver_Long_Term
 
 		IVP_U_Float_Point speed_for_callback = default;
 		speed_for_callback.set(in imp_solve.speed);
-		if (core1.physical_unmoveable != IVP_FALSE)
+		if (core1.physical_unmoveable)
 		{
 			speed_for_callback.mult(-1.0f);
 		}
@@ -762,7 +748,7 @@ public partial class IVP_Impact_Solver_Long_Term
 		imp_solver_stack.percent_energy_conservation = this.impact.percent_energy_conservation;
 
 		imp_solver_stack.get_cos_sin_for_impact(cp.real_friction_factor, this.impact.percent_energy_conservation, ref imp_solver_stack.cos_friction, ref imp_solver_stack.sin_friction);
-		imp_solver_stack.do_impact(pushed_cores, IVP_TRUE, impacts_while_system, rescue_speed_val);
+		imp_solver_stack.do_impact(pushed_cores, true, impacts_while_system, rescue_speed_val);
 	}
 }
 
@@ -786,7 +772,7 @@ public partial class IVP_Contact_Point
 		}
 	}
 
-	internal unsafe void read_materials_for_contact_situation(IVP_Impact_Solver_Long_Term info)
+	internal void read_materials_for_contact_situation(IVP_Impact_Solver_Long_Term info)
 	{
 		IVP_Real_Object obj0, obj1;
 		obj0 = get_synapse(0).get_object();
@@ -863,7 +849,7 @@ public partial class IVP_Contact_Point
 	{
 		IVP_Impact_Solver_Long_Term info = tmp_contact_info;
 
-		info.coll_time_is_valid = IVP_TRUE;
+		info.coll_time_is_valid = true;
 
 		if (get_gap_length() > ivp_mindist_settings.max_distance_for_impact_system)
 		{
@@ -890,7 +876,7 @@ public partial class IVP_Impact_System
 				my_dist.recalc_friction_s_vals();
 				IVP_Impact_Solver_Long_Term info = my_dist.tmp_contact_info;
 				my_dist.read_materials_for_contact_situation(info);
-				if (info.friction_is_broken == IVP_TRUE)
+				if (info.friction_is_broken)
 				{
 					associated_fs_system.delete_friction_distance(my_dist);
 				}
@@ -909,24 +895,24 @@ public partial class IVP_Impact_System
 
 		IVP_Core core0, core1;
 
-		if (start_core0 != null && start_core0.physical_unmoveable == IVP_FALSE)
+		if (start_core0 != null && !start_core0.physical_unmoveable)
 		{
 			add_pushed_core_with_pairs_except(start_core0, start_pair);
 		}
 
 		core0 = start_pair.objs[0];
-		if (core0.physical_unmoveable == IVP_FALSE)
+		if (!core0.physical_unmoveable)
 		{
 			add_known_core_to_impact_system(core0);
 		}
 
-		if (start_core1 != null && start_core1.physical_unmoveable == IVP_FALSE)
+		if (start_core1 != null && !start_core1.physical_unmoveable)
 		{
 			add_pushed_core_with_pairs_except(start_core1, start_pair);
 		}
 
 		core1 = start_pair.objs[1];
-		if (core1.physical_unmoveable == IVP_FALSE)
+		if (!core1.physical_unmoveable)
 		{
 			add_known_core_to_impact_system(core1);
 		}
@@ -934,7 +920,7 @@ public partial class IVP_Impact_System
 		add_pair_to_impact_system(start_pair);
 		impact_system_check_start_pair(start_pair, start_fr_dist);
 
-		while (test_loop_all_pairs() == IVP_TRUE)
+		while (test_loop_all_pairs())
 		{
 			sum_of_pushes++;
 			if (sum_of_pushes > MAXIMUM_SYSTEM_PUSH_NUMBER)
@@ -971,7 +957,7 @@ public partial class IVP_Impact_System
 			{
 				if (fr_pair != start_pair)
 				{
-					if (pair_is_already_in_system(fr_pair) == IVP_FALSE)
+					if (!pair_is_already_in_system(fr_pair))
 					{
 						if (fr_pair.check_all_fr_mindists_to_be_valid(this.associated_fs_system) > 0)
 						{
@@ -983,20 +969,20 @@ public partial class IVP_Impact_System
 		}
 	}
 
-	private IVP_BOOL pair_is_already_in_system(IVP_Friction_Core_Pair test_pair)
+	private bool pair_is_already_in_system(IVP_Friction_Core_Pair test_pair)
 	{
 		for (int i = i_s_pairs.len() - 1; i >= 0; i--)
 		{
 			IVP_Friction_Core_Pair my_pair = i_s_pairs.element_at(i);
 			if (my_pair == test_pair)
 			{
-				return IVP_TRUE;
+				return true;
 			}
 		}
-		return IVP_FALSE;
+		return false;
 	}
 
-	private IVP_BOOL test_loop_all_pairs()
+	private bool test_loop_all_pairs()
 	{
 		IVP_Contact_Point worst_impact_dist = null;
 		IVP_Friction_Core_Pair associated_pair = null;
@@ -1004,17 +990,17 @@ public partial class IVP_Impact_System
 		for (int i = i_s_pairs.len() - 1; i >= 0; i--)
 		{
 			IVP_Friction_Core_Pair my_pair = i_s_pairs.element_at(i);
-			int unmov0, unmov1;
-			unmov0 = (int)my_pair.objs[0].physical_unmoveable | (int)my_pair.objs[0].temporarily_unmovable;
-			unmov1 = (int)my_pair.objs[1].physical_unmoveable | (int)my_pair.objs[1].temporarily_unmovable;
-			if ((unmov0 & unmov1) != 0)
+			bool unmov0, unmov1;
+			unmov0 = my_pair.objs[0].physical_unmoveable | my_pair.objs[0].temporarily_unmovable;
+			unmov1 = my_pair.objs[1].physical_unmoveable | my_pair.objs[1].temporarily_unmovable;
+			if (unmov0 & unmov1)
 			{
 				continue;
 			}
 			for (int k = my_pair.fr_dists.len() - 1; k >= 0; k--)
 			{
 				IVP_Contact_Point my_fr = my_pair.fr_dists.element_at(k);
-				if (my_fr.tmp_contact_info.coll_time_is_valid != IVP_TRUE)
+				if (!my_fr.tmp_contact_info.coll_time_is_valid)
 				{
 					my_fr.calc_coll_distance();
 				}
@@ -1035,7 +1021,7 @@ public partial class IVP_Impact_System
 				core = worst_impact_dist.tmp_contact_info.contact_core[i];
 				if (core != null)
 				{
-					if (core_is_already_known_to_system(core) == IVP_FALSE)
+					if (!core_is_already_known_to_system(core))
 					{
 						add_known_core_to_impact_system(core);
 						synchronize_core_for_impact_system(core);
@@ -1052,9 +1038,9 @@ public partial class IVP_Impact_System
 				for (int i = 1; i >= 0; i--)
 				{
 					core = impacting_cores[i];
-					if (core != null && core.physical_unmoveable == IVP_FALSE)
+					if (core != null && !core.physical_unmoveable)
 					{
-						if (core_was_already_pushed_in_system(core) == IVP_FALSE)
+						if (!core_was_already_pushed_in_system(core))
 						{
 							add_pushed_core_with_pairs_except(core, associated_pair);
 						}
@@ -1066,11 +1052,11 @@ public partial class IVP_Impact_System
 				}
 			}
 
-			return IVP_TRUE;
+			return true;
 		}
 		else
 		{
-			return IVP_FALSE;
+			return false;
 		}
 	}
 
@@ -1080,7 +1066,7 @@ public partial class IVP_Impact_System
 		for (int i = my_info.friction_springs.len() - 1; i >= 0; i--)
 		{
 			IVP_Contact_Point my_dist = my_info.friction_springs.element_at(i);
-			my_dist.tmp_contact_info.coll_time_is_valid = IVP_FALSE;
+			my_dist.tmp_contact_info.coll_time_is_valid = false;
 		}
 	}
 
@@ -1090,7 +1076,7 @@ public partial class IVP_Impact_System
 			for (int j = i_s_known_cores.len() - 1; j >= 0; j--)
 			{
 				IVP_Core my_core2 = i_s_known_cores.element_at(j);
-				if (core_was_already_pushed_in_system(my_core2) == IVP_FALSE)
+				if (!core_was_already_pushed_in_system(my_core2))
 				{
 					my_core2.undo_synchronize_rot_z();
 				}
@@ -1104,7 +1090,7 @@ public partial class IVP_Impact_System
 			for (int k = i_s_pushed_cores.len() - 1; k >= 0; k--)
 			{
 				IVP_Core my_core = i_s_pushed_cores.element_at(k);
-				if (my_core.physical_unmoveable == IVP_FALSE)
+				if (!my_core.physical_unmoveable)
 				{
 					IVP_Event_Sim es = new IVP_Event_Sim(l_environment, delta_time_till_next_PSI);
 					IVP_Calc_Next_PSI_Solver nps = new IVP_Calc_Next_PSI_Solver(my_core);
@@ -1119,7 +1105,7 @@ public partial class IVP_Impact_System
 			for (int k = i_s_pushed_cores.len() - 1; k >= 0; k--)
 			{
 				IVP_Core my_core = i_s_pushed_cores.element_at(k);
-				if (my_core.physical_unmoveable == IVP_FALSE)
+				if (!my_core.physical_unmoveable)
 				{
 					my_core.update_exact_mindist_events_of_core();
 				}

@@ -17,11 +17,6 @@ public static partial class Globals
 
 internal static partial class HUD_Warnings_cpp
 {
-    internal const uint ZONE_MINES = 0x00001000;
-    internal const uint ZONE_VOLATILE_GASES = 0x00004000;
-    internal const uint ZONE_RADIATION = 0x00040000;
-    internal const uint ZONE_DRAG = 0x00080000;
-    internal const uint ZONE_SENSORS = 0x00100000;
     internal const float WARNING_INTERVAL = 2.0f;
     internal const float ZONE_RADIUS = 25.0f;
     internal const float ANOMALY_RANGE_SQUARED = (float)(2000.0f * 2000.0f);
@@ -40,17 +35,17 @@ internal static partial class HUD_Warnings_cpp
         public void reset()
         {
             @object = 0;
-            flags = 0;
+            flags = ZoneProperties.NONE;
             time = WARNING_INTERVAL;
         }
 
-        public bool entered(uint zoneFlags, uint hazardFlag)
+        public bool entered(ZoneProperties zoneFlags, ZoneProperties hazardFlag)
         {
             return (zoneFlags & hazardFlag) != 0 && (flags & hazardFlag) == 0;
         }
 
         public uint @object = 0;
-        public uint flags = 0;
+        public ZoneProperties flags = ZoneProperties.NONE;
         public float time = WARNING_INTERVAL;
     }
 
@@ -72,7 +67,7 @@ internal static partial class HUD_Warnings_cpp
             CShip? ship = CShip.cast(player);
 
             bool close = false;
-            CEScanner? scanner = (CEScanner?)ship!.equipManager.FindFirst(CEquip.SCANNER_TYPE);
+            CEScanner? scanner = (CEScanner?)ship!.equipManager.FindFirst(EquipType.SCANNER);
             if (scanner != null)
             {
                 ScanList list = scanner.scanList;
@@ -81,7 +76,7 @@ internal static partial class HUD_Warnings_cpp
                     IObjRW? other = list.list[i].get();
                     if (other == null)
                         continue;
-                    uint type = 0;
+                    ObjectType type = OBJ_NONE;
                     if (other.get_type(ref type) != 0 || type != OBJ_JUMP_HOLE)
                         continue;
                     Vector offset = other.get_position() - position;
@@ -111,10 +106,10 @@ internal static partial class HUD_Warnings_cpp
             Geometry.Sphere sphere = new Geometry.Sphere();
             sphere.center = position;
             sphere.radius = ZONE_RADIUS;
-            uint zoneFlags = system!.get_zone_properties(sphere);
+            ZoneProperties zoneFlags = system!.get_zone_properties(sphere);
             if (zoneFlags != flags)
             {
-                if ((zoneFlags & ZONE_RADIATION) != 0)
+                if ((zoneFlags & ZoneProperties.DAMAGE) != 0)
                 {
                     if (ship != null && ship.atmosphereSolar == null)
                         inRadiation = true;
@@ -122,7 +117,7 @@ internal static partial class HUD_Warnings_cpp
                 else
                     inRadiation = false;
 
-                if (entered(zoneFlags, ZONE_RADIATION))
+                if (entered(zoneFlags, ZoneProperties.DAMAGE))
                 {
                     if (ship != null && ship.atmosphereSolar == null)
                     {
@@ -130,22 +125,22 @@ internal static partial class HUD_Warnings_cpp
                         Messaging_Say(RADIATION_DAMAGE_DETECTED);
                     }
                 }
-                else if (entered(zoneFlags, ZONE_MINES))
+                else if (entered(zoneFlags, ZoneProperties.MINES))
                 {
                     Messaging_Say(DANGER);
                     Messaging_Say(MINES_DETECTED);
                 }
-                else if (entered(zoneFlags, ZONE_VOLATILE_GASES))
+                else if (entered(zoneFlags, ZoneProperties.VOLATILE_GASES))
                 {
                     Messaging_Say(DANGER);
                     Messaging_Say(VOLATILE_GASES_DETECTED);
                 }
-                else if (entered(zoneFlags, ZONE_SENSORS))
+                else if (entered(zoneFlags, ZoneProperties.INTERFERENCE))
                 {
                     Messaging_Say(WARNING);
                     Messaging_Say(SENSOR_EFFICIENCY_REDUCED);
                 }
-                else if (entered(zoneFlags, ZONE_DRAG))
+                else if (entered(zoneFlags, ZoneProperties.DRAG))
                 {
                     Messaging_Say(WARNING);
                     Messaging_Say(INCREASED_DRAG_DETECTED);

@@ -1,6 +1,6 @@
 namespace Liberty.Physics;
 
-public unsafe ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
+public ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
 {
 	private ref readonly IVP_U_Matrix transform;
 
@@ -9,7 +9,7 @@ public unsafe ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
 	public IVP_DOUBLE mzzsum;
 }
 
-public unsafe partial struct IVP_Compact_Ledge_Find_Mass_Center
+public partial struct IVP_Compact_Ledge_Find_Mass_Center
 {
 	public IVP_U_Float_Point sum_mass;
 	public IVP_DOUBLE qsum_surface;
@@ -22,6 +22,6 @@ public unsafe partial struct IVP_Compact_Ledge_Find_Mass_Center
 	}
 }
 
-public static unsafe partial class IVP_Rot_Inertia_Solver
+public static partial class IVP_Rot_Inertia_Solver
 {
 }

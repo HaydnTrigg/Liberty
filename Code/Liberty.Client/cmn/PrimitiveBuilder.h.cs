@@ -18,7 +18,7 @@ public enum PBenum
 
 public interface IPrimitiveVertex
 {
-    static abstract uint FVFVERTEXTYPEFLAGS { get; }
+    static abstract global::Liberty.Graphics.VertexFormat FVFVERTEXTYPEFLAGS { get; }
 
     Vector pos { get; set; }
     byte b { get; set; }
@@ -34,7 +34,7 @@ public partial class TPrimitiveBuilder<FVFVERTEXTYPE> where FVFVERTEXTYPE : unma
     public uint type;
     public FVFVERTEXTYPE[]? vertex_buffer;
     public uint current_vertex;
-    public uint fvf_vertex_flags;
+    public global::Liberty.Graphics.VertexFormat fvf_vertex_flags;
     public ushort[]? index_buffer;
     public uint current_index;
 
@@ -64,7 +64,7 @@ public partial struct RPVertex : IPrimitiveVertex
     public float u;
     public float v;
 
-    static uint IPrimitiveVertex.FVFVERTEXTYPEFLAGS => D3DFVF_RPVERTEX;
+    static global::Liberty.Graphics.VertexFormat IPrimitiveVertex.FVFVERTEXTYPEFLAGS => D3DFVF_RPVERTEX;
 
     Vector IPrimitiveVertex.pos { get => pos; set => pos = value; }
     byte IPrimitiveVertex.b { get => b; set => b = value; }
@@ -88,7 +88,7 @@ public partial struct MTVERTEX : IPrimitiveVertex
     public float u2;
     public float v2;
 
-    static uint IPrimitiveVertex.FVFVERTEXTYPEFLAGS => MTVERTEX_FVFFLAGS;
+    static global::Liberty.Graphics.VertexFormat IPrimitiveVertex.FVFVERTEXTYPEFLAGS => MTVERTEX_FVFFLAGS;
 
     Vector IPrimitiveVertex.pos { get => pos; set => pos = value; }
     byte IPrimitiveVertex.b { get => b; set => b = value; }
@@ -376,6 +376,6 @@ public partial class TPrimitiveBuilder<FVFVERTEXTYPE>
 
 public static partial class Globals
 {
-    public const uint D3DFVF_RPVERTEX = 322;
-    public const uint MTVERTEX_FVFFLAGS = 578;
+    public const global::Liberty.Graphics.VertexFormat D3DFVF_RPVERTEX = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Texture1;
+    public const global::Liberty.Graphics.VertexFormat MTVERTEX_FVFFLAGS = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Texture2;
 }

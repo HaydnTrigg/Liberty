@@ -6,7 +6,7 @@ using Liberty.Platform;
 
 namespace Liberty.Graphics;
 
-public sealed unsafe partial class RenderPipeline
+public sealed partial class RenderPipeline
 {
     public enum TransformKind : uint
     {
@@ -39,13 +39,17 @@ public sealed unsafe partial class RenderPipeline
         return matrix;
     }
 
-    private static Matrix4x4 FromTransform(float* transform) => new(
+    private static Matrix4x4 FromTransform(ReadOnlySpan<float> transform) => new(
         transform[0], transform[3], transform[6], 0,
         transform[1], transform[4], transform[7], 0,
         transform[2], transform[5], transform[8], 0,
         transform[9], transform[10], transform[11], 1);
 
-    private static Matrix4x4 FromMatrix4(float* matrix) => Matrix4x4.Transpose(*(Matrix4x4*)matrix);
+    private static Matrix4x4 FromMatrix4(ReadOnlySpan<float> matrix) => new(
+        matrix[0], matrix[4], matrix[8], matrix[12],
+        matrix[1], matrix[5], matrix[9], matrix[13],
+        matrix[2], matrix[6], matrix[10], matrix[14],
+        matrix[3], matrix[7], matrix[11], matrix[15]);
 
     private bool IsViewFlipped => pipelineStates[(int)PipelineState.ViewSpaceLights] == 0;
 
@@ -58,8 +62,9 @@ public sealed unsafe partial class RenderPipeline
         transformsDirty = true;
     }
 
-    public GraphicsResult SetTransform(TransformKind which, float* transform)
+    public GraphicsResult SetTransform(TransformKind which, ReadOnlySpan<float> transform)
     {
+        Checked(transform, 12);
         if (!buffersCreated)
         {
             return GraphicsResult.Failed;
@@ -86,8 +91,9 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public void SetProjection(float* matrix)
+    public void SetProjection(ReadOnlySpan<float> matrix)
     {
+        Checked(matrix, 16);
         if (!buffersCreated)
         {
             return;
@@ -97,13 +103,32 @@ public sealed unsafe partial class RenderPipeline
         drawDirty = true;
     }
 
-    public void GetProjection(float* matrix)
+    public void GetProjection(Span<float> matrix)
     {
+        if (matrix.Length < 16)
+        {
+            throw new ArgumentException("16 values are needed", nameof(matrix));
+        }
         if (!buffersCreated)
         {
             return;
         }
-        *(Matrix4x4*)matrix = Matrix4x4.Transpose(projection);
+        Matrix4x4 transposed = Matrix4x4.Transpose(projection);
+        for (int row = 0; row < 4; row++)
+        {
+            for (int column = 0; column < 4; column++)
+            {
+                matrix[row * 4 + column] = transposed[row, column];
+            }
+        }
+    }
+
+    private static void Checked(ReadOnlySpan<float> values, int count)
+    {
+        if (values.Length < count)
+        {
+            throw new ArgumentException($"{count} values are needed", nameof(values));
+        }
     }
 
     public void SetOrtho(float left, float right, float bottom, float top, float nearZ, float farZ)
@@ -146,8 +171,9 @@ public sealed unsafe partial class RenderPipeline
         drawDirty = true;
     }
 
-    public void SetTextureTransform(uint stage, float* matrix)
+    public void SetTextureTransform(uint stage, ReadOnlySpan<float> matrix)
     {
+        Checked(matrix, 16);
         if (!buffersCreated)
         {
             return;

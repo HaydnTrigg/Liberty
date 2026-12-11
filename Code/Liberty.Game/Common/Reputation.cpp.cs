@@ -1,12 +1,13 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.Reputation_cpp;
 
 public static partial class Reputation
 {
-    public static StdMap<uint, uint>? GetChangedAffiliationClientMap()
+    public static SortedDictionary<uint, uint>? GetChangedAffiliationClientMap()
     {
-        if (ChangedAffiliations.size() == 0)
+        if (ChangedAffiliations.Count == 0)
         {
             return null;
         }
@@ -15,13 +16,13 @@ public static partial class Reputation
 
     public static void Shutdown()
     {
-        Groups.clear();
+        Groups.Clear();
     }
 
     public static void Startup(string? file)
     {
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -33,11 +34,15 @@ public static partial class Reputation
                 continue;
             }
 
-            string nickname = "";
             ini.read_value();
-            nickname = Text.Fit(ini.get_value_string() ?? "", 16 - 1);
+            string nickname = ini.get_value_string() ?? "";
 
-            RepGroup group = Groups[MakeId(nickname)];
+            uint id = MakeId(nickname);
+            if (!Groups.TryGetValue(id, out RepGroup? group))
+            {
+                group = new RepGroup();
+                Groups.Add(id, group);
+            }
             group.nickname = nickname;
             ini.read_value();
             group.name = (uint)FloatToInt(ini.get_value_float(0));
@@ -50,20 +55,14 @@ public static partial class Reputation
 
     public static void Save(ISave? save)
     {
-        foreach (ref var entry in Groups)
+        foreach (RepGroup group in Groups.Values)
         {
-            RepGroup group = entry.second;
             save.write_header("Group");
             save.write_string("nickname", group.nickname);
-            foreach (ref var feeling in group.feelings)
+            foreach ((uint otherID, float feeling) in group.feelings)
             {
-                var other = Groups.find(feeling.first);
-                string buffer;
-                buffer = CFormat.Sprintf("%g", (double)feeling.second);
-                buffer = CRuntime.LegacyExponent(buffer);
-                buffer += ", ";
-                buffer += other != Groups.end() ? other.Value.second.nickname : "";
-                save.write_string("rep", buffer);
+                string feelingText = global::Liberty.Files.Ini.CNumbers.FormatG(feeling);
+                save.write_string("rep", feelingText + ", " + (Groups.TryGetValue(otherID, out RepGroup? other) ? other.nickname : ""));
             }
         }
     }
@@ -77,16 +76,13 @@ public static partial class Reputation
                 continue;
             }
 
-            string nickname = "";
             ini.read_value();
-            nickname = Text.Fit(ini.get_value_string() ?? "", 16 - 1);
+            string nickname = ini.get_value_string() ?? "";
 
-            var it = Groups.find(MakeId(nickname));
-            if (it == Groups.end())
+            if (!Groups.TryGetValue(MakeId(nickname), out RepGroup? group))
             {
                 continue;
             }
-            RepGroup group = it.Value.second;
 
             int count = 0;
             while (ini.read_value())
@@ -94,27 +90,25 @@ public static partial class Reputation
                 if (ini.is_value("rep"))
                 {
                     count++;
-                    string other = "";
-                    other = Text.Fit(ini.get_value_string(1) ?? "", 16 - 1);
+                    string other = ini.get_value_string(1) ?? "";
                     float feelings = (float)ini.value_num(0);
                     uint id = MakeId(other);
-                    group.feelings.insert(new StdPair<uint, float>(id, feelings));
+                    group.feelings.TryAdd(id, feelings);
                 }
             }
 
             if (count == 0)
             {
-                COMMON_ERROR("Common/Reputation.cpp", 508, "FACTION: save game has corrupted reputation data for group %s, please re-create the savegame",
-                    group.nickname);
+                COMMON_ERROR("Common/Reputation.cpp", 508, $"FACTION: save game has corrupted reputation data for group {group.nickname}, please re-create the savegame");
             }
         }
     }
 
     public static void FreeFeelings()
     {
-        foreach (ref var entry in Groups)
+        foreach (RepGroup group in Groups.Values)
         {
-            entry.second.feelings.clear();
+            group.feelings.Clear();
         }
     }
 
@@ -122,10 +116,10 @@ public static partial class Reputation
     {
         if (nickname.Length != 0)
         {
-            var it = Groups.find(MakeId(nickname));
-            if (it != Groups.end())
+            uint id = MakeId(nickname);
+            if (Groups.ContainsKey(id))
             {
-                return it.Value.first;
+                return id;
             }
         }
         return unchecked((uint)(-1));
@@ -133,42 +127,37 @@ public static partial class Reputation
 
     public static void get_nickname(ref string nickname, uint id)
     {
-        var it = Groups.find(id);
-        if (it == Groups.end())
+        if (Groups.TryGetValue(id, out RepGroup? group))
         {
-            return;
+            nickname = group.nickname;
         }
-        nickname = it.Value.second.nickname;
     }
 
     public static uint get_name(uint id)
     {
-        var it = Groups.find(id);
-        return it != Groups.end() ? it.Value.second.name : 0;
+        return Groups.TryGetValue(id, out RepGroup? group) ? group.name : 0;
     }
 
     public static uint get_short_name(uint id)
     {
-        var it = Groups.find(id);
-        return it != Groups.end() ? it.Value.second.shortName : 0;
+        return Groups.TryGetValue(id, out RepGroup? group) ? group.shortName : 0;
     }
 
     public static uint get_info_card(uint id)
     {
-        var it = Groups.find(id);
-        return it != Groups.end() ? it.Value.second.infoCard : 0;
+        return Groups.TryGetValue(id, out RepGroup? group) ? group.infoCard : 0;
     }
 
     public static uint group_count()
     {
-        return (uint)Groups.size();
+        return (uint)Groups.Count;
     }
 
     public static void enumerate(Reputation.RepGroupCB? callback)
     {
-        foreach (ref var entry in Groups)
+        foreach (uint id in Groups.Keys)
         {
-            if (!callback.process(entry.first))
+            if (!callback.process(id))
             {
                 break;
             }
@@ -183,50 +172,46 @@ public static partial class Reputation
             return 0;
         }
 
-        var it = Groups.find(from);
-        if (it == Groups.end())
+        if (!Groups.TryGetValue(from, out RepGroup? group))
         {
             return -1;
         }
-        if (Groups.find(to) == Groups.end())
+        if (!Groups.ContainsKey(to))
         {
             return -2;
         }
         feelings = 0.0f;
-        GetGroupFeelings(it.Value.second, from, to, ref feelings);
+        GetGroupFeelings(group, from, to, ref feelings);
         return 0;
     }
 
     public static bool IsStoryFaction(uint group)
     {
-        if (StoryFactions.empty())
+        if (StoryFactions.Count == 0)
         {
             foreach (string name in STORY_FACTION_NAMES)
             {
-                StoryFactions.push_back(MakeId(name));
+                StoryFactions.Add(MakeId(name));
             }
         }
-        return Std.find(StoryFactions.begin(), StoryFactions.end(), group) != StoryFactions.end();
+        return StoryFactions.Contains(group);
     }
 
     public static void BeginStaticVibes()
     {
         StaticVibesLoading = true;
-        StaticVibes.reserve(4096);
+        StaticVibes.EnsureCapacity(4096);
     }
 
     public static void EndStaticVibes()
     {
         StaticVibesLoading = false;
-        Std.sort(StaticVibes.begin(), StaticVibes.end(), (StaticVibe a, StaticVibe b) =>
-        {
-            return a.id < b.id;
-        });
+        StaticVibes.Sort((a, b) => a.id.CompareTo(b.id));
     }
 
     public static void FreeStaticVibes()
     {
-        StaticVibes.clear();
+        StaticVibes.Clear();
     }
 }
 
@@ -236,14 +221,14 @@ public static partial class Reputation
     {
         public static void FreeDynamic()
         {
-            foreach (ref var entry in DynamicVibes)
+            foreach (int id in DynamicVibes.Keys)
             {
                 foreach (StaticVibe staticVibe in StaticVibes)
                 {
-                    staticVibe.vibe.RemoveAdjustments(entry.first);
+                    staticVibe.vibe.RemoveAdjustments(id);
                 }
             }
-            DynamicVibes.clear();
+            DynamicVibes.Clear();
         }
 
         public static bool Verify(int id)
@@ -267,12 +252,19 @@ public static partial class Reputation
                 }
                 else
                 {
-                    StaticVibes.push_back(new StaticVibe { id = id });
+                    StaticVibes.Add(new StaticVibe { id = id });
                 }
             }
             else
             {
-                DynamicVibes[id].CopyFrom(new VibeInfo());
+                if (DynamicVibes.TryGetValue(id, out VibeInfo? vibe))
+                {
+                    vibe.CopyFrom(new VibeInfo());
+                }
+                else
+                {
+                    DynamicVibes.Add(id, new VibeInfo());
+                }
             }
             return 0;
         }
@@ -287,13 +279,13 @@ public static partial class Reputation
 
         public static void Free(int id)
         {
-            if (DynamicVibes.erase(id) == 0)
+            if (!DynamicVibes.Remove(id))
             {
                 return;
             }
-            foreach (ref var entry in DynamicVibes)
+            foreach (VibeInfo vibe in DynamicVibes.Values)
             {
-                entry.second.RemoveAdjustments(id);
+                vibe.RemoveAdjustments(id);
             }
             foreach (StaticVibe staticVibe in StaticVibes)
             {
@@ -312,10 +304,10 @@ public static partial class Reputation
             affiliation = (uint)vibe.affiliation;
             rank = vibe.rank;
             count = 0;
-            foreach (StdPair<uint, float> relation in vibe.relations)
+            foreach ((uint group, float feelings) in vibe.relations)
             {
-                relations[count].group = relation.first;
-                relations[count].feelings = relation.second;
+                relations[count].group = group;
+                relations[count].feelings = feelings;
                 count++;
             }
             firstName.CopyFrom(vibe.firstName);
@@ -338,18 +330,17 @@ public static partial class Reputation
             vibe.affiliation = (int)affiliation;
             if (vibe.client == 0)
             {
-                var it = Groups.find(affiliation);
-                vibe.group = it != Groups.end() ? it.Value.second : null;
+                vibe.group = Groups.GetValueOrDefault(affiliation);
             }
             vibe.rank = rank;
 
-            vibe.relations.clear();
-            vibe.relations.reserve(count);
+            vibe.relations.Clear();
+            vibe.relations.EnsureCapacity(count);
             for (byte i = 0; i < count; i++)
             {
-                if (Groups.find(relations[i].group) != Groups.end())
+                if (Groups.ContainsKey(relations[i].group))
                 {
-                    vibe.relations.push_back(new StdPair<uint, float>(relations[i].group, relations[i].feelings));
+                    vibe.relations.Add((relations[i].group, relations[i].feelings));
                 }
             }
             vibe.firstName.CopyFrom(firstName);
@@ -360,23 +351,21 @@ public static partial class Reputation
 
         public static void SetClientID(int id, uint client)
         {
-            var it = DynamicVibes.find(id);
-            if (it == DynamicVibes.end())
+            if (!DynamicVibes.TryGetValue(id, out VibeInfo? dynamic))
             {
                 return;
             }
-            it.Value.second.client = client;
+            dynamic.client = client;
         }
 
         public static uint GetClientID(int id)
         {
-            var it = DynamicVibes.find(id);
-            return it != DynamicVibes.end() ? it.Value.second.client : 0;
+            return DynamicVibes.TryGetValue(id, out VibeInfo? vibe) ? vibe.client : 0;
         }
 
         public static uint Count()
         {
-            return (uint)(StaticVibes.size() + DynamicVibes.size());
+            return (uint)(StaticVibes.Count + DynamicVibes.Count);
         }
 
         public static int GetGroupFeelingsTowards(int id, uint group, ref float feelings)
@@ -483,8 +472,7 @@ public static partial class Reputation
             {
                 return -2;
             }
-            var it = Groups.find(affiliation);
-            if (it == Groups.end())
+            if (!Groups.TryGetValue(affiliation, out RepGroup? affiliationGroup))
             {
                 return -3;
             }
@@ -495,7 +483,7 @@ public static partial class Reputation
                 vibe.affiliation = (int)affiliation;
                 if (SinglePlayer() || !notify)
                 {
-                    vibe.group = it.Value.second;
+                    vibe.group = affiliationGroup;
                 }
                 else
                 {
@@ -520,7 +508,7 @@ public static partial class Reputation
             {
                 result = 0;
                 feelings -= vibe.IsPlayer() ? 0.0f : groupFeelings;
-                if (Groups.find(group) != Groups.end())
+                if (Groups.ContainsKey(group))
                 {
                     vibe.SetRelation(group, ClampFeelings(feelings));
                 }
@@ -559,12 +547,17 @@ public static partial class Reputation
 
         public static int AttitudeTowards(int from, int to, ref float attitude)
         {
-            return Reputation_cpp.AttitudeTowards(from, to, ref attitude, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
+            return Reputation_cpp.AttitudeTowards(from, to, ref attitude, out _, out _);
         }
 
         public static int AttitudeTowardsSymmetrical(int from, int to, ref float attitude, ref float back)
         {
-            return Reputation_cpp.AttitudeTowards(from, to, ref attitude, ref back);
+            int result = Reputation_cpp.AttitudeTowards(from, to, ref attitude, out VibeInfo? a, out VibeInfo? b);
+            if (result == 0)
+            {
+                back = RoundAttitude(ClampFeelings(Attitude(b!, a!, from)));
+            }
+            return result;
         }
 
         public static void SetAttitudeTowardsPlayer(int id, float attitude)
@@ -592,8 +585,8 @@ public static partial class Reputation
             Adjustment? adjustment = vibe.FindAdjustment(to);
             if (adjustment == null)
             {
-                vibe.adjustments.push_front(new Adjustment { vibe = to, offset = 0.0f });
-                adjustment = vibe.adjustments.front();
+                adjustment = new Adjustment { vibe = to, offset = 0.0f };
+                vibe.adjustments.Insert(0, adjustment);
             }
 
             uint affiliation = 0;
@@ -606,10 +599,9 @@ public static partial class Reputation
 
 public static partial class Globals
 {
-    public static StdMap<uint, float>? CensusGroupFeelings(uint group)
+    public static SortedDictionary<uint, float>? CensusGroupFeelings(uint group)
     {
-        var it = Groups.find(group);
-        return it != Groups.end() ? it.Value.second.feelings : null;
+        return Groups.TryGetValue(group, out RepGroup? repGroup) ? repGroup.feelings : null;
     }
 }
 
@@ -617,11 +609,11 @@ internal static partial class Reputation_cpp
 {
     public partial class RepGroup
     {
-        public string nickname { get; set => field = Text.Fit(value, 16 - 1); } = "";
+        public string nickname = "";
         public uint name = 0;
         public uint infoCard = 0;
         public uint shortName = 0;
-        public StdMap<uint, float> feelings = new();
+        public SortedDictionary<uint, float> feelings = [];
     }
 
     public partial class Adjustment
@@ -630,7 +622,7 @@ internal static partial class Reputation_cpp
         public float offset;
     }
 
-    public partial class VibeInfo : IClone<VibeInfo>
+    public partial class VibeInfo
     {
         public void SetName(string? text)
         {
@@ -646,11 +638,11 @@ internal static partial class Reputation_cpp
         {
             if (towards != unchecked((uint)(-1)))
             {
-                foreach (StdPair<uint, float> relation in relations)
+                foreach ((uint group, float feelings) in relations)
                 {
-                    if (relation.first == towards)
+                    if (group == towards)
                     {
-                        return relation.second;
+                        return feelings;
                     }
                 }
             }
@@ -659,23 +651,18 @@ internal static partial class Reputation_cpp
 
         public void SetRelation(uint towards, float feelings)
         {
-            foreach (ref StdPair<uint, float> relation in relations)
+            int index = relations.FindIndex(relation => relation.group == towards);
+            if (index >= 0)
             {
-                if (relation.first == towards)
-                {
-                    relation.second = feelings;
-                    return;
-                }
+                relations[index] = (towards, feelings);
+                return;
             }
-            relations.push_back(new StdPair<uint, float>(towards, feelings));
+            relations.Add((towards, feelings));
         }
 
         public void RemoveAdjustments(int vibe)
         {
-            adjustments.remove_if((Adjustment adjustment) =>
-            {
-                return adjustment.vibe == vibe;
-            });
+            adjustments.RemoveAll(adjustment => adjustment.vibe == vibe);
         }
 
         public Adjustment? FindAdjustment(int vibe)
@@ -698,17 +685,10 @@ internal static partial class Reputation_cpp
         public FmtStr firstName = new();
         public FmtStr secondName = new();
         public uint infoCard = 0;
-        public string name { get; set => field = Text.Fit(value, NAME_LENGTH); } = "";
+        public string name { get; set => field = value is { Length: > NAME_LENGTH } ? value[..NAME_LENGTH] : value; } = "";
         public uint rank = 0;
-        public StdVector<StdPair<uint, float>> relations = new();
-        public StdList<Adjustment> adjustments = new(() => new Adjustment());
-
-        public VibeInfo Clone()
-        {
-            VibeInfo copy = new VibeInfo();
-            copy.CopyFrom(this);
-            return copy;
-        }
+        public List<(uint group, float feelings)> relations = [];
+        public List<Adjustment> adjustments = [];
 
         public void CopyFrom(VibeInfo other)
         {
@@ -717,10 +697,14 @@ internal static partial class Reputation_cpp
             client = other.client;
             foreach (Adjustment adjustment in other.adjustments)
             {
-                adjustments.push_front(new Adjustment { vibe = adjustment.vibe, offset = adjustment.offset });
+                adjustments.Insert(0, new Adjustment { vibe = adjustment.vibe, offset = adjustment.offset });
             }
             rank = other.rank;
-            relations.CopyFrom(other.relations);
+            if (!ReferenceEquals(relations, other.relations))
+            {
+                relations.Clear();
+                relations.AddRange(other.relations);
+            }
             firstName.CopyFrom(other.firstName);
             secondName.CopyFrom(other.secondName);
             playerAttitude = other.playerAttitude;
@@ -744,11 +728,11 @@ internal static partial class Reputation_cpp
     {
         "fc_ln_grp", "fc_kn_grp", "fc_rn_grp", "fc_n_grp", "fc_or_grp", "fc_f_grp", "fc_q_grp", "fc_ouk_grp", "fc_uk_grp",
     };
-    internal static StdMap<uint, RepGroup> Groups = new(() => new RepGroup());
-    internal static StdVector<uint> StoryFactions = new();
-    internal static StdMap<uint, uint> ChangedAffiliations = new();
-    internal static StdMap<int, VibeInfo> DynamicVibes = new(() => new VibeInfo());
-    internal static StdVector<StaticVibe> StaticVibes = new(() => new StaticVibe());
+    internal static SortedDictionary<uint, RepGroup> Groups = [];
+    internal static List<uint> StoryFactions = [];
+    internal static SortedDictionary<uint, uint> ChangedAffiliations = [];
+    internal static Dictionary<int, VibeInfo> DynamicVibes = [];
+    internal static List<StaticVibe> StaticVibes = [];
     internal static bool StaticVibesLoading = false;
 
     internal static float ClampFeelings(float feelings)
@@ -784,10 +768,9 @@ internal static partial class Reputation_cpp
         }
         else
         {
-            var it = group.feelings.find(other);
-            if (it != group.feelings.end())
+            if (group.feelings.TryGetValue(other, out float found))
             {
-                feelings = it.Value.second;
+                feelings = found;
             }
         }
     }
@@ -806,21 +789,26 @@ internal static partial class Reputation_cpp
             return null;
         }
 
-        var it = Std.lower_bound(StaticVibes.begin(), StaticVibes.end(), id, (StaticVibe entry, int key) =>
+        int low = 0;
+        int high = StaticVibes.Count;
+        while (low < high)
         {
-            return entry.id < key;
-        });
-        return it != StaticVibes.end() && it.Value.id == id ? it.Value.vibe : null;
+            int middle = low + (high - low) / 2;
+            if (StaticVibes[middle].id < id)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+        return low < StaticVibes.Count && StaticVibes[low].id == id ? StaticVibes[low].vibe : null;
     }
 
     internal static VibeInfo? GetVibe(int id)
     {
-        var it = DynamicVibes.find(id);
-        if (it != DynamicVibes.end())
-        {
-            return it.Value.second;
-        }
-        return FindStaticVibe(id);
+        return DynamicVibes.TryGetValue(id, out VibeInfo? vibe) ? vibe : FindStaticVibe(id);
     }
 
     internal static float Attitude(VibeInfo from, VibeInfo to, int toID)
@@ -846,26 +834,23 @@ internal static partial class Reputation_cpp
         return attitude;
     }
 
-    internal static int AttitudeTowards(int from, int to, ref float attitude, ref float back)
+    internal static int AttitudeTowards(int from, int to, ref float attitude, out VibeInfo? a, out VibeInfo? b)
     {
         attitude = Reputation.NEUTRAL_REPUTATION;
+        b = null;
 
-        VibeInfo? a = GetVibe(from);
+        a = GetVibe(from);
         if (a == null)
         {
             return -2;
         }
-        VibeInfo? b = GetVibe(to);
+        b = GetVibe(to);
         if (b == null)
         {
             return -3;
         }
 
         attitude = RoundAttitude(ClampFeelings(Attitude(a, b, to)));
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref back))
-        {
-            back = RoundAttitude(ClampFeelings(Attitude(b, a, from)));
-        }
         return 0;
     }
 
@@ -887,16 +872,16 @@ internal static partial class Reputation_cpp
 
             int bestGroup = -1;
             float best = AFFILIATION_TAKE;
-            foreach (StdPair<uint, float> relation in relations)
+            foreach ((uint group, float feelings) in relations)
             {
-                if (relation.first == (uint)affiliation && relation.second > AFFILIATION_KEEP)
+                if (group == (uint)affiliation && feelings > AFFILIATION_KEEP)
                 {
                     return;
                 }
-                if (relation.second > best && !Reputation.IsStoryFaction(relation.first))
+                if (feelings > best && !Reputation.IsStoryFaction(group))
                 {
-                    bestGroup = (int)relation.first;
-                    best = relation.second;
+                    bestGroup = (int)group;
+                    best = feelings;
                 }
             }
 

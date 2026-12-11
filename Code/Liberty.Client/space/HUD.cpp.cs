@@ -35,7 +35,7 @@ public partial class HUD_Button : WinButton, HUDItem
 
     public void set_action(string? value)
     {
-        action = Text.Fit(value ?? "", 31);
+        action = value ?? "";
         @event = 0;
         if (action == "radio")
             @event = USER_RADIO;
@@ -57,7 +57,7 @@ public partial class HUD_Button : WinButton, HUDItem
 
     public override void update()
     {
-        visible = buttonsShown && GetConfigOption((int)CONFIG_INTERFACE) != 0 && GetConfigOption((int)CONFIG_HUD) != 0;
+        visible = buttonsShown && ConfigOptionOn(CONFIG_INTERFACE) && ConfigOptionOn(CONFIG_HUD);
         if (mouseOver)
             ((HUDItem)this).request_tool_tip();
         base.update();
@@ -217,25 +217,8 @@ public partial interface HUDItem
     }
 }
 
-public partial class HUDItem_Factory
-{
-    public virtual HUDItem? create(INI_Reader ini)
-    {
-        return null;
-    }
-}
-
 public static partial class Globals
 {
-    public static void HUD_AddFactory(HUDItem_Factory? factory)
-    {
-        if (lastFactory != null)
-            lastFactory.next = factory;
-        else
-            firstFactory = factory;
-        lastFactory = factory;
-    }
-
     public static void HUD_SetFile(string? name)
     {
         file = name ?? "";
@@ -244,7 +227,7 @@ public static partial class Globals
     public static void HUD_Load()
     {
         INI_Reader ini = new INI_Reader();
-        if (ini.open(file, false))
+        if (ini.open(file))
         {
             while (ini.read_header())
             {
@@ -253,7 +236,7 @@ public static partial class Globals
                     while (ini.read_value())
                     {
                         if (ini.is_value("shapes"))
-                            shapes.load(ini.get_value_string(), DALib.Data);
+                            shapes.load(ini.get_value_string(), global::Liberty.Files.FileSystems.DataFolder.Files);
                         else if (ini.is_value("static_txm"))
                             staticTexture.load(ini.get_value_string());
                         else if (ini.is_value("static_blend"))
@@ -263,20 +246,12 @@ public static partial class Globals
                 }
 
                 HUDItem? item = null;
-                for (HUDItem_Factory? factory = firstFactory; factory != null; factory = factory.next)
-                {
-                    if (ini.is_header(factory.name))
-                    {
-                        item = factory.create(ini);
-                        if (item != null)
-                            break;
-                    }
-                }
+                if (itemFactories.TryGetValue(ini.get_header_ptr() ?? "", out global::System.Func<INI_Reader, HUDItem>? factory))
+                    item = factory(ini);
 
                 if (item == null)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: HUD - unknown INI entry '%s'\n",
-                        "Lancer/space/HUD.cpp", 451, ini.get_header_ptr());
+                    GameLog.Warning($"Lancer/space/HUD.cpp(451) : *** WARNING: HUD - unknown INI entry '{ini.get_header_ptr()}'\n");
                 }
                 else if (item.keep())
                 {
@@ -292,8 +267,7 @@ public static partial class Globals
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: hud file not found '%s'\n", "Lancer/space/HUD.cpp",
-                468, file);
+            GameLog.Warning($"Lancer/space/HUD.cpp(468) : *** WARNING: hud file not found '{file}'\n");
         }
 
         hidden = false;
@@ -336,10 +310,10 @@ public static partial class Globals
 
     public static void HUD_Render(float dt)
     {
-        ClientDALib.MaterialBatcher!.SetBinPriority(1, -1);
+        RenderHost.Batcher.SetBinPriority(1, -1);
         for (HUDItem? item = firstItem; item != null; item = item.next)
             item.render(dt);
-        ClientDALib.MaterialBatcher.SetBinPriority(1, 1);
+        RenderHost.Batcher.SetBinPriority(1, 1);
     }
 
     public static void HUD_KeyCommand()
@@ -494,24 +468,24 @@ public static partial class Globals
             clicked = true;
     }
 
-    public static void HUD_SetInterfaceState(int state)
+    public static void HUD_SetInterfaceState(InterfaceState state)
     {
         interfaceState = state;
     }
 
-    public static bool HUD_HasInterfaceState(int bits)
+    public static bool HUD_HasInterfaceState(InterfaceState bits)
     {
         return (interfaceState & bits) != 0;
     }
 
-    public static void HUD_SetInterfaceStateBits(int bits, bool on)
+    public static void HUD_SetInterfaceStateBits(InterfaceState bits, bool on)
     {
         if (on)
             interfaceState |= bits;
         else
             interfaceState &= ~bits;
         if (Globals.g_pServer != null)
-            Globals.g_pServer.SetInterfaceState(clientID, interfaceState);
+            Globals.g_pServer.SetInterfaceState(clientID, (int)interfaceState);
     }
 
     public static void HUD_SetDirection(float x, float y, float z)
@@ -627,7 +601,7 @@ public static partial class Globals
         int index = 0;
         for (HUDItem? item = firstItem; item != null; item = item.next)
         {
-            using CensusScope scope = new CensusScope(census, "hud.item[%d]", index++);
+            using CensusScope scope = new CensusScope(census, $"hud.item[{index++}]");
             census.integer("tool_tip_id", item.toolTipIds);
             if (item is HUD_Button button)
             {
@@ -653,15 +627,28 @@ public static partial class Globals
 
 internal static partial class HUD_cpp
 {
-    internal static HUDItem_Factory? firstFactory;
-    internal static HUDItem_Factory? lastFactory;
+    internal static readonly global::System.Collections.Generic.Dictionary<string, global::System.Func<INI_Reader, HUDItem>> itemFactories = new(global::System.StringComparer.OrdinalIgnoreCase)
+    {
+        { "Steer", ini => new HUD_Steer(ini) },
+        { "Button", ini => new HUD_Button(ini) },
+        { "Receiver", ini => new HUD_Comm_cpp.HUD_Receiver(ini) },
+        { "ContactList", ini => new HUD_ContactList() },
+        { "Core", ini => new HUD_Core() },
+        { "CruiseProgress", ini => new HUD_CruiseProgress() },
+        { "DamageIndicator", ini => new HUD_DamageIndicator() },
+        { "Maneuvers", ini => new HUD_Maneuvers(ini) },
+        { "Status", ini => new HUD_Status() },
+        { "Target", ini => new HUD_Target() },
+        { "Targetable_Objects", ini => new HUD_Targetable_Objects() },
+        { "Waypoint", ini => new HUD_Waypoint() },
+    };
     internal static HUDItem? firstItem;
     internal static HUDItem? lastItem;
-    internal static string file { get; set => field = Text.Fit(value, 259); } = "";
+    internal static string file = "";
     internal static ShapeMap shapes = new();
     internal const float STEER_DELAY = 0.25f;
     internal const float STEER_DISTANCE = 50.0f;
-    internal static int interfaceState = INTERFACE_TARGET_OPEN | INTERFACE_STATUS_OPEN;
+    internal static InterfaceState interfaceState = InterfaceState.TargetOpen | InterfaceState.StatusOpen;
     internal static bool hidden = false;
     internal static float steerTime = 0.0f;
     internal static bool steering = false;
@@ -689,7 +676,7 @@ internal static partial class HUD_cpp
 
     internal static float MouseY()
     {
-        if ((!HUD_IsShown() || steerTime >= STEER_DELAY) && GetConfigOption((int)CONFIG_INVERSE_MOUSE) != 0)
+        if ((!HUD_IsShown() || steerTime >= STEER_DELAY) && ConfigOptionOn(CONFIG_INVERSE_MOUSE))
             return (float)(screenHeight - MousePosition.Y);
         return (float)MousePosition.Y;
     }
@@ -698,7 +685,7 @@ internal static partial class HUD_cpp
     {
         CShip? ship = CShip.cast(Space_GetPlayer());
         if (ship != null)
-            return CEEngine.cast(ship.equipManager.FindFirst(CEquip.ENGINE_TYPE));
+            return CEEngine.cast(ship.equipManager.FindFirst(EquipType.ENGINE));
         return null;
     }
 }

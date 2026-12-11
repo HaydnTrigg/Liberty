@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CShip_cpp;
@@ -91,7 +92,7 @@ public partial class Launch : IAction, PhySys.Controller, Pub.AI.DirectiveCallba
 
     public Watcher<IObjRW> ship = new();
     public CEqObj? @base;
-    public uint baseType;
+    public ObjectType baseType;
     public int dock;
     public float time;
     public Vector position;
@@ -182,7 +183,7 @@ public partial class Launch
             @base.launch_pos(ref position, ref orientation, dock);
             position += -orientation.GetK() * LaunchActionVars.launch_offset;
             Vector mount = default;
-            HardpointPosition(@object.get_index(), "hpmount", ref mount, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Matrix3>());
+            HardpointPosition(@object.get_index(), "hpmount", ref mount);
             position += @object.get_position() - mount;
             direction = orientation.GetK();
             coastSpeed = LaunchActionVars.launch_speed * LaunchActionVars.launch_coast_time;
@@ -213,7 +214,7 @@ public partial class Launch
     {
         if (ship.get() != null)
         {
-            CEqObj.cast(cobject_of(ship.get())).set_control_exclusion(0);
+            CEqObj.cast(cobject_of(ship.get())).set_control_exclusion(ControlExclusion.NONE);
             ship.get().instant_dock(@base.get_id());
             done = true;
         }
@@ -243,12 +244,12 @@ public partial class Launch
                 if (!SinglePlayer() && ship.get().is_player())
                 {
                     Matrix3 turned = ship.get().get_orientation();
-                    turned.YRotateRight((float)(CRuntime.rand() / 32768.0f * (MathConstants.Pi / 4.0) - MathConstants.Pi / 8.0));
-                    turned.XRotateRight((float)(CRuntime.rand() / 32768.0f * (MathConstants.Pi / 4.0) - MathConstants.Pi / 8.0));
+                    turned.YRotateRight(GameRandom.NextSingle(-MathConstants.Pi / 8.0f, MathConstants.Pi / 8.0f));
+                    turned.XRotateRight(GameRandom.NextSingle(-MathConstants.Pi / 8.0f, MathConstants.Pi / 8.0f));
                     @object.beam_object(ship.get().get_center_of_mass(), turned, false);
                 }
                 @object.enable_collisions_r(true);
-                CEqObj.cast(@object).set_control_exclusion(0);
+                CEqObj.cast(@object).set_control_exclusion(ControlExclusion.NONE);
                 ship.get().instant_dock(@base.get_id());
                 ship.get().set_throttle(1.0f);
                 IBehaviorManager? behavior = GetBehaviorManager(ship.get());
@@ -321,9 +322,6 @@ public partial class CShip
         steering.SetOwner(this);
         nudgeEngine.SetOwner(this);
         strafeEngine.SetOwner(this);
-        formationFollowers.reserve(16);
-        followers.reserve(16);
-        targetedBy.reserve(16);
     }
 
     protected override void Destruct()
@@ -392,22 +390,22 @@ public partial class CShip
         AnimDB.Rem(bayAnimation.handle);
         if (bayAnimation.handle != -1)
         {
-            DALib.Anim.ScriptStop(bayAnimation.handle);
-            DALib.Anim.ReleaseScriptInstance(bayAnimation.handle);
+            EngineHost.Anim.ScriptStop(bayAnimation.handle);
+            EngineHost.Anim.ReleaseScriptInstance(bayAnimation.handle);
             bayAnimation.handle = -1;
         }
         base.flush_animations();
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
-        if ((flags & CObject.NO_ACTIONS) == 0)
+        if ((flags & UpdateFlags.NO_ACTIONS) == 0)
         {
             actions.update(delta);
         }
         update_zones();
         base.update(delta, flags);
-        if ((flags & CObject.NO_DYNAMICS) == 0)
+        if ((flags & UpdateFlags.NO_DYNAMICS) == 0)
         {
             PhySys.Wakeup(this);
             float linear = get_linear_drag() / get_mass();
@@ -419,15 +417,15 @@ public partial class CShip
 
         if (bayState == BAY_OPENING)
         {
-            float duration = DALib.Anim.GetDuration(bayAnimation.handle);
-            if (DALib.Anim.GetCurrentTime(bayAnimation.handle) >= duration)
+            float duration = EngineHost.Anim.GetDuration(bayAnimation.handle);
+            if (EngineHost.Anim.GetCurrentTime(bayAnimation.handle) >= duration)
             {
                 bayState = BAY_OPEN;
             }
         }
         else if (bayState == BAY_CLOSING)
         {
-            if (DALib.Anim.GetCurrentTime(bayAnimation.handle) <= 0.0f)
+            if (EngineHost.Anim.GetCurrentTime(bayAnimation.handle) <= 0.0f)
             {
                 bayState = BAY_CLOSED;
             }
@@ -545,7 +543,7 @@ public partial class CShip
         self.gunStatsDirty = false;
         self.gunStats.clear();
 
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.GUN_TYPE);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.GUN);
         CEGun? gun;
         while ((gun = (CEGun?)equipManager.Traverse(traverser)) != null)
         {
@@ -585,7 +583,7 @@ public partial class CShip
 
     public bool any_thrusters_on()
     {
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.THRUSTER_TYPE);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.THRUSTER);
         CEquip? equip;
         while ((equip = equipManager.Traverse(traverser)) != null)
         {
@@ -601,7 +599,7 @@ public partial class CShip
     {
         throttle = new_throttle;
 
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.ENGINE_TYPE);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.ENGINE);
         CEEngine? engine;
         while ((engine = CEEngine.cast(equipManager.Traverse(traverser))) != null)
         {
@@ -639,7 +637,7 @@ public partial class CShip
 
     public bool is_cruise_active()
     {
-        CEEngine? engine = CEEngine.cast(equipManager.FindFirst(CEquip.ENGINE_TYPE));
+        CEEngine? engine = CEEngine.cast(equipManager.FindFirst(EquipType.ENGINE));
         return engine != null && engine.IsCruiseEngaged();
     }
 
@@ -709,7 +707,7 @@ public partial class CShip
                 lane_event.nextRing = 0;
                 lane_event.exitLane = true;
                 lane_event.enter = false;
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Common/CShip.cpp", 808, "request_exit_tradelane");
+                GameLog.Warning("Common/CShip.cpp(808) : *** WARNING: request_exit_tradelane");
                 BehaviorEvent @event = new BehaviorEvent();
                 @event.type = TRADELANE_EVENT;
                 @event.data = lane_event;
@@ -927,7 +925,7 @@ public partial class CShip
                     return;
                 }
             }
-            targetedBy.push_back(new Watcher<CShip>(ship));
+            targetedBy.Add(new Watcher<CShip>(ship));
         }
         else
         {
@@ -966,10 +964,10 @@ public partial class CShip
         Archetype.Ship? arch = shiparch();
         if (arch.bayDoorAnim.value.Length != 0)
         {
-            bayAnimation.handle = DALib.Anim.CreateScriptInstance(arch.get_script_index(), get_index(), arch.bayDoorAnim.value);
+            bayAnimation.handle = EngineHost.Anim.CreateScriptInstance(arch.get_script_index(), get_index(), arch.bayDoorAnim.value);
         }
 
-        CEquipTraverser guns = new CEquipTraverser((int)CEquip.GUN_TYPE);
+        CEquipTraverser guns = new CEquipTraverser(EquipType.GUN);
         CEGun? gun;
         while ((gun = CEGun.cast(equipManager.Traverse(guns))) != null)
         {
@@ -979,7 +977,7 @@ public partial class CShip
             }
         }
 
-        CEquipTraverser powers = new CEquipTraverser((int)CEquip.POWER_TYPE);
+        CEquipTraverser powers = new CEquipTraverser(EquipType.POWER);
         CEquip? plant;
         while ((plant = equipManager.Traverse(powers)) != null)
         {
@@ -997,7 +995,7 @@ public partial class CShip
     public override void init_physics(in Vector velocity, in Vector angular_velocity)
     {
         PhySys.CreateParms parms = new PhySys.CreateParms();
-        parms.collisionGroup = CRuntime._itoa((int)id, 24);
+        parms.collisionGroup = PhySys.CollisionGroupOf(id);
         parms.unmoveable = false;
         parms.mass = shiparch().mass;
         parms.animTechnique = 2;
@@ -1016,8 +1014,7 @@ public partial class CShip
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: CShip::init_physics(): Failed to create ivp_real for %s. Expect a crash.",
-                "Common/CShip.cpp", 1189, shiparch().archName.value);
+            GameLog.Error($"Common/CShip.cpp(1189) : *** ERROR: CShip::init_physics(): Failed to create ivp_real for {shiparch().archName.value}. Expect a crash.");
         }
     }
 
@@ -1032,7 +1029,7 @@ public partial class CShip
     {
         if (bayOpenCount++ != 0)
         {
-            return DALib.Anim.GetDuration(bayAnimation.handle) - DALib.Anim.GetCurrentTime(bayAnimation.handle);
+            return EngineHost.Anim.GetDuration(bayAnimation.handle) - EngineHost.Anim.GetCurrentTime(bayAnimation.handle);
         }
         float result = 0.0f;
         if (bayState == BAY_CLOSING || bayState == BAY_CLOSED)
@@ -1040,16 +1037,16 @@ public partial class CShip
             if (bayAnimation.handle != -1)
             {
                 bayState = BAY_OPENING;
-                DALib.Anim.ScriptStart(bayAnimation.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward);
+                EngineHost.Anim.ScriptStart(bayAnimation.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward);
                 AnimDB.Add(bayAnimation.handle);
-                float time = DALib.Anim.GetCurrentTime(bayAnimation.handle);
-                result = DALib.Anim.GetDuration(bayAnimation.handle) - time;
+                float time = EngineHost.Anim.GetCurrentTime(bayAnimation.handle);
+                result = EngineHost.Anim.GetDuration(bayAnimation.handle) - time;
                 if (notifier != null)
                 {
                     bool open = true;
                     notify(INotify.Event.BAY_DOORS, open);
                 }
-                CEquipTraverser traverser = new CEquipTraverser((int)CEquip.SHIELD_TYPE);
+                CEquipTraverser traverser = new CEquipTraverser(EquipType.SHIELD);
                 CEquip? shield;
                 while ((shield = equipManager.Traverse(traverser)) != null)
                 {
@@ -1075,14 +1072,14 @@ public partial class CShip
             if (bayAnimation.handle != -1)
             {
                 bayState = BAY_CLOSING;
-                DALib.Anim.ScriptStart(bayAnimation.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards);
+                EngineHost.Anim.ScriptStart(bayAnimation.handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards);
                 AnimDB.Add(bayAnimation.handle);
                 if (notifier != null)
                 {
                     bool open = false;
                     notify(INotify.Event.BAY_DOORS, open);
                 }
-                CEquipTraverser traverser = new CEquipTraverser((int)CEquip.SHIELD_TYPE);
+                CEquipTraverser traverser = new CEquipTraverser(EquipType.SHIELD);
                 CEquip? shield;
                 while ((shield = equipManager.Traverse(traverser)) != null)
                 {
@@ -1110,11 +1107,11 @@ public partial class CShip
     public float get_cargo_hold_remaining()
     {
         float used = 0.0f;
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.INTERNAL_TYPES);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.INTERNAL);
         CEquip? equip;
         while ((equip = equipManager.Traverse(traverser)) != null)
         {
-            if (equip.GetType() == CEquip.CARGO_TYPE)
+            if (equip.GetType() == EquipType.CARGO)
             {
                 used += ((CECargo)equip).GetCount() * equip.EquipArch().volume;
             }
@@ -1149,7 +1146,7 @@ public partial class CShip
         {
             return -1;
         }
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.CARGO_TYPE);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.CARGO);
         CEquip? equip;
         while ((equip = equipManager.Traverse(traverser)) != null)
         {
@@ -1206,7 +1203,7 @@ public partial class CShip
     public float get_linear_drag()
     {
         float drag = shiparch().linearDrag;
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.ENGINE_TYPE);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.ENGINE);
         CEEngine? engine;
         while ((engine = CEEngine.cast(equipManager.Traverse(traverser))) != null)
         {
@@ -1495,7 +1492,7 @@ public partial class CShip
         drag = 0.0f;
 
         bool hasEngine = false;
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.ENGINE_TYPE);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.ENGINE);
         CEEngine? engine;
         while ((engine = CEEngine.cast(equipManager.Traverse(traverser))) != null)
         {
@@ -1524,7 +1521,7 @@ public partial class CShip
 
         if (type == IObject.ThrustEquipType.ThrustEquipType_Thruster)
         {
-            traverser = new CEquipTraverser((int)CEquip.THRUSTER_TYPE);
+            traverser = new CEquipTraverser(EquipType.THRUSTER);
             CEThruster? thruster;
             while ((thruster = CEThruster.cast(equipManager.Traverse(traverser))) != null)
             {
@@ -1572,7 +1569,7 @@ public partial class CShip
         Watcher<IObjRW>? slot = follower != null ? follower_slot(formationFollowers, follower, ref present) : null;
         if (slot == null)
         {
-            formationFollowers.push_back(new Watcher<IObjRW>(follower));
+            formationFollowers.Add(new Watcher<IObjRW>(follower));
         }
         else if (!present)
         {
@@ -1650,7 +1647,7 @@ public partial class CShip
         Watcher<IObjRW>? slot = follower_slot(followers, follower, ref present);
         if (slot == null)
         {
-            followers.push_back(new Watcher<IObjRW>(follower));
+            followers.Add(new Watcher<IObjRW>(follower));
         }
         else if (!present)
         {
@@ -1715,12 +1712,12 @@ public partial class CShip
 internal static partial class CShip_cpp
 {
     internal const float MAX_MOTION_TIME = 1000.0f;
-    internal const uint LAUNCH_DIRECTIVE_TYPES = 2097408;
-    internal const uint TARGETING_SHIP_TYPES = 196608;
-    internal const uint ATMOSPHERE_OBJECT_TYPES = 65023;
+    internal const ObjectType LAUNCH_DIRECTIVE_TYPES = OBJ_STATION | OBJ_CAPITAL;
+    internal const ObjectType TARGETING_SHIP_TYPES = OBJ_FIGHTER | OBJ_FREIGHTER;
+    internal const ObjectType ATMOSPHERE_OBJECT_TYPES = OBJ_SOLARS;
     internal const float ATMOSPHERE_SEARCH_RADIUS = 14000.0f;
-    internal const uint LAUNCH_EXCLUSION_RING = 7;
-    internal const uint LAUNCH_EXCLUSION_DIRECTIVE = 6;
+    internal const ControlExclusion LAUNCH_EXCLUSION_RING = ControlExclusion.ALL;
+    internal const ControlExclusion LAUNCH_EXCLUSION_DIRECTIVE = ControlExclusion.RESERVED | ControlExclusion.PLAYER;
     internal const int LAUNCH_BEHAVIOR = 8;
     internal const int TRADELANE_EVENT = 4;
 
@@ -1736,7 +1733,7 @@ internal static partial class CShip_cpp
 
     internal static CEScanner? scanner_of(CEquipManager equipment)
     {
-        return (CEScanner?)equipment.FindFirst(CEquip.SCANNER_TYPE);
+        return (CEScanner?)equipment.FindFirst(EquipType.SCANNER);
     }
 
     internal static int capacity_remaining(CEquipManager equipment, int limit, Archetype.AClassType type)
@@ -1745,7 +1742,7 @@ internal static partial class CShip_cpp
         {
             return limit;
         }
-        CEquipTraverser traverser = new CEquipTraverser((int)CEquip.CARGO_TYPE);
+        CEquipTraverser traverser = new CEquipTraverser(EquipType.CARGO);
         CEquip? equip;
         while ((equip = equipment.Traverse(traverser)) != null)
         {
@@ -1758,7 +1755,7 @@ internal static partial class CShip_cpp
         return limit;
     }
 
-    internal static Watcher<IObjRW>? follower_slot(StdVector<Watcher<IObjRW>> watchers, IObjRW? follower, ref bool present)
+    internal static Watcher<IObjRW>? follower_slot(List<Watcher<IObjRW>> watchers, IObjRW? follower, ref bool present)
     {
         present = false;
         foreach (var watcher in watchers)
@@ -1776,7 +1773,7 @@ internal static partial class CShip_cpp
         return null;
     }
 
-    internal static void remove_follower(StdVector<Watcher<IObjRW>> watchers, IObjRW? follower)
+    internal static void remove_follower(List<Watcher<IObjRW>> watchers, IObjRW? follower)
     {
         if (follower != null)
         {

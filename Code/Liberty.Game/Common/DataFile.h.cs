@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -5,7 +6,7 @@ public static partial class Globals
 {
     public static bool ReadDataFile(string? name, ref string content)
     {
-        global::Liberty.Files.FileSystems.FileSystem? data = DALib.Data;
+        global::Liberty.Files.FileSystems.FileSystem? data = global::Liberty.Files.FileSystems.DataFolder.Files;
         content = "";
         if (data == null)
         {
@@ -30,7 +31,7 @@ public static partial class Globals
         return result;
     }
 
-    public static StdVector<string> ReadTextLines(string content, int size)
+    public static List<string> ReadTextLines(string content, int size)
     {
         const char CR = (char)0x0D;
         const char LF = (char)0x0A;
@@ -51,7 +52,7 @@ public static partial class Globals
             text.Append(c);
         }
 
-        StdVector<string> lines = new StdVector<string>();
+        List<string> lines = [];
         string all = text.ToString();
         int start = 0;
         while (start < all.Length)
@@ -62,7 +63,7 @@ public static partial class Globals
             {
                 end = start + size - 1;
             }
-            lines.push_back(all.Substring(start, end - start));
+            lines.Add(all.Substring(start, end - start));
             start = end;
         }
         return lines;

@@ -5,12 +5,12 @@ public partial class NewSolarInfo
 {
     public NewSolarInfo()
     {
-        visit = true;
+        visit = VisitFlags.SEEN;
         flaggedClient = 0;
     }
 
     public CSolarCreateInfo info = new();
-    public bool visit;
+    public VisitFlags visit;
     public ID_String nickname = new();
     public uint flaggedClient;
 }
@@ -50,14 +50,14 @@ public partial class StarSystem : IObjDB
         return system;
     }
 
-    public override ISpatialPartition? get_spatial(uint types)
+    public override ISpatialPartition? get_spatial(ObjectType types)
     {
         return spatial;
     }
 
     public Universe.ISystem? system;
-    public StdList<Observer> observers = new();
-    public StdList<StarSystem.Pending> pending = new(() => new StarSystem.Pending());
+    public global::System.Collections.Generic.List<Observer> observers = new();
+    public global::System.Collections.Generic.List<StarSystem.Pending> pending = new();
     public ISpatialPartition? spatial;
     public ObjectList ships = new();
     public ObjectList loot = new();

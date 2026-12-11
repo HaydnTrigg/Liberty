@@ -1,48 +1,46 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.LineParts_cpp;
 
 public partial class GcsLine
 {
     public virtual bool can_send()
     {
-        return text != 0 && system != null && system.find_object(sender) != null && !lines.empty();
+        return text != 0 && system != null && system.find_object(sender) != null && lines.Count != 0;
     }
 
     public virtual void send()
     {
-        int count = lines.size();
+        int count = lines.Count;
         global::System.Span<uint> ids = stackalloc uint[16];
         for (int i = 0; i < count; i++)
         {
             ids[i] = lines[i];
         }
 
+        Costume? appearance = null;
         if (costume != 0)
         {
-            Costume appearance = new();
-            Pub.GF.GetCostumeByID(costume, ref appearance);
-            SendNpcComm(sender, receiver, ref ids[0], count, voice, sender_name, in appearance, text, 0.5f, true);
+            Costume buffer = new();
+            Pub.GF.GetCostumeByID(costume, ref buffer);
+            appearance = buffer;
         }
-        else
-        {
-            SendNpcComm(sender, receiver, ref ids[0], count, voice, sender_name,
-                in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), text, 0.5f, true);
-        }
+        SendNpcComm(sender, receiver, ids[..count], voice, sender_name, appearance, text, 0.5f, true);
 
         if (!Pub.SinglePlayer())
         {
             float time = get_length() + RECORD_EXTRA_TIME;
-            uint line = lines.back();
+            uint line = lines[^1];
             uint id = system.get_id();
-            GcsManager.instance.add_record(id, sender, receiver, line, time);
+            ContentModule.Current.gcs_manager.add_record(id, sender, receiver, line, time);
         }
     }
 
     public virtual bool is_done(CommCompleteMessage done)
     {
         return system.get_id() == done.system && receiver == done.receiver && sender == done.sender &&
-            lines.back() == done.line;
+            lines[^1] == done.line;
     }
 
     public virtual float get_length()
@@ -68,7 +66,7 @@ public partial class GcsLine
 
     public void add_line(string name)
     {
-        lines.push_back(Pub.GetNicknameId(Text.Fit(name, 64 - 1)));
+        lines.Add(Pub.GetNicknameId(name));
     }
 }
 
@@ -85,11 +83,11 @@ public partial class GcsPlayerLine
             MPlayer? player = FindPlayer(client);
             if (player != null && player.has_ship())
             {
-                if (sender != 0 && Pub.SpaceObj.ExistsAndAlive(sender) != 0)
+                if (sender != 0 && !Pub.SpaceObj.ExistsAndAlive(sender))
                 {
                     return false;
                 }
-                return !lines.empty();
+                return lines.Count != 0;
             }
         }
         return false;
@@ -97,19 +95,19 @@ public partial class GcsPlayerLine
 
     public override void send()
     {
-        int count = lines.size();
+        int count = lines.Count;
         global::System.Span<uint> ids = stackalloc uint[16];
         for (int i = 0; i < count; i++)
         {
             ids[i] = lines[i];
         }
 
-        Costume buffer = new();
-        scoped ref Costume appearance = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>();
+        Costume? appearance = null;
         if (costume != 0)
         {
+            Costume buffer = new();
             Pub.GF.GetCostumeByID(costume, ref buffer);
-            appearance = ref buffer;
+            appearance = buffer;
         }
 
         MPlayer? player = null;
@@ -124,7 +122,7 @@ public partial class GcsPlayerLine
             if (player.has_ship())
             {
                 system = player.get_system();
-                SendNpcComm(sender, player.get_ship_id(), ref ids[0], count, voice, sender_name, in appearance, text, 0.0f, false);
+                SendNpcComm(sender, player.get_ship_id(), ids[..count], voice, sender_name, appearance, text, 0.0f, false);
             }
             else
             {
@@ -135,10 +133,10 @@ public partial class GcsPlayerLine
         if (!Pub.SinglePlayer() && player != null)
         {
             float time = get_length() + RECORD_EXTRA_TIME;
-            uint line = lines.back();
+            uint line = lines[^1];
             uint ship = player.get_ship_id();
             uint id = system.get_id();
-            GcsManager.instance.add_record(id, sender, ship, line, time);
+            ContentModule.Current.gcs_manager.add_record(id, sender, ship, line, time);
         }
     }
 
@@ -147,7 +145,7 @@ public partial class GcsPlayerLine
         foreach (uint client in clients)
         {
             MPlayer? player = FindPlayerByShip(done.receiver);
-            if (player != null && player.client == client && sender == done.sender && lines.back() == done.line)
+            if (player != null && player.client == client && sender == done.sender && lines[^1] == done.line)
             {
                 return true;
             }
@@ -164,7 +162,7 @@ public partial class GcsPlayerLine
 public static partial class Globals
 {
 
-    public static bool UseSenderVoice(GcsLine line, uint flags)
+    public static bool UseSenderVoice(GcsLine line, VoiceFlags flags)
     {
         Pub.SpaceObj.GetVoiceID(line.sender, ref line.voice);
         VoiceInfo? info = FindVoiceInfo(line.voice);
@@ -179,10 +177,10 @@ public static partial class Globals
     public static void BeginLine(GcsLine line, int count)
     {
         line.text = GCS_TEXT_BASE + (uint)count;
-        line.lines.reserve(count);
+        line.lines.EnsureCapacity(count);
     }
 
-    public static void AddSingleLine(GcsLine line, uint flags, string? name)
+    public static void AddSingleLine(GcsLine line, VoiceFlags flags, string? name)
     {
         if (!UseSenderVoice(line, flags))
         {
@@ -196,30 +194,25 @@ public static partial class Globals
 
     public static string GetLineVariant(string? line, string? suffix, uint voice)
     {
-        string variant = "";
-        GetLineVariant(line, suffix, voice, ref variant);
+        GetLineVariant(line, suffix, voice, out string variant);
         return variant;
     }
 
-    public static int GetLineVariant(string? line, string? suffix, uint voice, ref string variant)
+    public static bool GetLineVariant(string? line, string? suffix, uint voice, out string variant)
     {
-        string format = Text.Fit(CFormat.Sprintf("%s_%%02d%%s", line), 64 - 1);
-
-        int result = -2;
         VoiceInfo? info = FindVoiceInfo(voice);
         if (info != null)
         {
             int count = info.get_line_count(Pub.GetNicknameId(line));
             if (count > 0)
             {
-                variant = Text.Fit(CFormat.Sprintf(format, PickVariant(count), suffix), 64 - 1);
-                return 0;
+                variant = $"{line}_{PickVariant(count):D2}{suffix}";
+                return true;
             }
-            result = -3;
         }
 
         variant = "";
-        return result;
+        return false;
     }
 
     public static void GetBasePrefix(uint @base, ref string prefix)
@@ -229,28 +222,28 @@ public static partial class Globals
         {
             return;
         }
-        prefix = Text.Fit(((CommReferrable)info).GetMsgIdPrefix(), 64 - 1);
+        prefix = ((CommReferrable)info).GetMsgIdPrefix();
     }
 
-    public static int GetFactionPrefix(uint faction, ref string prefix)
+    public static bool GetFactionPrefix(uint faction, ref string prefix)
     {
         FactionProps? info = FindFactionProps(faction);
         if (info == null)
         {
-            return -4;
+            return false;
         }
-        prefix = Text.Fit(((CommReferrable)info).GetMsgIdPrefix(), 64 - 1);
-        return 0;
+        prefix = ((CommReferrable)info).GetMsgIdPrefix();
+        return true;
     }
 
     public static string GetFactionLine(ObjDistance? npc)
     {
         string line = "";
-        if (GetFactionPrefix(npc.rep.get_affiliation(), ref line) != 0)
+        if (!GetFactionPrefix(npc.rep.get_affiliation(), ref line))
         {
             line = "gcs_refer_faction_player";
         }
-        line = Text.Fit(line + "_short", 64 - 1);
+        line += "_short";
         return line;
     }
 
@@ -265,7 +258,7 @@ public static partial class Globals
         }
         else
         {
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             Pub.SpaceObj.GetType(@object, ref type);
             if ((type & OBJ_GATES) == 0)
             {
@@ -277,7 +270,7 @@ public static partial class Globals
             Pub.TranslateSystemToMsgIdPrefix(system, ref line);
         }
 
-        line = Text.Fit(line + "-", 64 - 1);
+        line += "-";
         return line;
     }
 
@@ -292,7 +285,7 @@ public static partial class Globals
     {
         string line = "";
         Pub.TranslateSystemToMsgIdPrefix(system, ref line);
-        line = Text.Fit(line + "-", 64 - 1);
+        line += "-";
         return line;
     }
 
@@ -305,14 +298,12 @@ public static partial class Globals
 
     public static string NumberLine(string? line, bool plural, string? suffix)
     {
-        string text = Text.Fit(CFormat.Sprintf("%s%s%s", line, plural ? "_p" : "_s", suffix), 64 - 1);
-        return text;
+        return line + (plural ? "_p" : "_s") + suffix;
     }
 
     public static string NumberText(int number, string? suffix)
     {
-        string line = Text.Fit(CFormat.Sprintf("gcs_misc_number_%d%s", number, suffix), 64 - 1);
-        return line;
+        return $"gcs_misc_number_{number}{suffix}";
     }
 
     public static string DockTypeLine(int dock_type, string? suffix)
@@ -321,17 +312,17 @@ public static partial class Globals
         switch (dock_type)
         {
             case (int)TERMINAL_BERTH:
-                line = Text.Fit(CFormat.Sprintf("gcs_dockrequest_todock%s", suffix), 64 - 1);
+                line = "gcs_dockrequest_todock" + suffix;
                 break;
 
             case (int)TERMINAL_MOOR_SMALL:
             case (int)TERMINAL_MOOR_MEDIUM:
             case (int)TERMINAL_MOOR_LARGE:
-                line = Text.Fit(CFormat.Sprintf("gcs_dockrequest_tomoor%s", suffix), 64 - 1);
+                line = "gcs_dockrequest_tomoor" + suffix;
                 break;
 
             case (int)TERMINAL_RING:
-                line = Text.Fit(CFormat.Sprintf("gcs_dockrequest_toland%s", suffix), 64 - 1);
+                line = "gcs_dockrequest_toland" + suffix;
                 break;
         }
         return line;
@@ -428,7 +419,7 @@ public static partial class Globals
                     int designation = 0;
                     if (npc.get_ship_rep().get_first_name(ref designation))
                     {
-                        line = Text.Fit(CFormat.Sprintf("gcs_refer_formationdesig_%02d", designation - FORMATION_DESIGNATION_BASE), 64 - 1);
+                        line = $"gcs_refer_formationdesig_{designation - FORMATION_DESIGNATION_BASE:D2}";
                     }
                 }
                 else
@@ -445,11 +436,11 @@ public static partial class Globals
                     {
                         if (suffix != null)
                         {
-                            line = Text.Fit(CFormat.Sprintf("gcs_misc_number_%d%s", number, suffix), 64 - 1);
+                            line = $"gcs_misc_number_{number}{suffix}";
                         }
                         else
                         {
-                            line = Text.Fit(CFormat.Sprintf("gcs_misc_number_%d", number), 64 - 1);
+                            line = $"gcs_misc_number_{number}";
                         }
                     }
                 }
@@ -458,7 +449,7 @@ public static partial class Globals
                     MPlayer? player = FindPlayerByShip(ship.get_id());
                     if (player != null)
                     {
-                        line = Text.Fit(CFormat.Sprintf("gcs_misc_number_%d", (player.get_client() - 1) % 20 + 1), 64 - 1);
+                        line = $"gcs_misc_number_{(player.get_client() - 1) % 20 + 1}";
                     }
                 }
                 break;
@@ -468,37 +459,36 @@ public static partial class Globals
                 {
                     int number = 0;
                     npc.get_ship_rep().get_wing_number(ref number);
-                    line = Text.Fit(CFormat.Sprintf("gcs_misc_number_%d-", number), 64 - 1);
+                    line = $"gcs_misc_number_{number}-";
                 }
                 else
                 {
-                    line = Text.Fit(CFormat.Sprintf("gcs_misc_number_%d-", 1), 64 - 1);
+                    line = "gcs_misc_number_1-";
                 }
                 break;
         }
         return line;
     }
 
-    public static void GetNumberLines(int number, string? suffix, StdVector<string> lines)
+    public static List<string> GetNumberLines(int number, string? suffix)
     {
-        lines.reserve(3);
-
         if (number == 0)
         {
-            lines.push_back(NumberText(number, suffix));
-            return;
+            return [NumberText(number, suffix)];
         }
 
+        List<string> lines = new();
         for (bool last = true; number > 0; number /= 10)
         {
-            string line = Text.Fit(CFormat.Sprintf("gcs_misc_number_%d", number % 10), 64 - 1);
+            string line = $"gcs_misc_number_{number % 10}";
             if (last)
             {
-                line = Text.Fit(line + suffix, 64 - 1);
+                line += suffix;
                 last = false;
             }
-            lines.insert(lines.begin(), line);
+            lines.Insert(0, line);
         }
+        return lines;
     }
 
     public static void GetRoute(NpcShip? npc, ref uint home, ref uint destination)
@@ -523,7 +513,7 @@ internal static partial class LineParts_cpp
     internal static int PickVariant(int count)
     {
         float max = (float)count;
-        return DoubleToInt(global::System.Math.Floor(max - global::System.Math.Cos(CRuntime.rand() / 32768.0f * (MathConstants.Pi / 2.0)) * (max - 1.0f) + 0.5));
+        return DoubleToInt(global::System.Math.Floor(max - global::System.Math.Cos(GameRandom.NextSingle() * (MathConstants.Pi / 2.0)) * (max - 1.0f) + 0.5));
     }
 
     internal static void AddLegality(ref string line, NpcShip? npc)
@@ -535,11 +525,11 @@ internal static partial class LineParts_cpp
         }
         else if (props.legality == 1)
         {
-            line = Text.Fit(line + "_leg", 64 - 1);
+            line += "_leg";
         }
         else
         {
-            line = Text.Fit(line + "_ill", 64 - 1);
+            line += "_ill";
         }
     }
 }

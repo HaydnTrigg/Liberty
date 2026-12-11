@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 using static Liberty.Client.CliLauncher_cpp;
@@ -46,9 +47,8 @@ public partial class CliLauncher
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR),
-                    "%s(%d) : *** ERROR: %s: [Effect] const_effect_name %s is missing from effects.ini.", "Lancer/space/CliLauncher.cpp", 106,
-                    projarch()!.archID.get_string(), proj.constEffect.get_string());
+                GameLog.Error(
+                    $"Lancer/space/CliLauncher.cpp(106) : *** ERROR: {projarch()!.archID.get_string()}: [Effect] const_effect_name {proj.constEffect.get_string()} is missing from effects.ini.");
             }
         }
 
@@ -82,7 +82,7 @@ public partial class CliLauncher
             flash.stop();
             flash.release();
         }
-        flashes.clear();
+        flashes.Clear();
         if (explosion != null)
         {
             Explosion_Release(explosion);
@@ -123,7 +123,7 @@ public partial class CliLauncher
                 flash.stop();
                 flash.release();
             }
-            flashes.clear();
+            flashes.Clear();
         }
 
         base.notify(@event, data);
@@ -200,7 +200,7 @@ public partial class CliLauncher
 
         if (script.handle != -1)
         {
-            DALib.Anim.ScriptStart(script.handle, 0, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, null);
+            EngineHost.Anim.ScriptStart(script.handle, 0, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, null);
             AnimDB.Add(script.handle);
         }
 
@@ -214,16 +214,14 @@ public partial class CliLauncher
             Light.AnimationArch? anim = Light.FindAnimation(cli.lightAnim);
             if (anim == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: light animation (%s) is not defined\n",
-                    "Lancer/space/CliLauncher.cpp", 283, cli.lightAnim);
+                GameLog.Warning($"Lancer/space/CliLauncher.cpp(283) : *** WARNING: light animation ({cli.lightAnim}) is not defined\n");
                 return;
             }
 
             GameLight? light = GameLight_Create(position, new RGBA(255, 255, 255, 255), cli.flashRadius);
             if (light == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Light creation for gun failed: %s\n",
-                    "Lancer/space/CliLauncher.cpp", 291, equip.EquipArch()!.archID.get_string());
+                GameLog.Warning($"Lancer/space/CliLauncher.cpp(291) : *** WARNING: Light creation for gun failed: {equip.EquipArch()!.archID.get_string()}\n");
                 return;
             }
 
@@ -246,7 +244,7 @@ public partial class CliLauncher
             old.stop();
             old.release();
         }
-        flashes.clear();
+        flashes.Clear();
 
         foreach (CELauncher.Barrel barrel in launcher()!.barrels)
         {
@@ -255,7 +253,7 @@ public partial class CliLauncher
             flash.attach(owner, barrel.hardpoint, new Transform(barrel.orientation, barrel.position));
             if (flash.start_effect(arch))
             {
-                flashes.push_back(flash);
+                flashes.Add(flash);
             }
             else
             {
@@ -275,7 +273,7 @@ public partial class CliLauncher
         {
             XFireWeaponInfo info = new XFireWeaponInfo();
             info.@object = owner!.get_id();
-            info.hpIds.push_back(equip!.GetID());
+            info.hpIds.Add(equip!.GetID());
             info.target = target;
             Globals.g_pServer!.FireWeapon(clientID, info);
         }
@@ -317,7 +315,7 @@ public partial class CliLauncher
             case FIRE_AMMO_REQUIREMENTS:
                 if (owner == Space_GetPlayer() && Space_IsInside())
                 {
-                    Sound_Play(dryFireSound, null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>(), false);
+                    Sound_Play(dryFireSound, null, false);
                 }
                 break;
 
@@ -373,7 +371,7 @@ public partial class CliCounterMeasureDropper
                 if (owner!.owner_player() == clientID)
                 {
                     ushort id = equip!.GetID();
-                    owner.fire_weapons(new global::System.ReadOnlySpan<ushort>(in id), 1, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), (int)clientID);
+                    owner.fire_weapons(new global::System.ReadOnlySpan<ushort>(in id), 1, null, (int)clientID);
                 }
                 break;
 
@@ -398,7 +396,7 @@ public partial class CliGun
     {
         turretSound = null;
 
-        if (!cliarch()!.turretSound.IsEmpty() && ClientDALib.Sound != null)
+        if (!cliarch()!.turretSound.IsEmpty() && ClientSoundManager.Current != null)
         {
             Sound_AddRef(cliarch()!.turretSound);
             turretSound = new Sound.Source3D();
@@ -503,9 +501,8 @@ public partial class CliGun
 
     public void launch_beams(in Vector target)
     {
-        StdVector<ProjLaunchInfo> infos = new(() => new ProjLaunchInfo());
-        launcher()!.ComputeLaunchInfo(infos, target);
-        uint count = (uint)infos.size();
+        List<ProjLaunchInfo> infos = launcher()!.ComputeLaunchInfo(target);
+        uint count = (uint)infos.Count;
         for (uint i = 0; i < count; i++)
         {
             Beam beam = new Beam();

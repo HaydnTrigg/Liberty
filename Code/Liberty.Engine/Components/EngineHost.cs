@@ -1,4 +1,5 @@
 using Liberty.Engine.Scene;
+using Liberty.Engine.Scene.Animation;
 using Liberty.Platform;
 
 namespace Liberty.Engine.Components;
@@ -7,7 +8,11 @@ public static class EngineHost
 {
     private static bool started;
 
-    public static IEngineServices? Engine { get; set; }
+    public static SceneEngine Engine { get; set; } = null!;
+
+    public static AnimationComponent Anim { get; private set; } = null!;
+
+    public static Hardpoints Hardpoint { get; private set; } = null!;
 
     public static void Start(bool server)
     {
@@ -17,6 +22,19 @@ public static class EngineHost
         }
         started = true;
         Log.Trace(server ? "Engine: started for the server" : "Engine: started for the client");
+    }
+
+    public static void FindComponents()
+    {
+        Anim = Engine.GetComponent<AnimationComponent>()!;
+        Hardpoint = Engine.GetComponent<Hardpoints>()!;
+    }
+
+    public static void Release()
+    {
+        Engine = null!;
+        Anim = null!;
+        Hardpoint = null!;
     }
 
     public static void Stop()

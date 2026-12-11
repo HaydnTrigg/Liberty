@@ -1,10 +1,9 @@
 
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Synapse_Friction
+public partial class IVP_Synapse_Friction
 {
 	public void remove_friction_synapse_from_object()
 	{
@@ -21,7 +20,7 @@ public unsafe partial class IVP_Synapse_Friction
 
 	public void init_synapse_friction(IVP_Contact_Point friction,
 		IVP_Real_Object @object,
-		IVP_Compact_Edge* edge_in,
+		IVP_Compact_Edge edge_in,
 		IVP_SYNAPSE_POLYGON_STATUS status_in)
 	{
 		l_obj = @object;
@@ -37,52 +36,52 @@ public unsafe partial class IVP_Synapse_Friction
 
 	public int get_material_index()
 	{
-		return this.edge->get_triangle()->get_material_index();
+		return this.edge.get_triangle().get_material_index();
 	}
 
-	public IVP_BOOL is_same_as(IVP_Synapse_Real syn1)
+	public bool is_same_as(IVP_Synapse_Real syn1)
 	{
 		IVP_Synapse_Friction syn0 = this;
 
 		IVP_SYNAPSE_POLYGON_STATUS syn_stat = syn0.get_status();
-		if (syn_stat != syn1.get_status()) return IVP_FALSE;
+		if (syn_stat != syn1.get_status()) return false;
 
 		switch (syn_stat)
 		{
 			case IVP_ST_POINT:
 			{
-				IVP_Compact_Ledge* l0 = syn0.edge->get_compact_ledge();
-				IVP_Compact_Ledge* l1 = syn1.edge->get_compact_ledge();
-				if (l0 != l1) return IVP_FALSE;
+				IVP_Compact_Ledge l0 = syn0.edge.get_compact_ledge();
+				IVP_Compact_Ledge l1 = syn1.edge.get_compact_ledge();
+				if (l0 != l1) return false;
 
-				if (syn0.edge->get_start_point_index() != syn1.edge->get_start_point_index())
+				if (syn0.edge.get_start_point_index() != syn1.edge.get_start_point_index())
 				{
-					return IVP_FALSE;
+					return false;
 				}
-				return IVP_TRUE;
+				return true;
 			}
 			case IVP_ST_TRIANGLE:
 			{
-				if (syn0.edge->get_triangle() == syn1.edge->get_triangle())
+				if (syn0.edge.get_triangle() == syn1.edge.get_triangle())
 				{
-					return IVP_TRUE;
+					return true;
 				}
 				else
 				{
-					return IVP_FALSE;
+					return false;
 				}
 			}
 			case IVP_ST_BALL:
-				return IVP_TRUE;
+				return true;
 			case IVP_ST_EDGE:
 			{
-				if (syn0.edge == syn1.edge || syn0.edge->get_opposite() == syn1.edge)
+				if (syn0.edge == syn1.edge || syn0.edge.get_opposite() == syn1.edge)
 				{
-					return IVP_TRUE;
+					return true;
 				}
 				else
 				{
-					return IVP_FALSE;
+					return false;
 				}
 			}
 			default:
@@ -91,7 +90,7 @@ public unsafe partial class IVP_Synapse_Friction
 	}
 }
 
-public unsafe partial class IVP_Contact_Point
+public partial class IVP_Contact_Point
 {
 	public IVP_Contact_Point(IVP_Mindist md)
 	{
@@ -105,9 +104,9 @@ public unsafe partial class IVP_Contact_Point
 
 		if (syn1.get_status() == IVP_ST_TRIANGLE)
 		{
-			IVP_Compact_Edge* e1 = syn1.edge;
+			IVP_Compact_Edge e1 = syn1.edge;
 			IVP_U_Point wHesse_vecF_Fos = default;
-			IVP_Compact_Ledge_Solver.calc_hesse_vec_object_not_normized(e1, e1->get_compact_ledge(), ref wHesse_vecF_Fos);
+			IVP_Compact_Ledge_Solver.calc_hesse_vec_object_not_normized(e1, e1.get_compact_ledge(), ref wHesse_vecF_Fos);
 			inv_triangle_det = 1.0f / wHesse_vecF_Fos.real_length();
 		}
 
@@ -156,40 +155,37 @@ public unsafe partial class IVP_Contact_Point
 		IVP_Core core_a = info.contact_core[0];
 		IVP_Core core_b = info.contact_core[1];
 
-		fixed (IVP_U_Float_Point* span_friction_v = &info.span_friction_v[0])
+		tcb.init_reaction_solver_translation_ws(core_a, core_b, in info.contact_point_ws, in info.span_friction_v[0], in info.span_friction_v[1]);
+
+		IVP_DOUBLE a = span_friction_s[0] * es.i_delta_time - tcb.delta_velocity_ds.k[0];
+		IVP_DOUBLE b = span_friction_s[1] * es.i_delta_time - tcb.delta_velocity_ds.k[1];
+
+		ref IVP_U_Matrix3 tpm = ref tcb.m_velocity_ds_f_impulse_ds;
+
+		IVP_DOUBLE inv_a1 = 0, inv_b1 = 0, inv_a2 = 0, inv_b2 = 0;
+
+		IVP_DOUBLE tpm00 = tpm.get_elem(0, 0);
+		IVP_DOUBLE tpm01 = tpm.get_elem(0, 1);
+		IVP_DOUBLE tpm11 = tpm.get_elem(1, 1);
+
+		IVP_RETURN_TYPE ret = IVP_Inline_Math.invert_2x2_matrix(tpm00, tpm01, tpm01, tpm11, ref inv_a1, ref inv_b1, ref inv_a2, ref inv_b2);
+		if (ret != IVP_OK)
+			return 0.0f;
+
+		impulses.k[0] = inv_a1 * a + inv_b1 * b;
+		impulses.k[1] = inv_a2 * a + inv_b2 * b;
+
+		square_impulse = impulses.k[0] * impulses.k[0] + impulses.k[1] * impulses.k[1];
+
+		if (square_impulse > maximum_impulse_force * maximum_impulse_force)
 		{
-			tcb.init_reaction_solver_translation_ws(core_a, core_b, ref info.contact_point_ws, ref span_friction_v[0], ref span_friction_v[1], ref Unsafe.NullRef<IVP_U_Float_Point>());
-
-			IVP_DOUBLE a = span_friction_s[0] * es.i_delta_time - tcb.delta_velocity_ds.k[0];
-			IVP_DOUBLE b = span_friction_s[1] * es.i_delta_time - tcb.delta_velocity_ds.k[1];
-
-			ref IVP_U_Matrix3 tpm = ref tcb.m_velocity_ds_f_impulse_ds;
-
-			Span<IVP_DOUBLE> inv_mat2x2 = stackalloc IVP_DOUBLE[4];
-
-			IVP_DOUBLE tpm00 = tpm.get_elem(0, 0);
-			IVP_DOUBLE tpm01 = tpm.get_elem(0, 1);
-			IVP_DOUBLE tpm11 = tpm.get_elem(1, 1);
-
-			IVP_RETURN_TYPE ret = IVP_Inline_Math.invert_2x2_matrix(tpm00, tpm01, tpm01, tpm11, ref inv_mat2x2[0], ref inv_mat2x2[1], ref inv_mat2x2[2], ref inv_mat2x2[3]);
-			if (ret != IVP_OK)
-				return 0.0f;
-
-			impulses.k[0] = inv_mat2x2[0] * a + inv_mat2x2[1] * b;
-			impulses.k[1] = inv_mat2x2[2] * a + inv_mat2x2[3] * b;
-
-			square_impulse = impulses.k[0] * impulses.k[0] + impulses.k[1] * impulses.k[1];
-
-			if (square_impulse > maximum_impulse_force * maximum_impulse_force)
-			{
-				IVP_DOUBLE isum_impulse = IVP_Inline_Math.isqrt_float(square_impulse);
-				IVP_DOUBLE f = maximum_impulse_force * isum_impulse;
-				impulses.k[0] *= f;
-				impulses.k[1] *= f;
-			}
-
-			tcb.exert_impulse_dim2(core_a, core_b, ref impulses);
+			IVP_DOUBLE isum_impulse = IVP_Inline_Math.isqrt_float(square_impulse);
+			IVP_DOUBLE f = maximum_impulse_force * isum_impulse;
+			impulses.k[0] *= f;
+			impulses.k[1] *= f;
 		}
+
+		tcb.exert_impulse_dim2(core_a, core_b, ref impulses);
 
 		IVP_FLOAT e = square_impulse * es.delta_time * es.delta_time;
 		e *= (span_friction_s[0] * span_friction_s[0] + span_friction_s[1] * span_friction_s[1]);
@@ -247,19 +243,19 @@ public unsafe partial class IVP_Contact_Point
 			core[i] = get_synapse(i).get_object().get_core();
 		}
 		IVP_DOUBLE virt_mass_mindist_no_dir;
-		if (core[0].physical_unmoveable != IVP_FALSE)
+		if (core[0].physical_unmoveable)
 		{
 			virt_mass_mindist_no_dir = core[1].calc_virt_mass_worst_case(in tmp_contact_info.contact_point_cs[1]);
 		}
 		else
 		{
-			if (core[1].physical_unmoveable != IVP_FALSE)
+			if (core[1].physical_unmoveable)
 			{
 				virt_mass_mindist_no_dir = core[0].calc_virt_mass_worst_case(in tmp_contact_info.contact_point_cs[0]);
 			}
 			else
 			{
-				Span<IVP_DOUBLE> vmass_no_dir = stackalloc IVP_DOUBLE[2];
+				IVP_Array2<IVP_DOUBLE> vmass_no_dir = default;
 				for (int j = 0; j < 2; j++)
 				{
 					vmass_no_dir[j] = core[j].calc_virt_mass_worst_case(in tmp_contact_info.contact_point_cs[j]);
@@ -270,7 +266,7 @@ public unsafe partial class IVP_Contact_Point
 		this.inv_virt_mass_mindist_no_dir = 1.0f / virt_mass_mindist_no_dir;
 	}
 
-	internal IVP_BOOL is_same_as(IVP_Mindist md2)
+	internal bool is_same_as(IVP_Mindist md2)
 	{
 		IVP_Synapse_Friction sy00 = this.get_synapse(0);
 		IVP_Synapse_Friction sy01 = this.get_synapse(1);
@@ -279,19 +275,19 @@ public unsafe partial class IVP_Contact_Point
 
 		if (sy00.l_obj == sy10.l_obj && sy01.l_obj == sy11.l_obj)
 		{
-			if (sy00.is_same_as(sy10) != IVP_FALSE && sy01.is_same_as(sy11) != IVP_FALSE)
+			if (sy00.is_same_as(sy10) && sy01.is_same_as(sy11))
 			{
-				return IVP_TRUE;
+				return true;
 			}
 		}
 		if (sy01.l_obj == sy10.l_obj && sy00.l_obj == sy11.l_obj)
 		{
-			if (sy01.is_same_as(sy10) != IVP_FALSE && sy00.is_same_as(sy11) != IVP_FALSE)
+			if (sy01.is_same_as(sy10) && sy00.is_same_as(sy11))
 			{
-				return IVP_TRUE;
+				return true;
 			}
 		}
-		return IVP_FALSE;
+		return false;
 	}
 }
 
@@ -353,7 +349,7 @@ public partial class IVP_Friction_Core_Pair
 			IVP_Impact_Solver_Long_Term info = my_dist.tmp_contact_info;
 			my_dist.read_materials_for_contact_situation(info);
 
-			if (info.friction_is_broken == IVP_TRUE)
+			if (info.friction_is_broken)
 			{
 				total_number_remaining--;
 				my_fs.delete_friction_distance(my_dist);
@@ -405,7 +401,7 @@ public partial class IVP_Friction_Core_Pair
 	}
 }
 
-public unsafe partial class IVP_Friction_Solver
+public partial class IVP_Friction_Solver
 {
 	public static void ease_two_mindists(IVP_Contact_Point dist0, IVP_Contact_Point dist1,
 		ref IVP_U_Float_Point ease_diff_vec0, ref IVP_U_Float_Point ease_diff_vec1,
@@ -468,7 +464,7 @@ public unsafe partial class IVP_Friction_Solver
 
 		IVP_DOUBLE easing_factor = 1.0f / ((IVP_DOUBLE)total_n + P_DOUBLE_EPS);
 
-		Span<IVP_U_Float_Point> ease_diff_force_vec_stack = stackalloc IVP_U_Float_Point[total_n];
+		IVP_U_Float_Point[] ease_diff_force_vec_stack = new IVP_U_Float_Point[total_n];
 
 		int i = 0;
 		for (i = my_pair.fr_dists.len() - 1; i >= 0; i--)
@@ -519,14 +515,12 @@ public unsafe partial class IVP_Friction_Solver
 		l_environment = fri_sys.l_environment;
 		es = es_in;
 
-		IVP_U_Memory my_mem = fri_sys.l_environment.get_memory_manager();
 		dist_change_mat.columns = fri_sys.friction_dist_number - fri_sys.complex_not_necessary_number;
 		dist_change_mat.calc_aligned_row_len();
 
-		dist_change_mat.matrix_values = (IVP_DOUBLE*)my_mem.get_mem((uint)((dist_change_mat.aligned_row_len * dist_change_mat.columns + IVP_VECFPU_SIZE - 1) * sizeof(IVP_DOUBLE)));
-		dist_change_mat.desired_vector = (IVP_DOUBLE*)my_mem.get_mem((uint)(dist_change_mat.aligned_row_len * sizeof(IVP_DOUBLE)));
-		dist_change_mat.result_vector = (IVP_DOUBLE*)my_mem.get_mem((uint)(dist_change_mat.aligned_row_len * sizeof(IVP_DOUBLE)));
-		dist_change_mat.align_matrix_values();
+		dist_change_mat.matrix_values = new IVP_DOUBLE[dist_change_mat.aligned_row_len * dist_change_mat.columns];
+		dist_change_mat.desired_vector = new IVP_DOUBLE[dist_change_mat.aligned_row_len];
+		dist_change_mat.result_vector = new IVP_DOUBLE[dist_change_mat.aligned_row_len];
 	}
 }
 
@@ -565,9 +559,9 @@ public partial class IVP_Friction_System
 		core1.reset_freeze_check_values();
 
 		this.remove_dist_from_system(old_dist);
-		if (this.dist_removed_update_pair_info(old_dist) == IVP_TRUE)
+		if (this.dist_removed_update_pair_info(old_dist))
 		{
-			this.union_find_necessary = IVP_TRUE;
+			this.union_find_necessary = true;
 		}
 		IVP_Friction_Info_For_Core fr_info0, fr_info1;
 		fr_info0 = core0.get_friction_info(this);
@@ -578,14 +572,14 @@ public partial class IVP_Friction_System
 		{
 			core0.delete_friction_info(fr_info0);
 			this.remove_core_from_system(core0);
-			core0.sim_unit_of_core.union_find_needed_for_sim_unit = IVP_TRUE;
+			core0.sim_unit_of_core.union_find_needed_for_sim_unit = true;
 		}
 		fr_info1.friction_info_delete_friction_dist(old_dist);
 		if (fr_info1.dist_number() == 0)
 		{
 			core1.delete_friction_info(fr_info1);
 			this.remove_core_from_system(core1);
-			core1.sim_unit_of_core.union_find_needed_for_sim_unit = IVP_TRUE;
+			core1.sim_unit_of_core.union_find_needed_for_sim_unit = true;
 		}
 
 		for (int i = 0; i < 0; i++)
@@ -702,7 +696,7 @@ public partial class IVP_Friction_System
 			IVP_Core obj0, obj1;
 			obj0 = fr_pair.objs[0];
 			obj1 = fr_pair.objs[1];
-			if (obj0.physical_unmoveable != IVP_FALSE || obj1.physical_unmoveable != IVP_FALSE)
+			if (obj0.physical_unmoveable || obj1.physical_unmoveable)
 			{
 				continue;
 			}
@@ -719,7 +713,7 @@ public partial class IVP_Friction_System
 		for (int i1 = fr_sys.cores_of_friction_system.len() - 1; i1 >= 0; i1--)
 		{
 			IVP_Core obj = fr_sys.cores_of_friction_system.element_at(i1);
-			if (obj.physical_unmoveable == IVP_FALSE)
+			if (!obj.physical_unmoveable)
 			{
 				first_father = obj.union_find_get_father();
 			}
@@ -728,7 +722,7 @@ public partial class IVP_Friction_System
 		for (int i2 = fr_sys.cores_of_friction_system.len() - 1; i2 >= 0; i2--)
 		{
 			IVP_Core obj = fr_sys.cores_of_friction_system.element_at(i2);
-			if (obj.physical_unmoveable != IVP_FALSE)
+			if (obj.physical_unmoveable)
 			{
 				continue;
 			}
@@ -752,7 +746,7 @@ public partial class IVP_Friction_System
 			for (int j = fr_sys.cores_of_friction_system.len() - 1; j >= 0; j--)
 			{
 				IVP_Core obj = fr_sys.cores_of_friction_system.element_at(j);
-				if (obj.physical_unmoveable != IVP_FALSE)
+				if (obj.physical_unmoveable)
 				{
 					IVP_Friction_Info_For_Core fr_i = new IVP_Friction_Info_For_Core();
 					fr_i.l_friction_system = new_fr_sys;
@@ -779,14 +773,14 @@ public partial class IVP_Friction_System
 				IVP_Core robj = fr_pair.objs[0];
 				IVP_Core robj2 = fr_pair.objs[1];
 				IVP_Friction_Info_For_Core fr_i_old = null, fr_i_new = null;
-				if (robj.physical_unmoveable != IVP_FALSE)
+				if (robj.physical_unmoveable)
 				{
 					IVP_Core ct;
 					ct = robj2;
 					robj2 = robj;
 					robj = ct;
 				}
-				if (robj2.physical_unmoveable != IVP_FALSE)
+				if (robj2.physical_unmoveable)
 				{
 					fr_i_old = robj2.get_friction_info(fr_sys);
 					fr_i_new = robj2.get_friction_info(new_fr_sys);
@@ -799,16 +793,16 @@ public partial class IVP_Friction_System
 					for (int k = fr_pair.fr_dists.len() - 1; k >= 0; k--)
 					{
 						IVP_Contact_Point fr_dist = fr_pair.fr_dists.element_at(k);
-						int found_mine = 0;
+						bool found_mine = false;
 						IVP_Contact_Point mindist;
 						for (mindist = fr_sys.get_first_friction_dist(); mindist != null; mindist = fr_sys.get_next_friction_dist(mindist))
 						{
 							if (mindist == fr_dist)
 							{
-								found_mine = 1;
+								found_mine = true;
 							}
 						}
-						if (found_mine == 0)
+						if (!found_mine)
 						{
 							throw ivp_fatal_error();
 						}
@@ -828,7 +822,7 @@ public partial class IVP_Friction_System
 			for (int l = fr_sys.cores_of_friction_system.len() - 1; l >= 0; l--)
 			{
 				IVP_Core obj = fr_sys.cores_of_friction_system.element_at(l);
-				if (obj.physical_unmoveable != IVP_FALSE)
+				if (obj.physical_unmoveable)
 				{
 					IVP_Friction_Info_For_Core fr_i_new = obj.get_friction_info(new_fr_sys);
 					IVP_Friction_Info_For_Core fr_i_old = obj.get_friction_info(fr_sys);
@@ -982,7 +976,7 @@ public partial class IVP_Mutual_Energizer
 
 	public void init_mutual_energizer(IVP_Core core0, IVP_Core core1)
 	{
-		if (core1.physical_unmoveable != IVP_FALSE)
+		if (core1.physical_unmoveable)
 		{
 			this.core[0] = core1;
 			this.core[1] = core0;
@@ -1013,7 +1007,7 @@ public partial class IVP_Mutual_Energizer
 		{
 			trans_inertia[1] = core[1].get_mass();
 			inv_trans_inertia[1] = core[1].get_inv_mass();
-			if (core[0].physical_unmoveable != IVP_FALSE)
+			if (core[0].physical_unmoveable)
 			{
 				trans_inertia[0] = 10000 * trans_inertia[1];
 				inv_trans_inertia[0] = inv_trans_inertia[1] * (1.0f / 10000.0f);
@@ -1039,7 +1033,7 @@ public partial class IVP_Mutual_Energizer
 	{
 		IVP_DOUBLE rot_impulse = calc_impulse_to_reduce_energy_level(rot_speed_potential, inv_rot_inertia[0], inv_rot_inertia[1], percent_energy_to_destroy * rot_energy_potential);
 		IVP_DOUBLE trans_impulse = calc_impulse_to_reduce_energy_level(trans_speed_potential, inv_trans_inertia[0], inv_trans_inertia[1], percent_energy_to_destroy * trans_energy_potential);
-		if (core[0].physical_unmoveable == IVP_FALSE)
+		if (!core[0].physical_unmoveable)
 		{
 			core[0].speed_change.add_multiple(in trans_vec_world, inv_trans_inertia[0] * trans_impulse);
 			core[0].rot_speed_change.add_multiple(in rot_vec_obj[0], inv_rot_inertia[0] * rot_impulse);
@@ -1082,9 +1076,9 @@ public partial class IVP_Core
 		return on_top;
 	}
 
-	public IVP_BOOL grow_friction_system()
+	public bool grow_friction_system()
 	{
-		IVP_BOOL grew_new_contact_point = IVP_FALSE;
+		bool grew_new_contact_point = false;
 
 		IVP_Core start_core = this;
 		int c;
@@ -1110,9 +1104,9 @@ public partial class IVP_Core
 				{
 					other_core = my_mindist.get_synapse(1).get_object().get_core();
 				}
-				if (other_core.physical_unmoveable != IVP_FALSE)
+				if (other_core.physical_unmoveable)
 				{
-					if (this.physical_unmoveable != IVP_FALSE)
+					if (this.physical_unmoveable)
 					{
 						my_mindist.Delete();
 					}
@@ -1122,7 +1116,7 @@ public partial class IVP_Core
 				IVP_Friction_Info_For_Core fr_info = other_core.moveable_core_has_friction_info();
 				if (fr_info != null)
 				{
-					goto next_in_loop;
+					continue;
 				}
 
 				my_mindist.recalc_mindist();
@@ -1136,17 +1130,14 @@ public partial class IVP_Core
 				if (mindist_distance < ivp_mindist_settings.max_distance_for_friction)
 				{
 					IVP_Friction_System affected_friction_system = null;
-					IVP_BOOL having_new_dist = IVP_FALSE;
-					this.environment.sim_unit_mem.start_memory_transaction();
-					my_mindist.try_to_generate_managed_friction(ref affected_friction_system, ref having_new_dist, this.sim_unit_of_core, IVP_TRUE);
-					this.environment.sim_unit_mem.end_memory_transaction();
-					if (having_new_dist == IVP_TRUE)
+					bool having_new_dist = false;
+					my_mindist.try_to_generate_managed_friction(ref affected_friction_system, ref having_new_dist, this.sim_unit_of_core, true);
+					if (having_new_dist)
 					{
-						grew_new_contact_point = IVP_TRUE;
+						grew_new_contact_point = true;
 						other_core.reset_freeze_check_values();
 					}
 				}
-			next_in_loop:;
 			}
 		}
 
@@ -1166,11 +1157,11 @@ public partial class IVP_Friction_Sys_Energy
 		}
 
 		l_friction_system.fs_recalc_all_contact_points();
-		if (es.sim_unit.sim_unit_just_slowed_down != IVP_FALSE)
+		if (es.sim_unit.sim_unit_just_slowed_down)
 		{
 			l_friction_system.clear_integrated_anti_energy();
 		}
-		if (es.sim_unit.sim_unit_has_fast_objects == IVP_FALSE)
+		if (!es.sim_unit.sim_unit_has_fast_objects)
 		{
 			l_friction_system.remove_energy_gained_by_real_friction();
 		}
@@ -1190,7 +1181,7 @@ public partial class IVP_Friction_Sys_Static
 
 		cp.static_friction_single(es, ivp_mindist_settings.friction_dist, 1.0f);
 
-		if ((cp.get_gap_length() >= ivp_mindist_settings.max_distance_for_friction) || (cp.get_lt().friction_is_broken == IVP_TRUE))
+		if ((cp.get_gap_length() >= ivp_mindist_settings.max_distance_for_friction) || (cp.get_lt().friction_is_broken))
 		{
 			l_friction_system.delete_friction_distance(cp);
 			return;
@@ -1213,17 +1204,17 @@ public partial class IVP_Friction_Sys_Static
 			IVP_Friction_System temp_sys = l_friction_system;
 			l_friction_system = null;
 			temp_sys.Delete();
-			es.sim_unit.union_find_needed_for_sim_unit = IVP_TRUE;
+			es.sim_unit.union_find_needed_for_sim_unit = true;
 			return;
 		}
-		if (l_friction_system.union_find_necessary != IVP_FALSE)
+		if (l_friction_system.union_find_necessary)
 		{
-			l_friction_system.union_find_necessary = IVP_FALSE;
+			l_friction_system.union_find_necessary = false;
 			IVP_Core obj = l_friction_system.union_find_fr_sys();
 			if (obj != null)
 			{
 				l_friction_system.split_friction_system(obj);
-				obj.sim_unit_of_core.union_find_needed_for_sim_unit = IVP_TRUE;
+				obj.sim_unit_of_core.union_find_needed_for_sim_unit = true;
 			}
 		}
 	}

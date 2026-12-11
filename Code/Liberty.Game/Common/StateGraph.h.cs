@@ -15,7 +15,7 @@ namespace Liberty.Game.Common
 
         public int id;
         public int escort;
-        public string name { get; set => field = Text.Fit(value, 63); } = "";
+        public string name = "";
         public float[][] weights = Arrays.Jagged<float>(21, 21);
     }
 }

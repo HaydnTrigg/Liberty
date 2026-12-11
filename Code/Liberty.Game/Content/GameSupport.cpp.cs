@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
+using Liberty.Files.Ini;
 using static Liberty.Game.Content.GameSupport_cpp;
 
 public partial class GameSupport
@@ -16,7 +19,7 @@ public partial class GameSupport
     protected override void Destruct()
     {
         ClearContentData();
-        ((TimerMessageRouter?)g_message_router)?.Delete();
+        ((TimerMessageRouter?)ContentModule.Current.g_message_router)?.Delete();
         base.Destruct();
     }
 
@@ -27,10 +30,10 @@ public partial class GameSupport
             case (int)CONTROLLER_MSG_HEARTBEAT:
             {
                 float time = (float)data!;
-                s_game_time += time;
-                foreach (ref StdPair<uint, MPlayer?> player in g_players)
+                ContentModule.Current.s_game_time += time;
+                foreach (KeyValuePair<uint, MPlayer?> player in ContentModule.Current.g_players)
                 {
-                    player.second!.add_time(time);
+                    player.Value!.add_time(time);
                 }
                 break;
             }
@@ -182,7 +185,7 @@ public partial class GameSupport
 
             case (int)CONTROLLER_MSG_SAVE_GAME:
             {
-                CFile? file = (CFile?)data;
+                TextWriter? file = (TextWriter?)data;
                 SaveLockedGates(file);
                 break;
             }
@@ -194,7 +197,7 @@ public partial class GameSupport
         RemovePlayer(message!.client);
 
         MPlayer player = new MPlayer(message.client);
-        g_players[message.client] = player;
+        ContentModule.Current.g_players[message.client] = player;
         message.ini!.reset();
         player.load(message.ini);
     }
@@ -204,12 +207,12 @@ public static partial class Globals
 {
     public static uint NextSerialNumber()
     {
-        return ++s_serial_number;
+        return ++ContentModule.Current.s_serial_number;
     }
 
     public static double GetGameTime()
     {
-        return s_game_time;
+        return ContentModule.Current.s_game_time;
     }
 
     public static double GetTimeDifference(double a, double b)
@@ -224,8 +227,6 @@ public static partial class Globals
 
 internal static partial class GameSupport_cpp
 {
-    internal static double s_game_time = 0.0;
-    internal static uint s_serial_number = 0;
 
     internal const int MAX_PATH_POINTS = 99;
     internal const float PLAYER_PATH_RADIUS = 500.0f;
@@ -244,18 +245,18 @@ internal static partial class GameSupport_cpp
         }
         system.load(false);
 
-        StdList<GuideWaypoint> path = new();
+        List<GuideWaypoint> path = new();
         bool found = FindPlayerPath(system, request.from, request.to, path, PLAYER_PATH_RADIUS);
 
         answer.failed = !found;
         Vector last = new Vector(0.0f, 0.0f, 0.0f);
         foreach (GuideWaypoint waypoint in path)
         {
-            if (last != waypoint.start && (!answer.waypoints.empty() || waypoint.start_ring != 0))
+            if (last != waypoint.start && (answer.waypoints.Count != 0 || waypoint.start_ring != 0))
             {
-                answer.waypoints.push_back(new BestPathWaypoint { position = waypoint.start, @object = waypoint.start_ring, system = request.fromSystem });
+                answer.waypoints.Add(new BestPathWaypoint { position = waypoint.start, @object = waypoint.start_ring, system = request.fromSystem });
             }
-            answer.waypoints.push_back(new BestPathWaypoint { position = waypoint.end, @object = waypoint.end_ring, system = request.fromSystem });
+            answer.waypoints.Add(new BestPathWaypoint { position = waypoint.end, @object = waypoint.end_ring, system = request.fromSystem });
             last = waypoint.end;
         }
         Pub.Player.ReturnBestPath(request.client, answer);
@@ -266,11 +267,11 @@ internal static partial class GameSupport_cpp
     {
         BestPath answer = new();
         answer.id = request!.id;
-        StdList<uint> systems = GetSystemPath(request.fromSystem, request.toSystem, (int)CONNECTION_JUMP_GATE);
+        List<uint> systems = GetSystemPath(request.fromSystem, request.toSystem, (int)CONNECTION_JUMP_GATE);
         VectorSet<uint> locked = new();
         GetLockedGates(request.client, locked);
 
-        if (systems.size() < 2)
+        if (systems.Count < 2)
         {
             answer.failed = true;
             Pub.Player.ReturnBestPath(request.client, answer);
@@ -278,16 +279,15 @@ internal static partial class GameSupport_cpp
         }
 
         bool failed = false;
-        StdList<uint>.Iterator next = systems.begin();
-        ++next;
+        int next = 1;
         uint current = request.fromSystem;
         uint previous = current;
         do
         {
             uint next_system;
-            if (next != systems.end())
+            if (next < systems.Count)
             {
-                next_system = next.Value;
+                next_system = systems[next];
                 next++;
             }
             else
@@ -312,7 +312,7 @@ internal static partial class GameSupport_cpp
             {
                 uint entry = GetNextJump(current, previous, (int)CONNECTION_JUMP_GATE);
                 GetJumpPosition(current, entry, ref from);
-                if (locked.contains(entry))
+                if (locked.Contains(entry))
                 {
                     system.unload();
                     failed = true;
@@ -334,7 +334,7 @@ internal static partial class GameSupport_cpp
                 to_jump = true;
             }
 
-            StdList<GuideWaypoint> path = new();
+            List<GuideWaypoint> path = new();
             if (!PlanWaypoints(system, from, to, path, PATH_RADIUS))
             {
                 system.unload();
@@ -342,27 +342,27 @@ internal static partial class GameSupport_cpp
                 break;
             }
 
-            StdVector<BestPathWaypoint> points = answer.waypoints;
-            int first = points.size();
+            global::System.Collections.Generic.List<BestPathWaypoint> points = answer.waypoints;
+            int first = points.Count;
             Vector last = new Vector(0.0f, 0.0f, 0.0f);
             foreach (GuideWaypoint waypoint in path)
             {
-                if (points.size() >= MAX_PATH_POINTS - 1)
+                if (points.Count >= MAX_PATH_POINTS - 1)
                 {
                     break;
                 }
 
-                if (last != waypoint.start && (!points.empty() || waypoint.start_ring != 0))
+                if (last != waypoint.start && (points.Count != 0 || waypoint.start_ring != 0))
                 {
-                    points.push_back(new BestPathWaypoint { position = waypoint.start, @object = waypoint.start_ring, system = current });
+                    points.Add(new BestPathWaypoint { position = waypoint.start, @object = waypoint.start_ring, system = current });
                 }
-                points.push_back(new BestPathWaypoint { position = waypoint.end, @object = waypoint.end_ring, system = current });
+                points.Add(new BestPathWaypoint { position = waypoint.end, @object = waypoint.end_ring, system = current });
                 last = waypoint.end;
             }
 
-            if (points.size() > first && to_jump)
+            if (points.Count > first && to_jump)
             {
-                points.back().@object = jump;
+                global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(points)[^1].@object = jump;
             }
 
             system.unload();
@@ -374,12 +374,12 @@ internal static partial class GameSupport_cpp
             previous = current;
             current = next_system;
         }
-        while (answer.waypoints.size() < MAX_PATH_POINTS - 1);
+        while (answer.waypoints.Count < MAX_PATH_POINTS - 1);
 
         answer.failed = failed;
         if (failed)
         {
-            answer.waypoints.clear();
+            answer.waypoints.Clear();
         }
         Pub.Player.ReturnBestPath(request.client, answer);
     }
@@ -395,15 +395,15 @@ internal static partial class GameSupport_cpp
         {
             FLPACKET_REPRELATION entry = default;
             entry.group = group;
-            if (Pub.Reputation.GetGroupFeelingsTowards(rep, group, ref entry.feeling) != 0)
+            if (!Pub.Reputation.GetGroupFeelingsTowards(rep, group, ref entry.feeling))
             {
                 entry.feeling = 0.0f;
             }
-            feelings.push_back(entry);
+            feelings.Add(entry);
             return true;
         }
 
-        public StdVector<FLPACKET_REPRELATION> feelings = new();
+        public List<FLPACKET_REPRELATION> feelings = new();
         public int rep;
     }
 
@@ -418,8 +418,8 @@ internal static partial class GameSupport_cpp
         Pub.Reputation.EnumerateGroups(reputations);
 
         PlayerStats stats = new();
-        stats.kills.resize(player!.get_ship_kill_types());
-        player.get_ship_kills(stats.kills.data());
+        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(stats.kills, player!.get_ship_kill_types());
+        player.get_ship_kills(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(stats.kills));
         stats.missionsCompleted = player.get_rm_completed(RM_TYPE_COMPLETED_ONLY);
         for (byte type = 0; type < RM_TYPE_COUNT; type++)
         {
@@ -438,17 +438,17 @@ internal static partial class GameSupport_cpp
         {
             float rank = 0.0f;
             Pub.Reputation.GetRank(rep, ref rank);
-            stats.rank = CRuntime.LegacyFtol(rank);
+            stats.rank = CNumbers.LegacyFtol(rank);
         }
 
         int cash = 0;
         Pub.Player.InspectCash(client, ref cash);
         float assets = 0.0f;
         Pub.Player.GetAssetValue(client, ref assets);
-        stats.worth = cash + CRuntime.LegacyFtol(assets);
+        stats.worth = cash + CNumbers.LegacyFtol(assets);
         Pub.Player.GetMoneyNeededToNextRank(client, ref stats.moneyToNextRank);
 
-        stats.feelings = reputations.feelings;
+        stats.feelings.AddRange(reputations.feelings);
         Pub.Player.ReturnPlayerStats(client, stats);
     }
 
@@ -462,18 +462,18 @@ internal static partial class GameSupport_cpp
         GetShipClasses(archetype, info.members);
 
         MPlayer? player = FindPlayer(client);
-        info.rep.Assign(player);
+        info.rep.CopyFrom(player);
         info.system = player!.get_system();
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.SpaceObj.GetType(info.ship, ref type);
         if ((type & OBJ_FIGHTER) != 0)
         {
-            info.members.insert(SHIPCLASS_FIGHTER);
+            info.members.AddUnique(SHIPCLASS_FIGHTER);
         }
         else if ((type & OBJ_FREIGHTER) != 0)
         {
-            info.members.insert(SHIPCLASS_FREIGHTER);
+            info.members.AddUnique(SHIPCLASS_FREIGHTER);
         }
 
         player.set_ship(new PlayerShip(info));
@@ -494,7 +494,7 @@ internal static partial class GameSupport_cpp
         const uint NONE = unchecked((uint)-1);
         uint entry = NONE;
         uint target = NONE;
-        for (uint i = 0; i < (uint)lane!.rings.size(); i++)
+        for (uint i = 0; i < (uint)lane!.rings.Count; i++)
         {
             if (lane.rings[(int)i].ring == message.ring1)
             {
@@ -516,12 +516,12 @@ internal static partial class GameSupport_cpp
 
         if (entry < target)
         {
-            ship.set_lane_rings(message.ring1, lane.rings.back().ring);
+            ship.set_lane_rings(message.ring1, lane.rings[^1].ring);
             system.enter_trade_lane(message.ring1, 1, ship.get_id());
         }
         else
         {
-            ship.set_lane_rings(message.ring1, lane.rings.front().ring);
+            ship.set_lane_rings(message.ring1, lane.rings[0].ring);
             system.enter_trade_lane(message.ring1, -1, ship.get_id());
         }
     }
@@ -539,11 +539,16 @@ internal static partial class GameSupport_cpp
 
     internal static void RemovePlayer(uint client)
     {
-        StdMap<uint, MPlayer?>.Iterator it = g_players.find(client);
-        if (it != g_players.end())
+        if (ContentModule.Current.g_players.TryGetValue(client, out MPlayer? player))
         {
-            it.Value.second!.Delete();
-            g_players.erase(it);
+            player!.Delete();
+            ContentModule.Current.g_players.Remove(client);
         }
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal double s_game_time = 0.0;
+    internal uint s_serial_number = 0;
 }

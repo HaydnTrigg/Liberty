@@ -1,11 +1,13 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Linq;
 using static Liberty.Game.Content.SystemShips_cpp;
 
 public partial class SystemInfo
 {
 
-    public void collect_dock_targets(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, in Vector position, float radius, uint type, StdVector<uint> targets)
+    public void collect_dock_targets(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, in Vector position, float radius, ObjectType type, List<uint> targets)
     {
         global::System.Span<uint> found = stackalloc uint[32];
         uint count = 0;
@@ -18,7 +20,7 @@ public partial class SystemInfo
                 continue;
             }
 
-            uint object_type = 0;
+            ObjectType object_type = OBJ_NONE;
             Pub.SpaceObj.GetType(found[(int)i], ref object_type);
             if (!CanDockWith(classes, rep, affiliation, 0, found[(int)i]))
             {
@@ -37,35 +39,34 @@ public partial class SystemInfo
                 Pub.SpaceObj.GetDockingTarget(found[(int)i], ref dock);
                 if (dock != 0)
                 {
-                    targets.push_back(found[(int)i]);
+                    targets.Add(found[(int)i]);
                 }
                 continue;
             }
 
-            targets.push_back(found[(int)i]);
+            targets.Add(found[(int)i]);
         }
     }
 
-    public uint pick_dock_target(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, in Vector position, float radius, uint type)
+    public uint pick_dock_target(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, in Vector position, float radius, ObjectType type)
     {
-        StdVector<uint> targets = new();
+        List<uint> targets = new();
         collect_dock_targets(classes, rep, affiliation, exclude, position, radius, type, targets);
 
-        int count = targets.size();
+        int count = targets.Count;
         if (count == 0)
         {
             return 0;
         }
-        return targets[CRuntime.rand() * count / 0x8000];
+        return targets[GameRandom.Next(count)];
     }
 
-    public uint pick_target(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, SystemPatrolPath table, int min, int max, float min_distance, uint type)
+    public uint pick_target(VectorSet<uint> classes, int rep, uint affiliation, uint exclude, SystemPatrolPath table, int min, int max, float min_distance, ObjectType type)
     {
         VectorSet<PatrolPathObject> entries = new();
         table.collect(entries, min, max, type);
 
-        StdVector<uint> targets = new();
-        targets.reserve(entries.size());
+        List<uint> targets = new(entries.Count);
         foreach (PatrolPathObject entry in entries)
         {
             uint @object = entry.@object;
@@ -90,25 +91,25 @@ public partial class SystemInfo
                 continue;
             }
 
-            uint object_type = 0;
+            ObjectType object_type = OBJ_NONE;
             if (IsDockTarget(classes, rep, affiliation, @object, ref object_type))
             {
-                targets.push_back(@object);
+                targets.Add(@object);
             }
         }
 
-        if (targets.empty())
+        if (targets.Count == 0)
         {
             return 0;
         }
 
-        int count = targets.size();
-        return targets[CRuntime.rand() * count / 0x8000];
+        int count = targets.Count;
+        return targets[GameRandom.Next(count)];
     }
 
-    public void send_comm(uint sender, uint receiver, uint line, uint voice, uint name, in Costume costume, float delay)
+    public void send_comm(uint sender, uint receiver, uint line, uint voice, uint name, Costume? costume, float delay)
     {
-        SendNpcComm(sender, receiver, ref line, 1, voice, name, in costume, 0, delay, true);
+        SendNpcComm(sender, receiver, [line], voice, name, costume, 0, delay, true);
     }
 
     public void cancel_comm(uint comm)
@@ -134,7 +135,7 @@ public partial class SystemInfo
 
     public void add_player(MPlayer? player)
     {
-        players.insert(player);
+        players.AddUnique(player);
     }
 
     public void despawn_all()
@@ -147,7 +148,7 @@ public partial class SystemInfo
             }
         }
 
-        StdList<NpcShip?> ship_list = ships.Clone();
+        List<NpcShip?> ship_list = new(ships);
         foreach (NpcShip? ship in ship_list)
         {
             ship!.destroy();
@@ -158,7 +159,7 @@ public partial class SystemInfo
 
     public void remove_player(MPlayer? player)
     {
-        players.remove(player);
+        players.Remove(player);
         if (Pub.SinglePlayer())
         {
             despawn_all();
@@ -173,7 +174,7 @@ public partial class SystemInfo
         }
     }
 
-    public StdVector<MPlayer?> get_players()
+    public VectorSet<MPlayer?> get_players()
     {
         return players;
     }
@@ -209,16 +210,16 @@ public partial class SystemInfo
         return near_player;
     }
 
-    public void get_players_near(in Vector position, float radius, StdVector<MPlayer?> nearby)
+    public void get_players_near(in Vector position, float radius, List<MPlayer?> nearby)
     {
-        nearby.clear();
+        nearby.Clear();
 
         float radius_squared = radius * radius;
         foreach (MPlayer? player in players)
         {
             if (player!.has_ship() && (position - player.get_ship()!.get_position()).MagnitudeSquared() <= radius_squared)
             {
-                nearby.push_back(player);
+                nearby.Add(player);
             }
         }
     }
@@ -316,45 +317,41 @@ public partial class SystemInfo
         return false;
     }
 
-    public int create_ship(NpcShipInfo info, uint queue, ref NpcShip? ship)
+    public bool create_ship(NpcShipInfo info, uint queue, out NpcShip? ship)
     {
         NpcShipInfo ship_info = info.Clone();
         ship_info.system = this;
 
         if (!IsNullID(queue))
         {
-            int queued = QueueNpcShip(ship_info, queue, ref ship);
+            bool queued = QueueNpcShip(ship_info, queue, out ship);
             ship_info.Delete();
             return queued;
         }
 
         NpcShip created = new NpcShip(ship_info);
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref ship))
-        {
-            ship = created;
-        }
-        ships.push_back(created);
+        ship = created;
+        ships.Add(created);
 
         ObjDistance? @object = created;
         SendContentMessage(ALL_OBJECTS, CONTENT_MSG_NPC_CREATED, @object);
         ship_info.Delete();
-        return 0;
+        return false;
     }
 
-    public void create_ships(StdList<NpcShipInfo> infos, uint queue, StdList<NpcShip?>? created)
+    public void create_ships(List<NpcShipInfo> infos, uint queue, List<NpcShip?>? created)
     {
         foreach (NpcShipInfo info in infos)
         {
-            NpcShip? ship = null;
-            int code = create_ship(info, queue, ref ship);
-            if (code != 0 && info.controller == g_space_pop_controller)
+            bool queued = create_ship(info, queue, out NpcShip? ship);
+            if (queued && info.controller == ContentModule.Current.g_space_pop_controller)
             {
                 return;
             }
 
             if (created != null && ship != null)
             {
-                created.push_back(ship);
+                created.Add(ship);
             }
         }
     }
@@ -395,7 +392,7 @@ public partial class SystemInfo
         foreach (NpcShip? ship in ships)
         {
             string name = ship!.nickname;
-            if (CRuntime.StrCmp(nickname, name) == 0)
+            if (nickname == name)
             {
                 return ship;
             }
@@ -426,12 +423,12 @@ public partial class SystemInfo
             return 0;
         }
 
-        if (CRuntime.StrCmp(nickname, PLAYER_NICKNAME) == 0)
+        if (nickname == PLAYER_NICKNAME)
         {
             MPlayer? player = FindPlayerByMission(mission);
-            if (player == null && Pub.SinglePlayer() && !g_players.empty())
+            if (player == null && Pub.SinglePlayer() && ContentModule.Current.g_players.Count != 0)
             {
-                player = g_players.begin().Value.second;
+                player = ContentModule.Current.g_players.First().Value;
             }
             return player != null && player.ship != null ? player.ship.id : 0;
         }
@@ -480,12 +477,12 @@ public partial class SystemInfo
 
     public void update_ships(float delta)
     {
-        if (ships.empty())
+        if (ships.Count == 0)
         {
             return;
         }
 
-        StdList<NpcShip?> despawn = new();
+        List<NpcShip?> despawn = new();
 
         foreach (NpcShip? ship in ships)
         {
@@ -512,12 +509,11 @@ public partial class SystemInfo
 
             if (ship.leader == -1)
             {
-                despawn.push_back(ship);
+                despawn.Add(ship);
                 continue;
             }
 
-            StdVector<NpcDirectives?> group = new();
-            CollectFollowers(group, ship.get_leader_id());
+            List<NpcDirectives?> group = CollectFollowers(ship.get_leader_id());
 
             bool seen = false;
             foreach (NpcDirectives? member in group)
@@ -533,7 +529,7 @@ public partial class SystemInfo
             {
                 foreach (NpcDirectives? member in group)
                 {
-                    despawn.push_back((NpcShip?)member);
+                    despawn.Add((NpcShip?)member);
                 }
             }
         }
@@ -546,15 +542,16 @@ public partial class SystemInfo
 
     public void remove_ship(uint id, bool destroy)
     {
-        for (StdList<NpcShip?>.Iterator it = ships.begin(); it != ships.end(); ++it)
+        for (int index = 0; index < ships.Count; index++)
         {
-            if (it.Value!.id == id)
+            NpcShip ship = ships[index]!;
+            if (ship.id == id)
             {
                 if (destroy)
                 {
-                    it.Value.Delete();
+                    ship.Delete();
                 }
-                ships.erase(it);
+                ships.RemoveAt(index);
                 return;
             }
         }
@@ -562,60 +559,52 @@ public partial class SystemInfo
 
     public void add_ship(NpcShip? ship)
     {
-        ships.push_back(ship);
+        ships.Add(ship);
         ship!.set_system(this);
     }
 
     public void add_solar(uint solar)
     {
-        solars.push_back(solar);
+        solars.Add(solar);
     }
 
     public void remove_solar(uint solar)
     {
-        StdVector<uint>.Iterator it = Std.find(solars.begin(), solars.end(), solar);
-        if (it != solars.end())
+        if (solars.Remove(solar))
         {
-            solars.erase(it);
-
             int rep = 0;
-            if (Pub.SpaceObj.GetRep(solar, ref rep) == 0)
+            if (Pub.SpaceObj.GetRep(solar, ref rep))
             {
                 Pub.Reputation.Free(rep);
             }
         }
 
-        it = Std.find(far_solars.begin(), far_solars.end(), solar);
-        if (it != far_solars.end())
-        {
-            far_solars.erase(it);
-        }
+        far_solars.Remove(solar);
     }
 
     public void set_far_solar(uint solar, bool add)
     {
-        StdVector<uint>.Iterator it = Std.find(far_solars.begin(), far_solars.end(), solar);
         if (add)
         {
-            if (it == far_solars.end())
+            if (!far_solars.Contains(solar))
             {
-                far_solars.push_back(solar);
+                far_solars.Add(solar);
             }
         }
-        else if (it != far_solars.end())
+        else
         {
-            far_solars.erase(it);
+            far_solars.Remove(solar);
         }
     }
 
-    public StdVector<uint> get_solars()
+    public List<uint> get_solars()
     {
         return solars;
     }
 
     public void destroy_solars()
     {
-        StdVector<uint> solar_list = solars.Clone();
+        List<uint> solar_list = new(solars);
         foreach (uint solar in solar_list)
         {
             Pub.SpaceObj.Destroy(solar, VANISH);
@@ -625,12 +614,12 @@ public partial class SystemInfo
 
     public void despawn_far_solars()
     {
-        if (far_solars.empty())
+        if (far_solars.Count == 0)
         {
             return;
         }
 
-        StdVector<uint> distant = new();
+        List<uint> distant = new();
         foreach (uint solar in far_solars)
         {
             Vector position = default;
@@ -640,7 +629,7 @@ public partial class SystemInfo
             Pub.SpaceObj.GetLocation(solar, ref position, ref orientation);
             if (!is_near_player(position, SOLAR_DESPAWN_RANGE, ref nearest))
             {
-                distant.push_back(solar);
+                distant.Add(solar);
             }
         }
 
@@ -657,7 +646,7 @@ internal static partial class SystemShips_cpp
     internal const float NO_DESPAWN_TIME = -1.0f;
     internal const float SOLAR_DESPAWN_RANGE = 10000.0f;
 
-    internal static bool IsDockTarget(VectorSet<uint> classes, int rep, uint affiliation, uint @object, ref uint object_type)
+    internal static bool IsDockTarget(VectorSet<uint> classes, int rep, uint affiliation, uint @object, ref ObjectType object_type)
     {
         if (IsDockDenied(@object))
         {

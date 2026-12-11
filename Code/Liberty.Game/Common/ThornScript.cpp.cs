@@ -1,3 +1,4 @@
+using System;
 
 namespace Liberty.Game.Common;
 
@@ -5,9 +6,9 @@ public static partial class Globals
 {
     public static global::Liberty.Engine.Thorn.ThornPlayer? ThornScriptLoad(string? file_name)
     {
-        if (file_name == null || CRuntime.CharAt(file_name, 0) == '\0')
+        if (string.IsNullOrEmpty(file_name))
         {
-            COMMON_WARNING("Common/ThornScript.cpp", 26, "%s", "Skipping null script filename...\n");
+            COMMON_WARNING("Common/ThornScript.cpp", 26, "Skipping null script filename...\n");
             return null;
         }
 
@@ -17,7 +18,7 @@ public static partial class Globals
         DAEngine_create_filesystem(file_name, ref file_system, "DOS");
         if (file_system == null)
         {
-            COMMON_ERROR("Common/ThornScript.cpp", 41, "Cannot load script file %s\n", file_name);
+            COMMON_ERROR("Common/ThornScript.cpp", 41, $"Cannot load script file {file_name}\n");
             return null;
         }
         engine.ReadScriptFile(file_system);
@@ -60,8 +61,8 @@ public static partial class Globals
                 continue;
             }
             string? actor = ThornGetUserString(script, i, "actor");
-            bool found = entity == null ? actor == null || CRuntime.StrICmp(actor, "player") != 0
-                : actor != null && CRuntime.StrICmp(actor, entity) == 0;
+            bool found = entity == null ? actor == null || !string.Equals(actor, "player", StringComparison.OrdinalIgnoreCase)
+                : actor != null && string.Equals(actor, entity, StringComparison.OrdinalIgnoreCase);
             if (found)
             {
                 csys.init(data.Position, data.Orientation);
@@ -90,7 +91,7 @@ public static partial class Globals
         {
             return false;
         }
-        value = (float)CRuntime.atof(text);
+        value = (float)LeadingNumber.Real(text);
         return true;
     }
 
@@ -101,7 +102,7 @@ public static partial class Globals
         {
             return false;
         }
-        value = CRuntime.atoi(text);
+        value = LeadingNumber.Integer(text);
         return true;
     }
 

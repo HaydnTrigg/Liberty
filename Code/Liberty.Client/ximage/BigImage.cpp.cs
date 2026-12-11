@@ -25,12 +25,12 @@ public partial class BigImage
         {
             if (texture != 0)
             {
-                render_pipeline.ptr!.DestroyTexture(texture);
+                render_pipeline!.DestroyTexture(texture);
             }
         }
 
-        texture_library.Dispose();
-        render_pipeline.Dispose();
+        texture_library = null;
+        render_pipeline = null;
     }
 
     public void Delete() => Destruct();
@@ -44,12 +44,12 @@ public partial class BigImage
             return global::Liberty.Files.FileSystems.GenResult.Generic;
         }
 
-        render_pipeline.Assign(desc.PIPE);
-        render_pipeline.ptr!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureSquareOnly, out square_only);
-        render_pipeline.ptr!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureMaxWidth, out max_width);
-        render_pipeline.ptr!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureMaxHeight, out max_height);
+        render_pipeline = desc.PIPE;
+        render_pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureSquareOnly, out square_only);
+        render_pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureMaxWidth, out max_width);
+        render_pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureMaxHeight, out max_height);
 
-        texture_library.Assign(desc.TEXLIB);
+        texture_library = desc.TEXLIB;
 
         bool created = create_textures(ref desc.DstFmt, ref desc.SrcFmt, desc.pBits, desc.Width, desc.Height, desc.Stride);
 
@@ -83,7 +83,7 @@ public partial class BigImage
 
     protected bool create_textures(ref global::Liberty.Graphics.PixelFormat dst_format, ref global::Liberty.Graphics.PixelFormat src_format, global::System.Span<byte> bits, int image_width, int image_height, int stride)
     {
-        if (texture_library.ptr!.ChooseFormat(dst_format, out global::Liberty.Graphics.PixelFormat chosen_format) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (texture_library!.ChooseFormat(dst_format, out global::Liberty.Graphics.PixelFormat chosen_format) != global::Liberty.Graphics.GraphicsResult.Ok)
         {
             return false;
         }
@@ -99,8 +99,8 @@ public partial class BigImage
             return true;
         }
 
-        textures.assign((int)(columns * rows), 0);
-        uvs.assign((int)(columns * rows * 4), default);
+        textures = new uint[columns * rows];
+        uvs = new BIGIMAGEUV[columns * rows * 4];
 
         uint byte_depth = (PixelFormatBits(src_format) + 7) >> 3;
 
@@ -126,18 +126,16 @@ public partial class BigImage
                     }
                 }
 
-                if (render_pipeline.ptr!.CreateTexture((int)texture_width, (int)texture_height, texture_format, 1, out texture) != global::Liberty.Graphics.GraphicsResult.Ok)
+                if (render_pipeline!.CreateTexture((int)texture_width, (int)texture_height, texture_format, 1, out texture) != global::Liberty.Graphics.GraphicsResult.Ok)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "ximage/BigImage.cpp", 261,
-                        CFormat.Sprintf("Failed to allocate %d by %d, %d bpp texture.", image_width, image_height, 16));
+                    GameLog.Warning($"ximage/BigImage.cpp(261) : WARNING:General:Failed to allocate {image_width} by {image_height}, 16 bpp texture.");
                     return false;
                 }
 
-                if (render_pipeline.ptr!.SetTextureLevel(texture, 0, (int)tile.width, (int)tile.height, stride, src_format, bits[tile.offset..], default, default) != global::Liberty.Graphics.GraphicsResult.Ok)
+                if (render_pipeline!.SetTextureLevel(texture, 0, (int)tile.width, (int)tile.height, stride, src_format, bits[tile.offset..], default, default) != global::Liberty.Graphics.GraphicsResult.Ok)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "ximage/BigImage.cpp", 267,
-                        " failed to set texture level data ");
-                    render_pipeline.ptr!.DestroyTexture(texture);
+                    GameLog.Warning("ximage/BigImage.cpp(267) : WARNING:General: failed to set texture level data ");
+                    render_pipeline!.DestroyTexture(texture);
                     texture = 0;
                     return false;
                 }
@@ -172,7 +170,7 @@ public partial class BigImage
 
             for (uint row = 0; row < num_rows; row++)
             {
-                global::System.Span<BIGIMAGEUV> uv = uvs.data().Slice((int)(4 * (column + row * num_columns)), 4);
+                global::System.Span<BIGIMAGEUV> uv = new global::System.Span<BIGIMAGEUV>(uvs, (int)(4 * (column + row * num_columns)), 4);
 
                 float top_v = 0.0f;
                 float bottom_v = 0.0f;
@@ -230,7 +228,7 @@ public partial class BigImage
             for (uint row = 0; row < num_rows; row++)
             {
                 uint index = column + row * num_columns;
-                global::System.Span<BIGIMAGEUV> uv = uvs.data().Slice((int)(4 * index), 4);
+                global::System.Span<BIGIMAGEUV> uv = new global::System.Span<BIGIMAGEUV>(uvs, (int)(4 * index), 4);
 
                 float v_range = uv[2].v - uv[0].v;
                 float tile_height = (float)get_row_height(row) * y_scale * v_range;
@@ -267,14 +265,14 @@ public partial class BigImage
             (((uint)FloatToLong(new_color.Y * 255.0f) & 0xff) << 8) | ((uint)FloatToLong(new_color.Z * 255.0f) & 0xff);
     }
 
-    public override global::Liberty.Files.FileSystems.GenResult UpdateTextures(global::System.Span<byte> bits, ref global::Liberty.Graphics.PixelFormat format, uint image_width, uint image_height, int stride)
+    public override global::Liberty.Files.FileSystems.GenResult UpdateTextures(global::System.Span<byte> bits, global::Liberty.Graphics.PixelFormat format, uint image_width, uint image_height, int stride)
     {
         if (image_width != (uint)width || image_height != (uint)height)
         {
             return global::Liberty.Files.FileSystems.GenResult.InvalidParameters;
         }
 
-        if (bits.IsEmpty || global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref format))
+        if (bits.IsEmpty)
         {
             return global::Liberty.Files.FileSystems.GenResult.InvalidParameters;
         }
@@ -287,10 +285,9 @@ public partial class BigImage
             {
                 BigImage.Tile tile = get_tile(column, row, byte_depth, stride);
 
-                if (render_pipeline.ptr!.SetTextureLevel(textures[(int)(column + row * num_columns)], 0, (int)tile.width, (int)tile.height, stride, format, bits[tile.offset..], default, default) != global::Liberty.Graphics.GraphicsResult.Ok)
+                if (render_pipeline!.SetTextureLevel(textures[(int)(column + row * num_columns)], 0, (int)tile.width, (int)tile.height, stride, format, bits[tile.offset..], default, default) != global::Liberty.Graphics.GraphicsResult.Ok)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "ximage/BigImage.cpp", 478,
-                        " failed to set texture level data ");
+                    GameLog.Notice("ximage/BigImage.cpp(478) : NOTICE:General: failed to set texture level data ");
                     return global::Liberty.Files.FileSystems.GenResult.Generic;
                 }
             }

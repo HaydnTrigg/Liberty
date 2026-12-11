@@ -1,20 +1,21 @@
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Liberty.Platform;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_Chat_cpp;
 
 public static partial class Globals
 {
 
-    public static void Chat_SendGroupMessage(int type, CHAT_ID player)
+    public static void Chat_SendGroupMessage(GroupMessageType type, CHAT_ID player)
     {
         if (g_pChatServer != null)
         {
-            GroupMessagePacket message = new();
-            message.type = type;
-            message.player = player.id;
-            byte[] bytes = new byte[8];
-            global::System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(new global::System.Span<byte>(bytes, 0, 4), message.type);
-            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(new global::System.Span<byte>(bytes, 4, 4), message.player);
+            byte[] bytes = new GroupMessage { type = type, client = player.id }.ToBytes();
             g_pChatServer.SubmitChat(new CHAT_ID(clientID), (uint)bytes.Length, bytes, CHATID_GROUP_CONTROL, -1);
         }
     }
@@ -63,8 +64,8 @@ public static partial class Globals
         StyleCollection.set_style(RICHTEXT_HIGHLIGHT_STYLE, attributes);
 
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new TRANode(new TextRenderAttributes(0x08, 0xE0C387), 0xFFFFFFFF, 0)));
-        list.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+        list.nodes.Add(new RDLNodePtr(new TRANode(new TextRenderAttributes(0x08, 0xE0C387), 0xFFFFFFFF, 0)));
+        list.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
         StyleCollection.set_style(RICHTEXT_CENTERED_HEADING_STYLE, list);
     }
 
@@ -86,7 +87,7 @@ public static partial class Globals
         groupMembers.add_name(CHATID_SYSTEM, 0x6003D);
         groupMembers.add_name(CHATID_GROUP, 0x60036);
         groupMembers.add_name(CHATID_CONSOLE, 0x60035);
-        groupControl = (NN_GroupControl?)Win3D_CreateWindow("NN_GroupControl", "NN_GroupControl", null, 0);
+        groupControl = (NN_GroupControl?)Win3D_CreateWindow("NN_GroupControl", "NN_GroupControl", null, null);
         if (groupControl != null)
         {
             groupControl.move_to(new Vector(0.0f, 0.0f, -1.0f));
@@ -128,7 +129,7 @@ public static partial class Globals
     public static void Chat_SendText(string? text, CHAT_ID to)
     {
         RenderDisplayList line = new();
-        line.nodes.push_back(new RDLNodePtr(new TextNode(text!, -1)));
+        line.nodes.Add(new RDLNodePtr(new TextNode(text!, -1)));
         Chat_Send(line, to);
     }
 
@@ -148,8 +149,7 @@ public static partial class Globals
         if (!reader.read_buffer(line!, rdl, size))
         {
             DropLogLine(line);
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/nn/NN_Chat.cpp", 2630,
-                "Failed to decode a chat message!\n");
+            GameLog.Notice("Lancer/nn/NN_Chat.cpp(2630) : NOTICE:General:Failed to decode a chat message!\n");
             return;
         }
         if (chatLog != null)
@@ -179,14 +179,14 @@ public static partial class Globals
         if (groupMembers != null)
         {
             RenderDisplayList list = new();
-            list.nodes.push_back(new RDLNodePtr(new TextNode(name!, -1)));
+            list.nodes.Add(new RDLNodePtr(new TextNode(name!, -1)));
             groupMembers.add(new CHAT_ID(player), list);
         }
         if (announce)
         {
             RenderDisplayList? line = Chat_NewLogLine();
-            line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(Prefixes().newPlayer)));
-            line.nodes.push_back(new RDLNodePtr(new TextNode(name!, -1)));
+            line!.nodes.Add(new RDLNodePtr(new RDLRefNode(Prefixes().newPlayer)));
+            line.nodes.Add(new RDLNodePtr(new TextNode(name!, -1)));
             if (chatLog != null)
             {
                 chatLog.rebuild();
@@ -249,7 +249,7 @@ public static partial class Globals
         if (announce)
         {
             RenderDisplayList? line = Chat_NewLogLine();
-            line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(Prefixes().departingPlayer)));
+            line!.nodes.Add(new RDLNodePtr(new RDLRefNode(Prefixes().departingPlayer)));
             AppendNodes(line, name);
             if (chatLog != null)
             {
@@ -273,7 +273,7 @@ public static partial class Globals
     public static void Chat_SetMotd(string? text)
     {
         RenderDisplayList motd = Motd();
-        motd.nodes.clear();
+        motd.nodes.Clear();
         RichText_ReadText(text, (uint)text!.Length, motd, false);
         motdVersion++;
     }
@@ -345,14 +345,11 @@ public static partial class Globals
         {
             return;
         }
-        for (var it = control.requests.begin(); it != control.requests.end(); ++it)
+        int index = control.requests.FindIndex(request => request.from(ship));
+        if (index != -1)
         {
-            if (it.Value.from(ship))
-            {
-                control.requests.erase(it);
-                control.show_first_request();
-                return;
-            }
+            control.requests.RemoveAt(index);
+            control.show_first_request();
         }
     }
 
@@ -362,7 +359,7 @@ public static partial class Globals
         {
             return;
         }
-        msgWindow = (MsgWin?)Win3D_CreateWindow("MsgWin", "MsgWin", null, 0);
+        msgWindow = (MsgWin?)Win3D_CreateWindow("MsgWin", "MsgWin", null, null);
         if (msgWindow == null)
         {
             return;
@@ -505,14 +502,14 @@ internal static partial class NN_Chat_cpp
 
     internal static uint ChatTime()
     {
-        return (uint)CRuntime.clock() / 1000 * 1000;
+        return unchecked((uint)(Environment.TickCount64 / 1000 * 1000));
     }
 
     internal static void AppendNodes(RenderDisplayList list, RenderDisplayList other)
     {
         foreach (RDLNodePtr node in other.nodes)
         {
-            list.nodes.push_back(node.Clone());
+            list.nodes.Add(node.Clone());
         }
     }
 
@@ -520,7 +517,7 @@ internal static partial class NN_Chat_cpp
     {
         if (style != 0)
         {
-            list.nodes.push_back(new RDLNodePtr(new StyleNode(style)));
+            list.nodes.Add(new RDLNodePtr(new StyleNode(style)));
         }
         if (RichText_ReadInfocard(ids, list))
         {
@@ -528,16 +525,16 @@ internal static partial class NN_Chat_cpp
         }
         else
         {
-            list.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
-            list.nodes.push_back(new RDLNodePtr(new TextNode(fallback!, -1)));
+            list.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+            list.nodes.Add(new RDLNodePtr(new TextNode(fallback!, -1)));
         }
     }
 
-    public partial class ChatLine : IClone<ChatLine>
+    public partial class ChatLine
     {
         public void reset()
         {
-            text.nodes.clear();
+            text.nodes.Clear();
             time = 0;
         }
 
@@ -550,19 +547,6 @@ internal static partial class NN_Chat_cpp
         }
 
         public void Delete() => Destruct();
-
-        public ChatLine Clone()
-        {
-            ChatLine copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(ChatLine other)
-        {
-            text.CopyFrom(other.text);
-            time = other.time;
-        }
     }
 
     public partial class ChatText
@@ -584,32 +568,35 @@ internal static partial class NN_Chat_cpp
         {
             this.maxAge = maxAge;
             this.maxLines = maxLines;
-            spare.resize(count);
+            for (int index = 0; index < count; index++)
+            {
+                spare.Add(new ChatLine());
+            }
         }
 
         public RenderDisplayList new_line()
         {
-            if (spare.empty())
+            if (spare.Count == 0)
             {
                 drop_oldest();
             }
-            ChatLine line = spare.front();
+            ChatLine line = spare[0];
             line.reset();
             line.time = ChatTime();
-            lines.splice(lines.end(), spare, spare.begin());
+            spare.RemoveAt(0);
+            lines.Add(line);
             return line.text;
         }
 
         public void remove(RenderDisplayList? text)
         {
-            for (var it = lines.begin(); it != lines.end(); ++it)
+            int index = lines.FindIndex(line => line.text == text);
+            if (index != -1)
             {
-                if (it.Value.text == text)
-                {
-                    it.Value.reset();
-                    spare.splice(spare.end(), lines, it);
-                    break;
-                }
+                ChatLine line = lines[index];
+                line.reset();
+                lines.RemoveAt(index);
+                spare.Add(line);
             }
         }
 
@@ -621,11 +608,11 @@ internal static partial class NN_Chat_cpp
 
         public void rebuild_log()
         {
-            log.list.nodes.clear();
+            log.list.nodes.Clear();
             foreach (ChatLine line in lines)
             {
-                log.list.nodes.push_back(new RDLNodePtr(new RDLRefNode(line.text)));
-                log.list.nodes.push_back(new RDLNodePtr(new ParagraphNode()));
+                log.list.nodes.Add(new RDLNodePtr(new RDLRefNode(line.text)));
+                log.list.nodes.Add(new RDLNodePtr(new ParagraphNode()));
             }
             log.changes++;
         }
@@ -635,27 +622,28 @@ internal static partial class NN_Chat_cpp
             uint now = ChatTime();
             time = now;
             int count = 0;
-            var it = lines.rbegin();
-            for (; it != lines.rend(); ++it)
+            int first = lines.Count;
+            for (; first > 0; first--)
             {
-                if (now - it.Value.time > maxAge || count > maxLines)
+                ChatLine line = lines[first - 1];
+                if (now - line.time > maxAge || count > maxLines)
                 {
                     break;
                 }
-                time = it.Value.time;
+                time = line.time;
                 count++;
             }
 
-            if (count > 0 || !recent.list.nodes.empty())
+            if (count > 0 || recent.list.nodes.Count != 0)
             {
-                recent.list.nodes.clear();
+                recent.list.nodes.Clear();
                 recent.changes++;
             }
 
-            for (var line = it.@base(); line != lines.end(); ++line)
+            for (int line = first; line < lines.Count; line++)
             {
-                recent.list.nodes.push_back(new RDLNodePtr(new RDLRefNode(line.Value.text)));
-                recent.list.nodes.push_back(new RDLNodePtr(new ParagraphNode()));
+                recent.list.nodes.Add(new RDLNodePtr(new RDLRefNode(lines[line].text)));
+                recent.list.nodes.Add(new RDLNodePtr(new ParagraphNode()));
             }
         }
 
@@ -665,7 +653,8 @@ internal static partial class NN_Chat_cpp
             {
                 line.reset();
             }
-            spare.splice(spare.end(), lines);
+            spare.AddRange(lines);
+            lines.Clear();
             rebuild();
         }
 
@@ -677,16 +666,18 @@ internal static partial class NN_Chat_cpp
 
         private void drop_oldest()
         {
-            if (!lines.empty())
+            if (lines.Count != 0)
             {
-                lines.front().reset();
-                spare.splice(spare.end(), lines, lines.begin());
+                ChatLine line = lines[0];
+                line.reset();
+                lines.RemoveAt(0);
+                spare.Add(line);
                 rebuild();
             }
         }
 
-        private StdList<ChatLine> lines = new(() => new ChatLine());
-        private StdList<ChatLine> spare = new(() => new ChatLine());
+        private List<ChatLine> lines = [];
+        private List<ChatLine> spare = [];
 
         protected virtual void Destruct()
         {
@@ -729,47 +720,30 @@ internal static partial class NN_Chat_cpp
             global::System.Collections.Generic.Comparer<CHAT_ID>.Create((a, b) => instance.Invoke(a, b) ? -1 : instance.Invoke(b, a) ? 1 : 0);
     }
 
-    public partial class GroupMember : IClone<GroupMember>
+    public partial class GroupMember
     {
         public RenderDisplayList name = new();
         public int value = 0;
         public int rank = 0;
         public uint system = 0;
-
-        public GroupMember Clone()
-        {
-            GroupMember copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(GroupMember other)
-        {
-            name.CopyFrom(other.name);
-            value = other.value;
-            rank = other.rank;
-            system = other.system;
-        }
     }
 
     public partial class GroupMembers
     {
         public void add(in CHAT_ID id, RenderDisplayList name)
         {
-            var it = members.find(id);
-            if (it == members.end())
+            if (!members.TryGetValue(id, out GroupMember? found))
             {
-                GroupMember member = members[id];
+                GroupMember member = new();
+                members[id] = member;
                 member.name.CopyFrom(name);
                 changes++;
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/nn/NN_Chat.cpp", 445,
-                    "Channel add successful.\n");
+                GameLog.Notice("Lancer/nn/NN_Chat.cpp(445) : NOTICE:General:Channel add successful.\n");
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/nn/NN_Chat.cpp", 449,
-                    "Channel add attempted on existing channel. Modifying instead.\n");
-                GroupMember member = it.Value.second;
+                GameLog.Notice("Lancer/nn/NN_Chat.cpp(449) : NOTICE:General:Channel add attempted on existing channel. Modifying instead.\n");
+                GroupMember member = found;
                 member.name.CopyFrom(name);
                 member.value = 0;
                 member.rank = 0;
@@ -789,48 +763,39 @@ internal static partial class NN_Chat_cpp
 
         public void remove(in CHAT_ID id)
         {
-            var it = members.find(id);
-            if (it != members.end())
+            if (members.Remove(id))
             {
-                members.erase(it);
                 changes++;
             }
         }
 
         public void remove_players()
         {
-            for (var it = members.begin(); it != members.end();)
+            foreach (CHAT_ID id in members.Keys.Where(id => !id.channel && id != CHATID_CONSOLE).ToList())
             {
-                if (!it.Value.first.channel && it.Value.first != CHATID_CONSOLE)
-                {
-                    it = members.erase(it);
-                }
-                else
-                {
-                    ++it;
-                }
+                members.Remove(id);
             }
             changes++;
         }
 
         public bool has(in CHAT_ID id)
         {
-            return members.find(id) != members.end();
+            return members.ContainsKey(id);
         }
 
         public RenderDisplayList? find_name(in CHAT_ID id)
         {
-            var it = members.find(id);
-            return it != members.end() ? it.Value.second.name : null;
+            return members.TryGetValue(id, out GroupMember? member) ? member.name : null;
         }
 
         internal GroupMember? find(in CHAT_ID id)
         {
-            var it = members.find(id);
-            return it != members.end() ? it.Value.second : null;
+            return members.TryGetValue(id, out GroupMember? member) ? member : null;
         }
 
-        internal StdMap<CHAT_ID, GroupMember> members = new(ChatIdGreater.Order, () => new GroupMember());
+        internal List<CHAT_ID> ids() => [.. members.Keys];
+
+        internal SortedDictionary<CHAT_ID, GroupMember> members = new(ChatIdGreater.Order);
         public int changes = 0;
     }
 
@@ -851,22 +816,22 @@ internal static partial class NN_Chat_cpp
 
         public RenderDisplayList get(uint id)
         {
-            ref RenderDisplayList entry = ref names[id];
-            if (entry == null)
+            if (!names.TryGetValue(id, out RenderDisplayList? entry))
             {
                 entry = new RenderDisplayList();
+                names[id] = entry;
                 uint ids = 0;
                 if (!lookup!(id, ref ids) || !RichText_ReadInfocard(ids, entry))
                 {
-                    entry.nodes.clear();
-                    entry.nodes.push_back(new RDLNodePtr(new TextPtrNode("????", -1)));
+                    entry.nodes.Clear();
+                    entry.nodes.Add(new RDLNodePtr(new TextPtrNode("????", -1)));
                 }
             }
             return entry;
         }
 
         private NameCache.Lookup? lookup;
-        private StdMap<uint, RenderDisplayList> names = new();
+        private Dictionary<uint, RenderDisplayList> names = [];
     }
 
     internal static bool SystemName(uint id, ref uint ids)
@@ -902,7 +867,7 @@ internal static partial class NN_Chat_cpp
         return true;
     }
 
-    public partial class TradeRequest : IClone<TradeRequest>
+    public partial class TradeRequest
     {
         public uint time = 0;
         public CHAT_ID client = new();
@@ -928,11 +893,6 @@ internal static partial class NN_Chat_cpp
         }
     }
 
-    public partial class GroupMessagePacket
-    {
-        public int type;
-        public uint player;
-    }
 
     public partial class NN_GroupControl : WinControl
     {
@@ -940,8 +900,8 @@ internal static partial class NN_Chat_cpp
         public int membersChanges;
         public CHAT_ID requestClient = new();
         public uint requestShip;
-        public StdSet<CHAT_ID> groupPlayers = new(ChatIdLess.Order);
-        internal StdList<TradeRequest> requests = new(() => new TradeRequest());
+        public SortedSet<CHAT_ID> groupPlayers = new(ChatIdLess.Order);
+        internal List<TradeRequest> requests = [];
         public RenderDisplayList leaveText = new();
         public RenderDisplayList invitedText = new();
         public RenderDisplayList tradeRequestText = new();
@@ -1038,7 +998,7 @@ internal static partial class NN_Chat_cpp
         {
             if (loaded)
             {
-                ClientDALib.TextureLib!.ReleaseTexture(texture);
+                RenderHost.Textures!.ReleaseTexture(texture);
             }
             if (library != -1)
             {
@@ -1055,8 +1015,8 @@ internal static partial class NN_Chat_cpp
                 string path = CHAT_TEXTURE_DIRECTORY + "chat.txm";
                 library = LoadTextureLibrary(path);
             }
-            uint crcname = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi(name));
-            if (ClientDALib.TextureLib!.GetTextureIdByCrc(crcname, true, out uint found) == global::Liberty.Graphics.GraphicsResult.Ok)
+            uint crcname = global::Liberty.Engine.Components.DacomCrc.Compute(Encoding.Latin1.GetBytes(name));
+            if (RenderHost.Textures!.GetTextureIdByCrc(crcname, true, out uint found) == global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 texture = found;
                 loaded = true;
@@ -1149,7 +1109,7 @@ internal static partial class NN_Chat_cpp
 
     internal static bool GroupListed()
     {
-        return groupControl != null && !groupControl.groupPlayers.empty();
+        return groupControl != null && groupControl.groupPlayers.Count != 0;
     }
 
     internal static void DropLogLine(RenderDisplayList? line)
@@ -1167,7 +1127,7 @@ internal static partial class NN_Chat_cpp
         {
             if (input == null)
             {
-                input = (ChatTextInputDisplay?)Win3D_CreateWindow("CTID", "ChatTextInputDisplay", null, 0);
+                input = (ChatTextInputDisplay?)Win3D_CreateWindow("CTID", "ChatTextInputDisplay", null, null);
                 if (input == null)
                 {
                     return;
@@ -1201,8 +1161,8 @@ internal static partial class NN_Chat_cpp
     internal static void AddLogLine(RenderDisplayList prefix, string? text)
     {
         RenderDisplayList? line = Chat_NewLogLine();
-        line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(prefix)));
-        line.nodes.push_back(new RDLNodePtr(new TextNode(text!, -1)));
+        line!.nodes.Add(new RDLNodePtr(new RDLRefNode(prefix)));
+        line.nodes.Add(new RDLNodePtr(new TextNode(text!, -1)));
         if (chatLog != null)
         {
             chatLog.rebuild();
@@ -1302,19 +1262,19 @@ internal static partial class NN_Chat_cpp
                 return;
             }
 
-            set_render_states(ClientDALib.Pipeline, flat_blend_states);
-            set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
-            set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
-            ClientDALib.Pipeline!.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressWrap);
-            ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressWrap);
+            set_render_states(RenderHost.Pipeline, flat_blend_states);
+            set_texture_stage_states(RenderHost.Pipeline, 0, modulate_stage_states);
+            set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
+            RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressWrap);
+            RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressWrap);
             global::Liberty.Graphics.Textures.TextureFrame frame;
-            if (ClientDALib.TextureLib!.GetFrame(texture, 0, out frame) == global::Liberty.Graphics.GraphicsResult.Ok)
+            if (RenderHost.Textures!.GetFrame(texture, 0, out frame) == global::Liberty.Graphics.GraphicsResult.Ok)
             {
-                ClientDALib.Pipeline.SetTexture(0, frame.Texture);
+                RenderHost.Pipeline.SetTexture(0, frame.Texture);
             }
-            global::Liberty.Rendering.PipelineExtensions.SetModelView(ClientDALib.Pipeline, transform);
+            global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, transform);
 
-            TPrimitiveBuilder<RPVertex> builder = new(ClientDALib.Pipeline);
+            TPrimitiveBuilder<RPVertex> builder = new(RenderHost.Pipeline);
             builder.Color4ub(COLOR_INPUT_BACKGROUND.r, COLOR_INPUT_BACKGROUND.g, COLOR_INPUT_BACKGROUND.b,
                 COLOR_INPUT_BACKGROUND.a);
             builder.Begin(PB_QUADS);
@@ -1334,7 +1294,7 @@ internal static partial class NN_Chat_cpp
     public partial class ChatTextInputDisplay
     {
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             bool result = base.setup(parent, 0);
             outline = true;
@@ -1369,11 +1329,11 @@ internal static partial class NN_Chat_cpp
             if (to == CHATID_SYSTEM)
             {
                 next = CHATID_SYSTEM;
-                foreach (ref var entry in members!.members)
+                foreach (KeyValuePair<CHAT_ID, GroupMember> entry in members!.members)
                 {
-                    if (!entry.first.channel && entry.first != self)
+                    if (!entry.Key.channel && entry.Key != self)
                     {
-                        next = entry.first;
+                        next = entry.Key;
                         break;
                     }
                 }
@@ -1384,20 +1344,21 @@ internal static partial class NN_Chat_cpp
             }
             else
             {
-                var it = members!.members.find(to);
-                if (it != members.members.end())
+                List<CHAT_ID> ids = members!.ids();
+                int index = ids.FindIndex(id => ChatIdGreater.Order.Compare(id, to) == 0);
+                if (index != -1)
                 {
                     for (;;)
                     {
-                        ++it;
-                        if (it == members.members.end())
+                        ++index;
+                        if (index == ids.Count)
                         {
                             next = CHATID_GROUP;
                             break;
                         }
-                        if (it.Value.first != self)
+                        if (ids[index] != self)
                         {
-                            next = it.Value.first;
+                            next = ids[index];
                             break;
                         }
                     }
@@ -1421,15 +1382,16 @@ internal static partial class NN_Chat_cpp
             else if (to == CHATID_GROUP || to == CHATID_SYSTEM)
             {
                 previous = CHATID_SYSTEM;
-                for (var it = members!.members.rbegin(); it != members.members.rend(); ++it)
+                List<CHAT_ID> ids = members!.ids();
+                for (int index = ids.Count - 1; index >= 0; index--)
                 {
-                    if (it.Value.first.channel)
+                    if (ids[index].channel)
                     {
                         break;
                     }
-                    if (it.Value.first != self)
+                    if (ids[index] != self)
                     {
-                        previous = it.Value.first;
+                        previous = ids[index];
                         break;
                     }
                 }
@@ -1437,19 +1399,20 @@ internal static partial class NN_Chat_cpp
             else
             {
                 previous = CHATID_SYSTEM;
-                var it = members!.members.find(to);
-                if (it != members.members.end())
+                List<CHAT_ID> ids = members!.ids();
+                int index = ids.FindIndex(id => ChatIdGreater.Order.Compare(id, to) == 0);
+                if (index != -1)
                 {
-                    while (it != members.members.begin())
+                    while (index != 0)
                     {
-                        --it;
-                        if (it.Value.first.channel)
+                        --index;
+                        if (ids[index].channel)
                         {
                             break;
                         }
-                        if (it.Value.first != self)
+                        if (ids[index] != self)
                         {
-                            previous = it.Value.first;
+                            previous = ids[index];
                             break;
                         }
                     }
@@ -1511,16 +1474,16 @@ internal static partial class NN_Chat_cpp
                 set_outline_color(colorGreen);
             }
             to = id;
-            prefix.nodes.clear();
-            prefix.nodes.push_back(new RDLNodePtr(new StyleNode(style)));
-            prefix.nodes.push_back(new RDLNodePtr(new TextNode(text, -1)));
+            prefix.nodes.Clear();
+            prefix.nodes.Add(new RDLNodePtr(new StyleNode(style)));
+            prefix.nodes.Add(new RDLNodePtr(new TextNode(text, -1)));
             if (name != null)
             {
                 AppendNodes(prefix, name);
             }
-            prefix.nodes.push_back(new RDLNodePtr(new TextNode("->", -1)));
-            get_style().nodes.clear();
-            get_style().nodes.push_back(new RDLNodePtr(new StyleNode(style)));
+            prefix.nodes.Add(new RDLNodePtr(new TextNode("->", -1)));
+            get_style().nodes.Clear();
+            get_style().nodes.Add(new RDLNodePtr(new StyleNode(style)));
         }
 
         public override void update()
@@ -1567,7 +1530,7 @@ internal static partial class NN_Chat_cpp
                 switch (state.key)
                 {
                     case VK_RETURN:
-                        if (get_text(ref global::System.Runtime.CompilerServices.Unsafe.NullRef<string>(), 0) > 0)
+                        if (get_length() > 0)
                         {
                             Chat_Send(text, to);
                         }
@@ -1651,7 +1614,7 @@ internal static partial class NN_Chat_cpp
             show_first_request();
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             if (!base.setup(parent, 0))
             {
@@ -1690,7 +1653,7 @@ internal static partial class NN_Chat_cpp
             ReadText(memberDiedText, RICHTEXT_NOTICE_STYLE, 0x60051, "DEBUG - A player has died:");
             ReadText(titleText, 0, 0x60012, "DEBUG - ATTENTION REQUIRED");
 
-            requestDisplay = (RichTextWin?)Win3D_CreateWindow("RequestDisplay", "RichTextWin", this, 0);
+            requestDisplay = (RichTextWin?)Win3D_CreateWindow("RequestDisplay", "RichTextWin", this, null);
             if (requestDisplay != null)
             {
                 requestDisplay.set_position(new Vector(REQUEST_X, REQUEST_Y, 0.0f));
@@ -1731,7 +1694,7 @@ internal static partial class NN_Chat_cpp
             return true;
         }
 
-        public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+        public override bool handle_command(int command, WinControl? sender, int value)
         {
             switch (command)
             {
@@ -1752,7 +1715,7 @@ internal static partial class NN_Chat_cpp
                     show_first_request();
                     return true;
             }
-            return base.handle_command(command, wParam, lParam);
+            return base.handle_command(command, sender, value);
         }
 
         public override void update_disabled()
@@ -1761,14 +1724,14 @@ internal static partial class NN_Chat_cpp
             {
                 bool dropped = false;
                 uint now = ChatTime();
-                var it = requests.begin();
-                while (it != requests.end() && now - it.Value.time > REQUEST_TIMEOUT)
+                while (requests.Count != 0 && now - requests[0].time > REQUEST_TIMEOUT)
                 {
-                    if (it.Value.client != CHATID_CONSOLE && it.Value.ship != 0)
+                    TradeRequest request = requests[0];
+                    if (request.client != CHATID_CONSOLE && request.ship != 0)
                     {
-                        Globals.g_pServer!.StopTradeRequest(it.Value.client.id);
+                        Globals.g_pServer!.StopTradeRequest(request.client.id);
                     }
-                    it = requests.erase(it);
+                    requests.RemoveAt(0);
                     dropped = true;
                 }
                 if (dropped)
@@ -1789,17 +1752,17 @@ internal static partial class NN_Chat_cpp
             update_Own();
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             if (message == WIN_CLICKED)
             {
-                if (wParam == MsgArg.Of(acceptButton))
+                if (sender == acceptButton)
                 {
                     if (requestClient != CHATID_CONSOLE)
                     {
                         if (requestShip == 0)
                         {
-                            Chat_SendGroupMessage(GROUP_JOIN, requestClient);
+                            Chat_SendGroupMessage(GroupMessageType.JOIN, requestClient);
                         }
                         else
                         {
@@ -1811,16 +1774,16 @@ internal static partial class NN_Chat_cpp
                                 Globals.g_pServer!.RequestTrade(clientID, requestClient.id);
                             }
                         }
-                        requests.pop_front();
+                        requests.RemoveAt(0);
                         show_first_request();
-                        if (requests.empty())
+                        if (requests.Count == 0)
                         {
                             NeuroNet_CloseWindow();
                         }
                     }
-                    return 0;
+                    return false;
                 }
-                if (wParam == MsgArg.Of(declineButton))
+                if (sender == declineButton)
                 {
                     if (requestClient != CHATID_CONSOLE)
                     {
@@ -1828,35 +1791,35 @@ internal static partial class NN_Chat_cpp
                         {
                             Globals.g_pServer!.StopTradeRequest(requestClient.id);
                         }
-                        requests.pop_front();
+                        requests.RemoveAt(0);
                         show_first_request();
-                        if (requests.empty())
+                        if (requests.Count == 0)
                         {
                             NeuroNet_CloseWindow();
                         }
                     }
                 }
-                else if (wParam == MsgArg.Of(leaveButton))
+                else if (sender == leaveButton)
                 {
-                    Chat_SendGroupMessage(GROUP_LEAVE, new CHAT_ID(clientID));
-                    return 0;
+                    Chat_SendGroupMessage(GroupMessageType.LEAVE, new CHAT_ID(clientID));
+                    return false;
                 }
-                else if (wParam == MsgArg.Of(closeButton))
+                else if (sender == closeButton)
                 {
                     NeuroNet_CloseWindow();
                 }
             }
-            return base.handle_message(message, wParam, lParam);
+            return base.handle_message(message, sender, value);
         }
 
         public void show_first_request()
         {
             requestClient = CHATID_CONSOLE;
             requestShip = 0;
-            if (!requests.empty())
+            if (requests.Count != 0)
             {
-                requestClient = requests.front().client;
-                requestShip = requests.front().ship;
+                requestClient = requests[0].client;
+                requestShip = requests[0].ship;
             }
             if (requestClient == CHATID_CONSOLE)
             {
@@ -1912,7 +1875,7 @@ internal static partial class NN_Chat_cpp
                     openMainButton.set_group_request(requestShip == 0 ? 2 : 1);
                 }
             }
-            leaveButton!.active = !groupPlayers.empty();
+            leaveButton!.active = groupPlayers.Count != 0;
         }
 
         public void add_trade_request(uint ship)
@@ -1933,15 +1896,15 @@ internal static partial class NN_Chat_cpp
                 request2.client = new CHAT_ID(@object.owner_player());
             }
             request2.time = ChatTime();
-            requests.push_back(request2.Clone());
+            requests.Add(request2.Clone());
             show_first_request();
 
             RenderDisplayList? line = Chat_NewLogLine();
             RenderDisplayList? name = groupMembers!.find_name(request2.client);
             if (name != null)
             {
-                line!.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_NOTICE_STYLE)));
-                line.nodes.push_back(new RDLNodePtr(new RDLRefNode(tradeRequestText)));
+                line!.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_NOTICE_STYLE)));
+                line.nodes.Add(new RDLNodePtr(new RDLRefNode(tradeRequestText)));
                 AppendNodes(line, name);
                 if (chatLog != null)
                 {
@@ -1956,21 +1919,7 @@ internal static partial class NN_Chat_cpp
 
         public bool drop_invites()
         {
-            bool dropped = false;
-            var it = requests.begin();
-            while (it != requests.end())
-            {
-                if (it.Value.ship == 0 && it.Value.client != CHATID_CONSOLE)
-                {
-                    it = requests.erase(it);
-                    dropped = true;
-                }
-                else
-                {
-                    ++it;
-                }
-            }
-            return dropped;
+            return requests.RemoveAll(request => request.ship == 0 && request.client != CHATID_CONSOLE) != 0;
         }
 
         public void drop_invite(uint player)
@@ -1980,38 +1929,32 @@ internal static partial class NN_Chat_cpp
             {
                 return;
             }
-            for (var it = requests.begin(); it != requests.end(); ++it)
+            int index = requests.FindIndex(request => request.ship == 0 && request.client == id);
+            if (index != -1)
             {
-                if (it.Value.ship == 0 && it.Value.client == id)
-                {
-                    requests.erase(it);
-                    show_first_request();
-                    break;
-                }
+                requests.RemoveAt(index);
+                show_first_request();
             }
         }
 
         public void reset()
         {
-            groupPlayers.clear();
-            requests.clear();
+            groupPlayers.Clear();
+            requests.Clear();
             show_first_request();
         }
 
         public void receive(global::System.ReadOnlySpan<byte> rdl, uint length)
         {
-            if (length != 8)
+            if (length != GroupMessage.SIZE)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/nn/NN_Chat.cpp", 1636,
-                    "Received mis-sized invite message.\n");
+                GameLog.Notice("Lancer/nn/NN_Chat.cpp(1636) : NOTICE:General:Received mis-sized invite message.\n");
                 return;
             }
 
             RenderDisplayList? line = Chat_NewLogLine();
-            GroupMessagePacket message = new();
-            message.type = global::System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(rdl.Slice(0, 4));
-            message.player = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(rdl.Slice(4, 4));
-            CHAT_ID player = new(message.player);
+            GroupMessage message = GroupMessage.FromBytes(rdl);
+            CHAT_ID player = new(message.client);
 
             bool with_name(RenderDisplayList text)
             {
@@ -2020,7 +1963,7 @@ internal static partial class NN_Chat_cpp
                 {
                     return false;
                 }
-                line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(text)));
+                line!.nodes.Add(new RDLNodePtr(new RDLRefNode(text)));
                 AppendNodes(line, name);
                 return true;
             }
@@ -2028,19 +1971,18 @@ internal static partial class NN_Chat_cpp
             bool shown = true;
             switch (message.type)
             {
-                case GROUP_INVITE:
-                case GROUP_LEAVE:
-                case GROUP_JOIN:
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/nn/NN_Chat.cpp", 1662,
-                        "Received a group command on a client. This is illegal.\n");
+                case GroupMessageType.INVITE:
+                case GroupMessageType.LEAVE:
+                case GroupMessageType.JOIN:
+                    GameLog.Notice("Lancer/nn/NN_Chat.cpp(1662) : NOTICE:General:Received a group command on a client. This is illegal.\n");
                     shown = false;
                     break;
 
-                case GROUP_INVITE_SENT:
+                case GroupMessageType.INVITE_SENT:
                     shown = with_name(inviteSentText);
                     break;
 
-                case GROUP_INVITED:
+                case GroupMessageType.INVITED:
                 {
                     bool listed = false;
                     foreach (TradeRequest request in requests)
@@ -2059,7 +2001,7 @@ internal static partial class NN_Chat_cpp
                     TradeRequest request2 = new();
                     request2.client = player;
                     request2.time = ChatTime();
-                    requests.push_back(request2.Clone());
+                    requests.Add(request2.Clone());
                     show_first_request();
                     RenderDisplayList? name = groupMembers!.find_name(player);
                     if (name == null)
@@ -2067,31 +2009,31 @@ internal static partial class NN_Chat_cpp
                         shown = false;
                         break;
                     }
-                    line!.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_NOTICE_STYLE)));
-                    line.nodes.push_back(new RDLNodePtr(new RDLRefNode(invitedText)));
+                    line!.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_NOTICE_STYLE)));
+                    line.nodes.Add(new RDLNodePtr(new RDLRefNode(invitedText)));
                     AppendNodes(line, name);
                     break;
                 }
 
-                case GROUP_JOINED:
+                case GroupMessageType.JOINED:
                     if (drop_invites())
                     {
                         show_first_request();
                     }
-                    groupPlayers.insert(player);
+                    groupPlayers.Add(player);
                     show_first_request();
                     shown = with_name(joinedText);
                     break;
 
-                case GROUP_NEW_MEMBER:
-                    drop_invite(message.player);
-                    groupPlayers.insert(player);
+                case GroupMessageType.MEMBER_ADDED:
+                    drop_invite(message.client);
+                    groupPlayers.Add(player);
                     show_first_request();
                     shown = with_name(newMemberText);
                     break;
 
-                case GROUP_LEFT:
-                    groupPlayers.clear();
+                case GroupMessageType.YOU_LEFT:
+                    groupPlayers.Clear();
                     show_first_request();
                     if (hudManeuvers != null)
                     {
@@ -2105,19 +2047,19 @@ internal static partial class NN_Chat_cpp
                             }
                         }
                     }
-                    line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(leftText)));
+                    line!.nodes.Add(new RDLNodePtr(new RDLRefNode(leftText)));
                     break;
 
-                case GROUP_MEMBER_LEFT:
-                    groupPlayers.erase(player);
+                case GroupMessageType.MEMBER_LEFT:
+                    groupPlayers.Remove(player);
                     show_first_request();
                     shown = with_name(memberLeftText);
                     break;
 
-                case GROUP_ON_MISSION:
-                    if (message.player == clientID)
+                case GroupMessageType.ON_MISSION:
+                    if (message.client == clientID)
                     {
-                        line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(ownMissionText)));
+                        line!.nodes.Add(new RDLNodePtr(new RDLRefNode(ownMissionText)));
                     }
                     else
                     {
@@ -2125,39 +2067,39 @@ internal static partial class NN_Chat_cpp
                     }
                     break;
 
-                case GROUP_INVITE_SELF:
-                    line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(inviteSelfText)));
+                case GroupMessageType.INVITE_SELF:
+                    line!.nodes.Add(new RDLNodePtr(new RDLRefNode(inviteSelfText)));
                     break;
 
-                case GROUP_INVITE_FULL:
-                    line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(inviteFullText)));
+                case GroupMessageType.INVITE_FULL:
+                    line!.nodes.Add(new RDLNodePtr(new RDLRefNode(inviteFullText)));
                     break;
 
-                case GROUP_INVITE_MEMBER:
+                case GroupMessageType.INVITE_MEMBER:
                     shown = with_name(inviteMemberText);
                     break;
 
-                case GROUP_JOIN_SELF:
-                    line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(joinSelfText)));
+                case GroupMessageType.JOIN_SELF:
+                    line!.nodes.Add(new RDLNodePtr(new RDLRefNode(joinSelfText)));
                     break;
 
-                case GROUP_NOT_INVITED:
+                case GroupMessageType.NOT_INVITED:
                     shown = with_name(notInvitedText);
                     break;
 
-                case GROUP_JOIN_MEMBER:
+                case GroupMessageType.JOIN_MEMBER:
                     shown = with_name(joinMemberText);
                     break;
 
-                case GROUP_JOIN_FULL:
+                case GroupMessageType.JOIN_FULL:
                     shown = with_name(joinFullText);
                     break;
 
-                case GROUP_NOT_IN_GROUP:
-                    line!.nodes.push_back(new RDLNodePtr(new RDLRefNode(notInGroupText)));
+                case GroupMessageType.NOT_IN_GROUP:
+                    line!.nodes.Add(new RDLNodePtr(new RDLRefNode(notInGroupText)));
                     break;
 
-                case GROUP_MEMBER_DIED:
+                case GroupMessageType.MEMBER_DIED:
                     shown = with_name(memberDiedText);
                     break;
 
@@ -2261,15 +2203,15 @@ internal static partial class NN_Chat_cpp
                 return;
             }
             CHAT_ID current = ChatTarget();
-            StdVector<GroupRow> rows = new(() => new GroupRow());
-            foreach (ref var entry in members.members)
+            List<GroupRow> rows = [];
+            foreach (KeyValuePair<CHAT_ID, GroupMember> entry in members.members)
             {
-                if (entry.first.channel)
+                if (entry.Key.channel)
                 {
-                    rows.push_back(new GroupRow { id = entry.first, member = entry.second });
+                    rows.Add(new GroupRow { id = entry.Key, member = entry.Value });
                 }
             }
-            int n = rows.size();
+            int n = rows.Count;
 
             broadcastList!.clear_selection();
             int i = 0;
@@ -2282,42 +2224,42 @@ internal static partial class NN_Chat_cpp
                     continue;
                 }
                 bool enabled = true;
-                cell!.nodes.clear();
-                cell.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_LEFT)));
+                cell!.nodes.Clear();
+                cell.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_LEFT)));
                 if (entry.id == current)
                 {
-                    cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_SELECTED_STYLE)));
+                    cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_SELECTED_STYLE)));
                 }
                 else
                 {
-                    cell.nodes.push_back(new RDLNodePtr(new StyleNode(STYLE_PLAYER)));
+                    cell.nodes.Add(new RDLNodePtr(new StyleNode(STYLE_PLAYER)));
                     if (entry.id == CHATID_SYSTEM)
                     {
-                        cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_SYSTEM_STYLE)));
+                        cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_SYSTEM_STYLE)));
                     }
                     else if (entry.id == CHATID_LOCAL)
                     {
-                        cell.nodes.push_back(new RDLNodePtr(new StyleNode(STYLE_LOCAL)));
+                        cell.nodes.Add(new RDLNodePtr(new StyleNode(STYLE_LOCAL)));
                     }
                     else if (entry.id == CHATID_GROUP)
                     {
-                        cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_SYSTEM_STYLE)));
+                        cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_SYSTEM_STYLE)));
                         if (groupControl != null)
                         {
-                            enabled = !groupControl.groupPlayers.empty();
+                            enabled = groupControl.groupPlayers.Count != 0;
                         }
                     }
                     else if (entry.id == CHATID_CONSOLE)
                     {
-                        cell.nodes.push_back(new RDLNodePtr(new StyleNode(STYLE_CONSOLE)));
+                        cell.nodes.Add(new RDLNodePtr(new StyleNode(STYLE_CONSOLE)));
                     }
                     else if (entry.id == CHATID_UNIVERSE)
                     {
-                        cell.nodes.push_back(new RDLNodePtr(new StyleNode(STYLE_UNIVERSE)));
+                        cell.nodes.Add(new RDLNodePtr(new StyleNode(STYLE_UNIVERSE)));
                     }
                     else
                     {
-                        cell.nodes.push_back(new RDLNodePtr(new StyleNode(STYLE_PLAYER)));
+                        cell.nodes.Add(new RDLNodePtr(new StyleNode(STYLE_PLAYER)));
                     }
                 }
 
@@ -2346,25 +2288,25 @@ internal static partial class NN_Chat_cpp
 
                 if (!enabled)
                 {
-                    cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_INACTIVE_STYLE)));
+                    cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_INACTIVE_STYLE)));
                 }
-                cell.nodes.push_back(new RDLNodePtr(new TextNode("  ", -1)));
+                cell.nodes.Add(new RDLNodePtr(new TextNode("  ", -1)));
                 if (enabled)
                 {
                     if (entry.id == CHATID_SYSTEM)
                     {
-                        cell.nodes.push_back(new RDLNodePtr(new ImageNode(systemIcon)));
+                        cell.nodes.Add(new RDLNodePtr(new ImageNode(systemIcon)));
                     }
                     else if (entry.id == CHATID_GROUP)
                     {
-                        cell.nodes.push_back(new RDLNodePtr(new ImageNode(groupIcon)));
+                        cell.nodes.Add(new RDLNodePtr(new ImageNode(groupIcon)));
                     }
                 }
                 else
                 {
-                    cell.nodes.push_back(new RDLNodePtr(new ImageNode(inactiveIcon)));
+                    cell.nodes.Add(new RDLNodePtr(new ImageNode(inactiveIcon)));
                 }
-                cell.nodes.push_back(new RDLNodePtr(new TextNode("  ", -1)));
+                cell.nodes.Add(new RDLNodePtr(new TextNode("  ", -1)));
                 AppendNodes(cell, entry.member!.name);
 
                 UIFastTable.Row row = broadcastList.get_row((uint)i)!;
@@ -2394,12 +2336,12 @@ internal static partial class NN_Chat_cpp
             RenderDisplayList? cell = null;
             if (privateList!.get_cell(row, 0, ref cell))
             {
-                cell!.nodes.clear();
-                cell.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_LEFT)));
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(current ? RICHTEXT_ROW_SELECTED_STYLE : RICHTEXT_ROW_STYLE)));
+                cell!.nodes.Clear();
+                cell.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_LEFT)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(current ? RICHTEXT_ROW_SELECTED_STYLE : RICHTEXT_ROW_STYLE)));
                 if (!other)
                 {
-                    cell.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_INACTIVE_STYLE)));
+                    cell.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_ROW_INACTIVE_STYLE)));
                 }
                 AppendNodes(cell, player.member!.name);
                 privateList.set_cell_span(row, 0, true);
@@ -2409,7 +2351,7 @@ internal static partial class NN_Chat_cpp
             {
                 if (privateList.get_cell(row, (uint)column, ref cell))
                 {
-                    cell!.nodes.clear();
+                    cell!.nodes.Clear();
                 }
             }
             UIFastTable.Row first = privateList.get_row(row)!;
@@ -2433,39 +2375,39 @@ internal static partial class NN_Chat_cpp
             string text;
             if (privateList.get_cell(row, 1, ref cell))
             {
-                cell!.nodes.clear();
-                cell.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(valueStyle)));
+                cell!.nodes.Clear();
+                cell.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(valueStyle)));
                 if (player.member!.value != 0)
                 {
-                    text = CFormat.Swprintf("%u", (uint)player.member.value);
-                    cell.nodes.push_back(new RDLNodePtr(new TextNode(text, -1)));
+                    text = $"{(uint)player.member.value}";
+                    cell.nodes.Add(new RDLNodePtr(new TextNode(text, -1)));
                 }
                 else
                 {
-                    cell.nodes.push_back(new RDLNodePtr(new RDLRefNode(noneText)));
+                    cell.nodes.Add(new RDLNodePtr(new RDLRefNode(noneText)));
                 }
                 privateList.set_cell_span(row, 1, false);
                 privateList.update_cell(row, 1);
             }
             if (privateList.get_cell(row, 2, ref cell))
             {
-                cell!.nodes.clear();
-                cell.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(valueStyle)));
-                text = CFormat.Swprintf("%u", (uint)player.member!.rank);
-                cell.nodes.push_back(new RDLNodePtr(new TextNode(text, -1)));
+                cell!.nodes.Clear();
+                cell.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(valueStyle)));
+                text = $"{(uint)player.member!.rank}";
+                cell.nodes.Add(new RDLNodePtr(new TextNode(text, -1)));
                 privateList.set_cell_span(row, 2, false);
                 privateList.update_cell(row, 2);
             }
             if (privateList.get_cell(row, 3, ref cell))
             {
-                cell!.nodes.clear();
-                cell.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(valueStyle)));
+                cell!.nodes.Clear();
+                cell.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(valueStyle)));
                 if (systemNames != null)
                 {
-                    cell.nodes.push_back(new RDLNodePtr(new RDLRefNode(systemNames.get(player.member!.system))));
+                    cell.nodes.Add(new RDLNodePtr(new RDLRefNode(systemNames.get(player.member!.system))));
                 }
                 privateList.set_cell_span(row, 3, false);
                 privateList.update_cell(row, 3);
@@ -2490,15 +2432,19 @@ internal static partial class NN_Chat_cpp
             }
             bool grouped(in CHAT_ID id)
             {
-                return id != self && groupControl != null && groupControl.groupPlayers.count(id) != 0;
+                return id != self && groupControl != null && groupControl.groupPlayers.Contains(id);
             }
 
             int selfRows = members.has(self) ? 1 : 0;
-            StdVector<GroupRow> rows = new(members.members.size(), () => new GroupRow());
-            int inGroup = 0;
-            foreach (ref var entry in members.members)
+            GroupRow[] rows = new GroupRow[members.members.Count];
+            for (int index = 0; index < rows.Length; index++)
             {
-                if (listed(entry.first) && grouped(entry.first))
+                rows[index] = new GroupRow();
+            }
+            int inGroup = 0;
+            foreach (KeyValuePair<CHAT_ID, GroupMember> entry in members.members)
+            {
+                if (listed(entry.Key) && grouped(entry.Key))
                 {
                     inGroup++;
                 }
@@ -2506,9 +2452,9 @@ internal static partial class NN_Chat_cpp
             int total = 0;
             int groupCount = 0;
             int otherCount = 0;
-            foreach (ref var entry in members.members)
+            foreach (KeyValuePair<CHAT_ID, GroupMember> entry in members.members)
             {
-                CHAT_ID id = entry.first;
+                CHAT_ID id = entry.Key;
                 if (!listed(id))
                 {
                     continue;
@@ -2528,20 +2474,14 @@ internal static partial class NN_Chat_cpp
                     row2 = rows[inGroup + selfRows + otherCount++];
                 }
                 row2.id = id;
-                row2.member = entry.second;
+                row2.member = entry.Value;
             }
             total += otherCount + groupCount;
 
             Comparer? comparer = ascending[sortColumn] ? ASCENDING_COMPARERS[sortColumn]
                 : DESCENDING_COMPARERS[sortColumn];
-            if (groupCount != 0)
-            {
-                Std.qsort(rows.data().Slice(selfRows, groupCount), (a, b) => comparer!(a, b));
-            }
-            if (otherCount != 0)
-            {
-                Std.qsort(rows.data().Slice(groupCount + selfRows, otherCount), (a, b) => comparer!(a, b));
-            }
+            CSort.QuickSort<GroupRow>(rows.AsSpan(selfRows, groupCount), (a, b) => comparer!(a, b));
+            CSort.QuickSort<GroupRow>(rows.AsSpan(groupCount + selfRows, otherCount), (a, b) => comparer!(a, b));
 
             for (int column = 0; column < COLUMN_COUNT; column++)
             {
@@ -2550,14 +2490,14 @@ internal static partial class NN_Chat_cpp
                 {
                     continue;
                 }
-                cell!.nodes.clear();
-                cell.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+                cell!.nodes.Clear();
+                cell.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
                 bool sorted = column == (int)sortColumn;
-                cell.nodes.push_back(new RDLNodePtr(new StyleNode(sorted ? STYLE_COLUMN_SORTED : STYLE_COLUMN)));
-                cell.nodes.push_back(new RDLNodePtr(new RDLRefNode(columnTitles[column])));
+                cell.nodes.Add(new RDLNodePtr(new StyleNode(sorted ? STYLE_COLUMN_SORTED : STYLE_COLUMN)));
+                cell.nodes.Add(new RDLNodePtr(new RDLRefNode(columnTitles[column])));
                 if (sorted)
                 {
-                    cell.nodes.push_back(new RDLNodePtr(new ImageNode(ascending[column] ? downPip : upPip)));
+                    cell.nodes.Add(new RDLNodePtr(new ImageNode(ascending[column] ? downPip : upPip)));
                 }
             }
             UIFastTable.Row header = privateList!.get_row(0)!;
@@ -2590,7 +2530,7 @@ internal static partial class NN_Chat_cpp
 
             privateTitle!.clear();
             privateTitle.append(new RDLRefNode(privateTitleText));
-            string text = CFormat.Swprintf(" (%d)", total);
+            string text = $" ({total})";
             privateTitle.append(new TextNode(text, -1));
         }
 
@@ -2605,7 +2545,7 @@ internal static partial class NN_Chat_cpp
             base.on_close();
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             if (!base.setup(parent, 0))
             {
@@ -2625,7 +2565,7 @@ internal static partial class NN_Chat_cpp
                 }
             }
 
-            history = (MsgWin?)Win3D_CreateWindow("HistoryDisplay", "MsgWin", this, 0);
+            history = (MsgWin?)Win3D_CreateWindow("HistoryDisplay", "MsgWin", this, null);
             if (history != null)
             {
                 history.set_position(new Vector(HISTORY_X, HISTORY_Y, 0.0f));
@@ -2647,7 +2587,7 @@ internal static partial class NN_Chat_cpp
             create.rows = (uint)BROADCAST_ROWS;
             create.columns = 1;
             broadcastList = (UIScrollTable?)Win3D_CreateWindow("BroadcastList", "UIScrollTable", this,
-                MsgArg.Of(create));
+                create);
             if (broadcastList != null)
             {
                 broadcastList.set_position(new Vector(LIST_X, BROADCAST_Y, 0.0f));
@@ -2676,7 +2616,7 @@ internal static partial class NN_Chat_cpp
             create.rows = (uint)PRIVATE_ROWS;
             create.columns = (uint)COLUMN_COUNT;
             privateList = (UIScrollTable?)Win3D_CreateWindow("PrivateList", "UIScrollTable", this,
-                MsgArg.Of(create));
+                create);
             if (privateList != null)
             {
                 privateList.set_position(new Vector(LIST_X, PRIVATE_Y, 0.0f));
@@ -2735,10 +2675,10 @@ internal static partial class NN_Chat_cpp
             return true;
         }
 
-        public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+        public override bool handle_command(int command, WinControl? sender, int value)
         {
-            bool fromList = wParam == MsgArg.Of(broadcastList) ||
-                wParam == MsgArg.Of(privateList);
+            bool fromList = sender == broadcastList ||
+                sender == privateList;
             switch (command)
             {
                 case WIN_COMMAND_SHOW:
@@ -2767,7 +2707,7 @@ internal static partial class NN_Chat_cpp
                 case TABLE_SELECTED:
                     if (fromList)
                     {
-                        select(wParam.AsObject<UIScrollTable>());
+                        select((UIScrollTable?)sender);
                         return true;
                     }
                     break;
@@ -2775,10 +2715,10 @@ internal static partial class NN_Chat_cpp
                 case TABLE_CLICKED:
                     if (fromList)
                     {
-                        if (wParam == MsgArg.Of(privateList))
+                        if (sender == privateList)
                         {
-                            uint column = (uint)(lParam.Value & 0xFFFF);
-                            if ((lParam.Value & 0xFFFF0000) == 0 && column < (uint)COLUMN_COUNT)
+                            uint column = (uint)(value & 0xFFFF);
+                            if ((value & 0xFFFF0000) == 0 && column < (uint)COLUMN_COUNT)
                             {
                                 if (column == sortColumn)
                                 {
@@ -2802,17 +2742,17 @@ internal static partial class NN_Chat_cpp
                     }
                     break;
             }
-            return base.handle_command(command, wParam, lParam);
+            return base.handle_command(command, sender, value);
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
-            if (message == WIN_CLICKED && wParam == MsgArg.Of(closeButton))
+            if (message == WIN_CLICKED && sender == closeButton)
             {
                 NeuroNet_CloseWindow();
-                return 1;
+                return true;
             }
-            return base.handle_message(message, wParam, lParam);
+            return base.handle_message(message, sender, value);
         }
 
         public override void update()
@@ -2831,13 +2771,13 @@ internal static partial class NN_Chat_cpp
             int channels = 0;
             if (members != null)
             {
-                foreach (ref var entry in members.members)
+                foreach (KeyValuePair<CHAT_ID, GroupMember> entry in members.members)
                 {
-                    if (entry.first == CHATID_CONSOLE)
+                    if (entry.Key == CHATID_CONSOLE)
                     {
                         continue;
                     }
-                    if (entry.first.channel)
+                    if (entry.Key.channel)
                     {
                         channels++;
                     }
@@ -2857,13 +2797,12 @@ internal static partial class NN_Chat_cpp
 
         public override void update()
         {
-            StdMap<uint, uint>? changed = Reputation.GetChangedAffiliationClientMap();
+            SortedDictionary<uint, uint>? changed = Reputation.GetChangedAffiliationClientMap();
             if (changed != null)
             {
-                for (var it = changed.begin(); it != changed.end(); ++it)
+                foreach ((uint client, uint faction) in changed)
                 {
-                    uint faction = it.Value.second;
-                    if (it.Value.first != clientID)
+                    if (client != clientID)
                     {
                         continue;
                     }
@@ -2887,7 +2826,7 @@ internal static partial class NN_Chat_cpp
                         AddLogLine(Prefixes().lostAffiliation, name);
                     }
                 }
-                changed.clear();
+                changed.Clear();
             }
             if (text != null)
             {

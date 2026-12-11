@@ -84,7 +84,7 @@ public sealed class TriMeshInstance : IMeshEdges, IMatHookUp
         ReadOnlySpan<float> frames = animation.Frames;
         uint[] lookup = animation.Lookup;
         int first = frame * lookup.Length * 2;
-        if (animation.Interpolate != 0)
+        if (animation.Interpolate)
         {
             int next = first + lookup.Length * 2;
             for (int i = 0; i < lookup.Length; i++)
@@ -111,21 +111,21 @@ public sealed class TriMeshInstance : IMeshEdges, IMatHookUp
         }
     }
 
-    internal bool Render(RenderPipeline pipeline, IEngineServices engine, IRenderCamera camera, uint renderFlags, Transform? modifier, IMaterial? material)
+    internal bool Render(RenderPipeline pipeline, IEngineServices engine, IRenderCamera camera, MaterialRenderFlags renderFlags, Transform? modifier, IMaterial? material)
     {
         TriMeshArchetype archetype = Archetype;
         Transform worldToView = camera.InverseTransform;
         Transform objectToWorld = engine.GetTransform(instance);
         if (MaterialStates.ViewSpaceLights(pipeline))
         {
-            PipelineAccess.SetModelView(pipeline, modifier is Transform transform ? worldToView * (transform * objectToWorld) : worldToView * objectToWorld);
+            pipeline.SetModelView(modifier is Transform transform ? worldToView * (transform * objectToWorld) : worldToView * objectToWorld);
         }
         else
         {
-            PipelineAccess.SetWorld(pipeline, objectToWorld);
+            pipeline.SetWorld(objectToWorld);
         }
 
-        uint flags = renderFlags | MaterialRenderFlags.PersistentVertices | MaterialRenderFlags.PersistentIndices;
+        MaterialRenderFlags flags = renderFlags | MaterialRenderFlags.PersistentVertices | MaterialRenderFlags.PersistentIndices;
         VertexBufferDescription vertices = archetype.Vertices;
         VertexItem saved = vertices.MapCoordinates[0];
         if (uv0 is VertexItem animated)
@@ -137,7 +137,7 @@ public sealed class TriMeshInstance : IMeshEdges, IMatHookUp
         VertexAcquire acquired = default;
         if (vertices.Flags != 0 && (flags & MaterialRenderFlags.NoVertexBuffer) == 0)
         {
-            PipelineAccess.AcquireVertices(pipeline, vertices, 0, vertices.VertexCount, out acquired);
+            pipeline.AcquireVertices(vertices, 0, vertices.VertexCount, out acquired);
         }
 
         MaterialContext context = new()

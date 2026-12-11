@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_Maneuvers_cpp;
 
@@ -9,7 +10,7 @@ public partial class NameValue
         for (uint i = 0; i < count; i++)
         {
             NameValue entry = table[i];
-            if (entry.name != null && CRuntime.StrICmp(key, entry.name) == 0)
+            if (entry.name != null && string.Equals(key, entry.name, StringComparison.OrdinalIgnoreCase))
             {
                 result = entry.value;
                 return true;
@@ -38,7 +39,7 @@ public partial class HUD_Maneuvers
             maneuver.litIconName = ini.get_value_string(4)!;
             maneuver.icon = ButtonControl_FindIcon(maneuver.iconName);
             maneuver.litIcon = ButtonControl_FindIcon(maneuver.litIconName);
-            maneuvers.push_back(maneuver);
+            maneuvers.Add(maneuver);
         }
         setup(null, 0);
         name = "HUD_Maneuvers";
@@ -60,7 +61,7 @@ public partial class HUD_Maneuvers
         HUDItem_state.Delete();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         frame = create_static("ManeuverFrame", "Interface\\HUD\\HUD_maneuverbox9.cmp", new Vector(0.0f, 0.176f, -0.5f), null,
             new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
@@ -70,27 +71,27 @@ public partial class HUD_Maneuvers
         for (int i = 0; i < 4; i++)
         {
             buttons[i] = null;
-            if (i >= maneuvers.size())
+            if (i >= maneuvers.Count)
                 continue;
-            string name = CFormat.Sprintf("ManeuverButton%d", i);
+            string name = $"ManeuverButton{i}";
             Maneuver maneuver = maneuvers[i];
             ButtonControl? button = create_button_control(name, maneuver.iconName, null, "ui_select_item", null,
                 BUTTON_POSITIONS[i], null, new Vector(0.014f, 0.014f, 0.0f), false, false, maneuver.toolTip, 0,
                 maneuver.key);
             buttons[i] = button;
             button!.homePosition = BUTTON_POSITIONS[i];
-            button.handle_message(WIN_HIDE, 1, 0);
+            button.hide();
         }
 
         tab = create_static("ManeuverTab", TAB_MODEL, new Vector(0.0f, 0.292f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false,
             false, false, true, false, false, 0);
-        tab!.handle_message(WIN_HIDE, 1, 0);
+        tab!.hide();
         tabSize.set(tab.@object);
 
         cruiseButton = create_button_control("ManeuverCruiseButton", "interface\\HUD\\hud_mnvrwarp.3db", null,
             "ui_select_item", null, new Vector(0.0f, 0.297f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false,
             3065, 0, USER_CRUISE);
-        cruiseButton!.handle_message(WIN_HIDE, 1, 0);
+        cruiseButton!.hide();
 
         foreach (int @event in MANEUVER_EVENTS)
             ((Event.Handler)this).add(@event);
@@ -281,7 +282,7 @@ public partial class HUD_Maneuvers
                 throttle = 0.0f;
             HUD_SetThrottle(throttle);
         }
-        if (Mouse_IsEnabled() && GetConfigOption((int)CONFIG_INTERFACE) != 0 && GetConfigOption((int)CONFIG_HUD) != 0 &&
+        if (Mouse_IsEnabled() && ConfigOptionOn(CONFIG_INTERFACE) && ConfigOptionOn(CONFIG_HUD) &&
             Space_GetPlayer() != null && !Letterbox_IsOn())
             update_buttons();
         else
@@ -324,29 +325,29 @@ public partial class HUD_Maneuvers
             bool allowed = (int)behavior.external_player_evaluate(maneuver.behavior) != MANEUVER_REFUSED ||
                 (maneuver.behavior == BEHAVIOR_DOCK && is_lane_disrupted()) || current == maneuver.behavior;
             shown++;
-            button.handle_message(WIN_HIDE, 0, 0);
+            button.show();
             if (offered && allowed)
             {
-                button.handle_message(WIN_SET_COLOR, MsgArg.Of(colorGrey), 0);
+                button.set_custom_color(colorGrey, false);
                 bool lit = maneuver.behavior == current;
-                button.handle_message(WIN_SET_SELECTED, lit, 0);
+                button.set_selected(lit);
                 if ((lit || (!NeuroNet_IsUnavailable() && button.hit_test(Win3D_GetMousePosition()))) &&
                     maneuver.litIconName.Length != 0)
                 {
-                    button.handle_message(WIN_SET_MODEL, maneuver.litIconName, 0);
+                    button.set_model(maneuver.litIconName, null);
                     button.icon = maneuver.litIcon;
                 }
                 else
                 {
-                    button.handle_message(WIN_SET_MODEL, maneuver.iconName, 0);
+                    button.set_model(maneuver.iconName, null);
                     button.icon = maneuver.icon;
                 }
             }
             else
             {
-                button.handle_message(WIN_SET_MODEL, maneuver.litIconName, 0);
+                button.set_model(maneuver.litIconName, null);
                 button.icon = maneuver.litIcon;
-                button.handle_message(WIN_SET_COLOR, MsgArg.Of(colorGrey), 1);
+                button.set_custom_color(colorGrey, true);
             }
         }
 
@@ -358,7 +359,7 @@ public partial class HUD_Maneuvers
             if (button != null && button.visible)
             {
                 Vector offset = new Vector(x, 0.1777f, 0.5f);
-                button.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+                button.set_model_offset(offset);
                 x += 0.04f;
             }
         }
@@ -370,12 +371,12 @@ public partial class HUD_Maneuvers
         if (current != BEHAVIOR_FREE_FLIGHT && current != BEHAVIOR_GOTO && current != BEHAVIOR_TRAIL &&
             current != BEHAVIOR_EVADE && current != BEHAVIOR_DOCK)
         {
-            tab!.handle_message(WIN_HIDE, 1, 0);
-            cruiseButton!.handle_message(WIN_HIDE, 1, 0);
+            tab!.hide();
+            cruiseButton!.hide();
             return;
         }
 
-        tab!.handle_message(WIN_HIDE, 0, 0);
+        tab!.show();
         int index = 0;
         if (current == BEHAVIOR_GOTO)
             index = 1;
@@ -384,44 +385,42 @@ public partial class HUD_Maneuvers
         Vector offset = new Vector(0.0f, 0.0f, 0.0f);
         if (buttons[index] != null)
         {
-            var offsetBox = new global::System.Runtime.CompilerServices.StrongBox<Vector>(offset);
-            buttons[index]!.handle_message(WIN_GET_OFFSET, MsgArg.Of(offsetBox), 0);
-            offset = offsetBox.Value;
+            offset = buttons[index]!.offset;
         }
         if (tabModel != 1)
         {
             tabModel = 1;
-            tab.handle_message(WIN_SET_MODEL, TAB_MODEL, 0);
+            tab.set_model(TAB_MODEL, null);
             tabSize.set(tab.@object);
         }
         offset.X *= 2.0f;
         offset.Y = 0.2938f;
         offset.Z = -1.0f;
-        tab.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+        tab.set_model_offset(offset);
 
-        cruiseButton!.handle_message(WIN_HIDE, 0, 0);
+        cruiseButton!.show();
         if (current != BEHAVIOR_GOTO && current != BEHAVIOR_FREE_FLIGHT && current != BEHAVIOR_DOCK)
             offset.X -= 0.032f;
         offset.Y = 0.297f;
         offset.Z = 0.0f;
-        cruiseButton.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
-        cruiseButton.handle_message(WIN_SET_SELECTED, HUD_IsCruiseEngaged(), 0);
+        cruiseButton.set_model_offset(offset);
+        cruiseButton.set_selected(HUD_IsCruiseEngaged());
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         if (message == WIN_CLICKED && Space_GetPlayer() != null)
         {
             for (int i = 0; i < 4; i++)
             {
-                if (MsgArg.Of(buttons[i]) == wParam)
+                if (buttons[i] == sender)
                 {
                     choose_maneuver(maneuvers[i]);
                     break;
                 }
             }
         }
-        return 0;
+        return false;
     }
 
     public bool start_maneuver(int maneuver, bool answered)
@@ -505,7 +504,7 @@ public partial class HUD_Maneuvers
                     float radius = 0.0f;
                     Vector center = default;
                     target.get_physical_radius(ref radius, ref center);
-                    uint type = 0;
+                    ObjectType type = OBJ_NONE;
                     float factor = 1.0f;
                     target.get_type(ref type);
                     if ((type & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0)
@@ -563,7 +562,7 @@ public partial class HUD_Maneuvers
                     }
                     uint leaderID = formationTarget.get()!.get_id();
                     const uint eventParam = 0;
-                    HUDItem_state.target.get()!.request_event(REQUEST_FORMATION, leaderID, eventParam, 0, this);
+                    HUDItem_state.target.get()!.request_event(REQUEST_FORMATION, leaderID, eventParam, false, this);
                 }
                 return true;
             }
@@ -674,7 +673,7 @@ public partial class HUD_Maneuvers
             frameCount = 9;
 
         if (frameCount > 0)
-            frame!.handle_message(WIN_SET_MODEL, FRAME_MODELS[frameCount - 1], 0);
+            frame!.set_model(FRAME_MODELS[frameCount - 1], null);
         frameSize.set(frame!.@object);
         frameSize.y *= 2.5f;
         size = new WinSize(0.174f, 0.036f, 0.0f);
@@ -690,15 +689,13 @@ public partial class HUD_Maneuvers
         IObjRW? target = ship.get_target();
         if (target == null)
             return false;
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (target.get_type(ref type) != 0 || (type & OBJ_TRADELANE_RING) == 0)
             return false;
         CEqObj? @object = CEqObj.cast(target.cobject());
         if (@object == null)
             return false;
-        float capacity = 0.0f;
-        float strength = 0.0f;
-        HUD_GetShieldPoints(@object, ref capacity, ref strength, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<bool>());
+        HUD_GetShieldPoints(@object, out _, out float strength, out _);
         return !(strength > 0.0f);
     }
 
@@ -761,7 +758,7 @@ internal static partial class HUD_Maneuvers_cpp
     {
         Transform t = Transform.Identity;
         if (control!.@object.is_valid())
-            t = DALib.Engine.GetTransform(control.@object.instance);
+            t = EngineHost.Engine.GetTransform(control.@object.instance);
         else
             t.Translation = control.get_position();
         t.Translation += control.mouseAreaOffset;

@@ -16,7 +16,7 @@ internal sealed class FxPerpAppearanceProperties() : FxTexturedProperties(FxRamp
 {
     public readonly FxRampSingleRamp Size = FxRampSingleRamp.Constant(1.0f);
 
-    protected override uint FlagOf(uint key) => key switch
+    protected override FxAppearanceFlags FlagOf(uint key) => key switch
     {
         FxPropertyKeys.RectAppViewingAngleFade => FxAppearanceFlags.ViewingAngleFade,
         FxPropertyKeys.BasicAppUseCommonTexFrame => FxAppearanceFlags.UseCommonTexFrame,
@@ -104,7 +104,7 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
     {
         FxPerpAppearanceProperties properties = PerpProperties;
         FxDrawBatch batch = renderer.PerpBatch;
-        uint propertyFlags = properties.Flags;
+        FxAppearanceFlags propertyFlags = properties.Flags;
         FxTextureInfo texture = Texture;
         bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTexFrame) == 0;
         bool angleFade = (propertyFlags & FxAppearanceFlags.ViewingAngleFade) != 0;

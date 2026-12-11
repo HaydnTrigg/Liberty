@@ -23,16 +23,16 @@ public partial class Thorn_Compound : Thorn_Component
         {
             return;
         }
-        Vector pos = DALib.Engine.GetPosition(instance);
-        Matrix3 orient = DALib.Engine.GetOrientation(instance);
+        Vector pos = EngineHost.Engine.GetPosition(instance);
+        Matrix3 orient = EngineHost.Engine.GetOrientation(instance);
         transform.Translation = pos;
         transform.Orientation = orient;
     }
 
     public void remove_motion(int slot)
     {
-        DALib.Anim.ScriptStop(motion[slot]);
-        DALib.Anim.ReleaseScriptInstance(motion[slot]);
+        EngineHost.Anim.ScriptStop(motion[slot]);
+        EngineHost.Anim.ReleaseScriptInstance(motion[slot]);
         motion[slot] = -1;
         motion_event[slot] = -1;
         motion_used[slot] = false;

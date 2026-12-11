@@ -60,7 +60,7 @@ internal static partial class Letterbox_cpp
     internal static float letterboxTarget;
     internal static float letterboxAmount = 0.0f;
     internal static bool letterboxMoving = false;
-    internal static object? letterboxCamera;
+    internal static global::Liberty.Engine.Cameras.IRenderCamera? letterboxCamera;
 
     internal static bool Letterbox_Step(float dt)
     {
@@ -103,7 +103,7 @@ internal static partial class Letterbox_cpp
         return new Rect(0, barHeight, screenWidth, screenHeight - 2 * barHeight);
     }
 
-    internal static bool Letterbox_Moved(object? camera, float dt)
+    internal static bool Letterbox_Moved(global::Liberty.Engine.Cameras.IRenderCamera? camera, float dt)
     {
         bool changed = Letterbox_Step(dt);
         if (camera == null)

@@ -1,20 +1,15 @@
 global using static Liberty.Client.Player_h;
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
-public partial class PlayerWaypoint : IClone<PlayerWaypoint>
+public partial class PlayerWaypoint
 {
     public Vector pos;
     public uint system;
     public uint @object;
     public int number;
-
-    public PlayerWaypoint Clone()
-    {
-        PlayerWaypoint copy = new PlayerWaypoint();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(PlayerWaypoint other)
     {
@@ -40,7 +35,7 @@ public partial class MissionObjective
 
 public partial class MissionObjectives
 {
-    public StdVector<MissionObjective> objectives = new();
+    public List<MissionObjective> objectives = [];
     public FmtStr title = new();
     public FmtStr text = new();
     public byte missionType;
@@ -49,7 +44,7 @@ public partial class MissionObjectives
     {
         text.Delete();
         title.Delete();
-        for (int i = 0; i < objectives.size(); i++)
+        for (int i = 0; i < objectives.Count; i++)
         {
             objectives[i].Delete();
         }
@@ -62,7 +57,7 @@ public static partial class Globals
 {
     public static uint clientID = 0;
     public static uint playerShip = 0;
-    public static ushort[] playerName = new ushort[24];
+    public static string playerName = "";
     public static uint groupMissionOffer = 0;
     public static uint groupMissionLeader = 0;
     public static ScriptSequence? groupMissionSequence;
@@ -74,16 +69,9 @@ public static partial class Globals
     public const uint OBJECTIVE_QUEUE = 0x10;
     public const uint OBJECTIVE_LOG = 0x20;
     public const uint OBJECTIVE_RESET = 0x80;
-    public static StdMap<uint, MissionObjectives> missionObjectives = new(() => new MissionObjectives());
+    public static SortedDictionary<uint, MissionObjectives> missionObjectives = [];
 }
 
 public static partial class Player_h
 {
-    public const int VISITED_SEEN = 0x01;
-    public const int VISITED_INFO = 0x02;
-    public const int VISITED_COMMODITIES = 0x04;
-    public const int VISITED_EQUIPMENT = 0x08;
-    public const int VISITED_SHIPS = 0x10;
-    public const int VISITED_FACTION = 0x40;
-    public const int VISITED_NEVER = 0x80;
 }

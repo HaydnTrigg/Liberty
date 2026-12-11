@@ -1,7 +1,9 @@
 
+using System.Runtime.InteropServices;
+using System.Collections.Generic;
 namespace Liberty.Client;
 
-public partial struct QuadGroup : global::System.IComparable<QuadGroup>
+public partial struct QuadGroup
 {
     public QuadGroup(uint crc)
     {
@@ -10,7 +12,7 @@ public partial struct QuadGroup : global::System.IComparable<QuadGroup>
 
     public QuadGroup(string? name)
     {
-        crc = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi(name!));
+        crc = global::Liberty.Engine.Components.DacomCrc.Compute(name!);
     }
 
     public static bool operator ==(QuadGroup left, QuadGroup right)
@@ -33,21 +35,6 @@ public partial struct QuadGroup : global::System.IComparable<QuadGroup>
         return left.crc != right.crc;
     }
 
-    public static bool operator <(QuadGroup left, QuadGroup right)
-    {
-        return left.crc < right.crc;
-    }
-
-    public static bool operator >(QuadGroup left, QuadGroup right)
-    {
-        return right < left;
-    }
-
-    public readonly int CompareTo(QuadGroup other)
-    {
-        return this < other ? -1 : other < this ? 1 : 0;
-    }
-
     private uint crc;
 }
 
@@ -59,17 +46,10 @@ public partial struct QuadRect
     public float y1;
 }
 
-public partial class QuadImage : IClone<QuadImage>
+public partial class QuadImage
 {
-    public MsgArg texture;
+    public uint texture;
     public QuadRect uv;
-
-    public QuadImage Clone()
-    {
-        QuadImage copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(QuadImage other)
     {
@@ -118,11 +98,11 @@ public static partial class QuadCache
     {
         public void reset()
         {
-            quads.clear();
-            verts.clear();
+            quads.Clear();
+            verts.Clear();
         }
 
-        public void init(MsgArg texture, int blend)
+        public void init(uint texture, int blend)
         {
             this.texture = texture;
             this.blend = blend;
@@ -131,12 +111,14 @@ public static partial class QuadCache
 
         public int num_vertices()
         {
-            return verts.size() + quads.size() * 4;
+            return verts.Count + quads.Count * 4;
         }
 
         public Quad? add_quad()
         {
-            return quads.emplace_back();
+            Quad quad = new();
+            quads.Add(quad);
+            return quad;
         }
 
         public void add_quad(in QuadRect rect, in QuadRect uv, uint color)
@@ -151,14 +133,16 @@ public static partial class QuadCache
 
         public global::System.Span<QuadCache.Vertex> add_vertices(int count)
         {
-            int first = verts.size();
-            verts.resize(first + count);
-            return verts.data().Slice(first, count);
+            int first = verts.Count;
+            CollectionsMarshal.SetCount(verts, first + count);
+            global::System.Span<QuadCache.Vertex> added = CollectionsMarshal.AsSpan(verts).Slice(first, count);
+            added.Clear();
+            return added;
         }
 
-        public StdVector<Quad> quads = new(() => new Quad());
-        public StdVector<QuadCache.Vertex> verts = new();
-        public MsgArg texture = (MsgArg)0;
+        public List<Quad> quads = [];
+        public List<QuadCache.Vertex> verts = [];
+        public uint texture = 0;
         public int blend = 0;
     }
     public static readonly QuadGroup noGroup = new(0u);

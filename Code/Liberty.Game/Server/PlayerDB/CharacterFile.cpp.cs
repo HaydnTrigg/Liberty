@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
 
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.CharacterFile_cpp;
@@ -6,15 +8,15 @@ public partial class PlayerData
 {
     public bool read_character(string? path, CharacterData data)
     {
-        SaveGameReader file = new SaveGameReader();
-        if (!file.open(path))
+        byte[]? text = ReadSaveGame(path);
+        if (text == null)
         {
             return false;
         }
 
         bool found = false;
         INI_Reader ini = new INI_Reader();
-        ini.open_memory(CRuntime.Ansi(file.text()), file.size());
+        ini.open_memory(text, (uint)text.Length);
         while (ini.read_header())
         {
             RefreshLoadingProgress();
@@ -34,7 +36,7 @@ public partial class PlayerData
             data.money = 1968;
             data.interfaceState = 3;
             data.weaponGroups = "";
-            data.visits.clear();
+            data.visits.Clear();
             CostumeReader commCostume = new CostumeReader(ref data.commCostume);
             CostumeReader baseCostume = new CostumeReader(ref data.baseCostume);
 
@@ -68,20 +70,12 @@ public partial class PlayerData
                 }
                 else if (ini.is_value("tstamp"))
                 {
-                    if (ini.is_value_empty(0) || ini.is_value_empty(1))
-                    {
-                        data.timeStamp.dwHighDateTime = 0;
-                        data.timeStamp.dwLowDateTime = 0;
-                    }
-                    else
-                    {
-                        data.timeStamp.dwHighDateTime = (uint)ini.get_value_int(0);
-                        data.timeStamp.dwLowDateTime = (uint)ini.get_value_int(1);
-                    }
+                    data.timeStamp = ini.is_value_empty(0) || ini.is_value_empty(1) ? 0 :
+                        (ulong)(uint)ini.get_value_int(0) << 32 | (uint)ini.get_value_int(1);
                 }
                 else if (ini.is_value("ship_archetype"))
                 {
-                    data.shipArchetype = CRuntime.strtoul(ini.get_value_string(), 10);
+                    data.shipArchetype = LeadingNumber.Unsigned(ini.get_value_string());
                     if (data.shipArchetype == 0)
                     {
                         data.shipArchetype = Archetype.GetShipID(new ID_String(ini.get_value_string()));
@@ -98,8 +92,7 @@ public partial class PlayerData
                     data.system = Universe.get_system_id(ini.get_value_string());
                     if (data.system == 0)
                     {
-                        SERVER_ERROR("Server/PlayerDB/CharacterFile.cpp", 439, "game (%s) has invalid system name (%s) in player file (%s)\n", ini.get_file_name(),
-                            ini.get_value_string(), path);
+                        SERVER_ERROR("Server/PlayerDB/CharacterFile.cpp", 439, $"game ({ini.get_file_name()}) has invalid system name ({ini.get_value_string()}) in player file ({path})\n");
                     }
                 }
                 else if (ini.is_value("base"))
@@ -107,8 +100,7 @@ public partial class PlayerData
                     data.@base = Universe.get_base_id(ini.get_value_string());
                     if (data.@base == 0)
                     {
-                        SERVER_ERROR("Server/PlayerDB/CharacterFile.cpp", 448, "game (%s) has invalid base name (%s) in player file (%s)\n", ini.get_file_name(),
-                            ini.get_value_string(), path);
+                        SERVER_ERROR("Server/PlayerDB/CharacterFile.cpp", 448, $"game ({ini.get_file_name()}) has invalid base name ({ini.get_value_string()}) in player file ({path})\n");
                     }
                 }
                 else if (ini.is_value("last_base"))
@@ -116,8 +108,7 @@ public partial class PlayerData
                     data.lastBase = Universe.get_base_id(ini.get_value_string());
                     if (data.lastBase == 0)
                     {
-                        SERVER_ERROR("Server/PlayerDB/CharacterFile.cpp", 457, "game (%s) has invalid last_base name (%s) in player file (%s)\n", ini.get_file_name(),
-                            ini.get_value_string(), path);
+                        SERVER_ERROR("Server/PlayerDB/CharacterFile.cpp", 457, $"game ({ini.get_file_name()}) has invalid last_base name ({ini.get_value_string()}) in player file ({path})\n");
                     }
                 }
                 else if (ini.is_value("location"))
@@ -130,20 +121,20 @@ public partial class PlayerData
                 }
                 else if (ini.is_value("group") || ini.is_value("initial_rep"))
                 {
-                    CharacterRelationCopier copier = new CharacterRelationCopier(data, Reputation.get_id(Text.Fit(ini.get_value_string(), 16 - 1)));
-                    data.relations.clear();
+                    CharacterRelationCopier copier = new CharacterRelationCopier(data, Reputation.get_id(ini.get_value_string()));
+                    data.relations.Clear();
                     Reputation.enumerate(copier);
                 }
                 else if (ini.is_value("rep_group"))
                 {
-                    data.affiliation = Reputation.get_id(Text.Fit(ini.is_value_empty(0) ? "" : ini.get_value_string(0), 16 - 1));
+                    data.affiliation = Reputation.get_id(ini.is_value_empty(0) ? "" : ini.get_value_string(0));
                 }
                 else if (ini.is_value("house"))
                 {
                     Reputation.Relation relation = new Reputation.Relation();
                     relation.feelings = ini.get_value_float(0);
-                    relation.group = Reputation.get_id(Text.Fit(ini.get_value_string(1), 16 - 1));
-                    data.relations.push_back(relation);
+                    relation.group = Reputation.get_id(ini.get_value_string(1));
+                    data.relations.Add(relation);
                 }
                 else if (ini.is_value("voice"))
                 {
@@ -180,16 +171,16 @@ public partial class PlayerData
                     bool atBase = ini.is_value("base_equip") || ini.is_value("base_cargo");
                     bool cargo = ini.is_value("cargo") || ini.is_value("base_cargo");
                     EquipDescList list = atBase ? data.baseEquipment : data.equipment;
-                    list.equip.push_back(new EquipDesc());
+                    list.equip.Add(new EquipDesc());
                     if (cargo)
                     {
-                        Loadout.ReadCargoLine(ini, list.equip.back());
+                        Loadout.ReadCargoLine(ini, list.equip[^1]);
                     }
                     else
                     {
-                        Loadout.ReadEquipLine(ini, list.equip.back());
+                        Loadout.ReadEquipLine(ini, list.equip[^1]);
                     }
-                    list.equip.back().set_id(data.equipIdMaker.CreateEquipID());
+                    list.equip[^1].set_id(data.equipIdMaker.CreateEquipID());
                 }
                 else if (ini.is_value("collision_group"))
                 {
@@ -215,8 +206,7 @@ public partial class PlayerData
                 else if (ini.is_value("visit"))
                 {
                     uint id = (uint)ini.get_value_int(0);
-                    sbyte flags = (sbyte)ini.get_value_int(1);
-                    data.visits[id] = flags;
+                    data.visits[id] = (VisitFlags)(byte)ini.get_value_int(1);
                 }
                 else if (ini.is_value("interface"))
                 {
@@ -225,7 +215,7 @@ public partial class PlayerData
                 else if (ini.is_value("log"))
                 {
                     int index = 0;
-                    data.missionLog.push_back(read_fmtstr(ini, ref index));
+                    data.missionLog.Add(read_fmtstr(ini, ref index));
                 }
             }
         }
@@ -272,13 +262,13 @@ public partial class PlayerData
 
 public partial class PlayerDB
 {
-    public void ReadCharacterName(string? file, ref string name)
+    public string ReadCharacterName(string? file)
     {
-        SaveGameReader save = new SaveGameReader();
-        if (save.open(file))
+        byte[]? text = ReadSaveGame(file);
+        if (text != null)
         {
             INI_Reader ini = new INI_Reader();
-            ini.open_memory(CRuntime.Ansi(save.text()), save.size());
+            ini.open_memory(text, (uint)text.Length);
             while (ini.read_header())
             {
                 if (!ini.is_header("Player"))
@@ -298,13 +288,12 @@ public partial class PlayerDB
                     }
                     if (comment <= 0 && ini.is_value("name"))
                     {
-                        name = HexToText(ini.get_value_string());
-                        return;
+                        return HexToText(ini.get_value_string());
                     }
                 }
             }
         }
-        name = "";
+        return "";
     }
 }
 
@@ -318,12 +307,11 @@ public partial class PlayerData
             count++;
         }
 
-        AppendFormat(ref line, "%u, %u", text.strid, (uint)count);
+        line += $"{text.strid}, {(uint)count}";
         for (FmtStr.Val? val = text.vals; val != null; val = val.next)
         {
             bool pointer = val.type == FMTSTR_VAL_FMTSTR || val.type == FMTSTR_VAL_NAV_MARKER;
-            AppendFormat(ref line, ", %u, %u, %u", pointer ? 0u : (uint)(val.value ?? 0u),
-                (uint)val.type, (uint)val.flags);
+            line += $", {(pointer ? 0u : (uint)(val.value ?? 0u))}, {(uint)val.type}, {(uint)val.flags}";
             if (val.type == FMTSTR_VAL_FMTSTR)
             {
                 line += ",";
@@ -356,24 +344,18 @@ public partial class PlayerData
         }
         flush_visits();
 
-        string path = "";
-        string temp;
-        GetAccountPath(ref path, accountName);
-        temp = Text.Fit(CFormat.Sprintf("%s\\temp.fl", GetAccountsPath()), CRuntime.MAX_PATH - 1);
-        MakePath(ref path, path, file, IsMPServer() ? null : FILE_EXTENSION);
+        string temp = GetAccountsPath() + "\\temp.fl";
+        string path = MakePath(GetAccountPath(accountName), file, IsMPServer() ? null : FILE_EXTENSION);
         string target = SinglePlayer() ? path : temp;
 
         using SaveGameWriter writer = new SaveGameWriter();
         if (!writer.open(target))
         {
-            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 734, "Failed to open %s for writing", target);
+            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 734, $"Failed to open {target} for writing");
             return false;
         }
-        string saved = lastSaveFile;
-        CopyTruncated(ref saved, CRuntime.MAX_PATH, target);
-        lastSaveFile = saved;
+        ServerModule.Current.lastSaveFile = target;
 
-        string buffer;
         writer.write_header("Player");
         if (description != null)
         {
@@ -385,21 +367,19 @@ public partial class PlayerData
         }
         writer.write_line(null);
 
-        global::System.DateTime systemTime;
-        FILETIME fileTime;
-        systemTime = CRuntime.GetLocalTime();
-        fileTime = CRuntime.SystemTimeToFileTime(systemTime);
-        buffer = Text.Fit(CFormat.Sprintf("%lu,%lu", fileTime.dwHighDateTime, fileTime.dwLowDateTime), 1024 - 1);
-        writer.write_string("tstamp", buffer);
+        global::System.DateTime now = global::System.DateTime.Now;
+        now = now.AddTicks(-(now.Ticks % global::System.TimeSpan.TicksPerMillisecond));
+        ulong fileTime = (ulong)global::System.DateTime.SpecifyKind(now, global::System.DateTimeKind.Utc).ToFileTimeUtc();
+        writer.write_string("tstamp", $"{(uint)(fileTime >> 32)},{(uint)fileTime}");
 
-        StdVector<Reputation.Relation> relations = new StdVector<Reputation.Relation>((int)(Reputation.group_count() + 1));
+        Reputation.Relation[] relations = new Reputation.Relation[Reputation.group_count() + 1];
         FmtStr firstName = new FmtStr();
         FmtStr lastName = new FmtStr();
         string? name = null;
         uint affiliation = unchecked((uint)-1);
         uint vibeRank = 0;
         byte relationCount = 0;
-        Reputation.Vibe.Get(reputation, ref affiliation, ref vibeRank, ref relationCount, relations.data(), firstName, lastName, ref name);
+        Reputation.Vibe.Get(reputation, ref affiliation, ref vibeRank, ref relationCount, relations, firstName, lastName, ref name);
         writer.write_string("name", TextToHex(name != null ? name : ""));
         if (SinglePlayer())
         {
@@ -410,8 +390,7 @@ public partial class PlayerData
         {
             string nickname = "";
             Reputation.get_nickname(ref nickname, relations[(int)i].group);
-            buffer = Text.Fit(CFormat.Sprintf("%s, %s", new SaveNumber(relations[(int)i].feelings).text, nickname), 1024 - 1);
-            writer.write_string("house", buffer);
+            writer.write_string("house", $"{SaveNumber(relations[(int)i].feelings)}, {nickname}");
         }
         if (affiliation != unchecked((uint)-1))
         {
@@ -451,9 +430,10 @@ public partial class PlayerData
 
             if (!SinglePlayer())
             {
-                CharacterData data = characters[charFile];
+                CharacterData data = character_data(charFile);
                 data.baseHullStatus = relativeHealth;
-                data.baseCollisionGroups.CopyFrom(collisionGroups);
+                data.baseCollisionGroups.Clear();
+                data.baseCollisionGroups.AddRange(collisionGroups);
                 data.baseEquipment.CopyFrom(equipDescList);
             }
         }
@@ -473,18 +453,15 @@ public partial class PlayerData
             {
                 shipPosition = @object.get_position();
             }
-            buffer = Text.Fit(CFormat.Sprintf("%s,%s,%s", new SaveNumber(shipPosition.X).text, new SaveNumber(shipPosition.Y).text,
-                new SaveNumber(shipPosition.Z).text), 1024 - 1);
-            writer.write_string("pos", buffer);
+            writer.write_string("pos", $"{SaveNumber(shipPosition.X)},{SaveNumber(shipPosition.Y)},{SaveNumber(shipPosition.Z)}");
 
             shipOrientation = @object.get_orientation();
             float x;
             float y;
             float z;
             EulerAngles.FromMatrix(out x, out y, out z, shipOrientation, false);
-            buffer = Text.Fit(CFormat.Sprintf("%s,%s,%s", new SaveNumber(x * DEGREES_PER_RADIAN).text,
-                new SaveNumber(y * DEGREES_PER_RADIAN).text, new SaveNumber(z * DEGREES_PER_RADIAN).text), 1024 - 1);
-            writer.write_string("rotate", buffer);
+            writer.write_string("rotate",
+                $"{SaveNumber(x * DEGREES_PER_RADIAN)},{SaveNumber(y * DEGREES_PER_RADIAN)},{SaveNumber(z * DEGREES_PER_RADIAN)}");
             writer.write_line(null);
         }
 
@@ -496,8 +473,7 @@ public partial class PlayerData
         Archetype.Ship? shipArch = shipArchetype != 0 ? Archetype.GetShip(shipArchetype) : null;
         if (shipArch != null)
         {
-            buffer = Text.Fit(CFormat.Sprintf("%u", shipArch.get_id()), 1024 - 1);
-            writer.write_string("ship_archetype", buffer);
+            writer.write_string("ship_archetype", $"{shipArch.get_id()}");
             if (relativeHealth < 1.0f)
             {
                 writer.write_float("hull_status", relativeHealth);
@@ -511,7 +487,7 @@ public partial class PlayerData
         Universe.IBase? lastBaseObject = Universe.get_base(lastBase);
         if (!SinglePlayer() && lastBaseObject != null)
         {
-            CharacterData data = characters[charFile];
+            CharacterData data = character_data(charFile);
             writer.write_string("last_base", lastBaseObject.get_nickname());
             writer.write_line(null);
             writer.write_float("base_hull_status", data.baseHullStatus);
@@ -524,10 +500,9 @@ public partial class PlayerData
 
         writer.write_line(weaponGroups);
         writer.write_line(null);
-        foreach (ref var visit in visits)
+        foreach ((uint id, VisitFlags flags) in visits)
         {
-            buffer = Text.Fit(CFormat.Sprintf("%u, %u", visit.first, (int)(byte)visit.second), 1024 - 1);
-            writer.write_string("visit", buffer);
+            writer.write_string("visit", $"{id}, {(byte)flags}");
         }
         writer.write_line(null);
         foreach (FmtStr text in missionLog)
@@ -551,9 +526,9 @@ public partial class PlayerData
 
         if (writer.failed())
         {
-            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 933, "Error writing %s\n", target);
+            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 933, $"Error writing {target}\n");
             writer.close();
-            CRuntime._unlink(target);
+            DeleteFile(target);
             return false;
         }
 
@@ -561,17 +536,24 @@ public partial class PlayerData
 
         if (!SinglePlayer())
         {
-            CRuntime._unlink(path);
-            CRuntime.rename(temp, path);
+            DeleteFile(path);
+            try
+            {
+                global::System.IO.File.Move(temp, path);
+            }
+            catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+            {
+            }
 
-            CharacterData data = characters[charFile];
+            CharacterData data = character_data(charFile);
             data.hullStatus = relativeHealth;
             data.equipment.CopyFrom(equipDescList);
             data.equipIdMaker.CopyFrom(equipIdMaker);
-            data.collisionGroups.CopyFrom(collisionGroups);
+            data.collisionGroups.Clear();
+            data.collisionGroups.AddRange(collisionGroups);
             data.money = money;
             data.rank = (int)vibeRank;
-            data.visits.CopyFrom(visits);
+            PlayerData_cpp.CopyVisits(data.visits, visits);
             data.weaponGroups = weaponGroups;
             data.@base = @base;
             data.lastBase = lastBase;
@@ -586,20 +568,19 @@ public partial class PlayerData
             data.voice = voice;
             data.baseCostume = baseCostume;
             data.interfaceState = interfaceState;
-            data.relations.clear();
+            data.relations.Clear();
             for (uint i = 0; i < relationCount; i++)
             {
-                data.relations.push_back(relations[(int)i]);
+                data.relations.Add(relations[(int)i]);
             }
 
             if (account != null)
             {
                 foreach (uint other in account.clients)
                 {
-                    var copy = Players[other].characters.find(charFile);
-                    if (other != client && copy != Players[other].characters.end())
+                    if (other != client && ServerModule.Current.Players[other].characters.TryGetValue(charFile, out CharacterData? copy))
                     {
-                        copy.Value.second.CopyFrom(data);
+                        copy.CopyFrom(data);
                     }
                 }
             }
@@ -618,19 +599,13 @@ public partial class PlayerData
             {
                 return;
             }
-            var it = characters.find(charFile);
-            if (it == characters.end())
+            if (!characters.TryGetValue(charFile, out CharacterData? current))
             {
                 return;
             }
 
-            string date = "";
-            string time = "";
-            string text = "";
-            time = CRuntime._strtime();
-            date = CRuntime._strdate();
-            text = Text.Fit(CFormat.Swprintf("%S %S", date, time), 256 - 1);
-            write_save(it.Value.second.fileName, text, 0);
+            string text = global::System.DateTime.Now.ToString("MM'/'dd'/'yy HH':'mm':'ss", global::System.Globalization.CultureInfo.InvariantCulture);
+            write_save(current.fileName, text, 0);
             return;
         }
 
@@ -645,8 +620,7 @@ public partial class PlayerData
         }
         if (!skipAutosave && allowed)
         {
-            CHARACTER_ID name = new CHARACTER_ID();
-            PlayerData_cpp.CopyCharFilename(ref name, AUTOSAVE_NAME);
+            CHARACTER_ID name = new CHARACTER_ID(AUTOSAVE_NAME);
             save_game(name, null, AUTOSAVE_STRID);
             return;
         }
@@ -656,43 +630,39 @@ public partial class PlayerData
     public void save(uint strid)
     {
         CHARACTER_ID name = new CHARACTER_ID();
-        byte result = save_game(name, null, strid) ? (byte)1 : (byte)0;
-        if (result != 0)
+        if (save_game(name, null, strid))
         {
-            string path = "";
-            string file = "";
-            GetAccountPath(ref path, accountName);
-            MakePath(ref file, path, AUTOSAVE_NAME, FILE_EXTENSION);
-            result = CRuntime.CopyFile(lastSaveFile, file, false) ? (byte)1 : (byte)0;
+            try
+            {
+                global::System.IO.File.Copy(ServerModule.Current.lastSaveFile, MakePath(GetAccountPath(accountName), AUTOSAVE_NAME, FILE_EXTENSION), overwrite: true);
+            }
+            catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+            {
+            }
         }
     }
 
     public bool save_game(in CHARACTER_ID name, string? description, uint strid)
     {
         string file = "";
-        if (name.charFilename[0] != 0)
+        if (name.is_valid())
         {
-            CHARACTER_ID copy = name;
-            string copyText = CRuntime.FromAnsi(global::System.Runtime.InteropServices.MemoryMarshal.Cast<sbyte, byte>((global::System.ReadOnlySpan<sbyte>)copy.charFilename));
-            int dot = copyText.IndexOf('.');
+            file = name.file_name;
+            int dot = file.IndexOf('.');
             if (dot != -1)
             {
-                copyText = copyText.Substring(0, dot);
+                file = file.Substring(0, dot);
             }
-            file = copyText;
         }
         else
         {
-            string dir = "";
-            GetAccountPath(ref dir, accountName);
+            string dir = GetAccountPath(accountName);
 
-            short number = (short)CRuntime.rand();
+            short number = (short)GameRandom.Next(0x8000);
             for (int tries = 1; tries <= 200; tries++, number++)
             {
-                string candidate;
-                string path = "";
-                candidate = Text.Fit(CFormat.Sprintf("Save%04x", (int)number), CRuntime.MAX_PATH - 1);
-                MakePath(ref path, dir, candidate, FILE_EXTENSION);
+                string candidate = $"Save{(int)number:x4}";
+                string path = MakePath(dir, candidate, FILE_EXTENSION);
                 if (!global::System.IO.Path.Exists(path) && global::System.IO.Directory.Exists(global::System.IO.Path.GetDirectoryName(path)))
                 {
                     file = candidate;
@@ -720,89 +690,66 @@ public partial class PlayerDB
 {
     public bool create_restart_file(string? dir)
     {
-        string path = "";
-        MakePath(ref path, dir, RESTART_NAME, FILE_EXTENSION);
+        string path = MakePath(dir, RESTART_NAME, FILE_EXTENSION);
 
         using SaveGameWriter writer = new SaveGameWriter();
         if (!writer.open(path))
         {
-            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 1131, "Failed to open '%s' for writing.\n", path);
+            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 1131, $"Failed to open '{path}' for writing.\n");
             return false;
         }
 
-        string file;
-        string drive;
-        string folder;
-        file = Text.Fit(global::System.Environment.ProcessPath, CRuntime.MAX_PATH - 1);
-        CRuntime._splitpath(file, out drive, out folder, out _, out _);
-        file = CRuntime._makepath(drive, folder, "NewPlayer.fl", null);
-
-        SaveGameReader player = new SaveGameReader();
-        if (!player.open(file))
+        string file = global::System.IO.Path.Join(global::System.IO.Path.GetDirectoryName(global::System.Environment.ProcessPath), "NewPlayer.fl");
+        byte[]? player = ReadSaveGame(file);
+        if (player == null)
         {
-            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 1145, "Failed to open '%s' for reading.\n", file);
+            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 1145, $"Failed to open '{file}' for reading.\n");
             writer.close();
-            CRuntime._unlink(path);
+            DeleteFile(path);
             return false;
         }
-        string? playerText = player.text();
-        int playerEnd = playerText != null ? playerText.IndexOf('\0') : -1;
-        writer.write_text(playerEnd >= 0 ? playerText!.Substring(0, playerEnd) : playerText);
+        int playerEnd = global::System.Array.IndexOf(player, (byte)0);
+        writer.write_data(player, playerEnd >= 0 ? playerEnd : player.Length);
 
-        file = Text.Fit(DALib.Data.GetFileName(), CRuntime.MAX_PATH - 1);
-        MakePath(ref file, file, initialWorld, null);
-        CFile? world = CFile.fopen(file, "rt");
-        if (world == null)
+        file = MakePath(global::Liberty.Files.FileSystems.DataFolder.Files.GetFileName(), ServerModule.Current.initialWorld, null);
+        byte[] world;
+        try
         {
-            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 1158, "Failed to open '%s' for reading.\n", file);
+            world = TextModeBytes(global::System.IO.File.ReadAllBytes(file));
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        {
+            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 1158, $"Failed to open '{file}' for reading.\n");
             writer.close();
-            CRuntime._unlink(path);
+            DeleteFile(path);
             return false;
         }
-
-        byte[] buffer = new byte[512];
-        int count;
-        do
-        {
-            count = CFile.fread(buffer, 1, buffer.Length, world);
-            if (count != 0)
-            {
-                writer.write_data(buffer, count);
-            }
-        }
-        while (count >= buffer.Length);
-        CFile.fclose(world);
+        writer.write_data(world, world.Length);
         writer.close();
         return true;
     }
 }
 
+public sealed partial class ServerModule
+{
+    internal string lastSaveFile = "";
+}
+
 internal static partial class CharacterFile_cpp
 {
-    public partial class SaveNumber
-    {
-        public SaveNumber(double value)
-        {
-            text = Text.Fit(CRuntime.LegacyFormatG(value), 32 - 1);
-        }
-
-        public string text { get; set => field = Text.Fit(value, 31); } = "";
-    }
-
-    internal static string lastSaveFile { get; set => field = Text.Fit(value, 259); } = "";
     internal const ushort FMTSTR_VAL_FMTSTR = 0x21;
     internal const ushort FMTSTR_VAL_NAV_MARKER = 0x4E;
     internal const float DEGREES_PER_RADIAN = 57.2957763671875f;
 
-    public partial class BodyPartKey
+    public sealed partial class BodyPartKey
     {
-        public string? key;
-        public CostumePart part;
+        public string? key { get; init; }
+        public CostumePart part { get; init; }
     }
 
     public delegate ref uint CostumePart(ref Costume costume);
 
-    internal static readonly BodyPartKey[] BODY_PARTS =
+    internal static readonly ImmutableArray<BodyPartKey> BODY_PARTS =
     [
         new() { key = "body", part = (ref Costume costume) => ref costume.body },
         new() { key = "head", part = (ref Costume costume) => ref costume.head },
@@ -824,9 +771,7 @@ internal static partial class CharacterFile_cpp
             string? name = part != null ? part.get_name() : null;
             if (name != null)
             {
-                string key;
-                key = Text.Fit(CFormat.Sprintf("%s%s", prefix, BODY_PARTS[kind].key), 256 - 1);
-                save.write_string(key, name);
+                save.write_string(prefix + BODY_PARTS[kind].key, name);
             }
         }
     }
@@ -863,12 +808,12 @@ internal static partial class CharacterFile_cpp
 
             if (string.CompareOrdinal(key, "hair") == 0)
             {
-                SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 147, "hair is no longer a valid bodypart in character (%s)\n", file);
+                SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 147, $"hair is no longer a valid bodypart in character ({file})\n");
             }
             else if (string.CompareOrdinal(key, "accessory") == 0)
             {
                 uint id = get_accessory(ini.get_value_string(), file);
-                if (costume.accessories < 8)
+                if (costume.accessories < Costume.MAX_ACCESSORIES)
                 {
                     costume.add_accessory(id);
                 }
@@ -890,7 +835,7 @@ internal static partial class CharacterFile_cpp
             uint id = part != null ? part.id : 0;
             if (id == 0)
             {
-                SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 177, "invalid costume part (%s) in (%s)\n", name, file);
+                SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 177, $"invalid costume part ({name}) in ({file})\n");
             }
             return id;
         }
@@ -901,7 +846,7 @@ internal static partial class CharacterFile_cpp
             uint id = part != null ? part.id : 0;
             if (id == 0)
             {
-                SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 188, "invalid accessory (%s) in character (%s)\n", name, file);
+                SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 188, $"invalid accessory ({name}) in character ({file})\n");
             }
             return id;
         }
@@ -928,7 +873,7 @@ internal static partial class CharacterFile_cpp
             {
                 relation.feelings = 0.95f;
             }
-            character.relations.push_back(relation);
+            character.relations.Add(relation);
             return true;
         }
 
@@ -936,12 +881,12 @@ internal static partial class CharacterFile_cpp
         public uint affiliation;
     }
 
-    internal static void ReadCollisionGroup(INI_Reader ini, uint ship_archetype, StdList<CollisionGroupDesc> groups)
+    internal static void ReadCollisionGroup(INI_Reader ini, uint ship_archetype, List<CollisionGroupDesc> groups)
     {
         CacheString name = new CacheString(ini.get_value_string(0));
         if (ship_archetype == 0)
         {
-            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 230, "collision_group %s specified BEFORE ship. Skipping.", (string)name);
+            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 230, $"collision_group {((string)name)} specified BEFORE ship. Skipping.");
             return;
         }
 
@@ -949,12 +894,11 @@ internal static partial class CharacterFile_cpp
         Archetype.CollisionGroup? group = ship != null ? ship.get_group_by_name(name) : null;
         if (group == null)
         {
-            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 239, "collision_group(%s) not found on ship(%s). Skipping.", (string)name,
-                ship != null ? ship.archID.get_string() : "");
+            SERVER_WARNING("Server/PlayerDB/CharacterFile.cpp", 239, $"collision_group({((string)name)}) not found on ship({(ship != null ? ship.archID.get_string() : "")}). Skipping.");
             return;
         }
 
-        foreach (ref CollisionGroupDesc desc in groups)
+        foreach (ref CollisionGroupDesc desc in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
         {
             if (desc.id == group.id)
             {
@@ -981,37 +925,29 @@ internal static partial class CharacterFile_cpp
             string line;
             if (!item.is_equipped())
             {
-                if (item.get_status() == 1.0f)
-                {
-                    line = Text.Fit(CFormat.Sprintf("%u, %d, , , %d", equipment.get_id(), item.get_count(),
-                        item.get_temporary() ? 1 : 0), 1024 - 1);
-                }
-                else
-                {
-                    line = Text.Fit(CFormat.Sprintf("%u, %d, , %s, %d", equipment.get_id(), item.get_count(),
-                        new SaveNumber(item.get_status()).text, item.get_temporary() ? 1 : 0), 1024 - 1);
-                }
+                string status = item.get_status() == 1.0f ? "" : SaveNumber(item.get_status());
+                line = global::System.FormattableString.Invariant(
+                    $"{equipment.get_id()}, {item.get_count()}, , {status}, {(item.get_temporary() ? 1 : 0)}");
                 writer.write_string(cargo_key, line);
             }
             else
             {
                 if (item.is_internal())
                 {
-                    line = Text.Fit(CFormat.Sprintf("%u, , %s", equipment.get_id(), new SaveNumber(item.get_status()).text), 1024 - 1);
+                    line = $"{equipment.get_id()}, , {SaveNumber(item.get_status())}";
                 }
                 else
                 {
-                    line = Text.Fit(CFormat.Sprintf("%u, %s, %s", equipment.get_id(),
-                        (string)item.get_hardpoint(), new SaveNumber(item.get_status()).text), 1024 - 1);
+                    line = $"{equipment.get_id()}, {(string)item.get_hardpoint()}, {SaveNumber(item.get_status())}";
                 }
                 writer.write_string(equip_key, line);
             }
         }
     }
 
-    internal static void WriteCollisionGroups(SaveGameWriter writer, Archetype.Ship? ship, StdList<CollisionGroupDesc> groups, string? key, bool damaged)
+    internal static void WriteCollisionGroups(SaveGameWriter writer, Archetype.Ship? ship, List<CollisionGroupDesc> groups, string? key, bool damaged)
     {
-        foreach (ref CollisionGroupDesc desc in groups)
+        foreach (ref CollisionGroupDesc desc in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
         {
             if (damaged && desc.health >= 1.0f)
             {
@@ -1020,17 +956,8 @@ internal static partial class CharacterFile_cpp
             Archetype.CollisionGroup? group = ship != null ? ship.get_group_by_id(desc.id) : null;
             if (group != null)
             {
-                string line;
-                line = Text.Fit(CFormat.Sprintf("%s, %s", (string)group.obj, new SaveNumber(desc.health).text), 1024 - 1);
-                writer.write_string(key, line);
+                writer.write_string(key, $"{(string)group.obj}, {SaveNumber(desc.health)}");
             }
         }
-    }
-
-    internal static void AppendFormat(ref string text, string? format, params object?[] args)
-    {
-        string buffer;
-        buffer = Text.Fit(CFormat.Sprintf(format, args), 256 - 1);
-        text += buffer;
     }
 }

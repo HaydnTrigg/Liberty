@@ -7,7 +7,7 @@ public sealed class EngineGlowMaterial : StandardMaterial
 {
     public override string TypeName => "EngineGlowMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {

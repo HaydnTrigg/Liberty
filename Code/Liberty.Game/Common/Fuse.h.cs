@@ -1,31 +1,16 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
-public partial class Fuse : IClone<Fuse>
+public partial class Fuse
 {
-    public partial class Burning : IClone<Burning>
+    public partial class Burning
     {
         public uint id;
         public ushort subObj;
         public float start;
         public float low;
         public float high;
-
-        public Burning Clone()
-        {
-            Burning copy = new Burning();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(Burning other)
-        {
-            id = other.id;
-            subObj = other.subObj;
-            start = other.start;
-            low = other.low;
-            high = other.high;
-        }
     }
 
     public Fuse(in ID_String name, float lifetime = -1.0f)
@@ -42,7 +27,7 @@ public partial class Fuse : IClone<Fuse>
 
     public bool IsBurning()
     {
-        return burnings.size() != 0;
+        return burnings.Count != 0;
     }
 
     public bool IsDeathFuse()
@@ -63,14 +48,9 @@ public partial class Fuse : IClone<Fuse>
     protected internal ID_String name = new();
     protected internal float lifetime;
     protected internal bool deathFuse;
-    protected internal StdMultiMap<float, FuseAction?> actions = new();
+    protected internal List<(float time, FuseAction action)> actions = [];
     protected internal bool randomize;
-    protected internal StdList<Fuse.Burning> burnings = new(() => new Fuse.Burning());
-
-    public Fuse Clone()
-    {
-        return new Fuse(this);
-    }
+    protected internal List<Fuse.Burning> burnings = [];
 
     protected Fuse(Fuse other)
     {
@@ -78,9 +58,9 @@ public partial class Fuse : IClone<Fuse>
         lifetime = other.lifetime;
         deathFuse = other.deathFuse;
         randomize = other.randomize;
-        for (StdMultiMap<float, FuseAction?>.Iterator it = other.actions.begin(); it != other.actions.end(); ++it)
+        foreach ((float time, FuseAction action) in other.actions)
         {
-            actions.insert(new StdPair<float, FuseAction?>(it.Value.first, it.Value.second!.Clone()));
+            actions.Add((time, action.Clone()!));
         }
     }
 }

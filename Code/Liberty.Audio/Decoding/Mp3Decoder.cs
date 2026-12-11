@@ -275,13 +275,13 @@ internal sealed class Mp3Decoder
                 {
                     return -1;
                 }
-                granule.MixedBlock = (int)bits.GetBits(1);
+                granule.MixedBlock = bits.GetBits(1) != 0;
                 granule.RegionCount[0] = 7;
                 granule.RegionCount[1] = 255;
                 if (granule.BlockType == ShortBlockType)
                 {
                     scfsi &= 0x0F0F;
-                    if (granule.MixedBlock == 0)
+                    if (!granule.MixedBlock)
                     {
                         granule.RegionCount[0] = 8;
                         granule.Bands = Mp3Tables.ScaleFactorBandsShort;
@@ -306,7 +306,7 @@ internal sealed class Mp3Decoder
             else
             {
                 granule.BlockType = 0;
-                granule.MixedBlock = 0;
+                granule.MixedBlock = false;
                 tables = bits.GetBits(15);
                 granule.RegionCount[0] = (int)bits.GetBits(4);
                 granule.RegionCount[1] = (int)bits.GetBits(3);
@@ -315,9 +315,9 @@ internal sealed class Mp3Decoder
             granule.TableSelect[0] = (int)(tables >> 10);
             granule.TableSelect[1] = (int)((tables >> 5) & 31);
             granule.TableSelect[2] = (int)(tables & 31);
-            granule.Preflag = mpeg1 ? (int)bits.GetBits(1) : granule.ScaleFactorCompress >= 500 ? 1 : 0;
+            granule.Preflag = mpeg1 ? bits.GetBits(1) != 0 : granule.ScaleFactorCompress >= 500;
             granule.ScaleFactorScale = (int)bits.GetBits(1);
-            granule.Count1Table = (int)bits.GetBits(1);
+            granule.Count1TableB = bits.GetBits(1) != 0;
             granule.Scfsi = (int)((scfsi >> 12) & 15);
             scfsi <<= 4;
         }
@@ -380,7 +380,7 @@ internal sealed class Mp3Decoder
             GranuleInfo granule = granules[firstGranule + channel];
             int bufferStart = channel * 576;
             int antialiasBands = 31;
-            int longBands = (granule.MixedBlock != 0 ? 2 : 0) << (Header.MySampleRate(header) == 2 ? 1 : 0);
+            int longBands = (granule.MixedBlock ? 2 : 0) << (Header.MySampleRate(header) == 2 ? 1 : 0);
             if (granule.ShortBandCount != 0)
             {
                 antialiasBands = longBands - 1;
@@ -397,7 +397,7 @@ internal sealed class Mp3Decoder
         int partitionOffset = 28 * ((granule.ShortBandCount != 0 ? 1 : 0) + (granule.LongBandCount == 0 ? 1 : 0));
         int scaleFactorShift = granule.ScaleFactorScale + 1;
         int scfsi = granule.Scfsi;
-        bool preflag = granule.Preflag != 0;
+        bool preflag = granule.Preflag;
 
         if (Header.IsMpeg1(header))
         {
@@ -596,7 +596,7 @@ internal sealed class Mp3Decoder
             while (bigValues > 0 && --regionBands >= 0);
         }
 
-        byte[] count1 = granule.Count1Table != 0 ? Mp3Tables.Count1TableB : Mp3Tables.Count1TableA;
+        byte[] count1 = granule.Count1TableB ? Mp3Tables.Count1TableB : Mp3Tables.Count1TableA;
         for (int remaining = 1 - bigValues; ; destinationIndex += 4)
         {
             int leaf = count1[cache >> 28];
@@ -815,8 +815,8 @@ internal sealed class Mp3Decoder
     private static void Imdct36(float[] buffer, int start, float[] overlap, int overlapStart, float[] window, int windowStart, int bandCount)
     {
         float[] twiddle = Mp3Tables.Twiddle9;
-        Span<float> cosines = stackalloc float[9];
-        Span<float> sines = stackalloc float[9];
+        Span<float> cosines = new float[9];
+        Span<float> sines = new float[9];
         for (int bandIndex = 0; bandIndex < bandCount; bandIndex++, start += 18, overlapStart += 9)
         {
             cosines[0] = -buffer[start + 0];
@@ -859,8 +859,8 @@ internal sealed class Mp3Decoder
     private static void Imdct12(ReadOnlySpan<float> x, Span<float> destination, Span<float> overlap)
     {
         float[] twiddle = Mp3Tables.Twiddle3;
-        Span<float> cosines = stackalloc float[3];
-        Span<float> sines = stackalloc float[3];
+        Span<float> cosines = new float[3];
+        Span<float> sines = new float[3];
 
         Idct3(-x[0], x[6] + x[3], x[12] + x[9], cosines);
         Idct3(x[15], x[12] - x[9], x[6] - x[3], sines);
@@ -878,7 +878,7 @@ internal sealed class Mp3Decoder
 
     private static void ImdctShort(float[] buffer, int start, float[] overlap, int overlapStart, int bandCount)
     {
-        Span<float> copy = stackalloc float[18];
+        Span<float> copy = new float[18];
         for (; bandCount > 0; bandCount--, overlapStart += 9, start += 18)
         {
             buffer.AsSpan(start, 18).CopyTo(copy);
@@ -923,7 +923,7 @@ internal sealed class Mp3Decoder
     private static void DctII(float[] buffer, int start, int count)
     {
         float[] secants = Mp3Tables.DctSecants;
-        Span<float> t = stackalloc float[4 * 8];
+        Span<float> t = new float[4 * 8];
         for (int column = 0; column < count; column++)
         {
             int y = start + column;
@@ -1053,8 +1053,8 @@ internal sealed class Mp3Decoder
         SynthesizePair(pcm, pcmLeft, channels, lins, linsStart + 4 * 15);
         SynthesizePair(pcm, pcmLeft + 32 * channels, channels, lins, linsStart + 4 * 15 + 64);
 
-        Span<float> a = stackalloc float[4];
-        Span<float> b = stackalloc float[4];
+        Span<float> a = new float[4];
+        Span<float> b = new float[4];
         for (int i = 14; i >= 0; i--)
         {
             lins[zlin + 4 * i] = buffer[left + 18 * (31 - i)];
@@ -1141,15 +1141,15 @@ internal sealed class Mp3Decoder
         public int ScaleFactorCompress;
         public int GlobalGain;
         public int BlockType;
-        public int MixedBlock;
+        public bool MixedBlock;
         public int LongBandCount;
         public int ShortBandCount;
         public readonly int[] TableSelect = new int[3];
         public readonly int[] RegionCount = new int[3];
         public readonly int[] SubblockGain = new int[3];
-        public int Preflag;
+        public bool Preflag;
         public int ScaleFactorScale;
-        public int Count1Table;
+        public bool Count1TableB;
         public int Scfsi;
     }
 

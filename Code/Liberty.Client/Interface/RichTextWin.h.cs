@@ -95,7 +95,7 @@ public partial class BaseRichTextWin : WinControl
     public DeviceTRC trc = new();
     public RichTextDC dc = new();
     public int pitch;
-    public global::Liberty.Game.Runtime.ComPtr<global::Liberty.Client.Ximage.IBigImage2> image = new();
+    public global::Liberty.Client.Ximage.IBigImage2? image;
     public UIScroll? scrollV;
     public float scrollSize;
     public float margin;

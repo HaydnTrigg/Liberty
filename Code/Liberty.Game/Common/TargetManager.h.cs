@@ -11,5 +11,5 @@ public partial class TargetManager : IObjInspect.SubtargetEnumerator
     public Vector combat_position;
     public bool drifting;
     public float drift_time;
-    public uint weapons;
+    public AttackWeapons weapons;
 }

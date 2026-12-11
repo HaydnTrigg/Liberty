@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
 
@@ -8,25 +9,20 @@ public partial class PacketEquipList
         foreach (PacketEquipItem? source in other.items)
         {
             PacketEquipItem item = new PacketEquipItem();
-            item.hardpointLength = source!.hardpointLength;
+            item.hardpoint = source!.hardpoint;
             item.archID = source.archID;
             item.status = source.status;
             item.count = source.count;
             item.id = source.id;
             item.equipped = source.equipped;
             item.temporary = source.temporary;
-            if (item.hardpointLength > 0 && source.hardpoint != null)
-            {
-                item.hardpoint = new byte[item.hardpointLength + 1];
-                new global::System.Span<byte>(source.hardpoint, 0, item.hardpointLength).CopyTo(item.hardpoint);
-            }
-            items.push_back(item);
+            items.Add(item);
         }
     }
 
     public void Add(PacketEquipItem? item)
     {
-        items.push_back(item);
+        items.Add(item);
     }
 }
 
@@ -54,8 +50,8 @@ public partial class CDAPEquipListPacket
 
     protected bool SerializeList()
     {
-        StdList<PacketEquipItem?> items = equipment.GetItems();
-        if (!Write<ushort>((ushort)items.size()))
+        List<PacketEquipItem?> items = equipment.GetItems();
+        if (!WriteUInt16((ushort)items.Count))
         {
             return false;
         }
@@ -72,7 +68,7 @@ public partial class CDAPEquipListPacket
     protected bool UnSerializeList()
     {
         ushort count = 0;
-        if (!Read<ushort>(ref count))
+        if (!ReadUInt16(ref count))
         {
             return false;
         }
@@ -93,25 +89,27 @@ public partial class CDAPacket
 {
     protected bool WriteItem(PacketEquipItem item)
     {
-        return Write<int>(item.count) &&
-            Write<float>(item.status) &&
-            Write<uint>(item.archID) &&
-            Write<ushort>(item.id) &&
-            Write<bool>(item.equipped) &&
-            Write<bool>(item.temporary) &&
-            Write<ushort>(item.hardpointLength) &&
-            WriteBytes(item.hardpoint, item.hardpointLength);
+        byte[] hardpoint = TerminatedAnsi(item.hardpoint);
+        return WriteInt32(item.count) &&
+            WriteSingle(item.status) &&
+            WriteUInt32(item.archID) &&
+            WriteUInt16(item.id) &&
+            WriteBool(item.equipped) &&
+            WriteBool(item.temporary) &&
+            WriteUInt16((ushort)hardpoint.Length) &&
+            WriteBytes(hardpoint, (uint)hardpoint.Length);
     }
 
     protected bool ReadItem(PacketEquipItem item)
     {
-        return Read<int>(ref item.count) &&
-            Read<float>(ref item.status) &&
-            Read<uint>(ref item.archID) &&
-            Read<ushort>(ref item.id) &&
-            Read<bool>(ref item.equipped) &&
-            Read<bool>(ref item.temporary) &&
-            Read<ushort>(ref item.hardpointLength) &&
-            ReadArray(ref item.hardpoint, item.hardpointLength);
+        ushort hardpointLength = 0;
+        return ReadInt32(ref item.count) &&
+            ReadSingle(ref item.status) &&
+            ReadUInt32(ref item.archID) &&
+            ReadUInt16(ref item.id) &&
+            ReadBool(ref item.equipped) &&
+            ReadBool(ref item.temporary) &&
+            ReadUInt16(ref hardpointLength) &&
+            ReadTerminatedAnsi(ref item.hardpoint, hardpointLength);
     }
 }

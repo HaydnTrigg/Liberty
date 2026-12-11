@@ -6,7 +6,7 @@ using static Liberty.Physics.PhysicsMath;
 
 namespace Liberty.Physics;
 
-public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident, IVP_Collision_Filter, IVP_Listener_Object,
+public sealed class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident, IVP_Collision_Filter, IVP_Listener_Object,
 	IVP_Listener_Collision
 {
 	internal static IVP_Material? material;
@@ -58,10 +58,10 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 		collision.UserB = situation.objects[1].client_data;
 		if (collision.UserA != null && collision.UserB != null)
 		{
-			IVP_Compact_Edge* edge = situation.compact_edges[0];
-			collision.PartA = edge->get_start_point(edge->get_compact_ledge())->get_client_data();
+			IVP_Compact_Edge edge = situation.compact_edges[0];
+			collision.PartA = edge.get_start_point(edge.get_compact_ledge()).get_client_data();
 			edge = situation.compact_edges[1];
-			collision.PartB = edge->get_start_point(edge->get_compact_ledge())->get_client_data();
+			collision.PartB = edge.get_start_point(edge.get_compact_ledge()).get_client_data();
 			collision.Position = ToVector(situation.contact_point_ws);
 			collision.Normal = ToVector(situation.surf_normal);
 			collision.Speed = ToVector(situation.speed);
@@ -69,12 +69,12 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 		PhysicsCallbacks.Collision(user, in collision);
 	}
 
-	public new IVP_BOOL check_objects_for_collision_detection(IVP_Real_Object object0, IVP_Real_Object object1)
+	public new bool check_objects_for_collision_detection(IVP_Real_Object object0, IVP_Real_Object object1)
 	{
-		IVP_BOOL result = base.check_objects_for_collision_detection(object0, object1);
-		if (result == IVP_TRUE)
+		bool result = base.check_objects_for_collision_detection(object0, object1);
+		if (result)
 		{
-			return PhysicsCallbacks.Filter(object0.client_data, object1.client_data) ? IVP_TRUE : IVP_FALSE;
+			return PhysicsCallbacks.Filter(object0.client_data, object1.client_data);
 		}
 		return result;
 	}
@@ -168,12 +168,12 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 		while ((ray_hit = (IVP_Ray_Hit?)hits.find_min_elem()) != null)
 		{
 			IVP_Real_Object @object = ray_hit.hit_real_object;
-			if ((@object.nocoll_group_ident[0] == 0 || group.Length == 0 || CompareGroups(@object.nocoll_group_ident, group) != 0)
+			if ((@object.nocoll_group_ident.Length == 0 || group.Length == 0 || @object.nocoll_group_ident != group)
 				&& @object.client_data != null)
 			{
 				float distance = hits.find_min_value();
 				hit.User = @object.client_data;
-				hit.Part = ray_hit.hit_compact_ledge != null ? (uint)ray_hit.hit_compact_ledge->get_client_data() : 0;
+				hit.Part = ray_hit.hit_compact_ledge != null ? (uint)ray_hit.hit_compact_ledge.get_client_data() : 0;
 				hit.Distance = distance;
 
 				IVP_U_Float_Point normal = default;
@@ -265,7 +265,7 @@ public sealed unsafe class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident,
 				output.User = user;
 				output.Distance = hit.hit_distance;
 				output.NormalOS = ToVector(hit.hit_surface_direction_os);
-				output.Part = hit.hit_compact_ledge != null ? (uint)hit.hit_compact_ledge->get_client_data() : 0;
+				output.Part = hit.hit_compact_ledge != null ? (uint)hit.hit_compact_ledge.get_client_data() : 0;
 			}
 			result.remove(hit);
 		}

@@ -14,5 +14,5 @@ public partial class CArchGrpTraverser
     }
 
     public bool restart;
-    public StdMap<ushort, CArchGroup?>.Iterator current = new();
+    public ushort current;
 }

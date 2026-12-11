@@ -1,6 +1,7 @@
 global using static Liberty.Game.Content.GcsInternal_h;
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class GcsDockRequest : GcsLine
 {
@@ -431,14 +432,12 @@ public static partial class Globals
 
     public static void DrawSingleVariant()
     {
-        CRuntime.rand();
+        GameRandom.NextSingle();
     }
 
     public static bool InGroup(NpcDirectives? npc)
     {
-        StdVector<NpcDirectives?> group = new();
-        CollectFollowers(group, npc.get_leader_id());
-        return group.size() > 1;
+        return CollectFollowers(npc.get_leader_id()).Count > 1;
     }
 
     public static bool IsFormationLeader(NpcDirectives? npc)

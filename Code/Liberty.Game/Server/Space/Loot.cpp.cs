@@ -4,7 +4,7 @@ using static Liberty.Game.Server.Loot_cpp;
 
 public partial class Loot
 {
-    public override uint get_object_type()
+    public override ObjectType get_object_type()
     {
         return OBJ_LOOT;
     }
@@ -14,7 +14,7 @@ public partial class Loot
         CBase_state.cobj = CObject.Alloc(CObject.Class.CLOOT_OBJECT);
         CBase_state.cobj.open(archetype);
         archetype.create_instance(CBase_state.cobj);
-        DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
     }
 
     public override void set_cobject(uint id)
@@ -28,7 +28,7 @@ public partial class Loot
             return false;
         }
 
-        CBase_state.cobj.update(delta, csimple().GetOwnerPlayer() == 0 ? CObject.UPDATE_DEFAULT : CObject.UPDATE_DUMB);
+        CBase_state.cobj.update(delta, csimple().GetOwnerPlayer() == 0 ? UpdateFlags.DEFAULT : UpdateFlags.DUMB);
         update_decay(delta);
         if (is_dead())
         {
@@ -91,16 +91,15 @@ public partial class Loot
     {
         if (in_damage_callback())
         {
-            SERVER_ERROR("Server/Space/Loot.cpp", 127, "ID(0x%X) Arch(%s): Tried to apply damage of type %s within another damage callback.", get_id(),
-                CBase_state.cobj.get_archetype().archID.get_string(), DamageList.DmgCauseToString());
+            SERVER_ERROR("Server/Space/Loot.cpp", 127, $"ID(0x{get_id():X}) Arch({CBase_state.cobj.get_archetype().archID.get_string()}): Tried to apply damage of type {DamageList.DmgCauseToString()} within another damage callback.");
         }
 
         set_damage_callback(true);
 
-        if (!damage.damageEntries.empty())
+        if (damage.damageEntries.Count != 0)
         {
             CLoot? loot = CObjectCast<CLoot>(CBase_state.cobj);
-            foreach (ref var entry in damage.damageEntries)
+            foreach (DamageEntry entry in damage.damageEntries)
             {
                 if (entry.subObj == SUBOBJ_ID_ROOT)
                 {
@@ -196,11 +195,12 @@ public partial class Loot
             return;
         }
 
-        StdVector<LootLaunch> drops = new StdVector<LootLaunch>(() => new LootLaunch());
+        global::System.Collections.Generic.List<LootLaunch> drops = new();
         CFLIDMaker? ids = CFLIDMaker.GetInstance();
         for (int count = 0; units > 0 && count < MAX_DROPPED; count++)
         {
-            LootLaunch launch = drops.emplace_back();
+            LootLaunch launch = new();
+            drops.Add(launch);
             launch.id = ids.AllocateObjectID();
             launch.contents = loot.contents_arch();
             launch.contentsHitPts = loot.get_contents_hit_pts();
@@ -220,9 +220,9 @@ public partial class Loot
             units -= launch.units;
         }
 
-        if (!drops.empty())
+        if (drops.Count != 0)
         {
-            starSystem.create_loot(get_id(), LOOT_DROPPED, drops.data(), (uint)drops.size());
+            starSystem.create_loot(get_id(), LOOT_DROPPED, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(drops), (uint)drops.Count);
         }
     }
 }

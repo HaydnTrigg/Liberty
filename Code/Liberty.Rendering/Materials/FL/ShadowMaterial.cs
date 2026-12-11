@@ -11,7 +11,7 @@ public sealed class ShadowMaterial : MaterialBase
 
     public override string TypeName => "ShadowMaterial";
 
-    public override uint Flags => MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
 
     public override bool Apply(MaterialContext? context)
     {
@@ -26,7 +26,7 @@ public sealed class ShadowMaterial : MaterialBase
 
     public override bool Unapply(MaterialContext? context) => context?.Material != null && GroupMaterial.Unapply(context);
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         bool result = false;
         pipeline.GetRenderState(RenderState.ZFunction, out uint oldZFunction);

@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.Observer_cpp;
 
@@ -21,28 +23,28 @@ public partial class Observer
 
         time += delta;
 
-        GameObject? ship = FindGameObject(Players[client].ship);
+        GameObject? ship = FindGameObject(ServerModule.Current.Players[client].ship);
         if (ship != null)
         {
             position = ship.get_position();
         }
 
-        StdList<RemoteObject?> known = new();
-        StdList<RemoteObject?> uncreated = new();
+        List<RemoteObject> known = new();
+        List<RemoteObject> uncreated = new();
         foreach (var remote in remotes)
         {
             if (remote.created)
             {
-                known.push_back(remote);
+                known.Add(remote);
                 remote.sim.Doit(delta);
             }
             else
             {
-                uncreated.push_back(remote);
+                uncreated.Add(remote);
             }
         }
 
-        global::System.Func<bool> saturated = () => pClient.CDPClientProxy__GetLinkSaturation(client) >= LINK_SATURATED;
+        global::System.Func<bool> saturated = () => ServerModule.Current.pClient.CDPClientProxy__GetLinkSaturation(client) >= LINK_SATURATED;
         if (saturated())
         {
             return;
@@ -71,15 +73,15 @@ public partial class Observer
                 info.kind = 5;
                 info.items = [item];
                 info.count = 1;
-                pClient.Send_FLPACKET_SERVER_CREATELOOT(client, info);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATELOOT(client, info);
             }
             else if (CObjectCast<CShip>(@object) is CShip cship)
             {
                 CShipCreateInfo info = new CShipCreateInfo();
                 FillShipInfo(info, cship);
-                info.playerVibe = Players[client].get_reputation();
+                info.playerVibe = ServerModule.Current.Players[client].get_reputation();
                 info.flagged = @object.has_flag(client);
-                pClient.Send_FLPACKET_SERVER_CREATESHIP(client, info);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATESHIP(client, info);
 
                 IObjRW? target = cship.get_target();
                 if (target != null)
@@ -87,7 +89,7 @@ public partial class Observer
                     SendTarget(client, cship.get_id(), target, cship.get_sub_target());
                 }
 
-                CEquipTraverser traverser = new CEquipTraverser((int)EQUIP_GUN);
+                CEquipTraverser traverser = new CEquipTraverser(EquipType.GUN);
                 for (CEGun? gun = CEGun.cast(cship.equipManager.Traverse(traverser)); gun != null;
                     gun = CEGun.cast(cship.equipManager.Traverse(traverser)))
                 {
@@ -104,19 +106,19 @@ public partial class Observer
             {
                 FLPACKET_CREATEMINE info = new FLPACKET_CREATEMINE();
                 FillProjectileInfo(info, counterMeasure);
-                pClient.Send_FLPACKET_SERVER_CREATECOUNTER(client, info);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATECOUNTER(client, info);
             }
             else if (CObjectCast<CMine>(@object) is CMine mine)
             {
                 FLPACKET_CREATEMINE info = new FLPACKET_CREATEMINE();
                 FillProjectileInfo(info, mine);
-                pClient.Send_FLPACKET_SERVER_CREATEMINE(client, info);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATEMINE(client, info);
             }
             else if (CObjectCast<CGuided>(@object) is CGuided guided)
             {
                 FLPACKET_CREATEGUIDED info = new FLPACKET_CREATEGUIDED();
                 FillGuidedInfo(info, guided);
-                pClient.Send_FLPACKET_SERVER_CREATEGUIDED(client, info);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATEGUIDED(client, info);
 
                 IObjRW? target = guided.get_target();
                 if (target != null)
@@ -126,11 +128,11 @@ public partial class Observer
             }
 
             remote.created = true;
-            known.push_back(remote);
+            known.Add(remote);
             remote.sim.Reset();
         }
 
-        StdList<RemoteObject?> sync = new();
+        List<RemoteObject> sync = new();
         foreach (var remote in known)
         {
             if (saturated())
@@ -144,7 +146,7 @@ public partial class Observer
                 FLPACKET_DESTROYOBJECT info = new FLPACKET_DESTROYOBJECT();
                 info.id = @object.get_id();
                 info.type = (uint)VANISH;
-                pClient.Send_FLPACKET_SERVER_DESTROYOBJECT(client, info);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_DESTROYOBJECT(client, info);
                 remote.created = false;
                 continue;
             }
@@ -158,12 +160,12 @@ public partial class Observer
             if (remote.sim.CheckForSync(position, @object.get_position(), orientation))
             {
                 double simulationTime = remote.sim.GetSimulationTime();
-                StdList<RemoteObject?>.Iterator it = sync.begin();
-                while (it != sync.end() && simulationTime < it.Value.sim.GetSimulationTime())
+                int position = 0;
+                while (position < sync.Count && simulationTime < sync[position].sim.GetSimulationTime())
                 {
-                    ++it;
+                    position++;
                 }
-                sync.insert(it, remote);
+                sync.Insert(position, remote);
             }
         }
 
@@ -196,7 +198,7 @@ public partial class Observer
                 info.throttle = 0.0f;
             }
 
-            pClient.Send_FLPACKET_COMMON_UPDATEOBJECT(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_COMMON_UPDATEOBJECT(client, info);
             remote.sim.RemoteUpdate(objectPosition, orientation, time);
         }
 
@@ -205,13 +207,13 @@ public partial class Observer
             return;
         }
 
-        StdList<GameObject?> objects = new();
+        List<GameObject> objects = new();
         foreach (var id in damaged)
         {
             GameObject? @object = FindGameObject(id);
             if (@object != null && in_range(@object))
             {
-                objects.push_back(@object);
+                objects.Add(@object);
             }
         }
 
@@ -225,11 +227,11 @@ public partial class Observer
             DamageList damage = new DamageList();
             damage.set_cause(DC_STATE);
             @object.limit_damage(damage, 2.0f);
-            if (!damage.damageEntries.empty())
+            if (damage.damageEntries.Count != 0)
             {
-                pClient.Send_FLPACKET_SERVER_DAMAGEOBJECT(client, @object.get_id(), damage);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_DAMAGEOBJECT(client, @object.get_id(), damage);
             }
-            damaged.erase(@object.get_id());
+            damaged.Remove(@object.get_id());
         }
     }
 
@@ -246,7 +248,7 @@ public partial class Observer
             {
                 if (remote.created)
                 {
-                    pClient.Send_FLPACKET_COMMON_UPDATEOBJECT(client, info);
+                    ServerModule.Current.pClient.Send_FLPACKET_COMMON_UPDATEOBJECT(client, info);
                 }
                 remote.sim.RemoteUpdate(info.pos, info.dir, info.timestamp);
                 return;
@@ -263,15 +265,15 @@ public partial class Observer
 
         if (@object.is_dead())
         {
-            SERVER_WARNING("Server/Space/Observer.cpp", 324, "Ship(%d) 'dead' before creation packet sent.", @object.get_id());
+            SERVER_WARNING("Server/Space/Observer.cpp", 324, $"Ship({@object.get_id()}) 'dead' before creation packet sent.");
             return;
         }
 
         add_object(@object);
         if (SinglePlayer())
         {
-            info.playerVibe = Players[client].get_reputation();
-            pClient.Send_FLPACKET_SERVER_CREATESHIP(client, info);
+            info.playerVibe = ServerModule.Current.Players[client].get_reputation();
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATESHIP(client, info);
         }
     }
 
@@ -279,7 +281,7 @@ public partial class Observer
     {
         if (!leaving && (in_range(@object) || info.dynamic))
         {
-            pClient.Send_FLPACKET_SERVER_CREATESOLAR(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATESOLAR(client, info);
         }
     }
 
@@ -297,7 +299,7 @@ public partial class Observer
                 EquipDescVector equipment = new EquipDescVector();
                 CShip? ship = CObjectCast<CShip>(@object.cobject());
                 ship.get_equip_desc_list(equipment);
-                pClient.Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(client, ship.get_id(), equipment);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE(client, ship.get_id(), equipment);
             }
             return;
         }
@@ -309,22 +311,22 @@ public partial class Observer
         info.id = @object.get_id();
         info.type = type;
 
-        for (StdList<RemoteObject>.Iterator it = remotes.begin(); it != remotes.end(); ++it)
+        for (int index = 0; index < remotes.Count; index++)
         {
-            if (it.Value.@object.get_id() == info.id)
+            if (remotes[index].@object.get_id() == info.id)
             {
-                if (it.Value.created)
+                if (remotes[index].created)
                 {
-                    pClient.Send_FLPACKET_SERVER_DESTROYOBJECT(client, info);
+                    ServerModule.Current.pClient.Send_FLPACKET_SERVER_DESTROYOBJECT(client, info);
                 }
-                remotes.erase(it);
+                remotes.RemoveAt(index);
                 return;
             }
         }
 
         if (@object.csimple().GetOwnerPlayer() == client || (@object.get_object_type() & OBJ_SOLARS) != 0)
         {
-            pClient.Send_FLPACKET_SERVER_DESTROYOBJECT(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_DESTROYOBJECT(client, info);
         }
     }
 
@@ -339,17 +341,17 @@ public partial class Observer
         CSolar? solar = CObjectCast<CSolar>(@object.cobject());
         if (knows(@object) || (solar != null && solar.is_lane_ring()))
         {
-            pClient.Send_FLPACKET_SERVER_DAMAGEOBJECT(client, id, damage);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_DAMAGEOBJECT(client, id, damage);
         }
         else if (!SinglePlayer() && solar != null)
         {
-            if (!state.damageEntries.empty())
+            if (state.damageEntries.Count != 0)
             {
-                pClient.Send_FLPACKET_SERVER_DAMAGEOBJECT(client, id, state);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_DAMAGEOBJECT(client, id, state);
             }
             else
             {
-                damaged.insert(id);
+                damaged.Add(id);
             }
         }
     }
@@ -358,8 +360,8 @@ public partial class Observer
     {
         if (knows(sender) && knows(receiver))
         {
-            pClient.Send_FLPACKET_SERVER_SENDCOMM(client, sender, receiver, voice, costume, name, lines, line_count, type,
-                radio_silence, receiver == Players[client].ship);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_SENDCOMM(client, sender, receiver, voice, costume, name, lines, line_count, type,
+                radio_silence, receiver == ServerModule.Current.Players[client].ship);
         }
     }
 
@@ -372,7 +374,7 @@ public partial class Observer
 
         if (@object.is_dead())
         {
-            SERVER_WARNING("Server/Space/Observer.cpp", 440, "CounterMeasure(%d) 'dead' before creation packet sent.", @object.get_id());
+            SERVER_WARNING("Server/Space/Observer.cpp", 440, $"CounterMeasure({@object.get_id()}) 'dead' before creation packet sent.");
             return;
         }
 
@@ -380,11 +382,11 @@ public partial class Observer
         if (SinglePlayer() || in_range(@object))
         {
             remote.created = true;
-            pClient.Send_FLPACKET_SERVER_CREATECOUNTER(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATECOUNTER(client, info);
         }
     }
 
-    public void create_loot(FLPACKET_CREATELOOT info, StdVector<GameObject?> objects)
+    public void create_loot(FLPACKET_CREATELOOT info, List<GameObject?> objects)
     {
         if (leaving)
         {
@@ -395,7 +397,7 @@ public partial class Observer
         {
             if (@object.is_dead())
             {
-                SERVER_ERROR("Server/Space/Observer.cpp", 463, "Loot(%d) 'dead' before creation packet sent.", @object.get_id());
+                SERVER_ERROR("Server/Space/Observer.cpp", 463, $"Loot({@object.get_id()}) 'dead' before creation packet sent.");
                 return;
             }
 
@@ -404,22 +406,22 @@ public partial class Observer
 
         if (SinglePlayer())
         {
-            pClient.Send_FLPACKET_SERVER_CREATELOOT(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATELOOT(client, info);
         }
     }
 
-    public void create_guided(FLPACKET_CREATEGUIDED info, StdVector<GameObject?> objects)
+    public void create_guided(FLPACKET_CREATEGUIDED info, List<GameObject?> objects)
     {
-        if (leaving || objects.empty())
+        if (leaving || objects.Count == 0)
         {
             return;
         }
 
-        RemoteObject? remote = add_object(objects.front());
-        if (SinglePlayer() || in_range(objects.front()))
+        RemoteObject? remote = add_object(objects[0]);
+        if (SinglePlayer() || in_range(objects[0]))
         {
             remote.created = true;
-            pClient.Send_FLPACKET_SERVER_CREATEGUIDED(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATEGUIDED(client, info);
         }
     }
 
@@ -432,7 +434,7 @@ public partial class Observer
 
         if (@object.is_dead())
         {
-            SERVER_WARNING("Server/Space/Observer.cpp", 502, "Mine(%d) 'dead' before creation packet sent.", @object.get_id());
+            SERVER_WARNING("Server/Space/Observer.cpp", 502, $"Mine({@object.get_id()}) 'dead' before creation packet sent.");
             return;
         }
 
@@ -440,7 +442,7 @@ public partial class Observer
         if (SinglePlayer() || in_range(@object))
         {
             remote.created = true;
-            pClient.Send_FLPACKET_SERVER_CREATEMINE(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_CREATEMINE(client, info);
         }
     }
 
@@ -448,26 +450,26 @@ public partial class Observer
     {
         if (knows(explosion.id))
         {
-            pClient.Send_FLPACKET_SERVER_EXPLODEASTEROIDMINE(client, explosion);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_EXPLODEASTEROIDMINE(client, explosion);
         }
     }
 
     public void switch_out(uint @object, uint gate)
     {
         bool created = false;
-        for (StdList<RemoteObject>.Iterator it = remotes.begin(); it != remotes.end(); ++it)
+        for (int index = 0; index < remotes.Count; index++)
         {
-            if (it.Value.@object.get_id() == @object)
+            if (remotes[index].@object.get_id() == @object)
             {
-                created = it.Value.created;
-                remotes.erase(it);
+                created = remotes[index].created;
+                remotes.RemoveAt(index);
                 break;
             }
         }
 
-        damaged.clear();
+        damaged.Clear();
 
-        if (@object == Players[client].ship)
+        if (@object == ServerModule.Current.Players[client].ship)
         {
             leaving = true;
         }
@@ -477,19 +479,19 @@ public partial class Observer
             FLPACKET_SYSTEM_SWITCH_OUT info = new FLPACKET_SYSTEM_SWITCH_OUT();
             info.ship = @object;
             info.gate = gate;
-            pClient.Send_FLPACKET_SERVER_SYSTEM_SWITCH_OUT(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_SYSTEM_SWITCH_OUT(client, info);
         }
     }
 
     public void land(uint ship, uint host, uint target)
     {
         bool created = false;
-        for (StdList<RemoteObject>.Iterator it = remotes.begin(); it != remotes.end(); ++it)
+        for (int index = 0; index < remotes.Count; index++)
         {
-            if (it.Value.@object.get_id() == ship)
+            if (remotes[index].@object.get_id() == ship)
             {
-                created = it.Value.created;
-                remotes.erase(it);
+                created = remotes[index].created;
+                remotes.RemoveAt(index);
                 break;
             }
         }
@@ -499,14 +501,14 @@ public partial class Observer
         info.dockObject = host;
         info.@base = target;
 
-        bool own = ship == Players[client].ship;
+        bool own = ship == ServerModule.Current.Players[client].ship;
         if (created || own)
         {
             if (!SinglePlayer() && own)
             {
-                Players[client].save();
+                ServerModule.Current.Players[client].save();
             }
-            pClient.Send_FLPACKET_SERVER_LAND(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_LAND(client, info);
         }
     }
 
@@ -518,14 +520,15 @@ public partial class Observer
             CShip? cship = CObjectCast<CShip>(@object.cobject());
             if (cship != null)
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(client, ship, cship.groupID);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_SHIP_GROUP(client, ship, cship.groupID);
             }
         }
     }
 
     public RemoteObject? add_object(GameObject? @object)
     {
-        RemoteObject? remote = remotes.emplace_back(new RemoteObject());
+        RemoteObject remote = new RemoteObject();
+        remotes.Add(remote);
         remote.@object = @object;
         remote.created = SinglePlayer();
 
@@ -553,8 +556,8 @@ public partial class Observer
         float distanceSq = (@object.get_position() - position).MagnitudeSquared();
         if (owner != 0)
         {
-            CPlayerGroup? group = Players[client].group;
-            if (group != null && group == Players[owner].group && distanceSq <= GROUP_RANGE_SQ)
+            CPlayerGroup? group = ServerModule.Current.Players[client].group;
+            if (group != null && group == ServerModule.Current.Players[owner].group && distanceSq <= GROUP_RANGE_SQ)
             {
                 return true;
             }
@@ -594,7 +597,7 @@ public partial class Observer
         return in_range(@object);
     }
 
-    public void get_known_players(StdSet<uint> players)
+    public void get_known_players(SortedSet<uint> players)
     {
         foreach (var remote in remotes)
         {
@@ -606,7 +609,7 @@ public partial class Observer
             uint owner = remote.@object.csimple().GetOwnerPlayer();
             if (owner != 0 && remote.created)
             {
-                players.insert(owner);
+                players.Add(owner);
             }
         }
     }
@@ -627,7 +630,7 @@ internal static partial class Observer_cpp
         set.slot = slot;
         set.target = target.get_id();
         set.subObjID = sub_obj;
-        pClient.Send_FLPACKET_COMMON_SETTARGET(client, set);
+        ServerModule.Current.pClient.Send_FLPACKET_COMMON_SETTARGET(client, set);
     }
 
     internal static void SendTarget(uint client, uint @object, IObjRW? target, ushort sub_obj)
@@ -637,6 +640,6 @@ internal static partial class Observer_cpp
         set.slot = SUBOBJ_ID_NONE;
         set.target = target.get_id();
         set.subObjID = sub_obj;
-        pClient.Send_FLPACKET_COMMON_SETTARGET(client, set);
+        ServerModule.Current.pClient.Send_FLPACKET_COMMON_SETTARGET(client, set);
     }
 }

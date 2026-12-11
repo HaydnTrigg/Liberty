@@ -1,4 +1,8 @@
 
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_Trade_cpp;
 
@@ -12,9 +16,9 @@ public partial class CTradeEquipListLine
 
     public void clear()
     {
-        iconMesh!.handle_message(WIN_SET_MODEL, "interface\\multiplayer\\trade\\TRADE_item_view.3db", 0);
-        itemName!.handle_message(TEXT_SET_IDS, 0, 0);
-        itemCount!.handle_message(TEXT_SET_IDS, 0, 0);
+        iconMesh!.set_model("interface\\multiplayer\\trade\\TRADE_item_view.3db", null);
+        itemName!.replace_text_ids(0);
+        itemCount!.replace_text_ids(0);
         shown = false;
         hide();
     }
@@ -22,13 +26,13 @@ public partial class CTradeEquipListLine
     public void show_icon()
     {
         hide();
-        iconFrame!.handle_message(WIN_HIDE, 0, 0);
-        iconMesh!.handle_message(WIN_HIDE, 0, 0);
-        cargoBar!.handle_message(WIN_HIDE, 0, 0);
+        iconFrame!.show();
+        iconMesh!.show();
+        cargoBar!.show();
         if (item != null && item.archID == 0)
         {
-            iconFrame.handle_message(WIN_DISABLE, 1, 0);
-            iconMesh.handle_message(WIN_DISABLE, 1, 0);
+            iconFrame.active = false;
+            iconMesh.active = false;
         }
         highlight(true);
     }
@@ -88,14 +92,14 @@ public partial class CTradeEquipList
     {
         foreach (CTradeEquipListLine line in lines)
             line.hide();
-        scrollBar!.handle_message(WIN_HIDE, 1, 0);
+        scrollBar!.hide();
     }
 
     public void show()
     {
         foreach (CTradeEquipListLine line in lines)
             line.show();
-        scrollBar!.handle_message(WIN_HIDE, 0, 0);
+        scrollBar!.show();
     }
 
     public EquipDesc? get_selected()
@@ -113,7 +117,7 @@ public partial class CTradeEquipList
     }
 
     public ScrollControl? scrollBar;
-    public StdVector<CTradeEquipListLine> lines = new();
+    public List<CTradeEquipListLine> lines = [];
     public EquipDescList items = new();
     public int firstLine;
     public const int LINE_COUNT = 5;
@@ -139,68 +143,66 @@ public partial class CTradeEquipListLine
             infocard = parent!.create_button_control(new ControlName("InfoCard").ToString(),
                 "interface\\multiplayer\\trade\\TRADE_question.3db", "interface\\multiplayer\\trade\\TRADE_question.3db",
                 null, null, @base + new Vector(0.119f, 0.021f, 0.0f), null, zero, false, false, 0, 0, 0);
-            infocard!.userData2 = MsgArg.Of(this);
+            infocard!.userObject = this;
             infocard.size.set(infocard.@object);
             infocard.pickOrder = 1000;
-            infocard.handle_message(WIN_HIDE, 1, 0);
+            infocard.hide();
         }
         else
             infocard = null;
         infoFrame = parent!.create_button_control(new ControlName("InfoFrame").ToString(),
             "interface\\multiplayer\\trade\\TRADE_plyr_item_info.3db",
             "interface\\multiplayer\\trade\\TRADE_plyr_item_info.3db", null, null, @base, null, zero, true, false, 0, 0, 0);
-        infoFrame!.userData2 = MsgArg.Of(this);
+        infoFrame!.userObject = this;
         infoFrame.size.set(infoFrame.@object);
         iconFrame = parent.create_button_control(new ControlName("IconFrame").ToString(),
             "interface\\multiplayer\\trade\\TRADE_item_view.3db", "interface\\multiplayer\\trade\\TRADE_item_view.3db",
             null, null, @base - new Vector(0.175f, 0.0f, 0.0f), null, zero, true, false, 0, 0, 0);
-        iconFrame!.userData2 = MsgArg.Of(this);
+        iconFrame!.userObject = this;
         iconFrame.drawWire = true;
         iconFrame.size.set(iconFrame.@object);
         iconMesh = parent.create_static(new ControlName("IconMesh").ToString(), "interface\\multiplayer\\trade\\TRADE_item_view.3db",
             @base - new Vector(0.175f, 0.0f, 0.0f), null, zero, false, false, false, true, false, true, 100);
-        iconMesh!.userData1 = MsgArg.Of(iconMesh);
-        iconMesh.userData2 = MsgArg.Of(this);
+        iconMesh!.userObject = this;
         iconMesh.size.set(iconMesh.@object);
-        infoFrame.userData1 = MsgArg.Of(iconMesh);
         itemName = parent.create_text(new ControlName("ItemName").ToString(), "ItemName", @base - new Vector(0.01f, 0.0f, 0.0f), null,
             0.23f, 0.066f, 0, 0, 0, false);
         itemCount = parent.create_text(new ControlName("ItemCount").ToString(), "ItemName", @base + new Vector(0.03f, -0.01f, 0.0f), null,
             0.19f, 0.025f, 0, 2, 0, false);
         cargoBar = (CargoBarControl?)Win3D_CreateWindow(new ControlName("CargoBar").ToString(), "CargoBarControl", parent,
-            0);
+            null);
         cargoBar!.size = new Vector(0.0264f, 0.0032f, 0.0f);
         cargoBar.offset = @base - new Vector(0.176f, 0.0272f, 0.0f);
         cargoBar.capacity = 100.0f;
         cargoBar.used = 100.0f;
         cargoBar.color = new RGBA(0, 200, 0, 255);
-        cargoBar.handle_message(WIN_SET_RENDER_FLAGS, 0x10000, 0);
+        cargoBar.frame = false;
     }
 
     public void hide()
     {
-        iconFrame!.handle_message(WIN_HIDE, 1, 0);
-        iconMesh!.handle_message(WIN_HIDE, 1, 0);
-        infoFrame!.handle_message(WIN_HIDE, 1, 0);
-        cargoBar!.handle_message(WIN_HIDE, 1, 0);
-        itemName!.handle_message(WIN_HIDE, 1, 0);
-        itemCount!.handle_message(WIN_HIDE, 1, 0);
+        iconFrame!.hide();
+        iconMesh!.hide();
+        infoFrame!.hide();
+        cargoBar!.hide();
+        itemName!.hide();
+        itemCount!.hide();
         if (infocard != null)
-            infocard.handle_message(WIN_HIDE, 1, 0);
+            infocard.hide();
     }
 
     public void show()
     {
-        iconFrame!.handle_message(WIN_HIDE, 0, 0);
-        iconFrame.handle_message(WIN_DISABLE, 0, 0);
-        iconMesh!.handle_message(WIN_HIDE, 0, 0);
-        iconMesh.handle_message(WIN_DISABLE, 0, 0);
-        infoFrame!.handle_message(WIN_HIDE, 0, 0);
-        cargoBar!.handle_message(WIN_HIDE, 0, 0);
-        itemName!.handle_message(WIN_HIDE, 0, 0);
-        itemCount!.handle_message(WIN_HIDE, 0, 0);
+        iconFrame!.show();
+        iconFrame.active = true;
+        iconMesh!.show();
+        iconMesh.active = true;
+        infoFrame!.show();
+        cargoBar!.show();
+        itemName!.show();
+        itemCount!.show();
         if (infocard != null)
-            infocard.handle_message(WIN_HIDE, 1, 0);
+            infocard.hide();
     }
 
     public void highlight(bool on)
@@ -227,11 +229,10 @@ public partial class CTradeEquipListLine
         show();
         if (desc!.archID == 0)
         {
-            iconMesh!.handle_message(WIN_SET_MODEL,
-                "equipment\\models\\commodities\\nn_icons\\COMMOD_credits.3db", 0);
-            itemName!.handle_message(TEXT_SET_IDS, IDS_CREDITS_PREFIX, 0);
+            iconMesh!.set_model("equipment\\models\\commodities\\nn_icons\\COMMOD_credits.3db", null);
+            itemName!.replace_text_ids(IDS_CREDITS_PREFIX);
             if (infocard != null)
-                infocard.handle_message(WIN_HIDE, 1, 0);
+                infocard.hide();
             cargoBar!.used = 0.0f;
         }
         else
@@ -241,12 +242,11 @@ public partial class CTradeEquipListLine
             uint idsName = 0;
             uint idsInfo = 0;
             GetItemArt(desc, ref model, ref material, ref idsName, ref idsInfo, false);
-            iconMesh!.handle_message(WIN_SET_MODEL, model.value, material.value);
-            itemName!.handle_message(TEXT_SET_IDS, idsName, 0);
+            iconMesh!.set_model(model.value, material.value);
+            itemName!.replace_text_ids(idsName);
             cargoBar!.used = (float)DoubleToInt(desc.status * 100.0);
         }
-        string text = Text.Fit(CFormat.Swprintf("%d", desc.count), 63);
-        itemCount!.handle_message(TEXT_SET_TEXT, text, 0);
+        itemCount!.replace_text(desc.count.ToString(CultureInfo.InvariantCulture));
         item = desc;
         bool selected = desc.selected;
         iconFrame!.selected = selected;
@@ -276,12 +276,12 @@ public partial class CTradeEquipList
         Transform transform = Transform.Identity;
         parent!.get_hardpoint_transform(hardpoint, ref transform);
         Vector position = transform.Translation;
-        lines.push_back(new CTradeEquipListLine(this, parent, position));
-        float step = lines.front().infoFrame != null ? lines.front().infoFrame!.size.y * 2.0f : 0.0f;
+        lines.Add(new CTradeEquipListLine(this, parent, position));
+        float step = lines[0].infoFrame != null ? lines[0].infoFrame!.size.y * 2.0f : 0.0f;
         for (int i = 1; i < LINE_COUNT; i++)
         {
             position.Y -= step;
-            lines.push_back(new CTradeEquipListLine(this, parent, position));
+            lines.Add(new CTradeEquipListLine(this, parent, position));
         }
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         scrollBar = parent.create_scroll_control(new ControlName("ScrollBar").ToString(),
@@ -291,7 +291,7 @@ public partial class CTradeEquipList
             "interface\\multiplayer\\trade\\TRADE_up_arrow.3db", zero, prevHp, new Vector(0.012f, 0.009f, 0.0f), false,
             "interface\\multiplayer\\trade\\TRADE_scrollhandle.3db", zero, zero, thumbHp0, thumbHp1,
             new Vector(0.01f, 0.018f, 0.0f), false, 0, 0, LINE_COUNT, false);
-        scrollBar!.userData2 = MsgArg.Of(this);
+        scrollBar!.userObject = this;
         refresh();
     }
 
@@ -302,19 +302,13 @@ public partial class CTradeEquipList
         {
             if (selected == desc)
                 selected = null;
-            for (StdList<EquipDesc>.Iterator it = items.equip.begin(); it != items.equip.end();)
-            {
-                if (it.Value.id == desc.id)
-                    it = items.equip.erase(it);
-                else
-                    ++it;
-            }
+            items.equip.RemoveAll(item => item.id == desc.id);
         }
         else
         {
             if (desc == null && amount != 0)
             {
-                items.equip.push_back(money.Clone());
+                items.equip.Add(money.Clone());
                 desc = items.traverse_equipment_type(0, null);
             }
             if (amount != 0 && desc != null)
@@ -328,16 +322,16 @@ public partial class CTradeEquipList
     public void fill_from_player()
     {
         EquipDescList? equipment = Player_GetEquipment();
-        items.equip.clear();
+        items.equip.Clear();
         if (Player_GetCash() != 0)
         {
             money.set_count(Player_GetCash());
-            items.equip.push_back(money.Clone());
+            items.equip.Add(money.Clone());
         }
         foreach (EquipDesc desc in equipment!.equip)
         {
             if (!desc.equipped && !desc.temporary)
-                items.equip.push_back(desc.Clone());
+                items.equip.Add(desc.Clone());
         }
         refresh();
         update_range();
@@ -345,28 +339,26 @@ public partial class CTradeEquipList
 
     public void update_range()
     {
-        int range = items.equip.size() - LINE_COUNT;
+        int range = items.equip.Count - LINE_COUNT;
         if (range < 0)
             range = 0;
-        scrollBar!.handle_message(SCROLL_SET_RANGE, 0, range);
+        scrollBar!.set_scroll_range(0, range);
     }
 
     public void refresh()
     {
-        StdList<EquipDesc>.Iterator it = items.equip.begin();
-        for (int i = 0; i < firstLine; i++)
-            ++it;
-        StdVector<CTradeEquipListLine>.Iterator line = lines.begin();
-        for (; line != lines.end() && it != items.equip.end(); ++line, ++it)
+        int item = firstLine;
+        int line = 0;
+        for (; line < lines.Count && item < items.equip.Count; ++line, ++item)
         {
-            line.Value.set_item(it.Value);
+            lines[line].set_item(items.equip[item]);
             if (iconsOnly)
-                line.Value.show_icon();
+                lines[line].show_icon();
             else
-                line.Value.highlight(highlightFrames);
+                lines[line].highlight(highlightFrames);
         }
-        for (; line != lines.end(); ++line)
-            line.Value.clear();
+        for (; line < lines.Count; ++line)
+            lines[line].clear();
     }
 }
 
@@ -397,9 +389,9 @@ public partial class NN_Trade
     {
         if (@object.is_valid())
         {
-            int archetype = DALib.Engine.GetInstanceArchetype(@object.instance);
-            DALib.Engine.ReleaseArchetype(archetype);
-            if (DALib.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.Of(hardpoint), out global::Liberty.Engine.Scene.HardpointInfo info))
+            int archetype = EngineHost.Engine.GetInstanceArchetype(@object.instance);
+            EngineHost.Engine.ReleaseArchetype(archetype);
+            if (EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.Of(hardpoint), out global::Liberty.Engine.Scene.HardpointInfo info))
             {
                 transform = new Transform(info.Orientation, info.Point);
                 transform.Translation += offset;
@@ -422,7 +414,7 @@ public partial class NN_Trade
             DrawCargoFill(otherCargoFull, otherCargo > 0.00001 ? otherCargo / otherHoldSize : 0.0);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         if (!base.setup(parent, param))
             return false;
@@ -436,7 +428,7 @@ public partial class NN_Trade
 
         titleFrame = create_static(new ControlName("TitleFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_tradetitlebox.3db",
             zero, "hp_title_frame", zero, true, true, true, false, false, false, 0);
-        titleFrame!.handle_message(WIN_HIDE, 1, 0);
+        titleFrame!.hide();
         titleArrow = create_static(new ControlName("TitleArrow").ToString(),
             "Interface\\multiplayer\\trade\\TRADE_transactiondirection.3db", zero, "hp_title_arrow", zero, true, true,
             false, true, false, false, 0);
@@ -445,8 +437,8 @@ public partial class NN_Trade
             0, 1, 0, false);
         otherNameText = create_text(new ControlName("TargetName").ToString(), "TradePlayerName", zero, "hp_target_name", 0.415f, 0.039f,
             0, 1, 0, false);
-        playerNameText!.handle_message(TEXT_SET_TEXT, Text.FromWide(playerName), 0);
-        otherNameText!.handle_message(TEXT_SET_TEXT, "Target Name", 0);
+        playerNameText!.replace_text(playerName);
+        otherNameText!.replace_text("Target Name");
         playerAcceptText = create_text(new ControlName("PlayerAcceptedText").ToString(), "SubHeader", zero, "hp_player_accepted", 0.415f,
             0.029f, 0, 1, 0, false);
         otherAcceptText = create_text(new ControlName("TargetAcceptedText").ToString(), "SubHeader", zero, "hp_target_accepted", 0.415f,
@@ -465,14 +457,14 @@ public partial class NN_Trade
         create_static(new ControlName("PlayerCargoBarFull").ToString(),
             "Interface\\multiplayer\\trade\\TRADE_cargoempty.3db", zero, "hp_player_cargo_capacity", zero, true, true,
             false, true, false, false, 0);
-        playerCargoFull.handle_message(WIN_HIDE, 1, 0);
+        playerCargoFull.hide();
         otherCargoFull = create_static(new ControlName("TargetCargoBarFull").ToString(),
             "Interface\\multiplayer\\trade\\TRADE_cargofull.3db", zero, "hp_target_cargo_capacity", zero, true, true,
             false, true, false, false, 0);
         otherCargoFull!.size.set(otherCargoFull.@object);
         otherCargoFull.meshColor = new RGBA(255, 0, 0, 192);
         otherCargoFull.wireColor = new RGBA(255, 0, 0, 192);
-        otherCargoFull.handle_message(WIN_HIDE, 1, 0);
+        otherCargoFull.hide();
         create_text(new ControlName("TargetCargoText").ToString(), "SubHeader", zero, "hp_traget_cargo_text",
             otherCargoFull.size.x * 2.0f, 0.051f, (int)IDS_CARGO, 1, 0, false);
         create_static(new ControlName("TargetCargoBarFull").ToString(),
@@ -520,42 +512,42 @@ public partial class NN_Trade
 
         playerInfoFrame = create_static(new ControlName("PICFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_infoframe.3db",
             new Vector(0.002f, -0.007f, 0.0f), "hp_player_infocard_center", zero, false, true, true, false, false, false, 0);
-        playerInfoFrame!.handle_message(WIN_HIDE, 1, 0);
+        playerInfoFrame!.hide();
         playerInfoClose = create_button_control(new ControlName("PICClose").ToString(),
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, zero, "hp_player_infocard_close",
             zero, false, false, 0, 0, 0);
         playerInfoClose!.size.set(playerInfoClose.@object);
-        playerInfoClose.handle_message(WIN_HIDE, 1, 0);
+        playerInfoClose.hide();
         playerInfoModel = create_ship_view(new ControlName("PICModel").ToString(), new Vector(0.0f, 0.0f, 30.0f), zero,
             new Vector(0.0f, 270.0f, 0.0f), new Vector(0.13f, -0.047f, 0.0f), "hp_player_infocard_model", new RGBA(0, 0, 0, 0), new RGBA(0, 0, 0, 0));
-        playerInfoModel!.handle_message(WIN_HIDE, 1, 0);
+        playerInfoModel!.hide();
         playerInfoTitle = create_text(new ControlName("PICTitle").ToString(), "SubHeader", new Vector(0.095f, 0.0125f, 0.0f),
             "hp_player_infocard_itemname", 0.255f, 0.01f, 0, 0, 0, false);
-        playerInfoTitle!.handle_message(WIN_HIDE, 1, 0);
+        playerInfoTitle!.hide();
         playerInfoText = (RichTextWin?)Win3D_CreateWindow(new ControlName("PICInfo").ToString(), "RichTextWin",
-            playerInfoFrame, 0);
+            playerInfoFrame, null);
         playerInfoText!.set_size(0.23f, 0.205f);
         playerInfoText.set_position(new Vector(-0.124f, 0.0325f, 0.0f));
         playerInfoText.hide();
 
         otherInfoFrame = create_static(new ControlName("TICFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_infoframe.3db",
             new Vector(0.01f, -0.007f, 0.0f), "hp_target_infocard_center", zero, false, true, true, false, false, false, 0);
-        otherInfoFrame!.handle_message(WIN_HIDE, 1, 0);
+        otherInfoFrame!.hide();
         otherInfoClose = create_button_control(new ControlName("TICClose").ToString(),
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
             "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, new Vector(0.01f, 0.0f, 0.0f),
             "hp_target_infocard_close", zero, false, false, 0, 0, 0);
         otherInfoClose!.size.set(otherInfoClose.@object);
-        otherInfoClose.handle_message(WIN_HIDE, 1, 0);
+        otherInfoClose.hide();
         otherInfoModel = create_ship_view(new ControlName("TICModel").ToString(), new Vector(0.0f, 0.0f, 30.0f), new Vector(0.01f, 0.0f, 0.0f),
             new Vector(0.0f, 270.0f, 0.0f), new Vector(0.13f, -0.047f, 0.0f), "hp_target_infocard_model", new RGBA(0, 0, 0, 0), new RGBA(0, 0, 0, 0));
-        otherInfoModel!.handle_message(WIN_HIDE, 1, 0);
+        otherInfoModel!.hide();
         otherInfoTitle = create_text(new ControlName("TICTitle").ToString(), "SubHeader", new Vector(0.105f, 0.0125f, 0.0f),
             "hp_target_infocard_itemname", 0.255f, 0.01f, 0, 0, 0, false);
-        otherInfoTitle!.handle_message(WIN_HIDE, 1, 0);
+        otherInfoTitle!.hide();
         otherInfoText = (RichTextWin?)Win3D_CreateWindow(new ControlName("TICInfo").ToString(), "RichTextWin",
-            otherInfoFrame, 0);
+            otherInfoFrame, null);
         otherInfoText!.set_size(0.23f, 0.205f);
         otherInfoText.set_position(new Vector(-0.117f, 0.0325f, 0.0f));
         otherInfoText.hide();
@@ -600,26 +592,18 @@ public partial class NN_Trade
             else if (money < quantitySlider.minRange)
                 money = quantitySlider.minRange;
         }
-        string digits;
-        global::System.Span<char> text = stackalloc char[32];
-        digits = Text.Fit(CFormat.Swprintf("%d", money), 31);
-        int length = digits.Length;
-        int count = 0;
-        int @out = length + length / 3;
-        int @in = length - 1;
-        text[@out] = '\0';
-        while (length != 0)
+        string digits = money.ToString(CultureInfo.InvariantCulture);
+        StringBuilder text = new();
+        for (int index = digits.Length - 1, count = 0; index >= 0; index--)
         {
-            text[--@out] = digits[@in--];
-            length--;
-            count++;
-            if (count == 3 && length != 0)
+            text.Insert(0, digits[index]);
+            if (++count == 3 && index != 0)
             {
-                text[--@out] = ',';
+                text.Insert(0, ',');
                 count = 0;
             }
         }
-        quantityText!.handle_message(TEXT_SET_TEXT, Text.FromWide(text[@out..]), 0);
+        quantityText!.replace_text(text.ToString());
         quantity = money;
     }
 
@@ -632,54 +616,54 @@ public partial class NN_Trade
         switch (mode)
         {
             case TRADE_MODE_NONE:
-                titleFrame!.handle_message(WIN_HIDE, 1, 0);
-                titleArrow!.handle_message(WIN_HIDE, 1, 0);
-                titleText!.handle_message(WIN_HIDE, 1, 0);
+                titleFrame!.hide();
+                titleArrow!.hide();
+                titleText!.hide();
                 middleLine!.hide();
-                quantityTitle!.handle_message(WIN_HIDE, 1, 0);
-                quantityFrame!.handle_message(WIN_HIDE, 1, 0);
-                quantityAccept!.handle_message(WIN_HIDE, 1, 0);
-                quantityReject!.handle_message(WIN_HIDE, 1, 0);
-                quantityText!.handle_message(WIN_HIDE, 1, 0);
-                quantitySlider!.handle_message(WIN_HIDE, 1, 0);
+                quantityTitle!.hide();
+                quantityFrame!.hide();
+                quantityAccept!.hide();
+                quantityReject!.hide();
+                quantityText!.hide();
+                quantitySlider!.hide();
                 middle!.hide();
-                acceptTradeButton!.handle_message(WIN_HIDE, 1, 0);
-                acceptTradeText!.handle_message(WIN_HIDE, 1, 0);
+                acceptTradeButton!.hide();
+                acceptTradeText!.hide();
                 break;
 
             case TRADE_MODE_OFFERS:
-                titleFrame!.handle_message(WIN_HIDE, 1, 0);
-                titleArrow!.handle_message(WIN_HIDE, 0, 0);
-                titleText!.handle_message(WIN_HIDE, 0, 0);
+                titleFrame!.hide();
+                titleArrow!.show();
+                titleText!.show();
                 middleLine!.hide();
-                quantityTitle!.handle_message(WIN_HIDE, 1, 0);
-                quantityFrame!.handle_message(WIN_HIDE, 1, 0);
-                quantityAccept!.handle_message(WIN_HIDE, 1, 0);
-                quantityReject!.handle_message(WIN_HIDE, 1, 0);
-                quantityText!.handle_message(WIN_HIDE, 1, 0);
-                quantitySlider!.handle_message(WIN_HIDE, 1, 0);
+                quantityTitle!.hide();
+                quantityFrame!.hide();
+                quantityAccept!.hide();
+                quantityReject!.hide();
+                quantityText!.hide();
+                quantitySlider!.hide();
                 middle!.show();
                 middle.refresh();
-                acceptTradeButton!.handle_message(WIN_HIDE, 0, 0);
-                acceptTradeText!.handle_message(WIN_HIDE, 0, 0);
+                acceptTradeButton!.show();
+                acceptTradeText!.show();
                 break;
 
             case TRADE_MODE_QUANTITY:
             {
                 middle!.hide();
-                acceptTradeButton!.handle_message(WIN_HIDE, 1, 0);
-                acceptTradeText!.handle_message(WIN_HIDE, 1, 0);
-                titleFrame!.handle_message(WIN_HIDE, 1, 0);
-                titleArrow!.handle_message(WIN_HIDE, 0, 0);
-                titleText!.handle_message(WIN_HIDE, 0, 0);
+                acceptTradeButton!.hide();
+                acceptTradeText!.hide();
+                titleFrame!.hide();
+                titleArrow!.show();
+                titleText!.show();
                 middleLine!.set_item(pickedItem);
                 middleLine.show();
-                quantityTitle!.handle_message(WIN_HIDE, 0, 0);
-                quantityFrame!.handle_message(WIN_HIDE, 0, 0);
-                quantityAccept!.handle_message(WIN_HIDE, 0, 0);
-                quantityReject!.handle_message(WIN_HIDE, 0, 0);
-                quantityText!.handle_message(WIN_HIDE, 0, 0);
-                quantitySlider!.handle_message(WIN_HIDE, 0, 0);
+                quantityTitle!.show();
+                quantityFrame!.show();
+                quantityAccept!.show();
+                quantityReject!.show();
+                quantityText!.show();
+                quantitySlider!.show();
                 bool fromPlayer = pickedLine!.owner == playerSide;
                 int count;
                 if (fromPlayer)
@@ -712,7 +696,7 @@ public partial class NN_Trade
                 quantitySlider.minRange = 0;
                 quantitySlider.maxRange = pickedItem.get_count() < count ? pickedItem.get_count() : count;
                 if (fromPlayer && pickedItem.get_count() == 1)
-                    quantitySlider.handle_message(WIN_HIDE, 1, 0);
+                    quantitySlider.hide();
                 if (typed)
                 {
                     if (quantitySlider.scrollPosition > count)
@@ -720,9 +704,9 @@ public partial class NN_Trade
                 }
                 else
                     digitTyped = false;
-                quantitySlider.handle_message(SCROLL_SET_POS, count, 0);
+                quantitySlider.set_scroll_pos(count);
                 set_money(count);
-                quantityTitle.set_text_resource(fromPlayer ? IDS_GIVE : IDS_TAKE);
+                quantityTitle.replace_text_ids(fromPlayer ? IDS_GIVE : IDS_TAKE);
                 if (count < 1)
                 {
                     Messaging_Say(InsufficientCargoSpaceLine());
@@ -793,7 +777,7 @@ public partial class NN_Trade
             otherShip = ship;
             otherHoldSize = ship!.shiparch()!.holdSize;
             otherCargo = otherHoldSize - ship.get_cargo_hold_remaining();
-            otherNameText!.handle_message(TEXT_SET_TEXT, ship.get_pilot_name(), 0);
+            otherNameText!.replace_text(ship.get_pilot_name());
             otherNanobotLimit = ship.shiparch()!.nanobotLimit;
             if (otherNanobotLimit == -1)
                 otherNanobotLimit = NO_LIMIT;
@@ -807,13 +791,13 @@ public partial class NN_Trade
 
     public void show_other_acceptance(bool accept)
     {
-        otherAcceptText!.handle_message(TEXT_SET_IDS, accept ? IDS_ACCEPTED : IDS_NOT_ACCEPTED, 0);
+        otherAcceptText!.replace_text_ids(accept ? IDS_ACCEPTED : IDS_NOT_ACCEPTED);
         otherAcceptText.color = accept ? new RGBA(0, 255, 0, 192) : new RGBA(255, 0, 0, 192);
     }
 
     public void show_own_acceptance(bool accept)
     {
-        playerAcceptText!.handle_message(TEXT_SET_IDS, accept ? IDS_ACCEPTED : IDS_NOT_ACCEPTED, 0);
+        playerAcceptText!.replace_text_ids(accept ? IDS_ACCEPTED : IDS_NOT_ACCEPTED);
         playerAcceptText.color = accept ? new RGBA(0, 255, 0, 192) : new RGBA(255, 0, 0, 192);
     }
 
@@ -840,16 +824,16 @@ public partial class NN_Trade
             RichTextWin? text = player ? playerInfoText : otherInfoText;
             side!.iconsOnly = show;
             side.refresh();
-            frame!.handle_message(WIN_HIDE, !show, 0);
-            close!.handle_message(WIN_HIDE, !show, 0);
-            view!.handle_message(WIN_HIDE, !show, 0);
-            title!.handle_message(WIN_HIDE, !show, 0);
+            frame!.set_shown(show);
+            close!.set_shown(show);
+            view!.set_shown(show);
+            title!.set_shown(show);
             if (show)
             {
                 view.load(model, material, false, false);
-                title.handle_message(TEXT_SET_IDS, idsName, 0);
+                title.replace_text_ids(idsName);
                 RenderDisplayList infocard = new();
-                infocard.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_SYSTEM_STYLE)));
+                infocard.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_SYSTEM_STYLE)));
                 RichText_ReadInfocard(idsInfo, infocard);
                 text!.clear();
                 text.append(infocard);
@@ -893,24 +877,35 @@ public partial class NN_Trade
             digitTyped = true;
             if (handled)
             {
-                quantitySlider!.handle_message(SCROLL_SET_POS, quantity, 0);
+                quantitySlider!.set_scroll_pos(quantity);
                 set_money(quantity);
             }
         }
         return handled;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public void close_trade()
+    {
+        if (statusWasOpen && hudStatus != null && !hudStatus.shown)
+            hudStatus.toggle();
+        if (targetWasOpen && hudTarget != null && !hudTarget.shown)
+            hudTarget.toggle();
+        Chat_SetMessageWindowLayout(0);
+        Win3D_SetParent(this, null);
+        Win3D_Destroy(this);
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
             case WIN_CLICKED:
             {
-                WinControl? control = wParam.AsObject<WinControl>();
+                WinControl? control = sender;
                 if (control == closeButton)
                 {
-                    Globals.g_pServer!.TerminateTrade(clientID, 0);
-                    closeButton!.handle_message(WIN_DISABLE, 1, 0);
+                    Globals.g_pServer!.TerminateTrade(clientID, TradeResult.STOPPED);
+                    closeButton!.active = false;
                 }
                 else if (control == playerInfoClose)
                 {
@@ -993,7 +988,7 @@ public partial class NN_Trade
                 }
                 else
                 {
-                    CTradeEquipListLine? line = control!.userData2.AsObject<CTradeEquipListLine>();
+                    CTradeEquipListLine? line = (CTradeEquipListLine?)control!.userObject;
                     if (line != null && line.shown)
                     {
                         CTradeEquipList? side = line.owner;
@@ -1027,8 +1022,8 @@ public partial class NN_Trade
             case WIN_MOUSE_ENTER:
             case WIN_MOUSE_LEAVE:
             {
-                WinControl? control = wParam.AsObject<WinControl>();
-                CTradeEquipListLine? line = control!.userData2.AsObject<CTradeEquipListLine>();
+                WinControl? control = sender;
+                CTradeEquipListLine? line = (CTradeEquipListLine?)control!.userObject;
                 if (line != null && control != line.infocard)
                 {
                     bool enter = message == WIN_MOUSE_ENTER;
@@ -1046,33 +1041,23 @@ public partial class NN_Trade
             }
 
             case SCROLL_CHANGED:
-                if (wParam == MsgArg.Of(quantitySlider))
+                if (sender == quantitySlider)
                 {
-                    if (quantity != lParam.AsInt())
-                        set_money(lParam.AsInt());
+                    if (quantity != value)
+                        set_money(value);
                 }
                 else
                 {
-                    CTradeEquipList? side = wParam.AsObject<WinControl>()!.userData2.AsObject<CTradeEquipList>();
-                    if (side != null && side.firstLine != lParam.AsInt())
+                    CTradeEquipList? side = (CTradeEquipList?)sender!.userObject;
+                    if (side != null && side.firstLine != value)
                     {
-                        side.firstLine = lParam.AsInt();
+                        side.firstLine = value;
                         side.refresh();
                     }
                 }
                 break;
-
-            case WIN_COMMAND_HIDE:
-                if (statusWasOpen && hudStatus != null && !hudStatus.shown)
-                    hudStatus.toggle();
-                if (targetWasOpen && hudTarget != null && !hudTarget.shown)
-                    hudTarget.toggle();
-                Chat_SetMessageWindowLayout(0);
-                Win3D_SetParent(this, null);
-                Win3D_Destroy(this);
-                break;
         }
-        return 0;
+        return false;
     }
 
     public virtual bool handle(int @event)
@@ -1113,7 +1098,7 @@ internal static partial class NN_Trade_cpp
     {
         public ControlName(string? kind)
         {
-            text = CFormat.Sprintf("%s-%06d", kind, controlCount);
+            text = $"{kind}-{controlCount:D6}";
             controlCount++;
         }
 
@@ -1122,7 +1107,7 @@ internal static partial class NN_Trade_cpp
             return text;
         }
 
-        public string text { get; set => field = Text.Fit(value, 63); } = "";
+        public string text = "";
     }
 
     internal static void GetItemArt(EquipDesc item, ref CacheString model, ref CacheString material, ref uint idsName, ref uint idsInfo, bool shop)
@@ -1143,7 +1128,7 @@ internal static partial class NN_Trade_cpp
                 else if (equipment != null)
                 {
                     Archetype_Client.CliRoot? cli = (Archetype_Client.CliRoot?)equipment.cliObj;
-                    if (cli != null && !cli.materialLibs.empty())
+                    if (cli != null && cli.materialLibs.Count != 0)
                         material = cli.materialLibs[0].file;
                 }
             }
@@ -1154,7 +1139,7 @@ internal static partial class NN_Trade_cpp
         {
             model = equipment.archName;
             Archetype_Client.CliRoot? cli = (Archetype_Client.CliRoot?)equipment.cliObj;
-            if (cli != null && !cli.materialLibs.empty())
+            if (cli != null && cli.materialLibs.Count != 0)
                 material = cli.materialLibs[0].file;
             idsName = equipment.idsName;
             idsInfo = equipment.idsInfo;
@@ -1193,10 +1178,10 @@ internal static partial class NN_Trade_cpp
         bar!.customColors = true;
         ref readonly WinSize size = ref bar.size;
         float x = (float)(size.x * fill * 2.0 - size.x);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
-        Transform transform = DALib.Engine.GetTransform(bar.@object.instance);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+        Transform transform = EngineHost.Engine.GetTransform(bar.@object.instance);
         glWorldTransform(null, transform);
         glDisable(GL_TEXTURE_2D);
         glEnable(GL_BLEND);
@@ -1208,8 +1193,8 @@ internal static partial class NN_Trade_cpp
         glVertex3f(x, -size.y, 0.0f);
         glVertex3f(x, size.y, 0.0f);
         glEnd();
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        ClientDALib.Renderer!.RenderInstance(interfaceCamera, bar.@object.instance, 1.0f, 0, null, null);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+        RenderHost.Renderer.RenderInstance(interfaceCamera, bar.@object.instance, 1.0f, 0, null, null);
         glDisable(GL_BLEND);
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 using static Liberty.Client.IClientS_cpp;
@@ -18,8 +19,7 @@ public partial class IClientImpl
         {
             if (!solar.find_cobject(info.id))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/IClientS.cpp", 201,
-                    CFormat.Sprintf("SolarCreate - CObject %d not found.", info.id));
+                GameLog.Warning($"Lancer/space/IClientS.cpp(201) : WARNING:General:SolarCreate - CObject {info.id} not found.");
                 solar.Delete();
                 return;
             }
@@ -44,7 +44,8 @@ public partial class IClientImpl
             parms.voiceID = info.voiceID;
             parms.costume = info.costume;
             parms.equipment.CopyFrom(equipment);
-            parms.collisionGroups.CopyFrom(info.collisionGroups);
+            parms.collisionGroups.Clear();
+            parms.collisionGroups.AddRange(info.collisionGroups);
             parms.dynamic = true;
             parms.nickname.id = parms.id;
             CSolar.cast(solar)!.init(parms);
@@ -55,7 +56,7 @@ public partial class IClientImpl
         ShapeDB_LoadEquipment(equipment);
         ShapeDB_HookUpInstanceMaterials(csolar.get_index());
         solar.on_created();
-        solar.set_listed(info.flagged ? 1 : 0);
+        solar.set_listed(info.flagged);
         ObjDB_Add(solar, false);
         csolar.enable_collisions_r(true);
 
@@ -107,15 +108,14 @@ public partial class IClientImpl
         {
             if (!ship.find_cobject(info.id))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/IClientS.cpp", 296,
-                    CFormat.Sprintf("ShipCreate - CObject %d not found.", info.id));
+                GameLog.Warning($"Lancer/space/IClientS.cpp(296) : WARNING:General:ShipCreate - CObject {info.id} not found.");
                 ship.Delete();
                 return;
             }
 
             if (info.flagged)
             {
-                ship.set_listed(1);
+                ship.set_listed(true);
             }
         }
         else
@@ -139,7 +139,8 @@ public partial class IClientImpl
             parms.voiceID = info.voiceID;
             parms.costume = info.costume;
             parms.equipment.CopyFrom(equipment);
-            parms.collisionGroups.CopyFrom(info.collisionGroups);
+            parms.collisionGroups.Clear();
+            parms.collisionGroups.AddRange(info.collisionGroups);
             parms.@base = info.@base;
             parms.usingTradelane = info.usingTradelane;
 
@@ -154,7 +155,7 @@ public partial class IClientImpl
         ShapeDB_LoadEquipment(equipment);
         ShapeDB_HookUpInstanceMaterials(cship1.get_index());
         ship.on_created();
-        ship.set_listed(info.flagged ? 1 : 0);
+        ship.set_listed(info.flagged);
         ObjDB_Add(ship, false);
 
         if (!global::Liberty.Game.Common.Globals.SinglePlayer())
@@ -187,8 +188,7 @@ public partial class IClientImpl
             {
                 if (!loot.find_cobject(item.id))
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/IClientS.cpp", 384,
-                        "LootCreate - CObject not found.");
+                    GameLog.Warning("Lancer/space/IClientS.cpp(384) : WARNING:General:LootCreate - CObject not found.");
                     loot.Delete();
                     continue;
                 }
@@ -224,7 +224,7 @@ public partial class IClientImpl
             CLoot.cast(loot)!.get_archetype()!.cliObj!.load();
             ShapeDB_HookUpInstanceMaterials(loot.get_index());
             loot.on_created();
-            loot.set_listed(item.flagged ? 1 : 0);
+            loot.set_listed(item.flagged);
             ObjDB_Add(loot, false);
         }
 
@@ -451,7 +451,7 @@ public partial class IClientImpl
         }
 
         CEqObj? eqobj = CEqObj.cast(target);
-        foreach (ref var entry in damage.damageEntries)
+        foreach (DamageEntry entry in damage.damageEntries)
         {
             if (SubObjectID.IsEquipID(entry.subObj))
             {
@@ -487,8 +487,7 @@ public partial class IClientImpl
         GameObject? @object = ObjDB_FindByID(info.id, (int)OBJDB_ANY);
         if (@object == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/IClientS.cpp", 704,
-                "SPObjActivate failed... probably jump-gate in old system closing?\n");
+            GameLog.Warning("Lancer/space/IClientS.cpp(704) : WARNING:General:SPObjActivate failed... probably jump-gate in old system closing?\n");
             return;
         }
 
@@ -498,8 +497,7 @@ public partial class IClientImpl
         }
         else if (@object.kind == (int)OBJDB_SHIP)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/IClientS.cpp", 714,
-                "Combat mode no longer supported! (Ignorable)");
+            GameLog.Error("Lancer/space/IClientS.cpp(714) : ERROR:General:Combat mode no longer supported! (Ignorable)");
         }
     }
 
@@ -524,7 +522,7 @@ public partial class IClientImpl
         ID_String fuse = new();
         fuse.id = info.fuseId;
         EquippedObj eqobj = (EquippedObj)@object!;
-        if (info.ignite != 0)
+        if (info.ignite)
         {
             eqobj.light_fuse(info.inflictor, fuse, info.subObj, info.time, info.lifetime);
         }
@@ -625,7 +623,7 @@ public partial class IClientImpl
         GameObject? @object = ObjDB_FindByID(info.@object, (int)OBJDB_ANY);
         if (@object != null)
         {
-            @object.fire_weapons(info.hpIds.data(), (uint)info.hpIds.size(), info.target, 0);
+            @object.fire_weapons(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(info.hpIds), (uint)info.hpIds.Count, info.target, 0);
         }
     }
 
@@ -688,17 +686,17 @@ public partial class IClientImpl
             return;
         }
 
-        StdVector<IObjRW?> objects = new();
+        List<IObjRW> objects = [];
         foreach (uint id in info.objects)
         {
             GameObject? @object = ObjDB_FindByID(id, (int)OBJDB_ANY);
             if (@object != null)
             {
-                objects.push_back(@object);
+                objects.Add(@object);
             }
         }
 
-        if (!objects.empty())
+        if (objects.Count != 0)
         {
             ship.tractor_objects(info.tractor, objects, 0);
         }
@@ -836,17 +834,15 @@ public partial class IClientImpl
         GameObject? gate = ObjDB_FindByID(info.gate, (int)OBJDB_SOLAR);
         if (gate == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/IClientS.cpp", 1090,
-                "No facilitator found for SystemSwitchOut");
+            GameLog.Error("Lancer/space/IClientS.cpp(1090) : ERROR:General:No facilitator found for SystemSwitchOut");
             return;
         }
         if (gate.kind != (int)OBJDB_SOLAR)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/IClientS.cpp", 1095,
-                "SystemSwitchOut, obj is not a Solar?");
+            GameLog.Warning("Lancer/space/IClientS.cpp(1095) : WARNING:General:SystemSwitchOut, obj is not a Solar?");
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         gate.get_type(ref type);
 
         SwitchOutEvent switchOut = new();
@@ -858,7 +854,7 @@ public partial class IClientImpl
         if (ship != Space_GetPlayer())
         {
             ship.set_owner_player(Space_GetClientID());
-            CEqObj.cast(ship)!.set_control_exclusion(CEqObj.EXCLUDE_BEHAVIOR);
+            CEqObj.cast(ship)!.set_control_exclusion(ControlExclusion.BEHAVIOR);
         }
 
         if ((type & (OBJ_JUMP_GATE | OBJ_JUMP_HOLE)) != 0)
@@ -923,8 +919,7 @@ public partial class IClientImpl
         GameObject? ship = ObjDB_FindByID(info.ship, (int)OBJDB_SHIP);
         if (ship == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/IClientS.cpp", 1181,
-                CFormat.Sprintf("Launch (): launching object %d not found.", info.ship));
+            GameLog.Warning($"Lancer/space/IClientS.cpp(1181) : WARNING:General:Launch (): launching object {info.ship} not found.");
             return;
         }
 
@@ -955,7 +950,7 @@ public partial class IClientImpl
         }
     }
 
-    public override void Send_FLPACKET_SERVER_SETDIRECTIVE(uint client, ref FLPACKET_SETDIRECTIVE info)
+    public override void Send_FLPACKET_SERVER_SETDIRECTIVE(uint client, in FLPACKET_SETDIRECTIVE info)
     {
         CShip? ship = CShip.cast(Space_GetPlayer());
         IBehaviorManager? behavior = ship != null ? ship.get_behavior_interface() : null;
@@ -991,7 +986,7 @@ public partial class IClientImpl
                     Pub.AI.DirectiveDockOp op = new();
                     op.target = info.dockTarget;
                     op.directionRing = info.dockDirectionRing;
-                    op.useIndex = info.dockUseIndex != 0;
+                    op.useIndex = info.dockUseIndex;
                     op.index = info.dockIndex;
                     op.paceObject = info.paceObject;
                     op.paceNearDistance = info.paceNearDistance;
@@ -1013,13 +1008,13 @@ public partial class IClientImpl
                     op.spline.points[3] = info.gotoSpline3;
                     op.range = info.gotoRange;
                     op.thrust = info.gotoThrust;
-                    op.keepMoving = info.gotoKeepMoving != 0;
-                    op.forceCruise = info.gotoForceCruise != 0;
-                    op.noCruise = info.gotoNoCruise != 0;
+                    op.keepMoving = info.gotoKeepMoving;
+                    op.forceCruise = info.gotoForceCruise;
+                    op.noCruise = info.gotoNoCruise;
                     op.paceObject = info.paceObject;
                     op.paceNearDistance = info.paceNearDistance;
                     op.paceFarDistance = info.paceFarDistance;
-                    op.noAvoidance = info.gotoNoAvoidance != 0;
+                    op.noAvoidance = info.gotoNoAvoidance;
                     behavior.set_current_directive(directive, op);
                 }
                 break;
@@ -1057,7 +1052,7 @@ public partial class IClientImpl
 
         if (info.kind == 1)
         {
-            Space_SetScriptCamera(@object, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Transform>(), info.script);
+            Space_SetScriptCamera(@object, null, info.script);
         }
         else if (info.kind == 2)
         {
@@ -1124,7 +1119,7 @@ public partial class IClientImpl
     {
         ID_String id = new();
         id.id = sound;
-        Sound_Play(SoundArch_Find(id), null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>(), false);
+        Sound_Play(SoundArch_Find(id), null, false);
     }
 
     public override void Send_FLPACKET_SERVER_SET_MUSIC(uint client, uint space_music, uint danger_music, uint battle_music, uint override_music, bool play_once, float cross_fade_duration)
@@ -1137,9 +1132,9 @@ public partial class IClientImpl
         StarSys_ClearMusicOverride();
     }
 
-    public override void Send_FLPACKET_COMMON_SET_VISITED_STATE(uint client, StdVector<VisitEntry> visits)
+    public override void Send_FLPACKET_COMMON_SET_VISITED_STATE(uint client, global::System.Collections.Generic.List<VisitEntry> visits)
     {
-        foreach (ref var visit in visits)
+        foreach (VisitEntry visit in visits)
         {
             Player_SetVisitedState(visit.id, visit.flags, false);
         }
@@ -1149,10 +1144,10 @@ public partial class IClientImpl
     {
         bestPathFailed = path.failed;
         Player_ClearWaypoints();
-        int count = path.waypoints.size();
+        int count = path.waypoints.Count;
         for (int i = 0; i < count; i++)
         {
-            ref BestPathWaypoint waypoint = ref path.waypoints[i];
+            BestPathWaypoint waypoint = path.waypoints[i];
             uint @object = i == count - 1 ? Player_GetBestPathObject() : waypoint.@object;
             Player_AddWaypoint(waypoint.position, waypoint.system, @object);
         }
@@ -1168,7 +1163,7 @@ public partial class IClientImpl
         MissionMessage_ShowPopUp(title, text, buttons);
     }
 
-    public override void Send_FLPACKET_COMMON_REQUEST_GROUP_POSITIONS(uint client, StdVector<GroupPosition> positions)
+    public override void Send_FLPACKET_COMMON_REQUEST_GROUP_POSITIONS(uint client, global::System.Collections.Generic.List<GroupPosition> positions)
     {
         NavMap_SetGroupPositions(positions);
     }
@@ -1180,7 +1175,7 @@ public partial class IClientImpl
 
     public override void Send_FLPACKET_COMMON_SET_INTERFACE_STATE(uint client, int state)
     {
-        HUD_SetInterfaceState(state);
+        HUD_SetInterfaceState((InterfaceState)state);
     }
 
     public override void Send_FLPACKET_COMMON_REQUEST_RANK_LEVEL(uint client, int level)
@@ -1234,7 +1229,7 @@ public partial class IClientImpl
         Chat_SetMotd(text);
     }
 
-    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(uint client, StdVector<uint> list)
+    public override void Send_FLPACKET_SERVER_MISCOBJUPDATE_FORMATION(uint client, global::System.Collections.Generic.List<uint> list)
     {
         if (global::Liberty.Game.Common.Globals.SinglePlayer())
         {
@@ -1305,7 +1300,7 @@ internal static partial class IClientS_cpp
         }
         foreach (var item in info.equipment.equip)
         {
-            equipment.equip.push_back(item.Clone());
+            equipment.equip.Add(item.Clone());
         }
         return equipment;
     }

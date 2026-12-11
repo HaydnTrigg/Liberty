@@ -252,7 +252,7 @@ public sealed partial class TextureLibrary
         }
     }
 
-    private unsafe GraphicsResult LoadDdsLevels(string name, byte[] file, int size, out uint pipelineTexture)
+    private GraphicsResult LoadDdsLevels(string name, byte[] file, int size, out uint pipelineTexture)
     {
         pipelineTexture = NoTexture;
         ReadOnlySpan<byte> bytes = file.AsSpan(0, size);
@@ -334,11 +334,8 @@ public sealed partial class TextureLibrary
                 data.CopyTo(padded);
                 data = padded;
             }
-            GraphicsResult result;
-            fixed (byte* pixels = data)
-            {
-                result = renderPipeline.SetTextureLevel(texture, level, (int)levelWidth, (int)levelHeight, (int)stride, source, pixels, null, null);
-            }
+            GraphicsResult result = renderPipeline.SetTextureLevel(texture, level, (int)levelWidth, (int)levelHeight, (int)stride, source, data, default,
+                default);
             if (result != GraphicsResult.Ok)
             {
                 Log.Warning($"load_dds_mips: {name}: dx couldnt load mip {skip + level} !");
@@ -351,7 +348,7 @@ public sealed partial class TextureLibrary
         return GraphicsResult.Ok;
     }
 
-    private unsafe GraphicsResult LoadTarga(UtfEntry directory, string name, uint levelCount, ref uint id, bool addReference)
+    private GraphicsResult LoadTarga(UtfEntry directory, string name, uint levelCount, ref uint id, bool addReference)
     {
         RenderPipeline? renderPipeline = pipeline;
         uint pipelineTexture = NoTexture;
@@ -414,11 +411,8 @@ public sealed partial class TextureLibrary
                                 return GraphicsResult.Failed;
                             }
                         }
-                        fixed (byte* pixels = image.Pixels)
-                        fixed (byte* palette = image.Palette)
-                        {
-                            renderPipeline!.SetTextureLevel(pipelineTexture, set, (int)width, (int)height, image.Stride, image.Format, pixels, null, palette);
-                        }
+                        renderPipeline!.SetTextureLevel(pipelineTexture, set, (int)width, (int)height, image.Stride, image.Format, image.Pixels, default,
+                            image.Palette);
                         set++;
                     }
                 }
@@ -547,7 +541,7 @@ public sealed partial class TextureLibrary
 
     private static bool ReadUInt32(UtfEntry directory, string name, out uint value)
     {
-        Span<byte> bytes = stackalloc byte[4];
+        byte[] bytes = new byte[4];
         value = 0;
         if (File(directory, name) is not UtfEntry file || file.Size < 4 || file.Archive.Read(file, bytes, 0) != 4)
         {

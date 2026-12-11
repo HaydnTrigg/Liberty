@@ -1,21 +1,21 @@
 namespace Liberty.Physics;
 
-public partial class IVP_Vector_of_Ledges_256 : IVP_U_BigVector_Ptr<IVP_Compact_Ledge>
+public partial class IVP_Vector_of_Ledges_256 : IVP_U_BigVector<IVP_Compact_Ledge>
 {
 	public IVP_Vector_of_Ledges_256() : base(256) { }
 }
 
-public abstract unsafe partial class IVP_SurfaceManager
+public abstract partial class IVP_SurfaceManager
 {
-	public abstract IVP_Compact_Ledge* get_single_convex();
+	public abstract IVP_Compact_Ledge get_single_convex();
 
 	public abstract void get_mass_center(ref IVP_U_Float_Point mass_center_out);
 	public abstract void get_radius_and_radius_dev_to_given_center(in IVP_U_Float_Point center, ref IVP_FLOAT radius, ref IVP_FLOAT radius_deviation);
 	public abstract void get_rotation_inertia(ref IVP_U_Float_Point rotation_inertia_out);
 
 	public abstract void get_all_ledges_within_radius(in IVP_U_Point observer_position_object, IVP_DOUBLE radius,
-		IVP_Compact_Ledge* root_ledge, IVP_Compact_Ledge* other_reference_ledge,
-		IVP_U_BigVector_Ptr<IVP_Compact_Ledge> resulting_ledges);
+		IVP_Compact_Ledge root_ledge, IVP_Compact_Ledge other_reference_ledge,
+		IVP_U_BigVector<IVP_Compact_Ledge> resulting_ledges);
 
 	public abstract void insert_all_ledges_hitting_ray(IVP_Ray_Solver ray_solver, IVP_Real_Object @object);
 

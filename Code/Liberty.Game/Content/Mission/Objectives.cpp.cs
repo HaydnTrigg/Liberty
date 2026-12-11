@@ -1,5 +1,10 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
+using System;
+using Liberty.Files.Ini;
+using static System.FormattableString;
 using static Liberty.Game.Content.Objectives_cpp;
 
 public partial class MissionObjective
@@ -11,7 +16,7 @@ public partial class MissionObjective
         index = -1;
         this.mission = mission;
         player = null;
-        objective.state = 4;
+        objective.State = 4;
         if (mission != null)
         {
             player = mission.owner_player;
@@ -28,7 +33,7 @@ public partial class BaseObjective
 {
     public override void read(INI_Reader ini)
     {
-        string value = Text.Fit(ini.get_value_string(1), 63);
+        string value = CutText(ini.get_value_string(1), MaxLongNameLength);
         if (IsNumber(value))
         {
             @base = (uint)ini.get_value_int(1);
@@ -40,10 +45,10 @@ public partial class BaseObjective
         ids = (uint)ini.get_value_int(2);
     }
 
-    public override void write(CFile? file)
+    public override void write(TextWriter? file)
     {
-        CFile.fprintf(file!, "%u, ", @base);
-        CFile.fprintf(file!, "%d", ids);
+        file!.Write(Invariant($"{@base}, "));
+        file!.Write(Invariant($"{(int)ids}"));
     }
 
     public override bool update_text()
@@ -62,7 +67,7 @@ public partial class NavMarkerObjective
         ReadNavMarker(ini, marker, ref ids);
     }
 
-    public override void write(CFile? file)
+    public override void write(TextWriter? file)
     {
         WriteNavMarker(file, marker, ids);
     }
@@ -83,9 +88,9 @@ public partial class IdsObjective
         ids = (uint)ini.get_value_int(1);
     }
 
-    public override void write(CFile? file)
+    public override void write(TextWriter? file)
     {
-        CFile.fprintf(file!, "%d", ids);
+        file!.Write(Invariant($"{(int)ids}"));
     }
 
     public override bool update_text()
@@ -105,11 +110,11 @@ public partial class RepInstObjective
         @object = ini.get_value_string(7);
     }
 
-    public override void write(CFile? file)
+    public override void write(TextWriter? file)
     {
         WriteNavMarker(file, marker, ids);
-        CFile.fprintf(file!, ", ");
-        CFile.fprintf(file!, "%s", @object);
+        file!.Write(", ");
+        file!.Write(Invariant($"{@object}"));
     }
 
     public override bool update_text()
@@ -117,7 +122,7 @@ public partial class RepInstObjective
         uint id = mission!.find_object_id(@object);
 
         int rep = -1;
-        if (!IsNullID(id) && Pub.SpaceObj.GetRep(id, ref rep) != 0)
+        if (!IsNullID(id) && !Pub.SpaceObj.GetRep(id, ref rep))
         {
             rep = -1;
         }
@@ -145,15 +150,15 @@ public partial class ObjectObjective
         marker.pos = new Vector(x, y, z);
     }
 
-    public override void write(CFile? file)
+    public override void write(TextWriter? file)
     {
-        CFile.fprintf(file!, "%d, ", ids);
-        CFile.fprintf(file!, "%u, ", system);
-        CFile.fprintf(file!, "%u, ", rep);
-        CFile.fprintf(file!, "%d, ", marker.idsName);
-        CFile.fprintf(file!, "%u, ", marker.system);
-        CFile.fprintf(file!, "%f, %f, %f ", marker.pos.X, marker.pos.Y, marker.pos.Z);
-        CFile.fprintf(file!, "END");
+        file!.Write(Invariant($"{(int)ids}, "));
+        file!.Write(Invariant($"{system}, "));
+        file!.Write(Invariant($"{(uint)rep}, "));
+        file!.Write(Invariant($"{(int)marker.idsName}, "));
+        file!.Write(Invariant($"{marker.system}, "));
+        file!.Write(Invariant($"{marker.pos.X:F6}, {marker.pos.Y:F6}, {marker.pos.Z:F6} "));
+        file!.Write("END");
     }
 
     public override bool update_text()
@@ -195,28 +200,29 @@ public partial class ObjectiveList
 {
     public void delete_all()
     {
-        for (StdList<MissionObjective?>.Iterator it = begin(); it != end(); it = erase(it))
+        foreach (MissionObjective? objective in this)
         {
-            it.Value?.Delete();
+            objective?.Delete();
         }
+        Clear();
     }
 
-    public void delete_range(StdList<MissionObjective?>.Iterator first, StdList<MissionObjective?>.Iterator last)
+    public void delete_range(int first, int last)
     {
-        while (first != last)
+        for (int index = first; index < last; index++)
         {
-            first.Value?.Delete();
-            first = erase(first);
+            this[index]?.Delete();
         }
+        RemoveRange(first, last - first);
     }
 
-    public void insert_clones(StdList<MissionObjective?>.Iterator where, ObjectiveList other, Mission? mission)
+    public void insert_clones(int where, ObjectiveList other, Mission? mission)
     {
         foreach (MissionObjective? objective in other)
         {
             MissionObjective? clone = objective!.clone();
             clone!.mission = mission;
-            base.insert(where, clone);
+            Insert(where++, clone);
         }
     }
 
@@ -226,28 +232,28 @@ public partial class ObjectiveList
         CreateObjective(type, mission, ref objective);
         if (objective != null)
         {
-            push_back(objective);
+            Add(objective);
         }
         return objective;
     }
 
     public void delete_front()
     {
-        if (!empty())
+        if (Count > 0)
         {
-            base.front()?.Delete();
-            pop_front();
+            this[0]?.Delete();
+            RemoveAt(0);
         }
     }
 
     public int front_type()
     {
-        return !empty() ? base.front()!.get_type() : 0;
+        return Count > 0 ? this[0]!.get_type() : 0;
     }
 
-    public new MissionObjective? front()
+    public MissionObjective? front()
     {
-        return !empty() ? base.front() : null;
+        return Count > 0 ? this[0] : null;
     }
 }
 
@@ -310,7 +316,7 @@ public partial class MissionPlayer
             return;
         }
 
-        StdVector<Pub.Player.MissionObjective> list = new((int)count, () => new Pub.Player.MissionObjective());
+        Pub.Player.MissionObjective[] list = NewMissionObjectives((int)count);
         int index = 0;
 
         foreach (MissionObjective? objective in objectives)
@@ -321,8 +327,8 @@ public partial class MissionPlayer
                 continue;
             }
 
-            ref uint state = ref objective.objective.state;
-            if (!resending && (state & 0x10) != 0)
+            Pub.Player.MissionObjective state = objective.objective;
+            if (!resending && (state.changes & Pub.Player.ObjectiveChanges.Queued) != 0)
             {
                 bool known = false;
                 foreach (MissionObjective? sent in sent_objectives)
@@ -336,46 +342,41 @@ public partial class MissionPlayer
 
                 if (known)
                 {
-                    if ((state & 0x100) != 0)
+                    if ((state.changes & Pub.Player.ObjectiveChanges.RepeatChanges) != 0)
                     {
-                        state &= ~0x100u;
+                        state.changes &= ~Pub.Player.ObjectiveChanges.RepeatChanges;
                     }
                     else
                     {
-                        if ((state & 0x20) != 0)
+                        state.changes &= ~Pub.Player.ObjectiveChanges.Logged;
+                        if ((state.changes & Pub.Player.ObjectiveChanges.QueueAgain) != 0)
                         {
-                            state &= ~0x20u;
-                        }
-                        if ((state & 0x40) != 0)
-                        {
-                            state &= ~0x40u;
+                            state.changes &= ~Pub.Player.ObjectiveChanges.QueueAgain;
                         }
                         else
                         {
-                            state &= ~0x10u;
+                            state.changes &= ~Pub.Player.ObjectiveChanges.Queued;
                         }
                     }
                 }
                 else
                 {
-                    if ((state & 0x40) != 0)
-                    {
-                        state &= ~0x40u;
-                    }
-                    sent_objectives.push_back(objective.clone());
+                    state.changes &= ~Pub.Player.ObjectiveChanges.QueueAgain;
+                    sent_objectives.Add(objective.clone());
                 }
             }
 
             if (objective.ids == 1)
             {
-                state = (state & 0x80) | 9;
+                state.kind = Pub.Player.ObjectiveKind.Hidden;
+                state.changes &= Pub.Player.ObjectiveChanges.Reset;
             }
             objective.index = index;
             list[index].CopyFrom(objective.objective);
             index++;
         }
 
-        Pub.Player.SetMissionObjectives(id, mission.id, list.data(), count, mission.mission_title, mission.mission_type,
+        Pub.Player.SetMissionObjectives(id, mission.id, list, count, mission.mission_title, mission.mission_type,
             mission.mission_offer);
     }
 
@@ -396,22 +397,22 @@ public partial class MissionPlayer
 
 public partial class Mission
 {
-    public virtual bool set_route_objectives(SystemInfo? system, StdList<GuideWaypoint>? path, ObjectiveList? objectives, int first_ids, int lane_ids, int point_ids, uint target, int first_state, int lane_state, int point_state, StdList<MissionObjective?>.Iterator? after)
+    public virtual bool set_route_objectives(SystemInfo? system, List<GuideWaypoint>? path, ObjectiveList? objectives, int first_ids, int lane_ids, int point_ids, uint target, int first_state, int lane_state, int point_state, bool after_first)
     {
-        StdList<MissionObjective?>.Iterator first = objectives!.begin();
-        while (first != objectives.end() && first.Value!.get_type() != 5)
+        int first = 0;
+        while (first < objectives!.Count && objectives[first]!.get_type() != 5)
         {
             ++first;
         }
-        StdList<MissionObjective?>.Iterator last = first;
-        while (last != objectives.end() && last.Value!.get_type() == 5)
+        int last = first;
+        while (last < objectives.Count && objectives[last]!.get_type() == 5)
         {
             ++last;
         }
 
-        if (path!.empty())
+        if (path!.Count == 0)
         {
-            if (first == objectives.end())
+            if (first == objectives.Count)
             {
                 return false;
             }
@@ -419,21 +420,21 @@ public partial class Mission
             return true;
         }
 
-        if (first != objectives.end())
+        if (first != objectives.Count)
         {
-            GuideWaypoint start = path.front();
+            GuideWaypoint start = path[0];
             Vector position = start.kind == 1 ? start.end : start.start;
-            if (position.Equal(((ObjectObjective)first.Value!).marker.pos, 1.0f))
+            if (position.Equal(((ObjectObjective)objectives[first]!).marker.pos, 1.0f))
             {
                 return false;
             }
             objectives.delete_range(first, last);
         }
 
-        StdList<MissionObjective?>.Iterator where = after != null ? Std.next(after.Value) : objectives.begin();
+        int where = after_first && objectives.Count > 0 ? 1 : 0;
 
         uint connected = system!.get_id();
-        if (target != 0 && GetJumpDestination(system.get_id(), target, ref connected) != 0)
+        if (target != 0 && !GetJumpDestination(system.get_id(), target, ref connected))
         {
             connected = system.get_id();
         }
@@ -442,7 +443,7 @@ public partial class Mission
         {
             MissionObjective? objective = null;
             CreateObjective(5, this, ref objective);
-            objectives.insert(where, objective);
+            objectives.Insert(where++, objective);
             return (ObjectObjective)objective!;
         }
 
@@ -454,13 +455,14 @@ public partial class Mission
             objective.marker.system = system.get_id();
         }
 
-        for (StdList<GuideWaypoint>.Iterator waypoint = path.begin(); waypoint != path.end(); ++waypoint)
+        for (int index = 0; index < path.Count; index++)
         {
+            GuideWaypoint waypoint = path[index];
             ObjectObjective objective = add();
 
-            if (waypoint.Value.kind == 0)
+            if (waypoint.kind == 0)
             {
-                if (waypoint == path.begin())
+                if (index == 0)
                 {
                     objective.set_type(first_state);
                     objective.ids = (uint)first_ids;
@@ -472,19 +474,19 @@ public partial class Mission
                 }
 
                 int rep = -1;
-                Pub.SpaceObj.GetRep(waypoint.Value.start_ring, ref rep);
+                Pub.SpaceObj.GetRep(waypoint.start_ring, ref rep);
                 objective.rep = rep;
-                place(objective, waypoint.Value.start);
+                place(objective, waypoint.start);
 
                 ObjectObjective exit = add();
                 rep = -1;
-                Pub.SpaceObj.GetRep(waypoint.Value.end_ring, ref rep);
+                Pub.SpaceObj.GetRep(waypoint.end_ring, ref rep);
                 exit.set_type(lane_state);
                 exit.ids = (uint)lane_ids;
                 exit.rep = rep;
-                place(exit, waypoint.Value.end);
+                place(exit, waypoint.end);
             }
-            else if (waypoint.Value.kind == 1)
+            else if (waypoint.kind == 1)
             {
                 int rep = -1;
                 if (target != 0)
@@ -494,7 +496,7 @@ public partial class Mission
                 objective.set_type(point_state);
                 objective.ids = (uint)point_ids;
                 objective.rep = rep;
-                place(objective, waypoint.Value.end);
+                place(objective, waypoint.end);
             }
         }
         return true;
@@ -503,6 +505,16 @@ public partial class Mission
 
 public static partial class Globals
 {
+    internal static Pub.Player.MissionObjective[] NewMissionObjectives(int count)
+    {
+        Pub.Player.MissionObjective[] list = new Pub.Player.MissionObjective[count];
+        for (int i = 0; i < count; i++)
+        {
+            list[i] = new Pub.Player.MissionObjective();
+        }
+        return list;
+    }
+
     public static bool CreateObjective(int type, Mission? mission, ref MissionObjective? objective)
     {
         switch (type)
@@ -546,7 +558,7 @@ public static partial class Globals
         {
             if (ini.is_value("nickname"))
             {
-                id.id = (uint)CRuntime.LegacyAtoi(ini.get_value_string(0)!);
+                id.id = (uint)LeadingNumber.WrappingInteger(ini.get_value_string(0));
                 if (id.id == 0)
                 {
                     id.id = CreateID(ini.get_value_string(0));
@@ -554,26 +566,26 @@ public static partial class Globals
             }
             else if (ini.is_value("type"))
             {
-                string value = Text.Fit(ini.get_value_string(0), 63);
+                string value = CutText(ini.get_value_string(0), MaxLongNameLength);
                 int type = 0;
 
                 if (IsNumber(value))
                 {
                     type = ini.get_value_int(0);
                 }
-                else if (CRuntime.StrICmp(ini.get_value_string(0), "navmarker") == 0)
+                else if (string.Equals(ini.get_value_string(0), "navmarker", StringComparison.OrdinalIgnoreCase))
                 {
                     type = 2;
                 }
-                else if (CRuntime.StrICmp(ini.get_value_string(0), "base") == 0)
+                else if (string.Equals(ini.get_value_string(0), "base", StringComparison.OrdinalIgnoreCase))
                 {
                     type = 1;
                 }
-                else if (CRuntime.StrICmp(ini.get_value_string(0), "ids") == 0)
+                else if (string.Equals(ini.get_value_string(0), "ids", StringComparison.OrdinalIgnoreCase))
                 {
                     type = 3;
                 }
-                else if (CRuntime.StrICmp(ini.get_value_string(0), "rep_inst") == 0)
+                else if (string.Equals(ini.get_value_string(0), "rep_inst", StringComparison.OrdinalIgnoreCase))
                 {
                     type = 4;
                 }
@@ -590,7 +602,7 @@ public static partial class Globals
             }
             else if (ini.is_value("state"))
             {
-                string value = Text.Fit(ini.get_value_string(0), 63);
+                string value = CutText(ini.get_value_string(0), MaxLongNameLength);
                 if (IsNumber(value))
                 {
                     state = ini.get_value_int(0);
@@ -598,11 +610,11 @@ public static partial class Globals
                 else
                 {
                     state = 10;
-                    if (CRuntime.StrICmp("ACTIVE", ini.get_value_string(0)) == 0)
+                    if (string.Equals("ACTIVE", ini.get_value_string(0), StringComparison.OrdinalIgnoreCase))
                     {
                         hidden = false;
                     }
-                    else if (CRuntime.StrICmp("HIDDEN", ini.get_value_string(0)) == 0)
+                    else if (string.Equals("HIDDEN", ini.get_value_string(0), StringComparison.OrdinalIgnoreCase))
                     {
                         hidden = true;
                     }
@@ -619,29 +631,28 @@ public static partial class Globals
             objective.id = id;
             objective.set_type(state);
             objective.hidden = hidden;
-            objectives.insert(objectives.end(), objective);
+            objectives.Add(objective);
         }
     }
 
-    public static void WriteObjectives(CFile? file, ObjectiveList objectives)
+    public static void WriteObjectives(TextWriter? file, ObjectiveList objectives)
     {
         foreach (MissionObjective? objective in objectives)
         {
-            CFile.fprintf(file!, "[NNObjective]\n");
-            CFile.fprintf(file!, "nickname = %u\n", objective!.id.id);
-            CFile.fprintf(file!, "type = %d, ", objective.get_type());
+            file!.WriteLine("[NNObjective]");
+            file!.WriteLine(Invariant($"nickname = {objective!.id.id}"));
+            file!.Write(Invariant($"type = {objective.get_type()}, "));
             objective.write(file);
-            CFile.fprintf(file!, "\n");
-            CFile.fprintf(file!, "state = %d\n", objective.objective.state);
-            CFile.fprintf(file!, "hidden = %d\n", objective.hidden ? 1 : 0);
-            CFile.fprintf(file!, "\n");
+            file!.WriteLine();
+            file!.WriteLine(Invariant($"state = {(int)objective.objective.State}"));
+            file!.WriteLine(Invariant($"hidden = {(objective.hidden ? 1 : 0)}"));
+            file!.WriteLine();
         }
     }
 
     public static bool IsNumber(string? text)
     {
-        return text != null && CRuntime.CharAt(text, 0) != 0 &&
-            ((CRuntime.CharAt(text, 0) >= '0' && CRuntime.CharAt(text, 0) <= '9') || CRuntime.CharAt(text, 0) == '-');
+        return !string.IsNullOrEmpty(text) && (char.IsAsciiDigit(text[0]) || text[0] == '-');
     }
 }
 
@@ -649,7 +660,7 @@ internal static partial class Objectives_cpp
 {
     internal static void ReadNavMarker(INI_Reader ini, FmtStr.NavMarker marker, ref uint ids)
     {
-        string value = Text.Fit(ini.get_value_string(1), 63);
+        string value = CutText(ini.get_value_string(1), MaxLongNameLength);
         if (IsNumber(value))
         {
             marker.system = (uint)ini.get_value_int(1);
@@ -666,11 +677,11 @@ internal static partial class Objectives_cpp
         marker.pos = new Vector(x, y, z);
     }
 
-    internal static void WriteNavMarker(CFile? file, FmtStr.NavMarker marker, uint ids)
+    internal static void WriteNavMarker(TextWriter? file, FmtStr.NavMarker marker, uint ids)
     {
-        CFile.fprintf(file!, "%u, ", marker.system);
-        CFile.fprintf(file!, "%d, ", ids);
-        CFile.fprintf(file!, "%d, ", marker.idsName);
-        CFile.fprintf(file!, "%f, %f, %f", marker.pos.X, marker.pos.Y, marker.pos.Z);
+        file!.Write(Invariant($"{marker.system}, "));
+        file!.Write(Invariant($"{(int)ids}, "));
+        file!.Write(Invariant($"{(int)marker.idsName}, "));
+        file!.Write(Invariant($"{marker.pos.X:F6}, {marker.pos.Y:F6}, {marker.pos.Z:F6}"));
     }
 }

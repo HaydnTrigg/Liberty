@@ -1,6 +1,7 @@
 global using static Liberty.Game.Content.PlayerClasses_h;
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class MPlayerStats
 {
@@ -11,16 +12,16 @@ public partial class MPlayerStats
 
     public void visit_base(uint @base)
     {
-        bases_visited.insert(@base);
+        bases_visited.AddUnique(@base);
     }
 
     public void visit_hole(uint hole)
     {
-        holes_visited.insert(hole);
+        holes_visited.AddUnique(hole);
     }
 
-    public StdMap<uint, int> ship_types_killed = new();
-    public StdMap<byte, int> rm_completed = new();
+    public SortedDictionary<uint, int> ship_types_killed = new();
+    public SortedDictionary<byte, int> rm_completed = new();
     public float total_time_played;
     public VectorSet<uint> systems_visited = new();
     public VectorSet<uint> bases_visited = new();
@@ -39,6 +40,16 @@ public partial class VisitedNpc : IdPair
 
     public int count;
     public int state;
+}
+
+[global::System.Flags]
+public enum PlayerFlags : uint
+{
+    None = 0,
+    NoHostileFormations = 1,
+    NoOtherFormations = 2,
+    ClampAttitudes = 4,
+    NoTradeLaneAttacks = 8,
 }
 
 public partial class MPlayer : RepInstance, RefCounted
@@ -63,17 +74,9 @@ public partial class MPlayer : RepInstance, RefCounted
         return get_known(id) != 0;
     }
 
-    public StdVector<VisitedNpc>.Iterator find_meeting(uint @base, uint npc)
+    public VisitedNpc? find_meeting(uint @base, uint npc)
     {
-        StdVector<VisitedNpc>.Iterator it = vnpcs.begin();
-        for (; it != vnpcs.end(); ++it)
-        {
-            if (it.Value.first == @base && it.Value.second == npc)
-            {
-                break;
-            }
-        }
-        return it;
+        return vnpcs.Find(meeting => meeting.first == @base && meeting.second == npc);
     }
 
     public uint client;
@@ -82,22 +85,22 @@ public partial class MPlayer : RepInstance, RefCounted
     public SystemInfo? system;
     public BaseInfo? @base;
     public bool can_dock;
-    public StdVector<uint> dock_exceptions = new();
+    public List<uint> dock_exceptions = new();
     public bool can_tl;
-    public StdVector<StdPair<uint, uint>> tl_exceptions = new();
+    public List<TradeLaneException> tl_exceptions = new();
     public MPlayerStats stats = new();
-    public uint flags;
+    public PlayerFlags flags;
     public float flags_timer;
     public uint mission;
     public int story_state;
     public int next_offer;
     public int maneuver;
     public int maneuver_target;
-    public StdVector<VisitedNpc> vnpcs = new();
-    public StdVector<StdPair<uint, uint>> known = new();
+    public List<VisitedNpc> vnpcs = new();
+    public List<PlayerKnowledge> known = new();
 }
 
-public partial class PlayerThreat : IClone<PlayerThreat>
+public partial class PlayerThreat
 {
     public PlayerThreat(ObjDistance? npc)
     {
@@ -107,13 +110,6 @@ public partial class PlayerThreat : IClone<PlayerThreat>
 
     public ObjDistance? npc;
     public float unseen;
-
-    public PlayerThreat Clone()
-    {
-        PlayerThreat copy = new(npc);
-        copy.unseen = unseen;
-        return copy;
-    }
 }
 
 public partial class PlayerShipInfo : NpcDirectivesInfo
@@ -130,7 +126,7 @@ public partial class PlayerShip : NpcDirectives
 {
     public uint target;
     public double peace_time;
-    public StdList<PlayerThreat> near_threats = new();
+    public List<PlayerThreat> near_threats = new();
     public int threat_count;
 }
 
@@ -141,3 +137,7 @@ public static partial class PlayerClasses_h
     public const int MISSION_FAILED = 3;
     public const int MISSION_ABORTED = 4;
 }
+
+public record struct TradeLaneException(uint first_ring, uint last_ring);
+
+public record struct PlayerKnowledge(uint id, uint count);

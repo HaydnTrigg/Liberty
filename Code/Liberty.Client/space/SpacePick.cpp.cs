@@ -42,7 +42,7 @@ internal static partial class SpacePick_cpp
             if (skipCloaked)
             {
                 CShip? ship = CShip.cast(root);
-                if (ship != null && ship.is_cloaked() != 0)
+                if (ship != null && ship.is_cloaked())
                 {
                     continue;
                 }

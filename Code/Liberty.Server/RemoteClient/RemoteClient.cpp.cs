@@ -52,10 +52,8 @@ public partial class CRemoteClientProxy
             offset += sizeof(ushort);
             left -= sizeof(ushort);
 
-            CDAPacket? packet = null;
             uint read = 0;
-
-            Globals.Client.factory!.CreatePacket((uint)(header >> 8), (uint)(header & 0xFF), ref packet);
+            CDAPacket? packet = Globals.Client.factory!.CreatePacket((uint)(header >> 8), (uint)(header & 0xFF));
 
             if (packet == null || packet.UnSerialize(global::System.MemoryExtensions.AsMemory(data, offset), (uint)left, ref read) != PACKET_OK)
             {
@@ -148,7 +146,7 @@ public partial class RemoteClientImpl
             SendPacket(client, packet);
         }
 
-        g_pServer!.OnConnect(client);
+        gameServer!.OnConnect(client);
     }
 
     public void GetClientStats(global::Liberty.Network.ConnectionStats[] stats, ref int count)
@@ -214,12 +212,12 @@ public partial class RemoteClientImpl
         server.SetPassword("");
         server.SetMaxPlayers((int)max_players);
 
-        factory = GetPacketFactory();
+        factory = GetPacketFactory(ref packetFactory);
 
         if (!hosting)
         {
-            ServerLog(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "%s", "CStartup: could not host the session");
-            ServerLog(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "CStartup: Could not initialize server sockets.");
+            ServerLog(global::Liberty.Platform.LogSeverity.Trace1, "CStartup: could not host the session");
+            ServerLog(global::Liberty.Platform.LogSeverity.Trace1, "CStartup: Could not initialize server sockets.");
             return false;
         }
 
@@ -231,11 +229,11 @@ public partial class RemoteClientImpl
 
     public override void Shutdown()
     {
-        ServerLog(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "CShutdown: shutdown remoteclient transmit layer");
+        ServerLog(global::Liberty.Platform.LogSeverity.Trace1, "CShutdown: shutdown remoteclient transmit layer");
 
         if (factory != null)
         {
-            factory.Release();
+            factory.Release(ref packetFactory);
             factory = null;
         }
 
@@ -253,7 +251,7 @@ public partial class RemoteClientImpl
         numClients--;
 
         DisconnectClient(client);
-        g_pServer!.DisConnect(client);
+        gameServer!.DisConnect(client);
         RemoveClient(client);
 
     }
@@ -272,22 +270,12 @@ public static partial class Globals
     public const uint LARGE_SEND_BUFFER_SIZE = 102400;
     public static RemoteClientImpl Client = new();
 
-    public static void SetServerLogFunction(Fdump.Handler? log)
+    public static void SetServerLogFunction(GameLog.Handler? log)
     {
         if (log != null)
         {
             ServerLog = log;
         }
-    }
-
-    public static IClient? GetClientInterface()
-    {
-        return Client;
-    }
-
-    public static IChatClient? GetChatClientInterface()
-    {
-        return Client;
     }
 
     public static int GetNumClients()
@@ -324,7 +312,7 @@ public static partial class Globals
         }
 
         byte[] buffer = new byte[NETWORK_MAX_ENUM_RESPONSE];
-        byte[] text = CRuntime.Ansi(CFormat.Sprintf("%d:%d:%d:%d:%s:", allow_pvp ? 1 : 0, allow_new_players ? 1 : 0, version, (int)server_id, server_sig));
+        byte[] text = global::System.Text.Encoding.Latin1.GetBytes(global::System.FormattableString.Invariant($"{(allow_pvp ? 1 : 0)}:{(allow_new_players ? 1 : 0)}:{version}:{(int)server_id}:{server_sig}:"));
         int written = text.Length;
         int length = global::System.Math.Min(written > 0 ? written : 0, NETWORK_MAX_ENUM_RESPONSE - sizeof(ushort));
         int room = (NETWORK_MAX_ENUM_RESPONSE - length) / sizeof(ushort) - 1;
@@ -332,7 +320,7 @@ public static partial class Globals
         const ushort terminator = 0;
 
         global::System.MemoryExtensions.AsSpan(text, 0, global::System.Math.Min(text.Length, NETWORK_MAX_ENUM_RESPONSE - 1)).CopyTo(buffer);
-        global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(description, 0, characters)).CopyTo(global::System.MemoryExtensions.AsSpan(buffer, length));
+        global::System.MemoryExtensions.CopyTo(global::Liberty.Game.Text.ToUtf16(description.Substring(0, characters)), global::System.MemoryExtensions.AsSpan(buffer, length));
         global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(buffer, length + characters * sizeof(ushort)), terminator);
 
         Client.server.SetEnumResponse(global::System.MemoryExtensions.AsSpan(buffer, 0, length + (characters + 1) * sizeof(ushort)));
@@ -343,19 +331,13 @@ internal static partial class RemoteClient_cpp
 {
     internal const int NETWORK_MAX_ENUM_RESPONSE = global::Liberty.Network.HostSession.MaxEnumResponse;
 
-    internal static void DefaultServerLog(uint code, string? format, params object?[] args)
+    internal static void DefaultServerLog(global::Liberty.Platform.LogSeverity severity, string message)
     {
-        string text = Text.Fit(CFormat.Sprintf(format!, args), 512 - 1);
-
-        int length = text.Length;
-
-        if ((length == 0 || text[length - 1] != '\n') && length < 512 - 1)
-        {
-            text += "\n";
-        }
-
+        string text = message.EndsWith('\n') ? message : message + "\n";
         global::System.Diagnostics.Debug.Write(text);
     }
 
-    internal static Fdump.Handler ServerLog = DefaultServerLog;
+    internal static GameLog.Handler ServerLog = DefaultServerLog;
+
+    internal static CDAPacketFactory? packetFactory;
 }

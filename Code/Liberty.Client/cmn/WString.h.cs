@@ -1,7 +1,7 @@
 
 namespace Liberty.Client;
 
-public partial class WString : IClone<WString>
+public partial class WString
 {
     public WString()
     {
@@ -14,13 +14,6 @@ public partial class WString : IClone<WString>
         str = null;
         size = 0;
         assign(s);
-    }
-
-    public WString Clone()
-    {
-        WString copy = new();
-        copy.assign(str);
-        return copy;
     }
 
     protected virtual void Destruct()
@@ -100,7 +93,7 @@ public partial class WString : IClone<WString>
     {
         if (ReferenceEquals(str, s))
             return false;
-        return CRuntime.WcsCmp(s ?? "", str ?? "") != 0;
+        return (s ?? "") != (str ?? "");
     }
 
     public void assign(string? s, uint length = ~0u)

@@ -1,97 +1,101 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Linq;
 using static Liberty.Game.Content.Pilots_cpp;
 
 public static partial class Globals
 {
     public static void ClearPilots()
     {
-        evade_dodge_blocks.clear();
-        evade_break_blocks.clear();
-        buzz_head_toward_blocks.clear();
-        buzz_pass_by_blocks.clear();
-        trail_blocks.clear();
-        strafe_blocks.clear();
-        engine_kill_blocks.clear();
-        repair_blocks.clear();
-        gun_blocks.clear();
-        mine_blocks.clear();
-        missile_blocks.clear();
-        damage_reaction_blocks.clear();
-        missile_reaction_blocks.clear();
-        countermeasure_blocks.clear();
-        formation_blocks.clear();
-        job_blocks.clear();
-        pilots.clear();
+        ContentModule module = ContentModule.Current;
+        module.evade_dodge_blocks.Clear();
+        module.evade_break_blocks.Clear();
+        module.buzz_head_toward_blocks.Clear();
+        module.buzz_pass_by_blocks.Clear();
+        module.trail_blocks.Clear();
+        module.strafe_blocks.Clear();
+        module.engine_kill_blocks.Clear();
+        module.repair_blocks.Clear();
+        module.gun_blocks.Clear();
+        module.mine_blocks.Clear();
+        module.missile_blocks.Clear();
+        module.damage_reaction_blocks.Clear();
+        module.missile_reaction_blocks.Clear();
+        module.countermeasure_blocks.Clear();
+        module.formation_blocks.Clear();
+        module.job_blocks.Clear();
+        module.pilots.Clear();
     }
 
     public static void LoadPilots(INI_Reader ini)
     {
+        ContentModule module = ContentModule.Current;
         while (ini.read_header())
         {
             if (ini.is_header("EvadeDodgeBlock"))
             {
-                LoadBlock(ini, ReadEvadeDodgeBlock, evade_dodge_blocks);
+                LoadBlock(ini, ReadEvadeDodgeBlock, module.evade_dodge_blocks);
             }
             else if (ini.is_header("EvadeBreakBlock"))
             {
-                LoadBlock(ini, ReadEvadeBreakBlock, evade_break_blocks);
+                LoadBlock(ini, ReadEvadeBreakBlock, module.evade_break_blocks);
             }
             else if (ini.is_header("BuzzHeadTowardBlock"))
             {
-                LoadBlock(ini, ReadBuzzHeadTowardBlock, buzz_head_toward_blocks);
+                LoadBlock(ini, ReadBuzzHeadTowardBlock, module.buzz_head_toward_blocks);
             }
             else if (ini.is_header("BuzzPassByBlock"))
             {
-                LoadBlock(ini, ReadBuzzPassByBlock, buzz_pass_by_blocks);
+                LoadBlock(ini, ReadBuzzPassByBlock, module.buzz_pass_by_blocks);
             }
             else if (ini.is_header("TrailBlock"))
             {
-                LoadBlock(ini, ReadTrailBlock, trail_blocks);
+                LoadBlock(ini, ReadTrailBlock, module.trail_blocks);
             }
             else if (ini.is_header("StrafeBlock"))
             {
-                LoadBlock(ini, ReadStrafeBlock, strafe_blocks);
+                LoadBlock(ini, ReadStrafeBlock, module.strafe_blocks);
             }
             else if (ini.is_header("EngineKillBlock"))
             {
-                LoadBlock(ini, ReadEngineKillBlock, engine_kill_blocks);
+                LoadBlock(ini, ReadEngineKillBlock, module.engine_kill_blocks);
             }
             else if (ini.is_header("RepairBlock"))
             {
-                LoadBlock(ini, ReadRepairBlock, repair_blocks);
+                LoadBlock(ini, ReadRepairBlock, module.repair_blocks);
             }
             else if (ini.is_header("GunBlock"))
             {
-                LoadBlock(ini, ReadGunBlock, gun_blocks);
+                LoadBlock(ini, ReadGunBlock, module.gun_blocks);
             }
             else if (ini.is_header("MineBlock"))
             {
-                LoadBlock(ini, ReadMineBlock, mine_blocks);
+                LoadBlock(ini, ReadMineBlock, module.mine_blocks);
             }
             else if (ini.is_header("MissileBlock"))
             {
-                LoadBlock(ini, ReadMissileBlock, missile_blocks);
+                LoadBlock(ini, ReadMissileBlock, module.missile_blocks);
             }
             else if (ini.is_header("DamageReactionBlock"))
             {
-                LoadBlock(ini, ReadDamageReactionBlock, damage_reaction_blocks);
+                LoadBlock(ini, ReadDamageReactionBlock, module.damage_reaction_blocks);
             }
             else if (ini.is_header("MissileReactionBlock"))
             {
-                LoadBlock(ini, ReadMissileReactionBlock, missile_reaction_blocks);
+                LoadBlock(ini, ReadMissileReactionBlock, module.missile_reaction_blocks);
             }
             else if (ini.is_header("CountermeasureBlock"))
             {
-                LoadBlock(ini, ReadCountermeasureBlock, countermeasure_blocks);
+                LoadBlock(ini, ReadCountermeasureBlock, module.countermeasure_blocks);
             }
             else if (ini.is_header("FormationBlock"))
             {
-                LoadBlock(ini, ReadFormationBlock, formation_blocks);
+                LoadBlock(ini, ReadFormationBlock, module.formation_blocks);
             }
             else if (ini.is_header("JobBlock"))
             {
-                LoadBlock(ini, ReadJobBlock, job_blocks);
+                LoadBlock(ini, ReadJobBlock, module.job_blocks);
             }
             else if (ini.is_header("Pilot"))
             {
@@ -102,37 +106,35 @@ public static partial class Globals
 
     public static bool LoadPilotPersonality(uint pilot, Pub.AI.Personality personality)
     {
-        StdMap<uint, PilotRecord>.Iterator it = pilots.find(pilot);
-        if (it == pilots.end())
+        ContentModule module = ContentModule.Current;
+        if (!module.pilots.TryGetValue(pilot, out PilotRecord? record))
         {
             return false;
         }
 
-        PilotRecord record = it.Value.second;
-        ApplyBlock(record.evade_dodge, evade_dodge_blocks, ref personality.evade_dodge);
-        ApplyBlock(record.evade_break, evade_break_blocks, ref personality.evade_break);
-        ApplyBlock(record.buzz_head_toward, buzz_head_toward_blocks, ref personality.buzz_head_toward);
-        ApplyBlock(record.buzz_pass_by, buzz_pass_by_blocks, ref personality.buzz_pass_by);
-        ApplyBlock(record.trail, trail_blocks, ref personality.trail);
-        ApplyBlock(record.strafe, strafe_blocks, ref personality.strafe);
-        ApplyBlock(record.engine_kill, engine_kill_blocks, ref personality.engine_kill);
-        ApplyBlock(record.repair, repair_blocks, ref personality.repair);
-        ApplyBlock(record.gun, gun_blocks, ref personality.gun);
-        ApplyBlock(record.mine, mine_blocks, ref personality.mine);
-        ApplyBlock(record.missile, missile_blocks, ref personality.missile);
-        ApplyBlock(record.damage_reaction, damage_reaction_blocks, ref personality.damage_reaction);
-        ApplyBlock(record.missile_reaction, missile_reaction_blocks, ref personality.missile_reaction);
-        ApplyBlock(record.countermeasure, countermeasure_blocks, ref personality.countermeasure);
-        ApplyBlock(record.formation, formation_blocks, ref personality.formation);
+        ApplyBlock(record.evade_dodge, module.evade_dodge_blocks, ref personality.evade_dodge);
+        ApplyBlock(record.evade_break, module.evade_break_blocks, ref personality.evade_break);
+        ApplyBlock(record.buzz_head_toward, module.buzz_head_toward_blocks, ref personality.buzz_head_toward);
+        ApplyBlock(record.buzz_pass_by, module.buzz_pass_by_blocks, ref personality.buzz_pass_by);
+        ApplyBlock(record.trail, module.trail_blocks, ref personality.trail);
+        ApplyBlock(record.strafe, module.strafe_blocks, ref personality.strafe);
+        ApplyBlock(record.engine_kill, module.engine_kill_blocks, ref personality.engine_kill);
+        ApplyBlock(record.repair, module.repair_blocks, ref personality.repair);
+        ApplyBlock(record.gun, module.gun_blocks, ref personality.gun);
+        ApplyBlock(record.mine, module.mine_blocks, ref personality.mine);
+        ApplyBlock(record.missile, module.missile_blocks, ref personality.missile);
+        ApplyBlock(record.damage_reaction, module.damage_reaction_blocks, ref personality.damage_reaction);
+        ApplyBlock(record.missile_reaction, module.missile_reaction_blocks, ref personality.missile_reaction);
+        ApplyBlock(record.countermeasure, module.countermeasure_blocks, ref personality.countermeasure);
+        ApplyBlock(record.formation, module.formation_blocks, ref personality.formation);
 
         if (!record.job.IsEmpty())
         {
             if (!record.inherit.IsEmpty())
             {
-                StdMap<uint, PilotRecord>.Iterator parent = pilots.find(record.inherit.id);
-                if (parent != pilots.end())
+                if (module.pilots.TryGetValue(record.inherit.id, out PilotRecord? parent))
                 {
-                    ApplyJobBlock(parent.Value.second.job, personality);
+                    ApplyJobBlock(parent.job, personality);
                 }
             }
             ApplyJobBlock(record.job, personality);
@@ -152,14 +154,9 @@ public static partial class Globals
         }
     }
 
-    public static StdVector<uint> CensusPilotIds()
+    public static List<uint> CensusPilotIds()
     {
-        StdVector<uint> ids = new StdVector<uint>();
-        foreach (ref var entry in pilots)
-        {
-            ids.push_back(entry.first);
-        }
-        return ids;
+        return ContentModule.Current.pilots.Keys.Order().ToList();
     }
 }
 
@@ -186,199 +183,181 @@ internal static partial class Pilots_cpp
         public ID_String job = new();
     }
 
-    internal static StdMap<uint, PilotRecord> pilots = new(() => new PilotRecord());
-    internal static StdMap<uint, Pub.AI.Personality.EvadeDodgeUseStruct> evade_dodge_blocks = new(() => new Pub.AI.Personality.EvadeDodgeUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.EvadeBreakUseStruct> evade_break_blocks = new(() => new Pub.AI.Personality.EvadeBreakUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.BuzzHeadTowardUseStruct> buzz_head_toward_blocks = new(() => new Pub.AI.Personality.BuzzHeadTowardUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.BuzzPassByUseStruct> buzz_pass_by_blocks = new(() => new Pub.AI.Personality.BuzzPassByUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.TrailUseStruct> trail_blocks = new(() => new Pub.AI.Personality.TrailUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.StrafeUseStruct> strafe_blocks = new(() => new Pub.AI.Personality.StrafeUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.EngineKillUseStruct> engine_kill_blocks = new(() => new Pub.AI.Personality.EngineKillUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.RepairUseStruct> repair_blocks = new(() => new Pub.AI.Personality.RepairUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.GunUseStruct> gun_blocks = new(() => new Pub.AI.Personality.GunUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.MineUseStruct> mine_blocks = new(() => new Pub.AI.Personality.MineUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.MissileUseStruct> missile_blocks = new(() => new Pub.AI.Personality.MissileUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.DamageReactionStruct> damage_reaction_blocks = new(() => new Pub.AI.Personality.DamageReactionStruct());
-    internal static StdMap<uint, Pub.AI.Personality.MissileReactionStruct> missile_reaction_blocks = new(() => new Pub.AI.Personality.MissileReactionStruct());
-    internal static StdMap<uint, Pub.AI.Personality.CountermeasureUseStruct> countermeasure_blocks = new(() => new Pub.AI.Personality.CountermeasureUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.FormationUseStruct> formation_blocks = new(() => new Pub.AI.Personality.FormationUseStruct());
-    internal static StdMap<uint, Pub.AI.Personality.JobStruct> job_blocks = new(() => new Pub.AI.Personality.JobStruct());
-
     internal delegate void ReadBlockProc<Block>(INI_Reader ini, Block block, ref ID_String nickname);
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.BuzzHeadTowardUseStruct> read, StdMap<uint, Pub.AI.Personality.BuzzHeadTowardUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.BuzzHeadTowardUseStruct> read, Dictionary<uint, Pub.AI.Personality.BuzzHeadTowardUseStruct> blocks)
     {
         Pub.AI.Personality.BuzzHeadTowardUseStruct block = new Pub.AI.Personality.BuzzHeadTowardUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.BuzzHeadTowardUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.BuzzPassByUseStruct> read, StdMap<uint, Pub.AI.Personality.BuzzPassByUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.BuzzPassByUseStruct> read, Dictionary<uint, Pub.AI.Personality.BuzzPassByUseStruct> blocks)
     {
         Pub.AI.Personality.BuzzPassByUseStruct block = new Pub.AI.Personality.BuzzPassByUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.BuzzPassByUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.CountermeasureUseStruct> read, StdMap<uint, Pub.AI.Personality.CountermeasureUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.CountermeasureUseStruct> read, Dictionary<uint, Pub.AI.Personality.CountermeasureUseStruct> blocks)
     {
         Pub.AI.Personality.CountermeasureUseStruct block = new Pub.AI.Personality.CountermeasureUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.CountermeasureUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.DamageReactionStruct> read, StdMap<uint, Pub.AI.Personality.DamageReactionStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.DamageReactionStruct> read, Dictionary<uint, Pub.AI.Personality.DamageReactionStruct> blocks)
     {
         Pub.AI.Personality.DamageReactionStruct block = new Pub.AI.Personality.DamageReactionStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.DamageReactionStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.EngineKillUseStruct> read, StdMap<uint, Pub.AI.Personality.EngineKillUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.EngineKillUseStruct> read, Dictionary<uint, Pub.AI.Personality.EngineKillUseStruct> blocks)
     {
         Pub.AI.Personality.EngineKillUseStruct block = new Pub.AI.Personality.EngineKillUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.EngineKillUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.EvadeBreakUseStruct> read, StdMap<uint, Pub.AI.Personality.EvadeBreakUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.EvadeBreakUseStruct> read, Dictionary<uint, Pub.AI.Personality.EvadeBreakUseStruct> blocks)
     {
         Pub.AI.Personality.EvadeBreakUseStruct block = new Pub.AI.Personality.EvadeBreakUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.EvadeBreakUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.EvadeDodgeUseStruct> read, StdMap<uint, Pub.AI.Personality.EvadeDodgeUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.EvadeDodgeUseStruct> read, Dictionary<uint, Pub.AI.Personality.EvadeDodgeUseStruct> blocks)
     {
         Pub.AI.Personality.EvadeDodgeUseStruct block = new Pub.AI.Personality.EvadeDodgeUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.EvadeDodgeUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.FormationUseStruct> read, StdMap<uint, Pub.AI.Personality.FormationUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.FormationUseStruct> read, Dictionary<uint, Pub.AI.Personality.FormationUseStruct> blocks)
     {
         Pub.AI.Personality.FormationUseStruct block = new Pub.AI.Personality.FormationUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.FormationUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.GunUseStruct> read, StdMap<uint, Pub.AI.Personality.GunUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.GunUseStruct> read, Dictionary<uint, Pub.AI.Personality.GunUseStruct> blocks)
     {
         Pub.AI.Personality.GunUseStruct block = new Pub.AI.Personality.GunUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.GunUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.JobStruct> read, StdMap<uint, Pub.AI.Personality.JobStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.JobStruct> read, Dictionary<uint, Pub.AI.Personality.JobStruct> blocks)
     {
         Pub.AI.Personality.JobStruct block = new Pub.AI.Personality.JobStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.JobStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.MineUseStruct> read, StdMap<uint, Pub.AI.Personality.MineUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.MineUseStruct> read, Dictionary<uint, Pub.AI.Personality.MineUseStruct> blocks)
     {
         Pub.AI.Personality.MineUseStruct block = new Pub.AI.Personality.MineUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.MineUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.MissileReactionStruct> read, StdMap<uint, Pub.AI.Personality.MissileReactionStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.MissileReactionStruct> read, Dictionary<uint, Pub.AI.Personality.MissileReactionStruct> blocks)
     {
         Pub.AI.Personality.MissileReactionStruct block = new Pub.AI.Personality.MissileReactionStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.MissileReactionStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.MissileUseStruct> read, StdMap<uint, Pub.AI.Personality.MissileUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.MissileUseStruct> read, Dictionary<uint, Pub.AI.Personality.MissileUseStruct> blocks)
     {
         Pub.AI.Personality.MissileUseStruct block = new Pub.AI.Personality.MissileUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.MissileUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.RepairUseStruct> read, StdMap<uint, Pub.AI.Personality.RepairUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.RepairUseStruct> read, Dictionary<uint, Pub.AI.Personality.RepairUseStruct> blocks)
     {
         Pub.AI.Personality.RepairUseStruct block = new Pub.AI.Personality.RepairUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.RepairUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.StrafeUseStruct> read, StdMap<uint, Pub.AI.Personality.StrafeUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.StrafeUseStruct> read, Dictionary<uint, Pub.AI.Personality.StrafeUseStruct> blocks)
     {
         Pub.AI.Personality.StrafeUseStruct block = new Pub.AI.Personality.StrafeUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.StrafeUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
-    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.TrailUseStruct> read, StdMap<uint, Pub.AI.Personality.TrailUseStruct> blocks)
+    internal static void LoadBlock(INI_Reader ini, ReadBlockProc<Pub.AI.Personality.TrailUseStruct> read, Dictionary<uint, Pub.AI.Personality.TrailUseStruct> blocks)
     {
         Pub.AI.Personality.TrailUseStruct block = new Pub.AI.Personality.TrailUseStruct();
         ID_String nickname = new ID_String();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
         {
-            blocks.insert(new StdPair<uint, Pub.AI.Personality.TrailUseStruct>(nickname.id, block));
+            blocks.TryAdd(nickname.id, block);
         }
     }
 
@@ -392,6 +371,7 @@ internal static partial class Pilots_cpp
 
     internal static void ReadPilot(INI_Reader ini)
     {
+        ContentModule module = ContentModule.Current;
         PilotRecord record = new PilotRecord();
         ID_String nickname = new ID_String();
 
@@ -409,10 +389,8 @@ internal static partial class Pilots_cpp
                     continue;
                 }
 
-                StdMap<uint, PilotRecord>.Iterator it = pilots.find(record.inherit.id);
-                if (it != pilots.end())
+                if (module.pilots.TryGetValue(record.inherit.id, out PilotRecord? parent))
                 {
-                    PilotRecord parent = it.Value.second;
                     Inherit(ref record.evade_dodge, parent.evade_dodge);
                     Inherit(ref record.evade_break, parent.evade_break);
                     Inherit(ref record.buzz_head_toward, parent.buzz_head_toward);
@@ -499,202 +477,187 @@ internal static partial class Pilots_cpp
 
         if (!nickname.IsEmpty())
         {
-            pilots.insert(new StdPair<uint, PilotRecord>(nickname.id, record));
+            module.pilots.TryAdd(nickname.id, record);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.BuzzHeadTowardUseStruct> blocks, ref Pub.AI.Personality.BuzzHeadTowardUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.BuzzHeadTowardUseStruct> blocks, ref Pub.AI.Personality.BuzzHeadTowardUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.BuzzHeadTowardUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.BuzzHeadTowardUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.BuzzPassByUseStruct> blocks, ref Pub.AI.Personality.BuzzPassByUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.BuzzPassByUseStruct> blocks, ref Pub.AI.Personality.BuzzPassByUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.BuzzPassByUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.BuzzPassByUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.CountermeasureUseStruct> blocks, ref Pub.AI.Personality.CountermeasureUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.CountermeasureUseStruct> blocks, ref Pub.AI.Personality.CountermeasureUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.CountermeasureUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.CountermeasureUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.DamageReactionStruct> blocks, ref Pub.AI.Personality.DamageReactionStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.DamageReactionStruct> blocks, ref Pub.AI.Personality.DamageReactionStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.DamageReactionStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.DamageReactionStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.EngineKillUseStruct> blocks, ref Pub.AI.Personality.EngineKillUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.EngineKillUseStruct> blocks, ref Pub.AI.Personality.EngineKillUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.EngineKillUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.EngineKillUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.EvadeBreakUseStruct> blocks, ref Pub.AI.Personality.EvadeBreakUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.EvadeBreakUseStruct> blocks, ref Pub.AI.Personality.EvadeBreakUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.EvadeBreakUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.EvadeBreakUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.EvadeDodgeUseStruct> blocks, ref Pub.AI.Personality.EvadeDodgeUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.EvadeDodgeUseStruct> blocks, ref Pub.AI.Personality.EvadeDodgeUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.EvadeDodgeUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.EvadeDodgeUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.FormationUseStruct> blocks, ref Pub.AI.Personality.FormationUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.FormationUseStruct> blocks, ref Pub.AI.Personality.FormationUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.FormationUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.FormationUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.GunUseStruct> blocks, ref Pub.AI.Personality.GunUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.GunUseStruct> blocks, ref Pub.AI.Personality.GunUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.GunUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.GunUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.MineUseStruct> blocks, ref Pub.AI.Personality.MineUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.MineUseStruct> blocks, ref Pub.AI.Personality.MineUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.MineUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.MineUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.MissileReactionStruct> blocks, ref Pub.AI.Personality.MissileReactionStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.MissileReactionStruct> blocks, ref Pub.AI.Personality.MissileReactionStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.MissileReactionStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.MissileReactionStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.MissileUseStruct> blocks, ref Pub.AI.Personality.MissileUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.MissileUseStruct> blocks, ref Pub.AI.Personality.MissileUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.MissileUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.MissileUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.RepairUseStruct> blocks, ref Pub.AI.Personality.RepairUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.RepairUseStruct> blocks, ref Pub.AI.Personality.RepairUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.RepairUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.RepairUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.StrafeUseStruct> blocks, ref Pub.AI.Personality.StrafeUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.StrafeUseStruct> blocks, ref Pub.AI.Personality.StrafeUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.StrafeUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.StrafeUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
-    internal static void ApplyBlock(in ID_String nickname, StdMap<uint, Pub.AI.Personality.TrailUseStruct> blocks, ref Pub.AI.Personality.TrailUseStruct block)
+    internal static void ApplyBlock(in ID_String nickname, Dictionary<uint, Pub.AI.Personality.TrailUseStruct> blocks, ref Pub.AI.Personality.TrailUseStruct block)
     {
         if (nickname.IsEmpty())
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.TrailUseStruct>.Iterator it = blocks.find(nickname.id);
-        if (it != blocks.end())
+        if (blocks.TryGetValue(nickname.id, out Pub.AI.Personality.TrailUseStruct? found))
         {
-            block.CopyFrom(it.Value.second);
+            block.CopyFrom(found);
         }
     }
 
@@ -704,16 +667,35 @@ internal static partial class Pilots_cpp
         {
             return;
         }
-        StdMap<uint, Pub.AI.Personality.JobStruct>.Iterator it = job_blocks.find(job.id);
-        if (it == job_blocks.end())
+        if (!ContentModule.Current.job_blocks.TryGetValue(job.id, out Pub.AI.Personality.JobStruct? block))
         {
             return;
         }
 
-        Pub.AI.Personality.JobStruct block = it.Value.second;
         bool force = block.force_attack_formation_used ? block.force_attack_formation
             : personality.job.force_attack_formation;
         personality.job.CopyFrom(block);
         personality.job.force_attack_formation = force;
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly Dictionary<uint, PilotRecord> pilots = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.EvadeDodgeUseStruct> evade_dodge_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.EvadeBreakUseStruct> evade_break_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.BuzzHeadTowardUseStruct> buzz_head_toward_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.BuzzPassByUseStruct> buzz_pass_by_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.TrailUseStruct> trail_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.StrafeUseStruct> strafe_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.EngineKillUseStruct> engine_kill_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.RepairUseStruct> repair_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.GunUseStruct> gun_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.MineUseStruct> mine_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.MissileUseStruct> missile_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.DamageReactionStruct> damage_reaction_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.MissileReactionStruct> missile_reaction_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.CountermeasureUseStruct> countermeasure_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.FormationUseStruct> formation_blocks = new();
+    internal readonly Dictionary<uint, Pub.AI.Personality.JobStruct> job_blocks = new();
 }

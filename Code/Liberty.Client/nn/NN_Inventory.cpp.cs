@@ -1,4 +1,10 @@
 
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Liberty.Files.Text;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_Inventory_cpp;
 
@@ -23,7 +29,7 @@ public partial class NN_Dealer : NN_Inventory
     public WinControl? quantityPrice;
     public WinControl? quantityTotal;
     public WinControl? quantityTotalText;
-    public WinControl? quantityEdit;
+    public EditControl? quantityEdit;
     public WinControl? transferQuantity;
     public WinControl? messageText;
     public WinControl? plusMinus;
@@ -175,39 +181,39 @@ public partial class NN_Inventory
         {
             int row = i + 1;
             float y = i * -0.068f;
-            name = CFormat.Sprintf("ItemButton%d", row);
+            name = $"ItemButton{row}";
             create_button(name, "ui_item_select", origin + new Vector(0.067f, y - 0.131f, 0.0f), new Vector(0.035f, 0.0335f, 0.0f),
                 false, 0, 0, 0);
-            name = CFormat.Sprintf("ItemView0%d", row);
+            name = $"ItemView0{row}";
             create_button(name, "ui_item_select", origin + new Vector(0.248f, y - 0.131f, 0.0f), new Vector(0.138f, 0.034f, 0.0f),
                 false, 0, 0, 0);
-            name = CFormat.Sprintf("ItemMesh%d", row);
+            name = $"ItemMesh{row}";
             create_static(name, "equipment\\models\\weapons\\li_rad_launcher.cmp", origin + new Vector(0.067f, y - 0.131f, 0.0f),
                 null, new Vector(0.036f, 0.041f, 0.0f), false, false, false, true, true, true, 0x50);
-            name = CFormat.Sprintf("ItemName0%d", row);
+            name = $"ItemName0{row}";
             create_text(name, "ItemName", origin + new Vector(0.256f, y - 0.118f, 0.0f), null, 0.27f, 0.04f, 0, 0, 0,
                 false);
-            name = CFormat.Sprintf("ItemQuantity0%d", row);
+            name = $"ItemQuantity0{row}";
             create_text(name, "ItemName", origin + new Vector(0.171f, y - 0.148f, 0.0f), null, 0.1f, 0.04f, 0, 0, 0xBCF,
                 false);
-            name = CFormat.Sprintf("EquipToggle%d", row);
+            name = $"EquipToggle{row}";
             create_toggle_button(name, "Interface\\neuronet\\inventory\\unmount.3db",
                 "Interface\\neuronet\\inventory\\mount.3db", null, null, origin + new Vector(0.047f, y - 0.11f, 0.001f),
                 null, new Vector(0.012f, 0.012f, 0.0f), false, false, 0x426, 0x425);
-            name = CFormat.Sprintf("ItemDamage%d", row);
+            name = $"ItemDamage{row}";
             create_cargobar(name, "", origin + new Vector(0.067f, y - 0.158f, 0.001f), null, new Vector(0.03f, 0.003f, 0.0f),
                 0x43C, colorGreen);
-            name = CFormat.Sprintf("ItemPrice0%d", row);
+            name = $"ItemPrice0{row}";
             create_text(name, "ItemName", origin + new Vector(priceOffset + 0.293f, y - 0.152f, 0.0f), null, 0.12f, 0.04f,
                 0xBD4, 2, 0xBD4, false);
             if (dealer != null && dealer.mode == DEALER_COMMODITIES)
             {
-                name = CFormat.Sprintf("ItemGoodDeal0%d", row);
+                name = $"ItemGoodDeal0{row}";
                 create_static(name, "Interface\\NeuroNet\\Inventory\\INV_green_square.3db",
                     origin + new Vector(0.365f, y - 0.148f, 0.001f), null, new Vector(0.012f, 0.012f, 0.0f), false, false, false,
                     true, false, false, 0);
             }
-            name = CFormat.Sprintf("CargoMissionText%d", row);
+            name = $"CargoMissionText{row}";
             rowMissionTexts[i] = create_text(name, "ItemName", origin + new Vector(0.183f, y - 0.131f, 0.0f), null, 0.17f,
                 0.04f, 0, 2, 0, true);
         }
@@ -250,10 +256,10 @@ public partial class NN_Inventory
             fullCargoBar!.toolTip = 0x43B;
             emptyCargoBar = create_static("Empty_Cargobar", "Interface\\NeuroNet\\Inventory\\cargoempty.3db", barPosition,
                 null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
-            emptyCargoBar!.handle_message(WIN_HIDE, 1, 0);
+            emptyCargoBar!.hide();
             selectedCargoBar = create_static("SelectedCargobar", "Interface\\NeuroNet\\Inventory\\cargoselected.3db",
                 barPosition, null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
-            selectedCargoBar!.handle_message(WIN_HIDE, 1, 0);
+            selectedCargoBar!.hide();
             cargoLabel = create_text("CargoLabel", "Normal", tabOrigin + new Vector(0.166f, -0.489f, 0.0f), null, 0.26f, 0.06f,
                 0x43B, 0, 0, false);
         }
@@ -284,10 +290,11 @@ public partial class NN_Inventory
         slider.page = 1.0f;
         jettisonDialog[2] = create_text("JettisonQuantityText", "Normal", origin + new Vector(0.706f, -0.258f, 0.0f), null,
             0.384f, 0.06f, 0x47A, 0, 0, false);
-        jettisonDialog[3] = create_edit("JettisonQuantityEdit", "Normal", origin + new Vector(0.864f, -0.258f, 0.0f), null,
-            0.384f, 0.06f, 0, 0, 0);
-        jettisonDialog[3]!.handle_message(EDIT_SET_ACTIVE, 1, 8);
-        jettisonDialog[3]!.handle_message(EDIT_SET_DIGITS, 1, 0);
+        EditControl? jettisonEdit = create_edit("JettisonQuantityEdit", "Normal", origin + new Vector(0.864f, -0.258f, 0.0f),
+            null, 0.384f, 0.06f, 0, 0, 0);
+        jettisonDialog[3] = jettisonEdit;
+        jettisonEdit!.start_editing(8);
+        jettisonEdit.set_digits_only();
         jettisonDialog[4] = create_button("JettisonCancelButton", "ui_item_select", origin + new Vector(0.621f, -0.319f, 0.0f),
             new Vector(0.104f, 0.026f, 0.0f), false, 0x639, 0, 0);
         jettisonDialog[5] = create_text("JettisonCancelText", "ButtonText", origin + new Vector(0.52f, -0.297f, 0.0f), null,
@@ -348,7 +355,7 @@ public partial class NN_Inventory
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_HUD) == 0 || refresh)
+        if (!ConfigOptionOn(CONFIG_HUD) || refresh)
             return;
 
         int hover = -1;
@@ -453,9 +460,9 @@ public partial class NN_Inventory
                 end = x;
                 x = width * given + x;
             }
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
             glWorldTransform(null, new Transform(bar.transform.Orientation, bar.transform.Translation + bar.offset));
             glDisable(GL_TEXTURE_2D);
             glEnable(GL_BLEND);
@@ -467,15 +474,15 @@ public partial class NN_Inventory
             glVertex3f(-size.x, -size.y, 0.001f);
             glVertex3f(-size.x, size.y, 0.001f);
             glEnd();
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
             bar = selectedCargoBar;
-            ClientDALib.Renderer!.RenderInstance(interfaceCamera, bar.@object.instance, 1.0f, 0, null, null);
+            RenderHost.Renderer.RenderInstance(interfaceCamera, bar.@object.instance, 1.0f, 0, null, null);
         }
 
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
         glWorldTransform(null, new Transform(bar.transform.Orientation, bar.transform.Translation + bar.offset));
         glDisable(GL_TEXTURE_2D);
         glEnable(GL_BLEND);
@@ -487,48 +494,45 @@ public partial class NN_Inventory
         glVertex3f(-size.x, -size.y, 0.001f);
         glVertex3f(-size.x, size.y, 0.001f);
         glEnd();
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        ClientDALib.Renderer!.RenderInstance(interfaceCamera, emptyCargoBar.@object.instance, 1.0f, 0, null, null);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+        RenderHost.Renderer.RenderInstance(interfaceCamera, emptyCargoBar.@object.instance, 1.0f, 0, null, null);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
             case WIN_HANDLES_TOOLTIP:
             {
-                WinControl? control = wParam.Ref as WinControl;
+                WinControl? control = sender;
                 if (control == fullCargoBar)
                 {
                     float capacity = 0.0f, used = 0.0f;
                     items.get_cargo(ref capacity, ref used);
-                    string text = format;
-                    LoadResourceString(0x49B, ref text, 255);
-                    format = text;
-                    buffer = CFormat.Swprintf(format, FloatToInt(capacity - used), FloatToInt(capacity));
+                    LoadResourceString(0x49B, ref format, 255);
+                    buffer = ResourceFormat.FormatWide(format, FloatToInt(capacity - used), FloatToInt(capacity));
                     using ToolTipInfo tip = new();
                     tip.text.assign(buffer);
                     tip.id = 0x43B;
                     tip.ids = 0x43B;
-                    tip.pos = DALib.Engine.GetTransform(fullCargoBar!.@object.instance).Translation;
+                    tip.pos = EngineHost.Engine.GetTransform(fullCargoBar!.@object.instance).Translation;
                     tip.offset = fullCargoBar.size;
                     tip.hasPos = true;
                     ToolTip_Request(tip);
-                    return 1;
+                    return true;
                 }
                 for (int i = 0; i < ROWS; i++)
                 {
                     if (control != rowButtons[i])
                         continue;
                     if (rowMountToggles[i] == null || !rowMountToggles[i]!.visible || control!.toolTip == 0)
-                        return 0;
+                        return false;
 
-                    global::System.Runtime.CompilerServices.StrongBox<int> state = new global::System.Runtime.CompilerServices.StrongBox<int>(0);
-                    rowMountToggles[i]!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
+                    bool state = rowMountToggles[i]!.state;
                     string neuroText = "";
                     string neuroBuffer = "";
                     LoadResourceString((uint)control.toolTip, ref neuroText, neuroNetBufferSize);
-                    LoadResourceString(state.Value != 0 ? 0x52Au : 0x52Bu, ref neuroBuffer, neuroNetBufferSize);
+                    LoadResourceString(state ? 0x52Au : 0x52Bu, ref neuroBuffer, neuroNetBufferSize);
                     neuroText += neuroBuffer;
                     using ToolTipInfo tip = new();
                     tip.text.assign(neuroText);
@@ -538,15 +542,15 @@ public partial class NN_Inventory
                     tip.offset = rowButtons[i]!.size;
                     tip.hasPos = true;
                     ToolTip_Request(tip);
-                    return 1;
+                    return true;
                 }
-                return 0;
+                return false;
             }
 
             case WIN_MOUSE_LEAVE:
             case WIN_MOUSE_ENTER:
             {
-                WinControl? control = wParam.Ref as WinControl;
+                WinControl? control = sender;
                 for (int i = 0; i < ROWS; i++)
                 {
                     if (control == rowButtons[i] || control == rowViews[i] || control == rowDeals[i] ||
@@ -557,105 +561,38 @@ public partial class NN_Inventory
                         else if (hoverRow == (int)first + i)
                             hoverRow = -1;
                         if (control != rowButtons[i])
-                            rowButtons[i]!.handle_message(message, 0, 0);
+                            rowButtons[i]!.handle_message(message, null, 0);
                         if (control != rowViews[i])
-                            rowViews[i]!.handle_message(message, 0, 0);
+                            rowViews[i]!.handle_message(message, null, 0);
                         break;
                     }
                 }
                 break;
             }
 
-            case INVENTORY_SHOW_PACKAGE:
-                if (dealer != null)
-                    dealer.show_package(wParam.AsUInt());
-                break;
-
-            case INVENTORY_SET_DEALER_MODE:
-                if (dealer != null)
-                {
-                    dealer.mode = wParam.AsInt();
-                }
-                break;
-
-            case INVENTORY_OPEN:
-            {
-                int mode = dealer != null ? dealer.mode : DEALER_NONE;
-                if (dealer != null)
-                {
-                    dealer.handle_command(WIN_COMMAND_SHOW, 0, 0);
-                }
-                switch (mode)
-                {
-                    case DEALER_COMMODITIES:
-                        select_category(INVENTORY_COMMODITIES, true);
-                        break;
-                    case DEALER_SHIPS:
-                    case DEALER_EQUIPMENT:
-                        select_category(INVENTORY_WEAPONS, true);
-                        break;
-                }
-                openingEquipment.CopyFrom(Player_GetEquipment()!);
-                items.archID = Player_GetShipArch();
-                items.set_ship(Player_GetEquipment(), true);
-                if (dealer != null)
-                {
-                    for (int i = 0; i < 7; i++)
-                        transfer[i] = dealer.transfer[i];
-                }
-                fill_list(items.equipment, true);
-                if (parent != null)
-                    KeyMap_SendEvent(USER_INVENTORY, false);
-                break;
-            }
-
-            case EDIT_CHANGED:
-            {
-                string? text = wParam.AsObject<string>();
-                if (text == null)
-                {
-                    jettisonDialog[1]!.handle_message(SCROLL_SET_POS, 1, 0);
-                    break;
-                }
-                int number = 0;
-                CFormat.Swscanf(text, "%d", out ScanValues scanned);
-                scanned.Assign(0, ref number);
-                if (number >= 1 && number <= jettisonMax)
-                    jettisonCount = number;
-                else if (number < 1)
-                    jettisonCount = 1;
-                else
-                    jettisonCount = jettisonMax;
-                buffer = CFormat.Swprintf("%d", jettisonCount);
-                if (CRuntime.WcsICmp(text, buffer) != 0)
-                    jettisonDialog[3]!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
-                jettisonDialog[1]!.handle_message(SCROLL_SET_POS, jettisonCount, 0);
-                break;
-            }
-
             case SCROLL_CHANGED:
-                if (wParam == AsArg(scrollBar))
+                if (sender == scrollBar)
                 {
-                    first = lParam.AsUInt();
+                    first = (uint)value;
                     break;
                 }
-                if (wParam != AsArg(jettisonDialog[1]))
+                if (sender != jettisonDialog[1])
                     break;
-                jettisonCount = lParam.AsInt();
+                jettisonCount = value;
                 if (jettisonCount < 0)
                     jettisonCount = 0;
-                buffer = CFormat.Swprintf("%d", jettisonCount);
-                jettisonDialog[3]!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+                buffer = $"{jettisonCount}";
+                jettisonDialog[3]!.replace_text(buffer);
                 break;
 
             case STATIC_CLICKED:
             case WIN_CLICKED:
             {
-                WinControl? control = wParam.Ref as WinControl;
+                WinControl? control = sender;
                 if (control == closeButton)
                 {
                     NeuroNet_CloseWindow();
-                    return 1;
+                    return true;
                 }
                 if (control == tradeRouteButton)
                 {
@@ -669,18 +606,18 @@ public partial class NN_Inventory
                             Win3D_CreateWindow("NN_CommodityByBase", "NN_CommodityByBase", null, archID);
                         }
                     }
-                    return 1;
+                    return true;
                 }
                 if (control == jettisonDialog[4])
                 {
                     show_jettison_dialog(false);
-                    return 1;
+                    return true;
                 }
                 if (control == jettisonDialog[6])
                 {
                     show_jettison_dialog(false);
                     JettisonChosen(this);
-                    return 1;
+                    return true;
                 }
 
                 for (int i = 0; i < ROWS; i++)
@@ -696,11 +633,10 @@ public partial class NN_Inventory
                     if (control == rowMountToggles[i])
                     {
                         select_row(i);
-                        global::System.Runtime.CompilerServices.StrongBox<int> state = new global::System.Runtime.CompilerServices.StrongBox<int>(0);
-                        rowMountToggles[i]!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
+                        bool state = rowMountToggles[i]!.state;
                         EquipDesc? item = get_selected_item();
                         if (item != null)
-                            mount_item(item, state.Value);
+                            mount_item(item, state);
                         break;
                     }
                 }
@@ -725,6 +661,36 @@ public partial class NN_Inventory
             }
         }
 
+        follow_dealer_ship();
+        return false;
+    }
+
+    public override void on_edit_changed(string? text)
+    {
+        if (text == null)
+        {
+            jettisonDialog[1]!.set_scroll_pos(1);
+        }
+        else
+        {
+            int number = 0;
+            ScanInteger(text, ref number);
+            if (number >= 1 && number <= jettisonMax)
+                jettisonCount = number;
+            else if (number < 1)
+                jettisonCount = 1;
+            else
+                jettisonCount = jettisonMax;
+            buffer = $"{jettisonCount}";
+            if (!string.Equals(text, buffer, StringComparison.OrdinalIgnoreCase))
+                jettisonDialog[3]!.replace_text(buffer);
+            jettisonDialog[1]!.set_scroll_pos(jettisonCount);
+        }
+        follow_dealer_ship();
+    }
+
+    public void follow_dealer_ship()
+    {
         if (dealer != null && dealer.mode == DEALER_SHIPS && dealer.items.view != null &&
             get_selected_item() != null)
         {
@@ -732,7 +698,58 @@ public partial class NN_Inventory
             dealer.items.view.deselect();
             dealer.items.view.select(items.view!.selected);
         }
-        return 0;
+    }
+
+    public void show_dealer_package(uint good)
+    {
+        if (dealer != null)
+            dealer.show_package(good);
+        follow_dealer_ship();
+    }
+
+    public void set_dealer_mode(int mode)
+    {
+        if (dealer != null)
+        {
+            dealer.mode = mode;
+        }
+        follow_dealer_ship();
+    }
+
+    public void open_with_dealer()
+    {
+        int mode = dealer != null ? dealer.mode : DEALER_NONE;
+        if (dealer != null)
+        {
+            dealer.handle_command(WIN_COMMAND_SHOW, null, 0);
+        }
+        switch (mode)
+        {
+            case DEALER_COMMODITIES:
+                select_category(INVENTORY_COMMODITIES, true);
+                break;
+            case DEALER_SHIPS:
+            case DEALER_EQUIPMENT:
+                select_category(INVENTORY_WEAPONS, true);
+                break;
+        }
+        openingEquipment.CopyFrom(Player_GetEquipment()!);
+        items.archID = Player_GetShipArch();
+        items.set_ship(Player_GetEquipment(), true);
+        if (dealer != null)
+        {
+            for (int i = 0; i < 7; i++)
+                transfer[i] = dealer.transfer[i];
+        }
+        fill_list(items.equipment, true);
+        if (parent != null)
+            KeyMap_SendEvent(USER_INVENTORY, false);
+        follow_dealer_ship();
+    }
+
+    public void goods_changed()
+    {
+        follow_dealer_ship();
     }
 
     public void close()
@@ -747,7 +764,7 @@ public partial class NN_Inventory
         Win3D_Destroy(this);
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == WIN_COMMAND_HIDE)
         {
@@ -756,7 +773,7 @@ public partial class NN_Inventory
         }
         if (command == WIN_COMMAND_SHOW)
         {
-            base.handle_command(command, wParam, lParam);
+            base.handle_command(command, sender, value);
             if (dealer != null)
                 dealer.show();
             update();
@@ -772,7 +789,7 @@ public partial class NN_Inventory
             }
             return true;
         }
-        return base.handle_command(command, wParam, lParam);
+        return base.handle_command(command, sender, value);
     }
 
     public void transfer_equipment()
@@ -788,8 +805,7 @@ public partial class NN_Inventory
         LocationMarket? market = null;
         if (locationController.@base > 0)
             market = locationController.get_market(locationController.@base);
-        StdVector<PricedItem> priced = new();
-        priced.reserve(old.equip.size());
+        List<PricedItem> priced = [];
         foreach (EquipDesc item in old.equip)
         {
             PricedItem entry = new() { id = item.id, price = 1e8f };
@@ -810,10 +826,9 @@ public partial class NN_Inventory
                         entry.price = 1e8f;
                 }
             }
-            priced.push_back(entry);
+            priced.Add(entry);
         }
-        Std.stable_sort(priced.begin(), priced.end(),
-            (PricedItem a, PricedItem b) => a.price > b.price);
+        priced = [.. priced.OrderByDescending(entry => entry.price)];
 
         foreach (PricedItem entry in priced)
         {
@@ -869,7 +884,7 @@ public partial class NN_Inventory
         }
         fill_list(items.equipment, true);
         if (Player_GetShipArch() == 0 && scrollBar != null)
-            scrollBar.handle_message(SCROLL_SET_RANGE, 0, 0);
+            scrollBar.set_scroll_range(0, 0);
         if (jettisonTimer > 0.0f)
         {
             jettisonTimer -= (float)Timing_GetDelta();
@@ -878,7 +893,7 @@ public partial class NN_Inventory
         }
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         Win3D_SetParent(this, parent);
         Win3D_Open(this);
@@ -900,24 +915,24 @@ public partial class NN_Inventory
         for (int i = 0; i < ROWS; i++)
         {
             int row = i + 1;
-            name = CFormat.Sprintf("ItemName0%d", row);
+            name = $"ItemName0{row}";
             rowNames[i] = find_child(name);
-            name = CFormat.Sprintf("ItemView0%d", row);
+            name = $"ItemView0{row}";
             rowViews[i] = find_child(name);
-            name = CFormat.Sprintf("ItemPrice0%d", row);
+            name = $"ItemPrice0{row}";
             rowPrices[i] = find_child(name);
-            name = CFormat.Sprintf("ItemQuantity0%d", row);
+            name = $"ItemQuantity0{row}";
             rowCounts[i] = find_child(name);
-            name = CFormat.Sprintf("ItemButton%d", row);
+            name = $"ItemButton{row}";
             rowButtons[i] = find_child(name);
-            name = CFormat.Sprintf("ItemMesh%d", row);
-            rowMeshes[i] = find_child(name);
-            name = CFormat.Sprintf("ItemGoodDeal0%d", row);
+            name = $"ItemMesh{row}";
+            rowMeshes[i] = find_child(name) as StaticControl;
+            name = $"ItemGoodDeal0{row}";
             rowDeals[i] = find_child(name);
-            name = CFormat.Sprintf("ItemDamage%d", row);
-            rowDamage[i] = find_child(name);
-            name = CFormat.Sprintf("EquipToggle%d", row);
-            rowMountToggles[i] = find_child(name);
+            name = $"ItemDamage{row}";
+            rowDamage[i] = find_child(name) as CargoBarControl;
+            name = $"EquipToggle{row}";
+            rowMountToggles[i] = find_child(name) as ToggleButtonControl;
         }
         for (int i = 0; i < ROWS; i++)
         {
@@ -926,14 +941,14 @@ public partial class NN_Inventory
             if (rowMissionTexts[i] != null)
                 rowMissionTexts[i]!.pickOrder = 100;
             if (rowDamage[i] != null)
-                rowDamage[i]!.handle_message(WIN_SET_RENDER_FLAGS, 0x10000, 0);
+                rowDamage[i]!.frame = false;
             if (rowMountToggles[i] != null)
             {
                 rowMountToggles[i]!.pickOrder = 100;
-                rowMountToggles[i]!.handle_message(WIN_SET_DRAW_DISABLED, 1, 0);
+                rowMountToggles[i]!.set_draw_disabled(true);
             }
             if (rowButtons[i] != null)
-                rowButtons[i]!.handle_message(BUTTON_SET_DRAW_WIRE, 1, 0);
+                rowButtons[i]!.set_draw_wire(true);
         }
 
         info = (RichTextWin?)find_child("InfoCard_Info");
@@ -988,7 +1003,7 @@ public partial class NN_Inventory
                 info!.show();
             }
             else if (infoTitle != null)
-                infoTitle.handle_message(TEXT_SET_IDS, 0x388, 0);
+                infoTitle.replace_text_ids(0x388);
             SetRichText(info, list2);
             return;
         }
@@ -1042,7 +1057,7 @@ public partial class NN_Inventory
             return;
 
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         if (textIds != 0)
             RichText_ReadInfocard(textIds, list);
         if (moreIds != 0)
@@ -1083,15 +1098,15 @@ public partial class NN_Inventory
             SetRichText(facts, list);
 
             RenderDisplayList names = new();
-            names.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_HEADING_STYLE)));
+            names.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_HEADING_STYLE)));
             RichText_ReadInfocard(0x6E1, names);
             RichText_Read("\n", 1, names, false);
-            names.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+            names.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
             AppendEquipmentStats(names, archID, true, false);
             SetRichText(stats, names);
 
             RenderDisplayList numbers = new();
-            numbers.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+            numbers.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
             RichText_Read("\n", 1, numbers, false);
             AppendEquipmentStats(numbers, archID, false, true);
             SetRichText(values, numbers);
@@ -1106,9 +1121,9 @@ public partial class NN_Inventory
                 info.show();
             }
             else if (showShip)
-                infoTitle?.handle_message(TEXT_SET_IDS, 0x387, 0);
+                infoTitle?.replace_text_ids(0x387);
             else
-                infoTitle?.handle_message(TEXT_SET_IDS, 0x388, 0);
+                infoTitle?.replace_text_ids(0x388);
             if (cargo && (isDealer || dealer != null))
                 NN_CommodityByBase_AppendBases(list, archID);
             else if (!showShip)
@@ -1164,7 +1179,7 @@ public partial class NN_Inventory
                 if (archID == 0)
                 {
                     if (ids != 0)
-                        rowNames[row]!.handle_message(TEXT_SET_IDS, 0x38A, 0);
+                        rowNames[row]!.replace_text_ids(0x38A);
                 }
                 else
                 {
@@ -1176,9 +1191,9 @@ public partial class NN_Inventory
                             number = GetHardpointClass(GetBestHardpointType(arch));
                         if (number == 0)
                         {
-                            rowNames[row]!.handle_message(TEXT_SET_IDS, arch.idsName, 0);
+                            rowNames[row]!.replace_text_ids(arch.idsName);
                             if (panel)
-                                transfer[3]!.handle_message(TEXT_SET_IDS, arch.idsName, 0);
+                                transfer[3]!.replace_text_ids(arch.idsName);
                         }
                         else
                         {
@@ -1187,19 +1202,19 @@ public partial class NN_Inventory
                             LoadResourceString(arch.idsName, ref neuroText, neuroNetBufferSize);
                             LoadResourceString(0x3DF, ref neuroBuffer, neuroNetBufferSize);
                             neuroText += neuroBuffer;
-                            neuroBuffer = Text.Fit(CFormat.Swprintf("%d", number), neuroNetBufferSize - 1);
+                            neuroBuffer = number.ToString(CultureInfo.InvariantCulture);
                             neuroText += neuroBuffer;
                             LoadResourceString(0x3E0, ref neuroBuffer, neuroNetBufferSize);
                             neuroText += neuroBuffer;
-                            rowNames[row]!.handle_message(TEXT_SET_TEXT, AsArg(neuroText), 0);
+                            rowNames[row]!.replace_text(neuroText);
                             if (panel)
-                                transfer[3]!.handle_message(TEXT_SET_TEXT, AsArg(neuroText), 0);
+                                transfer[3]!.replace_text(neuroText);
                         }
                     }
                     else
-                        rowNames[row]!.handle_message(TEXT_SET_IDS, 0, 0);
+                        rowNames[row]!.replace_text_ids(0);
                 }
-                rowNames[row]!.handle_message(WIN_SET_SELECTED, chosen, 0);
+                rowNames[row]!.set_selected(chosen);
             }
 
             if (rowCounts[row] != null)
@@ -1213,26 +1228,26 @@ public partial class NN_Inventory
                 }
                 if (itemCount > 0 || showCount)
                 {
-                    buffer = CFormat.Swprintf("%d", itemCount);
-                    rowCounts[row]!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
-                    rowCounts[row]!.handle_message(WIN_SET_SELECTED, chosen, 0);
-                    rowCounts[row]!.handle_message(WIN_HIDE, 0, 0);
+                    buffer = $"{itemCount}";
+                    rowCounts[row]!.replace_text(buffer);
+                    rowCounts[row]!.set_selected(chosen);
+                    rowCounts[row]!.show();
                 }
                 else
-                    rowCounts[row]!.handle_message(TEXT_SET_TEXT, AsArg(""), 0);
+                    rowCounts[row]!.replace_text("");
                 if (tab == INVENTORY_INTERNAL)
                 {
                     bool hideCount = !(archID == nanobotsID || archID == batteriesID || isDealer);
-                    rowCounts[row]!.handle_message(WIN_HIDE, hideCount, 0);
+                    rowCounts[row]!.set_shown(!hideCount);
                 }
                 if (ids != 0)
                 {
-                    rowCounts[row]!.handle_message(TEXT_SET_IDS, ids, 0);
-                    rowCounts[row]!.handle_message(WIN_HIDE, 0, 0);
-                    rowCounts[row]!.handle_message(WIN_SET_SELECTED, chosen, 0);
+                    rowCounts[row]!.replace_text_ids((uint)ids);
+                    rowCounts[row]!.show();
+                    rowCounts[row]!.set_selected(chosen);
                 }
                 else if (!isDealer && (tab == INVENTORY_WEAPONS || tab == INVENTORY_EQUIPMENT))
-                    rowCounts[row]!.handle_message(WIN_HIDE, 1, 0);
+                    rowCounts[row]!.hide();
             }
 
             if (rowPrices[row] != null)
@@ -1242,11 +1257,11 @@ public partial class NN_Inventory
                     string text = buffer;
                     FormatNumber(ref text, price, -1);
                     buffer = text;
-                    rowPrices[row]!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
-                    rowPrices[row]!.handle_message(WIN_SET_SELECTED, chosen, 0);
+                    rowPrices[row]!.replace_text(buffer);
+                    rowPrices[row]!.set_selected(chosen);
                     if (panel)
                     {
-                        transfer[5]!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+                        transfer[5]!.replace_text(buffer);
                         bool otherDealer;
                         if (isDealer)
                             otherDealer = ((NN_Dealer)this).mode != DEALER_COMMODITIES;
@@ -1258,31 +1273,31 @@ public partial class NN_Inventory
                             transfer[6]!.show();
                     }
                     if (rowDeals[row] != null)
-                        rowDeals[row]!.handle_message(WIN_DISABLE, 0, 0);
+                        rowDeals[row]!.active = true;
                 }
                 else
                 {
-                    rowPrices[row]!.handle_message(TEXT_SET_TEXT, AsArg(""), 0);
+                    rowPrices[row]!.replace_text("");
                     if (rowDeals[row] != null)
-                        rowDeals[row]!.handle_message(WIN_DISABLE, 1, 0);
+                        rowDeals[row]!.active = false;
                     if (panel)
                     {
-                        transfer[5]!.handle_message(TEXT_SET_TEXT, AsArg(""), 0);
-                        transfer[6]!.handle_message(WIN_DISABLE, 1, 0);
+                        transfer[5]!.replace_text("");
+                        transfer[6]!.active = false;
                     }
                 }
             }
             if (rowMissionTexts[row] != null)
             {
                 if (noPrice)
-                    rowMissionTexts[row]!.handle_message(TEXT_SET_IDS, 0x576, 0);
+                    rowMissionTexts[row]!.replace_text_ids(0x576);
                 else
-                    rowMissionTexts[row]!.handle_message(TEXT_SET_TEXT, AsArg(""), 0);
+                    rowMissionTexts[row]!.replace_text("");
             }
 
             if (rowDamage[row] != null)
             {
-                rowDamage[row]!.handle_message(CARGOBAR_SET_AMOUNT, 100, health);
+                rowDamage[row]!.set_amount(100, health);
                 RGBA color = new RGBA();
                 if (health >= 70)
                     color.set_rgba(0x4B, 0xC2, 0x30, 0xFF);
@@ -1290,12 +1305,12 @@ public partial class NN_Inventory
                     color.set_rgba(0xF5, 0xEA, 0x26, 0xFF);
                 else
                     color.set_rgba(0xFF, 0x26, 0x26, 0xFF);
-                uint bits = (uint)(color.r | color.g << 8 | color.b << 16 | color.a << 24);
-                rowDamage[row]!.handle_message(CARGOBAR_SET_COLOR, bits, 0);
+                rowDamage[row]!.color = color;
                 if (panel)
                 {
-                    transfer[4]!.handle_message(CARGOBAR_SET_AMOUNT, 100, health);
-                    transfer[4]!.handle_message(CARGOBAR_SET_COLOR, bits, 0);
+                    CargoBarControl transferDamage = (CargoBarControl)transfer[4]!;
+                    transferDamage.set_amount(100, health);
+                    transferDamage.color = color;
                 }
             }
 
@@ -1308,9 +1323,9 @@ public partial class NN_Inventory
                     if (good == null || items.view!.find_free_hardpoint(good.goodID, false) == null)
                         mountable = false;
                 }
-                rowMountToggles[row]!.handle_message(WIN_HIDE, !mountable, 0);
+                rowMountToggles[row]!.set_shown(mountable);
                 if (mountable)
-                    rowMountToggles[row]!.handle_message(TOGGLE_SET_STATE, mounted ? 0 : 1, 0);
+                    rowMountToggles[row]!.set_state(mounted);
             }
 
             if (rowDeals[row] != null && good != null)
@@ -1359,39 +1374,38 @@ public partial class NN_Inventory
                         }
                     }
                 }
-                rowDeals[row]!.handle_message(WIN_SET_MODEL, AsArg(dealIcons[deal]), 0);
-                rowDeals[row]!.handle_message(WIN_SET_TOOLTIP, tip, 0);
+                rowDeals[row]!.set_model(dealIcons[deal], null);
+                rowDeals[row]!.set_tool_tip(tip);
                 if (panel)
                 {
-                    transfer[6]!.handle_message(WIN_SET_TOOLTIP, tip, 0);
-                    transfer[6]!.handle_message(WIN_SET_MODEL, AsArg(dealIcons[deal]), 0);
+                    transfer[6]!.set_tool_tip(tip);
+                    transfer[6]!.set_model(dealIcons[deal], null);
                 }
             }
             if (rowViews[row] != null)
-                rowViews[row]!.handle_message(WIN_SET_SELECTED, chosen, 0);
+                rowViews[row]!.set_selected(chosen);
 
-            WinControl? mesh = rowMeshes[row];
+            StaticControl? mesh = rowMeshes[row];
             if (mesh != null && rowButtons[row] != null)
             {
                 int tip = 0;
                 if (good != null)
                 {
-                    mesh.userData1 = row;
                     string? icon = good.itemIcon.value;
                     if (icon != null)
                     {
-                        mesh.handle_message(WIN_SET_MODEL, AsArg(icon), 0);
+                        mesh.set_model(icon, null);
                         if (panel)
-                            transfer[2]!.handle_message(WIN_SET_MODEL, AsArg(icon), 0);
+                            transfer[2]!.set_model(icon, null);
                     }
                     tip = good.idsName;
                 }
                 else
-                    mesh.handle_message(STATIC_SET_INSTANCE, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, 0);
-                mesh.handle_message(WIN_SET_RENDER_FLAGS, 0x10000, 0x10000);
-                mesh.handle_message(WIN_SET_SELECTED, chosen, 0);
-                rowButtons[row]!.handle_message(WIN_SET_SELECTED, chosen, 0);
-                rowButtons[row]!.handle_message(WIN_SET_TOOLTIP, tip, 0);
+                    mesh.set_instance(global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+                mesh.set_render_flags(false, true, false, true);
+                mesh.set_selected(chosen);
+                rowButtons[row]!.set_selected(chosen);
+                rowButtons[row]!.set_tool_tip(tip);
             }
 
             if (rowButtons[row] != null && rowViews[row] != null && rowNames[row] != null &&
@@ -1399,16 +1413,16 @@ public partial class NN_Inventory
             {
                 bool grey = highlighted == 0 && !chosen;
                 RGBA gray = new RGBA(0x80, 0x80, 0x80, 0xFF);
-                rowButtons[row]!.handle_message(WIN_SET_COLOR, AsArg(gray), grey);
-                rowViews[row]!.handle_message(WIN_SET_COLOR, AsArg(gray), grey);
+                rowButtons[row]!.set_custom_color(gray, grey);
+                rowViews[row]!.set_custom_color(gray, grey);
                 RGBA light = new RGBA(0xC0, 0xC0, 0xC0, 0xFF);
-                rowPrices[row]!.handle_message(WIN_SET_COLOR, AsArg(light), grey);
+                rowPrices[row]!.set_custom_color(light, grey);
                 if (archID == 0)
                     grey = true;
-                rowNames[row]!.handle_message(WIN_SET_COLOR, AsArg(light), grey);
+                rowNames[row]!.set_custom_color(light, grey);
                 if (ids != 0)
                     grey = true;
-                rowCounts[row]!.handle_message(WIN_SET_COLOR, AsArg(light), grey);
+                rowCounts[row]!.set_custom_color(light, grey);
             }
         }
         ++rows;
@@ -1471,7 +1485,7 @@ public partial class NN_Inventory
             string number = buffer;
             FormatNumber(ref number, Player_GetCash(), (int)IDS_CREDITS_PREFIX);
             buffer = number;
-            cash.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+            cash.replace_text(buffer);
         }
 
         uint rows = 0;
@@ -1596,18 +1610,18 @@ public partial class NN_Inventory
             }
         }
 
-        StdVector<uint> ammunition = new();
+        List<uint> ammunition = [];
         foreach (EquipDesc item in list.equip)
         {
             uint ammo = GetLauncherAmmo(item.get_arch_id());
             if (ammo == 0 || list.find_matching_cargo(ammo, 0, 1.0f) != null)
                 continue;
-            if (Std.find<uint>(ammunition.data(), ammo) != ammunition.size())
+            if (ammunition.Contains(ammo))
                 continue;
             if ((tab == INVENTORY_AMMO || shipMode) && rows == (uint)hoverRow && shown == null)
                 shown = item;
             bool added = add_row(ref rows, ammo, INVENTORY_AMMO, 0, 0, 100, false, false, false, 0, 0, true);
-            ammunition.push_back(ammo);
+            ammunition.Add(ammo);
             if (chosen == null && added)
             {
                 ammoItem.set_arch_id(ammo);
@@ -1637,14 +1651,14 @@ public partial class NN_Inventory
                 if (arch != null)
                     lootable = arch.lootable;
             }
-            jettisonButton.handle_message(WIN_DISABLE, selected == -1 || mounted || jettisonTimer > 0.0f || temporary ||
-                !lootable || chosen == ammoItem, 0);
+            jettisonButton.active = !(selected == -1 || mounted || jettisonTimer > 0.0f || temporary ||
+                !lootable || chosen == ammoItem);
         }
         if (rows != count)
         {
             selected = chosenRow;
             if (scrollBar != null)
-                scrollBar.handle_message(SCROLL_SET_RANGE, 0, rows - 1);
+                scrollBar.set_scroll_range(0, (int)(rows - 1));
             if (chosenRow != -1)
             {
                 uint row = (uint)chosenRow;
@@ -1653,13 +1667,13 @@ public partial class NN_Inventory
                 if (first > row)
                     first = row;
                 if (scrollBar != null)
-                    scrollBar.handle_message(SCROLL_SET_POS, first, 0);
+                    scrollBar.set_scroll_pos((int)first);
             }
             if (first != 0 && first + ROWS > rows)
             {
                 first = rows > (uint)ROWS ? rows - ROWS : 0;
                 if (scrollBar != null)
-                    scrollBar.handle_message(SCROLL_SET_POS, first, 0);
+                    scrollBar.set_scroll_pos((int)first);
             }
             count = rows;
             fill_list(list, ownShip);
@@ -1701,7 +1715,7 @@ public partial class NN_Inventory
         {
             first = 0;
             if (scrollBar != null)
-                scrollBar.handle_message(SCROLL_SET_POS, 0, 0);
+                scrollBar.set_scroll_pos(0);
         }
         selectedItem = null;
         selected = (int)first + row;
@@ -1712,11 +1726,11 @@ public partial class NN_Inventory
             if (item1 != null)
                 number = item1.count;
             if (number > 1)
-                dealer.quantitySlider!.handle_message(SCROLL_SET_RANGE, 1, number);
+                dealer.quantitySlider!.set_scroll_range(1, number);
             dealer.quantity = number;
-            dealer.quantitySlider!.handle_message(SCROLL_SET_POS, number, 0);
-            dealer.buffer = CFormat.Swprintf("%d", dealer.quantity);
-            dealer.quantityEdit!.handle_message(TEXT_SET_TEXT, AsArg(dealer.buffer), 0);
+            dealer.quantitySlider!.set_scroll_pos(number);
+            dealer.buffer = $"{dealer.quantity}";
+            dealer.quantityEdit!.replace_text(dealer.buffer);
         }
         EquipDesc? item = get_selected_item();
         items.show(item);
@@ -1738,15 +1752,15 @@ public partial class NN_Inventory
     public void update_tabs()
     {
         if (tabs[1] != null)
-            tabs[1]!.handle_message(WIN_SET_SELECTED, tab == INVENTORY_INTERNAL, 0);
+            tabs[1]!.set_selected(tab == INVENTORY_INTERNAL);
         if (tabs[0] != null)
-            tabs[0]!.handle_message(WIN_SET_SELECTED, tab == INVENTORY_WEAPONS, 0);
+            tabs[0]!.set_selected(tab == INVENTORY_WEAPONS);
         if (tabs[2] != null)
-            tabs[2]!.handle_message(WIN_SET_SELECTED, tab == INVENTORY_EQUIPMENT, 0);
+            tabs[2]!.set_selected(tab == INVENTORY_EQUIPMENT);
         if (tabs[3] != null)
-            tabs[3]!.handle_message(WIN_SET_SELECTED, tab == INVENTORY_COMMODITIES, 0);
+            tabs[3]!.set_selected(tab == INVENTORY_COMMODITIES);
         if (tabs[4] != null)
-            tabs[4]!.handle_message(WIN_SET_SELECTED, tab == INVENTORY_AMMO, 0);
+            tabs[4]!.set_selected(tab == INVENTORY_AMMO);
     }
 
     public void jettison()
@@ -1767,10 +1781,10 @@ public partial class NN_Inventory
         else
         {
             show_jettison_dialog(true);
-            jettisonDialog[1]!.handle_message(SCROLL_SET_RANGE, 1, jettisonMax);
-            jettisonDialog[1]!.handle_message(SCROLL_SET_POS, jettisonCount, 0);
-            buffer = CFormat.Swprintf("%d", jettisonCount);
-            jettisonDialog[3]!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+            jettisonDialog[1]!.set_scroll_range(1, jettisonMax);
+            jettisonDialog[1]!.set_scroll_pos(jettisonCount);
+            buffer = $"{jettisonCount}";
+            jettisonDialog[3]!.replace_text(buffer);
         }
     }
 
@@ -2056,7 +2070,7 @@ public partial class NN_Inventory
         show_jettison_dialog(false);
         deselect();
         if (scrollBar != null)
-            scrollBar.handle_message(SCROLL_SET_POS, 0, 0);
+            scrollBar.set_scroll_pos(0);
         if (dealer != null && dealerToo && dealer.mode != DEALER_COMMODITIES)
         {
             dealer.select_category(tab, true);
@@ -2088,40 +2102,40 @@ public partial class NN_Inventory
                 noTrade = false;
 
             if (rowNames[i] != null)
-                rowNames[i]!.handle_message(WIN_HIDE, empty, 0);
+                rowNames[i]!.set_shown(!empty);
             if (rowPrices[i] != null)
-                rowPrices[i]!.handle_message(WIN_HIDE, noDealer || noTrade, 0);
+                rowPrices[i]!.set_shown(!(noDealer || noTrade));
             if (rowCounts[i] != null && empty)
-                rowCounts[i]!.handle_message(WIN_HIDE, 1, 0);
+                rowCounts[i]!.hide();
             if (rowDeals[i] != null)
-                rowDeals[i]!.handle_message(WIN_HIDE, noDealer || noTrade, 0);
+                rowDeals[i]!.set_shown(!(noDealer || noTrade));
             if (rowDamage[i] != null)
-                rowDamage[i]!.handle_message(WIN_HIDE, empty, 0);
+                rowDamage[i]!.set_shown(!empty);
             if (rowMissionTexts[i] != null)
-                rowMissionTexts[i]!.handle_message(WIN_HIDE, empty, 0);
+                rowMissionTexts[i]!.set_shown(!empty);
             if (rowMountToggles[i] != null)
             {
                 if (empty || tab == INVENTORY_COMMODITIES || tab == INVENTORY_AMMO)
-                    rowMountToggles[i]!.handle_message(WIN_HIDE, 1, 0);
+                    rowMountToggles[i]!.hide();
                 if (isDealer)
                 {
                     if (((NN_Dealer)this).mode != DEALER_SHIPS)
-                        rowMountToggles[i]!.handle_message(WIN_DISABLE, 1, 0);
+                        rowMountToggles[i]!.active = false;
                 }
                 else if (!Player_InBase())
-                    rowMountToggles[i]!.handle_message(WIN_DISABLE, 1, 0);
+                    rowMountToggles[i]!.active = false;
             }
             if (rowViews[i] != null && rowButtons[i] != null && rowMeshes[i] != null)
             {
-                rowButtons[i]!.handle_message(WIN_HIDE, 0, 0);
-                rowMeshes[i]!.handle_message(WIN_HIDE, empty, 0);
-                rowViews[i]!.handle_message(WIN_HIDE, 0, 0);
-                rowViews[i]!.handle_message(WIN_DISABLE, empty, 0);
-                rowButtons[i]!.handle_message(WIN_DISABLE, empty, 0);
+                rowButtons[i]!.show();
+                rowMeshes[i]!.set_shown(!empty);
+                rowViews[i]!.show();
+                rowViews[i]!.active = !empty;
+                rowButtons[i]!.active = !empty;
                 if (empty)
                 {
-                    rowViews[i]!.handle_message(WIN_SET_TOOLTIP, 0, 0);
-                    rowButtons[i]!.handle_message(WIN_SET_TOOLTIP, 0, 0);
+                    rowViews[i]!.set_tool_tip(0);
+                    rowButtons[i]!.set_tool_tip(0);
                 }
             }
         }
@@ -2142,13 +2156,13 @@ public partial class NN_Inventory
         }
     }
 
-    public void mount_item(EquipDesc? item, int unmount)
+    public void mount_item(EquipDesc? item, bool unmount)
     {
         int category = get_category(item);
         if (category != INVENTORY_WEAPONS && category != INVENTORY_EQUIPMENT)
         {
             bool request = dealer != null && dealer.mode == DEALER_EQUIPMENT;
-            if (unmount == 0)
+            if (!unmount)
             {
                 Archetype.Equipment? arch = Archetype.GetEquipment(item!.get_arch_id());
                 if (arch != null)
@@ -2180,7 +2194,7 @@ public partial class NN_Inventory
         }
 
         chooseID = item!.id;
-        if (unmount != 0)
+        if (unmount)
         {
             float volume = item.get_arch_id() != 0 ? GetArchVolume(item.get_arch_id()) : 0.0f;
             int number = item.count;
@@ -2224,7 +2238,7 @@ public partial class NN_Inventory
             else
                 SendEquipment(items.equipment);
         }
-        else if (unmount != 0 && isDealer)
+        else if (unmount && isDealer)
         {
             if (((NN_Dealer)this).mode == DEALER_SHIPS)
                 items.update_view();
@@ -2301,29 +2315,29 @@ public partial class NN_Dealer
 
     public void show_message(uint ids, int value)
     {
-        messageText!.handle_message(WIN_HIDE, 0, 0);
-        buyText!.handle_message(WIN_HIDE, 1, 0);
-        buyArrow!.handle_message(WIN_HIDE, 1, 0);
-        sellText!.handle_message(WIN_HIDE, 1, 0);
-        sellArrow!.handle_message(WIN_HIDE, 1, 0);
-        tradeButton!.handle_message(WIN_HIDE, 1, 0);
-        quantityPrompt!.handle_message(WIN_HIDE, 1, 0);
-        quantitySlider!.handle_message(WIN_HIDE, 1, 0);
-        quantityText!.handle_message(WIN_HIDE, 1, 0);
-        quantityPrice!.handle_message(WIN_HIDE, 1, 0);
-        quantityTotal!.handle_message(WIN_HIDE, 1, 0);
-        transferPrice!.handle_message(WIN_HIDE, 1, 0);
-        quantityTotalText!.handle_message(WIN_HIDE, 1, 0);
-        quantityEdit!.handle_message(WIN_HIDE, 1, 0);
-        plusMinus!.handle_message(WIN_HIDE, 1, 0);
+        messageText!.show();
+        buyText!.hide();
+        buyArrow!.hide();
+        sellText!.hide();
+        sellArrow!.hide();
+        tradeButton!.hide();
+        quantityPrompt!.hide();
+        quantitySlider!.hide();
+        quantityText!.hide();
+        quantityPrice!.hide();
+        quantityTotal!.hide();
+        transferPrice!.hide();
+        quantityTotalText!.hide();
+        quantityEdit!.hide();
+        plusMinus!.hide();
         if (value == 0)
-            messageText.handle_message(TEXT_SET_IDS, ids, 0);
+            messageText.replace_text_ids(ids);
         else
         {
             string pattern = "";
             LoadResourceString(ids, ref pattern, neuroNetBufferSize);
-            string text = Text.Fit(CFormat.Swprintf(pattern, value), neuroNetBufferSize - 1);
-            messageText.handle_message(TEXT_SET_TEXT, AsArg(text), 0);
+            string text = ResourceFormat.FormatWide(pattern, value);
+            messageText.replace_text(text);
         }
     }
 
@@ -2358,7 +2372,7 @@ public partial class NN_Dealer
                 break;
             }
         }
-        messageText!.handle_message(WIN_HIDE, 1, 0);
+        messageText!.hide();
 
         bool chosen = selected != -1;
         bool partnerChosen = partner!.get_selected_item() != null;
@@ -2368,45 +2382,45 @@ public partial class NN_Dealer
             any = false;
             partnerChosen = false;
         }
-        welcomeText!.handle_message(WIN_HIDE, any, 0);
-        welcomeLine!.handle_message(WIN_HIDE, any, 0);
-        welcomeHelp!.handle_message(WIN_HIDE, any, 0);
-        buyText!.handle_message(WIN_HIDE, !chosen, 0);
-        buyArrow!.handle_message(WIN_HIDE, !chosen, 0);
-        sellText!.handle_message(WIN_HIDE, !partnerChosen, 0);
-        sellArrow!.handle_message(WIN_HIDE, !partnerChosen, 0);
-        tradeButton!.handle_message(WIN_HIDE, !any, 0);
-        transfer[0]!.handle_message(WIN_HIDE, !any, 0);
-        transfer[1]!.handle_message(WIN_HIDE, !any, 0);
-        transfer[2]!.handle_message(WIN_HIDE, !any, 0);
-        transfer[3]!.handle_message(WIN_HIDE, !any, 0);
-        transferQuantity!.handle_message(WIN_HIDE, !any, 0);
-        transfer[4]!.handle_message(WIN_HIDE, !partnerChosen, 0);
-        transfer[5]!.handle_message(WIN_HIDE, !any, 0);
+        welcomeText!.set_shown(!any);
+        welcomeLine!.set_shown(!any);
+        welcomeHelp!.set_shown(!any);
+        buyText!.set_shown(chosen);
+        buyArrow!.set_shown(chosen);
+        sellText!.set_shown(partnerChosen);
+        sellArrow!.set_shown(partnerChosen);
+        tradeButton!.set_shown(any);
+        transfer[0]!.set_shown(any);
+        transfer[1]!.set_shown(any);
+        transfer[2]!.set_shown(any);
+        transfer[3]!.set_shown(any);
+        transferQuantity!.set_shown(any);
+        transfer[4]!.set_shown(partnerChosen);
+        transfer[5]!.set_shown(any);
         if (mode != DEALER_COMMODITIES)
             transfer[6]!.hide();
         else
         {
-            transfer[6]!.handle_message(WIN_HIDE, !any, 0);
+            transfer[6]!.set_shown(any);
             ((WireButtonControl)tradeButton).sound =
                 chosen ? INTERFACE_SOUND_BUY_COMMODITY : INTERFACE_SOUND_SELECT_ITEM;
         }
-        quantityPrompt!.handle_message(WIN_HIDE, !any, 0);
-        quantitySlider!.handle_message(WIN_HIDE, !any, 0);
-        quantityText!.handle_message(WIN_HIDE, !any, 0);
-        quantityPrice!.handle_message(WIN_HIDE, !any, 0);
-        quantityTotal!.handle_message(WIN_HIDE, !any, 0);
-        transferPrice!.handle_message(WIN_HIDE, !any, 0);
-        quantityTotalText!.handle_message(WIN_HIDE, !any, 0);
-        quantityEdit!.handle_message(WIN_HIDE, !any, 0);
-        plusMinus!.handle_message(WIN_HIDE, !any, 0);
+        quantityPrompt!.set_shown(any);
+        quantitySlider!.set_shown(any);
+        quantityText!.set_shown(any);
+        quantityPrice!.set_shown(any);
+        quantityTotal!.set_shown(any);
+        transferPrice!.set_shown(any);
+        quantityTotalText!.set_shown(any);
+        quantityEdit!.set_shown(any);
+        plusMinus!.set_shown(any);
         if (mode == DEALER_SHIPS)
-            tradeButton.handle_message(WIN_SET_TOOLTIP, 0x32D, 0);
+            tradeButton.set_tool_tip(0x32D);
         else if (chosen)
-            tradeButton.handle_message(WIN_SET_TOOLTIP, 0x32E, 0);
+            tradeButton.set_tool_tip(0x32E);
         else
-            tradeButton.handle_message(WIN_SET_TOOLTIP, 0x32F, 0);
-        plusMinus.handle_message(TEXT_SET_IDS, chosen ? 0x482 : 0x481, 0);
+            tradeButton.set_tool_tip(0x32F);
+        plusMinus.replace_text_ids(chosen ? 0x482u : 0x481u);
 
         if (noneChosen != !any)
         {
@@ -2415,9 +2429,9 @@ public partial class NN_Dealer
             EquipDesc? item = partner.get_selected_item();
             if (item != null)
                 quantity = item.count;
-            quantitySlider.handle_message(SCROLL_SET_POS, quantity, 0);
-            buffer = CFormat.Swprintf("%d", quantity);
-            quantityEdit.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+            quantitySlider.set_scroll_pos(quantity);
+            buffer = $"{quantity}";
+            quantityEdit.replace_text(buffer);
         }
 
         int number = 0;
@@ -2426,12 +2440,12 @@ public partial class NN_Dealer
             string formatted = buffer;
             FormatNumber(ref formatted, chosenPrice, -1);
             buffer = formatted;
-            transferPrice.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+            transferPrice.replace_text(buffer);
             if (quantity == 0)
             {
                 quantity = 1;
-                buffer = CFormat.Swprintf("%d", 1);
-                quantityEdit.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+                buffer = "1";
+                quantityEdit.replace_text(buffer);
             }
             if (selected != -1)
             {
@@ -2566,26 +2580,26 @@ public partial class NN_Dealer
                 }
                 else
                 {
-                    quantitySlider.handle_message(SCROLL_SET_RANGE, 1, number);
+                    quantitySlider.set_scroll_range(1, number);
                     if (quantity > number)
                     {
                         quantity = number;
-                        quantitySlider.handle_message(SCROLL_SET_POS, number, 0);
-                        buffer = CFormat.Swprintf("%d", quantity);
-                        quantityEdit.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+                        quantitySlider.set_scroll_pos(number);
+                        buffer = $"{quantity}";
+                        quantityEdit.replace_text(buffer);
                     }
                 }
-                buffer = CFormat.Swprintf("%d", number);
-                transferQuantity.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+                buffer = $"{number}";
+                transferQuantity.replace_text(buffer);
                 if (number > 1)
                 {
-                    quantityEdit.handle_message(EDIT_SET_ACTIVE, 1, 8);
-                    quantityPrompt.handle_message(WIN_HIDE, 0, 0);
+                    quantityEdit.start_editing(8);
+                    quantityPrompt.show();
                 }
                 else
                 {
-                    quantityEdit.handle_message(EDIT_SET_ACTIVE, 0, 0);
-                    quantityPrompt.handle_message(WIN_HIDE, 1, 0);
+                    quantityEdit.stop_editing();
+                    quantityPrompt.hide();
                 }
                 Archetype.Equipment? arch = Archetype.GetEquipment(chosenArch);
                 if (arch != null && arch.get_class_type() == Archetype.AClassType.ENGINE && mode == DEALER_SHIPS)
@@ -2593,7 +2607,7 @@ public partial class NN_Dealer
             }
             else
             {
-                quantitySlider.handle_message(SCROLL_SET_RANGE, 1, chosenCount);
+                quantitySlider.set_scroll_range(1, chosenCount);
                 if ((mode == DEALER_COMMODITIES || mode == DEALER_EQUIPMENT) && partner != null)
                 {
                     EquipDesc? item = partner.get_selected_item();
@@ -2603,17 +2617,17 @@ public partial class NN_Dealer
                 Archetype.Equipment? arch = Archetype.GetEquipment(chosenArch);
                 if (arch != null && arch.get_class_type() == Archetype.AClassType.ENGINE)
                     show_message(mode != DEALER_SHIPS ? 0x52Cu : 0x52Du, 0);
-                buffer = CFormat.Swprintf("%d", chosenCount);
-                transferQuantity.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+                buffer = $"{chosenCount}";
+                transferQuantity.replace_text(buffer);
                 if (chosenCount > 1)
-                    quantityEdit.handle_message(EDIT_SET_ACTIVE, 1, 8);
+                    quantityEdit.start_editing(8);
                 else
-                    quantityEdit.handle_message(EDIT_SET_ACTIVE, 0, 0);
+                    quantityEdit.stop_editing();
             }
             string total = buffer;
             FormatNumber(ref total, quantity * chosenPrice, -1);
             buffer = total;
-            quantityTotalText.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+            quantityTotalText.replace_text(buffer);
         }
 
         if (mode == DEALER_SHIPS)
@@ -2622,10 +2636,10 @@ public partial class NN_Dealer
                 welcomeHelp.show();
             else
                 welcomeHelp.hide();
-            int mine = Inventory_GetItemsValue(items.equipment, (int)ObjectSerial.Of(items),
+            int mine = Inventory_GetItemsValue(items.equipment, items.ownerMark,
                 partner.openingEquipment);
             int theirs = Inventory_GetItemsValue(partner.items.equipment,
-                (int)ObjectSerial.Of(partner.items), partner.openingEquipment);
+                partner.items.ownerMark, partner.openingEquipment);
             int cost = hullPrice - mine + theirs;
             if (cost < 0)
                 cost = 0;
@@ -2633,39 +2647,37 @@ public partial class NN_Dealer
             FormatNumber(ref costText, cost, 0x3C9);
             buffer = costText;
             if (shipPrice != null)
-                shipPrice.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+                shipPrice.replace_text(buffer);
             int price = hullPrice - tradeInValue - mine + theirs;
             if (shipBuyProblem != null && price > Player_GetCash())
             {
-                continueButton!.handle_message(WIN_HIDE, 1, 0);
-                continueText!.handle_message(WIN_HIDE, 1, 0);
+                continueButton!.hide();
+                continueText!.hide();
                 price -= Player_GetCash();
-                string shortText = buffer;
-                FormatNumber(ref shortText, price, -1);
-                buffer = shortText;
+                FormatNumber(ref buffer, price, -1);
                 string pattern = "";
                 LoadResourceString(0x630, ref pattern, neuroNetBufferSize);
-                string text = Text.Fit(CFormat.Swprintf(pattern, buffer), neuroNetBufferSize - 1);
-                shipBuyProblem.handle_message(TEXT_SET_TEXT, AsArg(text), 0);
+                string text = ResourceFormat.FormatWide(pattern, buffer);
+                shipBuyProblem.replace_text(text);
             }
             else
             {
-                continueButton!.handle_message(WIN_HIDE, 0, 0);
-                continueText!.handle_message(WIN_HIDE, 0, 0);
-                shipBuyProblem?.handle_message(TEXT_SET_IDS, 0, 0);
+                continueButton!.show();
+                continueText!.show();
+                shipBuyProblem?.replace_text_ids(0);
             }
         }
 
         if (partner.traded)
         {
-            tradeButton.handle_message(WIN_HIDE, 1, 0);
-            buyText.handle_message(WIN_HIDE, 1, 0);
-            buyArrow.handle_message(WIN_HIDE, 1, 0);
-            sellText.handle_message(WIN_HIDE, 1, 0);
-            sellArrow.handle_message(WIN_HIDE, 1, 0);
+            tradeButton.hide();
+            buyText.hide();
+            buyArrow.hide();
+            sellText.hide();
+            sellArrow.hide();
         }
         if (partner.boughtCargo || partner.boughtMountable)
-            messageText.handle_message(TEXT_SET_IDS, 0, 0);
+            messageText.replace_text_ids(0);
         if (partner.boughtCargoListed)
         {
             partner.boughtCargoListed = false;
@@ -2675,7 +2687,7 @@ public partial class NN_Dealer
                 if (number == 0 && good == partner.lastBought)
                 {
                     deselect();
-                    messageText.handle_message(TEXT_SET_IDS, 0, 0);
+                    messageText.replace_text_ids(0);
                 }
             }
         }
@@ -2697,26 +2709,26 @@ public partial class NN_Dealer
         {
             int row = i + 1;
             float y = i * -0.068f;
-            name = Text.Fit(CFormat.Sprintf("ItemButton%d", row), 255);
+            name = $"ItemButton{row}";
             create_button(name, "ui_item_select", new Vector(originX + 0.067f, y - 0.131f, 0.0f), new Vector(0.035f, 0.0335f, 0.0f),
                 false, 0, 0, 0);
-            name = Text.Fit(CFormat.Sprintf("ItemView0%d", row), 255);
+            name = $"ItemView0{row}";
             create_button(name, "ui_item_select", new Vector(originX + 0.248f, y - 0.131f, 0.0f), new Vector(0.138f, 0.034f, 0.0f),
                 false, 0, 0, 0);
-            name = Text.Fit(CFormat.Sprintf("ItemMesh%d", row), 255);
+            name = $"ItemMesh{row}";
             create_static(name, "equipment\\models\\weapons\\li_rad_launcher.cmp", new Vector(originX + 0.067f, y - 0.131f, 0.0f),
                 null, new Vector(0.036f, 0.041f, 0.0f), false, false, false, true, true, true, 0x50);
-            name = Text.Fit(CFormat.Sprintf("ItemName0%d", row), 255);
+            name = $"ItemName0{row}";
             create_text(name, "ItemName", new Vector(originX + 0.256f, y - 0.118f, 0.0f), null, 0.27f, 0.04f, 0, 0, 0,
                 false);
-            name = Text.Fit(CFormat.Sprintf("ItemQuantity0%d", row), 255);
+            name = $"ItemQuantity0{row}";
             create_text(name, "ItemName", new Vector(originX + 0.174f, y - 0.148f, 0.0f), null, 0.1f, 0.04f, 0, 0, 0xBCF,
                 false);
-            name = Text.Fit(CFormat.Sprintf("ItemPrice0%d", row), 255);
+            name = $"ItemPrice0{row}";
             create_text(name, "ItemName", new Vector(price + (originX + 0.293f), y - 0.152f, 0.0f), null, 0.12f, 0.04f, 0xBD4, 2, 0xBD4, false);
             if (mode == DEALER_COMMODITIES)
             {
-                name = Text.Fit(CFormat.Sprintf("ItemGoodDeal0%d", row), 255);
+                name = $"ItemGoodDeal0{row}";
                 create_static(name, "Interface\\NeuroNet\\Inventory\\INV_green_square.3db",
                     new Vector(originX + 0.365f, y - 0.148f, 0.0001f), null, new Vector(0.012f, 0.012f, 0.0f), false, false, false,
                     true, false, false, 0);
@@ -2783,12 +2795,12 @@ public partial class NN_Dealer
                 if (LoadResourceString(baseName, ref @base, 64) == 0)
                     @base = "";
                 LoadResourceString(0x477, ref pattern, 63);
-                string text = Text.Fit(CFormat.Swprintf(pattern, @base, help), 255);
+                string text = ResourceFormat.FormatWide(pattern, @base, help);
                 text = text.ToUpperInvariant();
-                welcomeText!.handle_message(TEXT_SET_TEXT, AsArg(text), 0);
+                welcomeText!.replace_text(text);
             }
             else
-                welcomeText!.handle_message(TEXT_SET_TEXT, AsArg(help), 0);
+                welcomeText!.replace_text(help);
         }
 
         buyText = create_text("BuyText", "ButtonText", new Vector(0.683f, -0.081f, 0.0f), null, 0.164f, 0.06f, 0xBC8, 1,
@@ -2815,7 +2827,7 @@ public partial class NN_Dealer
             new Vector(transferX + 0.174f, transferY - 0.148f, 0.0f), null, 0.1f, 0.04f, 0, 0, 0xBCF, false);
         transfer[4] = create_cargobar("TransferItemDamage", "", new Vector(transferX + 0.067f, transferY - 0.158f, 0.001f),
             null, new Vector(0.03f, 0.003f, 0.0f), 0x43C, colorGreen);
-        transfer[4]!.handle_message(WIN_SET_RENDER_FLAGS, 0x10000, 0);
+        ((CargoBarControl)transfer[4]!).frame = false;
         transfer[5] = create_text("TransferItemPrice", "ItemName",
             new Vector(price + (transferX + 0.293f), transferY - 0.152f, 0.0f), null, 0.12f, 0.04f, 0xBD4, 2, 0xBD4,
             false);
@@ -2854,13 +2866,13 @@ public partial class NN_Dealer
         messageText = error;
         error!.block!.set_wrap(true);
         RGBA white = new(0xFF, 0xFF, 0xFF, 0xFF);
-        messageText!.handle_message(WIN_SET_COLOR, AsArg(white), 1);
+        messageText!.set_custom_color(white, true);
         plusMinus = create_text("PlusMinus", "Normal", new Vector(0.677f, totalY, 0.0f), null, 0.05f, 0.06f, 0x481, 0,
             0, false);
         quantityEdit = create_edit("QuantityEdit", "Normal", new Vector(0.864f, textY, 0.0f), null, 0.384f, 0.06f, 0, 0,
             0);
-        quantityEdit!.handle_message(EDIT_SET_ACTIVE, 1, 8);
-        quantityEdit.handle_message(EDIT_SET_DIGITS, 1, 0);
+        quantityEdit!.start_editing(8);
+        quantityEdit.set_digits_only();
 
         continueButton = null;
         continueText = null;
@@ -2884,7 +2896,7 @@ public partial class NN_Dealer
                     0.36f, 0.06f, 0, 0, 0, true);
                 shipBuyProblem = problem;
                 problem!.block!.set_wrap(true);
-                shipBuyProblem!.handle_message(WIN_SET_COLOR, AsArg(white), 1);
+                shipBuyProblem!.set_custom_color(white, true);
             }
         }
     }
@@ -2895,10 +2907,10 @@ public partial class NN_Dealer
         if (partner == null)
             return;
 
-        continueText!.handle_message(TEXT_SET_IDS, 0x461, 0);
-        continueButton!.handle_message(WIN_SET_TOOLTIP, 0x330, 0);
-        buyText!.handle_message(TEXT_SET_IDS, 0x48A, 0);
-        sellText!.handle_message(TEXT_SET_IDS, 0x48A, 0);
+        continueText!.replace_text_ids(0x461);
+        continueButton!.set_tool_tip(0x330);
+        buyText!.replace_text_ids(0x48A);
+        sellText!.replace_text_ids(0x48A);
         tradeInValue = Inventory_GetShipValue(partner.items.archID);
         partner.items.archID = items.archID;
         partner.items.set_ship(items.equipment, true);
@@ -2922,9 +2934,9 @@ public partial class NN_Dealer
     {
         select_row(row);
         quantity = 1;
-        quantitySlider!.handle_message(SCROLL_SET_POS, 1, 0);
-        buffer = CFormat.Swprintf("%d", quantity);
-        quantityEdit!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
+        quantitySlider!.set_scroll_pos(1);
+        buffer = $"{quantity}";
+        quantityEdit!.replace_text(buffer);
         EquipDesc? item = get_selected_item();
         items.show(item);
         if (partner != null && mode == DEALER_COMMODITIES && partner.tab != INVENTORY_COMMODITIES)
@@ -2936,78 +2948,75 @@ public partial class NN_Dealer
         }
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void on_edit_changed(string? text)
+    {
+        if (text == null)
+        {
+            quantitySlider!.set_scroll_pos(1);
+            return;
+        }
+        int number = 1;
+        ScanInteger(text, ref number);
+        if (number >= 1 && number <= chosenCount)
+            quantity = number;
+        else if (number < 1)
+            quantity = 1;
+        else
+            quantity = chosenCount;
+        buffer = $"{quantity}";
+        if (!string.Equals(text, buffer, StringComparison.OrdinalIgnoreCase))
+            quantityEdit!.replace_text(buffer);
+        quantitySlider!.set_scroll_pos(quantity);
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
             case WIN_MOUSE_ENTER:
             case WIN_MOUSE_LEAVE:
-                return base.handle_message(message, wParam, lParam);
+                return base.handle_message(message, sender, value);
 
             case SCROLL_CHANGED:
-                if (wParam == AsArg(scrollBar))
+                if (sender == scrollBar)
                 {
-                    first = lParam.AsUInt();
-                    return 0;
+                    first = (uint)value;
+                    return false;
                 }
-                if (wParam != AsArg(quantitySlider))
-                    return 0;
-                quantity = lParam.AsInt();
+                if (sender != quantitySlider)
+                    return false;
+                quantity = value;
                 if (quantity < 0)
                     quantity = 0;
-                buffer = CFormat.Swprintf("%d", quantity);
-                quantityEdit!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
-                return 0;
-
-            case EDIT_CHANGED:
-            {
-                string? text = wParam.AsObject<string>();
-                if (text == null)
-                {
-                    quantitySlider!.handle_message(SCROLL_SET_POS, 1, 0);
-                    return 0;
-                }
-                int number = 1;
-                CFormat.Swscanf(text, "%d", out ScanValues scanned);
-                scanned.Assign(0, ref number);
-                if (number >= 1 && number <= chosenCount)
-                    quantity = number;
-                else if (number < 1)
-                    quantity = 1;
-                else
-                    quantity = chosenCount;
-                buffer = CFormat.Swprintf("%d", quantity);
-                if (CRuntime.WcsICmp(text, buffer) != 0)
-                    quantityEdit!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
-                quantitySlider!.handle_message(SCROLL_SET_POS, quantity, 0);
-                return 0;
-            }
+                buffer = $"{quantity}";
+                quantityEdit!.replace_text(buffer);
+                return false;
 
             case STATIC_CLICKED:
             case WIN_CLICKED:
             {
-                WinControl? control = wParam.Ref as WinControl;
+                WinControl? control = sender;
                 if (control == closeButton)
                 {
                     NeuroNet_CloseWindow();
-                    return 1;
+                    return true;
                 }
                 if (control == backButton)
                 {
                     NeuroNet_CloseWindow();
                     NavBar_SelectEntry(HOTSPOT_START_SHIP_DEALER);
-                    return 1;
+                    return true;
                 }
                 if (control == continueButton && partner != null)
                 {
                     if (Player_GetShipArch() == 0)
                     {
                         NeuroNet_CloseWindow();
-                        return 1;
+                        return true;
                     }
                     if (!tradeInPending)
                         buy_ship();
-                    return 1;
+                    return true;
                 }
                 if (control == tradeButton)
                 {
@@ -3039,10 +3048,10 @@ public partial class NN_Dealer
                     else
                         partner!.sell((uint)quantity);
                     quantity = 1;
-                    quantitySlider!.handle_message(SCROLL_SET_POS, 1, 0);
-                    buffer = CFormat.Swprintf("%d", quantity);
-                    quantityEdit!.handle_message(TEXT_SET_TEXT, AsArg(buffer), 0);
-                    return 1;
+                    quantitySlider!.set_scroll_pos(1);
+                    buffer = $"{quantity}";
+                    quantityEdit!.replace_text(buffer);
+                    return true;
                 }
 
                 for (int i = 0; i < ROWS; i++)
@@ -3077,10 +3086,10 @@ public partial class NN_Dealer
                     if (partner != null)
                         partner.select_category(tab, true);
                 }
-                return 0;
+                return false;
             }
         }
-        return 0;
+        return false;
     }
 
     public void list_goods()
@@ -3094,7 +3103,7 @@ public partial class NN_Dealer
 
         uint rows = 0;
         LocationMarketGood? chosen = null;
-        StdList<LocationMarketGood?> goods = new();
+        List<LocationMarketGood> goods = [];
         market!.find_goods(goods, category);
         if (mode == DEALER_EQUIPMENT)
             sort_equipment(goods);
@@ -3125,12 +3134,12 @@ public partial class NN_Dealer
         if (rows != count)
         {
             if (scrollBar != null)
-                scrollBar.handle_message(SCROLL_SET_RANGE, 0, rows - 1);
+                scrollBar.set_scroll_range(0, (int)(rows - 1));
             if (first != 0 && first + ROWS > rows)
             {
                 first = rows > (uint)ROWS ? rows - ROWS : 0;
                 if (scrollBar != null)
-                    scrollBar.handle_message(SCROLL_SET_POS, first, 0);
+                    scrollBar.set_scroll_pos((int)first);
             }
             count = rows;
             list_goods();
@@ -3171,43 +3180,27 @@ public partial class NN_Dealer
         return true;
     }
 
-    public void sort_commodities(StdList<LocationMarketGood?> goods)
+    public void sort_commodities(List<LocationMarketGood> goods)
     {
-        int count = goods.size();
-        StdVector<SortedGood> sorted = new(count, () => new SortedGood());
-        StdVector<GoodName> names = new(count, () => new GoodName());
-        int i = 0;
+        List<(LocationMarketGood Good, string Name)> named = [];
         foreach (LocationMarketGood? good in goods)
         {
             good!.buyable = can_buy(good.info.goodID);
-            sorted[i].good = good;
-            sorted[i].index = i;
+            string name = "";
             Archetype.Equipment? arch = Archetype.GetEquipment(Good2Arch(good.info.goodID));
-            if (arch == null)
-                names[i].text = "";
-            else
-            {
-                string text = "";
-                LoadResourceString(arch.idsName, ref text, 64);
-                names[i].text = text;
-            }
-            i++;
+            if (arch != null)
+                LoadResourceString(arch.idsName, ref name, 64);
+            named.Add((good, name));
         }
-        Std.stable_sort<SortedGood>(sorted.begin(), sorted.end(), (a, b) =>
-        {
-            if (a.good!.buyable != b.good!.buyable)
-                return a.good.buyable;
-            return CRuntime.WcsICmp(names[a.index].text, names[b.index].text) < 0;
-        });
-        goods.clear();
-        foreach (SortedGood entry in sorted)
-            goods.push_back(entry.good);
+        goods.Clear();
+        foreach ((LocationMarketGood good, string _) in named.OrderByDescending(entry => entry.Good.buyable)
+            .ThenBy(entry => entry.Name, AsciiLowerCaseComparer.Instance))
+            goods.Add(good!);
     }
 
-    public void sort_equipment(StdList<LocationMarketGood?> goods)
+    public void sort_equipment(List<LocationMarketGood> goods)
     {
-        StdVector<SortedEquipment> sorted = new(() => new SortedEquipment());
-        sorted.reserve(goods.size());
+        List<SortedEquipment> sorted = [];
         foreach (LocationMarketGood? good in goods)
         {
             SortedEquipment entry = new();
@@ -3240,21 +3233,12 @@ public partial class NN_Dealer
                         entry.late = true;
                 }
             }
-            sorted.push_back(entry);
+            sorted.Add(entry);
         }
-        Std.stable_sort<SortedEquipment>(sorted.begin(), sorted.end(), (a, b) =>
-        {
-            if (a.good!.buyable != b.good!.buyable)
-                return a.good.buyable;
-            if (a.type != b.type)
-                return a.type < b.type;
-            if (a.late != b.late)
-                return !a.late;
-            return a.price < b.price;
-        });
-        goods.clear();
-        foreach (SortedEquipment entry in sorted)
-            goods.push_back(entry.good);
+        goods.Clear();
+        foreach (SortedEquipment entry in sorted.OrderByDescending(entry => entry.good!.buyable).ThenBy(entry => entry.type)
+            .ThenBy(entry => entry.late).ThenBy(entry => entry.price))
+            goods.Add(entry.good!);
     }
 
     public uint get_chosen_good()
@@ -3263,7 +3247,7 @@ public partial class NN_Dealer
             return 0;
 
         LocationMarket? market = locationController.get_market(locationController.@base);
-        StdList<LocationMarketGood?> goods = new();
+        List<LocationMarketGood> goods = [];
         market!.find_goods(goods, mode == DEALER_EQUIPMENT ? GoodInfo.EQUIPMENT : GoodInfo.COMMODITY);
         if (mode == DEALER_EQUIPMENT)
             sort_equipment(goods);
@@ -3392,10 +3376,10 @@ public partial class NN_Dealer
 
     public void buy_ship()
     {
-        int mine = Inventory_GetItemsValue(items.equipment, (int)ObjectSerial.Of(items),
+        int mine = Inventory_GetItemsValue(items.equipment, items.ownerMark,
             partner!.openingEquipment);
         int theirs = Inventory_GetItemsValue(partner.items.equipment,
-            (int)ObjectSerial.Of(partner.items), partner.openingEquipment);
+            partner.items.ownerMark, partner.openingEquipment);
         int cost = hullPrice - tradeInValue - mine + theirs;
         if (Player_GetCash() < cost)
         {
@@ -3405,8 +3389,8 @@ public partial class NN_Dealer
 
         EquipDescList equipment = partner.items.equipment.Clone();
         uint ship = items.archID;
-        StdList<CollisionGroupDesc> groups = Player_GetCollisionGroups()!.Clone();
-        foreach (ref CollisionGroupDesc group in groups)
+        List<CollisionGroupDesc> groups = [.. Player_GetCollisionGroups()!];
+        foreach (ref CollisionGroupDesc group in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
             group.health = 1.0f;
         Player_ReqCollisionGroups(groups);
         items.reset();
@@ -3464,10 +3448,7 @@ public static partial class Globals
             if (rest >= divisor || started)
             {
                 uint part = rest / divisor;
-                if (started)
-                    text = Text.Fit(CFormat.Sprintf("%03u", part), 63);
-                else
-                    text = Text.Fit(CFormat.Sprintf("%u", part), 63);
+                text = started ? $"{part:D3}" : $"{part}";
                 buffer += text;
                 if (divisor > 1)
                     buffer += ",";
@@ -3490,7 +3471,7 @@ public static partial class Globals
         bool created = false;
         if (window == null || window.closed)
         {
-            window = Win3D_CreateWindow("NN_Inventory", "NN_Inventory", NeuroNet_GetButton(USER_INVENTORY), 0);
+            window = Win3D_CreateWindow("NN_Inventory", "NN_Inventory", NeuroNet_GetButton(USER_INVENTORY), null);
             if (window == null)
                 return;
             window.hide();
@@ -3500,12 +3481,12 @@ public static partial class Globals
         openMainButton!.use_info_card();
 
         NN_Inventory inventory = (NN_Inventory)window.as_control()!;
-        Win3D? dealer = Win3D_CreateWindow("NN_Dealer", "NN_Dealer", inventory.parent, 0);
+        Win3D? dealer = Win3D_CreateWindow("NN_Dealer", "NN_Dealer", inventory.parent, null);
         if (dealer != null)
         {
             dealer.hide();
             inventory.dealer = (NN_Dealer?)dealer.as_control();
-            inventory.handle_message(INVENTORY_SET_DEALER_MODE, mode, 0);
+            inventory.set_dealer_mode(mode);
             inventory.dealer!.find_controls();
             if (created)
                 inventory.find_controls();
@@ -3515,19 +3496,19 @@ public static partial class Globals
                 inventory.dealer.hide();
             }
         }
-        inventory.handle_message(INVENTORY_OPEN, 0, 0);
-        inventory.handle_message(INVENTORY_SHOW_PACKAGE, good, 0);
+        inventory.open_with_dealer();
+        inventory.show_dealer_package(good);
     }
 
     public static void NN_Inventory_OpenShipDealer(uint index)
     {
         LocationMarket? market = locationController.get_market(locationController.@base);
-        StdList<LocationMarketGood?> goods = new();
+        List<LocationMarketGood> goods = [];
         market!.find_goods(goods, GoodInfo.SHIP);
-        if (goods.empty())
+        if (goods.Count == 0)
             return;
 
-        LocationMarketGood? good = goods.front();
+        LocationMarketGood? good = goods[0];
         uint i = 0;
         foreach (LocationMarketGood? package in goods)
         {
@@ -3663,7 +3644,7 @@ public static partial class Globals
         return 1.0f;
     }
 
-    public static void NN_Inventory_SetDealerReputation(StdVector<FLPACKET_REPRELATION> feelings)
+    public static void NN_Inventory_SetDealerReputation(global::System.Collections.Generic.List<FLPACKET_REPRELATION> feelings)
     {
         NN_Dealer? dealer = (NN_Dealer?)Win3D_Find("NN_Dealer");
         if (dealer == null)
@@ -3672,7 +3653,7 @@ public static partial class Globals
         uint faction = 0;
         if (!GetBaseFaction(ref faction) || faction == unchecked((uint)(-1)))
             return;
-        foreach (ref FLPACKET_REPRELATION feeling in feelings)
+        foreach (FLPACKET_REPRELATION feeling in feelings)
         {
             if (feeling.group == faction)
             {
@@ -3685,9 +3666,6 @@ public static partial class Globals
 
 internal static partial class NN_Inventory_cpp
 {
-    public const int INVENTORY_SHOW_PACKAGE = 0x13;
-    public const int INVENTORY_SET_DEALER_MODE = 0x47;
-    public const int INVENTORY_OPEN = 0x48;
     internal const int ROWS = 5;
 
     public enum BuyLimit
@@ -3709,11 +3687,6 @@ internal static partial class NN_Inventory_cpp
     internal static uint VoiceLine(string? name)
     {
         return CreateID(name);
-    }
-
-    internal static MsgArg AsArg(object? pointer)
-    {
-        return MsgArg.Of(pointer);
     }
 
     internal static int inventoryTab = INVENTORY_WEAPONS;
@@ -3946,7 +3919,8 @@ internal static partial class NN_Inventory_cpp
         {
             if (system.get_object((int)i, @object) && @object.dockWith == @base)
             {
-                faction = Reputation.get_id(Text.Fit(@object.reputation, 15));
+                string reputation = @object.reputation;
+                faction = Reputation.get_id(reputation.Length > 15 ? reputation[..15] : reputation);
                 return true;
             }
         }
@@ -3987,7 +3961,7 @@ internal static partial class NN_Inventory_cpp
     internal static RenderDisplayList InfocardText(uint ids)
     {
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         RichText_ReadInfocard(ids, list);
         return list;
     }
@@ -4013,6 +3987,20 @@ internal static partial class NN_Inventory_cpp
         return count;
     }
 
+    internal static bool ScanInteger(string text, ref int number)
+    {
+        ReadOnlySpan<char> rest = text.AsSpan().TrimStart(" \t\n\v\f\r");
+        int sign = rest.Length != 0 && rest[0] is '+' or '-' ? 1 : 0;
+        int end = sign;
+        while (end < rest.Length && char.IsAsciiDigit(rest[end]))
+            end++;
+        if (end == sign)
+            return false;
+        number = int.TryParse(rest[..end], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int parsed) ? parsed :
+            rest[0] == '-' ? int.MinValue : int.MaxValue;
+        return true;
+    }
+
     public partial class SortedEquipment
     {
         public LocationMarketGood? good;
@@ -4032,19 +4020,19 @@ internal static partial class NN_Inventory_cpp
 
     internal static string? IntValue(ref string text, int value)
     {
-        text = Text.Fit(CFormat.Swprintf("%d\n", value), 255);
+        text = value.ToString(CultureInfo.InvariantCulture) + "\n";
         return text;
     }
 
     internal static string? FloatValue(ref string text, float value)
     {
-        text = Text.Fit(CFormat.Swprintf("%0.2f\n", value), 255);
+        text = value.ToString("F2", CultureInfo.InvariantCulture) + "\n";
         return text;
     }
 
     internal static string? UnitValue(ref string text, int value, uint unit)
     {
-        text = Text.Fit(CFormat.Swprintf("%d", value), 255);
+        text = value.ToString(CultureInfo.InvariantCulture);
         string unitText = "";
         LoadResourceString(unit, ref unitText, 255);
         text += unitText;
@@ -4202,7 +4190,7 @@ internal static partial class NN_Inventory_cpp
                     measure = (Archetype.CounterMeasure)arch;
                 AppendStat(list, labels, 0x6D6, values ? UnitValue(ref text, FloatToInt(measure.range), 0x6DF) : null);
                 if (values)
-                    text = Text.Fit(CFormat.Swprintf("%d%%\n", measure.diversionPctg), 255);
+                    text = measure.diversionPctg.ToString(CultureInfo.InvariantCulture) + "%\n";
                 AppendStat(list, labels, 0x6D7, values ? text : null);
                 break;
             }

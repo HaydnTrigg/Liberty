@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 
 namespace Liberty.Game.Common;
 
@@ -46,7 +47,7 @@ public partial class DamageList
     public void add_damage_entry(ushort sub_obj, float hit_pts, DamageEntry.SubObjFate fate)
     {
         bool found = false;
-        foreach (ref DamageEntry entry in damageEntries)
+        foreach (ref DamageEntry entry in CollectionsMarshal.AsSpan(damageEntries))
         {
             if (entry.subObj == sub_obj)
             {
@@ -58,7 +59,7 @@ public partial class DamageList
         }
         if (!found)
         {
-            damageEntries.push_back(new DamageEntry(sub_obj, hit_pts, fate));
+            damageEntries.Add(new DamageEntry(sub_obj, hit_pts, fate));
         }
         if (sub_obj == SUBOBJ_ID_ROOT && hit_pts <= 0.0f)
         {

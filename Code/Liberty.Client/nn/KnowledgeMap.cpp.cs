@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 using static Liberty.Client.KnowledgeMap_cpp;
 
@@ -78,7 +80,7 @@ public static partial class Globals
         }
     }
 
-    public static bool KnowledgeMap_FindObject(FmtStr text, ref int id, ref byte flags)
+    public static bool KnowledgeMap_FindObject(FmtStr text, ref int id, ref VisitFlags flags)
     {
         if (knowledgeMap != null)
         {
@@ -92,21 +94,19 @@ public static partial class Globals
         bool made = knowledgeMap == null;
         KnowledgeMap_Create();
         census.section("client.knowledge_map");
-        StdMap<uint, StdVector<KnowledgeEntry>> entries = knowledgeMap!.get_entries();
-        foreach (ref var e in entries)
+        SortedDictionary<uint, List<KnowledgeEntry>> entries = knowledgeMap!.get_entries();
+        foreach ((uint @string, List<KnowledgeEntry> objects) in entries)
         {
-            var @string = e.first;
-            var objects = e.second;
-            using CensusScope scope = new(census, "knowledge_map %u", @string);
-            census.integer("object.count", (long)objects.size());
-            for (int i = 0; i < objects.size(); i++)
+            using CensusScope scope = new(census, $"knowledge_map {@string}");
+            census.integer("object.count", objects.Count);
+            for (int i = 0; i < objects.Count; i++)
             {
-                using CensusScope element = new(census, "object[%u]", (uint)i);
+                using CensusScope element = new(census, $"object[{(uint)i}]");
                 census.hex("id", objects[i].id);
-                census.hex("flags", objects[i].flags);
+                census.hex("flags", (byte)objects[i].flags);
             }
         }
-        census.integer("knowledge_map.count", (long)entries.size());
+        census.integer("knowledge_map.count", entries.Count);
         if (made)
         {
             KnowledgeMap_Destroy();
@@ -119,7 +119,7 @@ internal static partial class KnowledgeMap_cpp
     public partial class KnowledgeEntry
     {
         public uint id;
-        public byte flags;
+        public VisitFlags flags;
     }
 
     public partial class KnowledgeMap
@@ -131,27 +131,26 @@ internal static partial class KnowledgeMap_cpp
 
         public void learn(uint @string)
         {
-            var it = entries.find(@string);
-            if (it == entries.end())
+            if (!entries.TryGetValue(@string, out List<KnowledgeEntry>? objects))
             {
                 return;
             }
 
-            foreach (KnowledgeEntry entry in it.Value.second)
+            foreach (KnowledgeEntry entry in objects)
             {
-                byte state = 0;
+                VisitFlags state = VisitFlags.NONE;
                 if (!Player_GetVisitedState(entry.id, ref state))
                 {
                     Player_SetVisitedState(entry.id, entry.flags, true);
                 }
                 else if ((entry.flags & state) != entry.flags)
                 {
-                    Player_SetVisitedState(entry.id, (byte)(state | entry.flags), true);
+                    Player_SetVisitedState(entry.id, state | entry.flags, true);
                 }
             }
         }
 
-        public bool find(FmtStr text, ref int id, ref byte flags)
+        public bool find(FmtStr text, ref int id, ref VisitFlags flags)
         {
             if (lookup(text.strid, ref id, ref flags))
             {
@@ -199,21 +198,20 @@ internal static partial class KnowledgeMap_cpp
             return false;
         }
 
-        internal StdMap<uint, StdVector<KnowledgeEntry>> get_entries()
+        internal SortedDictionary<uint, List<KnowledgeEntry>> get_entries()
         {
             return entries;
         }
 
-        private bool lookup(uint @string, ref int id, ref byte flags)
+        private bool lookup(uint @string, ref int id, ref VisitFlags flags)
         {
-            var it = entries.find(@string);
-            if (it == entries.end())
+            if (!entries.TryGetValue(@string, out List<KnowledgeEntry>? objects))
             {
                 return false;
             }
 
-            id = (int)it.Value.second.front().id;
-            flags = it.Value.second.front().flags;
+            id = (int)objects[0].id;
+            flags = objects[0].flags;
             return true;
         }
 
@@ -223,7 +221,7 @@ internal static partial class KnowledgeMap_cpp
             GetFileSysPath(ref path, "interface\\KnowledgeMap.ini", null);
 
             INI_Reader ini = new();
-            if (!ini.open(path, false))
+            if (!ini.open(path))
             {
                 return;
             }
@@ -245,19 +243,23 @@ internal static partial class KnowledgeMap_cpp
                     uint @string = (uint)FloatToInt(ini.get_value_float(0));
                     KnowledgeEntry entry = new();
                     entry.id = CreateID(ini.get_value_string(1));
-                    entry.flags = (byte)FloatToInt(ini.get_value_float(2));
-                    if ((entry.flags & VISITED_FACTION) != 0)
+                    entry.flags = (VisitFlags)(byte)FloatToInt(ini.get_value_float(2));
+                    if ((entry.flags & VisitFlags.FACTION) != 0)
                     {
-                        entry.id = Reputation.get_id(Text.Fit(ini.get_value_string(1) ?? "", 15));
+                        string name = ini.get_value_string(1) ?? "";
+                        entry.id = Reputation.get_id(name.Length > 15 ? name[..15] : name);
                     }
 
-                    StdVector<KnowledgeEntry> objects = entries[@string];
-                    objects.insert(objects.empty() ? objects.end() : objects.begin() + 1, entry);
+                    if (!entries.TryGetValue(@string, out List<KnowledgeEntry>? objects))
+                    {
+                        entries[@string] = objects = [];
+                    }
+                    objects.Insert(objects.Count == 0 ? 0 : 1, entry);
                 }
             }
         }
 
-        private StdMap<uint, StdVector<KnowledgeEntry>> entries = new(() => new StdVector<KnowledgeEntry>());
+        private SortedDictionary<uint, List<KnowledgeEntry>> entries = [];
     }
 
     internal static KnowledgeMap? knowledgeMap;

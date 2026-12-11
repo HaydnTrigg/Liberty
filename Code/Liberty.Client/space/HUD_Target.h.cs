@@ -1,18 +1,19 @@
 global using static Liberty.Client.HUD_Target_h;
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class HUD_Target : HUD_Target_Base, ButtonScaler
 {
-    public ushort part_id(StdMap<ushort, int> list, int index)
+    public ushort part_id(SortedDictionary<ushort, int> list, int index)
     {
         list_parts(list);
         int i = 0;
-        for (var it = list.begin(); it != list.end(); ++it, ++i)
+        foreach (ushort id in list.Keys)
         {
-            if (index == i)
+            if (index == i++)
             {
-                return it.Value.first;
+                return id;
             }
         }
         return SUBOBJ_ID_NONE;
@@ -32,10 +33,10 @@ public partial class HUD_Target : HUD_Target_Base, ButtonScaler
     public SubObjectFlash flash = new();
     public float detailsTimer;
     public bool hadObject;
-    public StdMap<ushort, int> parts = new();
+    public SortedDictionary<ushort, int> parts = [];
     public int partIndex;
     public int partCount;
-    public StdVector<string> hardpoints = new();
+    public List<string> hardpoints = [];
     public int scanPoints;
     public int scanNext;
     public bool scannerOpen;

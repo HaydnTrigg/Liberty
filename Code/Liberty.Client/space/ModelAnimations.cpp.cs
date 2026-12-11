@@ -58,11 +58,11 @@ public partial class ModelAnimations
         if (scriptSet != null)
         {
             count = 0;
-            DALib.Anim.EnumerateScripts(name => CountScript(this), scriptSet);
+            EngineHost.Anim.EnumerateScripts(name => CountScript(this), scriptSet);
             names = new string?[count];
             durations = new float[count];
             index = 0;
-            DALib.Anim.EnumerateScripts(name => AddScript(name, this), loading);
+            EngineHost.Anim.EnumerateScripts(name => AddScript(name, this), loading);
         }
         loading = null;
         index = 0;
@@ -70,15 +70,15 @@ public partial class ModelAnimations
 
     public int create(int root, int index)
     {
-        return DALib.Anim.CreateScriptInstance(scripts, root, names![index]);
+        return EngineHost.Anim.CreateScriptInstance(scripts, root, names![index]);
     }
 
     public void release_script(ref int script)
     {
         if (script != -1)
         {
-            DALib.Anim.ScriptStop(script);
-            DALib.Anim.ReleaseScriptInstance(script);
+            EngineHost.Anim.ScriptStop(script);
+            EngineHost.Anim.ReleaseScriptInstance(script);
             script = -1;
         }
     }
@@ -95,7 +95,7 @@ internal static partial class ModelAnimations_cpp
     {
         ModelAnimations? animations = (ModelAnimations?)context;
         malloc_strcpy(ref animations!.names![animations.index], name);
-        animations.durations![animations.index] = DALib.Anim.GetDuration(animations.loading, name);
+        animations.durations![animations.index] = EngineHost.Anim.GetDuration(animations.loading, name);
         animations.index++;
     }
 }

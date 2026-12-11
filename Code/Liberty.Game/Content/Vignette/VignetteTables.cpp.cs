@@ -1,29 +1,30 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.VignetteTables_cpp;
 
 public static partial class Globals
 {
     public static int GetMissionReward(float difficulty)
     {
-        StdMap<float, int> money = VignetteGenerator.money;
+        SortedList<float, int> money = ContentModule.Current.difficulty_money;
 
-        StdMap<float, int>.Iterator it = money.begin();
-        while (it != money.end() && !(it.Value.first > difficulty))
+        int index = 0;
+        while (index < money.Count && !(money.Keys[index] > difficulty))
         {
-            ++it;
+            ++index;
         }
 
-        if (it == money.end() || it == money.begin())
+        if (index == money.Count || index == 0)
         {
             return 0;
         }
 
-        float high = it.Value.first;
-        int high_money = it.Value.second;
-        --it;
-        float low = it.Value.first;
-        return (int)RoundPrice((uint)FloatToInt((difficulty - low) / (high - low) * (high_money - it.Value.second) + it.Value.second));
+        float high = money.Keys[index];
+        int high_money = money.Values[index];
+        float low = money.Keys[index - 1];
+        int low_money = money.Values[index - 1];
+        return (int)RoundPrice((uint)FloatToInt((difficulty - low) / (high - low) * (high_money - low_money) + low_money));
     }
 
     public static void LoadRankDifficulties(INI_Reader ini)
@@ -39,10 +40,15 @@ public static partial class Globals
             {
                 if (ini.is_value("NPCRank"))
                 {
-                    StdVector<float> difficulties = VignetteGenerator.rank_difficulty[ini.get_value_int(0)];
+                    int rank = ini.get_value_int(0);
+                    if (!ContentModule.Current.rank_difficulty.TryGetValue(rank, out List<float>? difficulties))
+                    {
+                        difficulties = new List<float>();
+                        ContentModule.Current.rank_difficulty.Add(rank, difficulties);
+                    }
                     for (uint i = 1; !ini.is_value_empty(i); i++)
                     {
-                        difficulties.push_back(ini.get_value_float(i));
+                        difficulties.Add(ini.get_value_float(i));
                     }
                 }
             }
@@ -52,9 +58,9 @@ public static partial class Globals
     public static void PickShipChoice(VignetteShipChoice choice, float difficulty, uint faction)
     {
         VectorSet<uint> classes = new();
-        classes.insert(SHIPCLASS_CLASS_FIGHTER);
+        classes.AddUnique(SHIPCLASS_CLASS_FIGHTER);
 
-        StdList<NpcShipArch?> archs = new();
+        List<NpcShipArch?> archs = new();
         GetNpcShipArchs(faction, classes, archs);
 
         global::System.Span<bool> ranks = stackalloc bool[MAX_RANK + 1];
@@ -75,8 +81,11 @@ public static partial class Globals
                 continue;
             }
 
-            StdVector<float> difficulties = VignetteGenerator.rank_difficulty[rank];
-            for (uint i = 0; i < (uint)difficulties.size(); i++)
+            if (!ContentModule.Current.rank_difficulty.TryGetValue(rank, out List<float>? difficulties))
+            {
+                continue;
+            }
+            for (uint i = 0; i < (uint)difficulties.Count; i++)
             {
                 if (difficulties[(int)i] > difficulty)
                 {
@@ -91,7 +100,7 @@ public static partial class Globals
             }
         }
 
-        weighted_vector<VignetteShipChoice> choices = new();
+        weighted_vector<VignetteShipChoice> choices = [];
         for (int rank = 1; rank <= MAX_RANK; rank++)
         {
             int size = sizes[rank];
@@ -99,14 +108,14 @@ public static partial class Globals
             {
                 VignetteShipChoice ships = new(rank, size);
                 float weight = Pub.SinglePlayer() ? SP_SIZE_WEIGHTS[size] : MP_SIZE_WEIGHTS[size];
-                choices.push_back(new StdPair<VignetteShipChoice, float>(ships, weight));
+                choices.Add((ships, weight));
             }
         }
 
-        StdVector<StdPair<VignetteShipChoice, float>>.Iterator picked = choices.Pick();
-        if (picked != choices.end())
+        int picked = choices.Pick();
+        if (picked != -1)
         {
-            choice.CopyFrom(picked.Value.first);
+            choice.CopyFrom(choices[picked].value);
         }
         else
         {
@@ -119,9 +128,8 @@ public static partial class Globals
         SolarFormation?[] formations = new SolarFormation?[64];
         int count = 0;
 
-        foreach (ref StdPair<uint, SolarFormation> entry in GetSolarFormations())
+        foreach (SolarFormation formation in GetSolarFormations().Values)
         {
-            SolarFormation formation = entry.second;
             VectorSet<uint> required = new();
             VectorSet<uint> optional = new();
             formation.get_required_kinds(required);
@@ -130,7 +138,7 @@ public static partial class Globals
             bool fits = true;
             foreach (uint kind in required)
             {
-                if (!kinds.contains(kind))
+                if (!kinds.Contains(kind))
                 {
                     fits = false;
                     break;
@@ -142,7 +150,7 @@ public static partial class Globals
                 {
                     break;
                 }
-                if (!required.contains(kind) && !optional.contains(kind))
+                if (!required.Contains(kind) && !optional.Contains(kind))
                 {
                     fits = false;
                 }
@@ -176,7 +184,7 @@ public static partial class Globals
         for (uint i = 0; i < count; i++)
         {
             uint name = 0;
-            if (Pub.Zone.GetName(zones[(int)i], ref name) == 0 && name != 0)
+            if (Pub.Zone.GetName(zones[(int)i], ref name) && name != 0)
             {
                 float zone_radius = Pub.Zone.GetRadius(zones[(int)i]);
                 if (zone_radius < radius || radius == -1.0f)
@@ -203,7 +211,7 @@ public static partial class Globals
 
 internal static partial class VignetteTables_cpp
 {
-    internal static readonly float[] SP_SIZE_WEIGHTS = [0.0f, 0.0f, 3.0f, 9.0f, 6.0f, 2.0f, 1.0f, 1.0f, 1.0f];
-    internal static readonly float[] MP_SIZE_WEIGHTS = [0.0f, 0.0f, 2.0f, 3.0f, 9.0f, 6.0f, 4.0f, 2.0f, 1.0f];
+    internal static global::System.ReadOnlySpan<float> SP_SIZE_WEIGHTS => [0.0f, 0.0f, 3.0f, 9.0f, 6.0f, 2.0f, 1.0f, 1.0f, 1.0f];
+    internal static global::System.ReadOnlySpan<float> MP_SIZE_WEIGHTS => [0.0f, 0.0f, 2.0f, 3.0f, 9.0f, 6.0f, 4.0f, 2.0f, 1.0f];
     internal const int MAX_RANK = 25;
 }

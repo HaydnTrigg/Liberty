@@ -1,4 +1,6 @@
 global using static Liberty.Game.Common.HpAttachmentType;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Liberty.Game.Common;
 
@@ -145,7 +147,7 @@ public static partial class Archetype
         bool enumerate(Archetype.Root? arch);
     }
 
-    public partial class Root : IClone<Root>
+    public partial class Root
     {
         public virtual Archetype.AClassType get_class_type()
         {
@@ -170,7 +172,7 @@ public static partial class Archetype
         public Archetype.ICliObj? cliObj;
         public ID_String archID = new();
         public CacheString archName = new();
-        public uint type;
+        public ObjectType type;
         public uint idsName;
         public uint idsInfo;
         public float hitPoints;
@@ -183,14 +185,7 @@ public static partial class Archetype
         public int refCount;
         public int engineIndex;
         public Liberty.Engine.Scene.Animation.ScriptSet? scriptIndex;
-        public StdMap<uint, PhyArch.Part> phyParts = new(() => new PhyArch.Part());
-
-        public Root Clone()
-        {
-            Root copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
+        public Dictionary<uint, PhyArch.Part> phyParts = [];
 
         public void CopyFrom(Root other)
         {
@@ -206,11 +201,15 @@ public static partial class Archetype
 
             if (!ReferenceEquals(phyParts, other.phyParts))
             {
-                foreach (ref StdPair<uint, PhyArch.Part> entry in phyParts)
+                foreach (PhyArch.Part part in phyParts.Values)
                 {
-                    entry.second.Delete();
+                    part.Delete();
                 }
-                phyParts.CopyFrom(other.phyParts.CloneDeep());
+                phyParts.Clear();
+                foreach ((uint id, PhyArch.Part part) in other.phyParts)
+                {
+                    phyParts.Add(id, part.Clone());
+                }
             }
             archID = other.archID;
             archName = other.archName;
@@ -230,7 +229,7 @@ public static partial class Archetype
         }
     }
 
-    public partial class FuseIgnition : IClone<FuseIgnition>
+    public partial class FuseIgnition
     {
         public ID_String fuse = new();
         public float fuseT;
@@ -242,15 +241,22 @@ public static partial class Archetype
         }
     }
 
-    public partial class FuseIgnitionList : StdList<Archetype.FuseIgnition>
+    public partial class FuseIgnitionList : List<Archetype.FuseIgnition>
     {
         public void CopyFrom(FuseIgnitionList other)
         {
-            CopyFromDeep(other);
+            if (other != this)
+            {
+                Clear();
+                foreach (Archetype.FuseIgnition ignition in other)
+                {
+                    Add(ignition.Clone());
+                }
+            }
         }
     }
 
-    public partial class DockHardpointInfo : IClone<DockHardpointInfo>
+    public partial class DockHardpointInfo
     {
         public float radius;
         public CacheString hardpoint = new();
@@ -273,7 +279,7 @@ public static partial class Archetype
         }
     }
 
-    public partial class ShieldLink : IClone<ShieldLink>
+    public partial class ShieldLink
     {
         public ShieldLink()
         {
@@ -283,7 +289,7 @@ public static partial class Archetype
         public ID_String shieldArch = new();
         public ushort shieldID;
         public CacheString hardpoint = new();
-        public StdVector<CacheString> linkedHardpoints = new();
+        public List<CacheString> linkedHardpoints = [];
 
         public ShieldLink Clone()
         {
@@ -297,7 +303,8 @@ public static partial class Archetype
             shieldArch = other.shieldArch;
             shieldID = other.shieldID;
             hardpoint = other.hardpoint;
-            linkedHardpoints.CopyFrom(other.linkedHardpoints);
+            linkedHardpoints.Clear();
+            linkedHardpoints.AddRange(other.linkedHardpoints);
         }
     }
 
@@ -305,7 +312,7 @@ public static partial class Archetype
     {
         public bool dock_terminal_valid(int terminal)
         {
-            return terminal != -1 && (uint)terminal < (uint)dockInfo.size();
+            return terminal != -1 && (uint)terminal < (uint)dockInfo.Count;
         }
 
         public override Archetype.AClassType get_class_type()
@@ -315,11 +322,11 @@ public static partial class Archetype
 
         public Archetype.CollisionGroup? collisionGroups;
         public SubObjectID.ShieldIdMaker shieldIDMaker = new();
-        public StdVector<Archetype.ShieldLink> shieldLinks = new(() => new Archetype.ShieldLink());
+        public List<Archetype.ShieldLink> shieldLinks = [];
         public Archetype.FuseIgnitionList fuseIgnitions = new();
         public bool nomad;
         public bool dockingCamera;
-        public StdVector<Archetype.DockHardpointInfo> dockInfo = new(() => new Archetype.DockHardpointInfo());
+        public List<Archetype.DockHardpointInfo> dockInfo = [];
 
         public void CopyFrom(EqObj other)
         {
@@ -330,11 +337,13 @@ public static partial class Archetype
 
             base.CopyFrom(other);
             shieldIDMaker = other.shieldIDMaker;
-            shieldLinks.CopyFromDeep(other.shieldLinks);
+            shieldLinks.Clear();
+            shieldLinks.AddRange(other.shieldLinks.Select(element => element.Clone()));
             fuseIgnitions.CopyFrom(other.fuseIgnitions);
             nomad = other.nomad;
             dockingCamera = other.dockingCamera;
-            dockInfo.CopyFromDeep(other.dockInfo);
+            dockInfo.Clear();
+            dockInfo.AddRange(other.dockInfo.Select(element => element.Clone()));
 
             while (collisionGroups != null)
             {
@@ -369,14 +378,14 @@ public static partial class Archetype
 
     public partial class Ship : Archetype.EqObj, CommReferrable
     {
-        public partial class HpType : IClone<HpType>
+        public partial class HpType
         {
             public HpAttachmentType type;
-            public StdVector<CacheString> hardpoints = new();
+            public List<CacheString> hardpoints = [];
 
             public HpType Clone()
             {
-                return new HpType { type = type, hardpoints = hardpoints.Clone() };
+                return new HpType { type = type, hardpoints = [.. hardpoints] };
             }
         }
 
@@ -403,7 +412,7 @@ public static partial class Archetype
         public float strafeForce;
         public float strafePowerUsage;
         public float maxBankAngle;
-        public StdVector<Archetype.Ship.HpType> hpTypes = new(() => new Archetype.Ship.HpType());
+        public List<Archetype.Ship.HpType> hpTypes = [];
         public int nanobotLimit;
         public int shieldBatteryLimit;
 
@@ -437,7 +446,8 @@ public static partial class Archetype
             strafeForce = other.strafeForce;
             strafePowerUsage = other.strafePowerUsage;
             maxBankAngle = other.maxBankAngle;
-            hpTypes.CopyFromDeep(other.hpTypes);
+            hpTypes.Clear();
+            hpTypes.AddRange(other.hpTypes.Select(element => element.Clone()));
             nanobotLimit = other.nanobotLimit;
             shieldBatteryLimit = other.shieldBatteryLimit;
         }
@@ -891,7 +901,7 @@ public static partial class Archetype
         public float rebuildPowerDraw;
         public float offlineThreshold;
         public float offlineRebuildTime;
-        public StdVector<HpAttachmentType> hpShieldTypes = new();
+        public List<HpAttachmentType> hpShieldTypes = [];
 
         public void CopyFrom(Archetype.ShieldGenerator other)
         {
@@ -904,7 +914,8 @@ public static partial class Archetype
             rebuildPowerDraw = other.rebuildPowerDraw;
             offlineThreshold = other.offlineThreshold;
             offlineRebuildTime = other.offlineRebuildTime;
-            hpShieldTypes.CopyFrom(other.hpShieldTypes);
+            hpShieldTypes.Clear();
+            hpShieldTypes.AddRange(other.hpShieldTypes);
         }
     }
 
@@ -966,7 +977,7 @@ public static partial class Archetype
         public float turnRate;
         public float[] turretLimits = new float[4];
         public bool autoTurret;
-        public StdVector<HpAttachmentType> hpGunTypes = new();
+        public List<HpAttachmentType> hpGunTypes = [];
         public bool munitionRangeValid;
         public float munitionRange;
 
@@ -977,7 +988,8 @@ public static partial class Archetype
             turnRate = other.turnRate;
             global::System.Array.Copy(other.turretLimits, turretLimits, turretLimits.Length);
             autoTurret = other.autoTurret;
-            hpGunTypes.CopyFrom(other.hpGunTypes);
+            hpGunTypes.Clear();
+            hpGunTypes.AddRange(other.hpGunTypes);
             munitionRangeValid = other.munitionRangeValid;
             munitionRange = other.munitionRange;
         }
@@ -1151,7 +1163,7 @@ public static partial class Archetype
         }
     }
 
-    public partial class DamageObjInfo : IClone<DamageObjInfo>
+    public partial class DamageObjInfo
     {
         public DamageObjInfo Clone()
         {
@@ -1166,18 +1178,30 @@ public static partial class Archetype
         public ID_String dmgObj = new();
     }
 
-    public partial class DamageObjInfoList : StdList<Archetype.DamageObjInfo>
+    public partial class DamageObjInfoList : List<Archetype.DamageObjInfo>
     {
         public bool IsValid()
         {
-            for (StdList<Archetype.DamageObjInfo>.Iterator it = begin(); it != end(); ++it)
+            foreach (Archetype.DamageObjInfo info in this)
             {
-                if (it.Value.dmgHp.value.Length == 0 || (it.Value.dmgObj.id & 0x3FFFFFFF) == 0)
+                if (info.dmgHp.value.Length == 0 || (info.dmgObj.id & 0x3FFFFFFF) == 0)
                 {
                     return false;
                 }
             }
             return true;
+        }
+
+        public void CopyFrom(DamageObjInfoList other)
+        {
+            if (other != this)
+            {
+                Clear();
+                foreach (Archetype.DamageObjInfo info in other)
+                {
+                    Add(info.Clone());
+                }
+            }
         }
 
         public DamageObjInfoList()
@@ -1191,7 +1215,7 @@ public static partial class Archetype
         public void Delete() => Destruct();
     }
 
-    public partial class CollisionGroup : IClone<CollisionGroup>
+    public partial class CollisionGroup
     {
         public Archetype.CollisionGroup? next;
         public ushort id;
@@ -1240,8 +1264,8 @@ public static partial class Archetype
             separationExplosion = other.separationExplosion;
             debrisType = other.debrisType;
             explosionResistance = other.explosionResistance;
-            parentDmgObjs.CopyFromDeep(other.parentDmgObjs);
-            groupDmgObjs.CopyFromDeep(other.groupDmgObjs);
+            parentDmgObjs.CopyFrom(other.parentDmgObjs);
+            groupDmgObjs.CopyFrom(other.groupDmgObjs);
             fuses.CopyFrom(other.fuses);
             linkedEquipType = other.linkedEquipType;
             linkedEquipDamage = other.linkedEquipDamage;

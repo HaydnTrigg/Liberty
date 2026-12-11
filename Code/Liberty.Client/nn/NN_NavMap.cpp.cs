@@ -1,4 +1,10 @@
 
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Liberty.Files.Text;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_NavMap_cpp;
 
@@ -9,7 +15,7 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private Object3D universeMap = new();
     private Vector labelPlace;
     private float zoom;
-    private StdList<NavMapObject?> objects = new();
+    private List<NavMapObject?> objects = [];
     private bool opened;
     private Vector mapCorner;
     private Vector mapSize;
@@ -26,7 +32,7 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private Vector moveFrom;
     private float moveReach;
     private int nextView;
-    private uint shownTypes;
+    private ObjectType shownTypes;
     private NavMapObject? playerMarker;
     private NavMapObject?[] waypointMarks = new NavMapObject?[99];
     private NavMapObject?[] objectiveMarks = new NavMapObject?[99];
@@ -46,15 +52,15 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private WinControl? selectObjectButton;
     private WinControl? shipButton;
     private WinControl? closeButton;
-    private StdList<NavMapJump?> jumps = new();
+    private List<NavMapJump?> jumps = [];
     private Vector zoomedMapPosition;
     private Vector zoomedMap2Position;
     private bool resourcesLoaded;
     private uint positionBase;
     private Vector basePosition;
-    private StdVector<NavMapLane> lanes = new(() => new NavMapLane());
-    private StdVector<NavMapRing> rings = new(() => new NavMapRing());
-    private StdVector<NavMapLabel> labels = new(() => new NavMapLabel());
+    private List<NavMapLane> lanes = [];
+    private List<NavMapRing> rings = [];
+    private List<NavMapLabel> labels = [];
     private Universe.ISystem? requestedSystem;
     private bool layoutPending;
     private bool drawn;
@@ -97,9 +103,9 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private WinControl? patrolButton;
     private WinControl? missionButton;
     private WinControl? modeTitle;
-    private StdVector<uint> objectiveZones = new();
+    private List<uint> objectiveZones = [];
     private Shape?[] batchShapes = new Shape?[9];
-    private StdVector<Universe.IZone?> zones = new();
+    private List<Universe.IZone?> zones = [];
     private int objectiveKey;
     private Vector objectivePosition;
     private uint objectiveSystem;
@@ -176,9 +182,9 @@ public partial class NeuroNetNavMap : WinControl, Event.Handler, ButtonMover
     private UIScroll? listScroll;
     private TextControl?[] listHeaders = new TextControl?[2];
     private bool byName;
-    private StdVector<NavMapEntry> entries = new(() => new NavMapEntry());
-    private StdVector<WString> names = new(() => new WString());
-    private StdVector<WString> systems = new(() => new WString());
+    private List<NavMapEntry> entries = [];
+    private List<WString> names = [];
+    private List<WString> systems = [];
     private bool listBuilt;
     private int listFirst;
 
@@ -299,15 +305,15 @@ public partial class NeuroNetNavMap
 
         if (rpVertexBuffer == null)
         {
-            rpVertexBuffer = ClientDALib.Pipeline;
+            rpVertexBuffer = RenderHost.Pipeline;
         }
         if (rpIndexBuffer == null)
         {
-            rpIndexBuffer = ClientDALib.Pipeline;
+            rpIndexBuffer = RenderHost.Pipeline;
         }
         if (rpDraw == null)
         {
-            rpDraw = ClientDALib.Pipeline;
+            rpDraw = RenderHost.Pipeline;
         }
 
         hiddenSystems[0] = Universe.get_system_id("St02");
@@ -359,11 +365,11 @@ public partial class NeuroNetNavMap
             rpDraw = null;
         }
 
-        for (int i = 0; i < systems.size(); i++)
+        for (int i = 0; i < systems.Count; i++)
         {
             systems[i].Delete();
         }
-        for (int i = 0; i < names.size(); i++)
+        for (int i = 0; i < names.Count; i++)
         {
             names[i].Delete();
         }
@@ -382,12 +388,12 @@ public partial class NeuroNetNavMap
 
     private void delete_objects()
     {
-        jumps.clear();
+        jumps.Clear();
         foreach (NavMapObject? @object in objects)
         {
             @object!.Delete();
         }
-        objects.clear();
+        objects.Clear();
         global::System.Array.Clear(waypointMarks);
         global::System.Array.Clear(objectiveMarks);
     }
@@ -398,10 +404,10 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        byte state = 0;
+        VisitFlags state = VisitFlags.NONE;
         Player_GetVisitedState(@object.id, ref state);
         @object.visit |= state;
-        @object.shown = (@object.visit & VISITED_SEEN) != 0;
+        @object.shown = (@object.visit & VisitFlags.SEEN) != 0;
     }
 
     private bool is_hidden(Universe.ISystem? system)
@@ -425,13 +431,13 @@ public partial class NeuroNetNavMap
     {
         if (is_hidden(shownSystem))
         {
-            systemTitle!.handle_message(TEXT_SET_IDS, IDS_HIDDEN_SYSTEM, 0);
+            systemTitle!.replace_text_ids(IDS_HIDDEN_SYSTEM);
             return;
         }
         string text = "";
         LoadResourceString(shownSystem!.get_name(), ref text, neuroNetBufferSize);
         text = text.ToUpperInvariant();
-        systemTitle!.handle_message(TEXT_SET_TEXT, text, 0);
+        systemTitle!.replace_text(text);
     }
 
     private static float[] setup_rowY = new float[] { 0.181f, 0.046f, -0.089f };
@@ -442,7 +448,7 @@ public partial class NeuroNetNavMap
 
     private static uint[] setup_legendIds = new uint[] { 0x553, 0x555, 0x556, 0x557, 0x3AF };
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         briefing = MissionBriefing_IsOpeningMap();
         set_model("Interface\\NeuroNet\\NavMap\\NewNavMap\\navmap_background.cmp", null);
@@ -490,7 +496,7 @@ public partial class NeuroNetNavMap
         physicalButton = create_button_control("NavMapPhysicalFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_filter_physical.3db", null, "ui_filter_select", null,
             new Vector(-0.092f, 0.295f, 0.0f), null, buttonSize, false, false, 0x4D3, 0, 0);
-        physicalButton!.handle_message(WIN_SET_SELECTED, 1, 0);
+        physicalButton!.set_selected(true);
         politicalButton = create_button_control("NavMapPoliticalFilter",
             "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_filter_political.3db", null, "ui_filter_select", null,
             new Vector(-0.046f, 0.295f, 0.0f), null, buttonSize, false, false, 0x4D4, 0, 0);
@@ -574,11 +580,11 @@ public partial class NeuroNetNavMap
 
         popupBridge = create_static("NavMapOptionBridge", "Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_selector.3db",
             new Vector(0.0f, 0.0f, 0.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
-        popupBridge!.handle_message(WIN_HIDE, 1, 0);
+        popupBridge!.hide();
 
         for (int i = 0; i < 3; i++)
         {
-            string name1 = CFormat.Sprintf("NavMapMissionObjective%d", i + 1);
+            string name1 = $"NavMapMissionObjective{(i + 1)}";
             rowFrames[i] = create_wire_static(name1, new Vector(PANEL_RIGHT - 0.547f, setup_rowY[i], 0.0f), new Vector(0.146f, 0.068f, 0.0f),
                 false, 0, 0);
         }
@@ -586,7 +592,7 @@ public partial class NeuroNetNavMap
             0.285f, 0, 5, 3, false);
         for (int i = 0; i < 3; i++)
         {
-            string name2 = CFormat.Sprintf("NavMapMissionObjectiveText%d", i + 1);
+            string name2 = $"NavMapMissionObjectiveText{(i + 1)}";
             rowTexts[i] = create_text(name2, "NewsMission", new Vector(PANEL_RIGHT - 0.686f, ROW_TEXT_Y[i], 0.0f), null, 0.285f,
                 0.03f, 0, 0, 0, true);
             rowTexts[i]!.block!.set_wrap(true);
@@ -607,13 +613,13 @@ public partial class NeuroNetNavMap
         string name;
         for (int i = 0; i < 8; i++)
         {
-            name = Text.Fit(CFormat.Sprintf("NavMapGridLetter%c", 'A' + i), 255);
+            name = $"NavMapGridLetter{((char)('A' + i))}";
             gridColumns[i] = create_text(name, "Normal", new Vector(i * 0.07f - 0.279f, -0.294f, 0.0f), null, 0.08f, 0.03f,
                 (int)(FmtStrIds.IDS_GRID_LETTERS + (uint)i), 1, 0, true);
         }
         for (int i = 0; i < 8; i++)
         {
-            name = Text.Fit(CFormat.Sprintf("NavMapGridNumber%d", i + 1), 255);
+            name = $"NavMapGridNumber{(i + 1)}";
             gridRows[i] = create_text(name, "Normal", new Vector(-0.309f, 0.252f - i * 0.07f, 0.0f), null, 0.032f, 0.03f, (int)(IDS_GRID_ROW + (uint)i), 1, 0, true);
         }
 
@@ -621,7 +627,7 @@ public partial class NeuroNetNavMap
         {
             legendLabels[i] = create_text(setup_legendNames[i], "Normal", new Vector(-0.159f, setup_legendY[i], 0.0f), null, 0.53f, 0.03f,
                 (int)setup_legendIds[i], 0, 0, true);
-            legendLabels[i]!.handle_message(WIN_HIDE, 1, 0);
+            legendLabels[i]!.hide();
             SetTextColor(legendLabels[i], colorLightBlue, true);
         }
 
@@ -635,9 +641,9 @@ public partial class NeuroNetNavMap
         for (int i = 0; i < 15; i++)
         {
             float y = 0.171f - i * 0.03f;
-            name = Text.Fit(CFormat.Sprintf("NavMapBaseText%d", i), 255);
+            name = $"NavMapBaseText{i}";
             listNames[i] = create_text(name, "ItemName", new Vector(-0.259f, y, 0.0f), null, 0.39f, 0.03f, 0, 0, 0, true);
-            name = Text.Fit(CFormat.Sprintf("NavMapBaseSystemText%d", i), 255);
+            name = $"NavMapBaseSystemText{i}";
             listSystems[i] = create_text(name, "ItemName", new Vector(0.019f, y, 0.0f), null, 0.21f, 0.03f, 0, 0, 0, true);
         }
         listScroll = create_scroll("NavMapBaseListScroll", new Vector(0.829f, -0.058f, 0.0f), 0.019f, 0.406f, 0, 5, 3, false);
@@ -660,7 +666,7 @@ public partial class NeuroNetNavMap
         {
             mapMode = MODE_PHYSICAL;
         }
-        labelButton!.handle_message(WIN_SET_SELECTED, labelsShown, 0);
+        labelButton!.set_selected(labelsShown);
         set_mode(mapMode);
         select_reputation_view(reputationView);
         hide();
@@ -681,8 +687,8 @@ public partial class NeuroNetNavMap
         zoomedMap2.load("Interface\\NeuroNet\\NavMap\\NewNavMap\\zoomedmap_liberty.3db", null, true);
         universeMap.load("Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_prettymap.3db", null, true);
 
-        DALib.Engine.SetPosition(zoomedMap.instance, zoomedMapPosition);
-        Transform transform = DALib.Engine.GetTransform(zoomedMap.instance);
+        EngineHost.Engine.SetPosition(zoomedMap.instance, zoomedMapPosition);
+        Transform transform = EngineHost.Engine.GetTransform(zoomedMap.instance);
         for (int row = 0; row < 3; row++)
         {
             for (int column = 0; column < 3; column++)
@@ -690,20 +696,20 @@ public partial class NeuroNetNavMap
                 transform.Orientation[row, column] *= 1.5f;
             }
         }
-        DALib.Engine.SetTransform(zoomedMap.instance, transform);
-        DALib.Engine.UpdateInstance(zoomedMap.instance, 0, 0.0f);
+        EngineHost.Engine.SetTransform(zoomedMap.instance, transform);
+        EngineHost.Engine.UpdateInstance(zoomedMap.instance, 0, 0.0f);
 
-        DALib.Engine.SetPosition(zoomedMap2.instance, zoomedMapPosition);
-        DALib.Engine.UpdateInstance(zoomedMap2.instance, 0, 0.0f);
+        EngineHost.Engine.SetPosition(zoomedMap2.instance, zoomedMapPosition);
+        EngineHost.Engine.UpdateInstance(zoomedMap2.instance, 0, 0.0f);
 
-        DALib.Engine.SetPosition(universeMap.instance, zoomedMapPosition);
-        transform = DALib.Engine.GetTransform(universeMap.instance);
+        EngineHost.Engine.SetPosition(universeMap.instance, zoomedMapPosition);
+        transform = EngineHost.Engine.GetTransform(universeMap.instance);
         transform.Orientation[0, 0] *= 1.175f;
         transform.Orientation[1, 1] *= 1.5f;
-        DALib.Engine.SetTransform(universeMap.instance, transform);
-        DALib.Engine.UpdateInstance(universeMap.instance, 0, 0.0f);
+        EngineHost.Engine.SetTransform(universeMap.instance, transform);
+        EngineHost.Engine.UpdateInstance(universeMap.instance, 0, 0.0f);
 
-        shapes.load("Interface\\NeuroNet\\NavMap\\NewNavMap\\NavMapTextures.ini", DALib.Data);
+        shapes.load("Interface\\NeuroNet\\NavMap\\NewNavMap\\NavMapTextures.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
         for (int i = 0; i < 9; i++)
         {
             batchShapes[i] = shapes.find_shape(batchShapeNames[i]);
@@ -711,7 +717,7 @@ public partial class NeuroNetNavMap
         waypathShape = shapes.find_shape("nav_waypathtexture");
         for (int i = 0; i < 16; i++)
         {
-            string name = CFormat.Sprintf("TLRanimated_%.2d", i + 1);
+            string name = $"TLRanimated_{(i + 1):D2}";
             laneShapes[i] = shapes.find_shape(name);
         }
     }
@@ -771,12 +777,12 @@ public partial class NeuroNetNavMap
 
         for (int i = 0; i < 10; i++)
         {
-            string file = CFormat.Sprintf("Interface\\NeuroNet\\NavMap\\NewNavMap\\waypoint%d.3db", i);
+            string file = $"Interface\\NeuroNet\\NavMap\\NewNavMap\\waypoint{i}.3db";
             digits[i].load(file, null, true);
             digits[i].set_color(colorYellow);
-            Transform transform = DALib.Engine.GetTransform(digits[i].instance);
+            Transform transform = EngineHost.Engine.GetTransform(digits[i].instance);
             transform.Orientation.Scale(0.6f);
-            DALib.Engine.SetTransform(digits[i].instance, transform);
+            EngineHost.Engine.SetTransform(digits[i].instance, transform);
         }
     }
 
@@ -785,7 +791,7 @@ public partial class NeuroNetNavMap
         scale = 1.0f;
         for (Universe.ISystem? system = Universe.GetFirstSystem(); system != null; system = Universe.GetNextSystem())
         {
-            float radius = (float)(CRuntime.rand() * 2000 / 0x8000 + 3000);
+            float radius = GameRandom.Next(2000) + 3000;
             ref readonly Vector grid = ref system.get_position();
             Vector position = default;
             position.X = grid.X * (1.0f / 15.0f) * 200000.0f - 100000.0f;
@@ -799,9 +805,9 @@ public partial class NeuroNetNavMap
                 continue;
             }
             @object.system = system;
-            @object.colorKind = CRuntime.rand() * 7 / 0x8000;
-            @object.pulse = (CRuntime.rand() * 900 / 0x8000 + 100) * 0.001f;
-            @object.pulseSpeed = (CRuntime.rand() * 100 / 0x8000 + 1) * 0.01f;
+            @object.colorKind = GameRandom.Next(7);
+            @object.pulse = (GameRandom.Next(900) + 100) * 0.001f;
+            @object.pulseSpeed = (GameRandom.Next(100) + 1) * 0.01f;
             @object.baseRadius = radius;
             refresh_visit(@object);
         }
@@ -810,8 +816,8 @@ public partial class NeuroNetNavMap
 
     private void add_system_objects()
     {
-        lanes.clear();
-        rings.clear();
+        lanes.Clear();
+        rings.Clear();
         uint count = shownSystem!.get_object_count();
         if (is_hidden(shownSystem))
         {
@@ -832,7 +838,7 @@ public partial class NeuroNetNavMap
                 continue;
             }
 
-            uint type = solar.type;
+            ObjectType type = solar.type;
             if ((type & OBJ_TRADELANE_RING) != 0)
             {
                 NavMapRing ring = new();
@@ -840,7 +846,7 @@ public partial class NeuroNetNavMap
                 ring.position = @object.position;
                 ring.nextRing = @object.nextRing;
                 ring.prevRing = @object.prevRing;
-                rings.push_back(ring);
+                rings.Add(ring);
                 if (@object.prevRing.Length != 0 && @object.nextRing.Length != 0)
                 {
                     type = OBJ_NONE;
@@ -872,7 +878,7 @@ public partial class NeuroNetNavMap
         build_lanes();
         if (is_hidden(shownSystem))
         {
-            zones.clear();
+            zones.Clear();
         }
         else
         {
@@ -880,13 +886,13 @@ public partial class NeuroNetNavMap
         }
         if (!has_visited_system())
         {
-            lanes.clear();
+            lanes.Clear();
         }
     }
 
     private void build_lanes()
     {
-        int count = rings.size();
+        int count = rings.Count;
         for (int i = 0; i < count; i++)
         {
             NavMapRing ring = rings[i];
@@ -904,11 +910,11 @@ public partial class NeuroNetNavMap
                 for (int j = 0; j < count; j++)
                 {
                     NavMapRing other = rings[j];
-                    if (other.nickname.Length == 0 || CRuntime.StrICmp(next, other.nickname) != 0)
+                    if (other.nickname.Length == 0 || !string.Equals(next, other.nickname, StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }
-                    lanes.push_back(new NavMapLane { start = from * scale, end = other.position * scale });
+                    lanes.Add(new NavMapLane { start = from * scale, end = other.position * scale });
                     other.nickname = "";
                     from = other.position;
                     if (other.nextRing.Length != 0)
@@ -920,7 +926,7 @@ public partial class NeuroNetNavMap
                 }
             }
         }
-        rings.clear();
+        rings.Clear();
     }
 
     private void get_player_place(ref Vector position, ref float heading)
@@ -994,7 +1000,7 @@ public partial class NeuroNetNavMap
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    private NavMapObject? add_object(int kind, uint type, in Vector position, float radius, string? model, int ids, int infocardIds, float angle, uint id, byte visit)
+    private NavMapObject? add_object(int kind, ObjectType type, in Vector position, float radius, string? model, int ids, int infocardIds, float angle, uint id, VisitFlags visit)
     {
         NavMapObject @object = new();
         @object.kind = kind;
@@ -1016,7 +1022,7 @@ public partial class NeuroNetNavMap
             @object.Delete();
             return null;
         }
-        objects.push_back(@object);
+        objects.Add(@object);
         return @object;
     }
 
@@ -1033,7 +1039,7 @@ public partial class NeuroNetNavMap
         Transform model = Transform.Identity;
         if (@object.is_valid())
         {
-            model = DALib.Engine.GetTransform(@object.instance);
+            model = EngineHost.Engine.GetTransform(@object.instance);
         }
         WinSize box = new(0.19f, 0.28f, 0.0f);
         Transform panel = model;
@@ -1205,15 +1211,15 @@ public partial class NeuroNetNavMap
         {
             if (view == VIEW_UNIVERSE)
             {
-                ClientDALib.Renderer!.RenderInstance(camera, universeMap.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
+                RenderHost.Renderer.RenderInstance(camera, universeMap.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
             }
             if (view == VIEW_SYSTEM || (nextView == VIEW_SYSTEM && view != VIEW_UNIVERSE))
             {
-                ClientDALib.Renderer!.RenderInstance(camera, zoomedMap.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
+                RenderHost.Renderer.RenderInstance(camera, zoomedMap.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
             }
             if (view == VIEW_ZOOMED || nextView == VIEW_ZOOMED)
             {
-                ClientDALib.Renderer!.RenderInstance(camera, zoomedMap2.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
+                RenderHost.Renderer.RenderInstance(camera, zoomedMap2.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
             }
             if (view == VIEW_UNIVERSE)
             {
@@ -1226,7 +1232,7 @@ public partial class NeuroNetNavMap
                 draw_lanes();
             }
             draw_routes();
-            if (GetConfigOption((int)CONFIG_OBJECTS) != 0)
+            if (ConfigOptionOn(CONFIG_OBJECTS))
             {
                 draw_objects();
             }
@@ -1234,33 +1240,33 @@ public partial class NeuroNetNavMap
         }
         else
         {
-            Transform saved = DALib.Engine.GetTransform(zoomedMap.instance);
+            Transform saved = EngineHost.Engine.GetTransform(zoomedMap.instance);
             Transform full = Transform.Identity;
             full.Translation.Z = MAP_DEPTH;
-            DALib.Engine.SetTransform(zoomedMap.instance, full);
-            DALib.Engine.UpdateInstance(zoomedMap.instance, 0, 0.0f);
-            ClientDALib.Renderer!.RenderInstance(camera, zoomedMap.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
-            DALib.Engine.SetTransform(zoomedMap.instance, saved);
-            DALib.Engine.UpdateInstance(zoomedMap.instance, 0, 0.0f);
+            EngineHost.Engine.SetTransform(zoomedMap.instance, full);
+            EngineHost.Engine.UpdateInstance(zoomedMap.instance, 0, 0.0f);
+            RenderHost.Renderer.RenderInstance(camera, zoomedMap.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
+            EngineHost.Engine.SetTransform(zoomedMap.instance, saved);
+            EngineHost.Engine.UpdateInstance(zoomedMap.instance, 0, 0.0f);
             if (mapMode == MODE_LEGEND)
             {
                 if (legend.instance == -1)
                 {
                     legend.load("Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_legend.3db", null, false);
-                    DALib.Engine.SetPosition(legend.instance, zoomedMapPosition);
-                    Transform scaled = DALib.Engine.GetTransform(legend.instance);
+                    EngineHost.Engine.SetPosition(legend.instance, zoomedMapPosition);
+                    Transform scaled = EngineHost.Engine.GetTransform(legend.instance);
                     scaled.Orientation[0, 0] *= 1.175f;
                     scaled.Orientation[1, 1] *= 1.5f;
-                    DALib.Engine.SetTransform(legend.instance, scaled);
-                    DALib.Engine.UpdateInstance(legend.instance, 0, 0.0f);
+                    EngineHost.Engine.SetTransform(legend.instance, scaled);
+                    EngineHost.Engine.UpdateInstance(legend.instance, 0, 0.0f);
                 }
-                ClientDALib.Renderer!.RenderInstance(camera, legend.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
+                RenderHost.Renderer.RenderInstance(camera, legend.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
             }
         }
         if (fading)
         {
             zoomedMap.set_color(new RGBA(255, 255, 255, (byte)FloatToInt(moveFade * 255.0f)));
-            ClientDALib.Renderer!.RenderInstance(camera, zoomedMap.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
+            RenderHost.Renderer.RenderInstance(camera, zoomedMap.instance, 1.0f, MAP_RENDER_FLAGS, null, null);
             zoomedMap.set_color(new RGBA(255, 255, 255, 255));
         }
 
@@ -1395,7 +1401,7 @@ public partial class NeuroNetNavMap
                 }
                 else if (view == VIEW_ZOOMED)
                 {
-                    Vector position1 = DALib.Engine.GetPosition(@object.model.instance);
+                    Vector position1 = EngineHost.Engine.GetPosition(@object.model.instance);
                     float dx = position1.X - pan.X;
                     float dy = position1.Y - pan.Y;
                     if (dy * dy + dx * dx > 0.3f)
@@ -1421,42 +1427,42 @@ public partial class NeuroNetNavMap
             int instance = @object.model.instance;
             if (!drawn || (@object.kind != NAVOBJ_WAYPOINT && @object.kind != NAVOBJ_OBJECTIVE))
             {
-                ClientDALib.Renderer!.RenderInstance(camera, instance, 1.0f, OBJECT_RENDER_FLAGS, null, null);
+                RenderHost.Renderer.RenderInstance(camera, instance, 1.0f, OBJECT_RENDER_FLAGS, null, null);
                 continue;
             }
 
             if (number == 0)
             {
-                Transform saved = DALib.Engine.GetTransform(instance);
+                Transform saved = EngineHost.Engine.GetTransform(instance);
                 Transform scaled = saved;
                 scaled.Orientation.Scale(0.4f);
-                DALib.Engine.SetTransform(instance, scaled);
-                DALib.Engine.UpdateInstance(instance, 0, 0.0f);
-                ClientDALib.Renderer!.RenderInstance(camera, instance, 1.0f, OBJECT_RENDER_FLAGS, null, null);
-                DALib.Engine.SetTransform(instance, saved);
-                DALib.Engine.UpdateInstance(instance, 0, 0.0f);
+                EngineHost.Engine.SetTransform(instance, scaled);
+                EngineHost.Engine.UpdateInstance(instance, 0, 0.0f);
+                RenderHost.Renderer.RenderInstance(camera, instance, 1.0f, OBJECT_RENDER_FLAGS, null, null);
+                EngineHost.Engine.SetTransform(instance, saved);
+                EngineHost.Engine.UpdateInstance(instance, 0, 0.0f);
                 continue;
             }
 
-            ClientDALib.Renderer!.RenderInstance(camera, instance, 1.0f, OBJECT_RENDER_FLAGS, null, null);
-            Vector position = DALib.Engine.GetPosition(instance);
+            RenderHost.Renderer.RenderInstance(camera, instance, 1.0f, OBJECT_RENDER_FLAGS, null, null);
+            Vector position = EngineHost.Engine.GetPosition(instance);
             if (number < 10)
             {
                 int digit = digits[number].instance;
-                DALib.Engine.SetPosition(digit, position);
-                DALib.Engine.UpdateInstance(digit, 0, 0.0f);
-                ClientDALib.Renderer!.RenderInstance(camera, digit, 1.0f, OBJECT_RENDER_FLAGS, null, null);
+                EngineHost.Engine.SetPosition(digit, position);
+                EngineHost.Engine.UpdateInstance(digit, 0, 0.0f);
+                RenderHost.Renderer.RenderInstance(camera, digit, 1.0f, OBJECT_RENDER_FLAGS, null, null);
             }
             else
             {
                 int tens = digits[number / 10].instance;
-                DALib.Engine.SetPosition(tens, new Vector(position.X - DIGIT_OFFSET, position.Y, position.Z));
-                DALib.Engine.UpdateInstance(tens, 0, 0.0f);
-                ClientDALib.Renderer!.RenderInstance(camera, tens, 1.0f, OBJECT_RENDER_FLAGS, null, null);
+                EngineHost.Engine.SetPosition(tens, new Vector(position.X - DIGIT_OFFSET, position.Y, position.Z));
+                EngineHost.Engine.UpdateInstance(tens, 0, 0.0f);
+                RenderHost.Renderer.RenderInstance(camera, tens, 1.0f, OBJECT_RENDER_FLAGS, null, null);
                 int ones = digits[number % 10].instance;
-                DALib.Engine.SetPosition(ones, new Vector(position.X + DIGIT_OFFSET, position.Y, position.Z));
-                DALib.Engine.UpdateInstance(ones, 0, 0.0f);
-                ClientDALib.Renderer!.RenderInstance(camera, ones, 1.0f, OBJECT_RENDER_FLAGS, null, null);
+                EngineHost.Engine.SetPosition(ones, new Vector(position.X + DIGIT_OFFSET, position.Y, position.Z));
+                EngineHost.Engine.UpdateInstance(ones, 0, 0.0f);
+                RenderHost.Renderer.RenderInstance(camera, ones, 1.0f, OBJECT_RENDER_FLAGS, null, null);
             }
         }
     }
@@ -1474,7 +1480,7 @@ public partial class NeuroNetNavMap
         }
         if (shown != shipButton!.visible)
         {
-            shipButton.handle_message(WIN_HIDE, !shown, 0);
+            shipButton.set_shown(shown);
         }
 
         if (popupOpen)
@@ -1778,7 +1784,7 @@ public partial class NeuroNetNavMap
         if (bestPathFailed)
         {
             bestPathFailed = false;
-            noBestPathText!.handle_message(WIN_HIDE, 0, 0);
+            noBestPathText!.show();
             noBestPathTime = 8.0f;
         }
         if (noBestPathTime > 0.0f)
@@ -1786,7 +1792,7 @@ public partial class NeuroNetNavMap
             noBestPathTime -= (float)Timing_GetDelta();
             if (noBestPathTime <= 0.0f)
             {
-                noBestPathText!.handle_message(WIN_HIDE, 1, 0);
+                noBestPathText!.hide();
                 noBestPathTime = 0.0f;
             }
         }
@@ -1824,36 +1830,37 @@ public partial class NeuroNetNavMap
         }
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
-        WinControl? control = wParam.Ref as WinControl;
         switch (message)
         {
             case SCROLL_CHANGED:
-                if (control == rowScroll)
-                {
-                    rowFirst = lParam.AsInt();
-                    list_rows();
-                    return 1;
-                }
-                if (control == listScroll)
-                {
-                    listFirst = lParam.AsInt();
-                    list_entries();
-                    return 1;
-                }
-                goto case WIN_CLICKED;
             case WIN_CLICKED:
+                if (message == SCROLL_CHANGED)
+                {
+                    if (sender == rowScroll)
+                    {
+                        rowFirst = value;
+                        list_rows();
+                        return true;
+                    }
+                    if (sender == listScroll)
+                    {
+                        listFirst = value;
+                        list_entries();
+                        return true;
+                    }
+                }
                 if (((ButtonMover)this).IsActive())
                 {
-                    return 0;
+                    return false;
                 }
-                return handle_click(control);
+                return handle_click(sender);
             case WIN_MOUSE_ENTER:
             case WIN_MOUSE_LEAVE:
                 for (int i = 0; i < 3; i++)
                 {
-                    if (control == rowFrames[i])
+                    if (sender == rowFrames[i])
                     {
                         if (message == WIN_MOUSE_ENTER)
                         {
@@ -1863,52 +1870,52 @@ public partial class NeuroNetNavMap
                         {
                             rowOver = -1;
                         }
-                        return 0;
+                        return false;
                     }
                 }
-                return 0;
+                return false;
         }
-        return 0;
+        return false;
     }
 
-    private int handle_click(WinControl? control)
+    private bool handle_click(WinControl? control)
     {
         if (control == universeButton)
         {
             if (moving)
             {
-                return 0;
+                return false;
             }
             begin_fade(VIEW_UNIVERSE);
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_NAV_MAP_FADE);
-            return 0;
+            return false;
         }
         if (control == abortButton)
         {
             show_abort_question();
-            return 0;
+            return false;
         }
         if (control == abortYesButton)
         {
             abort_mission();
-            return 0;
+            return false;
         }
         if (control == abortNoButton)
         {
             SetHidden([abortYesButton, abortYesText, abortNoButton, abortNoText], true);
             show_mission();
-            return 0;
+            return false;
         }
         if (control == closeInfocardButton)
         {
             set_mode(previousMode);
-            return 0;
+            return false;
         }
         if (control == labelButton)
         {
             labelsShown = !labelsShown;
-            labelButton!.handle_message(WIN_SET_SELECTED, labelsShown, 0);
-            return 0;
+            labelButton!.set_selected(labelsShown);
+            return false;
         }
         if (control == infoButton)
         {
@@ -1921,13 +1928,13 @@ public partial class NeuroNetNavMap
             {
                 show_zone_information(popupPoint);
             }
-            return 1;
+            return true;
         }
         if (control == setWaypointButton)
         {
             if (Player_HasMissionText())
             {
-                return 1;
+                return true;
             }
             NavMapObject? @object = find_object(popupPoint, false);
             if (@object != null && @object.kind != NAVOBJ_WAYPOINT && @object.kind != NAVOBJ_OBJECTIVE)
@@ -1945,7 +1952,7 @@ public partial class NeuroNetNavMap
             update_route_buttons();
             list_rows();
             update_jumps();
-            return 1;
+            return true;
         }
         if (control == bestPathButton)
         {
@@ -1974,7 +1981,7 @@ public partial class NeuroNetNavMap
             update_route_buttons();
             list_rows();
             update_jumps();
-            return 1;
+            return true;
         }
         if (control == clearWaypointButton)
         {
@@ -2004,7 +2011,7 @@ public partial class NeuroNetNavMap
             update_route_buttons();
             list_rows();
             update_jumps();
-            return 1;
+            return true;
         }
         if (control == clearWaypointsButton)
         {
@@ -2013,43 +2020,43 @@ public partial class NeuroNetNavMap
             update_route_buttons();
             list_rows();
             update_jumps();
-            return 0;
+            return false;
         }
         if (control == closeButton)
         {
             NeuroNet_CloseWindow();
-            return 1;
+            return true;
         }
         if (control == continueButton)
         {
             MissionBriefing_SetDone();
-            handle_command(WIN_COMMAND_HIDE, 0, 0);
-            return 1;
+            handle_command(WIN_COMMAND_HIDE, null, 0);
+            return true;
         }
         if (control == shipButton)
         {
             requestedSystem = Universe.get_system(Player_GetSystem());
-            return 0;
+            return false;
         }
         if (control == basesButton)
         {
             build_list();
             list_entries();
             set_mode(MODE_BASES);
-            return 0;
+            return false;
         }
 
-        StdPair<WinControl?, int>[] modes =
+        (WinControl? Button, int Mode)[] modes =
         [
-            new(legendButton, MODE_LEGEND), new(physicalButton, MODE_PHYSICAL), new(politicalButton, MODE_POLITICAL),
-            new(patrolButton, MODE_PATROL), new(missionButton, MODE_MISSIONS), new(mineableButton, MODE_MINEABLE)
+            (legendButton, MODE_LEGEND), (physicalButton, MODE_PHYSICAL), (politicalButton, MODE_POLITICAL),
+            (patrolButton, MODE_PATROL), (missionButton, MODE_MISSIONS), (mineableButton, MODE_MINEABLE)
         ];
-        foreach (StdPair<WinControl?, int> mode in modes)
+        foreach ((WinControl? button, int mode) in modes)
         {
-            if (control == mode.first)
+            if (control == button)
             {
-                set_mode(mode.second);
-                return 0;
+                set_mode(mode);
+                return false;
             }
         }
         for (int i = 0; i < 3; i++)
@@ -2057,7 +2064,7 @@ public partial class NeuroNetNavMap
             if (control == reputationButtons[i])
             {
                 select_reputation_view(i);
-                return 0;
+                return false;
             }
         }
 
@@ -2066,12 +2073,12 @@ public partial class NeuroNetNavMap
             close_popup();
             if (view != VIEW_SYSTEM && view != VIEW_ZOOMED)
             {
-                return 0;
+                return false;
             }
             NavMapObject? @object = find_object(popupPoint, false);
             if (@object == null)
             {
-                return 0;
+                return false;
             }
             if (@object.kind == NAVOBJ_WAYPOINT)
             {
@@ -2079,7 +2086,7 @@ public partial class NeuroNetNavMap
                 {
                     ContactList_ShowWaypoint(0);
                 }
-                return 1;
+                return true;
             }
             if (@object.kind == NAVOBJ_OBJECTIVE)
             {
@@ -2087,31 +2094,31 @@ public partial class NeuroNetNavMap
                 {
                     ContactList_ShowObjective(0);
                 }
-                return 1;
+                return true;
             }
             ShipKeyCommand command = new();
             command.@event = USER_SET_TARGET;
             command.subTarget = SUBOBJ_ID_NONE;
             command.target = @object.id;
             Space_KeyCommand(command);
-            return 1;
+            return true;
         }
         if (control == jumpToSystemButton)
         {
             close_popup();
             if (view != VIEW_SYSTEM && view != VIEW_ZOOMED)
             {
-                return 0;
+                return false;
             }
             NavMapObject? @object = find_object(popupPoint, false);
             if (@object == null)
             {
-                return 0;
+                return false;
             }
             if (@object.kind == NAVOBJ_SOLAR && @object.system != null)
             {
                 requestedSystem = @object.system;
-                return 1;
+                return true;
             }
             if (@object.kind == NAVOBJ_WAYPOINT)
             {
@@ -2126,22 +2133,22 @@ public partial class NeuroNetNavMap
                             {
                                 requestedSystem = other1.system;
                             }
-                            return 1;
+                            return true;
                         }
                     }
                 }
             }
             if (@object.kind != NAVOBJ_OBJECTIVE)
             {
-                return 0;
+                return false;
             }
             NavMapObject? other = find_object(popupPoint, true);
             if (other == null || other.kind != NAVOBJ_SOLAR || other.system == null)
             {
-                return 0;
+                return false;
             }
             requestedSystem = other.system;
-            return 1;
+            return true;
         }
         if (control == zoomInButton || control == zoomOutButton)
         {
@@ -2153,7 +2160,7 @@ public partial class NeuroNetNavMap
                         NavMapObject? @object = find_object(popupPoint, false);
                         if (@object == null)
                         {
-                            return 1;
+                            return true;
                         }
                         if (@object.kind == NAVOBJ_SOLAR)
                         {
@@ -2170,7 +2177,7 @@ public partial class NeuroNetNavMap
                     {
                         if (dragged)
                         {
-                            return 1;
+                            return true;
                         }
                         close_popup();
                         float reach = MAP_REACH / zoom;
@@ -2187,13 +2194,13 @@ public partial class NeuroNetNavMap
                         break;
                     }
             }
-            return 1;
+            return true;
         }
         if (control == listHeaders[0] || control == listHeaders[1])
         {
             sort_list(control == listHeaders[0]);
             list_entries();
-            return 1;
+            return true;
         }
         for (int i = 0; i < 3; i++)
         {
@@ -2204,14 +2211,14 @@ public partial class NeuroNetNavMap
             if (showObjectives)
             {
                 requestedSystem = get_objective_system(rowFirst + i);
-                return 1;
+                return true;
             }
             int index = rowFirst + i;
             if (index >= 0 && index < Player_GetWaypointCount())
             {
                 requestedSystem = Universe.get_system(Player_GetWaypoint(index)!.system);
             }
-            return 1;
+            return true;
         }
         for (int i = 0; i < 15; i++)
         {
@@ -2231,12 +2238,12 @@ public partial class NeuroNetNavMap
             targetU = (position.X + MAP_REACH) / (MAP_REACH + MAP_REACH);
             targetV = (position.Z + MAP_REACH) / (MAP_REACH + MAP_REACH);
             begin_pan();
-            return 1;
+            return true;
         }
-        return 0;
+        return false;
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == WIN_COMMAND_SHOW)
         {
@@ -2249,15 +2256,15 @@ public partial class NeuroNetNavMap
             show();
             if (view != VIEW_UNIVERSE)
             {
-                universeButton!.handle_message(WIN_HIDE, 0, 0);
+                universeButton!.show();
                 update_mode_buttons(false);
-                if (objectiveZones.empty() && mapMode == MODE_MISSIONS)
+                if (objectiveZones.Count == 0 && mapMode == MODE_MISSIONS)
                 {
                     set_mode(MODE_PHYSICAL);
                 }
                 SetHidden([houseLabels[0], houseLabels[1], houseLabels[2], houseLabels[3]], true);
             }
-            noBestPathText!.handle_message(WIN_HIDE, 1, 0);
+            noBestPathText!.hide();
             return false;
         }
         if (command == WIN_COMMAND_HIDE)
@@ -2275,7 +2282,7 @@ public partial class NeuroNetNavMap
         if (@event == USER_CANCEL && briefing)
         {
             MissionBriefing_SetDone();
-            handle_command(WIN_COMMAND_HIDE, 0, 0);
+            handle_command(WIN_COMMAND_HIDE, null, 0);
             return true;
         }
         return false;
@@ -2366,7 +2373,7 @@ public partial class NeuroNetNavMap
     {
         SetHidden([labelButton, physicalButton, politicalButton, patrolButton, mineableButton, modeTitle, legendButton,
             basesButton], hidden);
-        missionButton!.handle_message(WIN_HIDE, objectiveZones.empty() || hidden, 0);
+        missionButton!.set_shown(!(objectiveZones.Count == 0 || hidden));
         bool filter = mapMode == MODE_POLITICAL || mapMode == MODE_PATROL;
         SetHidden([reputationButtons[0], reputationButtons[1], reputationButtons[2]], !filter || hidden);
     }
@@ -2382,7 +2389,7 @@ public partial class NeuroNetNavMap
         delete_objects();
         add_system_objects();
         add_player_marker();
-        universeButton!.handle_message(WIN_HIDE, 0, 0);
+        universeButton!.show();
         update_mode_buttons(is_hidden(shownSystem));
         SetHidden([houseLabels[0], houseLabels[1], houseLabels[2], houseLabels[3]], true);
         pan = new Vector(0.0f, 0.0f, 0.0f);
@@ -2391,11 +2398,11 @@ public partial class NeuroNetNavMap
         place_grid_labels();
         foreach (WinControl? label in gridColumns)
         {
-            label!.handle_message(WIN_HIDE, 0, 0);
+            label!.show();
         }
         foreach (WinControl? label in gridRows)
         {
-            label!.handle_message(WIN_HIDE, 0, 0);
+            label!.show();
         }
     }
 
@@ -2429,25 +2436,25 @@ public partial class NeuroNetNavMap
         place_objects();
         foreach (WinControl? label in gridColumns)
         {
-            label!.handle_message(WIN_HIDE, 1, 0);
+            label!.hide();
         }
         foreach (WinControl? label in gridRows)
         {
-            label!.handle_message(WIN_HIDE, 1, 0);
+            label!.hide();
         }
-        systemTitle!.handle_message(TEXT_SET_IDS, IDS_UNIVERSE, 0);
+        systemTitle!.replace_text_ids(IDS_UNIVERSE);
     }
 
     private void set_mode(int mode)
     {
-        int list = mode == MODE_BASES ? 1 : 0;
+        bool list = mode == MODE_BASES;
         for (int i = 0; i < 15; i++)
         {
-            listNames[i]!.handle_message(TEXT_SET_CLICKABLE, list, 0);
-            listSystems[i]!.handle_message(TEXT_SET_CLICKABLE, list, 0);
+            listNames[i]!.set_clickable(list);
+            listSystems[i]!.set_clickable(list);
         }
-        listHeaders[0]!.handle_message(TEXT_SET_CLICKABLE, list, 0);
-        listHeaders[1]!.handle_message(TEXT_SET_CLICKABLE, list, 0);
+        listHeaders[0]!.set_clickable(list);
+        listHeaders[1]!.set_clickable(list);
 
         WinControl?[] modeButtons = new WinControl?[]
         {
@@ -2468,7 +2475,7 @@ public partial class NeuroNetNavMap
                 {
                     button!.show();
                 }
-                if (!objectiveZones.empty())
+                if (objectiveZones.Count != 0)
                 {
                     missionButton!.show();
                 }
@@ -2476,13 +2483,13 @@ public partial class NeuroNetNavMap
         }
 
         mapMode = mode;
-        physicalButton!.handle_message(WIN_SET_SELECTED, mapMode == MODE_PHYSICAL, 0);
-        politicalButton!.handle_message(WIN_SET_SELECTED, mapMode == MODE_POLITICAL, 0);
-        patrolButton!.handle_message(WIN_SET_SELECTED, mapMode == MODE_PATROL, 0);
-        missionButton!.handle_message(WIN_SET_SELECTED, mapMode == MODE_MISSIONS, 0);
-        legendButton!.handle_message(WIN_SET_SELECTED, mapMode == MODE_LEGEND, 0);
-        basesButton!.handle_message(WIN_SET_SELECTED, mapMode == MODE_BASES, 0);
-        mineableButton!.handle_message(WIN_SET_SELECTED, mapMode == MODE_MINEABLE, 0);
+        physicalButton!.set_selected(mapMode == MODE_PHYSICAL);
+        politicalButton!.set_selected(mapMode == MODE_POLITICAL);
+        patrolButton!.set_selected(mapMode == MODE_PATROL);
+        missionButton!.set_selected(mapMode == MODE_MISSIONS);
+        legendButton!.set_selected(mapMode == MODE_LEGEND);
+        basesButton!.set_selected(mapMode == MODE_BASES);
+        mineableButton!.set_selected(mapMode == MODE_MINEABLE);
         bool filter = mapMode == MODE_POLITICAL || mapMode == MODE_PATROL;
         SetHidden([reputationButtons[0], reputationButtons[1], reputationButtons[2]], !filter);
         if (mapMode == MODE_INFOCARD)
@@ -2493,7 +2500,7 @@ public partial class NeuroNetNavMap
             }
             missionButton.hide();
         }
-        modeTitle!.handle_message(TEXT_SET_IDS, modeTitles[mapMode], 0);
+        modeTitle!.replace_text_ids(modeTitles[mapMode]);
     }
 
     private void select_reputation_view(int filter)
@@ -2501,7 +2508,7 @@ public partial class NeuroNetNavMap
         reputationView = filter;
         for (int i = 0; i < 3; i++)
         {
-            reputationButtons[i]!.handle_message(WIN_SET_SELECTED, reputationView == i, 0);
+            reputationButtons[i]!.set_selected(reputationView == i);
         }
     }
 
@@ -2547,20 +2554,20 @@ public partial class NeuroNetNavMap
 
         Vector at = place;
         at.X -= 0.038f;
-        zoomInButton!.handle_message(WIN_SET_OFFSET, MsgArg.Of(at), 0);
-        zoomOutButton!.handle_message(WIN_SET_OFFSET, MsgArg.Of(at), 0);
-        jumpToSystemButton!.handle_message(WIN_SET_OFFSET, MsgArg.Of(at), 0);
+        zoomInButton!.set_model_offset(at);
+        zoomOutButton!.set_model_offset(at);
+        jumpToSystemButton!.set_model_offset(at);
         at = place;
         at.X += 0.038f;
-        setWaypointButton!.handle_message(WIN_SET_OFFSET, MsgArg.Of(at), 0);
-        selectObjectButton!.handle_message(WIN_SET_OFFSET, MsgArg.Of(at), 0);
+        setWaypointButton!.set_model_offset(at);
+        selectObjectButton!.set_model_offset(at);
         at = place;
         at.Y += 0.038f;
-        infoButton!.handle_message(WIN_SET_OFFSET, MsgArg.Of(at), 0);
+        infoButton!.set_model_offset(at);
         at = place;
         at.Y -= 0.038f;
-        clearWaypointButton!.handle_message(WIN_SET_OFFSET, MsgArg.Of(at), 0);
-        bestPathButton!.handle_message(WIN_SET_OFFSET, MsgArg.Of(at), 0);
+        clearWaypointButton!.set_model_offset(at);
+        bestPathButton!.set_model_offset(at);
 
         bool end = false;
         bool waypoint = false;
@@ -2649,16 +2656,16 @@ public partial class NeuroNetNavMap
         targetU = u;
         targetV = v;
         popupOpen = true;
-        popupBridge!.handle_message(WIN_HIDE, 0, 0);
+        popupBridge!.show();
         place += popupBridge.hardpointTransform.Translation;
-        popupBridge.handle_message(WIN_SET_OFFSET, MsgArg.Of(place), 0);
+        popupBridge.set_model_offset(place);
         if (view == VIEW_ZOOMED)
         {
-            zoomOutButton.handle_message(WIN_HIDE, jumpable, 0);
+            zoomOutButton.set_shown(!jumpable);
         }
         else
         {
-            zoomInButton.handle_message(WIN_HIDE, jumpable, 0);
+            zoomInButton.set_shown(!jumpable);
         }
 
         bool full = Player_GetLastWaypointNumber() >= PLAYER_MAX_WAYPOINTS;
@@ -2683,8 +2690,8 @@ public partial class NeuroNetNavMap
                 selectable = false;
             }
         }
-        clearWaypointButton.handle_message(WIN_HIDE, !(end && view != VIEW_UNIVERSE), 0);
-        infoButton.handle_message(WIN_HIDE, !information, 0);
+        clearWaypointButton.set_shown(end && view != VIEW_UNIVERSE);
+        infoButton.set_shown(information);
         bool mission = Player_GetObjectiveCount() > 0 && Player_HasMissionText();
         if (zone)
         {
@@ -2692,17 +2699,17 @@ public partial class NeuroNetNavMap
             information = false;
         }
         bool blocked = full || end || view == VIEW_UNIVERSE || waypoint || mission;
-        setWaypointButton.handle_message(WIN_HIDE, blocked || information, 0);
-        bestPathButton.handle_message(WIN_HIDE, blocked, 0);
-        jumpToSystemButton.handle_message(WIN_HIDE, !jumpable, 0);
-        selectObjectButton.handle_message(WIN_HIDE, !selectable, 0);
+        setWaypointButton.set_shown(!(blocked || information));
+        bestPathButton.set_shown(!blocked);
+        jumpToSystemButton.set_shown(jumpable);
+        selectObjectButton.set_shown(selectable);
         InterfaceSound_PlayOrRestart(INTERFACE_SOUND_NAV_MAP_SUBMENU);
     }
 
     private void show_information(NavMapObject? @object)
     {
         refresh_visit(@object);
-        byte visit = 0;
+        VisitFlags visit = VisitFlags.NONE;
         Player_GetVisitedState(@object!.id, ref visit);
         visit |= @object.visit;
         show_info((uint)@object.ids, (uint)@object.infocard, visit, get_object_base(@object.id));
@@ -2717,7 +2724,7 @@ public partial class NeuroNetNavMap
         }
     }
 
-    private void show_info(uint title, uint infocardIds, byte visit, uint @base)
+    private void show_info(uint title, uint infocardIds, VisitFlags visit, uint @base)
     {
         if (title == 0 && infocardIds == 0)
         {
@@ -2725,16 +2732,16 @@ public partial class NeuroNetNavMap
         }
 
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_HEADING_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_HEADING_STYLE)));
         string text = "";
         if (title != 0)
         {
             LoadResourceString(title, ref text, neuroNetBufferSize);
             text = text.ToUpperInvariant();
-            text = Text.Fit(text + "\n\n", neuroNetBufferSize - 1);
+            text += "\n\n";
             RichText_Read(text, (uint)text.Length, list, false);
         }
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         text = "";
         if (infocardIds != 0)
         {
@@ -2744,12 +2751,12 @@ public partial class NeuroNetNavMap
             {
                 if (@base != 0)
                 {
-                    bool goods = (visit & VISITED_COMMODITIES) != 0 && entry!.tradesGoods != 0;
-                    bool equipment = (visit & VISITED_EQUIPMENT) != 0 && entry!.tradesEquipment != 0;
-                    bool ships = (visit & VISITED_SHIPS) != 0 && entry!.tradesShips != 0;
+                    bool goods = (visit & VisitFlags.COMMODITIES) != 0 && entry!.tradesGoods != 0;
+                    bool equipment = (visit & VisitFlags.EQUIPMENT) != 0 && entry!.tradesEquipment != 0;
+                    bool ships = (visit & VisitFlags.SHIPS) != 0 && entry!.tradesShips != 0;
                     NN_Help_AppendBaseTrade(list, @base, goods, equipment, ships);
                 }
-                if ((visit & VISITED_INFO) != 0 && entry!.infocard != 0)
+                if ((visit & VisitFlags.INFO) != 0 && entry!.infocard != 0)
                 {
                     RichText_Read(RICHTEXT_PARAGRAPH, (uint)RICHTEXT_PARAGRAPH.Length, list, false);
                     RichText_ReadInfocard(entry.infocard, list);
@@ -2918,12 +2925,12 @@ public partial class NeuroNetNavMap
                 size *= 1.2f;
             }
             size *= 60.0f;
-            Transform transform = DALib.Engine.GetTransform(@object.model.instance);
+            Transform transform = EngineHost.Engine.GetTransform(@object.model.instance);
             transform.Orientation.SetZRotation(@object.angle * (MathConstants.Pi / 180.0f));
             transform.Orientation.Scale(size);
-            DALib.Engine.SetTransform(@object.model.instance, transform);
-            DALib.Engine.SetPosition(@object.model.instance, place);
-            DALib.Engine.UpdateInstance(@object.model.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+            EngineHost.Engine.SetTransform(@object.model.instance, transform);
+            EngineHost.Engine.SetPosition(@object.model.instance, place);
+            EngineHost.Engine.UpdateInstance(@object.model.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
 
             refresh_visit(@object);
         }
@@ -2934,12 +2941,12 @@ public partial class NeuroNetNavMap
         Object3D map = which == VIEW_ZOOMED ? zoomedMap2 : zoomedMap;
         Vector position = which == VIEW_ZOOMED ? zoomedMap2Position : zoomedMapPosition;
         float size = which == VIEW_ZOOMED ? zoom * (1.0f / ZOOMED_SCALE) : zoom * 1.5f;
-        Transform transform = DALib.Engine.GetTransform(map.instance);
+        Transform transform = EngineHost.Engine.GetTransform(map.instance);
         transform.Orientation.M00 = size;
         transform.Orientation.M11 = size;
         position += new Vector(pan.X * zoom, pan.Y * zoom, 0.0f);
         transform.Translation = position;
-        DALib.Engine.SetTransform(map.instance, transform);
+        EngineHost.Engine.SetTransform(map.instance, transform);
         map.set_color(new RGBA(0xFF, 0xFF, 0xFF, (byte)FloatToInt(alpha * 255.0f)));
     }
 
@@ -3095,8 +3102,8 @@ public partial class NeuroNetNavMap
         pulseTime -= dt;
         if (pulseTime <= 0.0f)
         {
-            pulseTime += (uint)(CRuntime.rand() * 2000 / 0x8000 + 100) * 0.001f;
-            unlit = CRuntime.rand() * objects.size() * 3 / 0x8000;
+            pulseTime += (uint)(GameRandom.Next(2000) + 100) * 0.001f;
+            unlit = GameRandom.Next(objects.Count * 3);
         }
         int i = 0;
         foreach (NavMapObject? @object in objects)
@@ -3134,7 +3141,7 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        jumps.clear();
+        jumps.Clear();
         foreach (NavMapObject? @object in objects)
         {
             if (!@object!.shown || (@object.type & OBJ_SUN) == 0)
@@ -3147,10 +3154,10 @@ public partial class NeuroNetNavMap
             {
                 Universe.ISystem.Connection connection = new();
                 system.get_connection(i, connection);
-                byte state = 0;
+                VisitFlags state = VisitFlags.NONE;
                 Player_GetVisitedState(connection.gate, ref state);
                 state |= connection.visit;
-                if ((state & VISITED_SEEN) == 0)
+                if ((state & VisitFlags.SEEN) == 0)
                 {
                     continue;
                 }
@@ -3207,7 +3214,7 @@ public partial class NeuroNetNavMap
         {
             jump.route = 1;
         }
-        jumps.push_back(jump);
+        jumps.Add(jump);
     }
 
     private Universe.ISystem? get_objective_system(int objective)
@@ -3300,7 +3307,7 @@ public partial class NeuroNetNavMap
     private void collect_objective_zones()
     {
         plainTime = RECOUNT_TIME;
-        objectiveZones.clear();
+        objectiveZones.Clear();
         int count = Player_GetObjectiveCount();
         for (int i = 0; i < count; i++)
         {
@@ -3308,14 +3315,14 @@ public partial class NeuroNetNavMap
             {
                 if (val.type == 'Z')
                 {
-                    objectiveZones.push_back(ValueID(val));
+                    objectiveZones.Add(ValueID(val));
                 }
             }
         }
         if (view != VIEW_UNIVERSE && !moving)
         {
-            bool none = objectiveZones.empty();
-            missionButton!.handle_message(WIN_HIDE, none, 0);
+            bool none = objectiveZones.Count == 0;
+            missionButton!.set_shown(!none);
             if (none && mapMode == MODE_MISSIONS)
             {
                 set_mode(MODE_PHYSICAL);
@@ -3327,48 +3334,49 @@ public partial class NeuroNetNavMap
     {
         batchShown = 0;
         batchTime = RECOUNT_TIME;
-        zones.clear();
+        zones.Clear();
         int texturedStart = 0;
         int texturedEnd = 0;
         for (int pass = 0; pass < 3; pass++)
         {
             if (pass == 1)
             {
-                texturedStart = zones.size();
+                texturedStart = zones.Count;
             }
             if (pass == 2)
             {
-                texturedEnd = zones.size();
+                texturedEnd = zones.Count;
             }
             foreach (Universe.ISystem.Zone entry in shownSystem!.get_zones()!)
             {
                 Universe.IZone? zone = entry.zone;
-                uint properties = zone!.get_properties();
+                ZoneProperties properties = zone!.get_properties();
                 if (pass == 0)
                 {
-                    if ((properties & ZONE_NEBULA) != 0 && (properties & ZONE_PLAIN) == 0)
+                    if ((properties & ZoneProperties.NEBULA) != 0 && (properties & ZoneProperties.EXCLUSION) == 0)
                     {
-                        zones.push_back(zone);
+                        zones.Add(zone);
                     }
                 }
                 else if (pass == 1)
                 {
-                    if ((properties & (ZONE_NEBULA | ZONE_PLAIN)) == 0 && (properties & ZONE_TEXTURED) != 0)
+                    if ((properties & (ZoneProperties.NEBULA | ZoneProperties.EXCLUSION)) == 0 && (properties & ZoneProperties.DENSITY) != 0)
                     {
-                        zones.push_back(zone);
+                        zones.Add(zone);
                     }
                 }
-                else if ((properties & ZONE_PLAIN) != 0)
+                else if ((properties & ZoneProperties.EXCLUSION) != 0)
                 {
-                    zones.push_back(zone);
+                    zones.Add(zone);
                 }
             }
         }
-        Std.stable_sort(zones.begin() + texturedStart, zones.begin() + texturedEnd,
-            (Universe.IZone? a, Universe.IZone? b) =>
-            {
-                return (a!.get_properties() & ZONE_TEXTURED) < (b!.get_properties() & ZONE_TEXTURED);
-            });
+        List<Universe.IZone?> textured = [.. zones.GetRange(texturedStart, texturedEnd - texturedStart)
+            .OrderBy(zone => zone!.get_properties() & ZoneProperties.DENSITY)];
+        for (int index = 0; index < textured.Count; index++)
+        {
+            zones[texturedStart + index] = textured[index];
+        }
     }
 
     private bool has_visited_system()
@@ -3386,17 +3394,17 @@ public partial class NeuroNetNavMap
             {
                 continue;
             }
-            byte state = 0;
+            VisitFlags state = VisitFlags.NONE;
             Player_GetVisitedState(CreateID(@object.nickname), ref state);
             state |= @object.visit;
-            if ((state & VISITED_SEEN) != 0)
+            if ((state & VisitFlags.SEEN) != 0)
             {
                 return true;
             }
         }
         foreach (Universe.IZone? zone in zones)
         {
-            if ((GetZoneVisit(zone) & VISITED_SEEN) != 0)
+            if ((GetZoneVisit(zone) & VisitFlags.SEEN) != 0)
             {
                 return true;
             }
@@ -3407,19 +3415,19 @@ public partial class NeuroNetNavMap
     private void show_mission()
     {
         string text = "";
-        var it = missionObjectives.begin();
-        if (it == missionObjectives.end())
+        MissionObjectives? first = Player_GetObjectives();
+        if (first == null)
         {
             SetHidden([abortButton, abortText], true);
-            text = Text.Fit(" ", neuroNetBufferSize - 1);
-            missionTitle!.handle_message(TEXT_SET_TEXT, text, 0);
+            text = " ";
+            missionTitle!.replace_text(text);
             missionText!.visible = false;
             SetRichText(missionText, text);
             return;
         }
-        it.Value.second.title.sprintf(ref text, neuroNetBufferSize);
-        missionTitle!.handle_message(TEXT_SET_TEXT, text, 0);
-        it.Value.second.text.sprintf(ref text, neuroNetBufferSize);
+        first.title.sprintf(ref text, neuroNetBufferSize);
+        missionTitle!.replace_text(text);
+        first.text.sprintf(ref text, neuroNetBufferSize);
         missionText!.visible = true;
         SetRichText(missionText, text);
         bool hide = true;
@@ -3434,18 +3442,18 @@ public partial class NeuroNetNavMap
     private void show_abort_question()
     {
         SetHidden([abortButton, abortText], true);
-        var it = missionObjectives.begin();
-        if (it == missionObjectives.end())
+        MissionObjectives? first = Player_GetObjectives();
+        if (first == null)
         {
             return;
         }
         string text = "";
-        it.Value.second.title.sprintf(ref text, neuroNetBufferSize);
-        text = Text.Fit(text + "\n\n", neuroNetBufferSize - 1);
+        first.title.sprintf(ref text, neuroNetBufferSize);
+        text += "\n\n";
         string buffer = "";
         LoadResourceString(global::Liberty.Game.Common.Globals.SinglePlayer() ? IDS_ABORT_SINGLE : IDS_ABORT_MULTI, ref buffer,
             neuroNetBufferSize);
-        text = Text.Fit(text + buffer, neuroNetBufferSize - 1);
+        text += buffer;
         missionText!.visible = true;
         SetRichText(missionText, text);
         SetHidden([abortYesButton, abortYesText, abortNoButton, abortNoText], false);
@@ -3459,9 +3467,9 @@ public partial class NeuroNetNavMap
         missionText!.visible = false;
         foreach (TextControl? row in rowTexts)
         {
-            row!.handle_message(TEXT_SET_TEXT, text, 0);
+            row!.replace_text(text);
         }
-        rowScroll!.handle_message(WIN_DISABLE, 1, 0);
+        rowScroll!.active = false;
 
         MissionObjectives? mission = Player_GetObjectives();
         if (mission == null || mission.missionType == 7 || mission.missionType == 8)
@@ -3473,7 +3481,7 @@ public partial class NeuroNetNavMap
         if (briefing)
         {
             MissionBriefing_SetDone();
-            handle_command(WIN_COMMAND_HIDE, 0, 0);
+            handle_command(WIN_COMMAND_HIDE, null, 0);
         }
         else
         {
@@ -3491,8 +3499,8 @@ public partial class NeuroNetNavMap
         if (!showObjectives)
         {
             listed = Player_GetWaypointCount();
-            rowScroll!.handle_message(SCROLL_SET_RANGE, 0, listed - 1);
-            rowScroll.handle_message(WIN_DISABLE, listed <= 3, 0);
+            rowScroll!.set_scroll_range(0, listed - 1);
+            rowScroll.active = listed > 3;
             if (rowFirst >= listed)
             {
                 rowFirst = 0;
@@ -3504,26 +3512,23 @@ public partial class NeuroNetNavMap
                 if (waypoint != null)
                 {
                     LoadResourceString(IDS_WAYPOINT_NUMBER, ref buffer, neuroNetBufferSize);
-                    text = Text.Fit(CFormat.Swprintf(buffer, waypoint.number), neuroNetBufferSize - 1);
+                    text = ResourceFormat.FormatWide(buffer, waypoint.number);
                     string square = "";
-                    NavMap_GetGridSquare(waypoint.pos, ref square, 256);
+                    NavMap_GetGridSquare(waypoint.pos, ref square);
                     Universe.ISystem? system = Universe.get_system(waypoint.system);
                     if (system != null)
                     {
                         LoadResourceString(IDS_WAYPOINT_SYSTEM, ref buffer, neuroNetBufferSize);
-                        text = Text.Fit(text + "\n", neuroNetBufferSize - 1);
                         string name = "";
                         LoadResourceString(system.get_name(), ref name, 256);
-                        int length = text.Length;
-                        text = text + Text.Fit(CFormat.Swprintf(buffer, name), neuroNetBufferSize - length - 1);
+                        text += "\n" + ResourceFormat.FormatWide(buffer, name);
                     }
-                    text = Text.Fit(text + "\n", neuroNetBufferSize - 1);
-                    text = Text.Fit(text + square, neuroNetBufferSize - 1);
+                    text += "\n" + square;
                 }
-                rowTexts[row]!.handle_message(TEXT_SET_TEXT, text, 0);
+                rowTexts[row]!.replace_text(text);
                 SetTextColor(rowTexts[row], colorLightBlue, true);
-                rowTexts[row]!.handle_message(WIN_HIDE, 0, 0);
-                rowFrames[row]!.handle_message(WIN_HIDE, 0, 0);
+                rowTexts[row]!.show();
+                rowFrames[row]!.show();
                 row++;
             }
             if (row >= 3)
@@ -3562,29 +3567,29 @@ public partial class NeuroNetNavMap
                 if (state == OBJECTIVE_STEP)
                 {
                     LoadResourceString(IDS_OBJECTIVE_STEP, ref buffer, neuroNetBufferSize);
-                    text = Text.Fit(CFormat.Swprintf(buffer, number++), neuroNetBufferSize - 1);
+                    text = ResourceFormat.FormatWide(buffer, number++);
                 }
                 else
                 {
                     LoadResourceString(IDS_OBJECTIVE, ref text, neuroNetBufferSize);
                 }
                 objective.text.sprintf(ref buffer, neuroNetBufferSize);
-                text = Text.Fit(text + buffer, neuroNetBufferSize - 1);
-                rowTexts[row]!.handle_message(TEXT_SET_TEXT, text, 0);
-                rowTexts[row]!.handle_message(WIN_HIDE, 0, 0);
-                rowFrames[row]!.handle_message(WIN_HIDE, 0, 0);
+                text += buffer;
+                rowTexts[row]!.replace_text(text);
+                rowTexts[row]!.show();
+                rowFrames[row]!.show();
                 row++;
             }
         }
         for (; row < 3; row++)
         {
-            rowTexts[row]!.handle_message(WIN_HIDE, 1, 0);
-            rowFrames[row]!.handle_message(WIN_HIDE, 1, 0);
+            rowTexts[row]!.hide();
+            rowFrames[row]!.hide();
         }
         if (showObjectives)
         {
-            rowScroll!.handle_message(SCROLL_SET_RANGE, 0, listed - 1);
-            rowScroll.handle_message(WIN_DISABLE, listed <= 3, 0);
+            rowScroll!.set_scroll_range(0, listed - 1);
+            rowScroll.active = listed > 3;
             if (rowFirst >= listed)
             {
                 rowFirst = 0;
@@ -3634,13 +3639,13 @@ public partial class NeuroNetNavMap
             float x = ((step + toX - 0.279f) * toScale - from) * t + from;
             if (x > 0.23f || x < -0.31f)
             {
-                gridColumns[i]!.handle_message(WIN_HIDE, 1, 0);
+                gridColumns[i]!.hide();
             }
             else
             {
-                gridColumns[i]!.handle_message(WIN_HIDE, 0, 0);
+                gridColumns[i]!.show();
                 Vector offset = new(x, -0.294f, 0.0f);
-                gridColumns[i]!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+                gridColumns[i]!.set_model_offset(offset);
             }
         }
         for (int i = 0; i < 8; i++)
@@ -3650,13 +3655,13 @@ public partial class NeuroNetNavMap
             float y = ((step + toY) * toScale - from) * t + from;
             if (y > 0.274f || y < -0.257f)
             {
-                gridRows[i]!.handle_message(WIN_HIDE, 1, 0);
+                gridRows[i]!.hide();
             }
             else
             {
-                gridRows[i]!.handle_message(WIN_HIDE, 0, 0);
+                gridRows[i]!.show();
                 Vector offset = new(-0.309f, y, 0.0f);
-                gridRows[i]!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+                gridRows[i]!.set_model_offset(offset);
             }
         }
     }
@@ -3825,23 +3830,23 @@ public partial class NeuroNetNavMap
             return;
         }
         listBuilt = true;
-        entries.clear();
-        names.clear();
-        systems.clear();
+        entries.Clear();
+        names.Clear();
+        systems.Clear();
         string text = "";
         int index = 0;
         int systemIndex = -1;
         for (Universe.ISystem? system = Universe.GetFirstSystem(); system != null; system = Universe.GetNextSystem())
         {
-            byte state = 0;
+            VisitFlags state = VisitFlags.NONE;
             Player_GetVisitedState(system.get_id(), ref state);
             state |= system.get_visit();
-            if ((state & VISITED_SEEN) == 0)
+            if ((state & VisitFlags.SEEN) == 0)
             {
                 continue;
             }
             LoadResourceString(system.get_name(), ref text, neuroNetBufferSize);
-            systems.push_back(new WString(text));
+            systems.Add(new WString(text));
             systemIndex++;
 
             Universe.ISystem.Object @object = new();
@@ -3852,10 +3857,10 @@ public partial class NeuroNetNavMap
                 {
                     continue;
                 }
-                byte visit = 0;
+                VisitFlags visit = VisitFlags.NONE;
                 Player_GetVisitedState(CreateID(@object.nickname), ref visit);
                 visit |= @object.visit;
-                if ((visit & VISITED_SEEN) == 0)
+                if ((visit & VisitFlags.SEEN) == 0)
                 {
                     continue;
                 }
@@ -3863,9 +3868,9 @@ public partial class NeuroNetNavMap
                 {
                     continue;
                 }
-                entries.push_back(new NavMapEntry { systemID = system.get_id(), position = @object.position, name = index++, system = systemIndex });
+                entries.Add(new NavMapEntry { systemID = system.get_id(), position = @object.position, name = index++, system = systemIndex });
                 LoadResourceString(@object.idsName, ref text, neuroNetBufferSize);
-                names.push_back(new WString(text));
+                names.Add(new WString(text));
             }
         }
         sort_list(true);
@@ -3874,25 +3879,24 @@ public partial class NeuroNetNavMap
     private void sort_list(bool sortByName)
     {
         byName = sortByName;
-        Std.stable_sort(entries.begin(), entries.end(),
-            (NavMapEntry a, NavMapEntry b) =>
+        entries = [.. entries.Order(Comparer<NavMapEntry>.Create((a, b) =>
+        {
+            int order = 0;
+            if (!byName)
             {
-                int order = 0;
-                if (!byName)
-                {
-                    order = CRuntime.StrICmp(systems[a.system].str, systems[b.system].str);
-                }
-                if (order == 0)
-                {
-                    order = CRuntime.StrICmp(names[a.name].str, names[b.name].str);
-                }
-                return order < 0;
-            });
+                order = AsciiLowerCaseComparer.Instance.Compare(systems[a.system].str, systems[b.system].str);
+            }
+            if (order == 0)
+            {
+                order = AsciiLowerCaseComparer.Instance.Compare(names[a.name].str, names[b.name].str);
+            }
+            return order;
+        }))];
     }
 
     private void list_entries()
     {
-        int count = entries.size();
+        int count = entries.Count;
         for (int i = 0; i < 15; i++)
         {
             int index = listFirst + i;
@@ -3905,20 +3909,20 @@ public partial class NeuroNetNavMap
             listNames[i]!.show();
             listSystems[i]!.show();
             NavMapEntry entry = entries[index];
-            listNames[i]!.handle_message(TEXT_SET_TEXT, names[entry.name].str, 0);
-            listSystems[i]!.handle_message(TEXT_SET_TEXT, systems[entry.system].str, 0);
+            listNames[i]!.replace_text(names[entry.name].str);
+            listSystems[i]!.replace_text(systems[entry.system].str);
         }
         int extra = count - 15;
         if (extra <= 0)
         {
-            listScroll!.handle_message(WIN_DISABLE, 1, 0);
+            listScroll!.active = false;
             listScroll.visible = false;
         }
         else
         {
-            listScroll!.handle_message(WIN_DISABLE, 0, 0);
+            listScroll!.active = true;
             listScroll.visible = true;
-            listScroll.handle_message(SCROLL_SET_RANGE, 0, extra);
+            listScroll.set_scroll_range(0, extra);
         }
     }
 
@@ -4048,12 +4052,12 @@ public partial class NeuroNetNavMap
         SetOverlayTransform(Matrix3.Identity, OVERLAY_DEPTH);
         SetOverlayStates();
         Shape? shape = laneShapes[laneFrame];
-        ClientDALib.Pipeline!.SetTexture(0, shape!.get_rp_handle(0));
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
-        set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
-        set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
-        set_render_states(ClientDALib.Pipeline, vertex_color_states);
-        using ScopedRenderState lighting = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.Lighting, 0u);
+        RenderHost.Pipeline.SetTexture(0, shape!.get_rp_handle(0));
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+        set_texture_stage_states(RenderHost.Pipeline, 0, modulate_stage_states);
+        set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
+        set_render_states(RenderHost.Pipeline, vertex_color_states);
+        using ScopedRenderState lighting = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.Lighting, 0u);
         uint start = 0;
         if (!SelectMesh(ref laneBuffer, ref laneVertexStart, rebuilt, laneVertices, laneVertexCount, laneIndices, laneIndexCount, true,
             ref start))
@@ -4061,15 +4065,15 @@ public partial class NeuroNetNavMap
             return;
         }
         rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, start, (uint)laneIndexCount);
-        ClientDALib.Pipeline.SetTexture(0, 0);
-        set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
+        RenderHost.Pipeline.SetTexture(0, 0);
+        set_render_states(RenderHost.Pipeline, no_vertex_color_states);
     }
 
     private static ushort[] build_lanes_mesh_quads = new ushort[] { 0, 1, 2, 2, 3, 1, 4, 5, 6, 6, 7, 5 };
 
     private bool build_lanes_mesh()
     {
-        int count = lanes.size();
+        int count = lanes.Count;
         if (pan.X == lanePan.X && pan.Y == lanePan.Y && pan.Z == lanePan.Z && laneZoom == zoom &&
             laneSystem == shownSystem!.get_id() && laneCount == count)
         {
@@ -4137,8 +4141,8 @@ public partial class NeuroNetNavMap
         glDisable(GL_CULL_FACE);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        set_render_states(ClientDALib.Pipeline, vertex_color_states);
-        using ScopedRenderState lighting = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.Lighting, 0u);
+        set_render_states(RenderHost.Pipeline, vertex_color_states);
+        using ScopedRenderState lighting = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.Lighting, 0u);
         uint start = 0;
         if (!SelectMesh(ref fieldBuffer, ref batchVertexStart, rebuilt, batchVertices, batchVertexCount, batchIndices,
             batchIndexTotal, true, ref start))
@@ -4148,22 +4152,22 @@ public partial class NeuroNetNavMap
         for (int i = 0; i < batchCount; i++)
         {
             Shape? shape = batchShapes[batchTexture[i]];
-            ClientDALib.Pipeline!.SetTexture(0, shape!.get_rp_handle(0));
-            ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
-            set_texture_stage_states(ClientDALib.Pipeline, 0, modulate_stage_states);
-            set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
+            RenderHost.Pipeline.SetTexture(0, shape!.get_rp_handle(0));
+            RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+            set_texture_stage_states(RenderHost.Pipeline, 0, modulate_stage_states);
+            set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
             rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, (uint)batchStart[i] + start, (uint)batchIndexCount[i]);
         }
-        ClientDALib.Pipeline!.SetTexture(0, 0);
-        set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
+        RenderHost.Pipeline.SetTexture(0, 0);
+        set_render_states(RenderHost.Pipeline, no_vertex_color_states);
     }
 
     private struct build_fields_FieldTexture
     {
-        public uint property;
+        public ZoneProperties property;
         public int texture;
 
-        public build_fields_FieldTexture(uint property, int texture)
+        public build_fields_FieldTexture(ZoneProperties property, int texture)
         {
             this.property = property;
             this.texture = texture;
@@ -4172,8 +4176,9 @@ public partial class NeuroNetNavMap
 
     private static build_fields_FieldTexture[] build_fields_fieldTextures = new build_fields_FieldTexture[]
     {
-        new(0x40, 0), new(0x80, 1), new(0x100, 5), new(0x200, 6), new(0x400, 7), new(0x800, 8), new(0x1000, 3), new(0x2000, 4),
-        new(ZONE_NEBULA, 2)
+        new(ZoneProperties.ROCK, 0), new(ZoneProperties.DEBRIS, 1), new(ZoneProperties.ICE, 5), new(ZoneProperties.LAVA, 6), new(ZoneProperties.NOMAD, 7),
+        new(ZoneProperties.CRYSTAL, 8), new(ZoneProperties.MINES, 3), new(ZoneProperties.BADLANDS, 4),
+        new(ZoneProperties.NEBULA, 2)
     };
 
     private bool build_fields()
@@ -4190,11 +4195,11 @@ public partial class NeuroNetNavMap
             int visible = 0;
             foreach (Universe.IZone? zone in zones)
             {
-                if ((zone!.get_properties() & ZONE_FIELDS) == 0)
+                if ((zone!.get_properties() & ZoneProperties.FIELDS) == 0)
                 {
                     continue;
                 }
-                if ((GetZoneVisit(zone) & VISITED_SEEN) == 0)
+                if ((GetZoneVisit(zone) & VisitFlags.SEEN) == 0)
                 {
                     continue;
                 }
@@ -4219,12 +4224,12 @@ public partial class NeuroNetNavMap
         global::System.Span<Vector> points = stackalloc Vector[33];
         foreach (Universe.IZone? zone in zones)
         {
-            uint properties = zone!.get_properties();
-            if ((properties & ZONE_FIELDS) == 0)
+            ZoneProperties properties = zone!.get_properties();
+            if ((properties & ZoneProperties.FIELDS) == 0)
             {
                 continue;
             }
-            if ((GetZoneVisit(zone) & VISITED_SEEN) == 0)
+            if ((GetZoneVisit(zone) & VisitFlags.SEEN) == 0)
             {
                 continue;
             }
@@ -4256,7 +4261,7 @@ public partial class NeuroNetNavMap
                     color.Z = 1.0f;
                 }
             }
-            if ((properties & ZONE_PLAIN) != 0)
+            if ((properties & ZoneProperties.EXCLUSION) != 0)
             {
                 texture = 2;
                 color = new Vector(0.0f, 0.0f, 0.0f);
@@ -4370,10 +4375,10 @@ public partial class NeuroNetNavMap
         }
         SetOverlayTransform(Matrix3.Identity, OVERLAY_DEPTH);
         SetOverlayStates();
-        set_render_states(ClientDALib.Pipeline, vertex_color_states);
-        set_texture_stage_states(ClientDALib.Pipeline, 0, disabled_stage_states);
-        set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
-        using ScopedRenderState lighting = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.Lighting, 0u);
+        set_render_states(RenderHost.Pipeline, vertex_color_states);
+        set_texture_stage_states(RenderHost.Pipeline, 0, disabled_stage_states);
+        set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
+        using ScopedRenderState lighting = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.Lighting, 0u);
         uint start = 0;
         if (!SelectMesh(ref shapeBuffer, ref plainVertexStart, rebuilt, plainVertices, plainVertexCount, plainIndices,
             plainIndexCount, false, ref start))
@@ -4381,7 +4386,7 @@ public partial class NeuroNetNavMap
             return;
         }
         rpDraw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, start, (uint)plainIndexCount);
-        set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
+        set_render_states(RenderHost.Pipeline, no_vertex_color_states);
     }
 
     private bool zone_shown(Universe.IZone? zone, int objectiveZoneCount)
@@ -4403,7 +4408,7 @@ public partial class NeuroNetNavMap
         }
         else if (mapMode == MODE_MINEABLE)
         {
-            if ((GetZoneVisit(zone) & ZONE_VISIT_MINEABLE) == 0)
+            if ((GetZoneVisit(zone) & VisitFlags.ZONE_MINEABLE) == 0)
             {
                 return false;
             }
@@ -4429,7 +4434,7 @@ public partial class NeuroNetNavMap
                 return false;
             }
         }
-        if ((GetZoneVisit(zone) & VISITED_SEEN) == 0)
+        if ((GetZoneVisit(zone) & VisitFlags.SEEN) == 0)
         {
             return false;
         }
@@ -4440,8 +4445,8 @@ public partial class NeuroNetNavMap
 
     private bool build_zone_shapes()
     {
-        int objectiveZoneCount = objectiveZones.size();
-        StdList<Universe.ISystem.Zone> list = shownSystem!.get_zones()!;
+        int objectiveZoneCount = objectiveZones.Count;
+        List<Universe.ISystem.Zone> list = shownSystem!.get_zones()!;
         if (pan.X == plainPan.X && pan.Y == plainPan.Y && pan.Z == plainPan.Z && plainZoom == zoom &&
             plainSystem == shownSystem.get_id() && plainFilter == reputationView && plainMode == mapMode)
         {
@@ -4658,7 +4663,7 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        if (groupPositions.empty())
+        if (groupPositions.Count == 0)
         {
             return;
         }
@@ -4682,9 +4687,9 @@ public partial class NeuroNetNavMap
             transform.Orientation.SetZRotation(0.0f);
             transform.Orientation.Scale(markerScale);
             transform.Translation = position;
-            DALib.Engine.SetTransform(groupMarker.instance, transform);
-            DALib.Engine.UpdateInstance(groupMarker.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
-            ClientDALib.Renderer!.RenderInstance(camera, groupMarker.instance, 1.0f, OBJECT_RENDER_FLAGS, null, null);
+            EngineHost.Engine.SetTransform(groupMarker.instance, transform);
+            EngineHost.Engine.UpdateInstance(groupMarker.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+            RenderHost.Renderer.RenderInstance(camera, groupMarker.instance, 1.0f, OBJECT_RENDER_FLAGS, null, null);
         }
     }
 
@@ -4694,7 +4699,7 @@ public partial class NeuroNetNavMap
         {
             return;
         }
-        labels.clear();
+        labels.Clear();
         glDisable(GL_LIGHTING);
         glDisable(GL_DEPTH_TEST);
 
@@ -4736,7 +4741,7 @@ public partial class NeuroNetNavMap
         label_objects(font, OBJ_MOON | OBJ_STATION | OBJ_CAPITAL);
     }
 
-    private void label_objects(IFont? font, uint types)
+    private void label_objects(IFont? font, ObjectType types)
     {
         foreach (NavMapObject? @object in objects)
         {
@@ -4776,12 +4781,11 @@ public partial class NeuroNetNavMap
         string text;
         if (@object.labelMarked)
         {
-            text = Text.Fit("*", neuroNetBufferSize - 1);
-            text = Text.Fit(text + name, neuroNetBufferSize - 1);
+            text = "*" + name;
         }
         else
         {
-            text = Text.Fit(name, neuroNetBufferSize - 1);
+            text = name;
         }
         @object.label.set_text(text);
         @object.labelWidth = (float)font!.get_size(text, -1).width;
@@ -4910,16 +4914,16 @@ public partial class NeuroNetNavMap
                 return false;
             }
         }
-        labels.push_back(new NavMapLabel { x = x, y = y, width = width * 1.4f, height = height * 1.4f, @object = @object });
+        labels.Add(new NavMapLabel { x = x, y = y, width = width * 1.4f, height = height * 1.4f, @object = @object });
         return true;
     }
 }
 
 public static partial class Globals
 {
-    public static void NavMap_SetGroupPositions(StdVector<GroupPosition> positions)
+    public static void NavMap_SetGroupPositions(IEnumerable<GroupPosition> positions)
     {
-        groupPositions.clear();
+        groupPositions.Clear();
         foreach (GroupPosition element in positions)
         {
             GroupPosition member = element;
@@ -4929,12 +4933,12 @@ public static partial class Globals
             }
             if (!IsNearOrigin(member.position))
             {
-                groupPositions.push_back(member);
+                groupPositions.Add(member);
             }
         }
     }
 
-    public static void NavMap_GetGridSquare(in Vector position, ref string text, int size)
+    public static void NavMap_GetGridSquare(in Vector position, ref string text)
     {
         float scale = 1.0f;
         Universe.ISystem? system = Universe.get_system(Player_GetSystem());
@@ -4963,7 +4967,7 @@ public static partial class Globals
         LoadResourceString((uint)(IDS_GRID_ROW + row), ref rowText, 16);
         string columnText = "";
         LoadResourceString((uint)(FmtStrIds.IDS_GRID_LETTERS + column), ref columnText, 16);
-        text = Text.Fit(CFormat.Swprintf(format, rowText, columnText), size - 1);
+        text = ResourceFormat.FormatWide(format, rowText, columnText);
     }
 
     public static Universe.IZone? NavMap_FindZone(Universe.ISystem? system, in Vector position, bool named, bool described)
@@ -4990,12 +4994,12 @@ public static partial class Globals
                 {
                     continue;
                 }
-                byte visit = GetZoneVisit(zone);
-                if ((visit & VISITED_SEEN) == 0)
+                VisitFlags visit = GetZoneVisit(zone);
+                if ((visit & VisitFlags.SEEN) == 0)
                 {
                     continue;
                 }
-                if (described && (visit & ZONE_VISIT_DESCRIBED) == 0)
+                if (described && (visit & VisitFlags.ZONE_DESCRIBED) == 0)
                 {
                     continue;
                 }
@@ -5102,12 +5106,6 @@ internal static partial class NN_NavMap_cpp
     public const int NAVOBJ_PLAYER = 2;
     public const int NAVOBJ_WAYPOINT = 3;
     public const int NAVOBJ_OBJECTIVE = 4;
-    internal const uint ZONE_FIELDS = 0x3FFC0;
-    internal const uint ZONE_TEXTURED = 0x7FC0;
-    internal const uint ZONE_NEBULA = 0x8000;
-    internal const uint ZONE_PLAIN = 0x30000;
-    internal const byte ZONE_VISIT_MINEABLE = 0x04;
-    internal const byte ZONE_VISIT_DESCRIBED = 0x08;
     internal const float MAP_DEPTH = -0.71f;
     internal const float OVERLAY_DEPTH = -0.5499999523162842f;
     internal const float MAP_REACH = 112000.0f;
@@ -5146,8 +5144,8 @@ internal static partial class NN_NavMap_cpp
     internal const int BATCH_MAX = 16;
     internal const int PLAIN_VERTICES = 6000;
     internal const int PLAIN_INDICES = 18000;
-    internal const uint MAP_RENDER_FLAGS = 768;
-    internal const uint OBJECT_RENDER_FLAGS = 776;
+    internal const global::Liberty.Rendering.Meshes.RenderFlags MAP_RENDER_FLAGS = global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum | global::Liberty.Rendering.Meshes.RenderFlags.DontCullFaces;
+    internal const global::Liberty.Rendering.Meshes.RenderFlags OBJECT_RENDER_FLAGS = MAP_RENDER_FLAGS | global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod;
 
     public partial class NavMapObject
     {
@@ -5167,7 +5165,7 @@ internal static partial class NN_NavMap_cpp
         public void Delete() => Destruct();
 
         public int kind;
-        public uint type;
+        public ObjectType type;
         public Object3D model = new();
         public Vector position;
         public float radius;
@@ -5182,7 +5180,7 @@ internal static partial class NN_NavMap_cpp
         public float pulseSpeed;
         public float pulse;
         public uint id;
-        public byte visit;
+        public VisitFlags visit;
         public TextBlock? label;
         public float labelWidth;
         public bool labelMarked;
@@ -5208,10 +5206,10 @@ internal static partial class NN_NavMap_cpp
 
     public partial class NavMapRing
     {
-        public string nickname { get; set => field = Text.Fit(value, 31); } = "";
+        public string nickname = "";
         public Vector position;
-        public string nextRing { get; set => field = Text.Fit(value, 31); } = "";
-        public string prevRing { get; set => field = Text.Fit(value, 31); } = "";
+        public string nextRing = "";
+        public string prevRing = "";
     }
 
     public partial class NavMapLane
@@ -5259,38 +5257,38 @@ internal static partial class NN_NavMap_cpp
     internal static uint pendingSystem = 0;
     internal static bool pendingPlace = false;
     internal static Vector pendingPosition;
-    internal static StdVector<GroupPosition> groupPositions = new();
+    internal static List<GroupPosition> groupPositions = [];
 
     internal static uint ValueID(FmtStr.Val? val)
     {
         return val!.value is uint bits ? bits : 0;
     }
 
-    internal static byte GetZoneVisit(Universe.IZone? zone)
+    internal static VisitFlags GetZoneVisit(Universe.IZone? zone)
     {
-        byte state = 0;
+        VisitFlags state = VisitFlags.NONE;
         Player_GetVisitedState(zone!.get_id(), ref state);
-        return (byte)(state | zone.get_visit());
+        return state | zone.get_visit();
     }
 
     internal static void SetTextColor(WinControl? text, in RGBA color, bool used)
     {
-        text!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), used);
+        text!.set_custom_color(color, used);
     }
 
     internal static void SetHidden(global::System.ReadOnlySpan<WinControl?> controls, bool hidden)
     {
         foreach (WinControl? control in controls)
         {
-            control!.handle_message(WIN_HIDE, hidden, 0);
+            control!.set_shown(!hidden);
         }
     }
 
     internal static void ScaleModel(WinControl? control, float factor)
     {
-        Transform transform = DALib.Engine.GetTransform(control!.@object.instance);
+        Transform transform = EngineHost.Engine.GetTransform(control!.@object.instance);
         transform.Orientation.Scale(factor);
-        DALib.Engine.SetTransform(control.@object.instance, transform);
+        EngineHost.Engine.SetTransform(control.@object.instance, transform);
     }
 
     internal static void SetRichText(RichTextWin? window, RenderDisplayList list)
@@ -5303,7 +5301,7 @@ internal static partial class NN_NavMap_cpp
     internal static void SetRichText(RichTextWin? window, string? text)
     {
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         RichText_Read(text, (uint)text!.Length, list, false);
         SetRichText(window, list);
         list.Delete();
@@ -5322,20 +5320,17 @@ internal static partial class NN_NavMap_cpp
         ToolTip_Request(tip);
     }
 
-    internal static void SpaceObjectFile(ref string file, string? model)
+    internal static string SpaceObjectFile(string? model)
     {
-        file = Text.Fit(SPACE_OBJECTS, CRuntime.MAX_PATH - 1);
-        file = Text.Fit(file + model, CRuntime.MAX_PATH - 1);
-        file = Text.Fit(file + ".3db", CRuntime.MAX_PATH - 1);
+        return SPACE_OBJECTS + model + ".3db";
     }
 
     internal static bool LoadSpaceObject(NavMapObject? @object, string? model)
     {
-        string file = "";
-        SpaceObjectFile(ref file, model);
+        string file = SpaceObjectFile(model);
         string path = "";
-        GetFileSysPath(ref path, file, DALib.Data);
-        if (CRuntime._access(path, 0) == -1)
+        GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+        if (!Path.Exists(path))
         {
             return false;
         }
@@ -5343,7 +5338,7 @@ internal static partial class NN_NavMap_cpp
         return true;
     }
 
-    internal static float CentreAngle(uint type, float x, float z)
+    internal static float CentreAngle(ObjectType type, float x, float z)
     {
         if ((type & (OBJ_MOON | OBJ_PLANET)) == 0)
         {
@@ -5439,10 +5434,10 @@ internal static partial class NN_NavMap_cpp
                 rpVertexBuffer!.DestroyVertexBuffer(buffer);
                 buffer = 0;
             }
-            uint format = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse;
+            global::Liberty.Graphics.VertexFormat format = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse;
             if (textured)
             {
-                format |= 1u << global::Liberty.Graphics.VertexFormat.TextureCountShift;
+                format |= global::Liberty.Graphics.VertexFormat.Texture1;
             }
             if (rpVertexBuffer.CreateVertexBuffer(format, (uint)vertexCount, 0, out buffer) != global::Liberty.Graphics.GraphicsResult.Ok)
             {
@@ -5450,7 +5445,7 @@ internal static partial class NN_NavMap_cpp
             }
 
             global::Liberty.Graphics.VertexBufferDescription desc = new();
-            desc.Flags = global::Liberty.Graphics.VertexBufferDescription.ArrayOfStructures;
+            desc.Flags = global::Liberty.Graphics.VertexDescriptionFlags.ArrayOfStructures;
             desc.Positions = desc.Positions with { Data = global::Liberty.Graphics.VertexItem.Bytes(vertices!, 0) };
             desc.Positions = desc.Positions with { Size = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() };
             desc.Positions = desc.Positions with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<NavMapColorVertex>() };
@@ -5489,10 +5484,10 @@ internal static partial class NN_NavMap_cpp
                 rpVertexBuffer!.DestroyVertexBuffer(buffer);
                 buffer = 0;
             }
-            uint format = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse;
+            global::Liberty.Graphics.VertexFormat format = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse;
             if (textured)
             {
-                format |= 1u << global::Liberty.Graphics.VertexFormat.TextureCountShift;
+                format |= global::Liberty.Graphics.VertexFormat.Texture1;
             }
             if (rpVertexBuffer.CreateVertexBuffer(format, (uint)vertexCount, 0, out buffer) != global::Liberty.Graphics.GraphicsResult.Ok)
             {
@@ -5500,7 +5495,7 @@ internal static partial class NN_NavMap_cpp
             }
 
             global::Liberty.Graphics.VertexBufferDescription desc = new();
-            desc.Flags = global::Liberty.Graphics.VertexBufferDescription.ArrayOfStructures;
+            desc.Flags = global::Liberty.Graphics.VertexDescriptionFlags.ArrayOfStructures;
             desc.Positions = desc.Positions with { Data = global::Liberty.Graphics.VertexItem.Bytes(vertices!, 0) };
             desc.Positions = desc.Positions with { Size = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() };
             desc.Positions = desc.Positions with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<NavMapVertex>() };

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.Loadout_cpp;
@@ -6,12 +7,7 @@ public static partial class Loadout
 {
     public static Loadout.Map? Get(uint id)
     {
-        StdMap<uint, Loadout.Map>.Iterator it = Loadouts.find(id);
-        if (it != Loadouts.end())
-        {
-            return it.Value.second;
-        }
-        return null;
+        return Loadouts.GetValueOrDefault(id);
     }
 
     public static uint GetID(string? nickname)
@@ -21,10 +17,10 @@ public static partial class Loadout
 
     public static int Load(string? file)
     {
-        int count = Loadouts.size();
+        int count = Loadouts.Count;
 
         INI_Reader ini = new INI_Reader();
-        if (ini.open(file, false))
+        if (ini.open(file))
         {
             while (ini.read_header())
             {
@@ -38,28 +34,31 @@ public static partial class Loadout
                 {
                     if (loadout == null && (ini.is_value("equip") || ini.is_value("cargo")))
                     {
-                        COMMON_WARNING("Common/Loadout.cpp", 84, "%s: [Loadout] %s line before the nickname ignored", file, ini.get_name_ptr());
+                        COMMON_WARNING("Common/Loadout.cpp", 84, $"{file}: [Loadout] {ini.get_name_ptr()} line before the nickname ignored");
                     }
                     else if (ini.is_value("nickname"))
                     {
                         if (loadout == null)
                         {
                             uint id = new ID_String(ini.get_value_string()).id;
-                            StdPair<StdMap<uint, Loadout.Map>.Iterator, bool> result = Loadouts.try_emplace(id);
-                            loadout = result.first.Value.second;
-                            loadout.nickname.id = id;
-                            if (!result.second)
+                            if (!Loadouts.TryGetValue(id, out loadout))
                             {
-                                loadout.equipment.equip.clear();
+                                loadout = new Map();
+                                Loadouts.Add(id, loadout);
+                            }
+                            else
+                            {
+                                loadout.equipment.equip.Clear();
                                 loadout.maker.Reset();
                             }
+                            loadout.nickname.id = id;
                         }
                     }
                     else if (ini.is_value("equip"))
                     {
-                        loadout.equipment.equip.push_back(new EquipDesc());
-                        ReadEquipLine(ini, loadout.equipment.equip.back());
-                        loadout.equipment.equip.back().set_id(loadout.maker.CreateEquipID());
+                        loadout.equipment.equip.Add(new EquipDesc());
+                        ReadEquipLine(ini, loadout.equipment.equip[^1]);
+                        loadout.equipment.equip[^1].set_id(loadout.maker.CreateEquipID());
                     }
                     else if (ini.is_value("cargo"))
                     {
@@ -69,7 +68,7 @@ public static partial class Loadout
                         bool combine = arch_is_combinable(cargo.archID) && cargo.is_internal();
                         if (loadout.equipment.add_equipment_item(cargo, combine) == 0)
                         {
-                            loadout.equipment.equip.back().set_id(loadout.maker.CreateEquipID());
+                            loadout.equipment.equip[^1].set_id(loadout.maker.CreateEquipID());
                         }
                     }
                 }
@@ -77,15 +76,15 @@ public static partial class Loadout
         }
         else
         {
-            COMMON_ERROR("Common/Loadout.cpp", 125, "unable to open Loadout file %s", file);
+            COMMON_ERROR("Common/Loadout.cpp", 125, $"unable to open Loadout file {file}");
         }
 
-        return Loadouts.size() - count;
+        return Loadouts.Count - count;
     }
 
     public static void Free()
     {
-        Loadouts.clear();
+        Loadouts.Clear();
     }
 
     public static void ReadEquipLine(INI_Reader ini, EquipDesc item)
@@ -121,7 +120,7 @@ public static partial class Loadout
 
         if (!ini.is_value_empty(2))
         {
-            if (CRuntime.atof(ini.get_value_string(2)) != 0.0)
+            if (LeadingNumber.Real(ini.get_value_string(2)) != 0.0)
             {
                 return;
             }
@@ -145,7 +144,7 @@ public static partial class Loadout
 
 public static partial class Globals
 {
-    public static StdMap<uint, Loadout.Map> CensusLoadouts()
+    public static SortedDictionary<uint, Loadout.Map> CensusLoadouts()
     {
         return Loadouts;
     }
@@ -153,11 +152,11 @@ public static partial class Globals
 
 internal static partial class Loadout_cpp
 {
-    internal static StdMap<uint, Loadout.Map> Loadouts = new(() => new Loadout.Map());
+    internal static SortedDictionary<uint, Loadout.Map> Loadouts = [];
 
     internal static uint ReadArchetype(INI_Reader ini)
     {
-        uint archID = (uint)CRuntime.LegacyAtoi(ini.get_value_string(0));
+        uint archID = (uint)LeadingNumber.WrappingInteger(ini.get_value_string(0));
         if (archID != 0)
         {
             return archID;

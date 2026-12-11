@@ -1,24 +1,19 @@
 global using static Liberty.Client.KeyMap_h;
 global using static Liberty.Client.WinUser_h;
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
-public partial class KeyMapState : IClone<KeyMapState>
+public partial class KeyMapState
 {
     public int key;
-    public int modifiers;
+    public KeyModifiers modifiers;
     public uint message;
     public long wParam;
     public bool down;
     public bool repeat;
     public bool dblclick;
-
-    public KeyMapState Clone()
-    {
-        KeyMapState copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(KeyMapState other)
     {
@@ -34,7 +29,7 @@ public partial class KeyMapState : IClone<KeyMapState>
     public void Zero()
     {
         key = 0;
-        modifiers = 0;
+        modifiers = KeyModifiers.None;
         message = 0;
         wParam = 0;
         down = false;
@@ -43,15 +38,34 @@ public partial class KeyMapState : IClone<KeyMapState>
     }
 }
 
-public partial class Key : IClone<Key>
+[global::System.Flags]
+public enum KeyModifiers
+{
+    None = 0,
+    Shift = 0x01,
+    Control = 0x04,
+    Alt = 0x10,
+}
+
+[global::System.Flags]
+public enum KeyCommandStates
+{
+    None = 0,
+    KeyDown = 1,
+    KeyUp = 2,
+    Repeat = 4,
+    ShiftIgnore = 8,
+}
+
+public partial class Key
 {
     public Key()
     {
         key = 0;
-        modifiers = 0;
+        modifiers = KeyModifiers.None;
     }
 
-    public Key(int key, int modifiers)
+    public Key(int key, KeyModifiers modifiers)
     {
         this.key = key;
         this.modifiers = modifiers;
@@ -63,12 +77,7 @@ public partial class Key : IClone<Key>
     }
 
     public int key;
-    public int modifiers;
-
-    public Key Clone()
-    {
-        return new Key(key, modifiers);
-    }
+    public KeyModifiers modifiers;
 
     public void CopyFrom(Key other)
     {
@@ -80,7 +89,7 @@ public partial class Key : IClone<Key>
 public partial class KeyBinding
 {
     public int key;
-    public int modifiers;
+    public KeyModifiers modifiers;
 }
 
 public partial class KeyCmd
@@ -90,7 +99,7 @@ public partial class KeyCmd
         id = USER_NONE;
         ids_name = 0;
         ids_info = 0;
-        state = KEYCMD_KEYDOWN;
+        state = KeyCommandStates.KeyDown;
     }
 
     public bool is_valid()
@@ -101,8 +110,8 @@ public partial class KeyCmd
     public int id;
     public int ids_name;
     public int ids_info;
-    public int state;
-    public StdVector<Key> keys = new(() => new Key());
+    public KeyCommandStates state;
+    public List<Key> keys = [];
 }
 
 public static partial class Globals
@@ -317,9 +326,6 @@ public static partial class KeyMap_h
     public const int USER_GROUP_INVITE = 201;
     public const int USER_TRADE_REQUEST = 202;
     public const int USER_SCREEN_SHOT = 203;
-    public const int KEYMOD_SHIFT = 0x01;
-    public const int KEYMOD_CONTROL = 0x04;
-    public const int KEYMOD_ALT = 0x10;
     public const int KEY_BUTTON0 = -1;
     public const int KEY_BUTTON1 = -2;
     public const int KEY_BUTTON2 = -3;
@@ -329,8 +335,4 @@ public static partial class KeyMap_h
     public const int KEY_BUTTON6 = -7;
     public const int KEY_BUTTON7 = -8;
     public const int KEY_WHEEL = -9;
-    public const int KEYCMD_KEYDOWN = 1;
-    public const int KEYCMD_KEYUP = 2;
-    public const int KEYCMD_REPEAT = 4;
-    public const int KEYCMD_SHIFT_IGNORE = 8;
 }

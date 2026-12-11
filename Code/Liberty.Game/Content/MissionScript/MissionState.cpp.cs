@@ -1,5 +1,9 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.MissionState_cpp;
 
 public partial class MissionBase
@@ -20,15 +24,15 @@ public partial class MissionBase
                     if (ini.is_value("nickname"))
                     {
                         nickname.id = CreateID(ini.get_value_string());
-                        if (triggers.find(nickname.id) == triggers.end())
+                        if (!triggers.ContainsKey(nickname.id))
                         {
                             MissionTrigger trigger = new(this, nickname);
 
                             trigger.read(ini);
-                            triggers.insert(new StdPair<uint, MissionTrigger>(nickname.id, trigger));
+                            triggers.Add(nickname.id, trigger);
                             if (trigger.state == MissionTrigger.ACTIVE)
                             {
-                                start_triggers.insert(new StdPair<uint, uint>(nickname.id, nickname.id));
+                                start_triggers.TryAdd(nickname.id, nickname.id);
                             }
                         }
                     }
@@ -44,20 +48,18 @@ public partial class MissionBase
                 ID_String nickname = new();
 
                 ReadSpaceNpc(ref nickname, npc, ini);
-                npcs.insert(new StdPair<uint, SpaceNpc>(nickname.id, npc));
+                npcs.TryAdd(nickname.id, npc);
             }
             else if (ini.is_header("Dialog") && ini.read_value())
             {
                 do
                 {
-                    if (ini.is_value("line") && CRuntime.StrICmp(ini.get_value_string(1), PLAYER_NICKNAME) == 0)
+                    if (ini.is_value("line") && string.Equals(ini.get_value_string(1), PLAYER_NICKNAME, StringComparison.OrdinalIgnoreCase))
                     {
-                        string speaker = Text.Fit(ini.get_value_string(0), 47);
-                        ref Costume costume = ref find_costume(speaker);
-
-                        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref costume))
+                        string speaker = CutText(ini.get_value_string(0), MaxNicknameLength);
+                        if (find_costume(speaker) is Costume costume)
                         {
-                            player_costumes.insert(costume);
+                            player_costumes.AddUnique(costume);
                         }
                     }
                 }
@@ -66,17 +68,17 @@ public partial class MissionBase
         }
     }
 
-    public new void save(CFile? file)
+    public new void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "mission_accepted = %d\n", owner_player!.get_mission() == id ? 1 : 0);
-        CFile.fprintf(file!, g_att_clamp ? "att_clamp = true\n" : "att_clamp = false\n");
-        CFile.fprintf(file!, GetTradelaneAttacks() ? "tradelane_attacks = true\n" : "tradelane_attacks = false\n");
-        CFile.fprintf(file!, g_scan_clamp ? "scan_clamp = true\n" : "scan_clamp = false\n");
-        CFile.fprintf(file!, IsGcsDisabled() ? "gcs_clamp = true\n" : "gcs_clamp = false\n");
-        CFile.fprintf(file!, GetHostileClamp() ? "hostile_clamp = true\n" : "hostile_clamp = false \n");
-        CFile.fprintf(file!, GetRandomPop() ? "random_pop = true\n" : "random_pop = false\n");
-        CFile.fprintf(file!, "msn_offer = %d\n", mission_offer.strid);
-        CFile.fprintf(file!, "msn_title = %d\n", mission_title.strid);
+        file!.WriteLine(Invariant($"mission_accepted = {(owner_player!.get_mission() == id ? 1 : 0)}"));
+        file!.WriteLine(ContentModule.Current.g_att_clamp ? "att_clamp = true" : "att_clamp = false");
+        file!.WriteLine(GetTradelaneAttacks() ? "tradelane_attacks = true" : "tradelane_attacks = false");
+        file!.WriteLine(ContentModule.Current.g_scan_clamp ? "scan_clamp = true" : "scan_clamp = false");
+        file!.WriteLine(IsGcsDisabled() ? "gcs_clamp = true" : "gcs_clamp = false");
+        file!.WriteLine(GetHostileClamp() ? "hostile_clamp = true" : "hostile_clamp = false ");
+        file!.WriteLine(GetRandomPop() ? "random_pop = true" : "random_pop = false");
+        file!.WriteLine(Invariant($"msn_offer = {(int)mission_offer.strid}"));
+        file!.WriteLine(Invariant($"msn_title = {(int)mission_title.strid}"));
 
         if (nav_path.active)
         {
@@ -89,32 +91,33 @@ public partial class MissionBase
             {
                 if (!rtc.played)
                 {
-                    CFile.fprintf(file!, "rtc = %s, %s\n", rtc.file, rtc.repeatable ? "true" : "false");
+                    file!.WriteLine(Invariant($"rtc = {rtc.file}, {(rtc.repeatable ? "true" : "false")}"));
                 }
             }
 
             foreach (MissionAmbiScene script in ambi_scenes)
             {
-                CFile.fprintf(file!, "ambi_scene = %s, %u, %u\n", script.script, script.room,
-                    script.@base);
+                file!.WriteLine(Invariant($"ambi_scene = {script.script}, {script.room}, {script.@base}"));
             }
 
             foreach (string name in friendly_fire_excused)
             {
-                CFile.fprintf(file!, "friendly_fire_excused = %s\n", name);
+                file!.WriteLine(Invariant($"friendly_fire_excused = {name}"));
             }
 
-            foreach (StdMap<uint, MissionTrigger>.Iterator trigger in active_triggers)
+            foreach (KeyValuePair<uint, MissionTrigger> trigger in active_triggers)
             {
-                CFile.fprintf(file!, "\n[TriggerSave]\n");
-                CFile.fprintf(file!, "trigger = %u\n", trigger.Value.first);
-                trigger.Value.second.save(file);
+                file!.WriteLine();
+                file!.WriteLine("[TriggerSave]");
+                file!.WriteLine(Invariant($"trigger = {trigger.Key}"));
+                trigger.Value.save(file);
             }
         }
         else
         {
-            CFile.fprintf(file!, "\n[TriggerSave]\n");
-            CFile.fprintf(file!, "trigger = %u\n", save_trigger.id);
+            file!.WriteLine();
+            file!.WriteLine("[TriggerSave]");
+            file!.WriteLine(Invariant($"trigger = {save_trigger.id}"));
         }
     }
 
@@ -142,23 +145,23 @@ public partial class MissionBase
 
                         MissionRtc rtc = new();
 
-                        rtc.file = Text.Fit(ini.get_value_string(0), 127);
+                        rtc.file = CutText(ini.get_value_string(0), MaxFileNameLength);
                         rtc.repeatable = ini.get_value_bool(1);
-                        rtcs.push_back(rtc);
+                        rtcs.Add(rtc);
                         rtcs_read = true;
                     }
                     else if (ini.is_value("ambi_scene"))
                     {
                         MissionAmbiScene script = new();
 
-                        script.script = Text.Fit(ini.get_value_string(0), 127);
+                        script.script = CutText(ini.get_value_string(0), MaxFileNameLength);
                         script.room = (uint)ini.get_value_int(1);
                         script.@base = (uint)ini.get_value_int(2);
-                        ambi_scenes.push_back(script);
+                        ambi_scenes.Add(script);
                     }
                     else if (ini.is_value("friendly_fire_excused"))
                     {
-                        friendly_fire_excused.push_back(Text.Fit(ini.get_value_string(0), 47));
+                        friendly_fire_excused.Add(CutText(ini.get_value_string(0), MaxNicknameLength));
                     }
                     else if (ini.is_value("mission_accepted"))
                     {
@@ -175,7 +178,7 @@ public partial class MissionBase
                     }
                     else if (ini.is_value("att_clamp"))
                     {
-                        g_att_clamp = ini.get_value_bool(0);
+                        ContentModule.Current.g_att_clamp = ini.get_value_bool(0);
                     }
                     else if (ini.is_value("tradelane_attacks"))
                     {
@@ -183,7 +186,7 @@ public partial class MissionBase
                     }
                     else if (ini.is_value("scan_clamp"))
                     {
-                        g_scan_clamp = ini.get_value_bool(0);
+                        ContentModule.Current.g_scan_clamp = ini.get_value_bool(0);
                     }
                     else if (ini.is_value("gcs_clamp"))
                     {
@@ -229,19 +232,18 @@ public partial class MissionBase
 
                     if (!triggers_read)
                     {
-                        active_triggers.clear();
-                        start_triggers.clear();
-                        pending_triggers.clear();
+                        active_triggers.Clear();
+                        start_triggers.Clear();
+                        pending_triggers.Clear();
                     }
 
                     uint trigger_id = (uint)ini.get_value_int(0);
 
-                    start_triggers.insert(new StdPair<uint, uint>(trigger_id, trigger_id));
+                    start_triggers.TryAdd(trigger_id, trigger_id);
 
-                    StdMap<uint, MissionTrigger>.Iterator trigger = triggers.find(trigger_id);
-                    if (trigger != triggers.end())
+                    if (triggers.TryGetValue(trigger_id, out MissionTrigger? trigger))
                     {
-                        trigger.Value.second.condition!.load(ini);
+                        trigger.condition!.load(ini);
                     }
                     triggers_read = true;
                 }

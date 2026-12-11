@@ -1,6 +1,4 @@
 
-using System.Runtime.InteropServices;
-
 namespace Liberty.Physics;
 
 internal static class ivp_core_cxx
@@ -15,7 +13,7 @@ internal static class ivp_core_cxx
 	internal const float IVP_FREEZE_CHECK_DTIME = 0.3f;
 }
 
-public unsafe partial class IVP_Core
+public partial class IVP_Core
 {
 	public void get_surface_speed_on_test(in IVP_U_Float_Point point_cs,
 		in IVP_U_Float_Point center_speed_ws,
@@ -44,7 +42,7 @@ public unsafe partial class IVP_Core
 		ref IVP_U_Float_Point diff_speed_this_minus_other_out)
 	{
 		IVP_U_Float_Point world_this = default, world_other = default;
-		if (this_core.physical_unmoveable == IVP_FALSE)
+		if (!this_core.physical_unmoveable)
 		{
 			this_core.get_surface_speed_on_test(in obj_point_this, in trans_speed0, in rot_speed0, ref world_this);
 		}
@@ -53,7 +51,7 @@ public unsafe partial class IVP_Core
 			world_this.set_to_zero();
 		}
 
-		if (other_core.physical_unmoveable == IVP_FALSE)
+		if (!other_core.physical_unmoveable)
 		{
 			other_core.get_surface_speed_on_test(in obj_point_other, in trans_speed1, in rot_speed1, ref world_other);
 		}
@@ -88,8 +86,6 @@ public unsafe partial class IVP_Core
 
 	public void revive_adjacent_to_unmoveable()
 	{
-		this.environment.get_sim_unit_mem().start_memory_transaction();
-
 		int d;
 		for (d = this.objects.len() - 1; d >= 0; d--)
 		{
@@ -104,14 +100,14 @@ public unsafe partial class IVP_Core
 
 				fr_mindist = fr_synapse.get_contact_point();
 				fs = fr_mindist.l_friction_system;
-				fs.union_find_necessary = IVP_TRUE;
+				fs.union_find_necessary = true;
 				IVP_Core other_core;
 				other_core = fr_mindist.get_synapse(0).l_obj.get_core();
 				if (other_core == this)
 				{
 					other_core = fr_mindist.get_synapse(1).l_obj.get_core();
 				}
-				if (other_core.physical_unmoveable != IVP_FALSE)
+				if (other_core.physical_unmoveable)
 				{
 					fr_mindist.Delete(); fr_mindist = null;
 				}
@@ -126,22 +122,16 @@ public unsafe partial class IVP_Core
 				fr_synapse = next_syn;
 			}
 		}
-
-		this.environment.get_sim_unit_mem().end_memory_transaction();
 	}
 
 	public void values_changed_recalc_redundants()
 	{
 		int d;
 
-		environment.sim_unit_mem.start_memory_transaction();
-
 		calc_calc();
 
-		environment.sim_unit_mem.end_memory_transaction();
-
 		IVP_Movement_Type mt_for_objs;
-		if (this.physical_unmoveable != IVP_FALSE)
+		if (this.physical_unmoveable)
 		{
 			mt_for_objs = IVP_MT_STATIC;
 			this.movement_state = IVP_MT_NOT_SIM;
@@ -161,12 +151,10 @@ public unsafe partial class IVP_Core
 			r_obj.set_movement_state(mt_for_objs);
 		}
 
-		if (this.physical_unmoveable == IVP_FALSE)
+		if (!this.physical_unmoveable)
 		{
 
 			this.ensure_core_to_be_in_simulation();
-
-			environment.sim_unit_mem.start_memory_transaction();
 
 			for (d = this.objects.len() - 1; d >= 0; d--)
 			{
@@ -196,7 +184,6 @@ public unsafe partial class IVP_Core
 					fr_mindist.calc_virtual_mass_of_mindist();
 				}
 			}
-			environment.sim_unit_mem.end_memory_transaction();
 		}
 		else
 		{
@@ -488,7 +475,7 @@ public unsafe partial class IVP_Core
 	public void synchronize_with_rot_z()
 	{
 		old_sync_info = new IVP_Old_Sync_Rot_Z();
-		old_sync_info.was_pushed_during_i_s = IVP_FALSE;
+		old_sync_info.was_pushed_during_i_s = false;
 
 		IVP_Time current_time = environment.get_current_time();
 
@@ -500,7 +487,7 @@ public unsafe partial class IVP_Core
 		q_world_f_core_next_psi.set_matrix(ref m_world_f_core_last_psi);
 		inline_calc_at_position(current_time, ref m_world_f_core_last_psi.vv);
 
-		if (this.rot_inertias_are_equal == IVP_FALSE)
+		if (!this.rot_inertias_are_equal)
 		{
 			IVP_DOUBLE f = 2.0f * i_delta_time;
 			rot_speed.set(f * IVP_Inline_Math.asind(q_core_f_core.x),
@@ -534,11 +521,11 @@ public unsafe partial class IVP_Core
 		const IVP_DOUBLE eps = 0.1f;
 		if (qdiff < qrlen * (eps * eps))
 		{
-			rot_inertias_are_equal = IVP_TRUE;
+			rot_inertias_are_equal = true;
 		}
 		else
 		{
-			rot_inertias_are_equal = IVP_FALSE;
+			rot_inertias_are_equal = false;
 		}
 
 		inv_object_diameter = 0.5f / upper_limit_radius;
@@ -554,10 +541,10 @@ public unsafe partial class IVP_Core
 
 	protected void init(IVP_Real_Object io)
 	{
-		fast_piling_allowed_flag = 0;
-		physical_unmoveable = 0;
-		is_in_wakeup_vec = 0;
-		rot_inertias_are_equal = 0;
+		fast_piling_allowed_flag = false;
+		physical_unmoveable = false;
+		is_in_wakeup_vec = false;
+		rot_inertias_are_equal = false;
 		upper_limit_radius = 0.0f;
 		max_surface_deviation = 0.0f;
 		environment = null;
@@ -566,11 +553,10 @@ public unsafe partial class IVP_Core
 		inv_rot_inertia = default;
 		speed_damp_factor = 0.0f;
 		inv_object_diameter = 0.0f;
-		spin_clipping = null;
 		objects = new IVP_Vector_of_Objects();
 		core_friction_info = default;
 		movement_state = 0;
-		temporarily_unmovable = 0;
+		temporarily_unmovable = false;
 		impacts_since_last_PSI = 0;
 		time_of_last_psi = default;
 		i_delta_time = 0.0f;
@@ -609,7 +595,7 @@ public unsafe partial class IVP_Core
 		movement_state = IVP_MT_NOT_SIM;
 	}
 
-	public IVP_Core(IVP_Real_Object io, in IVP_U_Quat q_world_f_object_init, in IVP_U_Point position, IVP_BOOL physical_unmoveable_)
+	public IVP_Core(IVP_Real_Object io, in IVP_U_Quat q_world_f_object_init, in IVP_U_Point position, bool physical_unmoveable_)
 	{
 		init(io);
 		physical_unmoveable = physical_unmoveable_;
@@ -634,7 +620,7 @@ public unsafe partial class IVP_Core
 	{
 		this.environment.remove_revive_core(this);
 
-		if (this.physical_unmoveable == IVP_TRUE)
+		if (this.physical_unmoveable)
 		{
 			if (this.core_friction_info.l_friction_info_hash != null)
 			{
@@ -656,7 +642,6 @@ public unsafe partial class IVP_Core
 		{
 			this.sim_unit_of_core.sim_unit_remove_core(this);
 		}
-		NativeMemory.Free(spin_clipping); spin_clipping = null;
 	}
 
 	public IVP_Movement_Type calc_movement_state(IVP_Time psi_time)
@@ -722,7 +707,7 @@ public unsafe partial class IVP_Core
 
 	public IVP_Friction_Info_For_Core get_friction_info(IVP_Friction_System my_fr_system)
 	{
-		if (this.physical_unmoveable == IVP_TRUE)
+		if (this.physical_unmoveable)
 		{
 			IVP_Friction_Hash my_hash = this.core_friction_info.l_friction_info_hash;
 			if (my_hash != null)
@@ -757,7 +742,7 @@ public unsafe partial class IVP_Core
 
 	public void add_friction_info(IVP_Friction_Info_For_Core my_fr_info)
 	{
-		if (this.physical_unmoveable == IVP_TRUE)
+		if (this.physical_unmoveable)
 		{
 			if (this.core_friction_info.l_friction_info_hash == null)
 			{
@@ -773,7 +758,7 @@ public unsafe partial class IVP_Core
 
 	public void unlink_friction_info(IVP_Friction_Info_For_Core my_fr_info)
 	{
-		if (this.physical_unmoveable == IVP_TRUE)
+		if (this.physical_unmoveable)
 		{
 			this.core_friction_info.l_friction_info_hash.remove_friction_info(my_fr_info);
 		}
@@ -790,7 +775,7 @@ public unsafe partial class IVP_Core
 
 	public void ensure_core_to_be_in_simulation()
 	{
-		if (this.physical_unmoveable != IVP_FALSE)
+		if (this.physical_unmoveable)
 		{
 			return;
 		}

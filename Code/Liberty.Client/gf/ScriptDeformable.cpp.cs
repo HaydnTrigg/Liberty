@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.ScriptDeformable_cpp;
 
@@ -101,12 +102,12 @@ public partial class Thorn_Deformable
         global::Liberty.Engine.Scene.Animation.ScriptSet? scripts = CharacterInfo_GetManager().load_scripts(id);
         if (scripts == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Animation (%s) does not exist, skipping\n", "Lancer/gf/ScriptDeformable.cpp", 122, motion.ScriptName);
+            GameLog.Warning($"Lancer/gf/ScriptDeformable.cpp(122) : *** WARNING: Animation ({motion.ScriptName}) does not exist, skipping\n");
             return true;
         }
 
         motions[slot].inst = get_deformable()?.StartMotion(scripts, motion.ScriptName ?? "",
-            motion.StartTime, motion.TransitionDuration, motion.TimeScale, motion.Weight, motion.EventFlags, motion.Heading) ?? -1;
+            motion.StartTime, motion.TransitionDuration, motion.TimeScale, motion.Weight, (global::Liberty.Engine.Scene.Animation.AnimationFlags)motion.EventFlags, motion.Heading) ?? -1;
         global::Liberty.Files.FileSystems.GenResult result = motions[slot].inst != -1 ? global::Liberty.Files.FileSystems.GenResult.Ok : global::Liberty.Files.FileSystems.GenResult.Generic;
         character.add_motion(motions[slot].inst);
 
@@ -115,11 +116,10 @@ public partial class Thorn_Deformable
             int bone = character.find_part(motion.LockedBone);
             if (bone != -1)
             {
-                result = DALib.Anim.ExcludeInstance(bone);
+                result = EngineHost.Anim.ExcludeInstance(bone);
                 if (result != global::Liberty.Files.FileSystems.GenResult.Ok)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to block bone %s for animation %s, bone may already be locked\n",
-                        "Lancer/gf/ScriptDeformable.cpp", 139, motion.LockedBone, motion.ScriptName);
+                    GameLog.Warning($"Lancer/gf/ScriptDeformable.cpp(139) : *** WARNING: Failed to block bone {motion.LockedBone} for animation {motion.ScriptName}, bone may already be locked\n");
                 }
             }
         }
@@ -143,7 +143,7 @@ public partial class Thorn_Deformable
             int bone = character.find_part(motion.LockedBone);
             if (bone != -1)
             {
-                DALib.Anim.IncludeInstance(bone);
+                EngineHost.Anim.IncludeInstance(bone);
             }
         }
 
@@ -187,23 +187,23 @@ public partial class Thorn_Deformable
             Target = () => aims[slot].target.pos,
             Orientation = () => aims[slot].target.orient,
         };
-        desc.Flags = @event.EventFlags;
+        desc.Flags = (global::Liberty.Rendering.Characters.AimFlags)@event.EventFlags;
         desc.DampingFactor = @event.DampingFactor;
         if (@event.PointAt)
         {
-            desc.Flags |= global::Liberty.Rendering.Characters.AimDesc.EndEffectorOrientation;
+            desc.Flags |= global::Liberty.Rendering.Characters.AimFlags.EndEffectorOrientation;
             if (@event.CountToRoot == 1)
             {
-                desc.Flags |= global::Liberty.Rendering.Characters.AimDesc.IgnoreLimits;
+                desc.Flags |= global::Liberty.Rendering.Characters.AimFlags.IgnoreLimits;
             }
         }
         if (@event.MoveTo)
         {
-            desc.Flags |= global::Liberty.Rendering.Characters.AimDesc.EndEffectorPosition;
+            desc.Flags |= global::Liberty.Rendering.Characters.AimFlags.EndEffectorPosition;
         }
         if ((@event.EventFlags & THORN_IK_OVERLAY) != 0)
         {
-            desc.Flags |= global::Liberty.Rendering.Characters.AimDesc.Overlay;
+            desc.Flags |= global::Liberty.Rendering.Characters.AimFlags.Overlay;
         }
 
         aim.handle = get_deformable()?.StartAim(desc, @event.TransitionDuration);
@@ -273,19 +273,19 @@ public partial class Thorn_Deformable
             {
                 return;
             }
-            position = DALib.Engine.GetPosition(instance);
-            orientation = DALib.Engine.GetOrientation(instance);
+            position = EngineHost.Engine.GetPosition(instance);
+            orientation = EngineHost.Engine.GetOrientation(instance);
         }
         else if (targetType == global::Liberty.Engine.Thorn.ThornTarget.Part)
         {
             int instance = character.find_part(targetPart);
             if (instance == -1)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Invalid part name %s in get_sub_part_transform()\n", "Lancer/gf/ScriptDeformable.cpp", 300, targetPart);
+                GameLog.Warning($"Lancer/gf/ScriptDeformable.cpp(300) : *** WARNING: Invalid part name {targetPart} in get_sub_part_transform()\n");
                 return;
             }
-            position = DALib.Engine.GetPosition(instance);
-            orientation = DALib.Engine.GetOrientation(instance);
+            position = EngineHost.Engine.GetPosition(instance);
+            orientation = EngineHost.Engine.GetOrientation(instance);
         }
         else if (targetType == global::Liberty.Engine.Thorn.ThornTarget.Hardpoint)
         {
@@ -293,14 +293,14 @@ public partial class Thorn_Deformable
             int hardpoint = hardpoints.find_name(targetPart);
             if (hardpoint == -1)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Invalid hardpoint name %s in get_sub_part_transform()\n", "Lancer/gf/ScriptDeformable.cpp", 312, targetPart);
+                GameLog.Error($"Lancer/gf/ScriptDeformable.cpp(312) : *** ERROR: Invalid hardpoint name {targetPart} in get_sub_part_transform()\n");
                 return;
             }
             int instance = hardpoints.get_instance(hardpoint);
             global::Liberty.Engine.Scene.HardpointInfo info = hardpoints.get_info(hardpoint);
             Csys part = new Csys();
-            part.pos = DALib.Engine.GetPosition(instance);
-            part.orient = DALib.Engine.GetOrientation(instance);
+            part.pos = EngineHost.Engine.GetPosition(instance);
+            part.orient = EngineHost.Engine.GetOrientation(instance);
             position = part.trans_from_frame(info.Point);
             orientation = part.trans_from_frame(info.Orientation);
         }
@@ -321,12 +321,12 @@ public partial class Thorn_Deformable
 
     public override void GetPosition(ref Vector position)
     {
-        position = csys.trans_to_frame(DALib.Engine.GetPosition(character.get_instance()));
+        position = csys.trans_to_frame(EngineHost.Engine.GetPosition(character.get_instance()));
     }
 
     public override void GetOrientation(ref Matrix3 orientation)
     {
-        orientation = csys.trans_to_frame(DALib.Engine.GetOrientation(character.get_instance()));
+        orientation = csys.trans_to_frame(EngineHost.Engine.GetOrientation(character.get_instance()));
     }
 
     public override void SetFloorHeight(float height)
@@ -356,7 +356,7 @@ public partial class Thorn_Deformable
 
     public override bool get_speaker(string? name, ref uint voice, ref CharacterObject? character)
     {
-        if (name == null || CRuntime.StrICmp(this.name, name) != 0)
+        if (name == null || !string.Equals(this.name, name, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -369,8 +369,8 @@ public partial class Thorn_Deformable
     {
         int instance = character.get_instance();
         Csys frame = new Csys();
-        frame.pos = DALib.Engine.GetPosition(instance);
-        frame.orient = DALib.Engine.GetOrientation(instance);
+        frame.pos = EngineHost.Engine.GetPosition(instance);
+        frame.orient = EngineHost.Engine.GetOrientation(instance);
         return frame;
     }
 

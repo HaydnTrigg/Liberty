@@ -2,7 +2,7 @@ namespace Liberty.Physics;
 
 public interface IVP_Collision_Filter
 {
-	IVP_BOOL check_objects_for_collision_detection(IVP_Real_Object object0, IVP_Real_Object object1);
+	bool check_objects_for_collision_detection(IVP_Real_Object object0, IVP_Real_Object object1);
 	void environment_will_be_deleted();
 }
 

@@ -64,8 +64,8 @@ public partial class CliTractor
                 {
                     SoundParams @params = new SoundParams();
                     @params.position = tractor()!.GetSourcePos();
-                    @params.is_3d = 1;
-                    Sound_Play(completeSound, @params, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>(), false);
+                    @params.is_3d = true;
+                    Sound_Play(completeSound, @params, false);
                 }
                 owner!.effects.remove(beam);
                 owner.effects.remove(operating);

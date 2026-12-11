@@ -1,4 +1,8 @@
 
+using System.Collections.Generic;
+using System.Globalization;
+using System;
+using Liberty.Files.Text;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_Status_cpp;
 
@@ -27,8 +31,8 @@ public partial class HUD_Status
     {
         hudStatus = this;
         openPosition = new Vector(0.295f, -0.367f, 0.0f);
-        weaponListShown = 1;
-        weaponListState = 1;
+        weaponListShown = true;
+        weaponListState = true;
         setup(null, 0);
         name = "HUD_Status";
         viewCenter = new Vector(0.418f, -0.29f, -1.0f);
@@ -58,7 +62,7 @@ public partial class HUD_Status
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         frameWindow = create_static("StatusBackground", "Interface\\hud\\HUD_shipinfo.cmp",
             new Vector(0.3387f, -0.243f, -0.91f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false,
@@ -71,26 +75,26 @@ public partial class HUD_Status
         openButton = create_button_control("HudStatusOpen", "interface\\hud\\hud_ShipInfo_button.3db", null,
             "ui_window_open", null, openPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, false, 0x3FF,
             0, 0);
-        openButton!.handle_message(BUTTON_SET_ROTATE, 1, 0);
+        openButton!.set_rotate(true);
 
         string name;
         for (int i = 0; i < 10; i++)
         {
             float y = -0.199f - i * 0.018f;
-            name = Text.Fit(CFormat.Sprintf("WeaponNumberText%d", i), 255);
+            name = $"WeaponNumberText{i}";
             numberTexts[i] = create_text(name, "HudSmall", new Vector(0.27f, y, 0.0f), null, 0.02f, 0.018f - 0.001f, 0x515 + i, 1, 0, true);
-            numberTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
-            name = Text.Fit(CFormat.Sprintf("WeaponText%d", i), 255);
+            numberTexts[i]!.set_clickable(true);
+            name = $"WeaponText{i}";
             nameTexts[i] = create_text(name, "HudSmall", new Vector(0.288f, y, 0.0f), null, 0.165f, 0.018f - 0.001f, 0,
                 0, 0, true);
-            nameTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
-            name = Text.Fit(CFormat.Sprintf("AmmoText%d", i), 255);
+            nameTexts[i]!.set_clickable(true);
+            name = $"AmmoText{i}";
             ammoTexts[i] = create_text(name, "HudSmall", new Vector(0.458f, y, 0.0f), null, 0.04f, 0.017f, 0x514, 0,
                 0, true);
-            ammoTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
-            numberTexts[i]!.handle_message(WIN_HIDE, 1, 0);
-            nameTexts[i]!.handle_message(WIN_HIDE, 1, 0);
-            ammoTexts[i]!.handle_message(WIN_HIDE, 1, 0);
+            ammoTexts[i]!.set_clickable(true);
+            numberTexts[i]!.hide();
+            nameTexts[i]!.hide();
+            ammoTexts[i]!.hide();
         }
 
         closeButton = create_button_control("StatusCloseButton", "interface\\NeuroNet\\Inventory\\x.3db", null,
@@ -99,12 +103,12 @@ public partial class HUD_Status
             "ui_item_select", null, new Vector(0.341f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x43E, 0, USER_REPAIR_HEALTH);
         repairCount = create_text("RepairCountText", "HudSmall", new Vector(0.347f, -0.359f, 0.0f), null, 0.034f, 0.03f,
             0, 1, 0x4B2, true);
-        repairCount!.handle_message(TEXT_SET_TEXT, "123", 0x10);
+        repairCount!.replace_text("123");
         batteryButton = create_button_control("UseBatteryButton", "interface\\hud\\HUD_shieldgaugeicon.3db", null,
             "ui_item_select", null, new Vector(0.397f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x4B5, 0, USER_REPAIR_SHIELD);
         batteryCount = create_text("BatteryCountText", "HudSmall", new Vector(0.404f, -0.359f, 0.0f), null, 0.034f, 0.03f,
             0, 1, 0x4B3, true);
-        batteryCount!.handle_message(TEXT_SET_TEXT, "123", 0x10);
+        batteryCount!.replace_text("123");
         weaponScroll = create_scroll("WeaponListScroll", new Vector(0.49f, -0.234f, -1.0f), 0.016f, 0.118f, 0, 5, 10, false);
         set_buttons(true);
 
@@ -133,38 +137,38 @@ public partial class HUD_Status
 
     public override void set_buttons(bool on)
     {
-        if (weaponListShown != 0)
+        if (weaponListShown)
         {
             for (int i = 0; i < 10; i++)
             {
-                nameTexts[i]!.handle_message(WIN_HIDE, on, 0);
-                numberTexts[i]!.handle_message(WIN_HIDE, on, 0);
-                ammoTexts[i]!.handle_message(WIN_HIDE, on, 0);
+                nameTexts[i]!.set_shown(!on);
+                numberTexts[i]!.set_shown(!on);
+                ammoTexts[i]!.set_shown(!on);
             }
-            weaponScroll!.handle_message(WIN_HIDE, on, 0);
+            weaponScroll!.set_shown(!on);
         }
-        frameWindow!.handle_message(WIN_HIDE, on, 0);
-        closeButton!.handle_message(WIN_HIDE, on, 0);
+        frameWindow!.set_shown(!on);
+        closeButton!.set_shown(!on);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
             case WIN_CLICKED:
-                if (wParam == MsgArg.Of(closeButton))
+                if (sender == closeButton)
                 {
                     toggle();
-                    return 1;
+                    return true;
                 }
 
                 for (uint i = 0; i < 10; i++)
                 {
-                    if (wParam == MsgArg.Of(nameTexts[i]) ||
-                        wParam == MsgArg.Of(numberTexts[i]) ||
-                        wParam == MsgArg.Of(ammoTexts[i]))
+                    if (sender == nameTexts[i] ||
+                        sender == numberTexts[i] ||
+                        sender == ammoTexts[i])
                     {
-                        if (firstWeapon + i < (uint)weapons.size())
+                        if (firstWeapon + i < (uint)weapons.Count)
                         {
                             toggle_weapon(weapons[(int)(firstWeapon + i)].subObj);
                             refreshTimer = REFRESH_TIME;
@@ -175,14 +179,14 @@ public partial class HUD_Status
                 break;
 
             case SCROLL_CHANGED:
-                if (!NeuroNet_IsUnavailable() && wParam == MsgArg.Of(weaponScroll))
+                if (!NeuroNet_IsUnavailable() && sender == weaponScroll)
                 {
-                    firstWeapon = lParam.AsUInt();
+                    firstWeapon = (uint)value;
                     refreshTimer = REFRESH_TIME;
                 }
                 break;
         }
-        return base.handle_message(message, wParam, lParam);
+        return base.handle_message(message, sender, value);
     }
 
     public override void draw()
@@ -212,7 +216,7 @@ public partial class HUD_Status
         if (firstUpdate && viewObject.get() != null)
         {
             firstUpdate = false;
-            if (HUD_HasInterfaceState(INTERFACE_STATUS_OPEN) != shown)
+            if (HUD_HasInterfaceState(InterfaceState.StatusOpen) != shown)
             {
                 toggle();
             }
@@ -236,7 +240,7 @@ public partial class HUD_Status
             {
                 if (!behavior.port.steerable && !ship.is_using_tradelane() && behavior.port.kind != 0)
                 {
-                    modeText!.handle_message(TEXT_SET_IDS, 0x63B, 0);
+                    modeText!.replace_text_ids(0x63B);
                     modeText.show();
                     cancelText!.hide();
                     modeTextShown = true;
@@ -247,7 +251,7 @@ public partial class HUD_Status
                         if ((simple!.type & OBJ_TRADELANE_RING) != 0 &&
                             HUD_Targetable_Objects_GetText(simple, cancelName, 1, false))
                         {
-                            cancelText.handle_message(TEXT_SET_TEXT, cancelName.str, 0);
+                            cancelText.replace_text(cancelName.str);
                             cancelText.show();
                         }
                     }
@@ -256,7 +260,7 @@ public partial class HUD_Status
                 {
                     if (ship.is_using_tradelane())
                     {
-                        cancelText!.handle_message(TEXT_SET_TEXT, cancelName.str, 0);
+                        cancelText!.replace_text(cancelName.str);
                         cancelText.show();
                         modeTextShown = true;
                     }
@@ -275,7 +279,7 @@ public partial class HUD_Status
         ((ButtonScaler)this).Update();
         if (((ButtonMover)this).IsActive() || ((ButtonScaler)this).IsActive())
         {
-            openButton!.handle_message(WIN_HIDE, shown && !((ButtonMover)this).IsActive(), 0);
+            openButton!.set_shown(!(shown && !((ButtonMover)this).IsActive()));
             return;
         }
 
@@ -283,14 +287,13 @@ public partial class HUD_Status
         {
             weaponListState = weaponListShown;
             refreshTimer = REFRESH_TIME;
-            int hide = weaponListShown != 0 ? 0 : 1;
             for (int i = 0; i < 10; i++)
             {
-                numberTexts[i]!.handle_message(WIN_HIDE, hide, 0);
-                nameTexts[i]!.handle_message(WIN_HIDE, hide, 0);
-                ammoTexts[i]!.handle_message(WIN_HIDE, hide, 0);
+                numberTexts[i]!.set_shown(weaponListShown);
+                nameTexts[i]!.set_shown(weaponListShown);
+                ammoTexts[i]!.set_shown(weaponListShown);
             }
-            weaponScroll!.handle_message(WIN_HIDE, hide, 0);
+            weaponScroll!.set_shown(weaponListShown);
         }
 
         if (groupsPending && viewObject.get() != null)
@@ -331,7 +334,7 @@ public partial class HUD_Status
                 }
             }
         }
-        openButton!.handle_message(WIN_HIDE, shown && !((ButtonMover)this).IsActive(), 0);
+        openButton!.set_shown(!(shown && !((ButtonMover)this).IsActive()));
     }
 
     public override bool on_mouse_button(WinEvent? @event)
@@ -376,7 +379,7 @@ public partial class HUD_Status
         weaponGroups.store(weaponGroups.get_current());
     }
 
-    public void fire_kind(uint kind)
+    public void fire_kind(EquipType kind)
     {
         GameObject? @object = Space_GetPlayer();
         if (@object == null)
@@ -391,7 +394,7 @@ public partial class HUD_Status
 
         global::System.Span<ushort> ids = stackalloc ushort[32];
         int count = 0;
-        CEquipTraverser traverser = new((int)kind);
+        CEquipTraverser traverser = new(kind);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null && count < 32;
              equip = eqobj.equipManager.Traverse(traverser))
         {
@@ -399,13 +402,13 @@ public partial class HUD_Status
         }
         if (count != 0)
         {
-            @object.fire_weapons(ids, (uint)count, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), (int)clientID);
+            @object.fire_weapons(ids, (uint)count, null, (int)clientID);
         }
     }
 
     public void fire_weapon(uint index)
     {
-        if ((uint)weapons.size() <= index)
+        if ((uint)weapons.Count <= index)
         {
             return;
         }
@@ -416,12 +419,12 @@ public partial class HUD_Status
         }
         ushort id = weapons[(int)index].subObj;
         Vector aim = targetableObjects!.get_aim();
-        @object.fire_weapons(new global::System.ReadOnlySpan<ushort>(in id), 1, in aim, (int)clientID);
+        @object.fire_weapons(new global::System.ReadOnlySpan<ushort>(in id), 1, aim, (int)clientID);
     }
 
     public void pick_weapon(uint index)
     {
-        if ((uint)weapons.size() <= index)
+        if ((uint)weapons.Count <= index)
         {
             return;
         }
@@ -514,10 +517,10 @@ public partial class HUD_Status
                 fire_seeking(2);
                 return true;
             case USER_LAUNCH_MINES:
-                fire_kind(CEquip.MINE_DROPPER_TYPE);
+                fire_kind(EquipType.MINE_DROPPER);
                 return true;
             case USER_LAUNCH_COUNTERMEASURES:
-                fire_kind(CEquip.COUNTERMEASURE_DROPPER_TYPE);
+                fire_kind(EquipType.COUNTERMEASURE_DROPPER);
                 return true;
 
             case USER_AFTERBURN:
@@ -543,16 +546,16 @@ public partial class HUD_Status
                 {
                     toggle();
                 }
-                weaponListShown = 0;
-                HUD_SetInterfaceStateBits(INTERFACE_WEAPON_LIST, false);
+                weaponListShown = false;
+                HUD_SetInterfaceStateBits(InterfaceState.WeaponList, false);
                 return true;
             case USER_SWITCH_TO_WEAPON_LIST:
                 if (!shown)
                 {
                     toggle();
                 }
-                weaponListShown = 1;
-                HUD_SetInterfaceStateBits(INTERFACE_WEAPON_LIST, true);
+                weaponListShown = true;
+                HUD_SetInterfaceStateBits(InterfaceState.WeaponList, true);
                 return true;
 
             case USER_FIRE_WEAPON1:
@@ -629,7 +632,7 @@ public partial class HUD_Status
                 CEquip? shield = null;
                 if (batteries != null)
                 {
-                    CEquipTraverser traverser = new((int)CEquip.SHIELD_TYPE);
+                    CEquipTraverser traverser = new(EquipType.SHIELD);
                     for (shield = ship.equipManager.Traverse(traverser); shield != null;
                          shield = ship.equipManager.Traverse(traverser))
                     {
@@ -686,8 +689,8 @@ public partial class HUD_Status
             hideCancel = false;
             hide = false;
         }
-        modeText!.handle_message(WIN_HIDE, hide, 0);
-        cancelText!.handle_message(WIN_HIDE, hideCancel, 0);
+        modeText!.set_shown(!hide);
+        cancelText!.set_shown(!hideCancel);
         if (hide)
         {
             return;
@@ -695,11 +698,11 @@ public partial class HUD_Status
 
         if (turretView)
         {
-            modeText.handle_message(TEXT_SET_IDS, HUD_IsShown() ? 0x615 : 0x633, 0);
+            modeText.replace_text_ids(HUD_IsShown() ? 0x615u : 0x633u);
         }
         else if (rearView)
         {
-            modeText.handle_message(TEXT_SET_IDS, 0x62B, 0);
+            modeText.replace_text_ids(0x62B);
         }
         else if (tradelane)
         {
@@ -707,7 +710,7 @@ public partial class HUD_Status
         }
         else
         {
-            modeText.handle_message(TEXT_SET_IDS, 0x62C, 0);
+            modeText.replace_text_ids(0x62C);
         }
         if (tradelane)
         {
@@ -735,8 +738,8 @@ public partial class HUD_Status
         {
             KeyMap_GetKeyName(binding, ref key, 256);
         }
-        string text = Text.Fit(CFormat.Swprintf(buffer, key), neuroNetBufferSize - 1);
-        cancelText.handle_message(TEXT_SET_TEXT, text, 0);
+        string text = Liberty.Game.ResourceFormat.FormatWide(buffer, key);
+        cancelText.replace_text(text);
     }
 
     public void fire_group(int group)
@@ -749,7 +752,7 @@ public partial class HUD_Status
         Vector aim = targetableObjects!.get_aim();
         if (group == fireAllGroup)
         {
-            player.fire_weapons(default, 0, in aim, (int)clientID);
+            player.fire_weapons(default, 0, aim, (int)clientID);
         }
         else
         {
@@ -757,7 +760,7 @@ public partial class HUD_Status
             int count = weaponGroups.get_weapons(group, ids, 16);
             if (count > 0)
             {
-                player.fire_weapons(ids, (uint)count, in aim, (int)clientID);
+                player.fire_weapons(ids, (uint)count, aim, (int)clientID);
             }
         }
     }
@@ -786,11 +789,11 @@ public partial class HUD_Status
             ((ButtonScaler)this).Add(frameWindow, 1.0f, 0.1f);
             for (int i = 0; i < 10; i++)
             {
-                numberTexts[i]!.handle_message(WIN_HIDE, 1, 0);
-                nameTexts[i]!.handle_message(WIN_HIDE, 1, 0);
-                ammoTexts[i]!.handle_message(WIN_HIDE, 1, 0);
+                numberTexts[i]!.hide();
+                nameTexts[i]!.hide();
+                ammoTexts[i]!.hide();
             }
-            weaponScroll!.handle_message(WIN_HIDE, 1, 0);
+            weaponScroll!.hide();
         }
     }
 
@@ -809,7 +812,7 @@ public partial class HUD_Status
         else
         {
             shown = false;
-            HUD_SetInterfaceStateBits(INTERFACE_STATUS_OPEN, false);
+            HUD_SetInterfaceStateBits(InterfaceState.StatusOpen, false);
             size = new Vector(0.105f, 0.02f, 0.0f);
             mouseAreaOffset = new Vector(0.4f, -0.371f, 0.0f);
         }
@@ -820,29 +823,29 @@ public partial class HUD_Status
         if (!shown)
         {
             shown = true;
-            HUD_SetInterfaceStateBits(INTERFACE_STATUS_OPEN, true);
+            HUD_SetInterfaceStateBits(InterfaceState.StatusOpen, true);
             set_buttons(false);
             set_control_offset(repairButton, new Vector(0.3f, -0.171f, 0.0f));
             set_control_offset(repairCount, new Vector(0.306f, -0.16f, 0.0f));
             set_control_offset(batteryButton, new Vector(0.357f, -0.171f, 0.0f));
             set_control_offset(batteryCount, new Vector(0.365f, -0.16f, 0.0f));
-            if (weaponListShown != 0)
+            if (weaponListShown)
             {
                 for (int i = 0; i < 10; i++)
                 {
-                    numberTexts[i]!.handle_message(WIN_HIDE, 0, 0);
-                    nameTexts[i]!.handle_message(WIN_HIDE, 0, 0);
-                    ammoTexts[i]!.handle_message(WIN_HIDE, 0, 0);
+                    numberTexts[i]!.show();
+                    nameTexts[i]!.show();
+                    ammoTexts[i]!.show();
                 }
-                weaponScroll!.handle_message(WIN_HIDE, 0, 0);
+                weaponScroll!.show();
             }
-            minimizedFrame!.handle_message(WIN_HIDE, 1, 0);
+            minimizedFrame!.hide();
             size = new Vector(0.131f, 0.117f, 0.0f);
             mouseAreaOffset = new Vector(0.376f, -0.267f, 0.0f);
         }
         else
         {
-            minimizedFrame!.handle_message(WIN_HIDE, 0, 0);
+            minimizedFrame!.show();
             ((ButtonMover)this).Begin(HUD_WINDOW_MOVE_TIME);
             ((ButtonMover)this).Add(openButton, new Vector(0.371f, -0.27f, 0.0f), openPosition);
             set_control_offset(repairButton, new Vector(0.341f, -0.4f, 0.0f));
@@ -873,7 +876,7 @@ public partial class HUD_Status
 
         int count = 0;
         global::System.Span<ushort> weapons = stackalloc ushort[32];
-        CEquipTraverser traverser = new((int)CEquip.GUN_TYPE);
+        CEquipTraverser traverser = new(EquipType.GUN);
         for (CEGun? gun = CEGun.cast(ship.equipManager.Traverse(traverser)); gun != null && count < 32;
              gun = CEGun.cast(ship.equipManager.Traverse(traverser)))
         {
@@ -896,7 +899,7 @@ public partial class HUD_Status
                 {
                     foreach (CacheString name in hpType.hardpoints)
                     {
-                        if (CRuntime.StrICmp(name, hardpoint) == 0)
+                        if (string.Equals(name, hardpoint, StringComparison.OrdinalIgnoreCase))
                         {
                             HpAttachmentType type = hpType.type;
                             if (type == HP_TORPEDO || type == HP_TORPEDO_SPECIAL_1 || type == HP_TORPEDO_SPECIAL_2)
@@ -930,7 +933,7 @@ public partial class HUD_Status
         if (count != 0)
         {
             Vector aim = targetableObjects!.get_aim();
-            player.fire_weapons(weapons, (uint)count, in aim, (int)clientID);
+            player.fire_weapons(weapons, (uint)count, aim, (int)clientID);
         }
     }
 
@@ -959,18 +962,18 @@ public partial class HUD_Status
             return 0;
         }
 
-        StdVector<HpAttachmentType> types = new();
+        List<HpAttachmentType> types = [];
         foreach (Archetype.Ship.HpType hpType in ship.hpTypes)
         {
             foreach (CacheString name in hpType.hardpoints)
             {
-                if (CRuntime.StrICmp(hardpoint, name) == 0)
+                if (string.Equals(hardpoint, name, StringComparison.OrdinalIgnoreCase))
                 {
-                    types.push_back(hpType.type);
+                    types.Add(hpType.type);
                 }
             }
         }
-        if (types.empty())
+        if (types.Count == 0)
         {
             return 0;
         }
@@ -990,21 +993,21 @@ public partial class HUD_Status
                 }
             }
         }
-        groups.push_back(new HardpointGroup(hardpoint, group));
+        groups.Add(new HardpointGroup(hardpoint, group));
         return group;
     }
 
     public void list_weapons()
     {
-        weapons.clear();
-        StdVector<WeaponEntry> list = new();
+        weapons.Clear();
+        List<WeaponEntry> list = [];
         GameObject? player = Space_GetPlayer();
         if (player != null)
         {
             CEqObj? ship = CEqObj.cast(player.CBase_state.cobj);
             if (ship != null)
             {
-                CEquipTraverser traverser = new((int)CEquip.LAUNCHER_TYPES);
+                CEquipTraverser traverser = new(EquipType.LAUNCHERS);
                 CEquipManager equipment = ship.equipManager;
                 for (CELauncher? launcher = CELauncher.cast(equipment.Traverse(traverser)); launcher != null;
                      launcher = CELauncher.cast(equipment.Traverse(traverser)))
@@ -1017,17 +1020,17 @@ public partial class HUD_Status
                         hardpoint = desc.get_hardpoint().value;
                     }
                     int group = find_weapon_group(hardpoint);
-                    list.push_back(new WeaponEntry(launcher.GetID(), launcher.GetAmmoCount(), arch!.idsName,
+                    list.Add(new WeaponEntry(launcher.GetID(), launcher.GetAmmoCount(), arch!.idsName,
                         launcher.IsActive(), hardpoint, group));
                 }
             }
         }
 
-        int count = list.size();
-        StdVector<int> order = new();
+        int count = list.Count;
+        List<int> order = [];
         for (int i = 0; i < count; i++)
         {
-            order.push_back(i);
+            order.Add(i);
         }
         bool sorted;
         do
@@ -1037,7 +1040,7 @@ public partial class HUD_Status
             {
                 WeaponEntry a = list[order[i]];
                 WeaponEntry b = list[order[i + 1]];
-                if (a.group < b.group || (a.group == b.group && CRuntime.StrICmp(a.hardpoint, b.hardpoint) < 0))
+                if (a.group < b.group || (a.group == b.group && AsciiLowerCaseComparer.Instance.Compare(a.hardpoint, b.hardpoint) < 0))
                 {
                     (order[i], order[i + 1]) = (order[i + 1], order[i]);
                     sorted = false;
@@ -1048,14 +1051,14 @@ public partial class HUD_Status
 
         for (int i = count - 1; i >= 0; i--)
         {
-            weapons.push_back(list[order[i]]);
+            weapons.Add(list[order[i]]);
         }
     }
 
     public void show_weapon_list()
     {
         list_weapons();
-        int count = weapons.size();
+        int count = weapons.Count;
         int last = count > 10 ? count - 10 : 0;
         if ((int)firstWeapon > last)
         {
@@ -1068,40 +1071,40 @@ public partial class HUD_Status
             WeaponEntry entry = weapons[i];
             string text = "";
             LoadResourceString(entry.idsName, ref text, neuroNetBufferSize);
-            nameTexts[row]!.handle_message(WIN_HIDE, 0, 0);
-            numberTexts[row]!.handle_message(WIN_HIDE, 0, 0);
-            nameTexts[row]!.handle_message(TEXT_SET_TEXT, text, 0);
+            nameTexts[row]!.show();
+            numberTexts[row]!.show();
+            nameTexts[row]!.replace_text(text);
 
-            string number = Text.Fit(CFormat.Sprintf("%d", i + 1), 31);
+            string number = $"{i + 1}";
             ((TextControl)numberTexts[row]!).set_text_ascii(number);
             if (entry.ammo >= 0)
             {
-                ammoTexts[row]!.handle_message(WIN_HIDE, 0, 0);
-                string ammo = Text.Fit(CFormat.Sprintf("%d", entry.ammo), 31);
+                ammoTexts[row]!.show();
+                string ammo = $"{entry.ammo}";
                 ((TextControl)ammoTexts[row]!).set_text_ascii(ammo);
             }
             else
             {
-                ammoTexts[row]!.handle_message(WIN_HIDE, 1, 0);
+                ammoTexts[row]!.hide();
             }
             if (++row >= 10)
             {
                 break;
             }
         }
-        weaponScroll!.handle_message(SCROLL_SET_RANGE, 0, count - 1);
+        weaponScroll!.set_scroll_range(0, count - 1);
         for (; row < 10; row++)
         {
-            numberTexts[row]!.handle_message(WIN_HIDE, 1, 0);
-            ammoTexts[row]!.handle_message(WIN_HIDE, 1, 0);
-            nameTexts[row]!.handle_message(WIN_HIDE, 1, 0);
+            numberTexts[row]!.hide();
+            ammoTexts[row]!.hide();
+            nameTexts[row]!.hide();
         }
     }
 
     public void color_weapon_rows()
     {
         list_weapons();
-        int count = weapons.size();
+        int count = weapons.Count;
         int last = count > 10 ? count - 10 : 0;
         if ((int)firstWeapon > last)
         {
@@ -1119,9 +1122,9 @@ public partial class HUD_Status
             {
                 color = BlinkColor(color);
             }
-            numberTexts[row]!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
-            nameTexts[row]!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
-            ammoTexts[row]!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
+            numberTexts[row]!.set_custom_color(color, true);
+            nameTexts[row]!.set_custom_color(color, true);
+            ammoTexts[row]!.set_custom_color(color, true);
             if (++row >= 10)
             {
                 break;
@@ -1138,8 +1141,8 @@ public partial class HUD_Status
         {
             count = nanobots.count > 999 ? 999 : nanobots.count;
         }
-        text = Text.Fit(CFormat.Swprintf("%d", count), 31);
-        repairCount!.handle_message(TEXT_SET_TEXT, text, 16);
+        text = count.ToString(CultureInfo.InvariantCulture);
+        repairCount!.replace_text(text);
 
         EquipDesc? batteries = Player_FindCargo(batteriesID);
         count = 0;
@@ -1147,8 +1150,8 @@ public partial class HUD_Status
         {
             count = batteries.count > 999 ? 999 : batteries.count;
         }
-        text = Text.Fit(CFormat.Swprintf("%d", count), 31);
-        batteryCount!.handle_message(TEXT_SET_TEXT, text, 16);
+        text = count.ToString(CultureInfo.InvariantCulture);
+        batteryCount!.replace_text(text);
     }
 
     public bool has_loot_in_range()
@@ -1189,22 +1192,22 @@ public partial class HUD_Status
             return;
         }
 
-        StdVector<IObjRW?> loot = new();
+        List<IObjRW> loot = [];
         for (GameObject? @object = ObjDB_First((int)OBJDB_LOOT); @object != null; @object = @object.next)
         {
             Vector offset = @object.get_position() - player.get_position();
             if (offset.MagnitudeSquared() < LOOT_RANGE_SQUARED)
             {
-                loot.push_back(@object);
+                loot.Add(@object);
             }
         }
 
-        int count = loot.size();
-        StdVector<float> values = new();
+        int count = loot.Count;
+        List<float> values = [];
         for (int i = 0; i < count; i++)
         {
             float value = 0.0f;
-            CLoot? item = CLoot.cast(loot[i]!.cobject());
+            CLoot? item = CLoot.cast(loot[i].cobject());
             if (item != null)
             {
                 Archetype.Equipment? arch = item.contents_arch();
@@ -1226,7 +1229,7 @@ public partial class HUD_Status
                     }
                 }
             }
-            values.push_back(value);
+            values.Add(value);
         }
 
         bool sorted;

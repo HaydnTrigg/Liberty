@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -8,12 +9,12 @@ public partial class BaseData
         return baseID;
     }
 
-    public StdList<RoomData?>? get_const_room_data_list()
+    public List<RoomData> get_const_room_data_list()
     {
         return roomDataList;
     }
 
-    public StdMap<uint, MarketGoodInfo>? get_market()
+    public SortedDictionary<uint, MarketGoodInfo> get_market()
     {
         return market;
     }
@@ -37,6 +38,6 @@ public partial class BaseData
     public uint startLocation;
     public float priceVariance;
     public float shipRepairCost;
-    public StdMap<uint, MarketGoodInfo> market = new(() => new MarketGoodInfo());
-    public StdList<RoomData?> roomDataList = new();
+    public SortedDictionary<uint, MarketGoodInfo> market = [];
+    public List<RoomData> roomDataList = [];
 }

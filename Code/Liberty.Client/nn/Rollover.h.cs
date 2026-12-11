@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
 public partial class Rollover : TextWin
@@ -9,7 +11,7 @@ public partial class Rollover : TextWin
     }
 
     public ToolTipInfo info = new();
-    public StdMap<uint, uint> table = new();
+    public SortedDictionary<uint, uint> table = [];
     public float timer;
     public Vector position;
     public bool wasShown;

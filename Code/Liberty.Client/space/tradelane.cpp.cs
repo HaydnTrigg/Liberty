@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.tradelane_cpp;
 
@@ -32,7 +33,7 @@ public partial class TradeLane
 
     public TradeLane? next;
     public TradeLane? prev;
-    public StdList<uint> ships = new();
+    public LinkedList<uint> ships = [];
     public Watcher<IObjRW> ring = new();
     public bool side;
     public bool active;
@@ -44,14 +45,14 @@ public partial class TradeLane
 {
     public void clear()
     {
-        while (!ships.empty())
+        while (ships.First != null)
         {
-            Ship? ship = (Ship?)ObjDB_FindByID(ships.front(), (int)OBJDB_SHIP);
+            Ship? ship = (Ship?)ObjDB_FindByID(ships.First.Value, (int)OBJDB_SHIP);
             if (ship != null)
             {
                 release(ship);
             }
-            ships.pop_front();
+            ships.RemoveFirst();
         }
         effect.stop();
     }
@@ -80,10 +81,8 @@ public partial class TradeLane
         Ship? nearest = nearest_ship();
 
         Vector point = lane_position(ring.get(), side);
-        ref readonly Vector position = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>();
         if (nearest != null)
         {
-            position = ref nearest.get_position();
             if (!effect.alive() && active)
             {
                 Archetype_Client.CliEQTradeLane? arch = get_lane_arch(ring.get());
@@ -92,8 +91,8 @@ public partial class TradeLane
             }
         }
 
-        float level = fade.update(dt, in point, in position);
-        if (ships.empty() && level <= 0.001f)
+        float level = fade.update(dt, in point, nearest?.get_position());
+        if (ships.Count == 0 && level <= 0.001f)
         {
             return false;
         }
@@ -140,7 +139,7 @@ public partial class TradeLane
         {
             travel(ship);
         }
-        ships.push_back(ship.get_id());
+        ships.AddLast(ship.get_id());
     }
 
     public void enter(Ship? ship)
@@ -304,14 +303,14 @@ public partial class TradeLane
     {
         Ship? nearest = null;
         float nearestDistance = 1.0e7f;
-        var it = ships.begin();
-        while (it != ships.end())
+        for (LinkedListNode<uint>? node = ships.First; node != null;)
         {
-            var current = it++;
+            LinkedListNode<uint> current = node;
+            node = node.Next;
             Ship? ship = (Ship?)ObjDB_FindByID(current.Value, (int)OBJDB_SHIP);
             if (ship == null || ship.laneState.lane != this)
             {
-                ships.erase(current);
+                ships.Remove(current);
                 continue;
             }
 
@@ -360,7 +359,7 @@ public partial class TradeLane
             ring.get().get_ring_side(ship.get_transform(), ref ringSide);
             if (ship.laneState.flags.ringSide != ringSide)
             {
-                ships.erase(current);
+                ships.Remove(current);
                 ship.laneState.lane = null;
                 if (nextRing != null)
                 {
@@ -401,10 +400,10 @@ public partial class CliTradeLaneEquip
     public void find_rings()
     {
         int root = equip.GetOwner().get_index();
-        for (int child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
         {
-            string? name = DALib.Engine.GetInstancePartName(child).Name;
+            string? name = EngineHost.Engine.GetInstancePartName(child).Name;
             if (name == null)
             {
                 name = "";
@@ -469,7 +468,7 @@ public partial class CliTradeLaneEquip
 
     public override bool update(float dt)
     {
-        if (GetConfigOption((int)CONFIG_TRADE_LANES) == 0)
+        if (!ConfigOptionOn(CONFIG_TRADE_LANES))
         {
             return true;
         }
@@ -517,7 +516,7 @@ public partial class CliTradeLaneEquip
         public override void Update(float dt)
         {
             float angle = equip.angle * MathConstants.DegreesToRadians;
-            DALib.Engine.SetJointState(GetInstance(), new global::System.ReadOnlySpan<float>(in angle));
+            EngineHost.Engine.SetJointState(GetInstance(), new global::System.ReadOnlySpan<float>(in angle));
         }
     }
 }
@@ -571,8 +570,7 @@ public static partial class Globals
             found = ring1.traverse_rings(ref next, forward) >= 0 && next == ring2.get_id();
             if (!found)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/tradelane.cpp", 810,
-                    "server passed non-contigious ring information.... start tradlane command ignored");
+                GameLog.Error("Lancer/space/tradelane.cpp(810) : ERROR:General:server passed non-contigious ring information.... start tradlane command ignored");
                 return;
             }
         }
@@ -602,7 +600,7 @@ public static partial class Globals
         remove_from_lane(ship);
     }
 
-    public static void Tradelane_ActivateRing(Solar? ring, uint shipID, byte activate)
+    public static void Tradelane_ActivateRing(Solar? ring, uint shipID, bool activate)
     {
         Ship? ship = (Ship?)ObjDB_FindByID(shipID, (int)OBJDB_SHIP);
         if (ship == null)
@@ -610,7 +608,7 @@ public static partial class Globals
             return;
         }
 
-        if (activate == 0)
+        if (!activate)
         {
             TradeLane? lane1 = remove_from_lane(ship);
             if (lane1 != null)
@@ -622,8 +620,7 @@ public static partial class Globals
 
         if (ship.laneState.lane != null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/tradelane.cpp", 861,
-                "tradelane activate: server activating a tradelane twice for the same ship. ignoring. ");
+            GameLog.Warning("Lancer/space/tradelane.cpp(861) : WARNING:General:tradelane activate: server activating a tradelane twice for the same ship. ignoring. ");
             TradeLane? lane2 = remove_from_lane(ship);
             if (lane2 != null)
             {
@@ -634,8 +631,7 @@ public static partial class Globals
         bool side = false;
         if (ring.get_lane_direction(ship.get_transform(), ref side) != 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/tradelane.cpp", 872,
-                " couldnt find lane direction for activation effect. ignoring. ");
+            GameLog.Warning("Lancer/space/tradelane.cpp(872) : WARNING:General: couldnt find lane direction for activation effect. ignoring. ");
             return;
         }
 
@@ -646,10 +642,10 @@ public static partial class Globals
         }
     }
 
-    public static bool Tradelane_SetRingState(Solar? ring, byte state)
+    public static bool Tradelane_SetRingState(Solar? ring, bool on)
     {
         CliTradeLaneEquip? equip = find_lane_equip(ring);
-        if (state == 0)
+        if (!on)
         {
             equip.disabled++;
         }
@@ -711,7 +707,7 @@ internal static partial class tradelane_cpp
 
         public override Sound.Source? create_sound()
         {
-            return new Sound.Source(1);
+            return new Sound.Source(true);
         }
 
         public override GameLight? create_light()
@@ -725,7 +721,7 @@ internal static partial class tradelane_cpp
     internal static Archetype_Client.CliEQTradeLane? get_lane_arch(IObjRW? ring)
     {
         CEquip? equip = CSolar.cast((GameObject?)ring).equipManager.FindFirst(
-            CEquip.TRADE_LANE_EQUIP_TYPE);
+            EquipType.TRADE_LANE_EQUIP);
         if (equip == null || equip.EquipArch() == null)
         {
             return null;
@@ -879,21 +875,18 @@ internal static partial class tradelane_cpp
         }
 
         uint id = ship.get_id();
-        for (var it = lane.ships.begin(); it != lane.ships.end(); ++it)
+        LinkedListNode<uint>? node = lane.ships.Find(id);
+        if (node != null)
         {
-            if (it.Value == id)
+            if (ship.laneState.flags.traveling && lane.ring.get() != null)
             {
-                if (ship.laneState.flags.traveling && lane.ring.get() != null)
-                {
-                    lane.disrupt(ship);
-                }
-                lane.release(ship);
-                lane.ships.erase(it);
-                return lane;
+                lane.disrupt(ship);
             }
+            lane.release(ship);
+            lane.ships.Remove(node);
+            return lane;
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/tradelane.cpp", 369,
-            "bad things (tm)");
+        GameLog.Error("Lancer/space/tradelane.cpp(369) : ERROR:General:bad things (tm)");
         return null;
     }
 

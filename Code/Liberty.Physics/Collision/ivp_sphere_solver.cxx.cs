@@ -2,7 +2,7 @@ using static Liberty.Physics.ivp_sphere_solver_cxx;
 
 namespace Liberty.Physics;
 
-internal static unsafe class ivp_sphere_solver_cxx
+internal static class ivp_sphere_solver_cxx
 {
 	internal static bool AABB_overlaps_AABB_d(ref IVP_U_Float_Point rlb1,
 		ref IVP_U_Float_Point pos1,
@@ -21,7 +21,7 @@ internal static unsafe class ivp_sphere_solver_cxx
 		return true;
 	}
 
-	internal static IVP_BOOL sphere_overlaps_sphere_d(ref IVP_U_Point pos1,
+	internal static bool sphere_overlaps_sphere_d(ref IVP_U_Point pos1,
 		IVP_DOUBLE rad1,
 		in IVP_U_Point pos2,
 		IVP_FLOAT rad2)
@@ -32,42 +32,42 @@ internal static unsafe class ivp_sphere_solver_cxx
 		IVP_FLOAT center_distance = center_distance_vec.quad_length();
 
 		if (center_distance > (rad1 + rad2) * (rad1 + rad2))
-			return IVP_FALSE;
+			return false;
 		else
-			return IVP_TRUE;
+			return true;
 	}
 
-	internal static IVP_BOOL found_valid_sphere_node = IVP_FALSE;
+	internal static bool found_valid_sphere_node = false;
 
-	internal static void sphere_against_ledgetree_node(IVP_Compact_Ledgetree_Node* cln, ref IVP_U_Point query_pos, IVP_DOUBLE query_rad, int current_depth, int max_depth)
+	internal static void sphere_against_ledgetree_node(IVP_Compact_Ledgetree_Node cln, ref IVP_U_Point query_pos, IVP_DOUBLE query_rad, int current_depth, int max_depth)
 	{
-		IVP_U_Point node_pos = new IVP_U_Point(cln->center.k[0], cln->center.k[1], cln->center.k[2]);
-		IVP_FLOAT node_rad = cln->radius;
+		IVP_U_Point node_pos = new IVP_U_Point(cln.center.k[0], cln.center.k[1], cln.center.k[2]);
+		IVP_FLOAT node_rad = cln.radius;
 
-		if (sphere_overlaps_sphere_d(ref query_pos, query_rad, in node_pos, node_rad) != IVP_FALSE)
+		if (sphere_overlaps_sphere_d(ref query_pos, query_rad, in node_pos, node_rad))
 		{
-			if (current_depth < max_depth && cln->is_terminal() == IVP_FALSE)
+			if (current_depth < max_depth && !cln.is_terminal())
 			{
-				sphere_against_ledgetree_node(cln->left_son(), ref query_pos, query_rad, current_depth + 1, max_depth);
-				sphere_against_ledgetree_node(cln->right_son(), ref query_pos, query_rad, current_depth + 1, max_depth);
+				sphere_against_ledgetree_node(cln.left_son(), ref query_pos, query_rad, current_depth + 1, max_depth);
+				sphere_against_ledgetree_node(cln.right_son(), ref query_pos, query_rad, current_depth + 1, max_depth);
 			}
 			else
 			{
-				found_valid_sphere_node = IVP_TRUE;
+				found_valid_sphere_node = true;
 			}
 		}
 
 		return;
 	}
 
-	internal static IVP_BOOL sphere_against_object(IVP_Real_Object obj, ref IVP_U_Point query_pos, IVP_DOUBLE query_rad, int max_depth)
+	internal static bool sphere_against_object(IVP_Real_Object obj, ref IVP_U_Point query_pos, IVP_DOUBLE query_rad, int max_depth)
 	{
-		found_valid_sphere_node = IVP_FALSE;
+		found_valid_sphere_node = false;
 
 		if (obj.get_type() == IVP_POLYGON)
 		{
-			IVP_Compact_Surface* cs = ((IVP_SurfaceManager_Polygon)obj.get_surface_manager()).get_compact_surface();
-			IVP_Compact_Ledgetree_Node* cln = cs->get_compact_ledge_tree_root();
+			IVP_Compact_Surface cs = ((IVP_SurfaceManager_Polygon)obj.get_surface_manager()).get_compact_surface();
+			IVP_Compact_Ledgetree_Node cln = cs.get_compact_ledge_tree_root();
 
 			sphere_against_ledgetree_node(cln, ref query_pos, query_rad, 0, max_depth);
 
@@ -78,7 +78,7 @@ internal static unsafe class ivp_sphere_solver_cxx
 			return sphere_overlaps_sphere_d(ref query_pos, query_rad, in obj.get_core().get_position_PSI(), obj.get_core().upper_limit_radius);
 		}
 
-		return IVP_FALSE;
+		return false;
 	}
 }
 
@@ -121,14 +121,14 @@ public partial class IVP_Sphere_Solver
 					ref readonly IVP_U_Point pos = ref query_object.get_core().get_position_PSI();
 					IVP_FLOAT rad = query_object.get_core().upper_limit_radius;
 
-					if (sphere_overlaps_sphere_d(ref m_center, m_radius, in pos, rad) != IVP_FALSE)
+					if (sphere_overlaps_sphere_d(ref m_center, m_radius, in pos, rad))
 					{
 						IVP_U_Point query_center_object_space = default;
 
 						IVP_Cache_Object co = query_object.get_cache_object();
 						co.transform_position_to_object_coords(in m_center, ref query_center_object_space);
 
-						if (sphere_against_object(query_object, ref query_center_object_space, m_radius, m_max_traversal_depth) != IVP_FALSE)
+						if (sphere_against_object(query_object, ref query_center_object_space, m_radius, m_max_traversal_depth))
 						{
 							m_intruding_objects.add(query_object);
 						}

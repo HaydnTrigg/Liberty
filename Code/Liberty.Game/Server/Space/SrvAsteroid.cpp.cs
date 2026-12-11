@@ -1,10 +1,12 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.SrvAsteroid_cpp;
 
 public static partial class SrvAsteroid
 {
-    public partial class AsteroidCube : IClone<AsteroidCube>
+    public partial class AsteroidCube
     {
         public AsteroidCube()
         {
@@ -12,20 +14,7 @@ public static partial class SrvAsteroid
         }
 
         public uint system;
-        public StdMap<uint, GameObject?> asteroids = new();
-
-        public AsteroidCube Clone()
-        {
-            AsteroidCube copy = new AsteroidCube();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(AsteroidCube other)
-        {
-            system = other.system;
-            asteroids.CopyFrom(other.asteroids);
-        }
+        public SortedDictionary<uint, GameObject> asteroids = new();
     }
 
     public partial class SrvAsteroidField
@@ -38,7 +27,7 @@ public static partial class SrvAsteroid
         }
 
         public CmnAsteroid.CAsteroidField? commonField;
-        public StdMap<uint, SrvAsteroid.AsteroidCube> cubes = new(() => new SrvAsteroid.AsteroidCube());
+        public SortedDictionary<uint, SrvAsteroid.AsteroidCube> cubes = new();
         public int cubeSize;
         public uint system;
     }
@@ -48,10 +37,9 @@ public static partial class SrvAsteroid
 {
     public static void Load(uint system, string? file)
     {
-        StdMap<uint, SrvAsteroid.SrvAsteroidSystem>.Iterator it = asteroidSystems.find(system);
-        if (it != asteroidSystems.end())
+        if (ServerModule.Current.asteroidSystems.TryGetValue(system, out SrvAsteroid.SrvAsteroidSystem? loaded))
         {
-            it.Value.second.AddRef();
+            loaded.AddRef();
             return;
         }
 
@@ -62,25 +50,23 @@ public static partial class SrvAsteroid
 
     public static void Unload(uint system)
     {
-        StdMap<uint, SrvAsteroid.SrvAsteroidSystem>.Iterator it = asteroidSystems.find(system);
-        if (it == asteroidSystems.end())
+        if (!ServerModule.Current.asteroidSystems.TryGetValue(system, out SrvAsteroid.SrvAsteroidSystem? asteroidSystem))
         {
             return;
         }
-        if (it.Value.second.Release() != 0)
+        if (asteroidSystem.Release() != 0)
         {
             return;
         }
-        it.Value.second.Delete();
-        asteroidSystems.erase(it);
+        asteroidSystem.Delete();
+        ServerModule.Current.asteroidSystems.Remove(system);
     }
 
     public static void Update(IObjDB? database)
     {
-        StdMap<uint, SrvAsteroid.SrvAsteroidSystem>.Iterator it = asteroidSystems.find(database.get_system().get_id());
-        if (it != asteroidSystems.end())
+        if (ServerModule.Current.asteroidSystems.TryGetValue(database.get_system().get_id(), out SrvAsteroid.SrvAsteroidSystem? asteroidSystem))
         {
-            it.Value.second.update();
+            asteroidSystem.update();
         }
     }
 
@@ -118,11 +104,11 @@ public static partial class SrvAsteroid
                 cmnSystem.Release();
             }
 
-            foreach (SrvAsteroid.SrvAsteroidField? serverField in fields)
+            foreach (SrvAsteroid.SrvAsteroidField serverField in fields)
             {
-                serverField?.Delete();
+                serverField.Delete();
             }
-            fields.clear();
+            fields.Clear();
         }
 
         public void Delete() => Destruct();
@@ -131,8 +117,8 @@ public static partial class SrvAsteroid
         {
             INI_Reader ini = new INI_Reader();
             string path = "";
-            GetFileSysPath(ref path, file, DALib.Data);
-            if (!ini.open(path, false))
+            GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+            if (!ini.open(path))
             {
                 return;
             }
@@ -150,11 +136,11 @@ public static partial class SrvAsteroid
                 {
                     if (ini.is_value("file"))
                     {
-                        fieldFile = Text.Fit(ini.get_value_string(), 256 - 1);
+                        fieldFile = ini.get_value_string()!;
                     }
                     else if (ini.is_value("zone"))
                     {
-                        zoneName = Text.Fit(ini.get_value_string(), 64 - 1);
+                        zoneName = ini.get_value_string()!;
                     }
                 }
 
@@ -166,13 +152,13 @@ public static partial class SrvAsteroid
                 Universe.IZone? zone = Universe.get_zone(zoneName);
                 if (zone == null)
                 {
-                    SERVER_ERROR("Server/Space/SrvAsteroid.cpp", 217, "AsteroidField linked to missing Zone (%s)", zoneName);
+                    SERVER_ERROR("Server/Space/SrvAsteroid.cpp", 217, $"AsteroidField linked to missing Zone ({zoneName})");
                     continue;
                 }
 
                 CmnAsteroid.CAsteroidField? cmnField = CmnAsteroid.CreateAsteroidField(sysID);
                 SrvAsteroid.SrvAsteroidField serverField = new SrvAsteroid.SrvAsteroidField();
-                fields.push_back(serverField);
+                fields.Add(serverField);
                 serverField.set_field(cmnField);
                 serverField.system = sysID;
                 cmnField.set_zone(zone);
@@ -182,7 +168,7 @@ public static partial class SrvAsteroid
 
         public void update()
         {
-            foreach (SrvAsteroid.SrvAsteroidField? serverField in fields)
+            foreach (SrvAsteroid.SrvAsteroidField serverField in fields)
             {
                 serverField.update();
             }
@@ -211,7 +197,7 @@ public static partial class SrvAsteroid
             {
                 cmnField.AddRef();
                 SrvAsteroid.SrvAsteroidField serverField = new SrvAsteroid.SrvAsteroidField();
-                fields.push_back(serverField);
+                fields.Add(serverField);
                 serverField.set_field(cmnField);
                 serverField.system = sysID;
                 cmnField.Release();
@@ -240,11 +226,11 @@ public static partial class SrvAsteroid
             {
                 commonField.Release();
             }
-            for (var it = cubes.rbegin(); it != cubes.rend(); ++it)
+            foreach (SrvAsteroid.AsteroidCube cube in global::System.Linq.Enumerable.Reverse(cubes.Values))
             {
-                it.Value.second.Delete();
+                cube.Delete();
             }
-            cubes.clear();
+            cubes.Clear();
         }
 
         public void Delete() => Destruct();
@@ -253,8 +239,8 @@ public static partial class SrvAsteroid
         {
             INI_Reader ini = new INI_Reader();
             string path = "";
-            GetFileSysPath(ref path, file, DALib.Data);
-            if (!ini.open(path, false))
+            GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+            if (!ini.open(path))
             {
                 return;
             }
@@ -300,10 +286,10 @@ public static partial class SrvAsteroid
         {
             for (CmnAsteroid.asteroid_marker? marker = commonField.get_changes(); marker != null; marker = marker.next)
             {
-                StdPair<StdMap<uint, SrvAsteroid.AsteroidCube>.Iterator, bool> inserted = cubes.try_emplace(marker.cube);
-                SrvAsteroid.AsteroidCube cube = inserted.first.Value.second;
-                if (inserted.second)
+                if (!cubes.TryGetValue(marker.cube, out SrvAsteroid.AsteroidCube? cube))
                 {
+                    cube = new SrvAsteroid.AsteroidCube();
+                    cubes.Add(marker.cube, cube);
                     CmnAsteroid.CAsteroidCube? cmnCube = commonField.find_cube(marker.cube);
                     if (cmnCube != null)
                     {
@@ -313,17 +299,18 @@ public static partial class SrvAsteroid
                 cube.update(marker);
             }
 
-            for (StdMap<uint, SrvAsteroid.AsteroidCube>.Iterator it = cubes.begin(); it != cubes.end();)
+            List<uint> empty = new();
+            foreach ((uint id, SrvAsteroid.AsteroidCube cube) in cubes)
             {
-                if (it.Value.second.asteroids.empty())
+                if (cube.asteroids.Count == 0)
                 {
-                    it.Value.second.Delete();
-                    it = cubes.erase(it);
+                    cube.Delete();
+                    empty.Add(id);
                 }
-                else
-                {
-                    ++it;
-                }
+            }
+            foreach (uint id in empty)
+            {
+                cubes.Remove(id);
             }
         }
 
@@ -345,29 +332,27 @@ public static partial class SrvAsteroid
     {
         protected virtual void Destruct()
         {
-            foreach (ref StdPair<uint, GameObject?> entry in asteroids)
+            foreach (GameObject asteroid in asteroids.Values)
             {
-                entry.second.kill();
+                asteroid.kill();
             }
-            asteroids.clear();
+            asteroids.Clear();
         }
 
         public void Delete() => Destruct();
 
         public void update(CmnAsteroid.asteroid_marker? marker)
         {
-            StdMap<uint, GameObject?>.Iterator it = asteroids.find(marker.id);
             if (!marker.active)
             {
-                if (it != asteroids.end())
+                if (asteroids.Remove(marker.id, out GameObject? gone))
                 {
-                    it.Value.second.kill();
-                    asteroids.erase(it);
+                    gone.kill();
                 }
                 return;
             }
 
-            if (it != asteroids.end())
+            if (asteroids.ContainsKey(marker.id))
             {
                 return;
             }
@@ -389,7 +374,7 @@ public static partial class SrvAsteroid
             {
                 @object = starSystem.create_asteroid(marker.@object);
             }
-            asteroids[marker.id] = @object;
+            asteroids[marker.id] = @object!;
         }
     }
 }
@@ -510,13 +495,20 @@ public static partial class SrvAsteroid
     }
 }
 
+public sealed partial class ServerModule
+{
+    internal readonly Dictionary<uint, SrvAsteroid.SrvAsteroidSystem> asteroidSystems = new();
+}
+
 internal static partial class SrvAsteroid_cpp
 {
-    internal static StdMap<uint, SrvAsteroid.SrvAsteroidSystem> asteroidSystems = new(() => new SrvAsteroid.SrvAsteroidSystem());
-
     internal static SrvAsteroid.SrvAsteroidSystem AddAsteroidSystem(uint system)
     {
-        SrvAsteroid.SrvAsteroidSystem asteroidSystem = asteroidSystems.try_emplace(system).first.Value.second;
+        if (!ServerModule.Current.asteroidSystems.TryGetValue(system, out SrvAsteroid.SrvAsteroidSystem? asteroidSystem))
+        {
+            asteroidSystem = new SrvAsteroid.SrvAsteroidSystem();
+            ServerModule.Current.asteroidSystems.Add(system, asteroidSystem);
+        }
         asteroidSystem.AddRef();
         return asteroidSystem;
     }

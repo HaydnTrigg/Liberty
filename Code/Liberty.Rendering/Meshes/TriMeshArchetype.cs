@@ -52,7 +52,7 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
         FaceGroups = faceGroups;
         Vertices = new VertexBufferDescription
         {
-            Flags = VertexBufferDescription.Indexed,
+            Flags = VertexDescriptionFlags.Indexed,
             Format = VertexFormatOf(data),
             VertexCount = data.VertexCount,
             Positions = Item(data.Points),
@@ -88,9 +88,9 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
             group.RenderOrder = group.Material?.Flags switch
             {
                 null => TriMeshFaceGroup.NoMaterial,
-                uint flags when (flags & MaterialFlags.TwoSided) != 0 => TriMeshFaceGroup.TwoSided,
-                uint flags when (flags & MaterialFlags.OpacityPass) == 0 => 3,
-                uint flags when (flags & (MaterialFlags.Translucent | MaterialFlags.Batched)) != 0 => 1,
+                MaterialFlags flags when (flags & MaterialFlags.TwoSided) != 0 => TriMeshFaceGroup.TwoSided,
+                MaterialFlags flags when (flags & MaterialFlags.OpacityPass) == 0 => 3,
+                MaterialFlags flags when (flags & (MaterialFlags.Translucent | MaterialFlags.Batched)) != 0 => 1,
                 _ => 0,
             };
         }
@@ -100,7 +100,7 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
 
     public int VertexCount => Data.VertexCount;
 
-    public void CopyVertices(Span<byte> destination, uint format, int start, int count) => Vertices.Copy(destination, format, start, count);
+    public void CopyVertices(Span<byte> destination, VertexFormat format, int start, int count) => Vertices.Copy(destination, format, start, count);
 
     public int IndexCount => FaceGroups.Count != 0 ? FaceGroups[0].FaceIndices.Length : 0;
 
@@ -273,7 +273,7 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
         count = (uint)itemCount;
     }
 
-    void IRenderableMesh.CopyVertices(Span<byte> destination, uint vertexFormat, int start, int count)
+    void IRenderableMesh.CopyVertices(Span<byte> destination, VertexFormat vertexFormat, int start, int count)
     {
         CopyVertices(destination, vertexFormat, start, count);
     }
@@ -302,16 +302,16 @@ public sealed class TriMeshArchetype : IMatHookUp, IMesh, IRenderableMesh
 
     private static VertexItem Item(TriMeshItem source) => new(source.Data, source.Size, source.Size, source.Indices, source.Count);
 
-    private static uint VertexFormatOf(TriMeshData data)
+    private static VertexFormat VertexFormatOf(TriMeshData data)
     {
         if (!data.HasGeometry)
         {
-            return 0;
+            return VertexFormat.None;
         }
-        uint format = VertexFormat.Xyz;
-        format |= data.Normals.Data != null ? VertexFormat.Normal : 0;
-        format |= data.Uv1.Data != null ? 2u << VertexFormat.TextureCountShift : data.Uv0.Data != null ? 1u << VertexFormat.TextureCountShift : 0;
-        format |= data.Colors.Data != null ? VertexFormat.Diffuse : 0;
+        VertexFormat format = VertexFormat.Xyz;
+        format |= data.Normals.Data != null ? VertexFormat.Normal : VertexFormat.None;
+        format |= data.Uv1.Data != null ? VertexFormat.Texture2 : data.Uv0.Data != null ? VertexFormat.Texture1 : VertexFormat.None;
+        format |= data.Colors.Data != null ? VertexFormat.Diffuse : VertexFormat.None;
         return format;
     }
 }

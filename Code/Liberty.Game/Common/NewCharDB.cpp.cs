@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.NewCharDB_cpp;
@@ -6,10 +7,10 @@ public static partial class NewChar
 {
     public partial class Database : NewChar.IDatabase
     {
-        private StdMap<uint, NewChar.Faction> factions = new(() => new NewChar.Faction());
-        private StdMap<uint, NewChar.Package> packages = new(() => new NewChar.Package());
-        private StdMap<uint, NewChar.Pilot> pilots = new(() => new NewChar.Pilot());
-        private StdMap<uint, NewChar.Base> bases = new(() => new NewChar.Base());
+        private SortedDictionary<uint, NewChar.Faction> factions = [];
+        private Dictionary<uint, NewChar.Package> packages = [];
+        private Dictionary<uint, NewChar.Pilot> pilots = [];
+        private Dictionary<uint, NewChar.Base> bases = [];
     }
 }
 
@@ -19,29 +20,29 @@ public static partial class NewChar
     {
         public override NewChar.Faction? find_faction(uint id)
         {
-            return Find(factions, id);
+            return factions.GetValueOrDefault(id);
         }
 
         public override NewChar.Package? find_package(uint id)
         {
-            return Find(packages, id);
+            return packages.GetValueOrDefault(id);
         }
 
         public override NewChar.Pilot? find_pilot(uint id)
         {
-            return Find(pilots, id);
+            return pilots.GetValueOrDefault(id);
         }
 
         public override NewChar.Base? find_base(uint id)
         {
-            return Find(bases, id);
+            return bases.GetValueOrDefault(id);
         }
 
         public override void enumerate_factions(NewChar.FactionCB? callback, object? context)
         {
-            foreach (var entry in factions)
+            foreach ((uint id, NewChar.Faction faction) in factions)
             {
-                if (!callback(entry.first, entry.second, context))
+                if (!callback(id, faction, context))
                 {
                     break;
                 }
@@ -50,38 +51,38 @@ public static partial class NewChar
 
         public override void clear()
         {
-            factions.clear();
-            packages.clear();
-            pilots.clear();
-            bases.clear();
+            factions.Clear();
+            packages.Clear();
+            pilots.Clear();
+            bases.Clear();
         }
 
         public override void add_faction(NewChar.Faction faction)
         {
-            Add(factions, faction);
+            factions.TryAdd(faction.id, faction);
         }
 
         public override void add_package(NewChar.Package package)
         {
-            Add(packages, package);
+            packages.TryAdd(package.id, package);
         }
 
         public override void add_pilot(NewChar.Pilot pilot)
         {
-            Add(pilots, pilot);
+            pilots.TryAdd(pilot.id, pilot);
         }
 
         public override void add_base(NewChar.Base @base)
         {
-            Add(bases, @base);
+            bases.TryAdd(@base.id, @base);
         }
 
         public override void load(string? file)
         {
             INI_Reader ini = new INI_Reader();
-            if (!ini.open(file, false))
+            if (!ini.open(file))
             {
-                COMMON_ERROR("Common/NewCharDB.cpp", 175, "failed to open configuration file (%s)\n", file);
+                COMMON_ERROR("Common/NewCharDB.cpp", 175, $"failed to open configuration file ({file})\n");
                 return;
             }
 
@@ -106,15 +107,15 @@ public static partial class NewChar
                             @base.id = CreateID(ini.get_value_string());
                             @base.nickname = ini.get_value_string();
                             add_base(@base);
-                            faction.bases.insert(@base.id);
+                            faction.bases.Add(@base.id);
                         }
                         else if (ini.is_value("package"))
                         {
-                            faction.packages.insert(CreateID(ini.get_value_string()));
+                            faction.packages.Add(CreateID(ini.get_value_string()));
                         }
                         else if (ini.is_value("pilot"))
                         {
-                            faction.pilots.insert(CreateID(ini.get_value_string()));
+                            faction.pilots.Add(CreateID(ini.get_value_string()));
                         }
                     }
                     add_faction(faction);
@@ -191,56 +192,12 @@ internal static partial class NewCharDB_cpp
 {
     internal static NewChar.Database TheDatabase = new();
 
-    internal static NewChar.Base? Find(StdMap<uint, NewChar.Base> records, uint id)
+    internal static void ReadList(INI_Reader ini, List<string> list)
     {
-        var it = records.find(id);
-        return it != records.end() ? it.Value.second : null;
-    }
-
-    internal static NewChar.Faction? Find(StdMap<uint, NewChar.Faction> records, uint id)
-    {
-        var it = records.find(id);
-        return it != records.end() ? it.Value.second : null;
-    }
-
-    internal static NewChar.Package? Find(StdMap<uint, NewChar.Package> records, uint id)
-    {
-        var it = records.find(id);
-        return it != records.end() ? it.Value.second : null;
-    }
-
-    internal static NewChar.Pilot? Find(StdMap<uint, NewChar.Pilot> records, uint id)
-    {
-        var it = records.find(id);
-        return it != records.end() ? it.Value.second : null;
-    }
-
-    internal static void Add(StdMap<uint, NewChar.Base> records, NewChar.Base record)
-    {
-        records.emplace(record.id, record);
-    }
-
-    internal static void Add(StdMap<uint, NewChar.Faction> records, NewChar.Faction record)
-    {
-        records.emplace(record.id, record);
-    }
-
-    internal static void Add(StdMap<uint, NewChar.Package> records, NewChar.Package record)
-    {
-        records.emplace(record.id, record);
-    }
-
-    internal static void Add(StdMap<uint, NewChar.Pilot> records, NewChar.Pilot record)
-    {
-        records.emplace(record.id, record);
-    }
-
-    internal static void ReadList(INI_Reader ini, StdVector<string> list)
-    {
-        list.clear();
+        list.Clear();
         for (uint i = 0; !ini.is_value_empty(i); i++)
         {
-            list.push_back(ini.get_value_string(i));
+            list.Add(ini.get_value_string(i)!);
         }
     }
 }

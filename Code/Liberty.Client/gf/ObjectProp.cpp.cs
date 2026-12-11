@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.ObjectProp_cpp;
 
@@ -25,9 +27,9 @@ public partial class PropObject
         {
             foreach (int part in parts)
             {
-                DALib.Engine.DestroyInstance(part);
+                EngineHost.Engine.DestroyInstance(part);
             }
-            DALib.Engine.DestroyInstance(instance);
+            EngineHost.Engine.DestroyInstance(instance);
         }
         animations.release();
         hardpoints?.Delete();
@@ -42,7 +44,7 @@ public partial class PropObject
     {
         if (arch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: No valid archetype for prop %s\n", "Lancer/gf/ObjectProp.cpp", 86, name);
+            GameLog.Error($"Lancer/gf/ObjectProp.cpp(86) : *** ERROR: No valid archetype for prop {name}\n");
             return;
         }
 
@@ -57,88 +59,88 @@ public partial class PropObject
     {
         if (record == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: No valid PetalDB archetype for prop %s\n", "Lancer/gf/ObjectProp.cpp", 101, name);
+            GameLog.Error($"Lancer/gf/ObjectProp.cpp(101) : *** ERROR: No valid PetalDB archetype for prop {name}\n");
             return;
         }
 
-        StdVector<Archetype_Client.MaterialLibRef> libs = new StdVector<Archetype_Client.MaterialLibRef>();
+        List<Archetype_Client.MaterialLibRef> libs = [];
         foreach (UniqueCacheString file in record.hardpoints)
         {
-            libs.push_back(new Archetype_Client.MaterialLibRef(file, -1));
+            libs.Add(new Archetype_Client.MaterialLibRef(file, -1));
         }
-        instance = LoadModelInstance(record.name, animations, libs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+        instance = LoadModelInstance(record.name, animations, libs, materials);
     }
 
     public uint get_archetype_id(string? name)
     {
-        if (CRuntime.CharAt(name, 0) != '$')
+        if (!name!.StartsWith('$'))
         {
             return CreateID(name);
         }
 
         Universe.IBase? @base = Universe.get_base(room.@base);
-        if (CRuntime.StrICmp(name, ShipSml01) == 0)
+        if (string.Equals(name, ShipSml01, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_sml_01();
         }
-        if (CRuntime.StrICmp(name, ShipSml02) == 0)
+        if (string.Equals(name, ShipSml02, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_sml_02();
         }
-        if (CRuntime.StrICmp(name, ShipSml03) == 0)
+        if (string.Equals(name, ShipSml03, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_sml_03();
         }
-        if (CRuntime.StrICmp(name, ShipMdm01) == 0)
+        if (string.Equals(name, ShipMdm01, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_mdm_01();
         }
-        if (CRuntime.StrICmp(name, ShipMdm02) == 0)
+        if (string.Equals(name, ShipMdm02, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_mdm_02();
         }
-        if (CRuntime.StrICmp(name, ShipMdm03) == 0)
+        if (string.Equals(name, ShipMdm03, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_mdm_03();
         }
-        if (CRuntime.StrICmp(name, ShipLrg01) == 0)
+        if (string.Equals(name, ShipLrg01, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_lrg_01();
         }
-        if (CRuntime.StrICmp(name, ShipLrg02) == 0)
+        if (string.Equals(name, ShipLrg02, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_lrg_02();
         }
-        if (CRuntime.StrICmp(name, ShipLrg03) == 0)
+        if (string.Equals(name, ShipLrg03, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_ship_lrg_03();
         }
-        if (CRuntime.StrICmp(name, TerrainTiny) == 0)
+        if (string.Equals(name, TerrainTiny, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_terrain_tiny();
         }
-        if (CRuntime.StrICmp(name, TerrainSml) == 0)
+        if (string.Equals(name, TerrainSml, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_terrain_sml();
         }
-        if (CRuntime.StrICmp(name, TerrainMdm) == 0)
+        if (string.Equals(name, TerrainMdm, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_terrain_mdm();
         }
-        if (CRuntime.StrICmp(name, TerrainLrg) == 0)
+        if (string.Equals(name, TerrainLrg, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_terrain_lrg();
         }
-        if (CRuntime.StrICmp(name, TerrainDyna01) == 0)
+        if (string.Equals(name, TerrainDyna01, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_terrain_dyna_01();
         }
-        if (CRuntime.StrICmp(name, TerrainDyna02) == 0)
+        if (string.Equals(name, TerrainDyna02, StringComparison.OrdinalIgnoreCase))
         {
             return @base.get_terrain_dyna_02();
         }
 
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Invalid indirection template name %s in prop\n", "Lancer/gf/ObjectProp.cpp", 183, name);
+        GameLog.Error($"Lancer/gf/ObjectProp.cpp(183) : *** ERROR: Invalid indirection template name {name} in prop\n");
         return 0;
     }
 
@@ -175,8 +177,8 @@ public partial class PropObject
 
         if (instance != -1)
         {
-            DALib.Engine.SetTransform(instance, desc.csys.get_transform());
-            DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+            EngineHost.Engine.SetTransform(instance, desc.csys.get_transform());
+            EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         }
     }
 
@@ -185,7 +187,7 @@ public partial class PropObject
         Loadout.Map? loadout = Loadout.Get(CreateID(name));
         if (loadout == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to find loadout %s\n", "Lancer/gf/ObjectProp.cpp", 232, name);
+            GameLog.Error($"Lancer/gf/ObjectProp.cpp(232) : *** ERROR: Failed to find loadout {name}\n");
             return;
         }
 
@@ -214,11 +216,11 @@ public partial class PropObject
         }
         else if (equipment.is_attached())
         {
-            int part = LoadModelInstance(equipment.archName, null, root.materialLibs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
-            parts.push_back(part);
-            int arch = DALib.Engine.GetInstanceArchetype(part);
+            int part = LoadModelInstance(equipment.archName, null, root.materialLibs, materials);
+            parts.Add(part);
+            int arch = EngineHost.Engine.GetInstanceArchetype(part);
             root.ApplyLodsTo(arch, null);
-            DALib.Engine.ReleaseArchetype(arch);
+            EngineHost.Engine.ReleaseArchetype(arch);
 
             string? parent_hp = item.get_hardpoint();
             string? child_hp = ((Archetype.AttachedEquipment)equipment).hpChild;
@@ -227,7 +229,7 @@ public partial class PropObject
                 int parent = hardpoints.find_name_instance(parent_hp);
                 if (parent != -1)
                 {
-                    DALib.Hardpoint.Connect(parent, global::Liberty.Engine.Scene.PartName.Of(parent_hp), part, global::Liberty.Engine.Scene.PartName.Of(child_hp));
+                    EngineHost.Hardpoint.Connect(parent, global::Liberty.Engine.Scene.PartName.Of(parent_hp), part, global::Liberty.Engine.Scene.PartName.Of(child_hp));
                 }
             }
         }
@@ -239,8 +241,8 @@ public partial class PropObject
         {
             lights.update(hardpoints, (float)dt);
         }
-        DALib.Anim.UpdateInstance(instance, (float)dt);
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.UpdateComponents, (float)dt);
+        EngineHost.Anim.UpdateInstance(instance, (float)dt);
+        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.UpdateComponents, (float)dt);
     }
 
     public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
@@ -278,11 +280,11 @@ internal static partial class ObjectProp_cpp
         switch (category)
         {
             case PROP_ROOM:
-                return GetConfigOption((int)CONFIG_BACKGROUND) >= 1;
+                return GetConfigOption(CONFIG_BACKGROUND) >= 1;
             case PROP_SHIP:
-                return GetConfigOption((int)CONFIG_OBJECTS) != 0 && GetConfigOption((int)CONFIG_SHIPS) != 0;
+                return ConfigOptionOn(CONFIG_OBJECTS) && ConfigOptionOn(CONFIG_SHIPS);
             default:
-                return GetConfigOption((int)CONFIG_OBJECTS) != 0;
+                return ConfigOptionOn(CONFIG_OBJECTS);
         }
     }
 }

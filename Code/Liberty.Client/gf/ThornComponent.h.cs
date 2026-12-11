@@ -52,11 +52,11 @@ public partial class Base_Thorn_Entity_Controls : global::Liberty.Engine.Thorn.I
     {
     }
 
-    public virtual void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties props, uint propertyMask)
+    public virtual void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties props, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
     {
     }
 
-    public virtual void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties props, uint propertyMask)
+    public virtual void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties props, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
     {
     }
 
@@ -121,7 +121,7 @@ public partial class Base_Thorn_Entity_Controls : global::Liberty.Engine.Thorn.I
     {
     }
 
-    public virtual void SetOn(int on)
+    public virtual void SetOn(bool on)
     {
     }
 
@@ -133,7 +133,7 @@ public partial class Base_Thorn_Entity_Controls : global::Liberty.Engine.Thorn.I
     {
     }
 
-    public virtual void GetOn(ref int on)
+    public virtual void GetOn(ref bool on)
     {
     }
 

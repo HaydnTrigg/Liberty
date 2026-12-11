@@ -1,21 +1,22 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public static partial class Archetype_Client
 {
-    public partial class HitEffect : IClone<Archetype_Client.HitEffect>
+    public partial class HitEffect
     {
         public float threshold;
-        public StdVector<uint> ids = new();
-        public StdVector<EffectArch?> effects = new();
+        public List<uint> ids = [];
+        public List<EffectArch?> effects = [];
 
         public Archetype_Client.HitEffect Clone()
         {
-            return new Archetype_Client.HitEffect { threshold = threshold, ids = ids.Clone(), effects = effects.Clone() };
+            return new Archetype_Client.HitEffect { threshold = threshold, ids = [.. ids], effects = [.. effects] };
         }
     }
 
-    public partial class MaterialLibRef : IClone<Archetype_Client.MaterialLibRef>
+    public partial class MaterialLibRef
     {
         public MaterialLibRef(in UniqueCacheString file, int id)
         {
@@ -32,17 +33,6 @@ public static partial class Archetype_Client
         }
     }
 
-    public abstract partial class CliLoadThread
-    {
-        protected virtual void Destruct()
-        {
-        }
-
-        public void Delete() => Destruct();
-
-        public object? handle;
-    }
-
     public partial class CliRoot : Archetype.ICliObj
     {
         public LodRanges? lods;
@@ -51,10 +41,9 @@ public static partial class Archetype_Client
         public CacheString envmapMaterial = new();
         public Archetype.Root? archetype;
         public int refCount;
-        public Archetype_Client.CliLoadThread? loader;
-        public StdVector<Archetype_Client.MaterialLibRef> materialLibs = new();
-        public StdVector<MaterialLibEntry?> loadedLibs = new();
-        public StdVector<Archetype_Client.HitEffect> surfaceHitEffects = new(() => new Archetype_Client.HitEffect());
+        public List<Archetype_Client.MaterialLibRef> materialLibs = [];
+        public List<MaterialLibEntry?> loadedLibs = [];
+        public List<Archetype_Client.HitEffect> surfaceHitEffects = [];
         public bool materialsLoaded;
         public bool active;
         public bool hookedUp;
@@ -69,10 +58,9 @@ public static partial class Archetype_Client
             envmapMaterial = other.envmapMaterial;
             archetype = other.archetype;
             refCount = other.refCount;
-            loader = other.loader;
-            materialLibs.CopyFromDeep(other.materialLibs);
-            loadedLibs.CopyFrom(other.loadedLibs);
-            surfaceHitEffects.CopyFromDeep(other.surfaceHitEffects);
+            materialLibs = other.materialLibs.ConvertAll(lib => lib.Clone());
+            loadedLibs = [.. other.loadedLibs];
+            surfaceHitEffects = other.surfaceHitEffects.ConvertAll(effect => effect.Clone());
             materialsLoaded = other.materialsLoaded;
             active = other.active;
             hookedUp = other.hookedUp;
@@ -118,7 +106,7 @@ public static partial class Archetype_Client
     {
         public ID_String openSound = new();
         public ID_String closeSound = new();
-        public string shapeName { get; set => field = Text.Fit(value, 31); } = "";
+        public string shapeName = "";
 
         public void CopyFrom(Archetype_Client.CliSolar other)
         {
@@ -148,19 +136,18 @@ public static partial class Archetype_Client
     {
         public void LoadHitEffects()
         {
-            if (!hitEffects.empty())
+            if (hitEffects.Count != 0)
             {
                 UnloadHitEffects();
             }
 
-            hitEffects.reserve(hitEffectIds.size());
             foreach (uint id in hitEffectIds)
             {
                 EffectArch? effect = EffectArch_Find(id);
                 if (effect != null)
                 {
                     effect.AddRef();
-                    hitEffects.push_back(effect);
+                    hitEffects.Add(effect);
                 }
             }
         }
@@ -171,19 +158,19 @@ public static partial class Archetype_Client
             {
                 effect.Release();
             }
-            hitEffects.clear();
+            hitEffects.Clear();
         }
 
         public CacheString hpTrailParent = new();
-        public StdVector<uint> hitEffectIds = new();
-        public StdVector<EffectArch?> hitEffects = new();
+        public List<uint> hitEffectIds = [];
+        public List<EffectArch?> hitEffects = [];
 
         public void CopyFrom(Archetype_Client.CliMunition other)
         {
             base.CopyFrom(other);
             hpTrailParent = other.hpTrailParent;
-            hitEffectIds.CopyFrom(other.hitEffectIds);
-            hitEffects.CopyFrom(other.hitEffects);
+            hitEffectIds = [.. other.hitEffectIds];
+            hitEffects = [.. other.hitEffects];
         }
     }
 
@@ -262,7 +249,7 @@ public static partial class Archetype_Client
         public ID_String shieldCollapseParticle = new();
         public ID_String shieldCollapseSound = new();
         public ID_String shieldRebuiltSound = new();
-        public StdVector<Archetype_Client.HitEffect> shieldHitEffects = new(() => new Archetype_Client.HitEffect());
+        public List<Archetype_Client.HitEffect> shieldHitEffects = [];
 
         public void CopyFrom(Archetype_Client.CliEQShieldGenerator other)
         {
@@ -270,7 +257,7 @@ public static partial class Archetype_Client
             shieldCollapseParticle = other.shieldCollapseParticle;
             shieldCollapseSound = other.shieldCollapseSound;
             shieldRebuiltSound = other.shieldRebuiltSound;
-            shieldHitEffects.CopyFromDeep(other.shieldHitEffects);
+            shieldHitEffects = other.shieldHitEffects.ConvertAll(effect => effect.Clone());
         }
     }
 
@@ -291,7 +278,7 @@ public static partial class Archetype_Client
     {
         public ID_String flashParticleName = new();
         public float flashRadius;
-        public string lightAnim { get; set => field = Text.Fit(value, 31); } = "";
+        public string lightAnim = "";
         public ID_String dryFireSound = new();
 
         public void CopyFrom(Archetype_Client.CliEQLauncher other)

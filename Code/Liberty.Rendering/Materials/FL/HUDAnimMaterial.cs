@@ -13,7 +13,7 @@ public sealed class HUDAnimMaterial : StandardMaterial
 
     public override string TypeName => "HUDAnimMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     public override bool Update(float seconds)
     {
@@ -33,11 +33,11 @@ public sealed class HUDAnimMaterial : StandardMaterial
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
         SetRenderStates(alphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        Span<float> transform = stackalloc float[16];
+        Span<float> transform = new float[16];
         if (animation != null && animation.GetTransform(transform))
         {
             pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
-            PipelineAccess.SetTextureTransform(pipeline, 0, transform);
+            pipeline.SetTextureTransform(0, transform);
         }
         return true;
     }
@@ -55,7 +55,7 @@ public sealed class HUDAnimMaterial : StandardMaterial
         return base.Unapply(context);
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (!animate || (flags & MaterialRenderFlags.Prebound) == 0)
         {

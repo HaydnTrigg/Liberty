@@ -131,13 +131,13 @@ internal readonly ref struct ScopedRenderState
 
 internal static class MaterialVertexFormat
 {
-    public static int SizeOfTexCoords(uint format)
+    public static int SizeOfTexCoords(VertexFormat format)
     {
         int size = 0;
-        int count = (int)((format >> 8) & 0xF);
+        int count = format.TextureSets();
         for (int set = 0; set < count; set++)
         {
-            size += ((format >> (16 + 2 * set)) & 3) switch
+            size += (((uint)format >> (16 + 2 * set)) & 3) switch
             {
                 0 => 8,
                 1 => 12,
@@ -148,18 +148,18 @@ internal static class MaterialVertexFormat
         return size;
     }
 
-    public static int SizeOf(uint format)
+    public static int SizeOf(VertexFormat format)
     {
         int size = 0;
-        if ((format & 0xC) == 0xC)
+        if ((format & VertexFormat.XyzB4) == VertexFormat.XyzB4)
         {
             size = 28;
         }
-        else if ((format & 4) == 4)
+        else if ((format & VertexFormat.XyzRhw) == VertexFormat.XyzRhw)
         {
             size = 16;
         }
-        else if ((format & 2) == 2)
+        else if ((format & VertexFormat.Xyz) == VertexFormat.Xyz)
         {
             size = 12;
         }
@@ -178,8 +178,8 @@ internal static class MaterialVertexFormat
         return size + SizeOfTexCoords(format);
     }
 
-    public static int ColorOffset(uint format) => SizeOf(format & (VertexFormat.PositionMask | VertexFormat.Normal));
+    public static int ColorOffset(VertexFormat format) => SizeOf(format & (VertexFormat.PositionMask | VertexFormat.Normal));
 
-    public static int TexCoordOffset(uint format) =>
+    public static int TexCoordOffset(VertexFormat format) =>
         SizeOf(format & (VertexFormat.PositionMask | VertexFormat.Normal | VertexFormat.Diffuse | VertexFormat.Specular));
 }

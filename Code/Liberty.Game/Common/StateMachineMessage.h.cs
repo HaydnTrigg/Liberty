@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class StateMachineMessage : IClone<StateMachineMessage>
+public partial class StateMachineMessage
 {
     public int get_delivery_state()
     {
@@ -28,7 +28,6 @@ public partial class StateMachineMessage : IClone<StateMachineMessage>
     protected uint receiver;
     protected int delivery_state;
     protected float delivery_time;
-    private static uint s_unique_message_type_generator;
 
     public StateMachineMessage Clone()
     {

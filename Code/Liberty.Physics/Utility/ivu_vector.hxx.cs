@@ -120,14 +120,6 @@ public class IVP_U_Vector<T> : IVP_U_Vector_Base<T>
 	}
 }
 
-public unsafe class IVP_U_Vector_Ptr<T> : IVP_U_Vector<nint> where T : unmanaged
-{
-	public IVP_U_Vector_Ptr(int size = 0) : base(size) { }
-
-	public int add(T* elem) => add((nint)elem);
-	public new T* element_at(int index) => (T*)base.element_at(index);
-}
-
 public class IVP_Vector_of_Cores_2 : IVP_U_Vector<IVP_Core>
 {
 	public IVP_Vector_of_Cores_2() : base(2, true) { }

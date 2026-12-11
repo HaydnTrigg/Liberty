@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 
 namespace Liberty.Physics;
 
@@ -7,18 +6,18 @@ public partial class IVP_Template_Object
 {
 }
 
-public unsafe partial class IVP_Template_Real_Object : IVP_Template_Object
+public partial class IVP_Template_Real_Object : IVP_Template_Object
 {
-	internal IVP_Array8<byte> nocoll_group_ident;
+	internal string nocoll_group_ident = "";
 
-	public IVP_BOOL physical_unmoveable;
+	public bool physical_unmoveable;
 	public IVP_Material material;
 
-	public ReadOnlySpan<byte> get_nocoll_group_ident() { return MemoryMarshal.CreateReadOnlySpan(ref nocoll_group_ident[0], IVP_NO_COLL_GROUP_STRING_LEN); }
+	public string get_nocoll_group_ident() { return nocoll_group_ident; }
 
 	public IVP_DOUBLE mass;
 
-	public IVP_BOOL rot_inertia_is_factor;
+	public bool rot_inertia_is_factor;
 	public IVP_U_Float_Point rot_inertia;
 	public IVP_FLOAT auto_check_rot_inertia;
 
@@ -26,7 +25,7 @@ public unsafe partial class IVP_Template_Real_Object : IVP_Template_Object
 	public IVP_U_Point rot_speed_damp_factor;
 	public IVP_FLOAT extra_radius;
 
-	public IVP_U_Matrix* mass_center_override;
+	public IVP_U_Matrix? mass_center_override;
 
 	public object? client_data;
 }

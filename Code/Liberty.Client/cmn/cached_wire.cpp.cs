@@ -14,7 +14,7 @@ public partial class CachedWire
 
         public void load(int inst, uint part_color)
         {
-            global::Liberty.Engine.Scene.SceneEngine engine = DALib.Engine;
+            global::Liberty.Engine.Scene.SceneEngine engine = EngineHost.Engine;
             color = part_color;
             instance = inst;
             all_edges = false;
@@ -22,14 +22,14 @@ public partial class CachedWire
             Transform xform = engine.GetTransform(inst);
 
             global::Liberty.Rendering.Meshes.VMeshWireframe? wire;
-            if ((wire = ClientDALib.Wires.QueryInstance(instance)) != null)
+            if ((wire = RenderHost.Wires.QueryInstance(instance)) != null)
             {
                 build(wire, xform);
             }
             else
             {
                 global::Liberty.Rendering.Meshes.IMesh? mesh;
-                if ((mesh = ClientDALib.Renderer!.QueryInstance(instance, typeof(global::Liberty.Rendering.Meshes.IMesh)) as global::Liberty.Rendering.Meshes.IMesh) != null)
+                if ((mesh = RenderHost.Renderer.QueryInstance(instance, typeof(global::Liberty.Rendering.Meshes.IMesh)) as global::Liberty.Rendering.Meshes.IMesh) != null)
                 {
                     build(mesh, xform);
                 }
@@ -102,8 +102,8 @@ public partial class CachedWire
             return;
         }
 
-        for (int child = DALib.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = DALib.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
+            child = EngineHost.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, child))
         {
             for (int i = 0; i < num_parts; i++)
             {
@@ -157,8 +157,8 @@ public partial class CachedWire
 
         if (children)
         {
-            for (int child = DALib.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-                child = DALib.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, child))
+            for (int child = EngineHost.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
+                child = EngineHost.Engine.GetInstanceChildNext(inst, global::Liberty.Engine.Scene.EngineFlags.None, child))
             {
                 show(child);
             }
@@ -174,13 +174,13 @@ public partial class CachedWire
 
         Clear();
 
-        Transform saved = DALib.Engine.GetTransform(root);
-        DALib.Engine.SetTransform(root, Transform.Identity);
-        DALib.Engine.UpdateInstance(root, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+        Transform saved = EngineHost.Engine.GetTransform(root);
+        EngineHost.Engine.SetTransform(root, Transform.Identity);
+        EngineHost.Engine.UpdateInstance(root, global::Liberty.Engine.Scene.EngineFlags.None, 0);
 
         num_parts = 1;
-        for (int child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
+            child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
         {
             num_parts++;
         }
@@ -195,8 +195,8 @@ public partial class CachedWire
         num_vertices += parts[part].num_vertices;
         part++;
 
-        for (int child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
+            child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
         {
             parts[part].load(child, color);
             num_indices += parts[part].num_indices;
@@ -204,12 +204,12 @@ public partial class CachedWire
             part++;
         }
 
-        DALib.Engine.SetTransform(root, saved);
-        DALib.Engine.UpdateInstance(root, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+        EngineHost.Engine.SetTransform(root, saved);
+        EngineHost.Engine.UpdateInstance(root, global::Liberty.Engine.Scene.EngineFlags.None, 0);
 
         if (num_indices > MAX_WIRE_INDICES)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_TRACE_1), "%s(%d) : TRACE_1:General:%s", "Lancer/cmn/cached_wire.cpp", 412, "way too many indicies in the wireframe object");
+            GameLog.Trace("Lancer/cmn/cached_wire.cpp(412) : TRACE_1:General:way too many indicies in the wireframe object");
             Clear();
             return;
         }
@@ -219,9 +219,9 @@ public partial class CachedWire
 
     public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Transform xform)
     {
-        set_render_states(ClientDALib.Pipeline, unlit_opaque_states);
-        ClientDALib.Pipeline.SetTexture(0, 0);
-        set_render_states(ClientDALib.Pipeline, vertex_color_states);
+        set_render_states(RenderHost.Pipeline, unlit_opaque_states);
+        RenderHost.Pipeline.SetTexture(0, 0);
+        set_render_states(RenderHost.Pipeline, vertex_color_states);
 
         if (num_vertices == 0)
         {
@@ -229,7 +229,7 @@ public partial class CachedWire
         }
 
         global::Liberty.Graphics.VertexBufferDescription desc = new global::Liberty.Graphics.VertexBufferDescription();
-        desc.Flags = global::Liberty.Graphics.VertexBufferDescription.ArrayOfStructures;
+        desc.Flags = global::Liberty.Graphics.VertexDescriptionFlags.ArrayOfStructures;
         desc.Positions = desc.Positions with { Size = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() };
         desc.Positions = desc.Positions with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<WireVertex>() };
         desc.Positions = desc.Positions with { Indices = default };
@@ -241,7 +241,7 @@ public partial class CachedWire
         int @base = 0;
         uint count = 0;
         global::Liberty.Graphics.VertexAcquire vb;
-        if (ClientDALib.Pipeline.AcquireVertexBuffer(WIRE_VERTEX_FORMAT, (uint)num_vertices, out vb) < global::Liberty.Graphics.GraphicsResult.Ok)
+        if (RenderHost.Pipeline.AcquireVertexBuffer(WIRE_VERTEX_FORMAT, (uint)num_vertices, out vb) < global::Liberty.Graphics.GraphicsResult.Ok)
         {
             return;
         }
@@ -269,27 +269,27 @@ public partial class CachedWire
             @base += n;
         }
 
-        ClientDALib.Pipeline.ReleaseVertexBuffer(vb.VertexBuffer);
-        set_texture_stage_states(ClientDALib.Pipeline, 0, disabled_stage_states);
+        RenderHost.Pipeline.ReleaseVertexBuffer(vb.VertexBuffer);
+        set_texture_stage_states(RenderHost.Pipeline, 0, disabled_stage_states);
 
         uint viewspace_lights = 1;
-        if (ClientDALib.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) == global::Liberty.Graphics.GraphicsResult.Ok)
+        if (RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) == global::Liberty.Graphics.GraphicsResult.Ok)
         {
             viewspace_lights = value;
         }
         if (viewspace_lights != 0)
         {
             Transform modelview = camera.InverseTransform * xform;
-            global::Liberty.Rendering.PipelineExtensions.SetModelView(ClientDALib.Pipeline!, modelview);
+            global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, modelview);
         }
         else
         {
-            global::Liberty.Rendering.PipelineExtensions.SetWorld(ClientDALib.Pipeline!, xform);
-            global::Liberty.Rendering.PipelineExtensions.SetView(ClientDALib.Pipeline!, camera.InverseTransform);
+            global::Liberty.Rendering.PipelineExtensions.SetWorld(RenderHost.Pipeline, xform);
+            global::Liberty.Rendering.PipelineExtensions.SetView(RenderHost.Pipeline, camera.InverseTransform);
         }
 
-        ClientDALib.Pipeline.DrawIndexedVertexBuffer(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, vb.VertexBuffer, vb.Offset, (uint)@base, indices, count);
-        set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
+        RenderHost.Pipeline.DrawIndexedVertexBuffer(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, vb.VertexBuffer, vb.Offset, (uint)@base, indices, count);
+        set_render_states(RenderHost.Pipeline, no_vertex_color_states);
     }
 }
 
@@ -312,7 +312,7 @@ public partial class CachedWire
                 return;
             }
 
-            uint vertex_size = fvf_sizeof(mesh.VertexFormat);
+            uint vertex_size = fvf_sizeof((global::Liberty.Graphics.VertexFormat)mesh.VertexFormat);
             vertices = new WireVertex[num_vertices];
             num_indices = wireData.Indices.Length;
             indices = new ushort[num_indices];
@@ -440,5 +440,5 @@ internal static partial class cached_wire_cpp
         public uint color;
     }
 
-    internal const uint WIRE_VERTEX_FORMAT = 66;
+    internal const global::Liberty.Graphics.VertexFormat WIRE_VERTEX_FORMAT = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse;
 }

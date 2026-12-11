@@ -1,21 +1,23 @@
 using System;
+using System.Buffers.Binary;
 
 namespace Liberty.Graphics.Resources;
 
-internal static unsafe class BlockDecoder
+internal static class BlockDecoder
 {
-    public static void Decode(SurfaceFormat format, byte* blocks, int width, int height, byte* pixels)
+    public static void Decode(SurfaceFormat format, ReadOnlySpan<byte> blocks, int width, int height, Span<byte> pixels)
     {
         int blockSize = SurfaceFormats.BlockSize(format);
         int blocksWide = Math.Max(1, (width + 3) / 4);
         int blocksHigh = Math.Max(1, (height + 3) / 4);
-        uint* colors = stackalloc uint[16];
+        uint[] colors = new uint[16];
+        uint[] palette = new uint[4];
         for (int blockY = 0; blockY < blocksHigh; blockY++)
         {
             for (int blockX = 0; blockX < blocksWide; blockX++)
             {
-                byte* block = blocks + (blockY * blocksWide + blockX) * blockSize;
-                DecodeBlock(format, block, colors);
+                ReadOnlySpan<byte> block = blocks.Slice((blockY * blocksWide + blockX) * blockSize, blockSize);
+                DecodeBlock(format, block, colors, palette);
                 for (int y = 0; y < 4; y++)
                 {
                     for (int x = 0; x < 4; x++)
@@ -24,7 +26,7 @@ internal static unsafe class BlockDecoder
                         int pixelY = blockY * 4 + y;
                         if (pixelX < width && pixelY < height)
                         {
-                            ((uint*)pixels)[pixelY * width + pixelX] = colors[y * 4 + x];
+                            BinaryPrimitives.WriteUInt32LittleEndian(pixels[((pixelY * width + pixelX) * 4)..], colors[y * 4 + x]);
                         }
                     }
                 }
@@ -32,15 +34,14 @@ internal static unsafe class BlockDecoder
         }
     }
 
-    private static void DecodeBlock(SurfaceFormat format, byte* block, uint* colors)
+    private static void DecodeBlock(SurfaceFormat format, ReadOnlySpan<byte> block, uint[] colors, uint[] palette)
     {
         bool dxt1 = format == SurfaceFormat.Dxt1;
-        byte* colorBlock = dxt1 ? block : block + 8;
-        ushort color0 = *(ushort*)colorBlock;
-        ushort color1 = *(ushort*)(colorBlock + 2);
-        uint indices = *(uint*)(colorBlock + 4);
+        ReadOnlySpan<byte> colorBlock = dxt1 ? block : block[8..];
+        ushort color0 = BinaryPrimitives.ReadUInt16LittleEndian(colorBlock);
+        ushort color1 = BinaryPrimitives.ReadUInt16LittleEndian(colorBlock[2..]);
+        uint indices = BinaryPrimitives.ReadUInt32LittleEndian(colorBlock[4..]);
 
-        uint* palette = stackalloc uint[4];
         palette[0] = Expand565(color0);
         palette[1] = Expand565(color1);
         if (color0 > color1 || !dxt1)
@@ -68,7 +69,7 @@ internal static unsafe class BlockDecoder
         }
     }
 
-    private static byte Alpha(SurfaceFormat format, byte* block, int pixel)
+    private static byte Alpha(SurfaceFormat format, ReadOnlySpan<byte> block, int pixel)
     {
         if (format is SurfaceFormat.Dxt2 or SurfaceFormat.Dxt3)
         {

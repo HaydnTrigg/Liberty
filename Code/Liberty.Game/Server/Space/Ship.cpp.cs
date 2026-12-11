@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.Ship_cpp;
@@ -28,7 +29,7 @@ public partial class Ship
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CSHIP_OBJECT);
         archetype.create_instance(CBase_state.cobj);
-        DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
     }
 
@@ -105,7 +106,7 @@ public partial class Ship
 
         if (!damage.is_destroyed())
         {
-            CEquipTraverser traverser = new((int)EQUIP_ATTACHED_NO_SHIELD);
+            CEquipTraverser traverser = new((EquipType.ATTACHED & ~EquipType.SHIELD));
             for (CEquip? equip = ship.equipManager.Traverse(traverser); equip != null; equip = ship.equipManager.Traverse(traverser))
             {
                 damage_equipment(equip, equip.GetMaxHitPoints() * fraction, damage);
@@ -134,11 +135,11 @@ public partial class Ship
         {
             if (csimple().GetOwnerPlayer() == 0)
             {
-                CBase_state.cobj.update(delta, CObject.NO_SCANNER);
+                CBase_state.cobj.update(delta, UpdateFlags.NO_SCANNER);
             }
             else if (!SinglePlayer())
             {
-                CBase_state.cobj.update(delta, CObject.UPDATE_DUMB);
+                CBase_state.cobj.update(delta, UpdateFlags.DUMB);
             }
 
             update_jettison(delta);
@@ -170,7 +171,7 @@ public partial class Ship
 
     public void update_jettison(float delta)
     {
-        if (jettisoned.empty())
+        if (jettisoned.Count == 0)
         {
             if (jettisonTimer != 0.0f)
             {
@@ -201,7 +202,7 @@ public partial class Ship
             return;
         }
 
-        EquipDesc item = jettisoned.front();
+        EquipDesc item = jettisoned[0];
 
         LootLaunch loot = new();
         loot.id = CFLIDMaker.GetInstance().AllocateObjectID();
@@ -229,7 +230,7 @@ public partial class Ship
         if (item.get_count() == 0)
         {
             openBays++;
-            jettisoned.pop_front();
+            jettisoned.RemoveAt(0);
         }
         jettisonTimer = CShip.JETTISON_CLEARANCE_TIME;
     }
@@ -243,7 +244,7 @@ public partial class Ship
         {
             HardpointPosition(surface, archetype.hpBaySurface, ref position, ref orientation);
             Vector outside = default;
-            HardpointPosition(external, archetype.hpBayExternal, ref outside, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Matrix3>());
+            HardpointPosition(external, archetype.hpBayExternal, ref outside);
             velocity = outside - position;
         }
         else
@@ -292,7 +293,7 @@ public partial class Ship
             return equipIdMaker.CreateEquipID();
         }
 
-        SERVER_ERROR("Server/Space/Ship.cpp", 360, "%s", "Ship::allocate_equip_id (): Player tried to allocate id!");
+        SERVER_ERROR("Server/Space/Ship.cpp", 360, "Ship::allocate_equip_id (): Player tried to allocate id!");
         return SUBOBJ_ID_NONE;
     }
 
@@ -301,7 +302,7 @@ public partial class Ship
         base.get_loot(loot);
         foreach (EquipDesc item in jettisoned)
         {
-            loot.equip.push_back(item.Clone());
+            loot.equip.Add(item.Clone());
         }
     }
 
@@ -318,7 +319,7 @@ public partial class Ship
         }
 
         uint client = csimple().GetOwnerPlayer();
-        pClient!.Send_FLPACKET_SERVER_REQUEST_RETURNED(client, get_id(), type, (int)response, (int)param);
+        ServerModule.Current.pClient!.Send_FLPACKET_SERVER_REQUEST_RETURNED(client, get_id(), type, (int)response, (int)param);
         requestPending = type == REQUEST_DOCK && response == 3;
     }
 
@@ -341,7 +342,7 @@ public partial class Ship
     {
         if (cship().get_strafe_dir() != direction)
         {
-            CEquipTraverser tr = new((int)EQUIP_ENGINE);
+            CEquipTraverser tr = new(EquipType.ENGINE);
             CEEngine? engine;
             while ((engine = CEEngine.cast(cship().equipManager.Traverse(tr))) != null)
             {
@@ -428,7 +429,7 @@ public partial class Ship
             return;
         }
         item.set_count((int)units);
-        jettisoned.push_back(item);
+        jettisoned.Add(item);
         cship().open_bay();
         if (!SinglePlayer())
         {
@@ -482,7 +483,7 @@ public partial class Ship
         bool changed = false;
         if (!SinglePlayer() || client == 0)
         {
-            CEquipTraverser tr = new((int)EQUIP_ENGINE);
+            CEquipTraverser tr = new(EquipType.ENGINE);
             CEEngine? engine;
             while ((engine = CEEngine.cast(cship().equipManager.Traverse(tr))) != null)
             {
@@ -522,7 +523,7 @@ public partial class Ship
         if (!SinglePlayer() || client == 0)
         {
             bool cruise = false;
-            CEquipTraverser tr = new((int)EQUIP_ENGINE);
+            CEquipTraverser tr = new(EquipType.ENGINE);
             CEEngine? engine;
             while ((engine = CEEngine.cast(cship().equipManager.Traverse(tr))) != null)
             {
@@ -532,7 +533,7 @@ public partial class Ship
             {
                 if (client == 0 && on)
                 {
-                    tr = new CEquipTraverser((int)EQUIP_ENGINE);
+                    tr = new CEquipTraverser(EquipType.ENGINE);
                     CEquip? engine1;
                     while ((engine1 = cship().equipManager.Traverse(tr)) != null)
                     {
@@ -543,7 +544,7 @@ public partial class Ship
                     }
                 }
 
-                CEquipTraverser traverser = new((int)EQUIP_THRUSTER);
+                CEquipTraverser traverser = new(EquipType.THRUSTER);
                 CEquip? thruster;
                 while ((thruster = cship().equipManager.Traverse(traverser)) != null)
                 {
@@ -562,7 +563,7 @@ public partial class Ship
         }
     }
 
-    public override void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback)
+    public override void request_event(uint type, uint target, uint param, bool noTimeout, IObjAffect.RequestCB? callback)
     {
         if (requestPending)
         {
@@ -579,7 +580,7 @@ public partial class Ship
                 message.ship = get_id();
                 message.target = target;
                 message.system = starSystem.get_id();
-                message.noTimeout = noTimeout == 1;
+                message.noTimeout = noTimeout;
                 SendControllerMessage((int)CONTROLLER_MSG_DOCK_REQUEST, message);
             }
                 break;
@@ -675,7 +676,7 @@ public partial class Ship
             IObjRW? leader = null;
             get_formation_leader(ref leader);
             Vector sent = offset;
-            pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(client, leader != null ? leader.get_id() : 0, ref sent);
+            ServerModule.Current.pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(client, leader != null ? leader.get_id() : 0, ref sent);
         }
     }
 
@@ -688,7 +689,7 @@ public partial class Ship
         {
             Vector offset = default;
             get_formation_offset(ref offset);
-            pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(client, leader != null ? leader.get_id() : 0, ref offset);
+            ServerModule.Current.pClient!.Send_FLPACKET_SERVER_FORMATION_UPDATE(client, leader != null ? leader.get_id() : 0, ref offset);
         }
     }
 
@@ -733,7 +734,7 @@ internal static partial class Ship_cpp
     internal const float ZONE_DAMAGE_DELAY = 1.0f;
     internal const float ZONE_DAMAGE_MINIMUM = 0.01f;
 
-    internal static void TellFollowers(StdVector<Watcher<IObjRW>> followers, uint leader)
+    internal static void TellFollowers(List<Watcher<IObjRW>> followers, uint leader)
     {
         foreach (Watcher<IObjRW> watcher in followers)
         {

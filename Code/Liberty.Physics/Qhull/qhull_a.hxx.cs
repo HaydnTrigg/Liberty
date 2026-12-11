@@ -5,7 +5,7 @@ using System.Globalization;
 
 namespace Liberty.Physics;
 
-public static unsafe partial class qhull_a
+public static partial class qhull_a
 {
 
 	public static void qsort<T>(Span<T> @base, Func<T, T, int> comp) => Liberty.Platform.CSort.QuickSort(@base, comp);

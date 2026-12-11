@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.ScriptSound_cpp;
 
@@ -48,13 +49,13 @@ public partial class Thorn_Sound
     {
         malloc_strcpy(ref this.name, name);
         this.voice = voice;
-        if (CRuntime.StrICmp(name, BackgroundAmbient) == 0)
+        if (string.Equals(name, BackgroundAmbient, StringComparison.OrdinalIgnoreCase))
         {
             ambient = true;
             Sound_GetAmbient(ref sound);
             return;
         }
-        if (CRuntime.StrICmp(name, BackgroundMusic) == 0)
+        if (string.Equals(name, BackgroundMusic, StringComparison.OrdinalIgnoreCase))
         {
             music = true;
             Sound_GetMusic(ref sound);
@@ -74,26 +75,23 @@ public partial class Thorn_Sound
         }
 
         string? line = name;
-        if (CRuntime.StrICmp(name, CharacterLine5) == 0 || CRuntime.StrICmp(name, CharacterLine6) == 0 || CRuntime.StrICmp(name, CharacterLine1) == 0
-            || CRuntime.StrICmp(name, CharacterLine2) == 0)
+        if (string.Equals(name, CharacterLine5, StringComparison.OrdinalIgnoreCase) || string.Equals(name, CharacterLine6, StringComparison.OrdinalIgnoreCase) || string.Equals(name, CharacterLine1, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, CharacterLine2, StringComparison.OrdinalIgnoreCase))
         {
             line = character.get_line(name);
             rebuff = false;
         }
-        if (CRuntime.StrICmp(name, CharacterLine3) == 0 || CRuntime.StrICmp(name, CharacterLine4) == 0)
+        if (string.Equals(name, CharacterLine3, StringComparison.OrdinalIgnoreCase) || string.Equals(name, CharacterLine4, StringComparison.OrdinalIgnoreCase))
         {
             line = character.get_line(name);
             rebuff = true;
         }
 
-        if (CRuntime.StrICmp(name, TrentLinePrefix, TrentLinePrefix.Length) == 0)
+        if (name.StartsWith(TrentLinePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            string buffer = Text.Fit(name, 256 - 1);
-            int number = buffer.LastIndexOf('_');
-            int count = CRuntime.atoi(buffer.Substring(number + 1));
-            int value = CRuntime.rand() * count / 32768;
-            buffer = buffer.Substring(0, number) + CRuntime._itoa(value, 10);
-            line = buffer.Substring(2);
+            int number = name.LastIndexOf('_');
+            int count = LeadingNumber.Integer(name[(number + 1)..]);
+            line = name[2..number] + GameRandom.Next(count);
             rebuff = false;
         }
 
@@ -101,15 +99,14 @@ public partial class Thorn_Sound
         VoiceProfile? profile = Voice_Find(voice_id);
         if (profile == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Voice profile %u does not exist\n", "Lancer/gf/ScriptSound.cpp", 123, voice_id);
+            GameLog.Error($"Lancer/gf/ScriptSound.cpp(123) : *** ERROR: Voice profile {voice_id} does not exist\n");
             return;
         }
 
         Archetype_Client.ISound? found = profile.find_line(id);
         if (found == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Voice profile %s (%x) does not support message %s", "Lancer/gf/ScriptSound.cpp", 130,
-                profile.get_name(), voice_id, line);
+            GameLog.Error($"Lancer/gf/ScriptSound.cpp(130) : *** ERROR: Voice profile {profile.get_name()} ({voice_id:x}) does not support message {line}");
             return;
         }
         arch = found;
@@ -148,8 +145,7 @@ public partial class Thorn_Sound
         }
         if (!found)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Speaker name %s for sound %s in script %s does not match any entity names, sound cannot play",
-                "Lancer/gf/ScriptSound.cpp", 171, speaker, name, script.name);
+            GameLog.Error($"Lancer/gf/ScriptSound.cpp(171) : *** ERROR: Speaker name {speaker} for sound {name} in script {script.name} does not match any entity names, sound cannot play");
             return;
         }
         load_voice(voice_id, character);
@@ -195,9 +191,9 @@ public partial class Thorn_Sound
             if (!arch.is_streamed())
             {
                 SoundParams @params = new SoundParams();
-                @params.streamed = 0;
-                @params.is_3d = (byte)(spatial ? 1 : 0);
-                @params.loop = (byte)((sound.Flags & global::Liberty.Engine.Thorn.ThornFlags.LoopSound) != 0 ? 1 : 0);
+                @params.streamed = false;
+                @params.is_3d = spatial;
+                @params.loop = (sound.Flags & global::Liberty.Engine.Thorn.ThornEventFlags.LoopSound) != 0;
                 @params.offset = offset;
                 Sound_Play(arch, @params, ref this.sound, false);
             }
@@ -239,74 +235,74 @@ public partial class Thorn_Sound
         update_sound();
     }
 
-    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties props, uint propertyMask)
+    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties props, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
     {
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.Attenuation)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Attenuation) != 0)
         {
             apply_attenuation(props.Attenuation);
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.Pan)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Pan) != 0)
         {
             pan = props.Pan;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.DMin)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.DMin) != 0)
         {
             dmin = props.DMin;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.DMax)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.DMax) != 0)
         {
             dmax = props.DMax;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.AIn)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.AIn) != 0)
         {
             ain = props.AIn;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.AOut)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.AOut) != 0)
         {
             aout = props.AOut;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.AtOut)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.AtOut) != 0)
         {
             atout = props.AtOut;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.RMix)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.RMix) != 0)
         {
             rmix = props.RMix;
         }
         update_sound();
     }
 
-    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties props, uint propertyMask)
+    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties props, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
     {
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.Attenuation)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Attenuation) != 0)
         {
             props.Attenuation = attenuation;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.Pan)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Pan) != 0)
         {
             props.Pan = pan;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.DMin)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.DMin) != 0)
         {
             props.DMin = dmin;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.DMax)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.DMax) != 0)
         {
             props.DMax = dmax;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.AIn)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.AIn) != 0)
         {
             props.AIn = ain;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.AOut)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.AOut) != 0)
         {
             props.AOut = aout;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.AtOut)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.AtOut) != 0)
         {
             props.AtOut = atout;
         }
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.RMix)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.RMix) != 0)
         {
             props.RMix = rmix;
         }
@@ -358,17 +354,17 @@ public partial class Thorn_PlayerEngineSound
         }
     }
 
-    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties props, uint propertyMask)
+    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties props, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
     {
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.Attenuation)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Attenuation) != 0)
         {
             set_attenuation(props.Attenuation);
         }
     }
 
-    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties props, uint propertyMask)
+    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties props, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
     {
-        if ((propertyMask & (uint)(1 << (int)global::Liberty.Engine.Thorn.AudioPropertyIndex.Attenuation)) != 0)
+        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Attenuation) != 0)
         {
             props.Attenuation = attenuation;
         }
@@ -382,7 +378,7 @@ public partial class Thorn_SoundReference
         reference = scriptSequences.find(global::Liberty.Engine.Thorn.ThornEntityType.Sound, entity.Label);
         if (reference == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: invalid sound reference to name %s", "Lancer/gf/ScriptSound.cpp", 414, entity.Label);
+            GameLog.Warning($"Lancer/gf/ScriptSound.cpp(414) : *** WARNING: invalid sound reference to name {entity.Label}");
         }
     }
 
@@ -400,7 +396,7 @@ public partial class Thorn_SoundReference
         }
     }
 
-    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties props, uint propertyMask)
+    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties props, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
     {
         if (reference != null)
         {
@@ -409,7 +405,7 @@ public partial class Thorn_SoundReference
         }
     }
 
-    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties props, uint propertyMask)
+    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties props, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
     {
         if (reference != null)
         {

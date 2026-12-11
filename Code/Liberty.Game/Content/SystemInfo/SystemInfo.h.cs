@@ -1,13 +1,14 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class SystemEncounters
 {
     protected virtual void Destruct()
     {
-        for (StdMap<uint, Encounter?>.Iterator it = encounters.begin(); it != encounters.end(); ++it)
+        foreach (Encounter? encounter in encounters.Values)
         {
-            it.Value.second?.Delete();
+            encounter?.Delete();
         }
     }
 
@@ -15,13 +16,13 @@ public partial class SystemEncounters
 
     public Encounter get(uint id)
     {
-        return encounters.find(id).Value.second!.Clone();
+        return encounters[id]!.Clone();
     }
 
-    public StdMap<uint, Encounter?> encounters = new();
+    public Dictionary<uint, Encounter?> encounters = new();
 }
 
-public partial class TradeLaneRingInfo : IClone<TradeLaneRingInfo>
+public partial class TradeLaneRingInfo
 {
     public TradeLaneRingInfo()
     {
@@ -35,20 +36,4 @@ public partial class TradeLaneRingInfo : IClone<TradeLaneRingInfo>
     public Transform transform = Transform.Identity;
     public uint prev_ring;
     public uint next_ring;
-
-    public TradeLaneRingInfo Clone()
-    {
-        TradeLaneRingInfo copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(TradeLaneRingInfo other)
-    {
-        ring = other.ring;
-        position = other.position;
-        transform = other.transform;
-        prev_ring = other.prev_ring;
-        next_ring = other.next_ring;
-    }
 }

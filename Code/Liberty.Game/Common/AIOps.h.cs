@@ -219,7 +219,7 @@ namespace Liberty.Game.Server
             {
             }
 
-            public partial class DirectiveDockOp : Pub.AI.BaseOp, IClone<DirectiveDockOp>
+            public partial class DirectiveDockOp : Pub.AI.BaseOp
             {
                 public uint target;
                 public uint directionRing;

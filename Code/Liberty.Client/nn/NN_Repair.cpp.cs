@@ -1,4 +1,7 @@
 
+using System.Collections.Generic;
+using System.Globalization;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_Repair_cpp;
 
@@ -86,15 +89,14 @@ internal static partial class NN_Repair_cpp
 
         private void update_total()
         {
-            string text = Text.Fit(CFormat.Swprintf("%d", get_total()), 255);
-            totalCost!.handle_message(TEXT_SET_TEXT, text, 0);
+            totalCost!.replace_text(get_total().ToString(CultureInfo.InvariantCulture));
         }
 
         private void update_cash()
         {
             string text = "";
             FormatNumber(ref text, Player_GetCash(), (int)IDS_CREDITS_PREFIX);
-            playerCash!.handle_message(TEXT_SET_TEXT, text, 0);
+            playerCash!.replace_text(text);
         }
 
         private void detach()
@@ -110,7 +112,7 @@ internal static partial class NN_Repair_cpp
             Win3D_Destroy(this);
         }
 
-        private StdVector<RepairItem> items = new(() => new RepairItem());
+        private List<RepairItem> items = [];
         private int scrollPos = 0;
         private WireButtonControl? okButton;
         private ButtonControl? cancelButton;
@@ -142,7 +144,7 @@ internal static partial class NN_Repair_cpp
 
     public partial class NN_Repair
     {
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             string name;
             Vector zero = new Vector(0.0f, 0.0f, 0.0f);
@@ -152,9 +154,9 @@ internal static partial class NN_Repair_cpp
 
             okButton = create_button("RepairOkButton", "ui_execute_transaction", new Vector(0.0f, -0.204f, 0.0f),
                 new Vector(0.133f, 0.026f, 0.0f), false, (int)IDS_REPAIR_TIP, 0, 0);
-            okButton!.handle_message(WIN_HIDE, 1, 0);
+            okButton!.hide();
             okText = create_text("RepairText", "ButtonText", new Vector(0.0f, -0.216f, 0.0f), null, 0.265f, 0.06f, (int)IDS_REPAIR, 1, 0, false);
-            okText!.handle_message(WIN_HIDE, 1, 0);
+            okText!.hide();
             cancelButton = create_button_control("RepairCancelButton", "Interface\\NeuroNet\\Inventory\\X.3db", null,
                 "ui_select_item", null, new Vector(0.22f, 0.231f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)IDS_CANCEL, 0, 0);
 
@@ -162,33 +164,33 @@ internal static partial class NN_Repair_cpp
             {
                 float y = 0.141f - i * 0.0282f;
                 float checkY = 0.14f - i * 0.0282f;
-                name = Text.Fit(CFormat.Sprintf("RepairCheckBox%d", i), 255);
+                name = $"RepairCheckBox{i}";
                 checkBoxes[i] = create_toggle_button(name, "Interface\\NeuroNet\\Inventory\\check.3db", BLACK_BOX,
                     "ui_select_item", null, new Vector(-0.215f, checkY, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false,
                     true, (int)IDS_CHECK_TIP, 0);
-                name = Text.Fit(CFormat.Sprintf("RepairCheckBoxFrame%d", i), 255);
+                name = $"RepairCheckBoxFrame{i}";
                 frames[i] = create_button(name, "ui_select_item", new Vector(-0.215f, checkY, 0.0f),
                     new Vector(0.014f, 0.014f, 0.0f), false, 0, 0, 0);
 
-                name = Text.Fit(CFormat.Sprintf("RepairIconFrames%d", i), 255);
+                name = $"RepairIconFrames{i}";
                 iconFrames[i] = create_button(name, "ui_select_item", new Vector(-0.176f, y, 0.0f),
                     new Vector(0.014f, 0.014f, 0.0f), false, 0, 0, 0);
-                name = Text.Fit(CFormat.Sprintf("RepairSmallIcons%d", i), 255);
+                name = $"RepairSmallIcons{i}";
                 smallIcons[i] = create_static(name, BLACK_BOX, new Vector(-0.176f, y, -1.1f), null,
                     new Vector(0.014f, 0.014f, 0.0f), false, false, false, true, false, true, 110);
                 smallIcons[i]!.pickable = false;
-                name = Text.Fit(CFormat.Sprintf("RepairTextArea%d", i), 255);
+                name = $"RepairTextArea{i}";
                 textAreas[i] = create_button(name, "ui_select_item", new Vector(0.02f, y, 0.0f), new Vector(0.171f, 0.014f, 0.0f),
                     false, 0, 0, 0);
 
-                name = Text.Fit(CFormat.Sprintf("RepairItemName%d", i), 255);
+                name = $"RepairItemName{i}";
                 itemNames[i] = create_text(name, "ItemName", new Vector(-0.01f, y, 0.0f), null, 0.27f, 0.03f, (int)IDS_ITEM_NAME, 0, 0, false);
-                name = Text.Fit(CFormat.Sprintf("RepairItemPrice%d", i), 255);
+                name = $"RepairItemPrice{i}";
                 itemPrices[i] = create_text(name, "ItemName", new Vector(0.136f, y, 0.0f), null, 0.105f, 0.03f, (int)IDS_ITEM_PRICE, 2, 0, false);
-                name = Text.Fit(CFormat.Sprintf("RepairItemDamage%d", i), 255);
+                name = $"RepairItemDamage{i}";
                 damageBars[i] = create_cargobar(name, "", new Vector(-0.176f, 0.13f - i * 0.0282f, 0.001f), null,
                     new Vector(0.014f, 0.002f, 0.0f), (int)IDS_HEALTH_TIP, colorGreen);
-                damageBars[i]!.handle_message(WIN_SET_RENDER_FLAGS, 0x10000, 0);
+                damageBars[i]!.frame = false;
             }
 
             scroll = create_scroll("RepairScroll", new Vector(0.19f, 0.14f, -1.0f), 0.018f, 0.23f, 0, 5, ROW_COUNT, false);
@@ -202,14 +204,27 @@ internal static partial class NN_Repair_cpp
             totalCost = create_text("RepairTotalCost", "Normal", new Vector(0.12f, -0.13f, 0.0f), null, 0.15f, 0.03f, 0, 2, 0, false);
             notEnoughCash = create_text("RepairNotEnoughCash", "Normal", new Vector(0.005f, -0.195f, 0.0f), null, 0.488f,
                 0.03f, (int)IDS_NOT_ENOUGH_CASH, 1, 0, false);
-            notEnoughCash!.handle_message(WIN_HIDE, 1, 0);
+            notEnoughCash!.hide();
 
             update_cash();
             ((Event.Handler)this).add_cancel();
             return base.setup(parent, param);
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override void show_at(Vector offset)
+        {
+            set_offset(offset);
+            move_to(transform.Translation);
+            InterfaceSound_PlayOrRestart(INTERFACE_SOUND_WINDOW_OPEN);
+        }
+
+        public override void close_vendor()
+        {
+            detach();
+            Win3D_Destroy(this);
+        }
+
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             switch (message)
             {
@@ -217,85 +232,73 @@ internal static partial class NN_Repair_cpp
                 case WIN_MOUSE_LEAVE:
                     for (int row = 0; row < ROW_COUNT; row++)
                     {
-                        if (wParam == MsgArg.Of(frames[row])
-                            || wParam == MsgArg.Of(iconFrames[row])
-                            || wParam == MsgArg.Of(textAreas[row])
-                            || wParam == MsgArg.Of(checkBoxes[row]))
+                        if (sender == frames[row]
+                            || sender == iconFrames[row]
+                            || sender == textAreas[row]
+                            || sender == checkBoxes[row])
                         {
                             if (message == WIN_MOUSE_ENTER)
                                 selected = row;
                             else if (selected == row)
                                 selected = -1;
-                            if (wParam != MsgArg.Of(frames[row]))
-                                frames[row]!.handle_message(message, 0, 0);
-                            if (wParam != MsgArg.Of(checkBoxes[row]))
-                                checkBoxes[row]!.handle_message(message, 0, 0);
-                            if (wParam != MsgArg.Of(iconFrames[row]))
-                                iconFrames[row]!.handle_message(message, 0, 0);
-                            if (wParam != MsgArg.Of(textAreas[row]))
-                                textAreas[row]!.handle_message(message, 0, 0);
+                            if (sender != frames[row])
+                                frames[row]!.handle_message(message, null, 0);
+                            if (sender != checkBoxes[row])
+                                checkBoxes[row]!.handle_message(message, null, 0);
+                            if (sender != iconFrames[row])
+                                iconFrames[row]!.handle_message(message, null, 0);
+                            if (sender != textAreas[row])
+                                textAreas[row]!.handle_message(message, null, 0);
                             break;
                         }
                     }
                     break;
 
-                case WIN_VENDOR_CLOSE:
-                    detach();
-                    Win3D_Destroy(this);
-                    return 0;
-
                 case TOGGLE_CHANGED:
                     for (int row = 0; row < ROW_COUNT; row++)
                     {
-                        if (wParam == MsgArg.Of(checkBoxes[row]))
+                        if (sender == checkBoxes[row])
                         {
                             uint index = (uint)(scrollPos + row);
-                            if (index < (uint)items.size())
-                                items[(int)index].@checked = lParam == 0;
+                            if (index < (uint)items.Count)
+                                items[(int)index].@checked = value == 0;
                         }
                     }
                     update_total();
                     break;
 
                 case SCROLL_CHANGED:
-                    if (wParam == MsgArg.Of(scroll))
+                    if (sender == scroll)
                     {
-                        scrollPos = lParam.AsInt();
+                        scrollPos = value;
                         refresh();
                     }
                     break;
 
-                case WIN_VENDOR_SHOW_AT:
-                    set_offset((Vector)wParam.Ref!);
-                    move_to(transform.Translation);
-                    InterfaceSound_PlayOrRestart(INTERFACE_SOUND_WINDOW_OPEN);
-                    return 0;
-
                 case WIN_CLICKED:
                     for (int row = 0; row < ROW_COUNT; row++)
                     {
-                        if (wParam == MsgArg.Of(iconFrames[row])
-                            || wParam == MsgArg.Of(textAreas[row]))
+                        if (sender == iconFrames[row]
+                            || sender == textAreas[row])
                         {
-                            global::System.Runtime.CompilerServices.StrongBox<int> state = new global::System.Runtime.CompilerServices.StrongBox<int>();
-                            checkBoxes[row]!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
-                            checkBoxes[row]!.handle_message(TOGGLE_SET_STATE, state.Value, 0);
-                            handle_message(TOGGLE_CHANGED, MsgArg.Of(checkBoxes[row]), state.Value != 0 ? 0 : 1);
-                            return 0;
+                            bool state = checkBoxes[row]!.state;
+                            checkBoxes[row]!.set_state(!state);
+                            handle_message(TOGGLE_CHANGED, checkBoxes[row], state ? 0 : 1);
+                            return false;
                         }
                     }
-                    if (wParam == MsgArg.Of(okButton))
+                    if (sender == okButton)
                     {
                         repair();
                         Messaging_Say(CreateID("repair_complete"));
-                        return 0;
+                        return false;
                     }
-                    if (wParam == MsgArg.Of(cancelButton))
+                    if (sender == cancelButton)
                     {
                         close();
-                        return 0;
+                        return false;
                     }
-                    if (wParam == MsgArg.Of(toggleChecks))
+                    if (sender == toggleChecks)
                     {
                         foreach (RepairItem item in items)
                             item.@checked = !item.@checked;
@@ -304,12 +307,12 @@ internal static partial class NN_Repair_cpp
                     }
                     break;
             }
-            return 0;
+            return false;
         }
 
         private void build_list()
         {
-            items.clear();
+            items.Clear();
 
             float repairCost = locationController.get_current_base_data()!.get_ship_repair_cost();
             float hull = Player_GetHullStatus();
@@ -325,7 +328,7 @@ internal static partial class NN_Repair_cpp
             if (hull != 1.0f && price == 0)
                 price = 1;
             if (price > 0)
-                items.push_back(new RepairItem { type = RepairType.REPAIR_HULL, id = 0, name = IDS_HULL, price = price,
+                items.Add(new RepairItem { type = RepairType.REPAIR_HULL, id = 0, name = IDS_HULL, price = price,
                     health = FloatToInt(hull * 100.0f), model = null, materials = null, @checked = true });
 
             foreach (CollisionGroupDesc group in Player_GetCollisionGroups()!)
@@ -337,12 +340,12 @@ internal static partial class NN_Repair_cpp
                 Archetype.CollisionGroup? arch = ship != null ? ship.get_group_by_id(group.id) : null;
                 if (arch != null)
                 {
-                    name = NeuroNet_GetTypeName(arch.type);
+                    name = NeuroNet_GetTypeName((ObjectType)arch.type);
                     groupPrice = DoubleToInt((1.0f - group.health) * (double)arch.hitPts * repairCost);
                 }
                 if (groupPrice == 0)
                     groupPrice = 1;
-                items.push_back(new RepairItem { type = RepairType.REPAIR_GROUP, id = group.id, name = name, price = groupPrice,
+                items.Add(new RepairItem { type = RepairType.REPAIR_GROUP, id = group.id, name = name, price = groupPrice,
                     health = FloatToInt(group.health * 100.0f), model = null, materials = null, @checked = true });
             }
 
@@ -372,26 +375,26 @@ internal static partial class NN_Repair_cpp
                     if (string.IsNullOrEmpty(model))
                     {
                         model = info.shopArchetype;
-                        if (cli != null && !cli.materialLibs.empty())
+                        if (cli != null && cli.materialLibs.Count != 0)
                             materials = cli.materialLibs[0].file;
                     }
                 }
                 else
                 {
                     model = arch.archName;
-                    if (cli != null && !cli.materialLibs.empty())
+                    if (cli != null && cli.materialLibs.Count != 0)
                         materials = cli.materialLibs[0].file;
                 }
 
                 int equipPrice = FloatToInt(cost);
                 if (equipPrice == 0)
                     equipPrice = 1;
-                items.push_back(new RepairItem { type = RepairType.REPAIR_EQUIPMENT, id = equip.get_id(), name = arch.idsName,
+                items.Add(new RepairItem { type = RepairType.REPAIR_EQUIPMENT, id = equip.get_id(), name = arch.idsName,
                     price = equipPrice, health = FloatToInt(equip.get_status() * 100.0f), model = model, materials = materials,
                     @checked = true });
             }
 
-            scroll!.handle_message(SCROLL_SET_RANGE, 0, (uint)(items.size() - 1));
+            scroll!.set_scroll_range(0, items.Count - 1);
         }
 
         private void refresh()
@@ -399,31 +402,30 @@ internal static partial class NN_Repair_cpp
             string text;
             int row = 0;
 
-            for (uint index = (uint)scrollPos; index < (uint)items.size(); index++)
+            for (uint index = (uint)scrollPos; index < (uint)items.Count; index++)
             {
                 RepairItem item = items[(int)index];
-                itemNames[row]!.handle_message(WIN_DISABLE, 0, 0);
-                itemPrices[row]!.handle_message(WIN_DISABLE, 0, 0);
-                checkBoxes[row]!.handle_message(WIN_DISABLE, 0, 0);
-                frames[row]!.handle_message(WIN_DISABLE, 0, 0);
-                iconFrames[row]!.handle_message(WIN_DISABLE, 0, 0);
-                smallIcons[row]!.handle_message(WIN_HIDE, 0, 0);
-                textAreas[row]!.handle_message(WIN_DISABLE, 0, 0);
-                damageBars[row]!.handle_message(WIN_HIDE, 0, 0);
+                itemNames[row]!.active = true;
+                itemPrices[row]!.active = true;
+                checkBoxes[row]!.active = true;
+                frames[row]!.active = true;
+                iconFrames[row]!.active = true;
+                smallIcons[row]!.show();
+                textAreas[row]!.active = true;
+                damageBars[row]!.show();
 
-                itemNames[row]!.handle_message(TEXT_SET_IDS, item.name, 0);
-                text = Text.Fit(CFormat.Swprintf("%d", item.price), 255);
-                itemPrices[row]!.handle_message(TEXT_SET_TEXT, text, 0);
-                checkBoxes[row]!.handle_message(TOGGLE_SET_STATE, item.@checked, 0);
+                itemNames[row]!.replace_text_ids(item.name);
+                text = item.price.ToString(CultureInfo.InvariantCulture);
+                itemPrices[row]!.replace_text(text);
+                checkBoxes[row]!.set_state(!item.@checked);
                 if (item.model == null)
-                    smallIcons[row]!.handle_message(WIN_SET_MODEL, BLACK_BOX, 0);
+                    smallIcons[row]!.set_model(BLACK_BOX, null);
                 else
-                    smallIcons[row]!.handle_message(WIN_SET_MODEL, item.model,
-                        item.materials);
+                    smallIcons[row]!.set_model(item.model, item.materials);
 
-                damageBars[row]!.handle_message(CARGOBAR_SET_AMOUNT, 100, item.health);
+                damageBars[row]!.set_amount(100, item.health);
                 RGBA color = item.health >= 70 ? HEALTH_GOOD : item.health >= 30 ? HEALTH_DAMAGED : HEALTH_CRITICAL;
-                damageBars[row]!.handle_message(CARGOBAR_SET_COLOR, (uint)(color.r | color.g << 8 | color.b << 16 | color.a << 24), 0);
+                damageBars[row]!.color = color;
 
                 if (++row >= ROW_COUNT)
                     break;
@@ -431,17 +433,17 @@ internal static partial class NN_Repair_cpp
 
             for (; row < ROW_COUNT; row++)
             {
-                itemNames[row]!.handle_message(TEXT_SET_IDS, 0, 0);
-                itemNames[row]!.handle_message(WIN_DISABLE, 1, 0);
-                itemPrices[row]!.handle_message(TEXT_SET_IDS, 0, 0);
-                itemPrices[row]!.handle_message(WIN_DISABLE, 1, 0);
-                checkBoxes[row]!.handle_message(WIN_DISABLE, 1, 0);
-                frames[row]!.handle_message(WIN_DISABLE, 1, 0);
-                iconFrames[row]!.handle_message(WIN_DISABLE, 1, 0);
-                textAreas[row]!.handle_message(WIN_DISABLE, 1, 0);
-                damageBars[row]!.handle_message(WIN_HIDE, 1, 0);
-                checkBoxes[row]!.handle_message(TOGGLE_SET_STATE, 0, 0);
-                smallIcons[row]!.handle_message(WIN_HIDE, 1, 0);
+                itemNames[row]!.replace_text_ids(0);
+                itemNames[row]!.active = false;
+                itemPrices[row]!.replace_text_ids(0);
+                itemPrices[row]!.active = false;
+                checkBoxes[row]!.active = false;
+                frames[row]!.active = false;
+                iconFrames[row]!.active = false;
+                textAreas[row]!.active = false;
+                damageBars[row]!.hide();
+                checkBoxes[row]!.set_state(true);
+                smallIcons[row]!.hide();
             }
         }
 
@@ -452,7 +454,7 @@ internal static partial class NN_Repair_cpp
                 return;
 
             Player_ReqRemoveCash(total);
-            StdList<CollisionGroupDesc> groups = Player_GetCollisionGroups()!.Clone();
+            List<CollisionGroupDesc> groups = [.. Player_GetCollisionGroups()!];
             EquipDescList equipment = Player_GetEquipment()!.Clone();
             bool groupsChanged = false;
             bool equipmentChanged = false;
@@ -468,7 +470,7 @@ internal static partial class NN_Repair_cpp
                         break;
 
                     case RepairType.REPAIR_GROUP:
-                        foreach (ref CollisionGroupDesc group in groups)
+                        foreach (ref CollisionGroupDesc group in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
                         {
                             if (group.id == item.id)
                             {
@@ -506,16 +508,16 @@ internal static partial class NN_Repair_cpp
             int total = get_total();
             if (total == 0)
             {
-                notEnoughCash!.handle_message(WIN_HIDE, 1, 0);
-                okButton!.handle_message(WIN_HIDE, 1, 0);
-                okText!.handle_message(WIN_HIDE, 1, 0);
+                notEnoughCash!.hide();
+                okButton!.hide();
+                okText!.hide();
             }
             else
             {
                 bool notEnough = total > Player_GetCash();
-                notEnoughCash!.handle_message(WIN_HIDE, !notEnough, 0);
-                okButton!.handle_message(WIN_HIDE, notEnough, 0);
-                okText!.handle_message(WIN_HIDE, notEnough, 0);
+                notEnoughCash!.set_shown(notEnough);
+                okButton!.set_shown(!notEnough);
+                okText!.set_shown(!notEnough);
             }
 
             for (Win3D? window = child; window != null; window = window.next)

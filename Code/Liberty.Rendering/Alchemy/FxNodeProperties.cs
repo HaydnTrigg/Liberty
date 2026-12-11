@@ -1,3 +1,4 @@
+using System;
 using Liberty.Engine.Components;
 using Liberty.Graphics;
 using Liberty.Platform;
@@ -259,38 +260,37 @@ internal class FxAppearanceProperties : FxNodeProperties
     public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key == FxPropertyKeys.BasicAppLodCurve ? LodCurve : null;
 }
 
-internal static class FxAppearanceFlags
+[Flags]
+internal enum FxAppearanceFlags : uint
 {
-    public const uint TriTexture = 0x0001;
+    None = 0,
 
-    public const uint QuadTexture = 0x0002;
+    TriTexture = 0x0001,
 
-    public const uint MotionBlur = 0x0004;
+    QuadTexture = 0x0002,
 
-    public const uint UseCommonTexFrame = 0x0008;
+    MotionBlur = 0x0004,
 
-    public const uint FlipTexU = 0x1000;
+    UseCommonTexFrame = 0x0008,
 
-    public const uint FlipTexV = 0x2000;
+    FlipTexU = 0x1000,
 
-    public const uint CenterOnPos = 0x0001;
+    FlipTexV = 0x2000,
 
-    public const uint ViewingAngleFade = 0x0010;
+    CenterOnPos = 0x0001,
 
-    public const uint DupeFirstParticle = 0x0100;
+    ViewingAngleFade = 0x0010,
 
-    public const uint DisablePlaceHolder = 0x0200;
+    DupeFirstParticle = 0x0100,
 
-    public const uint LineAppearance = 0x0400;
+    DisablePlaceHolder = 0x0200,
 
-    public const uint UseDynamicRotation = 0x0001;
-
-    public const uint SmoothRotation = 0x0002;
+    LineAppearance = 0x0400,
 }
 
-internal abstract class FxTexturedProperties(FxRampColorRamp color, FxBlendPair blend, uint flags) : FxAppearanceProperties
+internal abstract class FxTexturedProperties(FxRampColorRamp color, FxBlendPair blend, FxAppearanceFlags flags) : FxAppearanceProperties
 {
-    public uint Flags = flags;
+    public FxAppearanceFlags Flags = flags;
 
     public uint TextureCrc;
 
@@ -306,11 +306,11 @@ internal abstract class FxTexturedProperties(FxRampColorRamp color, FxBlendPair 
 
     public static FxBlendPair AlphaBlend => new(D3D8Values.BlendSourceAlpha, D3D8Values.BlendInverseSourceAlpha);
 
-    protected abstract uint FlagOf(uint key);
+    protected abstract FxAppearanceFlags FlagOf(uint key);
 
     public override void SetBool(uint key, bool value)
     {
-        uint bit = FlagOf(key);
+        FxAppearanceFlags bit = FlagOf(key);
         if (bit == 0)
         {
             return;

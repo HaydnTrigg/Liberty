@@ -29,7 +29,7 @@ public sealed class UtfArchive
 
     internal static UtfArchive? Read(IFileSource source)
     {
-        Span<byte> header = stackalloc byte[HeaderSize];
+        Span<byte> header = new byte[HeaderSize];
         if (source.ReadAt(0, header) != HeaderSize ||
             BinaryPrimitives.ReadUInt32LittleEndian(header) != Signature ||
             BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) != Version)

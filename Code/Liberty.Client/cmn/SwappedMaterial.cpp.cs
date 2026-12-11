@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.SwappedMaterial_cpp;
 
@@ -45,8 +46,8 @@ public partial class SwappedMaterial
         bool found = ForEachTextureOption(mat, (uint arg0, global::Liberty.Rendering.Materials.MaterialOptionValue value) =>
         {
             malloc_strcpy(ref texture, value.Text);
-            uint id = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi(texture));
-            global::Liberty.Graphics.GraphicsResult result = ClientDALib.TextureLib!.GetTextureIdByCrc(id, true, out uint found_id);
+            uint id = global::Liberty.Engine.Components.DacomCrc.Compute(texture);
+            global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures!.GetTextureIdByCrc(id, true, out uint found_id);
             if (result == global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 texture_id = found_id;
@@ -54,7 +55,7 @@ public partial class SwappedMaterial
         });
         if (!found)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot find Dt_name parameter in material %s", "Lancer/cmn/SwappedMaterial.cpp", 182, get_material());
+            GameLog.Error($"Lancer/cmn/SwappedMaterial.cpp(182) : *** ERROR: Cannot find Dt_name parameter in material {get_material()}");
         }
 
         return true;
@@ -65,7 +66,7 @@ public partial class SwappedMaterial
         global::Liberty.Rendering.Materials.IMaterial? mat = FindMaterial(material);
         if (mat == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: cannot find material name %s\n", "Lancer/cmn/SwappedMaterial.cpp", 194, get_material());
+            GameLog.Error($"Lancer/cmn/SwappedMaterial.cpp(194) : *** ERROR: cannot find material name {get_material()}\n");
             return;
         }
 
@@ -76,7 +77,7 @@ public partial class SwappedMaterial
         });
         if (!found)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot find Dt_name parameter in material %s", "Lancer/cmn/SwappedMaterial.cpp", 205, get_material());
+            GameLog.Error($"Lancer/cmn/SwappedMaterial.cpp(205) : *** ERROR: Cannot find Dt_name parameter in material {get_material()}");
         }
 
         mat.Verify(0, 1.0f);
@@ -96,21 +97,21 @@ public partial class SwappedMaterial
 
         global::Liberty.Files.FileSystems.FileSystem? fs = null;
         DAEngine_create_filesystem(file, ref fs, "UTF");
-        uint id = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi(name));
+        uint id = global::Liberty.Engine.Components.DacomCrc.Compute(name);
         uint found;
-        if (ClientDALib.TextureLib!.LoadTexture(fs, name) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (RenderHost.Textures!.LoadTexture(fs, name) != global::Liberty.Graphics.GraphicsResult.Ok)
         {
             uint library;
-            ClientDALib.TextureLib.LoadLibrary(fs, out library);
-            if (ClientDALib.TextureLib.GetTextureIdByCrc(id, true, out found) == global::Liberty.Graphics.GraphicsResult.Ok)
+            RenderHost.Textures.LoadLibrary(fs, out library);
+            if (RenderHost.Textures.GetTextureIdByCrc(id, true, out found) == global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 swap_id = found;
             }
-            ClientDALib.TextureLib.FreeLibrary(library);
+            RenderHost.Textures.FreeLibrary(library);
         }
         else
         {
-            if (ClientDALib.TextureLib.GetTextureIdByCrc(id, true, out found) == global::Liberty.Graphics.GraphicsResult.Ok)
+            if (RenderHost.Textures.GetTextureIdByCrc(id, true, out found) == global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 swap_id = found;
             }
@@ -154,16 +155,12 @@ internal static partial class SwappedMaterial_cpp
     internal static global::Liberty.Rendering.Materials.IMaterial? FindMaterial(string? name)
     {
         uint count;
-        count = (uint)ClientDALib.MaterialLib!.GetMaterialCount(0);
+        count = (uint)RenderHost.Batcher.GetMaterialCount(0);
 
         for (uint i = 0; i < count; i++)
         {
-            global::Liberty.Rendering.Materials.IMaterial? found = null;
-            found = ClientDALib.MaterialLib.GetMaterial(0, (int)i);
-
-            string buffer;
-            buffer = Text.Fit(found!.Name, 1022);
-            if (CRuntime.StrICmp(buffer, name, name!.Length) == 0)
+            global::Liberty.Rendering.Materials.IMaterial found = RenderHost.Batcher.GetMaterial(0, (int)i)!;
+            if (found.Name.StartsWith(name!, StringComparison.OrdinalIgnoreCase))
             {
                 return found;
             }

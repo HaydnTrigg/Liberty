@@ -6,7 +6,7 @@ public sealed class CloakMaterial : StandardMaterial
 
     public override string TypeName => "CloakMaterial";
 
-    public override uint Flags => MaterialFlags.Translucent | MaterialFlags.OpacityPass | MaterialFlags.ApplyPerPrimitive;
+    public override MaterialFlags Flags => MaterialFlags.Translucent | MaterialFlags.OpacityPass | MaterialFlags.ApplyPerPrimitive;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -48,7 +48,7 @@ public sealed class CloakMaterial : StandardMaterial
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (context.Material == null)
         {

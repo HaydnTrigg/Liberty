@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Server;
+using System.Collections.Immutable;
 using static Liberty.Game.Server.CheatChecks_cpp;
 
 public partial class PlayerData
@@ -8,7 +9,7 @@ public partial class PlayerData
     {
         if (!SinglePlayer())
         {
-            pClient.SendPacket(client, null);
+            ServerModule.Current.pClient.SendPacket(client, null);
         }
     }
 
@@ -125,13 +126,13 @@ public partial class PlayerData
         if (shipArchetypeWhenLanding != shipArchetype)
         {
             GoodInfo? shipGood = null;
-            foreach (ref var entry in info.data.market)
+            foreach (MarketGoodInfo entry in info.data.market.Values)
             {
-                if (!IsSoldByBase(entry.second))
+                if (!IsSoldByBase(entry))
                 {
                     continue;
                 }
-                GoodInfo? good = GoodList.find_by_id(entry.second.goodID);
+                GoodInfo? good = GoodList.find_by_id(entry.goodID);
                 if (good == null || good.type != GOOD_SHIP)
                 {
                     continue;
@@ -246,30 +247,29 @@ public partial class PlayerData
         string accountText = Narrow(accountName);
         string? reasonText = CHEAT_REASONS[reason];
 
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "LOG: Possible cheating detected (%s) by %s (%s)!", reasonText,
-            name, accountText);
+        GameLog.Error($"LOG: Possible cheating detected ({reasonText}) by {name} ({accountText})!");
 
         RenderDisplayList rdl = new RenderDisplayList();
-        rdl.nodes.push_back(new RDLNodePtr(new StyleNode(CHAT_STYLE_UNIVERSE)));
-        rdl.nodes.push_back(new RDLNodePtr(new TextNode(cheatMessage, -1)));
-        rdl.nodes.push_back(new RDLNodePtr(new TextNode(get_character_name(), -1)));
+        rdl.nodes.Add(new RDLNodePtr(new StyleNode(CHAT_STYLE_UNIVERSE)));
+        rdl.nodes.Add(new RDLNodePtr(new TextNode(ServerModule.Current.cheatMessage, -1)));
+        rdl.nodes.Add(new RDLNodePtr(new TextNode(get_character_name(), -1)));
         BinaryRDLWriter writer = new BinaryRDLWriter();
         uint size = 0;
+        byte[] cheatChat = ServerModule.Current.cheatChat;
         if (writer.write_buffer(rdl, cheatChat, (uint)cheatChat.Length, ref size))
         {
-            Globals.Server.SubmitChat(new CHAT_ID(), size, cheatChat, CHATID_UNIVERSE, -1);
+            ServerModule.Current.Server.SubmitChat(new CHAT_ID(), size, cheatChat, CHATID_UNIVERSE, -1);
         }
 
-        string path = "";
-        MakePath(ref path, GetAccountsPath(), "cheaters.log", null);
-        CFile? file = CFile.fopen(path, "a+");
-        if (file != null)
+        global::System.DateTime time = global::System.DateTime.Now;
+        try
         {
-            global::System.DateTime time = CRuntime.GetLocalTime();
-            CFile.fprintf(file, "%d/%d/%d %.2d:%.2d:%.2d Possible cheating detected (", time.Month, time.Day, time.Year,
-                time.Hour, time.Minute, time.Second);
-            CFile.fprintf(file, "%s) by %s(%s)\n", reasonText, name, accountText);
-            CFile.fclose(file);
+            global::System.IO.File.AppendAllText(MakePath(GetAccountsPath(), "cheaters.log", null),
+                $"{time.Month}/{time.Day}/{time.Year} {time.Hour:D2}:{time.Minute:D2}:{time.Second:D2} Possible cheating detected ({reasonText}) by {name}({accountText})\r\n",
+                global::System.Text.Encoding.Latin1);
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        {
         }
     }
 }
@@ -283,28 +283,22 @@ public static partial class Globals
             return;
         }
 
-        string path;
-        string drive;
-        string dir;
-        path = Text.Fit(global::System.Environment.ProcessPath, CRuntime.MAX_PATH - 1);
-        CRuntime._splitpath(path, out drive, out dir, out _, out _);
-        path = CRuntime._makepath(drive, dir, "CheatMessage", "txt");
+        string path = global::System.IO.Path.Join(global::System.IO.Path.GetDirectoryName(global::System.Environment.ProcessPath), "CheatMessage.txt");
 
-        CFile? file = CFile.fopen(path, "rb");
-        if (file == null)
+        byte[] bytes;
+        try
+        {
+            bytes = global::System.IO.File.ReadAllBytes(path);
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
         {
             return;
         }
-        byte[] text = new byte[80 * sizeof(char)];
-        int count = CFile.fread(text, sizeof(char), 80, file);
-        if (count != 0)
+        string text = global::Liberty.Game.Text.FromUtf16(bytes);
+        if (text.Length != 0)
         {
-            string read = new string(global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(new global::System.ReadOnlySpan<byte>(text, 0, count * sizeof(char))));
-            read = read.Substring(0, count < 80 - 1 ? count : 80 - 1);
-            int end = read.IndexOf('\0');
-            cheatMessage = end >= 0 ? read.Substring(0, end) : read;
+            ServerModule.Current.cheatMessage = FieldText(text, CHEAT_MESSAGE_CHARS);
         }
-        CFile.fclose(file);
     }
 
     public static CheatReason FindCheat(PlayerData player)
@@ -333,11 +327,18 @@ public static partial class Globals
     }
 }
 
+public sealed partial class ServerModule
+{
+    internal string cheatMessage = "Possible cheating detected: ";
+    internal readonly byte[] cheatChat = new byte[512];
+}
+
 internal static partial class CheatChecks_cpp
 {
+    internal const int CHEAT_MESSAGE_CHARS = 79;
     internal const double MAX_DISTANCE = 750000.0;
     internal const int GOOD_SHIP = 3;
-    internal static readonly string?[] CHEAT_REASONS =
+    internal static readonly ImmutableArray<string?> CHEAT_REASONS =
     [
         "None",
         "Ship Related",
@@ -345,11 +346,9 @@ internal static partial class CheatChecks_cpp
         "Equipment exceeds ship specs",
         "Ship capacity exceeded",
     ];
-    internal static string cheatMessage { get; set => field = Text.Fit(value, 79); } = "Possible cheating detected: ";
-    internal static byte[] cheatChat = new byte[512];
-    internal static readonly int[] SHIELD_CLASSES = [ 46, 56, 66, 45, 55, 65, 44, 54, 64, 43, 53, 63, 42, 52, 62, 41, 51, 61, 40, 50, 60,
+    internal static global::System.ReadOnlySpan<int> SHIELD_CLASSES => [ 46, 56, 66, 45, 55, 65, 44, 54, 64, 43, 53, 63, 42, 52, 62, 41, 51, 61, 40, 50, 60,
         39, 49, 59, 38, 48, 58, 37, 47, 57, 0 ];
-    internal static readonly int[] GUN_CLASSES = [ 24, 34, 23, 33, 22, 32, 21, 31, 20, 30, 19, 29, 18, 28, 17, 27, 16, 26, 15, 25, 0 ];
+    internal static global::System.ReadOnlySpan<int> GUN_CLASSES => [ 24, 34, 23, 33, 22, 32, 21, 31, 20, 30, 19, 29, 18, 28, 17, 27, 16, 26, 15, 25, 0 ];
 
     internal static int GetBestHardpointType(Archetype.Ship? ship, global::System.ReadOnlySpan<int> types)
     {
@@ -389,9 +388,13 @@ internal static partial class CheatChecks_cpp
     internal static string Narrow(string? text)
     {
         string narrow = "";
-        for (int i = 0; CRuntime.CharAt(text, i) != 0; i++)
+        foreach (char character in text ?? "")
         {
-            narrow += (char)(byte)text[i];
+            if (character == '\0')
+            {
+                break;
+            }
+            narrow += (char)(byte)character;
         }
         return narrow;
     }

@@ -3,7 +3,6 @@ global using static Liberty.Physics.ivu_vhash;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace Liberty.Physics;
 
@@ -27,25 +26,37 @@ public abstract partial class IVP_VHash
 
 	protected uint nelems { get => nelems_bits; set => nelems_bits = value & 0xffffff; }
 
-	protected abstract IVP_BOOL compare(object elem0, object elem1);
+	protected abstract bool compare(object elem0, object elem1);
 
-	public static int hash_index(ReadOnlySpan<byte> key)
+	public static int hash_index(ReadOnlySpan<int> key)
 	{
-		uint c;
 		uint index = 0xffffffff;
-		int i;
-		int k = 0;
-		for (i = key.Length - 1; i >= 0; i--)
+		foreach (int value in key)
 		{
-			c = key[k++];
-			index = IVP_Hash_crctab[((int)index ^ (int)c) & 0xff] ^ (index >> 8);
+			for (int shift = 0; shift < 32; shift += 8)
+			{
+				uint c = ((uint)value >> shift) & 0xff;
+				index = IVP_Hash_crctab[((int)index ^ (int)c) & 0xff] ^ (index >> 8);
+			}
 		}
 		return (int)(index | IVP_VHASH_TOUCH_BIT);
 	}
 
+	public static int hash_index(in IVP_Array3<IVP_FLOAT> k)
+	{
+		return hash_index([BitConverter.SingleToInt32Bits(k[0]), BitConverter.SingleToInt32Bits(k[1]), BitConverter.SingleToInt32Bits(k[2])]);
+	}
+
 	public static int hash_index(int key)
 	{
-		return hash_index(MemoryMarshal.AsBytes(new ReadOnlySpan<int>(in key)));
+		return hash_index(new ReadOnlySpan<int>(in key));
+	}
+
+	public static bool same_bits(in IVP_Array3<IVP_FLOAT> a, in IVP_Array3<IVP_FLOAT> b)
+	{
+		return BitConverter.SingleToInt32Bits(a[0]) == BitConverter.SingleToInt32Bits(b[0])
+			&& BitConverter.SingleToInt32Bits(a[1]) == BitConverter.SingleToInt32Bits(b[1])
+			&& BitConverter.SingleToInt32Bits(a[2]) == BitConverter.SingleToInt32Bits(b[2]);
 	}
 
 	public static int fast_hash_index(int key)
@@ -79,9 +90,9 @@ public partial class IVP_VHash_Store<TValue>
 	protected int nelems;
 	protected IVP_VHash_Store_Elem<TValue>[] elems_store;
 
-	protected static IVP_BOOL compare_store_hash(object pointer0, object pointer1)
+	protected static bool compare_store_hash(object pointer0, object pointer1)
 	{
-		return ivp_bool(pointer0 == pointer1);
+		return (pointer0 == pointer1);
 	}
 
 	protected static int void_pointer_to_index(object p)

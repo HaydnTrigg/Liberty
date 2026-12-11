@@ -31,31 +31,3 @@ public partial class HUDItem_State
     public int toolTipIds;
     public HUDItem? next;
 }
-
-public partial class HUDItem_Factory
-{
-    public HUDItem_Factory(string? name)
-    {
-        next = null;
-        this.name = name ?? "";
-        HUD_AddFactory(this);
-    }
-
-    public HUDItem_Factory? next;
-    public string name { get; set => field = Text.Fit(value, 31); } = "";
-}
-
-public partial class HUDFACTORY<T> : HUDItem_Factory where T : HUDItem
-{
-    public HUDFACTORY(string? name, global::System.Func<INI_Reader, T> construct) : base(name)
-    {
-        this.construct = construct;
-    }
-
-    public override HUDItem? create(INI_Reader ini)
-    {
-        return construct(ini);
-    }
-
-    private readonly global::System.Func<INI_Reader, T> construct;
-}

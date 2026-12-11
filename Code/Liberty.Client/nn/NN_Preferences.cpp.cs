@@ -1,4 +1,9 @@
 
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_Preferences_cpp;
 
@@ -39,7 +44,7 @@ public partial class PreferenceOption
 public partial class NN_Preferences
 {
 
-    public override bool setup(Win3D? parent, MsgArg menu)
+    public override bool setup(Win3D? parent, object? param)
     {
         settingUp = true;
         apply = false;
@@ -81,7 +86,7 @@ public partial class NN_Preferences
 
         group = 0;
         neuroNetDialogOpen = true;
-        inGame = menu == 0;
+        inGame = (int)param! == 0;
         if (inGame)
         {
             mouseShown = Pause_Suspend();
@@ -154,21 +159,21 @@ public partial class NN_Preferences
 
         x = (float)(x - 0.13);
         tabs[1] = create_text("InterfaceText", "ButtonText", new Vector(x, (float)(y + 0.015), 0.0f), null, 0.258f, 0.03f, (int)IDS_GENERAL, 1, 0, true);
-        SetClickable(tabs[1], true);
+        tabs[1]!.set_clickable(true);
         tabs[0] = create_text("keymapText", "ButtonText", new Vector(x, (float)(y + 0.015 - step), 0.0f), null, 0.258f, 0.03f,
             (int)IDS_CONTROLS, 1, 0, true);
-        SetClickable(tabs[0], true);
+        tabs[0]!.set_clickable(true);
         tabs[2] = create_text("VideoText", "ButtonText", new Vector(x, (float)(y + 0.015 - step * 2), 0.0f), null, 0.258f, 0.03f,
             (int)IDS_PERFORMANCE, 1, 0, true);
-        SetClickable(tabs[2], true);
+        tabs[2]!.set_clickable(true);
         tabs[3] = create_text("AudioText", "ButtonText", new Vector(x, (float)(y + 0.015 - step * 3), 0.0f), null, 0.258f, 0.03f,
             (int)IDS_AUDIO, 1, 0, true);
-        SetClickable(tabs[3], true);
+        tabs[3]!.set_clickable(true);
         if (!inGame)
         {
             creditsText = create_text("CreditsText", "ButtonText", new Vector(x, (float)(y + 0.015 - step * 4), 0.0f), null, 0.258f,
                 0.03f, (int)IDS_CREDITS, 1, 0, true);
-            SetClickable(creditsText, true);
+            creditsText!.set_clickable(true);
             mainMenuText = create_text("mainMenuText", "ButtonText", new Vector(x, (float)(y + 0.015 - step * 6), 0.0f), null, 0.258f,
                 0.03f, (int)IDS_MAIN_MENU, 1, 0, true);
         }
@@ -177,7 +182,7 @@ public partial class NN_Preferences
             mainMenuText = create_text("mainMenuText", "ButtonText", new Vector(x, (float)(y + 0.015 - step * 6), 0.0f), null, 0.258f,
                 0.03f, (int)IDS_RETURN_TO_GAME, 1, 0, true);
         }
-        SetClickable(mainMenuText, true);
+        mainMenuText!.set_clickable(true);
         mainMenuText!.color = colorLightBlue;
 
         y = 0.195f;
@@ -190,42 +195,42 @@ public partial class NN_Preferences
         for (i = 0; i < OPTION_ROWS; i++)
         {
             float rowY = y - i * 0.035f;
-            name = Text.Fit(CFormat.Sprintf("opt_titleText %d", i), 255);
+            name = $"opt_titleText {i}";
             optTitleTexts[i] = create_text(name, "PageHeader", new Vector(-0.03f, rowY, 0.0f), null, 0.215f, 0.03f, 0,
                 0, 0, false);
-            name = Text.Fit(CFormat.Sprintf("opt_text %d", i), 255);
+            name = $"opt_text {i}";
             optTexts[i] = create_text(name, "SubHeader", new Vector(0.0f, rowY, 0.0f), null, 0.215f, 0.03f, 0, 0, 0,
                 false);
-            SetClickable(optTexts[i], true);
+            optTexts[i]!.set_clickable(true);
             optTexts[i]!.mouseBlink = false;
-            name = Text.Fit(CFormat.Sprintf("opt_toggle %d", i), 255);
+            name = $"opt_toggle {i}";
             optToggles[i] = create_toggle_button(name, "Interface\\NeuroNet\\Inventory\\check.3db",
                 "Interface\\NeuroNet\\Inventory\\repairblackbox.3db", "ui_shipview_select", null,
                 new Vector(0.415f, rowY, 0.0f), null, new Vector(0.015f, 0.015f, 0.0f), false, false, (int)IDS_ENABLED,
                 (int)IDS_DISABLED);
-            optToggles[i]!.handle_message(BUTTON_SET_DRAW_WIRE, 1, 0);
+            optToggles[i]!.set_draw_wire(true);
             optToggles[i]!.customColor = colorGrey;
-            name = Text.Fit(CFormat.Sprintf("opt_toggleText %d", i), 255);
+            name = $"opt_toggleText {i}";
             optToggleTexts[i] = create_text(name, "SubHeader", new Vector(0.28f, rowY - 0.003f, 0.0f), null, 0.22f, 0.03f, 0, 2, 0, false);
-            name = Text.Fit(CFormat.Sprintf("opt_scroll %d", i), 255);
+            name = $"opt_scroll {i}";
             optScrolls[i] = create_scroll(name, new Vector(0.19f, y + 0.007f - i * 0.035f, -1.0f), 0.24f, 0.014f, 0, 100, 1,
                 true);
-            optScrolls[i]!.handle_message(SCROLL_SET_RANGE, 0, 100);
+            optScrolls[i]!.set_scroll_range(0, 100);
             MakeDiscrete(optScrolls[i]);
-            name = Text.Fit(CFormat.Sprintf("opt_smallText %d", i), 255);
+            name = $"opt_smallText {i}";
             optSmallTexts[i] = create_text(name, "HudSmall", new Vector(0.133f, rowY, 0.0f), null, 0.11f, 0.02f, 0, 2, 0,
                 false);
-            name = Text.Fit(CFormat.Sprintf("opt_scrollTextLeft %d", i), 255);
+            name = $"opt_scrollTextLeft {i}";
             optScrollTextsLeft[i] = create_text(name, "ToolTip", new Vector(0.26f, rowY + 0.017f, 0.0f), null, 0.11f, 0.02f, 0,
                 0, 0, false);
-            name = Text.Fit(CFormat.Sprintf("opt_scrollTextRight %d", i), 255);
+            name = $"opt_scrollTextRight {i}";
             optScrollTextsRight[i] = create_text(name, "ToolTip", new Vector(0.359f, rowY + 0.017f, 0.0f), null, 0.11f, 0.02f, 0, 2, 0, false);
-            name = Text.Fit(CFormat.Sprintf("opt_smallBtn %d", i), 255);
+            name = $"opt_smallBtn {i}";
             optSmallButtons[i] = create_button(name, "ui_select_item", new Vector(0.32f, rowY, 0.0f), new Vector(0.09f, 0.011f, 0.0f),
                 false, 0, 0, 0);
             optSmallButtons[i]!.color = colorGrey;
             optSmallButtons[i]!.flush = true;
-            name = Text.Fit(CFormat.Sprintf("opt_smallBtnText %d", i), 255);
+            name = $"opt_smallBtnText {i}";
             optSmallButtonTexts[i] = create_text(name, "ItemName", new Vector(0.32f, rowY - 0.003f, 0.0f), null, 0.18f, 0.03f, 0, 1, 0, false);
         }
 
@@ -254,17 +259,17 @@ public partial class NN_Preferences
         videoMode[3] = create_text("video_mode_text", "ItemName", new Vector(0.301f, 0.202f, 0.0f), null, 0.219f, 0.03f,
             0, 1, 0, false);
         MakeDiscrete(cycle);
-        SetClickable(videoMode[3], true);
+        videoMode[3]!.set_clickable(true);
         set_changed(false);
         hide_page3();
         hide_page2();
 
         read_key_groups(KEYS_FILE);
         keymapScroll = create_scroll("keymap_scroll", new Vector(0.415f, 0.135f, -1.0f), 0.015f, 0.39f, 0,
-            keyGroups[0].size(), KEY_ROWS, false);
+            keyGroups[0].Count, KEY_ROWS, false);
         for (j = 0; j < 3; j++)
         {
-            name = Text.Fit(CFormat.Sprintf("IGroup_Btn_Row%d", j), 255);
+            name = $"IGroup_Btn_Row{j}";
             groupButtons[j] = create_button(name, "ui_select_item", new Vector((float)(j * 0.175 - 0.03), 0.19f, 0.0f),
                 new Vector(0.07f, 0.015f, 0.0f), false, 0, 0, WIRE_ALL_SIDES);
             groupButtons[j]!.blinkOver = false;
@@ -277,37 +282,37 @@ public partial class NN_Preferences
             (int)IDS_MULTIPLAYER, 1, 0, false);
         for (i = 0; i < 3; i++)
         {
-            SetClickable(groupTexts[i], true);
+            groupTexts[i]!.set_clickable(true);
         }
         for (j = 0; j < KEY_ROWS; j++)
         {
-            name = Text.Fit(CFormat.Sprintf("IBtn_Row%d", j), 255);
+            name = $"IBtn_Row{j}";
             keyButtons[j] = create_button(name, "ui_select_item", new Vector(0.34f, (float)(0.1745 - (j - 1) * 0.059), -1.0f),
                 new Vector(0.15f, 0.0295f, 0.0f), false, 0, 0, WIRE_RIGHT | WIRE_LEFT);
             keyButtons[j]!.blinkOver = false;
-            name = Text.Fit(CFormat.Sprintf("IBtn_alt_Row%d", j), 255);
+            name = $"IBtn_alt_Row{j}";
             altKeyButtons[j] = create_button(name, "ui_select_item", new Vector(0.64f, (float)(0.1745 - (j - 1) * 0.059), -1.0f),
                 new Vector(0.15f, 0.0295f, 0.0f), false, 0, 0, 0);
             altKeyButtons[j]!.sides = 0;
-            name = Text.Fit(CFormat.Sprintf("ICommand_Row%d", j), 255);
+            name = $"ICommand_Row{j}";
             commandTexts[j] = create_text(name, "ItemName", new Vector(-0.014f, (float)(0.128f - (j + 0.5) * 0.0295f), 0.0f), null,
                 0.196f, 0.03f, 0, 0, 0, false);
-            SetClickable(commandTexts[j], true);
+            commandTexts[j]!.set_clickable(true);
             commandTexts[j]!.mouseBlink = false;
-            name = Text.Fit(CFormat.Sprintf("IKey_Row%d", j), 255);
+            name = $"IKey_Row{j}";
             keyTexts[j] = create_text(name, "ItemName", new Vector(0.17f, (float)(0.133f - (j + 0.5) * 0.0295f), 0.0f), null,
                 0.145f, 0.017f, 0, 1, 0, false);
-            name = Text.Fit(CFormat.Sprintf("IKey_alt_Row%d", j), 255);
+            name = $"IKey_alt_Row{j}";
             altKeyTexts[j] = create_text(name, "ItemName", new Vector(0.316f, (float)(0.133f - (j + 0.5) * 0.0295f), 0.0f), null,
                 0.145f, 0.017f, 0, 1, 0, false);
-            SetClickable(keyTexts[j], true);
-            SetClickable(altKeyTexts[j], true);
+            keyTexts[j]!.set_clickable(true);
+            altKeyTexts[j]!.set_clickable(true);
         }
         keymapColumn1 = create_text("keymap_col1", "ItemName", new Vector(0.17f, 0.153f, 0.0f), null, 0.145f, 0.017f, (int)IDS_PRIMARY, 1, 0, false);
         keymapColumn2 = create_text("keymap_col2", "ItemName", new Vector(0.316f, 0.153f, 0.0f), null, 0.145f, 0.017f, (int)IDS_SECONDARY, 1, 0, false);
         for (i = 0; i < OPTION_ROWS; i++)
         {
-            name = Text.Fit(CFormat.Sprintf("Istatics_Row%d", i), 255);
+            name = $"Istatics_Row{i}";
             rowFrames[i] = create_wire_static(name, new Vector(0.287f, (float)(0.1745 - (i - 1) * 0.059), -1.0f),
                 new Vector(0.53f, 0.0295f, 0.0f), false, 0, WIRE_TOP);
         }
@@ -365,7 +370,7 @@ public partial class NN_Preferences
         zOrder = 100;
         layer = 6;
         settingUp = false;
-        if (!base.setup(parent, menu))
+        if (!base.setup(parent, param))
         {
             closed = true;
             return false;
@@ -465,8 +470,8 @@ public partial class NN_Preferences
                     pageChosen = false;
                 }
                 Matrix3 orientation = RotateMatrix(new Vector((float)(turnedOver ? turn + 180.0 : turn), 0.0f, 0.0f));
-                DALib.Engine.SetOrientation(box!.@object.get_instance(), orientation);
-                DALib.Engine.UpdateInstance(box.@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                EngineHost.Engine.SetOrientation(box!.@object.get_instance(), orientation);
+                EngineHost.Engine.UpdateInstance(box.@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
             }
         }
         else
@@ -489,8 +494,8 @@ public partial class NN_Preferences
                 cancel();
                 return;
             }
-            string text = Text.Fit(CFormat.Sprintf("%1.0f", confirmTime), 31);
-            SetText(setKeyText3, text);
+            string text = confirmTime.ToString("F0", CultureInfo.InvariantCulture);
+            setKeyText3!.replace_text(text);
         }
     }
 
@@ -520,8 +525,8 @@ public partial class NN_Preferences
                 {
                     keyButtons[i]!.hide();
                     altKeyButtons[i]!.hide();
-                    SetClickable(keyTexts[i], false);
-                    SetClickable(altKeyTexts[i], false);
+                    keyTexts[i]!.set_clickable(false);
+                    altKeyTexts[i]!.set_clickable(false);
                     commandTexts[i]!.hide();
                     keyTexts[i]!.hide();
                     altKeyTexts[i]!.hide();
@@ -535,8 +540,8 @@ public partial class NN_Preferences
                     keyTexts[i]!.show();
                     altKeyTexts[i]!.show();
                     rowFrames[i]!.show();
-                    SetClickable(keyTexts[i], true);
-                    SetClickable(altKeyTexts[i], true);
+                    keyTexts[i]!.set_clickable(true);
+                    altKeyTexts[i]!.set_clickable(true);
                 }
             }
             if (!hide)
@@ -558,11 +563,11 @@ public partial class NN_Preferences
                     optScrolls[i]!.hide();
                     optSmallButtons[i]!.hide();
                     optSmallButtonTexts[i]!.hide();
-                    SetClickable(optTexts[i], false);
+                    optTexts[i]!.set_clickable(false);
                 }
                 else
                 {
-                    SetClickable(optTexts[i], true);
+                    optTexts[i]!.set_clickable(true);
                 }
             }
             if (!hide)
@@ -596,13 +601,13 @@ public partial class NN_Preferences
         }
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         if (message == TEXT_MOUSE_OVER || message == WIN_MOUSE_OVER)
         {
             if (page != PAGE_KEYS)
             {
-                if (page == PAGE_INTERFACE && (IsControl(wParam, videoMode[0]) || IsControl(wParam, videoMode[3])))
+                if (page == PAGE_INTERFACE && (sender == videoMode[0] || sender == videoMode[3]))
                 {
                     for (int i = 0; i < OPTION_ROWS; i++)
                     {
@@ -616,10 +621,10 @@ public partial class NN_Preferences
                 {
                     for (int i = 0; i < OPTION_ROWS; i++)
                     {
-                        if (IsControl(wParam, optTexts[i]) || IsControl(wParam, optToggles[i]) ||
-                            IsControl(wParam, optToggleTexts[i]) || IsControl(wParam, optScrolls[i]) ||
-                            IsControl(wParam, optSmallTexts[i]) || IsControl(wParam, optSmallButtons[i]) ||
-                            IsControl(wParam, optSmallButtonTexts[i]))
+                        if (sender == optTexts[i] || sender == optToggles[i] ||
+                            sender == optToggleTexts[i] || sender == optScrolls[i] ||
+                            sender == optSmallTexts[i] || sender == optSmallButtons[i] ||
+                            sender == optSmallButtonTexts[i])
                         {
                             show_row_tip(i);
                         }
@@ -630,11 +635,11 @@ public partial class NN_Preferences
             {
                 for (int i = 0; i < KEY_ROWS; i++)
                 {
-                    if (IsControl(wParam, keyTexts[i]) || IsControl(wParam, altKeyTexts[i]))
+                    if (sender == keyTexts[i] || sender == altKeyTexts[i])
                     {
                         Rollover_ShowAt(IDS_KEY_ASSIGNMENT_TIP, 0.0f, 0.2f);
                     }
-                    else if (IsControl(wParam, commandTexts[i]))
+                    else if (sender == commandTexts[i])
                     {
                         show_row_tip(i);
                     }
@@ -643,18 +648,18 @@ public partial class NN_Preferences
         }
         if (message == WIN_HANDLES_TOOLTIP && slide < 0.0)
         {
-            return 1;
+            return true;
         }
         if (pageChosen)
         {
-            return 0;
+            return false;
         }
 
         if (questionShown)
         {
             if (message == WIN_CLICKED)
             {
-                if (IsControl(wParam, setKeyOverwriteButton))
+                if (sender == setKeyOverwriteButton)
                 {
                     if (page == PAGE_KEYS)
                     {
@@ -679,12 +684,12 @@ public partial class NN_Preferences
                         press_button();
                     }
                     PerfOptions.Save(PERF_OPTIONS_FILE);
-                    return 1;
+                    return true;
                 }
-                if (IsControl(wParam, setKeyCancelButton))
+                if (sender == setKeyCancelButton)
                 {
                     cancel();
-                    return 1;
+                    return true;
                 }
             }
         }
@@ -692,22 +697,22 @@ public partial class NN_Preferences
         {
             if (message == WIN_CLICKED)
             {
-                if (IsControl(wParam, setKeyOverwriteButton))
+                if (sender == setKeyOverwriteButton)
                 {
                     confirmingDisplay = false;
                     HidePrompt(this);
                     hide_rows(false);
                     for (int i = 0; i < OPTION_ROWS; i++)
                     {
-                        SetClickable(optTexts[i], true);
+                        optTexts[i]!.set_clickable(true);
                     }
                     displayWidth = chosenWidth;
                     displayDeep = chosenDeep;
                     layout_rows(IDS_OPTION_RESOLUTION);
                     update_changed(-1, -1.0f);
-                    return 1;
+                    return true;
                 }
-                if (IsControl(wParam, setKeyCancelButton))
+                if (sender == setKeyCancelButton)
                 {
                     set_resolution(displayWidth, displayDeep);
                     confirmingDisplay = false;
@@ -715,13 +720,13 @@ public partial class NN_Preferences
                     hide_rows(false);
                     for (int i = 0; i < OPTION_ROWS; i++)
                     {
-                        SetClickable(optTexts[i], true);
+                        optTexts[i]!.set_clickable(true);
                     }
                     chosenWidth = displayWidth;
                     chosenDeep = displayDeep;
                     layout_rows(IDS_OPTION_RESOLUTION);
                     update_changed(-1, -1.0f);
-                    return 1;
+                    return true;
                 }
             }
         }
@@ -729,12 +734,12 @@ public partial class NN_Preferences
         {
             if (message == WIN_CLICKED)
             {
-                if (IsControl(wParam, setKeyOverwriteButton))
+                if (sender == setKeyOverwriteButton)
                 {
                     KeyBinding old = awaitingAltKey ? awaitedKey.second : awaitedKey.first;
                     if (keyFound)
                     {
-                        StdVector<PreferenceKey> others = get_group_keys(foundGroup);
+                        List<PreferenceKey> others = get_group_keys(foundGroup);
                         PreferenceKey other = others[foundRow];
                         KeyBinding taken = foundAltKey ? other.second : other.first;
                         KeyMap_SetKey(awaitedKey.id, taken.key, taken.modifiers, old.key, old.modifiers);
@@ -742,21 +747,21 @@ public partial class NN_Preferences
                         EndKeyWait(this);
                         set_changed(true);
                         read_key_groups(KEYS_FILE);
-                        fill_key_rows(GetScrollPos(keymapScroll));
+                        fill_key_rows(keymapScroll!.get_scroll_pos());
                         keyFound = false;
-                        return 1;
+                        return true;
                     }
                     KeyMap_SetKey(awaitedKey.id, 0, 0, old.key, old.modifiers);
                     set_changed(true);
                     read_key_groups(KEYS_FILE);
-                    fill_key_rows(GetScrollPos(keymapScroll));
+                    fill_key_rows(keymapScroll!.get_scroll_pos());
                     EndKeyWait(this);
-                    return 1;
+                    return true;
                 }
-                if (IsControl(wParam, setKeyCancelButton))
+                if (sender == setKeyCancelButton)
                 {
                     EndKeyWait(this);
-                    return 1;
+                    return true;
                 }
             }
         }
@@ -771,21 +776,21 @@ public partial class NN_Preferences
                             {
                                 for (int g = 0; g < 3; g++)
                                 {
-                                    if (IsControl(wParam, groupButtons[g]))
+                                    if (sender == groupButtons[g])
                                     {
                                         choose_key_group(g);
                                     }
                                 }
                                 string? user = KeyMap_GetUserPath();
                                 string? standard = KeyMap_GetDefaultPath();
-                                if (IsControl(wParam, defaultsButton))
+                                if (sender == defaultsButton)
                                 {
                                     KeyMap_LoadUser(standard);
                                     set_changed(true);
                                     read_key_groups(KEYS_FILE);
-                                    fill_key_rows(GetScrollPos(keymapScroll));
+                                    fill_key_rows(keymapScroll!.get_scroll_pos());
                                 }
-                                else if (IsControl(wParam, cancelButton))
+                                else if (sender == cancelButton)
                                 {
                                     if (KeyMap_LoadUser(user) == 0)
                                     {
@@ -793,19 +798,19 @@ public partial class NN_Preferences
                                     }
                                     set_changed(false);
                                     read_key_groups(KEYS_FILE);
-                                    fill_key_rows(GetScrollPos(keymapScroll));
+                                    fill_key_rows(keymapScroll!.get_scroll_pos());
                                 }
                                 else
                                 {
                                     for (int i = 0; i < KEY_ROWS; i++)
                                     {
-                                        if (IsControl(wParam, keyButtons[i]))
+                                        if (sender == keyButtons[i])
                                         {
-                                            await_key(GetScrollPos(keymapScroll) + i, false);
+                                            await_key(keymapScroll!.get_scroll_pos() + i, false);
                                         }
-                                        else if (IsControl(wParam, altKeyButtons[i]))
+                                        else if (sender == altKeyButtons[i])
                                         {
-                                            await_key(GetScrollPos(keymapScroll) + i, true);
+                                            await_key(keymapScroll!.get_scroll_pos() + i, true);
                                         }
                                     }
                                 }
@@ -815,16 +820,16 @@ public partial class NN_Preferences
                         case PAGE_AUDIO:
                         case PAGE_VIDEO:
                             {
-                                StdVector<PreferenceOption> options = page == PAGE_INTERFACE ? interfaceOptions :
+                                List<PreferenceOption> options = page == PAGE_INTERFACE ? interfaceOptions :
                                     page == PAGE_AUDIO ? audioOptions : videoOptions;
-                                if (IsControl(wParam, cancelButton))
+                                if (sender == cancelButton)
                                 {
                                     restore_row_values();
                                     set_changed(false);
                                 }
-                                else if (IsControl(wParam, defaultsButton))
+                                else if (sender == defaultsButton)
                                 {
-                                    for (int i = 0; i < options.size(); i++)
+                                    for (int i = 0; i < options.Count; i++)
                                     {
                                         PreferenceOption option = options[i].Clone();
                                         if (option.single || option.percent == -1)
@@ -845,9 +850,9 @@ public partial class NN_Preferences
                                     if (page == PAGE_INTERFACE)
                                     {
                                         uint geometry = 0;
-                                        ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry);
+                                        RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry);
                                         uint ability = 0;
-                                        ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability);
+                                        RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability);
                                         ability >>= 20;
                                         layout_rows(-1);
                                         uint width;
@@ -879,8 +884,8 @@ public partial class NN_Preferences
                                         int row = FindInterfaceRow(this, IDS_OPTION_RESOLUTION);
                                         if (row >= 0)
                                         {
-                                            videoMode[0]!.handle_message(SCROLL_SET_RANGE, 0, offered - 1);
-                                            videoMode[0]!.handle_message(SCROLL_SET_POS, position, 0);
+                                            videoMode[0]!.set_scroll_range(0, offered - 1);
+                                            videoMode[0]!.set_scroll_pos(position);
                                             set_slider_option(IDS_OPTION_RESOLUTION, position, row);
                                         }
                                     }
@@ -894,13 +899,11 @@ public partial class NN_Preferences
                                 {
                                     for (int i = 0; i < OPTION_ROWS; i++)
                                     {
-                                        if (IsControl(wParam, optToggles[i]))
+                                        if (sender == optToggles[i])
                                         {
-                                            int state = (int)GetToggleState(optToggles[i]);
-                                            int ids = GetPageOption(this, i).ids;
-                                            set_check_option(ids, state, i);
+                                            set_check_option(GetPageOption(this, i).ids, optToggles[i]!.state ? 1 : 0, i);
                                         }
-                                        else if (page == PAGE_INTERFACE && IsControl(wParam, optSmallButtons[i]))
+                                        else if (page == PAGE_INTERFACE && sender == optSmallButtons[i])
                                         {
                                             set_check_option(GetPageOption(this, i).ids, 0, i);
                                         }
@@ -909,34 +912,34 @@ public partial class NN_Preferences
                             }
                             break;
                         case PAGE_CREDITS:
-                            if (IsControl(wParam, defaultsButton))
+                            if (sender == defaultsButton)
                             {
                                 creditsScroll = 0.0;
                             }
                             break;
                     }
 
-                    if (IsControl(wParam, keymapButton))
+                    if (sender == keymapButton)
                     {
                         Press(this, PAGE_KEYS);
                     }
-                    else if (IsControl(wParam, interfaceButton))
+                    else if (sender == interfaceButton)
                     {
                         Press(this, PAGE_INTERFACE);
                     }
-                    else if (IsControl(wParam, audioButton))
+                    else if (sender == audioButton)
                     {
                         Press(this, PAGE_AUDIO);
                     }
-                    else if (IsControl(wParam, videoButton))
+                    else if (sender == videoButton)
                     {
                         Press(this, PAGE_VIDEO);
                     }
-                    else if (IsControl(wParam, creditsButton))
+                    else if (sender == creditsButton)
                     {
                         Press(this, PAGE_CREDITS);
                     }
-                    if (IsControl(wParam, closeButton) || IsControl(wParam, mainMenuButton))
+                    if (sender == closeButton || sender == mainMenuButton)
                     {
                         Press(this, BUTTON_ACCEPT);
                     }
@@ -947,7 +950,7 @@ public partial class NN_Preferences
                     {
                         for (int i = 0; i < OPTION_ROWS; i++)
                         {
-                            if (IsControl(wParam, optScrolls[i]))
+                            if (sender == optScrolls[i])
                             {
                                 int ids = GetPageOption(this, i).ids;
                                 if (ids == IDS_OPTION_VOICE_VOLUME)
@@ -968,50 +971,50 @@ public partial class NN_Preferences
                     break;
 
                 case SCROLL_CHANGED:
-                    if (IsControl(wParam, optionsScroll))
+                    if (sender == optionsScroll)
                     {
-                        if (lParam.AsInt() != firstOption)
+                        if (value != firstOption)
                         {
-                            scroll_options(lParam.AsInt());
+                            scroll_options(value);
                         }
                         break;
                     }
                     switch (page)
                     {
                         case PAGE_KEYS:
-                            if (IsControl(wParam, keymapScroll))
+                            if (sender == keymapScroll)
                             {
-                                fill_key_rows(lParam.AsInt());
+                                fill_key_rows(value);
                             }
                             break;
                         case PAGE_INTERFACE:
                             for (int i = 0; i < OPTION_ROWS; i++)
                             {
-                                if (IsControl(wParam, optScrolls[i]))
+                                if (sender == optScrolls[i])
                                 {
-                                    set_slider_option(GetPageOption(this, i).ids, lParam.AsInt(), i);
+                                    set_slider_option(GetPageOption(this, i).ids, value, i);
                                 }
                             }
-                            if (IsControl(wParam, videoMode[0]))
+                            if (sender == videoMode[0])
                             {
-                                set_slider_option(IDS_OPTION_RESOLUTION, lParam.AsInt(), FindInterfaceRow(this, IDS_OPTION_RESOLUTION));
+                                set_slider_option(IDS_OPTION_RESOLUTION, value, FindInterfaceRow(this, IDS_OPTION_RESOLUTION));
                             }
                             break;
                         case PAGE_AUDIO:
                             for (int i = 0; i < OPTION_ROWS; i++)
                             {
-                                if (IsControl(wParam, optScrolls[i]))
+                                if (sender == optScrolls[i])
                                 {
-                                    set_slider_option(GetPageOption(this, i).ids, lParam.AsInt(), i);
+                                    set_slider_option(GetPageOption(this, i).ids, value, i);
                                 }
                             }
                             break;
                         case PAGE_VIDEO:
                             for (int i = 0; i < OPTION_ROWS; i++)
                             {
-                                if (IsControl(wParam, optScrolls[i]))
+                                if (sender == optScrolls[i])
                                 {
-                                    set_slider_option(GetPageOption(this, i).ids, lParam.AsInt(), i);
+                                    set_slider_option(GetPageOption(this, i).ids, value, i);
                                 }
                             }
                             break;
@@ -1019,12 +1022,12 @@ public partial class NN_Preferences
                     break;
             }
         }
-        return 0;
+        return false;
     }
 
     private static readonly int[] take_key_reserved = new int[] { VK_SHIFT, VK_CONTROL, VK_MENU, VK_ESCAPE, VK_F1, KEY_BUTTON0, VK_LWIN, VK_RWIN };
 
-    public bool take_key(int key, int modifiers)
+    public bool take_key(int key, KeyModifiers modifiers)
     {
         foreach (int r in take_key_reserved)
         {
@@ -1038,8 +1041,8 @@ public partial class NN_Preferences
         foundAltKey = false;
         for (int g = 0; g < 4 && foundRow == -1; g++)
         {
-            StdVector<PreferenceKey> keys = get_group_keys(g);
-            for (int j = 0; j < keys.size() && foundRow == -1; j++)
+            List<PreferenceKey> keys = get_group_keys(g);
+            for (int j = 0; j < keys.Count && foundRow == -1; j++)
             {
                 if (key == keys[j].first.key && keys[j].first.modifiers == modifiers)
                 {
@@ -1066,7 +1069,7 @@ public partial class NN_Preferences
             KeyMap_SetKey(awaitedKey.id, key, modifiers, old.key, old.modifiers);
             set_changed(true);
             read_key_groups(KEYS_FILE);
-            fill_key_rows(GetScrollPos(keymapScroll));
+            fill_key_rows(keymapScroll!.get_scroll_pos());
             EndKeyWait(this);
             return true;
         }
@@ -1088,7 +1091,7 @@ public partial class NN_Preferences
         return true;
     }
 
-    public override bool handle_command(int message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int message, WinControl? sender, int value)
     {
         return false;
     }
@@ -1117,10 +1120,10 @@ public partial class NN_Preferences
             {
                 return false;
             }
-            int held = KeyMap_GetModifiers();
+            KeyModifiers held = KeyMap_GetModifiers();
             if (key == VK_F4)
             {
-                if (held == KEYMOD_ALT)
+                if (held == KeyModifiers.Alt)
                 {
                     return false;
                 }
@@ -1134,18 +1137,18 @@ public partial class NN_Preferences
                 EndKeyWait(this);
                 return true;
             }
-            int modifiers = 0;
+            KeyModifiers modifiers = KeyModifiers.None;
             if ((global::Liberty.Platform.Keyboard.GetKeyState(VK_SHIFT) & 0x8000) != 0)
             {
-                modifiers = KEYMOD_SHIFT;
+                modifiers = KeyModifiers.Shift;
             }
             else if ((global::Liberty.Platform.Keyboard.GetKeyState(VK_CONTROL) & 0x8000) != 0)
             {
-                modifiers = KEYMOD_CONTROL;
+                modifiers = KeyModifiers.Control;
             }
             else if ((global::Liberty.Platform.Keyboard.GetKeyState(VK_MENU) & 0x8000) != 0)
             {
-                modifiers = KEYMOD_ALT;
+                modifiers = KeyModifiers.Alt;
             }
             take_key(key, modifiers);
             return true;
@@ -1165,16 +1168,16 @@ public partial class NN_Preferences
         return true;
     }
 
-    public StdVector<PreferenceKey> get_group_keys(int group)
+    public List<PreferenceKey> get_group_keys(int group)
     {
         if (group >= 0 && group < 3)
         {
-            return keyGroups[group].CloneDeep();
+            return [.. keyGroups[group].Select(key => key.Clone())];
         }
-        return new StdVector<PreferenceKey>(() => new PreferenceKey());
+        return [];
     }
 
-    public StdVector<PreferenceKey> get_shown_group_keys()
+    public List<PreferenceKey> get_shown_group_keys()
     {
         return get_group_keys(group);
     }
@@ -1182,9 +1185,9 @@ public partial class NN_Preferences
     public void choose_key_group(int index)
     {
         group = index;
-        int count = get_shown_group_keys().size();
-        keymapScroll!.handle_message(SCROLL_SET_POS, 0, 0);
-        keymapScroll.handle_message(SCROLL_SET_RANGE, 0, (uint)(count - 1));
+        int count = get_shown_group_keys().Count;
+        keymapScroll!.set_scroll_pos(0);
+        keymapScroll.set_scroll_range(0, count - 1);
         for (int i = 0; i < KEY_ROWS; i++)
         {
             if (i < count)
@@ -1568,11 +1571,11 @@ public partial class NN_Preferences
         mode!.width = 0;
         mode.height = 0;
         uint count = 0;
-        ClientDALib.Pipeline!.GetDisplayModeCount(out count);
+        RenderHost.Pipeline.GetDisplayModeCount(out count);
         for (uint i = 0; i < count; i++)
         {
             global::Liberty.Graphics.DisplayMode info;
-            if (ClientDALib.Pipeline.GetDisplayMode(i, out info) != global::Liberty.Graphics.GraphicsResult.Ok ||
+            if (RenderHost.Pipeline.GetDisplayMode(i, out info) != global::Liberty.Graphics.GraphicsResult.Ok ||
                 info.PixelFormat == global::Liberty.Graphics.PixelFormat.P8)
             {
                 continue;
@@ -1609,14 +1612,14 @@ public partial class NN_Preferences
 
     public void read_key_groups(string? file)
     {
-        foreach (StdVector<PreferenceKey> keys in keyGroups)
+        foreach (List<PreferenceKey> keys in keyGroups)
         {
-            keys.clear();
+            keys.Clear();
         }
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Could not open %s", "Lancer/nn/NN_Preferences.cpp", 1970, file);
+            GameLog.Error($"Lancer/nn/NN_Preferences.cpp(1970) : *** ERROR: Could not open {file}");
             return;
         }
         int group = -1;
@@ -1636,13 +1639,13 @@ public partial class NN_Preferences
                 {
                     PreferenceKey key = new PreferenceKey();
                     key.first.key = -1;
-                    key.first.modifiers = 0;
+                    key.first.modifiers = KeyModifiers.None;
                     key.id = 0;
                     key.kind = 1;
                     key.ids = (int)IDS_SELECT_MOVE;
                     key.info = (int)IDS_SELECT_MOVE_INFO;
                     key.changeable = false;
-                    keyGroups[1].push_back(key);
+                    keyGroups[1].Add(key);
                 }
             }
             if (ini.is_header("Key"))
@@ -1653,7 +1656,7 @@ public partial class NN_Preferences
                     if (ini.is_value("id"))
                     {
                         string? name = ini.get_value_string();
-                        if (CRuntime.atoi(name) != -1)
+                        if (LeadingNumber.Integer(name) != -1)
                         {
                             KeyCmd? cmd = KeyMap_FindCmd(name);
                             if (cmd != null)
@@ -1720,21 +1723,21 @@ public partial class NN_Preferences
         key.info = info;
         if (group < 3)
         {
-            keyGroups[group].push_back(key);
+            keyGroups[group].Add(key);
         }
     }
 
     public void fill_key_rows(int first)
     {
-        StdVector<PreferenceKey> keys = get_shown_group_keys();
-        if ((nuint)(uint)first > (nuint)keys.size() - (nuint)KEY_ROWS)
+        List<PreferenceKey> keys = get_shown_group_keys();
+        if ((nuint)(uint)first > (nuint)keys.Count - (nuint)KEY_ROWS)
         {
             return;
         }
         string name = "";
         for (int i = 0; i < KEY_ROWS; i++)
         {
-            if ((uint)(first + i) >= (uint)keys.size())
+            if ((uint)(first + i) >= (uint)keys.Count)
             {
                 continue;
             }
@@ -1784,14 +1787,14 @@ public partial class NN_Preferences
             }
             else
             {
-                SetText(commandTexts[i], "");
+                commandTexts[i]!.replace_text("");
             }
         }
     }
 
     public void await_key(int row, bool second)
     {
-        StdVector<PreferenceKey> keys = get_shown_group_keys();
+        List<PreferenceKey> keys = get_shown_group_keys();
         PreferenceKey key = keys[row];
         if (key.kind == 0 || !key.changeable)
         {
@@ -1833,13 +1836,13 @@ public partial class NN_Preferences
     public bool read_options(string? file)
     {
         INI_Reader ini = new INI_Reader();
-        bool opened = ini.open(file, false);
+        bool opened = ini.open(file);
         if (!opened)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Could not open %s", "Lancer/nn/NN_Preferences.cpp", 2171, file);
+            GameLog.Error($"Lancer/nn/NN_Preferences.cpp(2171) : *** ERROR: Could not open {file}");
         }
 
-        void readSection(StdVector<PreferenceOption> options)
+        void readSection(List<PreferenceOption> options)
         {
             while (ini.read_value())
             {
@@ -1847,7 +1850,7 @@ public partial class NN_Preferences
                 {
                     PreferenceOption option = new PreferenceOption();
                     option.read(ini, apply);
-                    options.push_back(option);
+                    options.Add(option);
                 }
             }
         }
@@ -1867,11 +1870,11 @@ public partial class NN_Preferences
             }
         }
 
-        foreach (StdVector<PreferenceOption> options in new StdVector<PreferenceOption>[] { interfaceOptions, audioOptions, videoOptions })
+        foreach (List<PreferenceOption> options in new[] { interfaceOptions, audioOptions, videoOptions })
         {
-            if (options.size() <= OPTION_ROWS)
+            while (options.Count <= OPTION_ROWS)
             {
-                options.resize(OPTION_ROWS + 1);
+                options.Add(new PreferenceOption());
             }
         }
 
@@ -1887,7 +1890,7 @@ public partial class NN_Preferences
                 option.set_value(runInBackground.percent * 0.01f);
             }
         }
-        videoOptions.insert(videoOptions.begin() + OPTION_ROWS, runInBackground);
+        videoOptions.Insert(OPTION_ROWS, runInBackground);
         if (!opened)
         {
             return false;
@@ -1902,9 +1905,9 @@ public partial class NN_Preferences
 
     public void show_options(int detail)
     {
-        foreach (StdVector<PreferenceOption> options in new StdVector<PreferenceOption>[] { interfaceOptions, audioOptions, videoOptions })
+        foreach (List<PreferenceOption> options in new[] { interfaceOptions, audioOptions, videoOptions })
         {
-            for (int i = 0; i < options.size(); i++)
+            for (int i = 0; i < options.Count; i++)
             {
                 PreferenceOption option = options[i];
                 if (option.percent == -1)
@@ -1928,7 +1931,7 @@ public partial class NN_Preferences
         advanced.update();
     }
 
-    public StdVector<PreferenceOption>? page_options()
+    public List<PreferenceOption>? page_options()
     {
         switch (page)
         {
@@ -1944,13 +1947,13 @@ public partial class NN_Preferences
 
     public int page_rows()
     {
-        StdVector<PreferenceOption>? options = page_options();
+        List<PreferenceOption>? options = page_options();
         if (options == null)
         {
             return 0;
         }
-        int rows = page == PAGE_VIDEO ? options.size() : OPTION_ROWS;
-        int count = options.size();
+        int rows = page == PAGE_VIDEO ? options.Count : OPTION_ROWS;
+        int count = options.Count;
         return rows < count ? rows : count;
     }
 
@@ -1959,8 +1962,8 @@ public partial class NN_Preferences
         int rows = page_rows();
         int last = rows > OPTION_ROWS ? rows - OPTION_ROWS : 0;
         firstOption = global::System.Math.Clamp(first, 0, last);
-        optionsScroll!.handle_message(SCROLL_SET_RANGE, 0, (uint)(rows > 0 ? rows - 1 : 0));
-        optionsScroll.handle_message(SCROLL_SET_POS, firstOption, 0);
+        optionsScroll!.set_scroll_range(0, rows > 0 ? rows - 1 : 0);
+        optionsScroll.set_scroll_pos(firstOption);
         if (last > 0)
         {
             optionsScroll.show();
@@ -1987,7 +1990,8 @@ public partial class NN_Preferences
             return;
         }
         int count = page_rows();
-        rowValues.assign(count, -1.0f);
+        rowValues = new float[count];
+        Array.Fill(rowValues, -1.0f);
         for (int k = 0; k < count; k++)
         {
             int i = k - firstOption;
@@ -2003,11 +2007,11 @@ public partial class NN_Preferences
             else if (option.slider)
             {
                 WinControl? slider = option.ids == IDS_OPTION_RESOLUTION ? videoMode[0] : optScrolls[i];
-                rowValues[k] = (float)(uint)GetScrollPos(slider);
+                rowValues[k] = (float)(uint)slider!.get_scroll_pos();
             }
             else
             {
-                rowValues[k] = GetToggleState(optToggles[i]) >= 0.999 ? 1.0f : 0.0f;
+                rowValues[k] = optToggles[i]!.state ? 1.0f : 0.0f;
             }
         }
         StopTestSounds();
@@ -2019,7 +2023,7 @@ public partial class NN_Preferences
         {
             return;
         }
-        int count = rowValues.size();
+        int count = rowValues.Length;
         for (int k = 0; k < count; k++)
         {
             int i = k - firstOption;
@@ -2054,24 +2058,24 @@ public partial class NN_Preferences
                             if (available[j] && resolutions[j].width == displayWidth &&
                                 displayDeep == (resolutions[j].depth == 32))
                             {
-                                videoMode[0]!.handle_message(SCROLL_SET_POS, offeredIndex[j], 0);
+                                videoMode[0]!.set_scroll_pos(offeredIndex[j]);
                                 set_slider_option(IDS_OPTION_RESOLUTION, offeredIndex[j], i);
                             }
                         }
                     }
                 }
-                else if ((float)(uint)GetScrollPos(optScrolls[i]) != rowValues[k])
+                else if ((float)(uint)optScrolls[i]!.get_scroll_pos() != rowValues[k])
                 {
                     int value = FloatToInt(rowValues[k]);
-                    optScrolls[i]!.handle_message(SCROLL_SET_POS, value, 0);
+                    optScrolls[i]!.set_scroll_pos(value);
                     set_slider_option(option.ids, value, i);
                 }
             }
             else if (optToggleTexts[i]!.visible)
             {
-                int on = rowValues[k] >= 0.999 ? 1 : 0;
-                optToggles[i]!.handle_message(TOGGLE_SET_STATE, on == 0, 0);
-                set_check_option(option.ids, on == 0 ? 1 : 0, i);
+                bool on = rowValues[k] >= 0.999;
+                optToggles[i]!.set_state(on);
+                set_check_option(option.ids, on ? 0 : 1, i);
             }
         }
         StopTestSounds();
@@ -2098,13 +2102,13 @@ public partial class NN_Preferences
             if (option.ids == IDS_OPTION_GAMMA)
             {
                 uint ability = 0;
-                ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
+                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
                 disabled = ability == 0;
             }
             else if (option.ids == IDS_OPTION_ENVIRONMENT_MAPS)
             {
                 uint ability = 0;
-                ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
+                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
                 disabled = ability == 0;
             }
             else if (option.ids == IDS_OPTION_DITHER)
@@ -2126,7 +2130,7 @@ public partial class NN_Preferences
                 continue;
             }
 
-            optScrolls[i]!.handle_message(SCROLL_SET_RANGE, 0, 100);
+            optScrolls[i]!.set_scroll_range(0, 100);
             optToggles[i]!.hide();
             optTitleTexts[i]!.hide();
             optScrolls[i]!.hide();
@@ -2193,15 +2197,15 @@ public partial class NN_Preferences
                 float applied = callback.applied;
                 if (option.slider)
                 {
-                    optScrolls[i]!.handle_message(SCROLL_SET_POS, FloatArg(applied * 100.0f), 0);
+                    optScrolls[i]!.set_scroll_pos(DoubleToInt(applied * 100.0f));
                     optScrolls[i]!.show();
                 }
                 else
                 {
-                    int on = applied > 0.999 ? 1 : 0;
-                    optToggles[i]!.handle_message(TOGGLE_SET_STATE, on, 0);
+                    bool on = applied > 0.999;
+                    optToggles[i]!.set_state(!on);
                     optToggles[i]!.show();
-                    SetTextResource(optToggleTexts[i], on != 0 ? IDS_ENABLED : IDS_DISABLED);
+                    SetTextResource(optToggleTexts[i], on ? IDS_ENABLED : IDS_DISABLED);
                     optToggleTexts[i]!.show();
                 }
             }
@@ -2211,8 +2215,8 @@ public partial class NN_Preferences
                 case IDS_OPTION_GAMMA:
                     if (callback != null)
                     {
-                        string gamma = Text.Fit(CFormat.Sprintf("%3.2f", callback.applied), 31);
-                        SetText(optSmallTexts[i], gamma);
+                        string gamma = callback.applied.ToString("F2", CultureInfo.InvariantCulture);
+                        optSmallTexts[i]!.replace_text(gamma);
                         optSmallTexts[i]!.show();
                     }
                     break;
@@ -2223,7 +2227,7 @@ public partial class NN_Preferences
                         videoMode[1]!.move_to(new Vector(0.0f, y * 2, 0.0f));
                         videoMode[2]!.move_to(new Vector(0.0f, y * 2, 0.0f));
                         videoMode[3]!.move_to(new Vector(0.0f, y, 0.0f));
-                        videoMode[0]!.handle_message(SCROLL_SET_RANGE, 0, offered - 1);
+                        videoMode[0]!.set_scroll_range(0, offered - 1);
                         DisplayMode mode = clientConfig.display;
                         bool found = false;
                         string resolution = "";
@@ -2237,8 +2241,8 @@ public partial class NN_Preferences
                                     displayWidth = res.width;
                                     chosenWidth = res.width;
                                     chosenDeep = res.depth == 32;
-                                    FormatResolution(ref resolution, 32, res.width, res.height, false, false);
-                                    videoMode[0]!.handle_message(SCROLL_SET_POS, offeredIndex[j], 0);
+                                    FormatResolution(ref resolution, res.width, res.height, false, false);
+                                    videoMode[0]!.set_scroll_pos(offeredIndex[j]);
                                     found = true;
                                 }
                             }
@@ -2248,14 +2252,14 @@ public partial class NN_Preferences
                             displayWidth = mode.width;
                             chosenWidth = mode.width;
                             chosenDeep = mode.color_bpp == 32;
-                            FormatResolution(ref resolution, 32, mode.width, mode.height, false, false);
-                            videoMode[0]!.handle_message(SCROLL_SET_POS, 0, 0);
+                            FormatResolution(ref resolution, mode.width, mode.height, false, false);
+                            videoMode[0]!.set_scroll_pos(0);
                         }
                         if (deepModes)
                         {
-                            resolution = Text.Fit(resolution + (chosenDeep ? " x 32" : " x 16"), 31);
+                            resolution += chosenDeep ? " x 32" : " x 16";
                         }
-                        SetText(videoMode[3], resolution);
+                        videoMode[3]!.replace_text(resolution);
                         videoMode[0]!.show();
                         videoMode[1]!.show();
                         videoMode[2]!.show();
@@ -2282,8 +2286,8 @@ public partial class NN_Preferences
                 case IDS_OPTION_DIFFICULTY:
                     {
                         float scale = callback!.applied;
-                        optScrolls[i]!.handle_message(SCROLL_SET_RANGE, 0, 3);
-                        optScrolls[i]!.handle_message(SCROLL_SET_POS, FloatArg(scale * 2), 0);
+                        optScrolls[i]!.set_scroll_range(0, 3);
+                        optScrolls[i]!.set_scroll_pos(DoubleToInt(scale * 2));
                         optScrolls[i]!.show();
                         string name = "";
                         int step = FloatToInt(scale * 2);
@@ -2291,19 +2295,19 @@ public partial class NN_Preferences
                         {
                             LoadResourceString(IDS_DIFFICULTY[step], ref name, 64);
                         }
-                        SetText(optSmallTexts[i], name);
+                        optSmallTexts[i]!.replace_text(name);
                         optSmallTexts[i]!.show();
                     }
                     break;
                 case IDS_OPTION_MAX_SOUNDS:
                     if (callback != null)
                     {
-                        optScrolls[i]!.handle_message(SCROLL_SET_RANGE, 8, 32);
+                        optScrolls[i]!.set_scroll_range(8, 32);
                         float sounds = (float)PerfOptions.GetMaxSubmittedSounds();
-                        optScrolls[i]!.handle_message(SCROLL_SET_POS, FloatArg(sounds), 0);
+                        optScrolls[i]!.set_scroll_pos(DoubleToInt(sounds));
                         optScrolls[i]!.show();
-                        string count = Text.Fit(CFormat.Sprintf("%1.0f", sounds), 31);
-                        SetText(optSmallTexts[i], count);
+                        string count = sounds.ToString("F0", CultureInfo.InvariantCulture);
+                        optSmallTexts[i]!.replace_text(count);
                         optSmallTexts[i]!.show();
                     }
                     break;
@@ -2313,7 +2317,7 @@ public partial class NN_Preferences
                     if (!spreadingDetail)
                     {
                         float applied = PerfOptions.FindCallback("general_graphics")!.applied;
-                        optScrolls[i]!.handle_message(SCROLL_SET_POS, FloatArg(applied * 100.0f), 0);
+                        optScrolls[i]!.set_scroll_pos(DoubleToInt(applied * 100.0f));
                     }
                     optScrolls[i]!.show();
                     optTexts[i]!.set_width(0.185f);
@@ -2336,7 +2340,7 @@ public partial class NN_Preferences
         if (ids == IDS_OPTION_GAMMA)
         {
             uint ability = 0;
-            ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
+            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
             if (ability == 0)
             {
                 return;
@@ -2345,7 +2349,7 @@ public partial class NN_Preferences
         else if (ids == IDS_OPTION_ENVIRONMENT_MAPS)
         {
             uint ability = 0;
-            ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
+            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
             if (ability == 0)
             {
                 return;
@@ -2402,7 +2406,7 @@ public partial class NN_Preferences
                         {
                             LoadResourceString(IDS_DIFFICULTY[value], ref text, 64);
                         }
-                        SetText(optSmallTexts[row], text);
+                        optSmallTexts[row]!.replace_text(text);
                     }
                 }
                 break;
@@ -2446,10 +2450,10 @@ public partial class NN_Preferences
                     {
                         chosenDeep = mode.depth == 32;
                     }
-                    FormatResolution(ref text, 64, mode.width, mode.height, deepModes, chosenDeep);
+                    FormatResolution(ref text, mode.width, mode.height, deepModes, chosenDeep);
                     if (row >= 0)
                     {
-                        SetText(videoMode[3], text);
+                        videoMode[3]!.replace_text(text);
                         layout_rows(IDS_OPTION_APPLY_DISPLAY);
                     }
                 }
@@ -2457,8 +2461,8 @@ public partial class NN_Preferences
             case IDS_OPTION_GAMMA:
                 if (row >= 0)
                 {
-                    text = Text.Fit(CFormat.Sprintf("%3.2f", value * 0.01f), 63);
-                    SetText(optSmallTexts[row], text);
+                    text = (value * 0.01f).ToString("F2", CultureInfo.InvariantCulture);
+                    optSmallTexts[row]!.replace_text(text);
                 }
                 break;
             case IDS_OPTION_VOICE_VOLUME:
@@ -2482,13 +2486,13 @@ public partial class NN_Preferences
             case IDS_OPTION_MAX_SOUNDS:
                 if (row >= 0)
                 {
-                    text = Text.Fit(CFormat.Sprintf("%d", value), 63);
-                    SetText(optSmallTexts[row], text);
+                    text = value.ToString(CultureInfo.InvariantCulture);
+                    optSmallTexts[row]!.replace_text(text);
                 }
                 break;
             case IDS_OPTION_GRAPHICS_DETAIL:
                 {
-                    for (int i = 0; i < videoOptions.size(); i++)
+                    for (int i = 0; i < videoOptions.Count; i++)
                     {
                         if (videoOptions[i].detailFrom == -1 || videoOptions[i].ids == IDS_OPTION_GRAPHICS_DETAIL)
                         {
@@ -2574,7 +2578,7 @@ public partial class NN_Preferences
         if (ids == IDS_OPTION_GAMMA)
         {
             uint ability = 0;
-            ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
+            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
             if (ability == 0)
             {
                 return;
@@ -2583,7 +2587,7 @@ public partial class NN_Preferences
         else if (ids == IDS_OPTION_ENVIRONMENT_MAPS)
         {
             uint ability = 0;
-            ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
+            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
             if (ability == 0)
             {
                 return;
@@ -2614,7 +2618,7 @@ public partial class NN_Preferences
                 show_prompt();
                 for (int i = 0; i < OPTION_ROWS; i++)
                 {
-                    SetClickable(optTexts[i], false);
+                    optTexts[i]!.set_clickable(false);
                 }
             }
             else
@@ -2632,7 +2636,7 @@ public partial class NN_Preferences
             return;
         }
         bool changed = displayWidth != chosenWidth || displayDeep != chosenDeep;
-        int count = rowValues.size();
+        int count = rowValues.Length;
         for (int k = 0; k < count && !changed; k++)
         {
             int i = k - firstOption;
@@ -2655,7 +2659,7 @@ public partial class NN_Preferences
                 {
                     continue;
                 }
-                float position = (float)(uint)GetScrollPos(optScrolls[i]);
+                float position = (float)(uint)optScrolls[i]!.get_scroll_pos();
                 if (FloatToInt(rowValues[k]) != FloatToInt(position))
                 {
                     changed = true;
@@ -2676,7 +2680,7 @@ public partial class NN_Preferences
                 }
                 else
                 {
-                    int on = GetToggleState(optToggles[i]) > 0.999 ? 1 : 0;
+                    int on = optToggles[i]!.state ? 1 : 0;
                     if ((float)on != rowValues[k])
                     {
                         changed = true;
@@ -2699,7 +2703,7 @@ public partial class NN_Preferences
     {
         if (page == PAGE_KEYS)
         {
-            int first = GetScrollPos(keymapScroll);
+            int first = keymapScroll!.get_scroll_pos();
             int info = 0;
             if (group >= 0 && group < 3)
             {
@@ -2728,7 +2732,7 @@ public partial class NN_Preferences
         DisplayMode mode = clientConfig.display.Clone();
         mode.width = 0;
         mode.height = 0;
-        ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability);
+        RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability);
         ability >>= 20;
         deepModes = ability >= 17;
         offered = 0;
@@ -2796,7 +2800,7 @@ public partial class NN_Preferences
                 KeyMap_LoadUser(KeyMap_GetDefaultPath());
             }
             read_key_groups(KEYS_FILE);
-            fill_key_rows(GetScrollPos(keymapScroll));
+            fill_key_rows(keymapScroll!.get_scroll_pos());
         }
         else
         {
@@ -2863,18 +2867,18 @@ public static partial class Globals
 
         census.section("client.preferences");
         census.flag("option.read", read);
-        (string name, StdVector<PreferenceOption> options)[] PAGES = new (string name, StdVector<PreferenceOption> options)[]
-        {
+        (string name, List<PreferenceOption> options)[] PAGES =
+        [
             ("interface", window.interfaceOptions),
             ("audio", window.audioOptions),
             ("video", window.videoOptions),
-        };
-        foreach ((string name, StdVector<PreferenceOption> options) page in PAGES)
+        ];
+        foreach ((string name, List<PreferenceOption> options) page in PAGES)
         {
-            for (int i = 0; i < page.options.size(); i++)
+            for (int i = 0; i < page.options.Count; i++)
             {
                 PreferenceOption option = page.options[i];
-                using CensusScope scope = new CensusScope(census, "option.%s[%u]", page.name, (uint)i);
+                using CensusScope scope = new CensusScope(census, $"option.{page.name}[{(uint)i}]");
                 census.integer("ids", option.ids);
                 census.integer("tool_tip", option.toolTip);
                 census.integer("percent", option.percent);
@@ -2884,18 +2888,18 @@ public static partial class Globals
                 census.flag("grey_in_game", option.greyInGame);
                 census.flag("single", option.single);
             }
-            using CensusScope scope2 = new CensusScope(census, "option.%s", page.name);
-            census.integer("count", page.options.size());
+            using CensusScope scope2 = new CensusScope(census, $"option.{page.name}");
+            census.integer("count", page.options.Count);
         }
 
         for (int group = 0; group < 3; group++)
         {
-            using CensusScope scope = new CensusScope(census, "key_group[%d]", group);
-            StdVector<PreferenceKey> keys = window.keyGroups[group];
-            for (int i = 0; i < keys.size(); i++)
+            using CensusScope scope = new CensusScope(census, $"key_group[{group}]");
+            List<PreferenceKey> keys = window.keyGroups[group];
+            for (int i = 0; i < keys.Count; i++)
             {
                 PreferenceKey key = keys[i];
-                using CensusScope row = new CensusScope(census, "key[%u]", (uint)i);
+                using CensusScope row = new CensusScope(census, $"key[{(uint)i}]");
                 census.integer("first.key", key.first.key);
                 census.hex("first.modifiers", (uint)key.first.modifiers);
                 census.integer("second.key", key.second.key);
@@ -2906,7 +2910,7 @@ public static partial class Globals
                 census.integer("kind", key.kind);
                 census.flag("changeable", key.changeable);
             }
-            census.integer("key.count", keys.size());
+            census.integer("key.count", keys.Count);
         }
         window.Delete();
     }
@@ -2981,43 +2985,11 @@ internal static partial class NN_Preferences_cpp
     internal static readonly uint[] RESOLUTION_HEIGHTS = new uint[] { 600, 768, 864, 960, 1200 };
     internal const double CONFIRM_TIME = 10.0;
 
-    internal static bool IsControl(MsgArg sender, object? control)
-    {
-        return sender == MsgArg.Of(control);
-    }
-
-    internal static void SetText(WinControl? control, string? text)
-    {
-        control!.handle_message(TEXT_SET_TEXT, text, 0);
-    }
-
     internal static void SetTextResource(WinControl? control, uint ids)
     {
         string text = "";
         LoadResourceString(ids, ref text, 64);
-        SetText(control, text);
-    }
-
-    internal static void SetClickable(WinControl? control, bool clickable)
-    {
-        control!.handle_message(TEXT_SET_CLICKABLE, clickable ? 1 : 0, 0);
-    }
-
-    internal static int GetScrollPos(WinControl? scroll)
-    {
-        return scroll!.handle_message(SCROLL_GET_POS, 0, 0);
-    }
-
-    internal static uint FloatArg(double value)
-    {
-        return (uint)DoubleToInt(value);
-    }
-
-    internal static uint GetToggleState(ButtonControl? toggle)
-    {
-        global::System.Runtime.CompilerServices.StrongBox<int> state = new global::System.Runtime.CompilerServices.StrongBox<int>();
-        toggle!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
-        return (uint)state.Value;
+        control!.replace_text(text);
     }
 
     internal static void MakeDiscrete(UIScroll? scroll)
@@ -3026,20 +2998,9 @@ internal static partial class NN_Preferences_cpp
         scroll.page = 1.0f;
     }
 
-    internal static void FormatResolution(ref string text, int size, uint width, uint height, bool showDepth, bool deep)
+    internal static void FormatResolution(ref string text, uint width, uint height, bool showDepth, bool deep)
     {
-        if (!showDepth)
-        {
-            text = Text.Fit(CFormat.Sprintf("%d x %d", width, height), size - 1);
-        }
-        else if (deep)
-        {
-            text = Text.Fit(CFormat.Sprintf("%d x %d x 32", width, height), size - 1);
-        }
-        else
-        {
-            text = Text.Fit(CFormat.Sprintf("%d x %d x 16", width, height), size - 1);
-        }
+        text = !showDepth ? $"{width} x {height}" : deep ? $"{width} x {height} x 32" : $"{width} x {height} x 16";
     }
 
     internal static void ShowTip(int ids)
@@ -3059,9 +3020,9 @@ internal static partial class NN_Preferences_cpp
 
     internal static PreferenceOption GetPageOption(NN_Preferences window, int row)
     {
-        StdVector<PreferenceOption>? options = window.page_options();
+        List<PreferenceOption>? options = window.page_options();
         int index = window.firstOption + row;
-        if (options == null || index < 0 || index >= options.size())
+        if (options == null || index < 0 || index >= options.Count)
         {
             return new PreferenceOption();
         }
@@ -3098,11 +3059,11 @@ internal static partial class NN_Preferences_cpp
     {
         float device = 1.0f;
         uint geometry = 0;
-        if (ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry) >= global::Liberty.Graphics.GraphicsResult.Ok && geometry == 0)
+        if (RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry) >= global::Liberty.Graphics.GraphicsResult.Ok && geometry == 0)
         {
             device = 0.75f;
             uint ability = 0;
-            if (ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability) >= global::Liberty.Graphics.GraphicsResult.Ok &&
+            if (RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability) >= global::Liberty.Graphics.GraphicsResult.Ok &&
                 (ability & 0xFFF00000) < 0x01100000)
             {
                 device = 0.5f;

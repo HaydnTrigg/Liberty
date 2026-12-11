@@ -68,8 +68,8 @@ internal static partial class Gameflow_cpp
                 uint location = Player_GetLocation();
                 if (!SinglePlayer() && location != 0)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR),
-                        "%s(%d) : *** ERROR: Invalid non-empty location %d in multiplayer\n", "Lancer/gf/Gameflow.cpp", 157, location);
+                    GameLog.Error(
+                        $"Lancer/gf/Gameflow.cpp(157) : *** ERROR: Invalid non-empty location {location} in multiplayer\n");
                     location = 0;
                 }
 

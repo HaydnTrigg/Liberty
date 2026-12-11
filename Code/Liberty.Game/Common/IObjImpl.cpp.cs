@@ -1,6 +1,6 @@
+using System;
 
 namespace Liberty.Game.Common;
-using static Liberty.Game.Common.IObjImpl_cpp;
 
 public partial class IObjInspectImpl
 {
@@ -103,7 +103,7 @@ public partial class IObjInspectImpl
         {
             return;
         }
-        if (simple.get_type() != LANE_RING_TYPE)
+        if (simple.get_type() != OBJ_TRADELANE_RING)
         {
             hit_pts = simple.get_relative_health();
             if (hit_pts < 0.0f)
@@ -114,7 +114,7 @@ public partial class IObjInspectImpl
         }
 
         CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
-        CEquipTraverser traverser = new((int)CEquip.SHIELD_TYPE);
+        CEquipTraverser traverser = new(EquipType.SHIELD);
         for (CEquip? shield = eqobj.equipManager.Traverse(traverser); shield != null; shield = eqobj.equipManager.Traverse(traverser))
         {
             if (!shield.IsFunctioning())
@@ -158,7 +158,7 @@ public partial class IObjInspectImpl
 
         health = 0.0f;
         max_health = 0.0f;
-        CEquipTraverser traverser = new((int)CEquip.SHIELD_TYPE);
+        CEquipTraverser traverser = new(EquipType.SHIELD);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null; equip = eqobj.equipManager.Traverse(traverser))
         {
             health += equip.GetHitPoints();
@@ -301,7 +301,7 @@ public partial class IObjInspectImpl
             return;
         }
 
-        CEEngine? engine = CEEngine.cast(ship.equipManager.FindFirst(CEquip.ENGINE_TYPE));
+        CEEngine? engine = CEEngine.cast(ship.equipManager.FindFirst(EquipType.ENGINE));
         if (engine == null)
         {
             return;
@@ -370,9 +370,9 @@ public partial class IObjInspectImpl
         }
     }
 
-    public override int get_type(ref uint type)
+    public override int get_type(ref ObjectType type)
     {
-        type = 0;
+        type = OBJ_NONE;
         CSimple? simple = CSimple.cast(CBase_state.cobj);
         if (simple != null)
         {
@@ -436,7 +436,7 @@ public partial class IObjInspectImpl
         return equipment != null && !equipment.IsDestroyed() ? 0 : -2;
     }
 
-    public override int find_equipment(global::System.Span<ushort> ids, uint max_ids, uint types)
+    public override int find_equipment(global::System.Span<ushort> ids, uint max_ids, EquipType types)
     {
         CEqObj? eqobj = CEqObj.cast(CBase_state.cobj);
         if (eqobj == null)
@@ -445,7 +445,7 @@ public partial class IObjInspectImpl
         }
 
         uint count = 0;
-        CEquipTraverser traverser = new((int)types);
+        CEquipTraverser traverser = new(types);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null && count < max_ids;
             equip = eqobj.equipManager.Traverse(traverser))
         {
@@ -477,7 +477,7 @@ public partial class IObjInspectImpl
         {
             return;
         }
-        if (equip.GetType() != CEquip.GUN_TYPE)
+        if (equip.GetType() != EquipType.GUN)
         {
             return;
         }
@@ -492,7 +492,7 @@ public partial class IObjInspectImpl
         {
             return;
         }
-        if (equip.GetType() != CEquip.GUN_TYPE)
+        if (equip.GetType() != EquipType.GUN)
         {
             return;
         }
@@ -507,7 +507,7 @@ public partial class IObjInspectImpl
         {
             return;
         }
-        if (equip.GetType() != CEquip.GUN_TYPE)
+        if (equip.GetType() != EquipType.GUN)
         {
             return;
         }
@@ -570,7 +570,7 @@ public partial class IObjInspectImpl
         return simple != null ? simple.is_targetable() : false;
     }
 
-    public override int get_scanlist(ref ScanList? list, uint types, bool all)
+    public override int get_scanlist(ref ScanList? list, ObjectType types, bool all)
     {
         list = null;
 
@@ -579,7 +579,7 @@ public partial class IObjInspectImpl
         {
             return -3;
         }
-        CEScanner? scanner = (CEScanner?)eqobj.equipManager.FindFirst(CEquip.SCANNER_TYPE);
+        CEScanner? scanner = (CEScanner?)eqobj.equipManager.FindFirst(EquipType.SCANNER);
         if (scanner == null)
         {
             return -2;
@@ -607,7 +607,7 @@ public partial class IObjInspectImpl
         int kind = (int)type;
         switch (equip.GetType())
         {
-            case CEquip.GUN_TYPE:
+            case EquipType.GUN:
             {
                 CEGun gun = (CEGun)equip;
                 result = 0;
@@ -666,7 +666,7 @@ public partial class IObjInspectImpl
                 break;
             }
 
-            case CEquip.THRUSTER_TYPE:
+            case EquipType.THRUSTER:
                 if (kind == 0)
                 {
                     value.f = ((CEThruster)equip).GetPowerDraw();
@@ -674,7 +674,7 @@ public partial class IObjInspectImpl
                 }
                 break;
 
-            case CEquip.ENGINE_TYPE:
+            case EquipType.ENGINE:
                 if (kind == 0)
                 {
                     float throttle = global::System.Math.Max(-1.0f, global::System.Math.Min(1.0f, time));
@@ -687,7 +687,7 @@ public partial class IObjInspectImpl
                 }
                 break;
 
-            case CEquip.POWER_TYPE:
+            case EquipType.POWER:
                 if (kind == 0)
                 {
                     value.f = ((CEPower)equip).GetChargeRate();
@@ -700,7 +700,7 @@ public partial class IObjInspectImpl
                 }
                 break;
 
-            case CEquip.SCANNER_TYPE:
+            case EquipType.SCANNER:
                 if (kind == 5)
                 {
                     value.f = ((CEScanner)equip).GetRadarRange();
@@ -713,7 +713,7 @@ public partial class IObjInspectImpl
                 }
                 break;
 
-            case CEquip.TRACTOR_TYPE:
+            case EquipType.TRACTOR:
                 if (kind == 5)
                 {
                     value.f = ((CETractor)equip).GetRange();
@@ -757,34 +757,27 @@ public partial class IObjInspectImpl
         }
 
         Archetype.DockHardpointInfo info = arch.dockInfo[index];
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref type))
-        {
-            type = (TERMINAL_TYPE)info.type;
-        }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref radius))
-        {
-            radius = info.radius;
-        }
+        type = (TERMINAL_TYPE)info.type;
+        radius = info.radius;
 
         string hardpoint = info.hardpoint.get_string();
         if (get_hardpoint(hardpoint, ref dock.Translation, ref dock.Orientation) != 0 ||
             hardpoint.IndexOf("hpdockmount", global::System.StringComparison.Ordinal) < 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Common/IObjImpl.cpp", 982,
-                "station hardpoint in file must be misnamed");
+            GameLog.Warning("Common/IObjImpl.cpp(982) : WARNING:General:station hardpoint in file must be misnamed");
             return;
         }
 
-        char letter = CRuntime.CharAt(hardpoint, hardpoint.Length - 1);
+        char letter = hardpoint[^1];
         string name;
 
-        name = Text.Fit(CFormat.Sprintf("%s%c01", "hpdockpoint", letter), 64 - 1);
+        name = $"hpdockpoint{letter}01";
         if (get_hardpoint(name, ref approach1.Translation, ref approach1.Orientation) != 0)
         {
             approach1 = dock;
         }
 
-        name = Text.Fit(CFormat.Sprintf("%s%c02", "hpdockpoint", letter), 64 - 1);
+        name = $"hpdockpoint{letter}02";
         if (get_hardpoint(name, ref approach2.Translation, ref approach2.Orientation) != 0)
         {
             approach2 = dock;
@@ -799,7 +792,7 @@ public partial class IObjInspectImpl
             return;
         }
 
-        CEquipTraverser traverser = new((int)CEquip.CARGO_TYPE);
+        CEquipTraverser traverser = new(EquipType.CARGO);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null; equip = eqobj.equipManager.Traverse(traverser))
         {
             if (!enumerator.cargo(equip.GetID(), equip.EquipArch(), ((CECargo)equip).GetCount()))
@@ -817,11 +810,11 @@ public partial class IObjInspectImpl
             return -3;
         }
 
-        CEScanner? scanner = (CEScanner?)eqobj.equipManager.FindFirst(CEquip.SCANNER_TYPE);
+        CEScanner? scanner = (CEScanner?)eqobj.equipManager.FindFirst(EquipType.SCANNER);
         CEqObj? other = CEqObj.cast(scanner_target.cobject());
         if (scanner != null && other != null && (int)scanner.ScanCargo(other) == 2)
         {
-            cargo.equip.CopyFromDeep(scanner.scannedCargo);
+            cargo.CopyItems(scanner.scannedCargo);
             return 0;
         }
         return -3;
@@ -940,9 +933,4 @@ public partial class IObjInspectImpl
             return;
         }
     }
-}
-
-internal static partial class IObjImpl_cpp
-{
-    internal const uint LANE_RING_TYPE = 0x80;
 }

@@ -18,11 +18,7 @@ public abstract partial class IVP_Controller_Golem : IVP_Controller_Motion
 {
 	protected IVP_FLOAT integrated_delta_position;
 	protected IVP_Time time_of_prime_position;
-	protected IVP_Time time_of_prime_orientation_0;
-	protected IVP_FLOAT i_delta_prime_orientation_time;
-	protected IVP_BOOL angular_velocity_set;
 	protected IVP_U_Quat prime_orientation_0;
-	protected IVP_U_Quat prime_orientation_1;
 	protected IVP_U_Point prime_position_ws;
 	protected IVP_U_Float_Point velocity_ws;
 

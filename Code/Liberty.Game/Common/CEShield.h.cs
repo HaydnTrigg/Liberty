@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -41,7 +42,7 @@ public partial class CEShield : CAttachedEquip
     public bool online;
     public float hitPoints;
     public double rebuildTime;
-    public StdVector<CEShieldGenerator?> generators = new();
+    public List<CEShieldGenerator> generators = [];
     public Archetype.ShieldGenerator? shieldGenArch;
     public float offlineThreshold;
     public float offlineRebuildTime;

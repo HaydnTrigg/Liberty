@@ -15,9 +15,9 @@ public partial class StaticControl
         zclear = false;
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        INI_Reader? ini = param.AsObject<INI_Reader>();
+        INI_Reader? ini = (INI_Reader?)param;
 
         setup_Own(parent);
 
@@ -38,8 +38,8 @@ public partial class StaticControl
                     offset = ini.get_vector();
                     if (@object.instance != -1)
                     {
-                        DALib.Engine.SetTransform(@object.instance, new Transform(offset + transform.Translation));
-                        DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                        EngineHost.Engine.SetTransform(@object.instance, new Transform(offset + transform.Translation));
+                        EngineHost.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
                     }
                 }
                 else if (ini.is_value("hardpoint"))
@@ -110,8 +110,8 @@ public partial class StaticControl
         offset = position;
         if (@object.instance != -1)
         {
-            DALib.Engine.SetTransform(@object.instance, new Transform(offset + transform.Translation));
-            DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetTransform(@object.instance, new Transform(offset + transform.Translation));
+            EngineHost.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
 
         if (hardpoint != null)
@@ -140,8 +140,8 @@ public partial class StaticControl
     public override void draw()
     {
         draw_Own();
-        if (GetConfigOption((int)CONFIG_NEURONET) == 0 || GetConfigOption((int)CONFIG_INTERFACE) == 0 ||
-            GetConfigOption((int)CONFIG_DRAW_STATIC_CONTROLS) == 0)
+        if (!ConfigOptionOn(CONFIG_NEURONET) || !ConfigOptionOn(CONFIG_INTERFACE) ||
+            !ConfigOptionOn(CONFIG_DRAW_STATIC_CONTROLS))
         {
             return;
         }
@@ -169,7 +169,7 @@ public partial class StaticControl
                 color = new RGBA(255, 255, 255, 255);
             }
 
-            DALib.Engine.GetInstanceBoundingSphere(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None,
+            EngineHost.Engine.GetInstanceBoundingSphere(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None,
                 out float radius, out _);
             float scale = 1.0f;
             if (forceRadius != 0.0f)
@@ -212,7 +212,7 @@ public partial class StaticControl
                 }
 
                 @object.set_position(RENDER_TO_WINDOW_POSITION);
-                DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                EngineHost.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
                 camera.set_pane(pane);
                 camera.set_clip(interfaceCamera.znear, interfaceCamera.zfar);
                 camera.set_fovy(RENDER_TO_WINDOW_FOVY);
@@ -232,14 +232,13 @@ public partial class StaticControl
                 else if (zclear)
                 {
                     glEnable(GL_DEPTH_TEST);
-                    ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction,
+                    RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction,
                         global::Liberty.Graphics.D3D8Values.CompareAlways);
-                    ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+                    RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
                     Transform modifier = Transform.Identity;
                     modifier.Orientation.Scale(scale);
-                    ClientDALib.Renderer!.RenderInstance(view!, @object.instance, 1.0f,
-                        global::Liberty.Rendering.Meshes.RenderFlags.TranslateFirst |
-                        global::Liberty.Rendering.Meshes.RenderFlags.TransformLocal, modifier, null);
+                    RenderHost.Renderer.RenderInstance(view!, @object.instance, 1.0f,
+                        global::Liberty.Rendering.Meshes.RenderFlags.LocalScale, modifier, null);
                 }
                 else
                 {
@@ -277,8 +276,8 @@ public partial class StaticControl
         transform.Orientation = m;
         if (@object.instance != -1)
         {
-            DALib.Engine.SetOrientation(@object.instance, m);
-            DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetOrientation(@object.instance, m);
+            EngineHost.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -293,41 +292,32 @@ public partial class StaticControl
         return true;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public void set_render_flags(bool noMeshRender, bool noWireRender, bool zEnable, bool noColoring)
     {
-        switch (message)
+        this.noMeshRender = noMeshRender;
+        this.noWireRender = noWireRender;
+        this.zEnable = zEnable;
+        this.noColoring = noColoring;
+    }
+
+    public void set_instance(int instance)
+    {
+        @object.release();
+        @object.instance = instance;
+        if (@object.instance != -1)
         {
-            case WIN_SET_RENDER_FLAGS:
-                noMeshRender = (ushort)wParam.Value != 0;
-                noWireRender = (ushort)(wParam.Value >> 16) != 0;
-                zEnable = (ushort)lParam.Value != 0;
-                noColoring = (ushort)(lParam.Value >> 16) != 0;
-                return 0;
-
-            case WIN_SET_SELECTED:
-                return 0;
-
-            case STATIC_SET_INSTANCE:
-            {
-                @object.release();
-                @object.instance = wParam.AsInt();
-                if (@object.instance != -1)
-                {
-                    Transform t = Transform.Identity;
-                    t.Translation = offset + transform.Translation;
-                    DALib.Engine.SetTransform(@object.instance, t);
-                    DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
-                }
-                return 0;
-            }
-
-            case STATIC_SET_COLORS:
-                customColors = true;
-                meshColor = (RGBA)wParam.Ref!;
-                wireColor = (RGBA)lParam.Ref!;
-                return 0;
+            Transform t = Transform.Identity;
+            t.Translation = offset + transform.Translation;
+            EngineHost.Engine.SetTransform(@object.instance, t);
+            EngineHost.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
-        return base.handle_message(message, wParam, lParam);
+    }
+
+    public void set_colors(RGBA meshColor, RGBA wireColor)
+    {
+        customColors = true;
+        this.meshColor = meshColor;
+        this.wireColor = wireColor;
     }
 
     public override void move_to(in Vector position)
@@ -336,8 +326,8 @@ public partial class StaticControl
         if (@object.instance != -1)
         {
             Vector at = transform.Translation + offset;
-            DALib.Engine.SetPosition(@object.instance, at);
-            DALib.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetPosition(@object.instance, at);
+            EngineHost.Engine.UpdateInstance(@object.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
         for (Win3D? window = child; window != null; window = window.next)
         {
@@ -351,7 +341,7 @@ public partial class StaticControl
         tip.ids = (uint)(tip.id = toolTip);
         if (@object.instance != -1)
         {
-            tip.pos = DALib.Engine.GetTransform(@object.instance).Translation;
+            tip.pos = EngineHost.Engine.GetTransform(@object.instance).Translation;
         }
         else
         {

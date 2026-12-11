@@ -1,12 +1,13 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class GcsDockRequest
 {
     public GcsDockRequest(SystemInfo? sys, uint from, uint to, int dock_type) : base(sys, from, to)
     {
         NpcDirectives? npc = sys.find_ship(sender);
-        if (npc == null || !UseSenderVoice(this, VOICE_DOCKREQUEST_DOCKER))
+        if (npc == null || !UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {
             system = null;
             return;
@@ -14,13 +15,13 @@ public partial class GcsDockRequest
 
         DrawSingleVariant();
         BeginLine(this, 10);
-        lines.push_back(Pub.GetNicknameId("gcs_misc_thisis+"));
+        lines.Add(Pub.GetNicknameId("gcs_misc_thisis+"));
         add_line(GetFactionLine(npc));
         add_line(GetCallSignLine(CALLSIGN_DESIGNATION, npc, null));
         add_line(GetCallSignLine(CALLSIGN_WING, npc, null));
-        lines.push_back(Pub.GetNicknameId("gcs_misc_dash"));
+        lines.Add(Pub.GetNicknameId("gcs_misc_dash"));
         add_line(GetCallSignLine(CALLSIGN_NUMBER, npc, null));
-        lines.push_back(Pub.GetNicknameId("gcs_misc_to"));
+        lines.Add(Pub.GetNicknameId("gcs_misc_to"));
         add_line(GetDestinationLine(receiver));
         add_line(GetLineVariant("gcs_dockrequest_request", "+", voice));
         add_line(DockTypeLine(dock_type, "-"));
@@ -31,7 +32,7 @@ public partial class GcsDockHostile
 {
     public GcsDockHostile(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCK))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {
             return;
         }
@@ -46,7 +47,7 @@ public partial class GcsDockGranted
 {
     public GcsDockGranted(SystemInfo? sys, uint from, uint to, int dock_type, int number) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCK))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {
             return;
         }
@@ -55,17 +56,17 @@ public partial class GcsDockGranted
         {
             BeginLine(this, 6);
             add_line(GetLineVariant("gcs_misc_ack", "-", voice));
-            lines.push_back(Pub.GetNicknameId("gcs_dockrequest_yourrequest+"));
-            lines.push_back(Pub.GetNicknameId("gcs_dockrequest_toland"));
+            lines.Add(Pub.GetNicknameId("gcs_dockrequest_yourrequest+"));
+            lines.Add(Pub.GetNicknameId("gcs_dockrequest_toland"));
             add_line(GetLineVariant("gcs_dockrequest_granted", "-", voice));
             add_line(GetLineVariant("gcs_dockrequest_proceed", "+", voice));
-            lines.push_back(Pub.GetNicknameId("gcs_dockrequest_toland-"));
+            lines.Add(Pub.GetNicknameId("gcs_dockrequest_toland-"));
             return;
         }
 
         BeginLine(this, number <= 20 ? 7 : 8);
         add_line(GetLineVariant("gcs_misc_ack", "-", voice));
-        lines.push_back(Pub.GetNicknameId("gcs_dockrequest_yourrequest+"));
+        lines.Add(Pub.GetNicknameId("gcs_dockrequest_yourrequest+"));
         add_line(DockTypeLine(dock_type, ""));
         add_line(GetLineVariant("gcs_dockrequest_granted", "-", voice));
         add_line(GetLineVariant("gcs_dockrequest_proceed", "+", voice));
@@ -77,8 +78,7 @@ public partial class GcsDockGranted
         }
         else
         {
-            StdVector<string> digits = new();
-            GetNumberLines(number + 1, "-", digits);
+            List<string> digits = GetNumberLines(number + 1, "-");
             add_line(digits[0]);
             add_line(digits[1]);
         }
@@ -89,7 +89,7 @@ public partial class GcsDockStandby
 {
     public GcsDockStandby(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCK))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {
             return;
         }
@@ -107,7 +107,7 @@ public partial class GcsDockDenied
 {
     public GcsDockDenied(SystemInfo? sys, uint from, uint to, int dock_type) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCK))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {
             return;
         }
@@ -115,7 +115,7 @@ public partial class GcsDockDenied
         DrawSingleVariant();
         BeginLine(this, 5);
         add_line(GetLineVariant("gcs_misc_ack", "-", voice));
-        lines.push_back(Pub.GetNicknameId("gcs_dockrequest_yourrequest+"));
+        lines.Add(Pub.GetNicknameId("gcs_dockrequest_yourrequest+"));
         add_line(DockTypeLine(dock_type, ""));
         add_line(GetLineVariant("gcs_dockrequest_denied", "-", voice));
         add_line(GetLineVariant("gcs_dockrequest_nofit", "-", voice));
@@ -127,7 +127,7 @@ public partial class GcsDockCleared
     public GcsDockCleared(SystemInfo? sys, uint from, uint to, int dock_type) : base(sys, from, to)
     {
         NpcDirectives? npc = sys.find_ship(receiver);
-        if (npc == null || !UseSenderVoice(this, VOICE_DOCKREQUEST_DOCK))
+        if (npc == null || !UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {
             system = null;
             return;
@@ -138,7 +138,7 @@ public partial class GcsDockCleared
         add_line(GetFactionLine(npc));
         add_line(GetCallSignLine(CALLSIGN_DESIGNATION, npc, null));
         add_line(GetCallSignLine(CALLSIGN_WING, npc, null));
-        lines.push_back(Pub.GetNicknameId("gcs_misc_dash"));
+        lines.Add(Pub.GetNicknameId("gcs_misc_dash"));
         add_line(GetCallSignLine(CALLSIGN_NUMBER, npc, null));
         add_line(GetLineVariant("gcs_dockrequest_nowcleared", "+", voice));
         add_line(DockTypeLine(dock_type, "-"));
@@ -149,7 +149,7 @@ public partial class GcsJumpGateOpen
 {
     public GcsJumpGateOpen(SystemInfo? sys, uint from, uint to, uint destination) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCKER))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {
             return;
         }
@@ -166,7 +166,7 @@ public partial class GcsJumpGateDelayed
 {
     public GcsJumpGateDelayed(SystemInfo? sys, uint from, uint to, uint destination) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCKER))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {
             return;
         }
@@ -182,7 +182,7 @@ public partial class GcsJumpGateReady
 {
     public GcsJumpGateReady(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCKER))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {
             return;
         }
@@ -197,7 +197,7 @@ public partial class GcsTradeLaneStart
 {
     public GcsTradeLaneStart(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCKER))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {
             return;
         }
@@ -212,7 +212,7 @@ public partial class GcsTradeLaneStop
 {
     public GcsTradeLaneStop(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_DOCKREQUEST_DOCKER))
+        if (!UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {
             return;
         }
@@ -229,7 +229,7 @@ public partial class GcsDockLaunch
     public GcsDockLaunch(SystemInfo? sys, uint from, uint to, int dock_type) : base(sys, from, to)
     {
         NpcDirectives? npc = sys.find_ship(receiver);
-        if (npc == null || !UseSenderVoice(this, VOICE_DOCKREQUEST_DOCK))
+        if (npc == null || !UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {
             system = null;
             return;
@@ -240,9 +240,9 @@ public partial class GcsDockLaunch
         add_line(GetFactionLine(npc));
         add_line(GetCallSignLine(CALLSIGN_DESIGNATION, npc, null));
         add_line(GetCallSignLine(CALLSIGN_WING, npc, null));
-        lines.push_back(Pub.GetNicknameId("gcs_misc_dash"));
+        lines.Add(Pub.GetNicknameId("gcs_misc_dash"));
         add_line(GetCallSignLine(CALLSIGN_NUMBER, npc, null));
-        lines.push_back(Pub.GetNicknameId("gcs_misc_thisis+"));
+        lines.Add(Pub.GetNicknameId("gcs_misc_thisis+"));
         add_line(GetDestinationLine(sender));
         add_line(DockClearLine(dock_type, voice));
         add_line(GetLineVariant("gcs_misc_wellwish", "-", voice));
@@ -254,7 +254,7 @@ public partial class GcsDockHail
     public GcsDockHail(SystemInfo? sys, uint from, uint to, float attitude) : base(sys, from, to)
     {
         NpcDirectives? npc = sys.find_ship(receiver);
-        if (npc == null || !UseSenderVoice(this, VOICE_HAIL_DOCK))
+        if (npc == null || !UseSenderVoice(this, VoiceFlags.HailDock))
         {
             system = null;
             return;
@@ -266,9 +266,9 @@ public partial class GcsDockHail
             {
                 case 0:
                     BeginLine(this, 6);
-                    lines.push_back(Pub.GetNicknameId("gcs_misc_thisis+"));
+                    lines.Add(Pub.GetNicknameId("gcs_misc_thisis+"));
                     add_line(GetDestinationLine(sender));
-                    lines.push_back(Pub.GetNicknameId("gcs_misc_to"));
+                    lines.Add(Pub.GetNicknameId("gcs_misc_to"));
                     add_line(GetShipLine(npc));
                     add_line(GetCallSignLine(CALLSIGN_KIND, npc, null));
                     add_line(GetLineVariant("gcs_dockhail_dock_idreq", "-", voice));
@@ -276,10 +276,10 @@ public partial class GcsDockHail
 
                 case 1:
                     BeginLine(this, 7);
-                    lines.push_back(Pub.GetNicknameId("gcs_dockhail_dock_incoming+"));
+                    lines.Add(Pub.GetNicknameId("gcs_dockhail_dock_incoming+"));
                     add_line(GetShipLine(npc));
                     add_line(GetCallSignLine(CALLSIGN_KIND, npc, null));
-                    lines.push_back(Pub.GetNicknameId("gcs_misc_thisis+"));
+                    lines.Add(Pub.GetNicknameId("gcs_misc_thisis+"));
                     add_line(GetDestinationLine(sender));
                     add_line(GetLineVariant("gcs_dockhail_dock_hailmethod", "-", voice));
                     add_line(GetLineVariant("gcs_dockhail_dock_idreq", "-", voice));
@@ -289,7 +289,7 @@ public partial class GcsDockHail
         else
         {
             BeginLine(this, 4);
-            lines.push_back(Pub.GetNicknameId("gcs_dockhail_dock_incoming+"));
+            lines.Add(Pub.GetNicknameId("gcs_dockhail_dock_incoming+"));
             add_line(GetShipLine(npc));
             add_line(GetCallSignLine(CALLSIGN_KIND, npc, null));
             add_line(GetLineVariant("gcs_dhail_nopermission", "-", voice));
@@ -302,7 +302,7 @@ public partial class GcsDockHailReceived
     public GcsDockHailReceived(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
         NpcDirectives? npc = sys.find_ship(receiver);
-        if (npc == null || !UseSenderVoice(this, VOICE_HAIL_DOCK))
+        if (npc == null || !UseSenderVoice(this, VoiceFlags.HailDock))
         {
             system = null;
             return;
@@ -322,7 +322,7 @@ public partial class GcsDockHailAnswer
     public GcsDockHailAnswer(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
         NpcDirectives? npc = sys.find_ship(sender);
-        if (npc == null || !UseSenderVoice(this, VOICE_HAIL_HAILEE))
+        if (npc == null || !UseSenderVoice(this, VoiceFlags.HailHailee))
         {
             system = null;
             return;
@@ -330,7 +330,7 @@ public partial class GcsDockHailAnswer
 
         DrawSingleVariant();
         BeginLine(this, 5);
-        lines.push_back(Pub.GetNicknameId("gcs_misc_thisis+"));
+        lines.Add(Pub.GetNicknameId("gcs_misc_thisis+"));
         add_line(GetFactionLine(npc));
         add_line(GetCallSignLine(CALLSIGN_DESIGNATION, npc, null));
         add_line(GetCallSignLine(CALLSIGN_WING, npc, "-"));
@@ -342,7 +342,7 @@ public partial class GcsDockHailAngry
 {
     public GcsDockHailAngry(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
-        if (!UseSenderVoice(this, VOICE_HAIL_HAILEE))
+        if (!UseSenderVoice(this, VoiceFlags.HailHailee))
         {
             return;
         }
@@ -358,7 +358,7 @@ public partial class GcsGoingTo
     public GcsGoingTo(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
         NpcShip? npc = sys.find_npc_ship(sender);
-        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VOICE_HAIL_HAILEE))
+        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VoiceFlags.HailHailee))
         {
             system = null;
             return;
@@ -379,7 +379,7 @@ public partial class GcsPatrolHome
     public GcsPatrolHome(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
         NpcShip? npc = sys.find_npc_ship(sender);
-        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VOICE_HAIL_HAILEE))
+        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VoiceFlags.HailHailee))
         {
             system = null;
             return;
@@ -400,7 +400,7 @@ public partial class GcsPatrolWaypoints
     public GcsPatrolWaypoints(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
         NpcShip? npc = sys.find_npc_ship(sender);
-        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VOICE_HAIL_HAILEE))
+        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VoiceFlags.HailHailee))
         {
             system = null;
             return;
@@ -417,14 +417,14 @@ public partial class GcsPatrolWaypoints
         BeginLine(this, 3);
         if (InGroup(npc))
         {
-            lines.push_back(Pub.GetNicknameId(count == 1 ? "gcs_patrol_wehaveonly+" : "gcs_patrol_wehave+"));
+            lines.Add(Pub.GetNicknameId(count == 1 ? "gcs_patrol_wehaveonly+" : "gcs_patrol_wehave+"));
         }
         else
         {
-            lines.push_back(Pub.GetNicknameId(count == 1 ? "gcs_patrol_ihaveonly+" : "gcs_patrol_ihave+"));
+            lines.Add(Pub.GetNicknameId(count == 1 ? "gcs_patrol_ihaveonly+" : "gcs_patrol_ihave+"));
         }
         add_line(NumberText(count, ""));
-        lines.push_back(Pub.GetNicknameId(count == 1 ? "gcs_patrol_morewptogo-" : "gcs_patrol_morewpstogo-"));
+        lines.Add(Pub.GetNicknameId(count == 1 ? "gcs_patrol_morewptogo-" : "gcs_patrol_morewpstogo-"));
     }
 }
 
@@ -433,7 +433,7 @@ public partial class GcsTradeCargo
     public GcsTradeCargo(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
         NpcShip? npc = sys.find_npc_ship(sender);
-        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VOICE_HAIL_HAILEE))
+        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VoiceFlags.HailHailee))
         {
             system = null;
             return;
@@ -460,7 +460,7 @@ public partial class GcsTradeCargo
             add_line(GetLineVariant(NumberLine("gcs_trade_wanttoget", InGroup(npc), ""), "+", voice));
             add_line(GetGoodLine(wanted));
         }
-        lines.push_back(Pub.GetNicknameId(good != 0 ? "gcs_misc_to" : "gcs_misc_from"));
+        lines.Add(Pub.GetNicknameId(good != 0 ? "gcs_misc_to" : "gcs_misc_from"));
 
         uint home = 0, destination = 0;
         GetRoute(npc, ref home, ref destination);
@@ -473,7 +473,7 @@ public partial class GcsTradeHome
     public GcsTradeHome(SystemInfo? sys, uint from, uint to) : base(sys, from, to)
     {
         NpcShip? npc = sys.find_npc_ship(sender);
-        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VOICE_HAIL_HAILEE))
+        if (npc == null || npc.get_behavior() == null || !UseSenderVoice(this, VoiceFlags.HailHailee))
         {
             system = null;
             return;

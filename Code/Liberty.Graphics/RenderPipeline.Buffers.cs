@@ -5,7 +5,7 @@ using Liberty.Platform;
 
 namespace Liberty.Graphics;
 
-public sealed unsafe partial class RenderPipeline
+public sealed partial class RenderPipeline
 {
     private const uint ReadFlag = 1;
     private const uint ScratchIndexCount = 0x4000;
@@ -16,7 +16,7 @@ public sealed unsafe partial class RenderPipeline
     private GeometryBuffer? scratchIndices;
     private uint copyVertexBuffer;
 
-    private readonly Dictionary<uint, (uint Format, uint Count)> managedBuffers = [];
+    private readonly Dictionary<uint, (VertexFormat Format, uint Count)> managedBuffers = [];
     private readonly List<uint> availableBuffers = [];
 
     private uint selectedVertexBuffer;
@@ -69,9 +69,9 @@ public sealed unsafe partial class RenderPipeline
         scratchIndices?.Release();
     }
 
-    private void CreateBufferMemory() => scratchIndices!.Create(0, ScratchIndexCount);
+    private void CreateBufferMemory() => scratchIndices!.Create(VertexFormat.None, ScratchIndexCount);
 
-    public GraphicsResult CreateVertexBuffer(uint vertexFormat, uint count, uint flags, out uint id)
+    public GraphicsResult CreateVertexBuffer(VertexFormat vertexFormat, uint count, uint flags, out uint id)
     {
         id = 0;
         if (device == null)
@@ -106,25 +106,21 @@ public sealed unsafe partial class RenderPipeline
         buffer.Dispose();
     }
 
-    public GraphicsResult LockVertexBuffer(uint id, uint* start, uint count, out void* data)
+    public GraphicsResult LockVertexBuffer(uint id, ref uint start, uint count, out Memory<byte> data)
     {
-        data = null;
+        data = default;
         GeometryBuffer? buffer = device != null ? VertexBufferOf(id) : null;
         if (buffer == null)
         {
             return GraphicsResult.Invalid;
         }
-        byte* locked = buffer.Lock(start != null ? *start : 0, count, out uint startAt);
-        if (locked == null)
+        if (!buffer.Lock(start, count, out uint startAt))
         {
             Log.Warning("vb_lock: the vertex buffer could not be locked");
             return GraphicsResult.Failed;
         }
-        if (start != null)
-        {
-            *start = startAt;
-        }
-        data = locked;
+        start = startAt;
+        data = buffer.LockedVertices;
         return GraphicsResult.Ok;
     }
 
@@ -171,21 +167,7 @@ public sealed unsafe partial class RenderPipeline
     public GraphicsResult IsVertexBuffer(uint id) =>
         device != null && VertexBufferOf(id) is { HasMemory: true } ? GraphicsResult.Ok : GraphicsResult.Failed;
 
-    public GraphicsResult GetVertexBuffer(uint id, out uint vertexFormat, out void* locked)
-    {
-        vertexFormat = 0;
-        locked = null;
-        GeometryBuffer? buffer = device != null ? VertexBufferOf(id) : null;
-        if (buffer == null || !buffer.HasMemory)
-        {
-            return GraphicsResult.Failed;
-        }
-        vertexFormat = buffer.VertexFormat;
-        locked = buffer.Locked;
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult GetCopyVertexBuffer(uint vertexFormat, uint count, out uint id)
+    public GraphicsResult GetCopyVertexBuffer(VertexFormat vertexFormat, uint count, out uint id)
     {
         id = 0;
         if (device == null)
@@ -206,25 +188,25 @@ public sealed unsafe partial class RenderPipeline
         return GraphicsResult.Ok;
     }
 
-    public GraphicsResult AcquireVertexBuffer(uint vertexFormat, uint count, out VertexAcquire acquired)
+    public GraphicsResult AcquireVertexBuffer(VertexFormat vertexFormat, uint count, out VertexAcquire acquired)
     {
         acquired = default;
         if (device == null)
         {
             return GraphicsResult.Failed;
         }
-        uint items = vertexFormat & ~VertexFormat.TextureCountMask;
-        uint sets = vertexFormat & VertexFormat.TextureCountMask;
+        VertexFormat items = vertexFormat & ~VertexFormat.TextureCountMask;
+        VertexFormat sets = vertexFormat & VertexFormat.TextureCountMask;
         for (int index = 0; index < availableBuffers.Count; index++)
         {
             uint id = availableBuffers[index];
-            (uint format, uint size) = managedBuffers[id];
+            (VertexFormat format, uint size) = managedBuffers[id];
             if ((format & ~VertexFormat.TextureCountMask & items) != items || (format & VertexFormat.TextureCountMask) != sets || size < count)
             {
                 continue;
             }
             uint start = 0;
-            if (LockVertexBuffer(id, &start, count, out void* data) != GraphicsResult.Ok)
+            if (LockVertexBuffer(id, ref start, count, out Memory<byte> data) != GraphicsResult.Ok)
             {
                 continue;
             }
@@ -241,7 +223,7 @@ public sealed unsafe partial class RenderPipeline
             return GraphicsResult.Failed;
         }
         uint offset = 0;
-        if (LockVertexBuffer(created, &offset, count, out void* memory) != GraphicsResult.Ok)
+        if (LockVertexBuffer(created, ref offset, count, out Memory<byte> memory) != GraphicsResult.Ok)
         {
             Log.Warning("acquire_vertex_buffer: lock_vb failed");
             DestroyVertexBuffer(created);
@@ -304,7 +286,7 @@ public sealed unsafe partial class RenderPipeline
             return GraphicsResult.Failed;
         }
         GeometryBuffer buffer = new(device, isIndexBuffer: true, dynamic: (flags & ReadFlag) != 0);
-        if (!buffer.Create(0, count))
+        if (!buffer.Create(VertexFormat.None, count))
         {
             Log.Warning("create_ib: the index buffer could not be made");
             return GraphicsResult.Failed;
@@ -331,25 +313,21 @@ public sealed unsafe partial class RenderPipeline
         buffer.Dispose();
     }
 
-    public GraphicsResult LockIndexBuffer(uint id, uint* start, uint count, out void* data)
+    public GraphicsResult LockIndexBuffer(uint id, ref uint start, uint count, out Memory<ushort> indices)
     {
-        data = null;
+        indices = default;
         GeometryBuffer? buffer = device != null ? IndexBufferOf(id) : null;
         if (buffer == null)
         {
             return GraphicsResult.Invalid;
         }
-        byte* locked = buffer.Lock(start != null ? *start : 0, count, out uint startAt);
-        if (locked == null)
+        if (!buffer.Lock(start, count, out uint startAt))
         {
             Log.Warning("ib_lock: the index buffer could not be locked");
             return GraphicsResult.Failed;
         }
-        if (start != null)
-        {
-            *start = startAt;
-        }
-        data = locked;
+        start = startAt;
+        indices = buffer.LockedIndices;
         return GraphicsResult.Ok;
     }
 

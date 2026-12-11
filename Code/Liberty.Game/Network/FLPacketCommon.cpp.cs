@@ -7,7 +7,7 @@ public partial class CDAPValuePacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(value))
+            !WriteUInt32(value))
         {
             return PACKET_E_WRITE;
         }
@@ -17,7 +17,7 @@ public partial class CDAPValuePacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref value))
+        if (!ReadUInt32(ref value))
         {
             return stream.error;
         }
@@ -30,8 +30,8 @@ public partial class CDAPValuePairPacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(first) ||
-            !Write<uint>(second))
+            !WriteUInt32(first) ||
+            !WriteUInt32(second))
         {
             return PACKET_E_WRITE;
         }
@@ -41,8 +41,8 @@ public partial class CDAPValuePairPacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref first) ||
-            !Read<uint>(ref second))
+        if (!ReadUInt32(ref first) ||
+            !ReadUInt32(ref second))
         {
             return stream.error;
         }
@@ -55,9 +55,9 @@ public partial class CDAPValueTripletPacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(first) ||
-            !Write<uint>(second) ||
-            !Write<uint>(third))
+            !WriteUInt32(first) ||
+            !WriteUInt32(second) ||
+            !WriteUInt32(third))
         {
             return PACKET_E_WRITE;
         }
@@ -67,9 +67,9 @@ public partial class CDAPValueTripletPacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref first) ||
-            !Read<uint>(ref second) ||
-            !Read<uint>(ref third))
+        if (!ReadUInt32(ref first) ||
+            !ReadUInt32(ref second) ||
+            !ReadUInt32(ref third))
         {
             return stream.error;
         }
@@ -82,7 +82,7 @@ public partial class CDAPFloatPacket
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<float>(value))
+            !WriteSingle(value))
         {
             return PACKET_E_WRITE;
         }
@@ -92,7 +92,7 @@ public partial class CDAPFloatPacket
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<float>(ref value))
+        if (!ReadSingle(ref value))
         {
             return stream.error;
         }
@@ -105,14 +105,14 @@ public partial class CDAPCollisionGroupList
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<ushort>((ushort)groups.size()))
+            !WriteUInt16((ushort)groups.Count))
         {
             return PACKET_E_WRITE;
         }
         foreach (CollisionGroupDesc group in groups)
         {
-            if (!Write<ushort>(group.id) ||
-                !Write<float>(group.health))
+            if (!WriteUInt16(group.id) ||
+                !WriteSingle(group.health))
             {
                 return PACKET_E_WRITE;
             }
@@ -123,22 +123,22 @@ public partial class CDAPCollisionGroupList
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        groups.clear();
+        groups.Clear();
 
         ushort count = 0;
-        if (!Read<ushort>(ref count))
+        if (!ReadUInt16(ref count))
         {
             return stream.error;
         }
         for (ushort i = 0; i < count; i++)
         {
             CollisionGroupDesc group = default;
-            if (!Read<ushort>(ref group.id) ||
-                !Read<float>(ref group.health))
+            if (!ReadUInt16(ref group.id) ||
+                !ReadSingle(ref group.health))
             {
                 return stream.error;
             }
-            groups.push_back(group);
+            groups.Add(group);
         }
         return EndRead(ref read);
     }
@@ -154,15 +154,15 @@ public partial class CDAPUpdateObject
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<sbyte>(data.state) ||
-            !Write<uint>(data.objID) ||
-            !Write<PacketVector>(data.pos) ||
-            !Write<sbyte>(PackUnit(data.dir.x)) ||
-            !Write<sbyte>(PackUnit(data.dir.y)) ||
-            !Write<sbyte>(PackUnit(data.dir.z)) ||
-            !Write<sbyte>(PackUnit(data.dir.w)) ||
-            !Write<sbyte>(PackUnit(data.throttle)) ||
-            !Write<float>(data.timestamp))
+            !WriteSByte(data.state) ||
+            !WriteUInt32(data.objID) ||
+            !WriteVector(data.pos) ||
+            !WriteSByte(PackUnit(data.dir.x)) ||
+            !WriteSByte(PackUnit(data.dir.y)) ||
+            !WriteSByte(PackUnit(data.dir.z)) ||
+            !WriteSByte(PackUnit(data.dir.w)) ||
+            !WriteSByte(PackUnit(data.throttle)) ||
+            !WriteSingle(data.timestamp))
         {
             return PACKET_E_WRITE;
         }
@@ -173,13 +173,13 @@ public partial class CDAPUpdateObject
     {
         BeginRead(buffer, maxSize);
         sbyte x = 0, y = 0, z = 0, w = 0, throttle = 0;
-        if (!Read<sbyte>(ref data.state) ||
-            !Read<uint>(ref data.objID) ||
-            !Read<PacketVector>(ref data.pos) ||
-            !Read<sbyte>(ref x) ||
-            !Read<sbyte>(ref y) ||
-            !Read<sbyte>(ref z) ||
-            !Read<sbyte>(ref w))
+        if (!ReadSByte(ref data.state) ||
+            !ReadUInt32(ref data.objID) ||
+            !ReadVector(ref data.pos) ||
+            !ReadSByte(ref x) ||
+            !ReadSByte(ref y) ||
+            !ReadSByte(ref z) ||
+            !ReadSByte(ref w))
         {
             return stream.error;
         }
@@ -188,13 +188,13 @@ public partial class CDAPUpdateObject
         data.dir.z = UnpackUnit(z);
         data.dir.w = UnpackUnit(w);
 
-        if (!Read<sbyte>(ref throttle))
+        if (!ReadSByte(ref throttle))
         {
             return stream.error;
         }
         data.throttle = UnpackUnit(throttle);
 
-        if (!Read<float>(ref data.timestamp))
+        if (!ReadSingle(ref data.timestamp))
         {
             return stream.error;
         }
@@ -213,69 +213,69 @@ public partial class CDAPFireWeapon
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(@object))
+            !WriteUInt32(@object))
         {
             return PACKET_E_WRITE;
         }
 
-        byte flags = 0;
+        FireWeaponFlags flags = 0;
         float x = (float)global::System.Math.Abs((double)target.x);
         if (x < 64.0)
         {
-            flags = FIREWEAPON_X_BYTE;
+            flags = FireWeaponFlags.XByte;
         }
         else if (x < 8192.0)
         {
-            flags = FIREWEAPON_X_SHORT;
+            flags = FireWeaponFlags.XShort;
         }
         float y = (float)global::System.Math.Abs((double)target.y);
         if (y < 64.0)
         {
-            flags |= FIREWEAPON_Y_BYTE;
+            flags |= FireWeaponFlags.YByte;
         }
         else if (y < 8192.0)
         {
-            flags |= FIREWEAPON_Y_SHORT;
+            flags |= FireWeaponFlags.YShort;
         }
         if (global::System.Math.Abs((double)target.z) < 64.0)
         {
-            flags |= FIREWEAPON_Z_BYTE;
+            flags |= FireWeaponFlags.ZByte;
         }
-        if (hpIds.size() == 1)
+        if (hpIds.Count == 1)
         {
-            flags |= FIREWEAPON_ONE;
+            flags |= FireWeaponFlags.OneHardpoint;
         }
 
-        bool writeCoordinate(float value, byte byteFlag, byte shortFlag)
+        bool writeCoordinate(float value, FireWeaponFlags byteFlag, FireWeaponFlags shortFlag)
         {
-            if ((flags & byteFlag) != 0)
+            if (flags.HasFlag(byteFlag))
             {
-                return Write<sbyte>((sbyte)PacketTruncate(value * (1.0f / 64.0f) * 127.0));
+                return WriteSByte((sbyte)PacketTruncate(value * (1.0f / 64.0f) * 127.0));
             }
-            if ((flags & shortFlag) != 0)
+            if (flags.HasFlag(shortFlag))
             {
-                return Write<short>((short)PacketTruncate(value * (1.0f / 8192.0f) * 32767.0));
+                return WriteInt16((short)PacketTruncate(value * (1.0f / 8192.0f) * 32767.0));
             }
-            return Write<float>(value);
+            return WriteSingle(value);
         }
 
-        if (!Write<byte>(flags) ||
-            !writeCoordinate(target.x, FIREWEAPON_X_BYTE, FIREWEAPON_X_SHORT) ||
-            !writeCoordinate(target.y, FIREWEAPON_Y_BYTE, FIREWEAPON_Y_SHORT) ||
-            !writeCoordinate(target.z, FIREWEAPON_Z_BYTE, FIREWEAPON_Z_SHORT))
+        if (!WriteByte((byte)flags) ||
+            !writeCoordinate(target.x, FireWeaponFlags.XByte, FireWeaponFlags.XShort) ||
+            !writeCoordinate(target.y, FireWeaponFlags.YByte, FireWeaponFlags.YShort) ||
+            !writeCoordinate(target.z, FireWeaponFlags.ZByte, FireWeaponFlags.ZShort))
         {
             return PACKET_E_WRITE;
         }
 
-        byte count = (byte)hpIds.size();
-        if (count != 1 && !Write<byte>(count))
+        byte count = (byte)hpIds.Count;
+        if (count != 1 && !WriteByte(count))
         {
             return PACKET_E_WRITE;
         }
 
         foreach (ushort id in hpIds)
         {
-            if (!Write<ushort>(id))
+            if (!WriteUInt16(id))
             {
                 return PACKET_E_WRITE;
             }
@@ -286,55 +286,56 @@ public partial class CDAPFireWeapon
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref @object))
+        if (!ReadUInt32(ref @object))
         {
             return stream.error;
         }
 
-        byte flags = 0;
-        if (!Read<byte>(ref flags))
+        byte bits = 0;
+        if (!ReadByte(ref bits))
         {
             return stream.error;
         }
+        FireWeaponFlags flags = (FireWeaponFlags)bits;
 
-        bool readCoordinate(ref float value, byte byteFlag, byte shortFlag)
+        bool readCoordinate(ref float value, FireWeaponFlags byteFlag, FireWeaponFlags shortFlag)
         {
-            if ((flags & byteFlag) != 0)
+            if (flags.HasFlag(byteFlag))
             {
                 sbyte packed = 0;
-                if (!Read<sbyte>(ref packed))
+                if (!ReadSByte(ref packed))
                 {
                     return false;
                 }
                 value = (float)(packed * (64.0 / 127.0));
                 return true;
             }
-            if ((flags & shortFlag) != 0)
+            if (flags.HasFlag(shortFlag))
             {
                 short packed = 0;
-                if (!Read<short>(ref packed))
+                if (!ReadInt16(ref packed))
                 {
                     return false;
                 }
                 value = (float)(packed * (8192.0 / 32767.0));
                 return true;
             }
-            return Read<float>(ref value);
+            return ReadSingle(ref value);
         }
 
-        if (!readCoordinate(ref target.x, FIREWEAPON_X_BYTE, FIREWEAPON_X_SHORT) ||
-            !readCoordinate(ref target.y, FIREWEAPON_Y_BYTE, FIREWEAPON_Y_SHORT) ||
-            !readCoordinate(ref target.z, FIREWEAPON_Z_BYTE, FIREWEAPON_Z_SHORT))
+        if (!readCoordinate(ref target.x, FireWeaponFlags.XByte, FireWeaponFlags.XShort) ||
+            !readCoordinate(ref target.y, FireWeaponFlags.YByte, FireWeaponFlags.YShort) ||
+            !readCoordinate(ref target.z, FireWeaponFlags.ZByte, FireWeaponFlags.ZShort))
         {
             return stream.error;
         }
 
         byte count = 0;
-        if ((flags & FIREWEAPON_ONE) != 0)
+        if (flags.HasFlag(FireWeaponFlags.OneHardpoint))
         {
             count = 1;
         }
-        else if (!Read<byte>(ref count))
+        else if (!ReadByte(ref count))
         {
             return stream.error;
         }
@@ -342,11 +343,11 @@ public partial class CDAPFireWeapon
         for (byte i = 0; i < count; i++)
         {
             ushort id = 0;
-            if (!Read<ushort>(ref id))
+            if (!ReadUInt16(ref id))
             {
                 return stream.error;
             }
-            hpIds.push_back(id);
+            hpIds.Add(id);
         }
         return EndRead(ref read);
     }
@@ -362,10 +363,10 @@ public partial class CDAPSetTarget
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<uint>(target) ||
-            !Write<ushort>(slot) ||
-            !Write<ushort>(subObjID))
+            !WriteUInt32(ship) ||
+            !WriteUInt32(target) ||
+            !WriteUInt16(slot) ||
+            !WriteUInt16(subObjID))
         {
             return PACKET_E_WRITE;
         }
@@ -375,10 +376,10 @@ public partial class CDAPSetTarget
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<uint>(ref target) ||
-            !Read<ushort>(ref slot) ||
-            !Read<ushort>(ref subObjID))
+        if (!ReadUInt32(ref ship) ||
+            !ReadUInt32(ref target) ||
+            !ReadUInt16(ref slot) ||
+            !ReadUInt16(ref subObjID))
         {
             return stream.error;
         }
@@ -411,10 +412,10 @@ public partial class CDAPChatMsg
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(dataSize) ||
+            !WriteUInt32(dataSize) ||
             !WriteBytes(data, dataSize) ||
-            !Write<uint>(to.value()) ||
-            !Write<uint>(from.value()))
+            !WriteUInt32(to.value()) ||
+            !WriteUInt32(from.value()))
         {
             return PACKET_E_WRITE;
         }
@@ -426,10 +427,10 @@ public partial class CDAPChatMsg
         BeginRead(buffer, maxSize);
         data = null;
         uint toValue = 0, fromValue = 0;
-        if (!Read<uint>(ref dataSize) ||
-            !ReadArray(ref data, dataSize) ||
-            !Read<uint>(ref toValue) ||
-            !Read<uint>(ref fromValue))
+        if (!ReadUInt32(ref dataSize) ||
+            !ReadByteArray(ref data, dataSize) ||
+            !ReadUInt32(ref toValue) ||
+            !ReadUInt32(ref fromValue))
         {
             return stream.error;
         }
@@ -449,9 +450,9 @@ public partial class CDAPActivateEquip
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<ushort>(id) ||
-            !Write<bool>(activate))
+            !WriteUInt32(ship) ||
+            !WriteUInt16(id) ||
+            !WriteBool(activate))
         {
             return PACKET_E_WRITE;
         }
@@ -461,9 +462,9 @@ public partial class CDAPActivateEquip
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<ushort>(ref id) ||
-            !Read<bool>(ref activate))
+        if (!ReadUInt32(ref ship) ||
+            !ReadUInt16(ref id) ||
+            !ReadBool(ref activate))
         {
             return stream.error;
         }
@@ -481,9 +482,9 @@ public partial class CDAPActivateCruise
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<bool>(activate) ||
-            !Write<bool>(disrupted))
+            !WriteUInt32(ship) ||
+            !WriteBool(activate) ||
+            !WriteBool(disrupted))
         {
             return PACKET_E_WRITE;
         }
@@ -493,9 +494,9 @@ public partial class CDAPActivateCruise
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<bool>(ref activate) ||
-            !Read<bool>(ref disrupted))
+        if (!ReadUInt32(ref ship) ||
+            !ReadBool(ref activate) ||
+            !ReadBool(ref disrupted))
         {
             return stream.error;
         }
@@ -513,8 +514,8 @@ public partial class CDAPActivateThrusters
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<bool>(activate))
+            !WriteUInt32(ship) ||
+            !WriteBool(activate))
         {
             return PACKET_E_WRITE;
         }
@@ -524,8 +525,8 @@ public partial class CDAPActivateThrusters
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<bool>(ref activate))
+        if (!ReadUInt32(ref ship) ||
+            !ReadBool(ref activate))
         {
             return stream.error;
         }
@@ -543,10 +544,10 @@ public partial class CDAPGoTradelane
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<uint>(ring1) ||
-            !Write<uint>(ring2) ||
-            !Write<bool>(instant))
+            !WriteUInt32(ship) ||
+            !WriteUInt32(ring1) ||
+            !WriteUInt32(ring2) ||
+            !WriteBool(instant))
         {
             return PACKET_E_WRITE;
         }
@@ -556,10 +557,10 @@ public partial class CDAPGoTradelane
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<uint>(ref ring1) ||
-            !Read<uint>(ref ring2) ||
-            !Read<bool>(ref instant))
+        if (!ReadUInt32(ref ship) ||
+            !ReadUInt32(ref ring1) ||
+            !ReadUInt32(ref ring2) ||
+            !ReadBool(ref instant))
         {
             return stream.error;
         }
@@ -577,9 +578,9 @@ public partial class CDAPStopTradelane
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<uint>(ring1) ||
-            !Write<uint>(ring2))
+            !WriteUInt32(ship) ||
+            !WriteUInt32(ring1) ||
+            !WriteUInt32(ring2))
         {
             return PACKET_E_WRITE;
         }
@@ -589,9 +590,9 @@ public partial class CDAPStopTradelane
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<uint>(ref ring1) ||
-            !Read<uint>(ref ring2))
+        if (!ReadUInt32(ref ship) ||
+            !ReadUInt32(ref ring1) ||
+            !ReadUInt32(ref ring2))
         {
             return stream.error;
         }
@@ -609,7 +610,7 @@ public partial class CDAPPlayerTrade
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<byte>((byte)kind))
+            !WriteByte((byte)kind))
         {
             return PACKET_E_WRITE;
         }
@@ -618,38 +619,38 @@ public partial class CDAPPlayerTrade
         bool done = true;
         switch (kind)
         {
-            case PLAYERTRADE_INITIATE:
-            case PLAYERTRADE_REQUEST:
-            case PLAYERTRADE_STOP_REQUEST:
-                done = Write<uint>(target);
+            case PlayerTradeEvent.Initiate:
+            case PlayerTradeEvent.Request:
+            case PlayerTradeEvent.StopRequest:
+                done = WriteUInt32(target);
                 break;
 
-            case PLAYERTRADE_TERMINATE:
-                done = Write<sbyte>((sbyte)reason);
+            case PlayerTradeEvent.Terminate:
+                done = WriteSByte((sbyte)reason);
                 break;
 
-            case PLAYERTRADE_SET_MONEY:
-                done = Write<uint>(money) &&
-                    (!server || Write<uint>(target));
+            case PlayerTradeEvent.SetMoney:
+                done = WriteUInt32(money) &&
+                    (!server || WriteUInt32(target));
                 break;
 
-            case PLAYERTRADE_ADD_EQUIP:
-                done = Write<uint>(archID) &&
-                    Write<uint>(count) &&
-                    Write<float>(status) &&
-                    Write<ushort>(id) &&
-                    (!server || Write<uint>(target));
+            case PlayerTradeEvent.AddEquip:
+                done = WriteUInt32(archID) &&
+                    WriteUInt32(count) &&
+                    WriteSingle(status) &&
+                    WriteUInt16(id) &&
+                    (!server || WriteUInt32(target));
                 break;
 
-            case PLAYERTRADE_DEL_EQUIP:
-                done = Write<uint>(archID) &&
-                    Write<uint>(count) &&
-                    Write<ushort>(id) &&
-                    (!server || Write<uint>(target));
+            case PlayerTradeEvent.DelEquip:
+                done = WriteUInt32(archID) &&
+                    WriteUInt32(count) &&
+                    WriteUInt16(id) &&
+                    (!server || WriteUInt32(target));
                 break;
 
-            case PLAYERTRADE_ACCEPT:
-                done = Write<bool>(accept);
+            case PlayerTradeEvent.Accept:
+                done = WriteBool(accept);
                 break;
         }
 
@@ -663,47 +664,49 @@ public partial class CDAPPlayerTrade
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<byte, uint>(ref kind))
+        byte kindByte = 0;
+        if (!ReadByte(ref kindByte))
         {
             return stream.error;
         }
+        kind = (PlayerTradeEvent)kindByte;
 
         bool client = !IsMPServer();
         bool done = true;
         switch (kind)
         {
-            case PLAYERTRADE_INITIATE:
-            case PLAYERTRADE_REQUEST:
-            case PLAYERTRADE_STOP_REQUEST:
-                done = Read<uint>(ref target);
+            case PlayerTradeEvent.Initiate:
+            case PlayerTradeEvent.Request:
+            case PlayerTradeEvent.StopRequest:
+                done = ReadUInt32(ref target);
                 break;
 
-            case PLAYERTRADE_TERMINATE:
-                done = Read<sbyte, uint>(ref reason);
+            case PlayerTradeEvent.Terminate:
+                done = ReadSByte(ref reason);
                 break;
 
-            case PLAYERTRADE_SET_MONEY:
-                done = Read<uint>(ref money) &&
-                    (!client || Read<uint>(ref target));
+            case PlayerTradeEvent.SetMoney:
+                done = ReadUInt32(ref money) &&
+                    (!client || ReadUInt32(ref target));
                 break;
 
-            case PLAYERTRADE_ADD_EQUIP:
-                done = Read<uint>(ref archID) &&
-                    Read<uint>(ref count) &&
-                    Read<float>(ref status) &&
-                    Read<ushort>(ref id) &&
-                    (!client || Read<uint>(ref target));
+            case PlayerTradeEvent.AddEquip:
+                done = ReadUInt32(ref archID) &&
+                    ReadUInt32(ref count) &&
+                    ReadSingle(ref status) &&
+                    ReadUInt16(ref id) &&
+                    (!client || ReadUInt32(ref target));
                 break;
 
-            case PLAYERTRADE_DEL_EQUIP:
-                done = Read<uint>(ref archID) &&
-                    Read<uint>(ref count) &&
-                    Read<ushort>(ref id) &&
-                    (!client || Read<uint>(ref target));
+            case PlayerTradeEvent.DelEquip:
+                done = ReadUInt32(ref archID) &&
+                    ReadUInt32(ref count) &&
+                    ReadUInt16(ref id) &&
+                    (!client || ReadUInt32(ref target));
                 break;
 
-            case PLAYERTRADE_ACCEPT:
-                done = Read<bool>(ref accept);
+            case PlayerTradeEvent.Accept:
+                done = ReadBool(ref accept);
                 break;
         }
 
@@ -725,9 +728,9 @@ public partial class CDAPJettisonCargo
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<ushort>(slot) ||
-            !Write<uint>(count))
+            !WriteUInt32(ship) ||
+            !WriteUInt16(slot) ||
+            !WriteUInt32(count))
         {
             return PACKET_E_WRITE;
         }
@@ -737,9 +740,9 @@ public partial class CDAPJettisonCargo
     public override int UnSerialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!Read<uint>(ref ship) ||
-            !Read<ushort>(ref slot) ||
-            !Read<uint>(ref count))
+        if (!ReadUInt32(ref ship) ||
+            !ReadUInt16(ref slot) ||
+            !ReadUInt32(ref count))
         {
             return stream.error;
         }
@@ -757,15 +760,15 @@ public partial class CDAPTractorObjects
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(ship) ||
-            !Write<ushort>(tractor) ||
-            !Write<ushort>((ushort)objects.size()))
+            !WriteUInt32(ship) ||
+            !WriteUInt16(tractor) ||
+            !WriteUInt16((ushort)objects.Count))
         {
             return PACKET_E_WRITE;
         }
         foreach (uint @object in objects)
         {
-            if (!Write<uint>(@object))
+            if (!WriteUInt32(@object))
             {
                 return PACKET_E_WRITE;
             }
@@ -777,20 +780,20 @@ public partial class CDAPTractorObjects
     {
         BeginRead(buffer, maxSize);
         ushort count = 0;
-        if (!Read<uint>(ref ship) ||
-            !Read<ushort>(ref tractor) ||
-            !Read<ushort>(ref count))
+        if (!ReadUInt32(ref ship) ||
+            !ReadUInt16(ref tractor) ||
+            !ReadUInt16(ref count))
         {
             return stream.error;
         }
         for (ushort i = 0; i < count; i++)
         {
             uint @object = 0;
-            if (!Read<uint>(ref @object))
+            if (!ReadUInt32(ref @object))
             {
                 return stream.error;
             }
-            objects.push_back(@object);
+            objects.Add(@object);
         }
         return EndRead(ref read);
     }
@@ -808,7 +811,7 @@ public partial class CDAPPopUpDialog
         if (!BeginWrite(buffer, maxSize) ||
             !WriteFmtStr(title) ||
             !WriteFmtStr(text) ||
-            !Write<uint>(button))
+            !WriteUInt32(button))
         {
             return PACKET_E_WRITE;
         }
@@ -820,7 +823,7 @@ public partial class CDAPPopUpDialog
         BeginRead(buffer, maxSize);
         if (!ReadFmtStr(title) ||
             !ReadFmtStr(text) ||
-            !Read<uint>(ref button))
+            !ReadUInt32(ref button))
         {
             return stream.error;
         }
@@ -839,8 +842,8 @@ public partial class CDAPSetWeaponGroup
     {
         uint size = (uint)groups.Length;
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(size) ||
-            !WriteBytes(TextBytes<sbyte>(groups), size))
+            !WriteUInt32(size) ||
+            !WriteBytes(AnsiBytes(groups), size))
         {
             return PACKET_E_WRITE;
         }
@@ -851,14 +854,14 @@ public partial class CDAPSetWeaponGroup
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
-        if (!Read<uint>(ref size) ||
+        if (!ReadUInt32(ref size) ||
             !CanRead(size))
         {
             return stream.error;
         }
         byte[] bytes = new byte[size];
         bool result = ReadBytes(bytes, size);
-        groups = TextOf<sbyte>(bytes);
+        groups = global::System.Text.Encoding.Latin1.GetString(bytes);
         if (!result)
         {
             return stream.error;
@@ -876,17 +879,17 @@ public partial class CDAPSetVisitedState
 
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
-        uint count = (uint)visits.size();
+        uint count = (uint)visits.Count;
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(sizeof(int) + count * VISIT_ENTRY_SIZE) ||
-            !Write<int>((int)count))
+            !WriteUInt32(sizeof(int) + count * VISIT_ENTRY_SIZE) ||
+            !WriteInt32((int)count))
         {
             return PACKET_E_WRITE;
         }
         foreach (VisitEntry visit in visits)
         {
-            if (!Write<uint>(visit.id) ||
-                !Write<byte>(visit.flags))
+            if (!WriteUInt32(visit.id) ||
+                !WriteByte((byte)visit.flags))
             {
                 return PACKET_E_WRITE;
             }
@@ -899,8 +902,8 @@ public partial class CDAPSetVisitedState
         BeginRead(buffer, maxSize);
         uint size = 0;
         int count = 0;
-        if (!Read<uint>(ref size) ||
-            !Read<int>(ref count))
+        if (!ReadUInt32(ref size) ||
+            !ReadInt32(ref count))
         {
             return stream.error;
         }
@@ -913,14 +916,17 @@ public partial class CDAPSetVisitedState
             return stream.error;
         }
 
-        visits.resize(count);
-        foreach (ref VisitEntry visit in visits)
+        for (int i = 0; i < count; i++)
         {
-            if (!Read<uint>(ref visit.id) ||
-                !Read<byte>(ref visit.flags))
+            VisitEntry visit = default;
+            byte flags = 0;
+            if (!ReadUInt32(ref visit.id) ||
+                !ReadByte(ref flags))
             {
                 return stream.error;
             }
+            visit.flags = (VisitFlags)flags;
+            visits.Add(visit);
         }
         return EndRead(ref read);
     }
@@ -935,22 +941,22 @@ public partial class CDAPRequestBestPath
 
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
-        uint count = (uint)path.waypoints.size();
+        uint count = (uint)path.waypoints.Count;
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(BEST_PATH_HEADER_SIZE + count * BEST_PATH_WAYPOINT_SIZE) ||
-            !Write<uint>(path.id) ||
-            !Write<int>((int)count) ||
-            !Write<bool>(path.failed))
+            !WriteUInt32(BEST_PATH_HEADER_SIZE + count * BEST_PATH_WAYPOINT_SIZE) ||
+            !WriteUInt32(path.id) ||
+            !WriteInt32((int)count) ||
+            !WriteBool(path.failed))
         {
             return PACKET_E_WRITE;
         }
         foreach (BestPathWaypoint waypoint in path.waypoints)
         {
-            if (!Write<float>(waypoint.position.X) ||
-                !Write<float>(waypoint.position.Y) ||
-                !Write<float>(waypoint.position.Z) ||
-                !Write<uint>(waypoint.@object) ||
-                !Write<uint>(waypoint.system))
+            if (!WriteSingle(waypoint.position.X) ||
+                !WriteSingle(waypoint.position.Y) ||
+                !WriteSingle(waypoint.position.Z) ||
+                !WriteUInt32(waypoint.@object) ||
+                !WriteUInt32(waypoint.system))
             {
                 return PACKET_E_WRITE;
             }
@@ -963,10 +969,10 @@ public partial class CDAPRequestBestPath
         BeginRead(buffer, maxSize);
         uint size = 0;
         int count = 0;
-        if (!Read<uint>(ref size) ||
-            !Read<uint>(ref path.id) ||
-            !Read<int>(ref count) ||
-            !Read<bool>(ref path.failed))
+        if (!ReadUInt32(ref size) ||
+            !ReadUInt32(ref path.id) ||
+            !ReadInt32(ref count) ||
+            !ReadBool(ref path.failed))
         {
             return stream.error;
         }
@@ -979,14 +985,14 @@ public partial class CDAPRequestBestPath
             return stream.error;
         }
 
-        path.waypoints.resize(count);
-        foreach (ref BestPathWaypoint waypoint in path.waypoints)
+        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(path.waypoints, (int)count);
+        foreach (ref BestPathWaypoint waypoint in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(path.waypoints))
         {
-            if (!Read<float>(ref waypoint.position.X) ||
-                !Read<float>(ref waypoint.position.Y) ||
-                !Read<float>(ref waypoint.position.Z) ||
-                !Read<uint>(ref waypoint.@object) ||
-                !Read<uint>(ref waypoint.system))
+            if (!ReadSingle(ref waypoint.position.X) ||
+                !ReadSingle(ref waypoint.position.Y) ||
+                !ReadSingle(ref waypoint.position.Z) ||
+                !ReadUInt32(ref waypoint.@object) ||
+                !ReadUInt32(ref waypoint.system))
             {
                 return stream.error;
             }
@@ -1010,41 +1016,41 @@ public partial class CDAPRequestPlayerStats
         }
         if (!answer)
         {
-            if (!Write<uint>(0))
+            if (!WriteUInt32(0))
             {
                 return PACKET_E_WRITE;
             }
             return EndWrite(ref written);
         }
 
-        uint kills = (uint)stats.kills.size();
-        uint feelings = (uint)stats.feelings.size();
-        if (!Write<uint>(PLAYER_STATS_HEADER_SIZE + (kills + feelings) * PLAYER_STATS_ENTRY_SIZE) ||
-            !Write<int>(stats.missionsCompleted) ||
-            !Write<float>(stats.timePlayed) ||
-            !Write<int>(stats.systemsVisited) ||
-            !Write<int>(stats.basesVisited) ||
-            !Write<int>(stats.holesVisited) ||
-            !Write<int>((int)kills) ||
-            !Write<int>(stats.rank) ||
-            !Write<int>(stats.worth) ||
-            !Write<int>(stats.moneyToNextRank) ||
-            !Write<int>((int)feelings))
+        uint kills = (uint)stats.kills.Count;
+        uint feelings = (uint)stats.feelings.Count;
+        if (!WriteUInt32(PLAYER_STATS_HEADER_SIZE + (kills + feelings) * PLAYER_STATS_ENTRY_SIZE) ||
+            !WriteInt32(stats.missionsCompleted) ||
+            !WriteSingle(stats.timePlayed) ||
+            !WriteInt32(stats.systemsVisited) ||
+            !WriteInt32(stats.basesVisited) ||
+            !WriteInt32(stats.holesVisited) ||
+            !WriteInt32((int)kills) ||
+            !WriteInt32(stats.rank) ||
+            !WriteInt32(stats.worth) ||
+            !WriteInt32(stats.moneyToNextRank) ||
+            !WriteInt32((int)feelings))
         {
             return PACKET_E_WRITE;
         }
         foreach (ShipTypeKills kill in stats.kills)
         {
-            if (!Write<uint>(kill.type) ||
-                !Write<int>(kill.count))
+            if (!WriteUInt32(kill.type) ||
+                !WriteInt32(kill.count))
             {
                 return PACKET_E_WRITE;
             }
         }
         foreach (FLPACKET_REPRELATION feeling in stats.feelings)
         {
-            if (!Write<uint>(feeling.group) ||
-                !Write<float>(feeling.feeling))
+            if (!WriteUInt32(feeling.group) ||
+                !WriteSingle(feeling.feeling))
             {
                 return PACKET_E_WRITE;
             }
@@ -1056,7 +1062,7 @@ public partial class CDAPRequestPlayerStats
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
-        if (!Read<uint>(ref size))
+        if (!ReadUInt32(ref size))
         {
             return stream.error;
         }
@@ -1068,16 +1074,16 @@ public partial class CDAPRequestPlayerStats
 
         int kills = 0;
         int feelings = 0;
-        if (!Read<int>(ref stats.missionsCompleted) ||
-            !Read<float>(ref stats.timePlayed) ||
-            !Read<int>(ref stats.systemsVisited) ||
-            !Read<int>(ref stats.basesVisited) ||
-            !Read<int>(ref stats.holesVisited) ||
-            !Read<int>(ref kills) ||
-            !Read<int>(ref stats.rank) ||
-            !Read<int>(ref stats.worth) ||
-            !Read<int>(ref stats.moneyToNextRank) ||
-            !Read<int>(ref feelings))
+        if (!ReadInt32(ref stats.missionsCompleted) ||
+            !ReadSingle(ref stats.timePlayed) ||
+            !ReadInt32(ref stats.systemsVisited) ||
+            !ReadInt32(ref stats.basesVisited) ||
+            !ReadInt32(ref stats.holesVisited) ||
+            !ReadInt32(ref kills) ||
+            !ReadInt32(ref stats.rank) ||
+            !ReadInt32(ref stats.worth) ||
+            !ReadInt32(ref stats.moneyToNextRank) ||
+            !ReadInt32(ref feelings))
         {
             return stream.error;
         }
@@ -1091,20 +1097,20 @@ public partial class CDAPRequestPlayerStats
             return stream.error;
         }
 
-        stats.kills.resize(kills);
-        foreach (ref ShipTypeKills kill in stats.kills)
+        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(stats.kills, (int)kills);
+        foreach (ref ShipTypeKills kill in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(stats.kills))
         {
-            if (!Read<uint>(ref kill.type) ||
-                !Read<int>(ref kill.count))
+            if (!ReadUInt32(ref kill.type) ||
+                !ReadInt32(ref kill.count))
             {
                 return stream.error;
             }
         }
-        stats.feelings.resize(feelings);
-        foreach (ref FLPACKET_REPRELATION feeling in stats.feelings)
+        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(stats.feelings, (int)feelings);
+        foreach (ref FLPACKET_REPRELATION feeling in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(stats.feelings))
         {
-            if (!Read<uint>(ref feeling.group) ||
-                !Read<float>(ref feeling.feeling))
+            if (!ReadUInt32(ref feeling.group) ||
+                !ReadSingle(ref feeling.feeling))
             {
                 return stream.error;
             }
@@ -1122,21 +1128,21 @@ public partial class CDAPRequestGroupPositions
 
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
-        uint count = (uint)positions.size();
+        uint count = (uint)positions.Count;
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(sizeof(int) + count * GROUP_POSITION_SIZE) ||
-            !Write<int>((int)count))
+            !WriteUInt32(sizeof(int) + count * GROUP_POSITION_SIZE) ||
+            !WriteInt32((int)count))
         {
             return PACKET_E_WRITE;
         }
         foreach (GroupPosition position in positions)
         {
-            if (!Write<float>(position.position.X) ||
-                !Write<float>(position.position.Y) ||
-                !Write<float>(position.position.Z) ||
-                !Write<uint>(position.@base) ||
-                !Write<uint>(position.system) ||
-                !Write<int>(position.reputation))
+            if (!WriteSingle(position.position.X) ||
+                !WriteSingle(position.position.Y) ||
+                !WriteSingle(position.position.Z) ||
+                !WriteUInt32(position.@base) ||
+                !WriteUInt32(position.system) ||
+                !WriteInt32(position.reputation))
             {
                 return PACKET_E_WRITE;
             }
@@ -1149,8 +1155,8 @@ public partial class CDAPRequestGroupPositions
         BeginRead(buffer, maxSize);
         uint size = 0;
         int count = 0;
-        if (!Read<uint>(ref size) ||
-            !Read<int>(ref count))
+        if (!ReadUInt32(ref size) ||
+            !ReadInt32(ref count))
         {
             return stream.error;
         }
@@ -1163,18 +1169,19 @@ public partial class CDAPRequestGroupPositions
             return stream.error;
         }
 
-        positions.resize(count);
-        foreach (ref GroupPosition position in positions)
+        for (int i = 0; i < count; i++)
         {
-            if (!Read<float>(ref position.position.X) ||
-                !Read<float>(ref position.position.Y) ||
-                !Read<float>(ref position.position.Z) ||
-                !Read<uint>(ref position.@base) ||
-                !Read<uint>(ref position.system) ||
-                !Read<int>(ref position.reputation))
+            GroupPosition position = default;
+            if (!ReadSingle(ref position.position.X) ||
+                !ReadSingle(ref position.position.Y) ||
+                !ReadSingle(ref position.position.Z) ||
+                !ReadUInt32(ref position.@base) ||
+                !ReadUInt32(ref position.system) ||
+                !ReadInt32(ref position.reputation))
             {
                 return stream.error;
             }
+            positions.Add(position);
         }
         return EndRead(ref read);
     }
@@ -1195,9 +1202,9 @@ public partial class CDAPSetMissionLog
             size += entry.get_flattened_size();
         }
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(size) ||
-            !Write<int>(log.type) ||
-            !Write<int>(log.entries.size()))
+            !WriteUInt32(size) ||
+            !WriteInt32(log.type) ||
+            !WriteInt32(log.entries.Count))
         {
             return PACKET_E_WRITE;
         }
@@ -1216,7 +1223,7 @@ public partial class CDAPSetMissionLog
         BeginRead(buffer, maxSize);
         uint size = 0;
         int count = 0;
-        if (!Read<uint>(ref size))
+        if (!ReadUInt32(ref size))
         {
             return stream.error;
         }
@@ -1225,8 +1232,8 @@ public partial class CDAPSetMissionLog
             return PACKET_E_INVALID_ARG;
         }
         if (!CanRead(size) ||
-            !Read<int>(ref log.type) ||
-            !Read<int>(ref count))
+            !ReadInt32(ref log.type) ||
+            !ReadInt32(ref count))
         {
             return stream.error;
         }
@@ -1236,7 +1243,14 @@ public partial class CDAPSetMissionLog
         }
 
         uint end = stream.size + size - MISSION_LOG_HEADER_SIZE;
-        log.entries.resize(count);
+        if (log.entries.Count > count)
+        {
+            log.entries.RemoveRange(count, log.entries.Count - count);
+        }
+        while (log.entries.Count < count)
+        {
+            log.entries.Add(new FmtStr());
+        }
         foreach (FmtStr entry in log.entries)
         {
             if (!ReadFmtStr(entry))
@@ -1262,8 +1276,8 @@ public partial class CDAPSetInterfaceState
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(sizeof(int)) ||
-            !Write<int>(state))
+            !WriteUInt32(sizeof(int)) ||
+            !WriteInt32(state))
         {
             return PACKET_E_WRITE;
         }
@@ -1274,7 +1288,7 @@ public partial class CDAPSetInterfaceState
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
-        if (!Read<uint>(ref size))
+        if (!ReadUInt32(ref size))
         {
             return stream.error;
         }
@@ -1282,7 +1296,7 @@ public partial class CDAPSetInterfaceState
         {
             return PACKET_E_INVALID_ARG;
         }
-        if (!Read<int>(ref state))
+        if (!ReadInt32(ref state))
         {
             return stream.error;
         }
@@ -1300,8 +1314,8 @@ public partial class CDAPRequestRankLevel
     public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !Write<uint>(sizeof(int)) ||
-            !Write<int>(level))
+            !WriteUInt32(sizeof(int)) ||
+            !WriteInt32(level))
         {
             return PACKET_E_WRITE;
         }
@@ -1312,7 +1326,7 @@ public partial class CDAPRequestRankLevel
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
-        if (!Read<uint>(ref size))
+        if (!ReadUInt32(ref size))
         {
             return stream.error;
         }
@@ -1320,7 +1334,7 @@ public partial class CDAPRequestRankLevel
         {
             return PACKET_E_INVALID_ARG;
         }
-        if (!Read<int>(ref level))
+        if (!ReadInt32(ref level))
         {
             return stream.error;
         }
@@ -1358,14 +1372,6 @@ public static partial class Globals
 
 internal static partial class FLPacketCommon_cpp
 {
-    public const int FIREWEAPON_X_BYTE = 0x01;
-    public const int FIREWEAPON_X_SHORT = 0x02;
-    public const int FIREWEAPON_Y_BYTE = 0x04;
-    public const int FIREWEAPON_Y_SHORT = 0x08;
-    public const int FIREWEAPON_Z_BYTE = 0x10;
-    public const int FIREWEAPON_Z_SHORT = 0x20;
-    public const int FIREWEAPON_ONE = 0x40;
-
     internal static CHAT_ID ChatIdFromValue(uint value)
     {
         return new CHAT_ID((ushort)value, ((value >> 16) & 0xFF) != 0);
@@ -1383,4 +1389,16 @@ internal static partial class FLPacketCommon_cpp
 
     internal const uint MISSION_LOG_HEADER_SIZE = 2 * 4;
     internal const uint MISSION_LOG_TEXT_MIN_SIZE = 6;
+}
+
+[global::System.Flags]
+internal enum FireWeaponFlags : byte
+{
+    XByte = 0x01,
+    XShort = 0x02,
+    YByte = 0x04,
+    YShort = 0x08,
+    ZByte = 0x10,
+    ZShort = 0x20,
+    OneHardpoint = 0x40,
 }

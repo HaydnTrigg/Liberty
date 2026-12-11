@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_Target_Base_cpp;
 
@@ -7,7 +8,7 @@ public partial class InstanceBox
     public void add_children(int parent, in Transform frame, bool shields)
     {
         int child = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        while ((child = DALib.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child)) != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        while ((child = EngineHost.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child)) != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
             if (!shields && is_shield_part(child))
             {
@@ -52,7 +53,7 @@ public partial class InstanceBox
 
     public bool is_shield_part(int instance)
     {
-        CObject? @object = (CObject?)DALib.Engine.GetUserObject(instance);
+        CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(instance);
         return @object!.is_shield_part(@object.inst_to_part(instance));
     }
 }
@@ -87,7 +88,7 @@ public partial class HUD_Target_Base
 
             RGBA color = ScaleColor(colorLightBlueAlpha, WIRE_COLOR_SCALE);
             int instance = viewObject.get()!.get_index();
-            StdMap<int, int> lods = new();
+            Dictionary<int, int> lods = [];
             ArchLod_SetInstanceLod(instance, 3, lods);
             wire.Init(instance, ColorToARGB(color));
             ArchLod_RestoreInstanceLods(lods);
@@ -134,7 +135,7 @@ public partial class HUD_Target_Base
             wire.Mark(group.GetRootIndex(), false);
         }
 
-        CEquipTraverser equips = new((int)CEquip.ATTACHED_TYPES);
+        CEquipTraverser equips = new(EquipType.ATTACHED);
         CEquip? equip;
         while ((equip = @object.equipManager.Traverse(equips)) != null)
         {
@@ -181,7 +182,7 @@ public partial class HUD_Target_Base
             return;
         }
 
-        CEquipTraverser equips = new((int)CEquip.ATTACHED_TYPES);
+        CEquipTraverser equips = new(EquipType.ATTACHED);
         CEquip? equip;
         while ((equip = @object.equipManager.Traverse(equips)) != null)
         {
@@ -326,7 +327,7 @@ public partial class HUD_Target_Base
             {
                 name = "";
             }
-            string text = Text.Fit(CFormat.Sprintf("(%d) %ls", count, name), 127);
+            string text = $"({count}) {name}";
             tip.text.CopyFrom(text);
         }
         else
@@ -357,13 +358,13 @@ public partial class HUD_Target_Base
         }
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
-        if (message == WIN_CLICKED && wParam == MsgArg.Of(openButton))
+        if (message == WIN_CLICKED && sender == openButton)
         {
             toggle();
         }
-        return 0;
+        return false;
     }
 
     public override void update()
@@ -411,7 +412,7 @@ public partial class HUD_Target_Base
         RayPick pick = new();
         pick.set_ray(camera.Position, end);
         uint ids = 0;
-        CEquipTraverser equips = new((int)(CEquip.ATTACHED_TYPES & ~CEquip.SHIELD_TYPE));
+        CEquipTraverser equips = new((EquipType.ATTACHED & ~EquipType.SHIELD));
         CEquip? equip;
         while ((equip = @object.equipManager.Traverse(equips)) != null)
         {
@@ -432,7 +433,7 @@ public partial class HUD_Target_Base
             if (group.GetRootIndex() != -1 && pick.pick(group.GetRootIndex(), PICK_DISTANCE))
             {
                 id = group.GetID();
-                ids = NeuroNet_GetTypeName(group.GetCollisionGroupType());
+                ids = NeuroNet_GetTypeName((ObjectType)group.GetCollisionGroupType());
                 count = 1;
             }
         }

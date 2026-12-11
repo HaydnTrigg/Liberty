@@ -2,19 +2,12 @@ global using static Liberty.Client.CharacterObject_h;
 
 namespace Liberty.Client;
 
-public partial class DeformableModel : IClone<DeformableModel>
+public partial class DeformableModel
 {
     public global::Liberty.Rendering.Characters.DeformableObject? deformable;
     public int[] lods = new int[4];
     public float[][] distances = Arrays.Jagged<float>(4, 16);
     public DetailSwitchTable?[] tables = new DetailSwitchTable?[4];
-
-    public DeformableModel Clone()
-    {
-        var copy = new DeformableModel();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(DeformableModel other)
     {

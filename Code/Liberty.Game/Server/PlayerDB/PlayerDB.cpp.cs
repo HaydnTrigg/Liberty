@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.PlayerDB_cpp;
 
@@ -33,7 +35,7 @@ public partial class PlayerDB
         maxPlayers = max_players;
         data = Arrays.New((int)max_players, () => new PlayerData());
 
-        string? accountsPath = GetAccountsPath();
+        string accountsPath = GetAccountsPath();
         if (!IsMPServer())
         {
             return;
@@ -41,58 +43,60 @@ public partial class PlayerDB
 
         BuildDirectory(accountsPath);
 
-        string file = "";
-        MakePath(ref file, accountsPath, ACCOUNTS_CONFIG, ACCOUNTS_CONFIG_EXT);
+        string file = MakePath(accountsPath, ACCOUNTS_CONFIG, ACCOUNTS_CONFIG_EXT);
         for (;;)
         {
-            CFile? config = CFile.fopen(file, "rb");
-            if (config == null)
+            byte[] read = new byte[2 * sizeof(uint) + 2 * ACCOUNT_STRING_SIZE];
+            bool opened = true;
+            try
             {
-                config = CFile.fopen(file, "wb");
-                if (config == null)
-                {
-                    SERVER_ERROR("Server/PlayerDB/PlayerDB.cpp", 122, "cannot create %s\n", file);
-                    break;
-                }
+                using global::System.IO.FileStream config = new(file, global::System.IO.FileMode.Open, global::System.IO.FileAccess.Read,
+                    global::System.IO.FileShare.ReadWrite);
+                config.ReadAtLeast(read, read.Length, throwOnEndOfStream: false);
+            }
+            catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+            {
+                opened = false;
+            }
 
-                CRuntime.srand(CRuntime.GetTickCount() ^ (uint)global::System.Environment.ProcessId);
+            if (!opened)
+            {
+                GameRandom.Seed(unchecked((int)global::System.Environment.TickCount64 ^ global::System.Environment.ProcessId));
                 uint magic = Random32();
                 serverID = Random32() ^ Random32();
-                CFile.fwrite(global::System.BitConverter.GetBytes(magic), sizeof(uint), 1, config);
-                CFile.fwrite(global::System.BitConverter.GetBytes(serverID), sizeof(uint), 1, config);
-
                 serverAccount.GenerateAccount("SERVER");
-                CFile.fwrite(AccountStringBytes(serverAccount.GetAccountNameChar()), ACCOUNT_STRING_SIZE, 1, config);
-                CFile.fwrite(AccountStringBytes(serverAccount.GetAccountNameSigChar()), ACCOUNT_STRING_SIZE, 1, config);
-                CFile.fclose(config);
+                byte[] config = new byte[2 * sizeof(uint) + 2 * ACCOUNT_STRING_SIZE];
+                global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(config, magic);
+                global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(global::System.MemoryExtensions.AsSpan(config, sizeof(uint)), serverID);
+                AccountStringBytes(serverAccount.GetAccountNameChar()).CopyTo(config, 2 * sizeof(uint));
+                AccountStringBytes(serverAccount.GetAccountNameSigChar()).CopyTo(config, 2 * sizeof(uint) + ACCOUNT_STRING_SIZE);
+                try
+                {
+                    global::System.IO.File.WriteAllBytes(file, config);
+                }
+                catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+                {
+                    SERVER_ERROR("Server/PlayerDB/PlayerDB.cpp", 122, $"cannot create {file}\n");
+                    break;
+                }
                 continue;
             }
 
-            byte[] magic1 = new byte[sizeof(uint)];
-            byte[] id = new byte[sizeof(uint)];
-            byte[] name = new byte[ACCOUNT_STRING_SIZE + 1];
-            byte[] signature = new byte[ACCOUNT_STRING_SIZE + 1];
-            CFile.fread(magic1, sizeof(uint), 1, config);
-            CFile.fread(id, sizeof(uint), 1, config);
-            CFile.fread(name, ACCOUNT_STRING_SIZE, 1, config);
-            CFile.fread(signature, ACCOUNT_STRING_SIZE, 1, config);
-            CFile.fclose(config);
-
-            serverID = global::System.BitConverter.ToUInt32(id);
-            serverAccount.LoadAccountFromStrings(CRuntime.FromAnsi(name), CRuntime.FromAnsi(signature));
+            serverID = global::System.BitConverter.ToUInt32(read, sizeof(uint));
+            serverAccount.LoadAccountFromStrings(AccountString(global::System.MemoryExtensions.AsSpan(read, 2 * sizeof(uint), ACCOUNT_STRING_SIZE)),
+                AccountString(global::System.MemoryExtensions.AsSpan(read, 2 * sizeof(uint) + ACCOUNT_STRING_SIZE, ACCOUNT_STRING_SIZE)));
             if (serverAccount.VerifyAccount())
             {
                 break;
             }
-            CRuntime._unlink(file);
+            DeleteFile(file);
         }
 
-        CRuntime.srand(CRuntime.GetTickCount());
+        GameRandom.Seed(unchecked((int)global::System.Environment.TickCount64));
 
         foreach (string folder in ListFolder(accountsPath, "*", null, LIST_FOLDERS))
         {
-            string dir = "";
-            MakePath(ref dir, accountsPath, folder, null);
+            string dir = MakePath(accountsPath, folder, null);
 
             CAccount account = new CAccount();
             account.InitFromFolder(dir);
@@ -100,16 +104,13 @@ public partial class PlayerDB
 
             foreach (string listed in ListFolder(dir, "*", FILE_EXTENSION, LIST_ALL))
             {
-                string characterFile = CRuntime._strlwr(listed);
+                string characterFile = AsciiLower(listed);
                 characters[characterFile] = account;
 
-                string path = "";
-                MakePath(ref path, dir, characterFile, null);
-                string name = "";
-                ReadCharacterName(path, ref name);
+                string name = ReadCharacterName(MakePath(dir, characterFile, null));
                 if (name.Length != 0)
                 {
-                    account.characters.push_back(name);
+                    account.characters.Add(name);
                 }
             }
         }
@@ -125,41 +126,38 @@ public partial class PlayerDB
         }
     }
 
-    public void MakeLocalUserPath(ref string path, string? file_name)
+    public string MakeLocalUserPath(string file_name)
     {
-        path = CFormat.Sprintf("%s\\%s", GetAccountsPath(), file_name);
+        return GetAccountsPath() + "\\" + file_name;
     }
 
     public bool CreateAccount(ref string name)
     {
-        string dir = "";
-        GetAccountPath(ref dir, name);
-        if (CRuntime._access(dir, 6) == 0)
+        string dir = GetAccountPath(name);
+        if (global::System.IO.Path.Exists(dir))
         {
             return false;
         }
         BuildDirectory(dir);
-        if (CRuntime._access(dir, 6) != 0)
+        if (!global::System.IO.Path.Exists(dir))
         {
             return false;
         }
 
-        string file = "";
-        MakePath(ref file, dir, "name", null);
-        CFile? @out = CFile.fopen(file, "wb");
-        if (@out == null)
+        try
+        {
+            global::System.IO.File.WriteAllBytes(MakePath(dir, "name", null),
+                global::Liberty.Game.Text.ToUtf16(Scramble(name, NAME_KEY)));
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
         {
             DeleteAccount(ref name);
             return false;
         }
-        string scrambled = "";
-        int count = Scramble(ref scrambled, name, NAME_KEY);
-        CFile.fwrite(WideBytes(scrambled, count), sizeof(char), count, @out);
-        CFile.fclose(@out);
 
         if (!SinglePlayer())
         {
-            SERVER_LOG("Create account %S \"%s\"\n", name, dir);
+            SERVER_LOG($"Create account {name} \"{dir}\"\n");
         }
 
         CAccount created = new CAccount();
@@ -176,45 +174,43 @@ public partial class PlayerDB
             account.ForceLogout();
         }
 
-        string dir = "";
-        GetAccountPath(ref dir, name);
+        string dir = GetAccountPath(name);
         foreach (string entry in ListFolder(dir, "*", null, LIST_FILES))
         {
-            string file = "";
-            MakePath(ref file, dir, entry, null);
-            CRuntime._unlink(file);
+            DeleteFile(MakePath(dir, entry, null));
         }
-        CRuntime._rmdir(dir);
+        try
+        {
+            global::System.IO.Directory.Delete(dir, recursive: false);
+        }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        {
+        }
 
         if (!SinglePlayer())
         {
-            SERVER_LOG("Delete account %S \"%s\"\n", name, dir);
+            SERVER_LOG($"Delete account {name} \"{dir}\"\n");
         }
 
         if (account != null)
         {
             foreach (string character in account.characters)
             {
-                string file;
-                file = "";
-                GetCharacterFile(ref file, character);
-                characters.erase(file);
+                characters.Remove(GetCharacterFile("", character));
             }
-            accounts.erase(name);
+            accounts.Remove(name);
             account.Delete();
         }
     }
 
     public CAccount? FindAccountFromName(ref string name)
     {
-        var it = accounts.find(name);
-        return it != accounts.end() ? it.Value.second : null;
+        return accounts.GetValueOrDefault(name);
     }
 
     public CAccount? FindAccountFromCharacterID(ref string file_name)
     {
-        var it = characters.find(file_name);
-        return it != characters.end() ? it.Value.second : null;
+        return characters.GetValueOrDefault(file_name);
     }
 
     public void DeleteCharacterFromID(ref string file_name)
@@ -224,14 +220,14 @@ public partial class PlayerDB
         {
             account.DeleteCharacterFromID(ref file_name);
         }
-        characters.erase(file_name);
+        characters.Remove(file_name);
     }
 
     public byte login(SLoginInfo info, uint client)
     {
         for (PlayerData? player = traverse_active(null); player != null; player = traverse_active(player))
         {
-            if (!multipleCharacters && CRuntime.WcsICmp(player.accountName, AsWide(info.account)) == 0)
+            if (!multipleCharacters && global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(player.accountName, info.account))
             {
                 return LOGIN_IN_USE;
             }
@@ -255,12 +251,11 @@ public partial class PlayerDB
 
     private byte load_user_data(SLoginInfo info, uint client)
     {
-        string dir = "";
-        GetAccountPath(ref dir, AsWide(info.account));
+        string dir = GetAccountPath(info.account);
 
-        if (CRuntime._access(dir, 6) != 0)
+        if (!global::System.IO.Path.Exists(dir))
         {
-            if (!info.newAccount || create_account(info) != 0)
+            if (!info.newAccount || !create_account(info))
             {
                 return LOGIN_REJECTED;
             }
@@ -268,21 +263,8 @@ public partial class PlayerDB
 
         if (!SinglePlayer())
         {
-            string file = "";
-            MakePath(ref file, dir, "name", null);
-            CFile? @in = CFile.fopen(file, "rb");
-            if (@in == null)
-            {
-                return LOGIN_REJECTED;
-            }
-            byte[] scrambled = new byte[1024 * sizeof(char)];
-            string name = "";
-            int count = CFile.fread(scrambled, sizeof(char), 1024, @in);
-            CFile.fclose(@in);
-            Unscramble(ref name, new string(global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(new global::System.ReadOnlySpan<byte>(scrambled, 0, count * sizeof(char)))), count, NAME_KEY);
-
-            string account = AsWide(info.account);
-            if (count != account.Length || string.CompareOrdinal(name, 0, account, 0, count) != 0)
+            string? name = ReadAccountNameFile(MakePath(dir, "name", null));
+            if (name != info.account)
             {
                 return LOGIN_REJECTED;
             }
@@ -291,35 +273,31 @@ public partial class PlayerDB
         return data[to_index(client)].load(dir, info, client);
     }
 
-    private int create_account(SLoginInfo info)
+    private bool create_account(SLoginInfo info)
     {
-        string dir = "";
-        GetAccountPath(ref dir, AsWide(info.account));
+        string dir = GetAccountPath(info.account);
 
         if (SinglePlayer())
         {
-            if (CRuntime._access(dir, 6) != 0)
+            if (!global::System.IO.Path.Exists(dir))
             {
                 BuildDirectory(dir);
             }
-            return create_restart_file(dir) ? 0 : -1;
+            return create_restart_file(dir);
         }
 
         if (createAccounts)
         {
-            string name = AsWide(info.account);
-            return CreateAccount(ref name) ? 0 : -1;
+            string name = info.account;
+            return CreateAccount(ref name);
         }
-        return -1;
+        return false;
     }
 
-    public bool create_new_character(in SCreateCharacterInfo info, uint client)
+    public bool create_new_character(SCreateCharacterInfo info, uint client)
     {
-        string name = NewCharacterName(info);
-        string file;
-        file = "";
-        GetCharacterFile(ref file, name);
-        string id = file;
+        string name = info.name;
+        string id = GetCharacterFile("", name);
         if (FindAccountFromCharacterID(ref id) != null)
         {
             return false;
@@ -328,7 +306,7 @@ public partial class PlayerDB
         PlayerData player = data[to_index(client)];
         CAccount? account = player.account;
 
-        if (account != null && (uint)account.characters.size() >= MAX_CHARACTERS)
+        if (account != null && (uint)account.characters.Count >= MAX_CHARACTERS)
         {
             return true;
         }
@@ -339,7 +317,7 @@ public partial class PlayerDB
         }
         if (account != null)
         {
-            account.characters.push_back(name);
+            account.characters.Add(name);
             characters[id] = account;
         }
         return true;
@@ -347,7 +325,7 @@ public partial class PlayerDB
 
     public void cleanup(uint client)
     {
-        PlayerData player = Players[client];
+        PlayerData player = this[client];
 
         RemoveClientFromSpace(client);
         RemoveClientFromBase(client);
@@ -360,7 +338,7 @@ public partial class PlayerDB
 
         if (player.tradeOffer != null)
         {
-            Globals.Server.TerminateTrade(client, 4);
+            ServerModule.Current.Server.TerminateTrade(client, TradeResult.ENDED);
         }
     }
 
@@ -388,7 +366,7 @@ public partial class PlayerDB
             {
                 if (other != client && is_valid(other))
                 {
-                    pClient.PlayerIsLeavingServer(other, client);
+                    ServerModule.Current.pClient.PlayerIsLeavingServer(other, client);
                 }
             }
         }
@@ -397,7 +375,7 @@ public partial class PlayerDB
         CAccount? account = FindAccountFromName(ref accountName);
         if (account != null && !SinglePlayer())
         {
-            SERVER_LOG("Logout on account %S (\"%s\")\n", accountName, account.id);
+            SERVER_LOG($"Logout on account {accountName} (\"{account.id}\")\n");
         }
 
         player.clear();
@@ -414,9 +392,9 @@ public partial class PlayerDB
 
     public string? GetActiveCharacterName(uint client)
     {
-        if (Players.is_valid(client))
+        if (is_valid(client))
         {
-            PlayerData player = Players[client];
+            PlayerData player = this[client];
             if (player.has_character())
             {
                 return player.get_character_name();
@@ -432,7 +410,7 @@ public partial class PlayerDB
         {
             if (is_valid(client))
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(client, text);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_MOTD(client, text);
             }
         }
     }
@@ -456,7 +434,7 @@ public partial class PlayerDB
         {
             if (is_valid(i))
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(i, client, group);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_GROUP(i, client, group);
             }
         }
     }
@@ -467,7 +445,7 @@ public partial class PlayerDB
         {
             if (is_valid(i))
             {
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(i, client, system);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_SYSTEM(i, client, system);
             }
         }
     }
@@ -481,27 +459,21 @@ internal static partial class PlayerDB_cpp
 
     internal static uint Random32()
     {
-        uint high = (uint)CRuntime.rand() << 16;
-        return high | ((uint)CRuntime.rand() & 0xFFFF);
-    }
-
-    internal static string AsWide(ushort[] text)
-    {
-        global::System.ReadOnlySpan<char> chars = global::System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, char>(new global::System.ReadOnlySpan<ushort>(text));
-        int end = global::System.MemoryExtensions.IndexOf(chars, '\0');
-        return new string(end >= 0 ? chars.Slice(0, end) : chars);
+        uint high = (uint)GameRandom.Next(1 << 16) << 16;
+        return high | (uint)GameRandom.Next(1 << 16);
     }
 
     internal static byte[] AccountStringBytes(string? text)
     {
         byte[] bytes = new byte[ACCOUNT_STRING_SIZE];
-        byte[] ansi = CRuntime.Ansi(text ?? "");
+        byte[] ansi = global::System.Text.Encoding.Latin1.GetBytes(text ?? "");
         global::System.Array.Copy(ansi, bytes, global::System.Math.Min(ansi.Length, bytes.Length));
         return bytes;
     }
 
-    internal static byte[] WideBytes(string text, int count)
+    internal static string AccountString(global::System.ReadOnlySpan<byte> bytes)
     {
-        return global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(text, 0, count)).ToArray();
+        int end = global::System.MemoryExtensions.IndexOf(bytes, (byte)0);
+        return global::System.Text.Encoding.Latin1.GetString(end < 0 ? bytes : bytes[..end]);
     }
 }

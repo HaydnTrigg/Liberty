@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -9,5 +10,5 @@ public partial class CETractor : CInternalEquip
     }
 
     public Transform source = Transform.Identity;
-    public StdVector<TractorArm> arms = new();
+    public List<TractorArm> arms = [];
 }

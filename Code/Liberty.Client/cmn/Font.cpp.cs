@@ -1,4 +1,7 @@
 
+using System.Collections.Generic;
+using System;
+using System.Text;
 namespace Liberty.Client;
 using static Liberty.Client.Font_cpp;
 
@@ -56,7 +59,7 @@ public partial class TextBox
             text.layout();
         }
 
-        uint count = (uint)text.lines.size();
+        uint count = (uint)text.lines.Count;
         for (uint i = 0; i < count; i++)
         {
             Font.String? str = text.lines[(int)i].str;
@@ -90,7 +93,7 @@ public partial class TextBlock
             line.Delete();
         }
 
-        lines.clear();
+        lines.Clear();
         stamp = 0;
     }
 
@@ -111,7 +114,7 @@ public partial class TextBlock
             layout();
         }
 
-        return lines.size();
+        return lines.Count;
     }
 
     public void set_size(float size, float distance)
@@ -129,7 +132,7 @@ public partial class TextBlock
     public Font.String? get_line(uint index, bool number)
     {
         Font.String? str = null;
-        if (index < (uint)lines.size())
+        if (index < (uint)lines.Count)
         {
             if (lines[(int)index].number == number)
             {
@@ -156,14 +159,14 @@ public partial class TextBlock
             str.set_font(font);
         }
 
-        if (index < (uint)lines.size())
+        if (index < (uint)lines.Count)
         {
             lines[(int)index].str = str;
             lines[(int)index].number = number;
         }
         else
         {
-            lines.push_back(new TextBlock.Line(str, number));
+            lines.Add(new TextBlock.Line(str, number));
             str.Release();
         }
 
@@ -197,9 +200,13 @@ public partial class TextBlock
         int count = 0;
         if (wrap)
         {
-            StdVector<WString> split = new((int)MAX_LAYOUT_LINES, () => new WString());
+            WString[] split = new WString[MAX_LAYOUT_LINES];
+            for (int i = 0; i < split.Length; i++)
+            {
+                split[i] = new WString();
+            }
             int max = max_lines < MAX_LAYOUT_LINES ? (int)max_lines : (int)MAX_LAYOUT_LINES;
-            WrapText(font, text.str, (float)max_width, split.data(), ref count, max);
+            WrapText(font, text.str, (float)max_width, split, ref count, max);
             for (int i = 0; i < count; i++)
             {
                 Font.String? str = get_line((uint)i, false);
@@ -227,12 +234,12 @@ public partial class TextBlock
             }
         }
 
-        for (int i = count; i < lines.size(); i++)
+        for (int i = count; i < lines.Count; i++)
         {
             lines[i].Delete();
         }
 
-        lines.resize(count);
+        lines.RemoveRange(count, lines.Count - count);
         measure();
     }
 
@@ -306,7 +313,7 @@ public static partial class Font
     {
         foreach (FontImp font in fonts)
         {
-            if (CRuntime.StrICmp(font.get_nickname(), nickname) == 0)
+            if (string.Equals(font.get_nickname(), nickname, StringComparison.OrdinalIgnoreCase))
             {
                 return font;
             }
@@ -324,7 +331,7 @@ public static partial class Globals
         GetFileSysPath(ref path, file, fs);
 
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -343,11 +350,11 @@ public static partial class Globals
             {
                 if (ini.is_value("nickname"))
                 {
-                    nickname = Text.Fit(ini.get_value_string() ?? "", 127);
+                    nickname = ini.get_value_string() ?? "";
                 }
                 else if (ini.is_value("font"))
                 {
-                    font = Text.Fit(ini.get_value_string(0) ?? "", 127);
+                    font = ini.get_value_string(0) ?? "";
                 }
                 else if (ini.is_value("fixed_height"))
                 {
@@ -355,7 +362,8 @@ public static partial class Globals
                 }
             }
 
-            FontImp f = fonts.emplace_back();
+            FontImp f = new();
+            fonts.Add(f);
             f.set_nickname(nickname);
 
             FontDesc desc = new FontDesc();
@@ -363,7 +371,7 @@ public static partial class Globals
             desc.height = fixedHeight;
             if (!f.init(desc))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: failed to create FONT font %s", "Lancer/cmn/Font.cpp", 1921, nickname);
+                GameLog.Error($"Lancer/cmn/Font.cpp(1921) : *** ERROR: failed to create FONT font {nickname}");
             }
         }
     }
@@ -376,7 +384,7 @@ public static partial class Globals
             font.Delete();
         }
 
-        fonts.clear();
+        fonts.Clear();
         pool.clear();
         ResetEntries();
         QuadCache.Clear();
@@ -388,16 +396,16 @@ public static partial class Globals
         glOrthoScreen();
 
         uint magFilter, minFilter;
-        ClientDALib.Pipeline!.GetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, out magFilter);
-        ClientDALib.Pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, out minFilter);
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, global::Liberty.Graphics.D3D8Values.FilterPoint);
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, global::Liberty.Graphics.D3D8Values.FilterPoint);
+        RenderHost.Pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, out magFilter);
+        RenderHost.Pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, out minFilter);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, global::Liberty.Graphics.D3D8Values.FilterPoint);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, global::Liberty.Graphics.D3D8Values.FilterPoint);
 
-        ScopedRenderState zfunc = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        ScopedRenderState zwrite = new ScopedRenderState(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
-        QuadCache.Flush(ClientDALib.Pipeline, fontGroup);
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, magFilter);
-        ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, minFilter);
+        ScopedRenderState zfunc = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        ScopedRenderState zwrite = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
+        QuadCache.Flush(RenderHost.Pipeline, fontGroup);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, magFilter);
+        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, minFilter);
         glPopProjection();
 
         zwrite.Delete();
@@ -422,7 +430,7 @@ public static partial class Globals
         int index = 0;
         foreach (FontImp font in fonts)
         {
-            using CensusScope scope = new(census, "font[%d]", index++);
+            using CensusScope scope = new(census, $"font[{index++}]");
             census.text("nickname", font.nickname);
             census.text("name", font.name);
             census.text("face", font.face);
@@ -463,11 +471,6 @@ internal static partial class Font_cpp
         }
 
         return i;
-    }
-
-    internal static MsgArg TextureHandle(uint handle)
-    {
-        return handle;
     }
 
     public partial class FontBitmap
@@ -559,12 +562,12 @@ internal static partial class Font_cpp
     {
         internal FontTexture? get(uint width, uint height)
         {
-            for (StdVector<FontTexture?>.Iterator i = free.begin(); i != free.end(); ++i)
+            for (int i = 0; i < free.Count; i++)
             {
-                FontTexture? t1 = i.Value;
-                if (t1!.width >= width && t1.height >= height)
+                FontTexture t1 = free[i];
+                if (t1.width >= width && t1.height >= height)
                 {
-                    free.erase(i);
+                    free.RemoveAt(i);
                     return t1;
                 }
             }
@@ -573,9 +576,9 @@ internal static partial class Font_cpp
             PixelFormatID pf = new PixelFormatID(16, 5, 5, 5, 1);
             t.width = NextPow2(width);
             t.height = NextPow2(height);
-            if (ClientDALib.Pipeline!.CreateTexture((int)t.width, (int)t.height, pf.pf, 1, out t.handle) != global::Liberty.Graphics.GraphicsResult.Ok)
+            if (RenderHost.Pipeline.CreateTexture((int)t.width, (int)t.height, pf.pf, 1, out t.handle) != global::Liberty.Graphics.GraphicsResult.Ok)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/cmn/Font.cpp", 217, "FontString - failed to create texture");
+                GameLog.Warning("Lancer/cmn/Font.cpp(217) : *** WARNING: FontString - failed to create texture");
                 return null;
             }
 
@@ -595,25 +598,25 @@ internal static partial class Font_cpp
                     t = t.next;
                     p.below = null;
                     p.next = null;
-                    free.push_back(p);
+                    free.Add(p);
                 }
             }
         }
 
         public void clear()
         {
-            foreach (FontTexture? t in free)
+            foreach (FontTexture t in free)
             {
-                if (ClientDALib.Pipeline != null)
+                if (RenderHost.Started)
                 {
-                    ClientDALib.Pipeline.DestroyTexture(t!.handle);
+                    RenderHost.Pipeline.DestroyTexture(t.handle);
                 }
             }
 
-            free.clear();
+            free.Clear();
         }
 
-        internal StdVector<FontTexture?> free = new();
+        internal List<FontTexture> free = [];
     }
 
     internal static FontTexturePool pool = new();
@@ -907,7 +910,7 @@ internal static partial class Font_cpp
             shadow = on;
         }
 
-        public StdVector<byte> chars = new();
+        public List<byte> chars = [];
         public IFont? font;
         public int refs = 1;
         public RGBA shadow_color = new();
@@ -918,7 +921,7 @@ internal static partial class Font_cpp
     }
 
     internal static WString numberText = new("-.0123456789MK%/");
-    internal static StdMap<IFont?, FontEntry?> entries = new();
+    internal static Dictionary<IFont, FontEntry> entries = [];
 
     internal static FontEntry? GetEntry(IFont? font)
     {
@@ -927,14 +930,14 @@ internal static partial class Font_cpp
             return null;
         }
 
-        ref FontEntry? entry = ref entries.insert(new StdPair<IFont?, FontEntry?>(font, null)).first.Value.second;
-        if (entry == null)
+        if (entries.TryGetValue(font, out FontEntry? entry))
         {
-            entry = new FontEntry(font);
+            entry.refs++;
         }
         else
         {
-            entry.refs++;
+            entry = new FontEntry(font);
+            entries.Add(font, entry);
         }
 
         return entry;
@@ -942,12 +945,9 @@ internal static partial class Font_cpp
 
     internal static void ResetEntries()
     {
-        foreach (ref StdPair<IFont?, FontEntry?> e in entries)
+        foreach (FontEntry entry in entries.Values)
         {
-            if (e.second != null)
-            {
-                e.second.reset();
-            }
+            entry.reset();
         }
     }
 
@@ -1012,10 +1012,10 @@ internal static partial class Font_cpp
         {
             if (name.Length == 0)
             {
-                name = Text.Fit(s ?? "", 63);
+                name = s ?? "";
             }
 
-            nickname = Text.Fit(s ?? "", 63);
+            nickname = s ?? "";
         }
 
         public void char_width(uint c, ref int width)
@@ -1045,7 +1045,7 @@ internal static partial class Font_cpp
 
         public string nickname = "";
         public string name = "";
-        public string face { get; set => field = Text.Fit(value, 63); } = "";
+        public string face = "";
         public float height = 0.0f;
         public int pixel_height = 0;
         public nint hdc;
@@ -1054,10 +1054,10 @@ internal static partial class Font_cpp
         public int font_height = 0;
         public global::Liberty.Platform.Gdi.TEXTMETRIC metrics;
         public int stamp = 0;
-        public StdMap<int, int> offsets = new();
+        public Dictionary<int, int> offsets = [];
     }
 
-    internal static StdList<FontImp> fonts = new(() => new FontImp());
+    internal static List<FontImp> fonts = [];
 
     internal static void WrapText(IFont? font, string? text, float width, global::System.Span<WString> lines, ref int count, int max)
     {
@@ -1066,7 +1066,7 @@ internal static partial class Font_cpp
         const int WORD_TEXT_END = 2;
         const int WORD_TOO_WIDE = 3;
 
-        char[] line = new char[4096];
+        StringBuilder line = new();
         int p = 0;
         int left = text!.Length;
         int n = 0;
@@ -1075,7 +1075,7 @@ internal static partial class Font_cpp
             bool full = false;
             bool first = true;
             float room = width;
-            int @out = 0;
+            line.Clear();
             do
             {
                 int chars = 0;
@@ -1084,13 +1084,14 @@ internal static partial class Font_cpp
                 int kind = -1;
                 do
                 {
-                    char c = CRuntime.CharAt(text, p + chars);
-                    float w = font!.get_char_width(c);
-                    if (c == 0)
+                    if (p + chars == text.Length)
                     {
                         kind = WORD_TEXT_END;
                         break;
                     }
+
+                    char c = text[p + chars];
+                    float w = font!.get_char_width(c);
 
                     if (c == '\r' || c == '\n')
                     {
@@ -1117,14 +1118,12 @@ internal static partial class Font_cpp
                 {
                     for (int i = 0; i < chars; i++, p++)
                     {
-                        if (CRuntime.CharAt(text, p) != '\r' && CRuntime.CharAt(text, p) != '\n')
+                        if (text[p] != '\r' && text[p] != '\n')
                         {
-                            if (@out < line.Length - 1)
-                                line[@out++] = CRuntime.CharAt(text, p);
+                            line.Append(text[p]);
                         }
                     }
 
-                    line[@out] = '\0';
                     room -= wordWidth;
                     left -= chars;
                 }
@@ -1140,7 +1139,7 @@ internal static partial class Font_cpp
 
             if (n < max)
             {
-                lines[n].assign(Text.FromWide(line));
+                lines[n].assign(line.ToString());
                 n++;
             }
         }
@@ -1237,7 +1236,7 @@ internal static partial class Font_cpp
                     global::Liberty.Platform.Interop.Rect rect = new global::Liberty.Platform.Interop.Rect { Left = 0, Top = 0, Right = (int)tw, Bottom = (int)th };
                     if (!global::Liberty.Platform.Gdi.ExtTextOut(bitmap.hdc, -(int)t.x, -(int)t.y, 2, rect, text.ToString()!, (int)text.length()))
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/cmn/Font.cpp", 868, "FontString - ExtTextOutW failed.\n");
+                        GameLog.Warning("Lancer/cmn/Font.cpp(868) : *** WARNING: FontString - ExtTextOutW failed.\n");
                         ok = false;
                     }
                     else if (ok)
@@ -1249,7 +1248,7 @@ internal static partial class Font_cpp
                         ushort[] src = bitmap.bits!;
                         int srcIndex = 0;
                         global::Liberty.Graphics.LockedLevel @lock = default;
-                        if (ClientDALib.Pipeline!.LockTexture(t.handle, 0, out @lock) == global::Liberty.Graphics.GraphicsResult.Ok)
+                        if (RenderHost.Pipeline.LockTexture(t.handle, 0, out @lock) == global::Liberty.Graphics.GraphicsResult.Ok)
                         {
                             global::System.Span<byte> bytes = @lock.Bytes;
                             int dst = 0;
@@ -1265,11 +1264,11 @@ internal static partial class Font_cpp
                                 dst += (int)@lock.Pitch;
                             }
 
-                            ClientDALib.Pipeline.UnlockTexture(t.handle, 0);
+                            RenderHost.Pipeline.UnlockTexture(t.handle, 0);
                         }
                         else
                         {
-                            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/cmn/Font.cpp", 900, "FontString - Could not lock texture.");
+                            GameLog.Warning("Lancer/cmn/Font.cpp(900) : *** WARNING: FontString - Could not lock texture.");
                             ok = false;
                         }
                     }
@@ -1286,7 +1285,7 @@ internal static partial class Font_cpp
 
         public override void draw(global::System.ReadOnlySpan<float> pos, float left, float right)
         {
-            if (GetConfigOption((int)CONFIG_TEXT) == 0)
+            if (!ConfigOptionOn(CONFIG_TEXT))
             {
                 return;
             }
@@ -1336,7 +1335,7 @@ internal static partial class Font_cpp
                     float y0 = t.y + p[1] - 0.5f;
                     QuadRect uv = new QuadRect { x0 = 0.0f, y0 = 0.0f, x1 = (float)t.used_width / (float)t.width, y1 = (float)t.used_height / (float)t.height };
                     QuadImage image = new QuadImage();
-                    image.texture = TextureHandle(t.handle);
+                    image.texture = t.handle;
                     QuadCache.Batch? batch = QuadCache.GetBatch(image, 2, false);
                     QuadRect r = new QuadRect { x0 = x0, y0 = y0, x1 = t.used_width + x0, y1 = t.used_height + y0 };
                     QuadRect s = new QuadRect { x0 = r.x0 + offset, y0 = r.y0 + offset, x1 = r.x1 + offset, y1 = r.y1 + offset };
@@ -1426,7 +1425,7 @@ internal static partial class Font_cpp
     {
         public override void draw(global::System.ReadOnlySpan<float> pos, float left, float right)
         {
-            if (chars.empty())
+            if (chars.Count == 0)
             {
                 return;
             }
@@ -1459,7 +1458,7 @@ internal static partial class Font_cpp
             float x = (float)(global::System.Math.Floor((double)pos[0]) - 0.5);
             float y = (float)(global::System.Math.Floor((double)pos[1]) - 0.5);
             QuadImage image = new QuadImage();
-            image.texture = TextureHandle(t.handle);
+            image.texture = t.handle;
             QuadCache.Batch? batch = QuadCache.GetBatch(image, 2, true);
             e.update();
             TextSize text_size = get_size();
@@ -1516,32 +1515,22 @@ internal static partial class Font_cpp
 
         private static sbyte[] print_numberIndex = new sbyte[256];
 
-        public override void print(string? format, params object?[] args)
+        public override void print(string? text)
         {
-            string buffer = CFormat.Sprintf(format!, args);
-            int length = buffer.Length <= 64 - 1 ? buffer.Length : -1;
-            if (length < 0)
-            {
-                length = 64 - 1;
-            }
-
-            buffer = Text.Fit(buffer, length);
-            chars.reserve(length);
-            chars.resize(0);
+            chars.Clear();
 
             if (!print_numbersReady)
             {
                 print_numbersReady = true;
-                global::System.Array.Clear(print_numberIndex);
-                for (int i = 0; i < NUMBER_CHAR_COUNT; i++)
+                for (int i = 0; i < NUMBER_CHARS.Length; i++)
                 {
-                    print_numberIndex[(byte)CRuntime.CharAt(NUMBER_CHARS, i)] = (sbyte)i;
+                    print_numberIndex[NUMBER_CHARS[i]] = (sbyte)i;
                 }
             }
 
-            for (int p = 0; CRuntime.CharAt(buffer, p) != '\0'; p++)
+            foreach (char character in text!)
             {
-                chars.push_back((byte)print_numberIndex[(byte)buffer[p]]);
+                chars.Add((byte)print_numberIndex[(byte)character]);
             }
 
             stamp = 0;
@@ -1549,12 +1538,13 @@ internal static partial class Font_cpp
 
         public void release_entry()
         {
-            StdMap<IFont?, FontEntry?>.Iterator i = entries.find(entry!.font);
+            IFont font = entry!.font!;
+            bool found = entries.ContainsKey(font);
             int count = entry.Release();
             entry = null;
-            if (i != entries.end() && count <= 0)
+            if (found && count <= 0)
             {
-                entries.erase(i);
+                entries.Remove(font);
             }
         }
 
@@ -1614,7 +1604,7 @@ internal static partial class Font_cpp
             height = desc.height;
             validate();
             pixel_height = metrics.tmHeight;
-            name = Text.Fit(CFormat.Sprintf("%s,%d", desc.face, pixel_height), 63);
+            name = $"{desc.face},{pixel_height}";
             return true;
         }
 
@@ -1635,7 +1625,7 @@ internal static partial class Font_cpp
             hfont = global::Liberty.Platform.Gdi.CreateFontIndirect(logfont);
             if (hfont == 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: failed to create font %s height=%d\n", "Lancer/cmn/Font.cpp", 1295, nickname, pixels);
+                GameLog.Error($"Lancer/cmn/Font.cpp(1295) : *** ERROR: failed to create font {nickname} height={pixels}\n");
                 return;
             }
 
@@ -1687,10 +1677,9 @@ internal static partial class Font_cpp
                 return 0;
             }
 
-            StdMap<int, int>.Iterator it = offsets.find(screenWidth);
-            if (it != offsets.end())
+            if (offsets.TryGetValue(screenWidth, out int known))
             {
-                return it.Value.second;
+                return known;
             }
 
             bool had = hfont != 0;
@@ -1757,7 +1746,7 @@ internal static partial class Font_cpp
             for (int i = 0; i < length; i++)
             {
                 int width = 0;
-                char_width(CRuntime.CharAt(text!, i), ref width);
+                char_width(i < text!.Length ? text[i] : '\0', ref width);
                 widths[i] = width;
             }
 
@@ -1775,7 +1764,7 @@ internal static partial class Font_cpp
             for (uint i = 0; i < chars && used < width; i++)
             {
                 int w = 0;
-                char_width(CRuntime.CharAt(text!, (int)i), ref w);
+                char_width(i < text!.Length ? text[(int)i] : '\0', ref w);
                 if (used + (uint)w > width)
                 {
                     break;
