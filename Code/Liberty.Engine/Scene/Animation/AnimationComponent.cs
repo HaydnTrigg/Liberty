@@ -189,7 +189,7 @@ public sealed class AnimationComponent : ISceneComponent
         instances.Remove(instance);
     }
 
-    public int ScriptStart(int instance, uint flags = AnimationFlags.Forward, float time = AnimationTime.Current, float scale = 1.0f,
+    public int ScriptStart(int instance, AnimationFlags flags = AnimationFlags.Forward, float time = AnimationTime.Current, float scale = 1.0f,
         float transitionDuration = 0.0f, float weight = 1.0f, float translationScale = 1.0f, Transform? start = null)
     {
         if (FindInstance(instance) is not Script script)
@@ -326,7 +326,7 @@ public sealed class AnimationComponent : ISceneComponent
         excludedInstances.Remove(instance);
     }
 
-    public bool GetRootOffset(int instance, out Vector offset, uint flags = AnimationFlags.Forward, float time = AnimationTime.Current,
+    public bool GetRootOffset(int instance, out Vector offset, AnimationFlags flags = AnimationFlags.Forward, float time = AnimationTime.Current,
         float scale = 1.0f, float transitionDuration = 0.0f, float weight = 1.0f, float translationScale = 1.0f)
     {
         offset = default;
@@ -431,7 +431,7 @@ public sealed class AnimationComponent : ISceneComponent
 
         if (!stack.IsEmpty)
         {
-            Span<float> u = stackalloc float[7];
+            Span<float> u = new float[7];
             stack.Evaluate(u);
 
             switch (target.Type)
@@ -552,7 +552,7 @@ public sealed class AnimationComponent : ISceneComponent
         }
     }
 
-    private void RegisterTargetAffector(ChannelObject channel, float transitionDuration, uint flags)
+    private void RegisterTargetAffector(ChannelObject channel, float transitionDuration, AnimationFlags flags)
     {
         SceneEngine scene = engine!;
         if (!targets.TryGetValue(channel.Root, out TargetMap? map))

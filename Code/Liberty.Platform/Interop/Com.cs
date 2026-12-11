@@ -2,74 +2,72 @@ using System;
 
 namespace Liberty.Platform.Interop;
 
-public interface IComInterface
-{
-    static abstract Guid Iid { get; }
-}
-
 public static unsafe class Com
 {
     public const int QueryInterfaceSlot = 0;
 
     public const int ReleaseSlot = 2;
 
-    public static void* Method(void* instance, int slot) => (*(void***)instance)[slot];
+    public static int QueryInterface(nint instance, Guid* iid, nint* result) =>
+        ((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)Method(instance, QueryInterfaceSlot))(instance, iid, result);
 
-    public static int QueryInterface(void* instance, Guid* iid, void** result) =>
-        ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)Method(instance, QueryInterfaceSlot))(instance, iid, result);
+    public static void Release(nint instance) =>
+        ((delegate* unmanaged[Stdcall]<nint, uint>)Method(instance, ReleaseSlot))(instance);
 
-    public static void Release(void* instance) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint>)Method(instance, ReleaseSlot))(instance);
+    public static void FreeTaskMemory(void* memory) => Ole32.CoTaskMemFree(memory);
 
-    public static ComPtr<T> CreateInstance<T>(Guid classId, ClassContext context = ClassContext.InprocServer)
-        where T : unmanaged, IComInterface
+    public static void* Method(nint instance, int slot) => (*(void***)instance)[slot];
+
+    public static T? Wrap<T>(nint pointer) where T : ComObject, IComObject<T> => pointer == 0 ? null : T.Wrap(pointer);
+
+    public static T? Create<T>(Guid classId, ClassContext context = ClassContext.InprocServer) where T : ComObject, IComObject<T>
     {
         Guid iid = T.Iid;
         void* result = null;
         int status = Ole32.CoCreateInstance(&classId, null, context, &iid, &result);
-        return HResult.Check(status, $"CoCreateInstance({classId}, {typeof(T).Name})") ? new ComPtr<T>((T*)result) : default;
+        return HResult.Check(status, $"CoCreateInstance({classId}, {typeof(T).Name})") ? Wrap<T>((nint)result) : null;
     }
-
-    public static void FreeTaskMemory(void* memory) => Ole32.CoTaskMemFree(memory);
 }
 
-public unsafe struct ComPtr<T> : IDisposable where T : unmanaged, IComInterface
+public interface IComObject<TSelf> where TSelf : ComObject, IComObject<TSelf>
 {
-    private T* pointer;
+    static abstract Guid Iid { get; }
 
-    public ComPtr(T* pointer)
+    static abstract TSelf Wrap(nint pointer);
+}
+
+public abstract unsafe class ComObject : IDisposable
+{
+    protected ComObject(nint pointer)
     {
-        this.pointer = pointer;
+        Pointer = pointer;
     }
 
-    public readonly T* Pointer => pointer;
+    public nint Pointer { get; private set; }
 
-    public readonly bool IsNull => pointer == null;
+    protected void* Method(int slot) => Com.Method(Pointer, slot);
 
-    public readonly ComPtr<TOther> QueryInterface<TOther>() where TOther : unmanaged, IComInterface
+    public T? QueryInterface<T>() where T : ComObject, IComObject<T>
     {
-        if (pointer == null)
-        {
-            return default;
-        }
-        Guid iid = TOther.Iid;
-        void* result = null;
-        return Com.QueryInterface(pointer, &iid, &result) >= 0 ? new ComPtr<TOther>((TOther*)result) : default;
-    }
-
-    public T* Detach()
-    {
-        T* result = pointer;
-        pointer = null;
-        return result;
+        Guid iid = T.Iid;
+        nint result = 0;
+        return Com.QueryInterface(Pointer, &iid, &result) >= 0 ? Com.Wrap<T>(result) : null;
     }
 
     public void Dispose()
     {
-        T* released = Detach();
-        if (released != null)
+        nint released = Pointer;
+        Pointer = 0;
+        if (released != 0)
         {
             Com.Release(released);
         }
     }
+}
+
+public sealed class Unknown(nint pointer) : ComObject(pointer), IComObject<Unknown>
+{
+    public static Guid Iid { get; } = new("00000000-0000-0000-c000-000000000046");
+
+    public static Unknown Wrap(nint pointer) => new(pointer);
 }

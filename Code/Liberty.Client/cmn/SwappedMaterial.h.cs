@@ -12,12 +12,12 @@ public partial class SwappedMaterial
     {
         if (texture_id != 0)
         {
-            ClientDALib.TextureLib!.ReleaseTexture(texture_id);
+            RenderHost.Textures!.ReleaseTexture(texture_id);
             texture_id = 0;
         }
         if (swap_id != 0)
         {
-            ClientDALib.TextureLib!.ReleaseTexture(swap_id);
+            RenderHost.Textures!.ReleaseTexture(swap_id);
             swap_id = 0;
         }
     }

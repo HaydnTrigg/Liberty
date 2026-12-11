@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.CharacterInfo_cpp;
 
@@ -16,16 +18,15 @@ public partial class CharacterInfoManager
 
     public void shutdown()
     {
-        paths.clear();
-        scripts.clear();
-        requests.clear();
+        paths.Clear();
+        scripts.Clear();
+        requests.Clear();
         handle = null;
     }
 
     public CharacterScript? find(uint id)
     {
-        var it = scripts.find(id);
-        return it != scripts.end() ? it.Value.second : null;
+        return scripts.GetValueOrDefault(id);
     }
 
     public Liberty.Engine.Scene.Animation.ScriptSet? load_scripts(uint id)
@@ -44,12 +45,12 @@ public partial class CharacterInfoManager
             if (fs != null)
             {
                 string name = script.name;
-                DALib.Anim.LoadScripts(handle, fs, new[] { name });
+                EngineHost.Anim.LoadScripts(handle, fs, new[] { name });
                 DAEngine_release_filesystem(ref fs);
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to open %s\n", "Lancer/gf/CharacterInfo.cpp", 137, path);
+                GameLog.Warning($"Lancer/gf/CharacterInfo.cpp(137) : *** WARNING: Failed to open {path}\n");
             }
         }
         script.refs++;
@@ -62,7 +63,7 @@ public partial class CharacterInfoManager
         if (script != null && --script.refs == 0)
         {
             string name = script.name;
-            DALib.Anim.RemoveScripts(handle, new[] { name });
+            EngineHost.Anim.RemoveScripts(handle, new[] { name });
         }
     }
 
@@ -83,12 +84,12 @@ public partial class CharacterInfoManager
         script.id = CreateID(name);
         script.refs = 0;
         script.path = path;
-        scripts.insert(new StdPair<uint, CharacterScript>(script.id, script));
+        scripts.TryAdd(script.id, script);
     }
 
     public string? find_path(string? path)
     {
-        foreach (var entry in paths)
+        foreach (string entry in paths)
         {
             if (string.CompareOrdinal(path, entry) == 0)
             {
@@ -100,7 +101,7 @@ public partial class CharacterInfoManager
 
     public void init(CostumeDescriptions? costumes)
     {
-        handle = DALib.Anim.CreateEmptyScriptSetArchetype();
+        handle = EngineHost.Anim.CreateEmptyScriptSetArchetype();
         foreach (var directory in costumes!.animations)
         {
             string dir = directory;
@@ -109,18 +110,18 @@ public partial class CharacterInfoManager
                 continue;
             }
 
-            paths.push_back(dir);
+            paths.Add(dir);
             global::Liberty.Files.FileSystems.FileSystem? fs = null;
             DAEngine_create_filesystem(dir, ref fs, null);
             if (fs != null)
             {
-                ScriptEnumContext context = new() { manager = this, path = paths.back() };
-                DALib.Anim.EnumerateScriptsInFile(name => AddScriptCallback(name, context), fs);
+                ScriptEnumContext context = new() { manager = this, path = dir };
+                EngineHost.Anim.EnumerateScriptsInFile(name => AddScriptCallback(name, context), fs);
                 DAEngine_release_filesystem(ref fs);
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to open %s\n", "Lancer/gf/CharacterInfo.cpp", 208, dir);
+                GameLog.Warning($"Lancer/gf/CharacterInfo.cpp(208) : *** WARNING: Failed to open {dir}\n");
             }
         }
     }
@@ -130,7 +131,7 @@ public partial class CharacterInfoManager
         CharacterScript? script = find(CreateID(name));
         if (script != null)
         {
-            requests.push_back(script);
+            requests.Add(script);
         }
     }
 
@@ -138,21 +139,20 @@ public partial class CharacterInfoManager
     {
         string?[] names = new string?[256];
 
-        while (!requests.empty())
+        while (requests.Count != 0)
         {
             string? path = null;
             int count = 0;
-            var it = requests.begin();
-            while (it != requests.end())
+            for (int i = 0; i < requests.Count;)
             {
-                CharacterScript script = it.Value!;
+                CharacterScript script = requests[i];
                 if (path == null)
                 {
                     path = script.path;
                 }
                 if (!ReferenceEquals(path, script.path))
                 {
-                    ++it;
+                    i++;
                     continue;
                 }
                 if (count >= 256)
@@ -164,7 +164,7 @@ public partial class CharacterInfoManager
                     names[count++] = script.name;
                 }
                 script.refs++;
-                it = requests.erase(it);
+                requests.RemoveAt(i);
             }
 
             if (count > 0)
@@ -174,12 +174,12 @@ public partial class CharacterInfoManager
                 DAEngine_create_filesystem(dir, ref fs, null);
                 if (fs != null)
                 {
-                    DALib.Anim.LoadScripts(handle, fs, new global::System.ArraySegment<string?>(names, 0, count));
+                    EngineHost.Anim.LoadScripts(handle, fs, new global::System.ArraySegment<string?>(names, 0, count));
                     DAEngine_release_filesystem(ref fs);
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to open %s\n", "Lancer/gf/CharacterInfo.cpp", 268, dir);
+                    GameLog.Warning($"Lancer/gf/CharacterInfo.cpp(268) : *** WARNING: Failed to open {dir}\n");
                 }
             }
         }
@@ -190,21 +190,12 @@ public partial class CharacterPlacements
 {
     public void init(OwnerVector<CharPlaceInfo> places)
     {
-        int count = 0;
-        for (int i = 0; i < places.count(); i++)
-        {
-            if (places[i]!.posture != POSTURE_NONE)
-            {
-                count++;
-            }
-        }
-        placements.reserve(count);
         for (int i = 0; i < places.count(); i++)
         {
             CharPlaceInfo? place = places[i];
             if (place!.posture != POSTURE_NONE)
             {
-                placements.push_back(new CharacterPlacement { place = place, character = null });
+                placements.Add(new CharacterPlacement { place = place, character = null });
             }
         }
     }
@@ -296,13 +287,13 @@ public static partial class Globals
     public static void CharacterInfo_ResetScripts()
     {
         CharacterInfoManager manager = Manager();
-        foreach (ref var entry in manager.scripts)
+        foreach (CharacterScript script in manager.scripts.Values)
         {
-            entry.second.refs = 0;
+            script.refs = 0;
         }
-        if (DALib.Anim != null)
+        if (EngineHost.Anim != null)
         {
-            manager.handle = DALib.Anim.CreateEmptyScriptSetArchetype();
+            manager.handle = EngineHost.Anim.CreateEmptyScriptSetArchetype();
         }
     }
 
@@ -334,7 +325,7 @@ public static partial class Globals
         for (int i = 0; i < setpoints.count(); i++)
         {
             SetpointInfo? setpoint = setpoints[i];
-            if (CRuntime.StrICmp(setpoint!.name, name) != 0)
+            if (!string.Equals(setpoint!.name, name, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -351,7 +342,7 @@ public static partial class Globals
         }
     }
 
-    public static void CharacterInfo_StartBehavior(CharacterObject? character, RoomObject? room, CharPlaceInfo? place, uint behavior_id, ScriptSequenceCallback? callback, MsgArg user)
+    public static void CharacterInfo_StartBehavior(CharacterObject? character, RoomObject? room, CharPlaceInfo? place, uint behavior_id, ScriptSequenceCallback? callback)
     {
         uint room_id = 0;
         if (room != null)
@@ -409,7 +400,7 @@ public static partial class Globals
         sequence.set_camera_priority(0);
         sequence.set_fade_ambience(true);
         sequence.set_fade_music(true);
-        sequence.set_callback(callback, user, 0);
+        sequence.set_callback(callback);
         sequence.location = behavior.relocateLocation;
         sequence.skippable = behavior.skippable;
         sequence.rtc = behavior.rtc;

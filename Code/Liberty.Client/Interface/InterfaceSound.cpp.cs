@@ -23,19 +23,19 @@ public static partial class Globals
 
     public static void InterfaceSound_Play(int sound)
     {
-        Sound_PlayOnce(GetSound(sound), null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>());
+        Sound_PlayOnce(GetSound(sound), null);
     }
 
     public static void InterfaceSound_PlayOrRestart(int sound)
     {
-        Sound_PlayOrRestart(GetSound(sound), null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>());
+        Sound_PlayOrRestart(GetSound(sound), null);
     }
 
     public static int InterfaceSound_Find(string? nickname)
     {
         for (int i = 0; i < INTERFACE_SOUND_COUNT; i++)
         {
-            if (CRuntime.StrICmp(soundNames[i], nickname) == 0)
+            if (string.Equals(soundNames[i], nickname, global::System.StringComparison.OrdinalIgnoreCase))
             {
                 return i;
             }
@@ -48,8 +48,8 @@ public static partial class Globals
     {
         Archetype_Client.ISound? arch = GetSound(sound);
         SoundParams @params = new();
-        @params.loop = 1;
-        Sound_PlayOnce(arch, @params, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>());
+        @params.loop = true;
+        Sound_PlayOnce(arch, @params);
     }
 
     public static void InterfaceSound_Stop(int sound)
@@ -61,7 +61,7 @@ public static partial class Globals
     {
         if (Main_InIntro() || Timing_IsSuspended())
         {
-            Sound_Play(GetSound(INTERFACE_SOUND_ROLLOVER), null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>(), false);
+            Sound_Play(GetSound(INTERFACE_SOUND_ROLLOVER), null, false);
         }
     }
 

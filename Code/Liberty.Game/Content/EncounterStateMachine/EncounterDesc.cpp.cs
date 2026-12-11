@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class EncounterDesc
 {
@@ -102,15 +103,15 @@ public partial class BattleEncounterDesc
         bool keep = false;
         foreach (BattleShipSpawner spawner in new BattleShipSpawner[] { pre_battle, main_battle })
         {
-            for (StdVector<EncounterShipGroup>.Iterator group = spawner.groups.begin(); !found && group != spawner.groups.end();
-                ++group)
+            for (int i = 0; !found && i < spawner.groups.Count; i++)
             {
-                foreach (EncounterShipSpawn ship in group.Value.ships)
+                EncounterShipGroup group = spawner.groups[i];
+                foreach (EncounterShipSpawn ship in group.ships)
                 {
                     if (ship.name != null)
                     {
                         found = true;
-                        keep = group.Value.spawned;
+                        keep = group.spawned;
                         break;
                     }
                 }
@@ -299,7 +300,6 @@ public static partial class Globals
 
 public partial class EncounterShipGroup
 {
-    private static int ctor_last_id = 0;
 
     public EncounterShipGroup()
     {
@@ -311,7 +311,7 @@ public partial class EncounterShipGroup
         system = null;
         attitude = ENCOUNTER_NO_ATTITUDE;
         formation = new ID_String("transport_liberty");
-        id = ++ctor_last_id;
+        id = ++ContentModule.Current.ctor_last_id;
     }
 }
 
@@ -339,12 +339,10 @@ public partial class GcsCopyableSequence
 {
     public virtual void clone_lines()
     {
-        StdVector<GcsLine?> copies = new();
-        foreach (GcsLine? line in lines)
+        for (int index = 0; index < lines.Count; index++)
         {
-            copies.push_back(((GcsCopyableLine)line!).clone());
+            lines[index] = ((GcsCopyableLine)lines[index]!).clone();
         }
-        lines.CopyFrom(copies);
     }
 }
 
@@ -378,7 +376,7 @@ public partial class EncounterSpawner
 {
     public EncounterSpawner()
     {
-        MessageHandler.Construct(this, g_message_router);
+        MessageHandler.Construct(this, ContentModule.Current.g_message_router);
         active = false;
     }
 
@@ -404,14 +402,14 @@ public partial class EncounterSpawner
         foreach (GcsLine? it in condition.lines)
         {
             EncounterCommLine line = (EncounterCommLine)it!;
-            line.lines.clear();
-            line.clients.clear();
+            line.lines.Clear();
+            line.clients.Clear();
             test_rule(true, line, group, player);
             test_rule(false, line, group, player);
 
             uint voice = line.get_voice();
             string variant = GetLineVariant(line.line, "-", voice);
-            line.lines.push_back(Pub.GetNicknameId(variant));
+            line.lines.Add(Pub.GetNicknameId(variant));
             line.text = 19001;
             line.ready = true;
         }
@@ -441,8 +439,8 @@ public partial class BattleShipSpawner
         }
 
         bool in_range = rule.audience == COMM_PLAYERS_IN_RANGE;
-        StdVector<MPlayer?> players = group!.mission!.get_players();
-        rule.clients.reserve(players.size());
+        List<MPlayer?> players = group!.mission!.get_players();
+        rule.clients.EnsureCapacity(players.Count);
 
         Vector position = player.get_ship()!.get_position();
         foreach (MPlayer? other_player in players)
@@ -454,7 +452,7 @@ public partial class BattleShipSpawner
             float distance = (other_player.get_ship()!.get_position() - position).MagnitudeSquared();
             if (in_range ? distance < BATTLE_COMM_RANGE_SQUARED : distance > BATTLE_COMM_RANGE_SQUARED)
             {
-                rule.clients.push_back(other_player.get_client());
+                rule.clients.Add(other_player.get_client());
             }
         }
         return true;
@@ -479,8 +477,8 @@ public partial class MainBattleSolarSpawner
         }
 
         bool in_range = rule.audience == COMM_PLAYERS_IN_RANGE;
-        StdVector<MPlayer?> players = group!.mission!.get_players();
-        rule.clients.reserve(players.size());
+        List<MPlayer?> players = group!.mission!.get_players();
+        rule.clients.EnsureCapacity(players.Count);
 
         Vector position = player.get_ship()!.get_position();
         foreach (MPlayer? other_player in players)
@@ -492,9 +490,14 @@ public partial class MainBattleSolarSpawner
             float distance = (other_player.get_ship()!.get_position() - position).MagnitudeSquared();
             if (in_range ? distance <= BATTLE_COMM_RANGE_SQUARED : distance > BATTLE_COMM_RANGE_SQUARED)
             {
-                rule.clients.push_back(other_player.get_client());
+                rule.clients.Add(other_player.get_client());
             }
         }
         return true;
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal int ctor_last_id = 0;
 }

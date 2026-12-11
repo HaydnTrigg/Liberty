@@ -1,4 +1,6 @@
 
+using System;
+
 namespace Liberty.Client;
 using static Liberty.Client.UIFastTable_cpp;
 
@@ -6,22 +8,22 @@ public partial class UITableState
 {
     public void save(RegKeyStack key)
     {
-        if (!columns.empty())
+        if (columns.Length != 0)
         {
-            key.top()?.SetValue("Columns", global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(columns.data()).ToArray(),
+            key.top()?.SetValue("Columns", global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(columns.AsSpan()).ToArray(),
                 global::Microsoft.Win32.RegistryValueKind.Binary);
         }
-        if (!rows.empty())
+        if (rows.Length != 0)
         {
-            key.top()?.SetValue("Rows", global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(rows.data()).ToArray(),
+            key.top()?.SetValue("Rows", global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(rows.AsSpan()).ToArray(),
                 global::Microsoft.Win32.RegistryValueKind.Binary);
         }
     }
 
     public bool load(RegKeyStack key)
     {
-        ReadFloats(key, "Columns", columns);
-        ReadFloats(key, "Rows", rows);
+        ReadFloats(key, "Columns", ref columns);
+        ReadFloats(key, "Rows", ref rows);
         return true;
     }
 }
@@ -73,7 +75,7 @@ public partial class UIFastTable
 
     public void set_header_rows(uint row)
     {
-        if (row < (uint)rows.size())
+        if (row < (uint)rows.Length)
             headerRows = row;
     }
 
@@ -87,7 +89,7 @@ public partial class UIFastTable
         UIFastTable.Cell? cell = find_cell(row, column);
         if (cell == null)
             return;
-        cell.text.nodes.clear();
+        cell.text.nodes.Clear();
         invalidate(true, true);
     }
 
@@ -115,12 +117,12 @@ public partial class UIFastTable
 
     public void set_column_pos(uint column, float x)
     {
-        if (column == 0 || column >= (uint)columns.size())
+        if (column == 0 || column >= (uint)columns.Length)
             return;
 
         float distance = 2.0f * GRAB_DISTANCE;
         float low = distance + columns[(int)(column - 1)];
-        float high = (column + 1 == (uint)columns.size() ? tableWidth : columns[(int)(column + 1)]) - distance;
+        float high = (column + 1 == (uint)columns.Length ? tableWidth : columns[(int)(column + 1)]) - distance;
         if (x < low)
             x = low;
         else if (x > high)
@@ -134,30 +136,29 @@ public partial class UIFastTable
 
     public UIFastTable.Row? get_row(uint row)
     {
-        if (row < (uint)rows.size())
+        if (row < (uint)rows.Length)
             return rowInfo[(int)row];
         return null;
     }
 
     public void get_state(UITableState state)
     {
-        state.columns.CopyFrom(columns);
-        state.rows.CopyFrom(rows);
+        state.columns = [.. columns];
+        state.rows = [.. rows];
     }
 
     public void set_state(UITableState state)
     {
-        if (state.columns.size() != columns.size() || state.rows.size() != rows.size() ||
-            (!columns.empty() && state.columns[0] != columns[0]) || (!rows.empty() && state.rows[0] != rows[0]))
+        if (state.columns.Length != columns.Length || state.rows.Length != rows.Length ||
+            (columns.Length != 0 && state.columns[0] != columns[0]) || (rows.Length != 0 && state.rows[0] != rows[0]))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/Interface/UIFastTable.cpp", 249,
-                "Table state does not match table.\n");
+            GameLog.Notice("Lancer/Interface/UIFastTable.cpp(249) : NOTICE:General:Table state does not match table.\n");
             return;
         }
 
-        columns.CopyFrom(state.columns);
-        rows.CopyFrom(state.rows);
-        if (!rows.empty() && !columns.empty())
+        state.columns.CopyTo(columns, 0);
+        state.rows.CopyTo(rows, 0);
+        if (rows.Length != 0 && columns.Length != 0)
             invalidate(true, true);
     }
 
@@ -176,7 +177,7 @@ public partial class UIFastTable
         selectedRow = row;
         selected = true;
         if (parent != null && changed)
-            parent.handle_command(TABLE_SELECTED, MsgArg.Of(this), row);
+            parent.handle_command(TABLE_SELECTED, this, (int)row);
         return true;
     }
 
@@ -220,16 +221,15 @@ public partial class UIFastTable
         tipMode = mode;
         foreach (ToolTipInfo t in tips)
             t.Delete();
-        tips.clear();
-        switch (tipMode)
+        tips.Clear();
+        int tipCount = tipMode switch
         {
-            case TIP_ROW:
-                tips.resize((int)get_row_count());
-                break;
-            case TIP_CELL:
-                tips.resize((int)get_cell_count());
-                break;
-        }
+            TIP_ROW => (int)get_row_count(),
+            TIP_CELL => (int)get_cell_count(),
+            _ => 0,
+        };
+        for (int index = 0; index < tipCount; index++)
+            tips.Add(new ToolTipInfo());
 
         int id = 1;
         foreach (ToolTipInfo tip in tips)
@@ -249,7 +249,7 @@ public partial class UIFastTable
 
     public ToolTipInfo? get_row_tip(uint row)
     {
-        if (tipMode == TIP_ROW && row < (uint)tips.size())
+        if (tipMode == TIP_ROW && row < (uint)tips.Count)
             return tips[(int)row];
         return null;
     }
@@ -263,15 +263,15 @@ public partial class UIFastTable
 
     public override void layout_lines()
     {
-        int columnEdges = columns.size() + 1;
-        int rowEdges = rows.size() + 1;
-        StdVector<int> columnPixels = new(columnEdges);
-        StdVector<int> rowPixels = new(rowEdges);
+        int columnEdges = columns.Length + 1;
+        int rowEdges = rows.Length + 1;
+        int[] columnPixels = new int[columnEdges];
+        int[] rowPixels = new int[rowEdges];
 
         Matrix4 projection;
-        global::Liberty.Rendering.PipelineExtensions.GetProjection(ClientDALib.Pipeline!, out projection);
+        global::Liberty.Rendering.PipelineExtensions.GetProjection(RenderHost.Pipeline, out projection);
         int x, y, w, h;
-        ClientDALib.Pipeline!.GetViewport(out x, out y, out w, out h);
+        RenderHost.Pipeline.GetViewport(out x, out y, out w, out h);
 
         for (int i = 0; i < columnEdges - 1; i++)
         {
@@ -315,35 +315,37 @@ public partial class UIFastTable
             for (int column = 0; column < columnEdges - 1; column++)
             {
                 UIFastTable.Cell cell = cells[index++];
-                cell.layout.nodes.clear();
+                cell.layout.nodes.Clear();
 
                 global::Liberty.Platform.Interop.Rect rect = default;
                 rect.Top = rowPixels[row] + marginY;
                 rect.Bottom = rowPixels[row + 1] - marginY;
                 rect.Left = columnPixels[column] + marginX;
                 rect.Right = columnPixels[cell.span ? columnEdges - 1 : column + 1] - marginX;
-                cell.layout.nodes.push_back(new RDLNodePtr(new ClipNode(rect)));
+                cell.layout.nodes.Add(new RDLNodePtr(new ClipNode(rect)));
                 LayoutRichText(trc, cell.text, rect.Right - rect.Left, cell.layout, rect.Left, rect.Top, singleLine,
-                    ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>(), true);
+                    out _, true);
 
-                lines.nodes.push_back(new RDLNodePtr(new RDLRefNode(cell.layout)));
+                lines.nodes.Add(new RDLNodePtr(new RDLRefNode(cell.layout)));
             }
         }
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         bool result = base.setup(parent, 0);
 
-        UIPage.TableParams? create = param.AsObject<UIPage.TableParams>();
+        UIPage.TableParams? create = (UIPage.TableParams?)param;
         if (create != null)
         {
             tableWidth = create.width;
             tableHeight = create.height;
-            rows.resize((int)create.rows);
-            columns.resize((int)create.columns);
-            cells.resize((int)(create.rows * create.columns));
-            rowInfo.resize((int)create.rows);
+            rows = new float[create.rows];
+            columns = new float[create.columns];
+            for (uint index = 0; index < create.rows * create.columns; index++)
+                cells.Add(new UIFastTable.Cell());
+            for (uint index = 0; index < create.rows; index++)
+                rowInfo.Add(new UIFastTable.Row());
         }
 
         if (get_column_count() > 0 && get_row_count() > 0)
@@ -405,11 +407,11 @@ public partial class UIFastTable
         if (local2.X < 0.0f || local2.X >= tableWidth || local2.Y > 0.0f || local2.Y <= -tableHeight)
             return;
 
-        float left = columns.empty() ? 0.0f : columns[0];
+        float left = columns.Length == 0 ? 0.0f : columns[0];
         float right = 0.0f;
-        for (uint i = 0; i < (uint)columns.size(); i++)
+        for (uint i = 0; i < (uint)columns.Length; i++)
         {
-            right = i + 1 < (uint)columns.size() ? columns[(int)(i + 1)] : tableWidth;
+            right = i + 1 < (uint)columns.Length ? columns[(int)(i + 1)] : tableWidth;
             if (local2.X >= left && local2.X < right)
             {
                 mouseColumn = i;
@@ -418,11 +420,11 @@ public partial class UIFastTable
             left = right;
         }
 
-        float top = rows.empty() ? 0.0f : rows[0];
+        float top = rows.Length == 0 ? 0.0f : rows[0];
         float bottom = 0.0f;
-        for (uint i = 0; i < (uint)rows.size(); i++)
+        for (uint i = 0; i < (uint)rows.Length; i++)
         {
-            bottom = i + 1 < (uint)rows.size() ? rows[(int)(i + 1)] : -tableHeight;
+            bottom = i + 1 < (uint)rows.Length ? rows[(int)(i + 1)] : -tableHeight;
             if (local2.Y <= top && local2.Y > bottom)
             {
                 mouseRow = i;
@@ -460,7 +462,7 @@ public partial class UIFastTable
                 dragIndex = mouseColumn;
                 return;
             }
-            if (columns.size() >= 2 && mouseColumn < (uint)(columns.size() - 2))
+            if (columns.Length >= 2 && mouseColumn < (uint)(columns.Length - 2))
             {
                 float distance = right - local2.X;
                 if (distance < GRAB_DISTANCE)
@@ -474,7 +476,7 @@ public partial class UIFastTable
             }
         }
 
-        if (mouseRow < (uint)rows.size() && rowInfo[(int)mouseRow].highlight)
+        if (mouseRow < (uint)rows.Length && rowInfo[(int)mouseRow].highlight)
         {
             highlightRow = mouseRow;
             highlighted = true;
@@ -533,7 +535,7 @@ public partial class UIFastTable
         glEnd();
 
         glBegin(GL_LINES);
-        for (uint i = 1; i < (uint)rows.size(); i++)
+        for (uint i = 1; i < (uint)rows.Length; i++)
         {
             if (rowInfo[(int)i].line)
             {
@@ -544,7 +546,7 @@ public partial class UIFastTable
         if (columnLines)
         {
             float top = headerRows > 0 ? rows[(int)headerRows] : 0.0f;
-            for (uint i = 1; i < (uint)columns.size(); i++)
+            for (uint i = 1; i < (uint)columns.Length; i++)
             {
                 glVertex3f(columns[(int)i], top, 0.0f);
                 glVertex3f(columns[(int)i], -tableHeight, 0.0f);
@@ -561,7 +563,7 @@ public partial class UIFastTable
             {
                 while (first > 0 && rowInfo[(int)(first - 1)].group == group)
                     first--;
-                while (last + 1 < (uint)rows.size() && rowInfo[(int)(last + 1)].group == group)
+                while (last + 1 < (uint)rows.Length && rowInfo[(int)(last + 1)].group == group)
                     last++;
             }
 
@@ -589,7 +591,7 @@ public partial class UIFastTable
                 {
                     uint row = highlightRow;
                     if (select(row) && parent != null)
-                        parent.handle_command(TABLE_DOUBLECLICKED, MsgArg.Of(this), row);
+                        parent.handle_command(TABLE_DOUBLECLICKED, this, (int)row);
                 }
                 return true;
             }
@@ -607,7 +609,7 @@ public partial class UIFastTable
                     return true;
                 }
                 if (parent != null)
-                    parent.handle_command(TABLE_CLICKED, MsgArg.Of(this), (mouseRow << 16) | mouseColumn);
+                    parent.handle_command(TABLE_CLICKED, this, (int)((mouseRow << 16) | mouseColumn));
                 return true;
             }
             if (Win3D_GetCapture() == this && dragging)
@@ -647,7 +649,7 @@ public partial class UIScrollTable
     public void set_range(int total, int @fixed)
     {
         this.@fixed = @fixed;
-        uint shown = (uint)(rows.size() - @fixed);
+        uint shown = (uint)(rows.Length - @fixed);
         if ((uint)total <= shown)
         {
             scroll!.set_pos(0.0f);
@@ -673,16 +675,16 @@ public partial class UIScrollTable
         this.callback = callback;
         callbackData = data;
         if (callback != null)
-            callback(callbackData, get_pos(), rows.size() - @fixed);
+            callback(callbackData, get_pos(), rows.Length - @fixed);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         if (!base.setup(parent, param))
             return false;
 
         scroll = create_scroll_bar();
-        set_range(rows.size(), 0);
+        set_range(rows.Length, 0);
         scroll!.set_pos(0.0f);
         return true;
     }
@@ -697,20 +699,20 @@ public partial class UIScrollTable
         }
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == SCROLL_MOVED)
         {
-            if (wParam == MsgArg.Of(scroll))
+            if (sender == scroll)
             {
                 if (callback != null)
-                    callback(callbackData, get_pos(), rows.size() - @fixed);
+                    callback(callbackData, get_pos(), rows.Length - @fixed);
                 return true;
             }
-            if (wParam == 0)
+            if (sender == null)
                 return true;
         }
-        return base.handle_command(command, wParam, lParam);
+        return base.handle_command(command, sender, value);
     }
 }
 
@@ -743,17 +745,16 @@ internal static partial class UIFastTable_cpp
         return bytes.Length;
     }
 
-    internal static void ReadFloats(RegKeyStack key, string? name, StdVector<float> values)
+    internal static void ReadFloats(RegKeyStack key, string? name, ref float[] values)
     {
         int size = GetBinarySize(key, name);
         if (size == -1)
             return;
 
-        StdVector<float> data = new((int)((uint)size / sizeof(float) + 1));
-        if (GetBinary(key, name, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.data()), (uint)size) == size)
+        float[] data = new float[(uint)size / sizeof(float) + 1];
+        if (GetBinary(key, name, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()), (uint)size) == size)
         {
-            data.resize((int)((uint)size / sizeof(float)));
-            values.CopyFrom(data);
+            values = data[..(int)((uint)size / sizeof(float))];
         }
     }
 
@@ -761,7 +762,7 @@ internal static partial class UIFastTable_cpp
     {
         glVertex3f(table!.columns[0], table.rows[(int)first], 0.0f);
         glVertex3f(table.tableWidth, table.rows[(int)first], 0.0f);
-        float bottom = last + 1 < (uint)table.rows.size() ? table.rows[(int)(last + 1)] : -table.tableHeight;
+        float bottom = last + 1 < (uint)table.rows.Length ? table.rows[(int)(last + 1)] : -table.tableHeight;
         glVertex3f(table.tableWidth, bottom, 0.0f);
         glVertex3f(table.columns[0], bottom, 0.0f);
     }

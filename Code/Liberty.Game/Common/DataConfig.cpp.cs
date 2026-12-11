@@ -13,7 +13,7 @@ public static partial class DataConfig
         }
 
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return 0;
         }
@@ -157,7 +157,7 @@ internal static partial class DataConfig_cpp
     {
         if (!loaded)
         {
-            COMMON_WARNING("Common/DataConfig.cpp", 34, "%s file '%s' contains no new definitions.\n", kind, path);
+            COMMON_WARNING("Common/DataConfig.cpp", 34, $"{kind} file '{path}' contains no new definitions.\n");
         }
     }
 }

@@ -57,7 +57,7 @@ public partial class camera_effect_factory : CreateEffectFactory
 
     public override Sound.Source? create_sound()
     {
-        return new Sound.Source(1);
+        return new Sound.Source(true);
     }
 
     public override GameLight? create_light()
@@ -94,8 +94,7 @@ public partial class CreateEffectFactory
             instance.light.set_falloff(arch.lgt_radius);
             if (!instance.light.enable())
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: couldnt open light for %s",
-                    "Lancer/space/CreateEffect.h", 148, arch.nickname.get_string());
+                GameLog.Warning($"Lancer/space/CreateEffect.h(148) : *** WARNING: couldnt open light for {arch.nickname.get_string()}");
                 instance.light.release();
                 instance.light = null;
             }
@@ -110,13 +109,13 @@ public partial class CreateEffectFactory
 
     public bool create(EffectArch? arch, IObjRW? owner, int index, in Transform transform, EffectInstance? instance)
     {
-        if (GetConfigOption((int)CONFIG_EFFECTS) == 0 || arch == null)
+        if (!ConfigOptionOn(CONFIG_EFFECTS) || arch == null)
         {
             return false;
         }
 
         EffectInstance effect = new EffectInstance(arch, null, null, null);
-        if (GetConfigOption((int)CONFIG_PARTICLES) != 0 && arch.vis_effect != null && arch.vis_effect.nickname.value.Length != 0)
+        if (ConfigOptionOn(CONFIG_PARTICLES) && arch.vis_effect != null && arch.vis_effect.nickname.value.Length != 0)
         {
             effect.effect = create_effect();
         }
@@ -147,13 +146,13 @@ public partial class CreateEffectFactory
 
     public bool create(EffectArch? arch, in Transform transform, in Vector velocity, EffectInstance? instance)
     {
-        if (GetConfigOption((int)CONFIG_EFFECTS) == 0 || arch == null)
+        if (!ConfigOptionOn(CONFIG_EFFECTS) || arch == null)
         {
             return false;
         }
 
         EffectInstance effect = new EffectInstance(arch, null, null, null);
-        if (GetConfigOption((int)CONFIG_PARTICLES) != 0 && arch.vis_effect != null && arch.vis_effect.nickname.value.Length != 0)
+        if (ConfigOptionOn(CONFIG_PARTICLES) && arch.vis_effect != null && arch.vis_effect.nickname.value.Length != 0)
         {
             effect.effect = create_effect();
         }

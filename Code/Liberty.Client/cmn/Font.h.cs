@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial struct TextSize
@@ -50,7 +51,7 @@ public static partial class Font
 
     public abstract partial class NumberString : Font.String
     {
-        public abstract void print(string? format, params object?[] args);
+        public abstract void print(string? text);
     }
 }
 
@@ -77,7 +78,7 @@ public abstract partial class IFont
 
 public partial class TextBlock
 {
-    public partial class Line : IClone<Line>
+    public partial class Line
     {
         public Line()
         {
@@ -103,16 +104,6 @@ public partial class TextBlock
 
         public Font.String? str;
         public bool number;
-
-        public Line Clone()
-        {
-            Line copy = new();
-            copy.str = str;
-            copy.number = number;
-            if (copy.str != null)
-                copy.str.AddRef();
-            return copy;
-        }
     }
 
     protected virtual void Destruct()
@@ -153,7 +144,7 @@ public partial class TextBlock
 
     public WString text = new();
     public uint max_lines;
-    public StdVector<TextBlock.Line> lines = new(() => new TextBlock.Line());
+    public List<TextBlock.Line> lines = [];
     public IFont? font;
     public TextSize size = new();
     public int stamp;

@@ -1,6 +1,6 @@
 using System;
 using System.Globalization;
-using System.Runtime.InteropServices;
+using System.Collections.Generic;
 
 using static Liberty.Physics.ivp_surbuild_pointsoup_cxx;
 
@@ -8,25 +8,25 @@ namespace Liberty.Physics;
 
 internal static class ivp_surbuild_pointsoup_cxx
 {
-	public struct point_hash_key2
+	public record struct point_hash_key2
 	{
 		public ushort offset_point1;
 		public ushort offset_point2;
 	}
 }
 
-public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
+public static partial class IVP_SurfaceBuilder_Pointsoup
 {
-	private static int get_offset_from_pointlist(IVP_Template_Point[] points, int length, IVP_U_Point* point)
+	private static int get_offset_from_pointlist(IVP_Template_Point[] points, int length, in IVP_U_Point point)
 	{
 		int i;
 
 		for (i = 0; i < length; i++)
 		{
 			if (
-				points[i].k[0] == point->k[0] &&
-				points[i].k[1] == point->k[1] &&
-				points[i].k[2] == point->k[2])
+				points[i].k[0] == point.k[0] &&
+				points[i].k[1] == point.k[1] &&
+				points[i].k[2] == point.k[2])
 			{
 				return (i);
 			}
@@ -66,7 +66,7 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 		return (0);
 	}
 
-	private static IVP_Template_Polygon planes_to_template(IVP_U_Vector_Ptr<IVP_U_Point> points,
+	private static IVP_Template_Polygon planes_to_template(IVP_U_Vector<IVP_U_Point> points,
 		IVP_U_Vector<IVP_SurMan_PS_Plane> planes)
 	{
 		IVP_Template_Polygon templ = new IVP_Template_Polygon();
@@ -79,16 +79,16 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 		int x;
 		for (x = 0; x < object_vertex_count; x++)
 		{
-			IVP_U_Point* point = points.element_at(x);
+			IVP_U_Point point = points.element_at(x);
 
-			if (get_offset_from_pointlist(templ.points, templ.n_points, point) == 0)
+			if (get_offset_from_pointlist(templ.points, templ.n_points, in point) == 0)
 			{
-				templ.points[templ.n_points].set(in *point);
+				templ.points[templ.n_points].set(in point);
 				templ.n_points++;
 			}
 		}
 
-		IVP_Hash lines_hash = new IVP_Hash(points.len() * 2, 2 * sizeof(ushort), 0);
+		HashSet<point_hash_key2> lines_hash = new HashSet<point_hash_key2>(points.len() * 2);
 		IVP_U_Vector<point_hash_key2> lines_vector = new IVP_U_Vector<point_hash_key2>();
 
 		int face_count = planes.len();
@@ -109,12 +109,12 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 
 			for (int pointnr = 0; pointnr < face_vertex_count; pointnr++)
 			{
-				IVP_U_Point* point;
+				IVP_U_Point point;
 
 				ushort offset_point1, offset_point2;
 
 				point = plane.points.element_at(pointnr);
-				offset_point1 = (ushort)get_offset_from_pointlist(templ.points, templ.n_points, point);
+				offset_point1 = (ushort)get_offset_from_pointlist(templ.points, templ.n_points, in point);
 
 				if (pointnr + 1 == face_vertex_count)
 				{
@@ -124,7 +124,7 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 				{
 					point = plane.points.element_at(pointnr + 1);
 				}
-				offset_point2 = (ushort)get_offset_from_pointlist(templ.points, templ.n_points, point);
+				offset_point2 = (ushort)get_offset_from_pointlist(templ.points, templ.n_points, in point);
 
 				point_hash_key2 phk = default;
 				if (offset_point2 < offset_point1)
@@ -138,10 +138,8 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 					phk.offset_point2 = offset_point1;
 				}
 
-				ReadOnlySpan<byte> phk_key = MemoryMarshal.AsBytes(new ReadOnlySpan<point_hash_key2>(in phk));
-				if (lines_hash.find(phk_key) == 0)
+				if (lines_hash.Add(phk))
 				{
-					lines_hash.add(phk_key, 1);
 
 					point_hash_key2 nphk = default;
 					nphk.offset_point1 = offset_point1;
@@ -179,10 +177,10 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 			int y;
 			for (y = 0; y < punktezahl; y++)
 			{
-				IVP_U_Point* point;
+				IVP_U_Point point;
 
 				point = plane.points.element_at(y);
-				offset_points[y] = (ushort)get_offset_from_pointlist(templ.points, templ.n_points, point);
+				offset_points[y] = (ushort)get_offset_from_pointlist(templ.points, templ.n_points, in point);
 			}
 			offset_points[y] = offset_points[0];
 
@@ -201,9 +199,21 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 		return (templ);
 	}
 
-	private static IVP_Compact_Ledge* try_to_build_convex_ledge_from_qhull_result(IVP_U_Vector_Ptr<IVP_U_Point> points, ref IVP_BOOL skip_point, sbyte[] skip_list, sbyte[] use_list)
+	private static bool has_skipped_point(IVP_U_Vector<int> point_indizes, sbyte[] skip_list)
 	{
-		skip_point = IVP_FALSE;
+		for (int i = 0; i < point_indizes.len(); i++)
+		{
+			if (skip_list[point_indizes.element_at(i)] != 0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static IVP_Compact_Ledge try_to_build_convex_ledge_from_qhull_result(IVP_U_Vector<IVP_U_Point> points, ref bool skip_point, sbyte[] skip_list, sbyte[] use_list)
+	{
+		skip_point = false;
 
 		IVP_U_Vector<IVP_SurMan_PS_Plane> planes = new IVP_U_Vector<IVP_SurMan_PS_Plane>();
 		IVP_U_Vector<int> point_indizes = new IVP_U_Vector<int>();
@@ -239,17 +249,16 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 				area_sum *= -1;
 			}
 
-			if (area_sum < 0.5 * P_MIN_EDGE_LEN * IVP_Inline_Math.ivp_sqrtf(qedge_sum))
+			if (area_sum < 0.5 * P_MIN_EDGE_LEN * IVP_Inline_Math.ivp_sqrtf(qedge_sum)
+				&& !has_skipped_point(point_indizes, skip_list))
 			{
 				IVP_DOUBLE max_dist = (float)(-1.0);
 				int max_index = 0;
 				int max_index2 = 0;
 				for (int i0 = 0; i0 < point_indizes.len(); i0++)
 				{
-					int @in = point_indizes.element_at(i0);
-					if (skip_list[@in] != 0) goto no_point_skipped;
-					IVP_U_Point* p2 = plane.points.element_at(i0);
-					IVP_DOUBLE dist = plane.points.element_at(0)->quad_distance_to(in *p2);
+					IVP_U_Point p2 = plane.points.element_at(i0);
+					IVP_DOUBLE dist = plane.points.element_at(0).quad_distance_to(in p2);
 					if (dist > max_dist)
 					{
 						max_index = i0;
@@ -260,9 +269,9 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 				{
 					for (int i1 = 0; i1 < point_indizes.len(); i1++)
 					{
-						skip_point = IVP_TRUE;
-						IVP_U_Point* p2 = plane.points.element_at(i1);
-						IVP_DOUBLE dist = plane.points.element_at(max_index)->quad_distance_to(in *p2);
+						skip_point = true;
+						IVP_U_Point p2 = plane.points.element_at(i1);
+						IVP_DOUBLE dist = plane.points.element_at(max_index).quad_distance_to(in p2);
 						if (dist > max_dist)
 						{
 							max_index2 = i1;
@@ -282,14 +291,13 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 						}
 					}
 				}
-			no_point_skipped:;
 			}
 
 			qh_settempfree(ref vertices);
 		}
 
-		IVP_Compact_Ledge* compact_ledge = null;
-		if (skip_point == IVP_FALSE)
+		IVP_Compact_Ledge compact_ledge = null;
+		if (!skip_point)
 		{
 			IVP_Template_Polygon templ = planes_to_template(points, planes);
 			compact_ledge = IVP_SurfaceBuilder_Polygon_Convex.convert_template_to_ledge(templ);
@@ -299,29 +307,29 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 		return compact_ledge;
 	}
 
-	private static IVP_Compact_Ledge* convert_pointsoup_to_compact_ledge_internal(IVP_U_Vector_Ptr<IVP_U_Point> points_in)
+	private static IVP_Compact_Ledge convert_pointsoup_to_compact_ledge_internal(IVP_U_Vector<IVP_U_Point> points_in)
 	{
 		int dim = 3;
 
-		IVP_U_Vector_Ptr<IVP_U_Point> points = new IVP_U_Vector_Ptr<IVP_U_Point>(points_in.len());
-		coordT* points2 = (coordT*)p_calloc(points_in.len() * (dim + 1), sizeof(coordT));
+		IVP_U_Vector<IVP_U_Point> points = new IVP_U_Vector<IVP_U_Point>(points_in.len());
+		coordT[][] points2 = new coordT[points_in.len()][];
 		{
 			IVP_I_Point_VHash point_hash = new IVP_I_Point_VHash(1024);
 			int d = 0;
 			for (int i = 0; i < points_in.len(); i++)
 			{
-				IVP_U_Point* p = points_in.element_at(i);
-				IVP_U_Point* found_point = point_hash.find_point(p);
-				if (found_point != null)
+				IVP_U_Point p = points_in.element_at(i);
+				if (point_hash.find_point(in p) != null)
 				{
 					continue;
 				}
-				point_hash.add_point(p);
+				point_hash.add_point(in p);
 				points.add(p);
-				points2[d + 0] = p->k[0];
-				points2[d + 1] = p->k[1];
-				points2[d + 2] = p->k[2];
-				d += dim;
+				points2[d] = new coordT[dim];
+				points2[d][0] = p.k[0];
+				points2[d][1] = p.k[1];
+				points2[d][2] = p.k[2];
+				d++;
 			}
 		}
 
@@ -329,32 +337,32 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 		sbyte[] skip_list = new sbyte[numpoints];
 		sbyte[] use_list = new sbyte[numpoints];
 
-		IVP_Compact_Ledge* res = null;
-		IVP_BOOL try_unjumbled = IVP_TRUE;
-		IVP_BOOL qhull_free_flag = IVP_FALSE;
+		IVP_Compact_Ledge res = null;
+		bool try_unjumbled = true;
+		bool qhull_free_flag = false;
 		for (IVP_DOUBLE random_eps = 1e-12f; random_eps < 0.02f;)
 		{
 			int exitcode = 0;
-			if (try_unjumbled != IVP_FALSE)
+			if (try_unjumbled)
 			{
-				if (qhull_free_flag != IVP_FALSE) qh_freeqhull(False);
+				if (qhull_free_flag) qh_freeqhull(false);
 				exitcode = qh_new_qhull(numpoints, points2, REALmax);
-				qhull_free_flag = IVP_TRUE;
+				qhull_free_flag = true;
 			}
-			if (exitcode != 0 || try_unjumbled == IVP_FALSE)
+			if (exitcode != 0 || !try_unjumbled)
 			{
-				if (qhull_free_flag != IVP_FALSE) qh_freeqhull(False);
+				if (qhull_free_flag) qh_freeqhull(false);
 				exitcode = qh_new_qhull(numpoints, points2, qh_joggle(random_eps));
-				qhull_free_flag = IVP_TRUE;
+				qhull_free_flag = true;
 				if (exitcode != 0)
 				{
 					random_eps = (random_eps + 1e-12f) * 1.2f;
-					try_unjumbled = IVP_FALSE;
+					try_unjumbled = false;
 					continue;
 				}
 			}
 
-			IVP_BOOL skip_point = IVP_FALSE;
+			bool skip_point = false;
 
 			use_list.AsSpan(0, numpoints).Clear();
 			skip_list.AsSpan(0, numpoints).Clear();
@@ -367,21 +375,21 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 				{
 					for (int i = 0; i < points.len(); i++)
 					{
-						point_hash.add_point(points.element_at(i));
+						point_hash.add_point(in points.elems[i]);
 					}
 				}
 
-				int compact_ledge_num_points = (res->get_size() / 16) - (res->get_n_triangles()) - 1;
+				int compact_ledge_num_points = res.get_n_points();
 
 				{
 					for (int i = 0; i < compact_ledge_num_points; i++)
 					{
-						IVP_Compact_Poly_Point* cpp = &((res->get_point_array())[i]);
-						IVP_U_Point* associated_point = point_hash.find_point(cpp);
+						ref IVP_Compact_Poly_Point cpp = ref res.get_point(i);
+						IVP_U_Point? associated_point = point_hash.find_point(in cpp);
 
 						if (associated_point != null)
 						{
-							cpp->hesse_val = associated_point->hesse_val;
+							cpp.hesse_val = associated_point.Value.hesse_val;
 						}
 					}
 				}
@@ -395,9 +403,9 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 				{
 					if (use_list[x] != 0 && skip_list[x] == 0)
 					{
-						points2[3 * dest + 0] = points2[3 * x + 0];
-						points2[3 * dest + 1] = points2[3 * x + 1];
-						points2[3 * dest + 2] = points2[3 * x + 2];
+						points2[dest][0] = points2[x][0];
+						points2[dest][1] = points2[x][1];
+						points2[dest][2] = points2[x][2];
 						points.elems[dest] = points.elems[x];
 						dest++;
 					}
@@ -406,7 +414,7 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 				if (numpoints == dest)
 				{
 					random_eps = (random_eps + 1e-12f) * 1.2f;
-					try_unjumbled = IVP_FALSE;
+					try_unjumbled = false;
 				}
 				numpoints = dest;
 				if (numpoints == 3)
@@ -421,10 +429,10 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 		}
 
 		{
-			qh_freeqhull(False);
+			qh_freeqhull(false);
 			qh_memfreeshort();
 
-			p_free(points2);
+			points2 = null;
 			skip_list = null;
 			use_list = null;
 		}
@@ -433,14 +441,10 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 
 	public static void cleanup()
 	{
-		if (single_tri_ledge != null)
-		{
-			ivp_free_aligned(single_tri_ledge);
-		}
 		single_tri_ledge = null;
 	}
 
-	public static IVP_Compact_Ledge* convert_triangle_to_compace_ledge(IVP_U_Point* p0, IVP_U_Point* p1, IVP_U_Point* p2)
+	public static IVP_Compact_Ledge convert_triangle_to_compace_ledge(in IVP_U_Point p0, in IVP_U_Point p1, in IVP_U_Point p2)
 	{
 		if (single_tri_ledge == null)
 		{
@@ -455,27 +459,25 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 			single_tri_ledge = IVP_SurfaceBuilder_Polygon_Convex.convert_templateledgepolygonsoup_to_ledge(ledge_templ);
 		}
 
-		IVP_U_Hesse th = default; th.inline_set_vert_to_area_defined_by_three_points(in *p0, in *p1, in *p2);
+		IVP_U_Hesse th = default; th.inline_set_vert_to_area_defined_by_three_points(in p0, in p1, in p2);
 		if (th.quad_length() < P_DOUBLE_RES) return null;
 
-		IVP_Compact_Ledge* cl = (IVP_Compact_Ledge*)ivp_malloc_aligned(single_tri_ledge->get_size(), 16);
-		NativeMemory.Copy(single_tri_ledge, cl, (nuint)single_tri_ledge->get_size());
+		IVP_Compact_Ledge cl = single_tri_ledge.clone();
 
-		IVP_Compact_Poly_Point* pa = cl->get_point_array();
-		pa[0].set(in *p0);
-		pa[1].set(in *p1);
-		pa[2].set(in *p2);
+		cl.get_point(0).set(in p0);
+		cl.get_point(1).set(in p1);
+		cl.get_point(2).set(in p2);
 		return cl;
 	}
 
-	public static IVP_Compact_Ledge* convert_pointsoup_to_compact_ledge(IVP_U_Vector_Ptr<IVP_U_Point> points)
+	public static IVP_Compact_Ledge convert_pointsoup_to_compact_ledge(IVP_U_Vector<IVP_U_Point> points)
 	{
 		int n_points = points.len();
 
-		IVP_Compact_Ledge* ledge = null;
+		IVP_Compact_Ledge ledge = null;
 		if (n_points == 3)
 		{
-			ledge = convert_triangle_to_compace_ledge(points.element_at(0), points.element_at(1), points.element_at(2));
+			ledge = convert_triangle_to_compace_ledge(in points.elems[0], in points.elems[1], in points.elems[2]);
 		}
 		else if (n_points > 3)
 		{
@@ -485,19 +487,19 @@ public static unsafe partial class IVP_SurfaceBuilder_Pointsoup
 	}
 }
 
-public unsafe partial class IVP_SurMan_PS_Plane
+public partial class IVP_SurMan_PS_Plane
 {
 	public IVP_DOUBLE get_area_size()
 	{
 		IVP_DOUBLE sum = (float)(0.0);
-		IVP_U_Point* p0 = points.element_at(0);
+		IVP_U_Point p0 = points.element_at(0);
 		for (int i = 0; i < points.len(); i++)
 		{
 			int @in = (i + 1) % points.len();
-			IVP_U_Point* a = points.element_at(i);
-			IVP_U_Point* b = points.element_at(@in);
-			IVP_U_Point diff0 = default; diff0.subtract(in *b, in *a);
-			IVP_U_Point diff1 = default; diff1.subtract(in *a, in *p0);
+			IVP_U_Point a = points.element_at(i);
+			IVP_U_Point b = points.element_at(@in);
+			IVP_U_Point diff0 = default; diff0.subtract(in b, in a);
+			IVP_U_Point diff1 = default; diff1.subtract(in a, in p0);
 			IVP_U_Point cross = default; cross.calc_cross_product(in diff0, in diff1);
 			sum += cross.dot_product(in this.base_point);
 		}
@@ -510,9 +512,9 @@ public unsafe partial class IVP_SurMan_PS_Plane
 		for (int i = 0; i < points.len(); i++)
 		{
 			int @in = (i + 1) % points.len();
-			IVP_U_Point* a = points.element_at(i);
-			IVP_U_Point* b = points.element_at(@in);
-			sum += a->quad_distance_to(in *b);
+			IVP_U_Point a = points.element_at(i);
+			IVP_U_Point b = points.element_at(@in);
+			sum += a.quad_distance_to(in b);
 		}
 		return sum;
 	}

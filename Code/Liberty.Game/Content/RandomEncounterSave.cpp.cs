@@ -1,5 +1,11 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Liberty.Files.Ini;
+using static System.FormattableString;
 
 public partial class SPParams
 {
@@ -14,64 +20,62 @@ public partial class SPParams
         zone = null;
     }
 
-    public override void dump(CFile? file)
+    public override void dump(TextWriter? file)
     {
-        CFile.fprintf(file!, "encounter_type = %s\n", "SP_Attack");
+        file!.WriteLine("encounter_type = SP_Attack");
 
         if (activation == 2)
         {
-            CFile.fprintf(file!, "activation_type = time, %f, %f\n", time_min, time_max);
+            file!.WriteLine(Invariant($"activation_type = time, {time_min:F6}, {time_max:F6}"));
         }
         else if (activation == 1)
         {
-            CFile.fprintf(file!, "activation_type = location, %f, %f, %f, %d\n", location.X, location.Y, location.Z,
-                location_radius);
+            file!.WriteLine(Invariant($"activation_type = location, {location.X:F6}, {location.Y:F6}, {location.Z:F6}, {location_radius}"));
         }
         else
         {
-            CFile.fprintf(file!, "activation_type = time_cumulative, %f\n", time);
+            file!.WriteLine(Invariant($"activation_type = time_cumulative, {time:F6}"));
         }
 
         if (target_name.Length != 0)
         {
-            CFile.fprintf(file!, "target_ship_name = %s\n", target_name);
+            file!.WriteLine(Invariant($"target_ship_name = {target_name}"));
         }
 
-        foreach (ref StdPair<RandomEncounterParams.ShipGroup, float> group in groups)
+        foreach ((RandomEncounterParams.ShipGroup group, float _) in groups)
         {
-            CFile.fprintf(file!, "formation = %s, %f, %d, %d", group.first.name.get_string(), group.first.weight,
-                group.first.min_ships, group.first.max_ships);
-            foreach (ref StdPair<VectorSet<uint>, float> choice in group.first.choices)
+            file!.Write(Invariant($"formation = {group.name.get_string()}, {group.weight:F6}, {group.min_ships}, {group.max_ships}"));
+            foreach ((VectorSet<uint> classes, float weight) in group.choices)
             {
                 ID_String ship_class = new();
-                PickShipClass(ref ship_class, choice.first);
-                CFile.fprintf(file!, ", %u, %f", ship_class.id, choice.second);
+                PickShipClass(ref ship_class, classes);
+                file!.Write(Invariant($", {ship_class.id}, {weight:F6}"));
             }
-            CFile.fprintf(file!, "\n");
+            file!.WriteLine();
         }
 
         if (min_forms != 0)
         {
             if (max_forms == 0)
             {
-                max_forms = groups.size();
+                max_forms = groups.Count;
             }
-            CFile.fprintf(file!, "num_forms = %d, %d\n", min_forms, max_forms);
+            file!.WriteLine(Invariant($"num_forms = {min_forms}, {max_forms}"));
         }
 
-        foreach (ref StdPair<Vector, float> spawn in spawns)
+        foreach ((Vector spawn, float _) in spawns)
         {
-            CFile.fprintf(file!, "formation_position = %f, %f, %f\n", spawn.first.X, spawn.first.Y, spawn.first.Z);
+            file!.WriteLine(Invariant($"formation_position = {spawn.X:F6}, {spawn.Y:F6}, {spawn.Z:F6}"));
         }
 
         if (faction != -1)
         {
-            CFile.fprintf(file!, "attacker_rep = %d\n", faction);
+            file!.WriteLine(Invariant($"attacker_rep = {faction}"));
         }
 
         if (pilot.id != 0)
         {
-            CFile.fprintf(file!, "pilot_id = %u\n", pilot.id);
+            file!.WriteLine(Invariant($"pilot_id = {pilot.id}"));
         }
     }
 }
@@ -152,7 +156,7 @@ public partial class SPPzr
         {
             Vector position = default;
             Matrix3 orientation = new Matrix3();
-            if (Pub.SpaceObj.GetLocation(@params.target, ref position, ref orientation) != 0 ||
+            if (!Pub.SpaceObj.GetLocation(@params.target, ref position, ref orientation) ||
                 (sp.zone = @params.system.find_smallest_zone(position)) == null ||
                 (population = sp.zone.get_population()) == null)
             {
@@ -183,39 +187,36 @@ public partial class SPPzr
             @params.encounters = (int)RandomRange(@params.min_forms, @params.max_forms);
         }
 
-        if (@params.spawns.empty())
+        if (@params.spawns.Count == 0)
         {
-            @params.spawns.push_back(new StdPair<Vector, float>(
-                new Vector(0.0f, (float)RandomRange(0, 200), -3000.0f), 80.0f));
-            @params.spawns.push_back(new StdPair<Vector, float>(
-                new Vector(2000.0f, (float)RandomRange(0, 200), -3500.0f), 2.5f));
-            @params.spawns.push_back(new StdPair<Vector, float>(
-                new Vector(-2000.0f, (float)RandomRange(0, 200), -3500.0f), 2.5f));
+            @params.spawns.Add((new Vector(0.0f, (float)RandomRange(0, 200), -3000.0f), 80.0f));
+            @params.spawns.Add((new Vector(2000.0f, (float)RandomRange(0, 200), -3500.0f), 2.5f));
+            @params.spawns.Add((new Vector(-2000.0f, (float)RandomRange(0, 200), -3500.0f), 2.5f));
         }
 
         if (@params.faction == -1)
         {
             VectorSet<uint> factions = new();
-            foreach (ref StdPair<RandomEncounterParams.ShipGroup, float> group in @params.groups)
+            foreach ((RandomEncounterParams.ShipGroup group, float _) in @params.groups)
             {
-                foreach (ref StdPair<VectorSet<uint>, float> choice in group.first.choices)
+                foreach ((VectorSet<uint> classes, float _) in group.choices)
                 {
                     VectorSet<uint> fliers = new();
-                    GetFactionsWithClass(choice.first, fliers);
+                    GetFactionsWithClass(classes, fliers);
                     foreach (uint faction in fliers)
                     {
-                        if (!factions.contains(faction))
+                        if (!factions.Contains(faction))
                         {
-                            factions.push_back(faction);
+                            factions.Add(faction);
                         }
                     }
                 }
             }
 
-            StdList<StdPair<uint, float>> candidates = new();
+            List<(uint faction, float weight)> candidates = new();
             FindZoneFactions(population, factions, candidates);
 
-            StdList<StdPair<uint, float>> hostile = new();
+            List<(uint faction, float weight)> hostile = new();
             if (ship.get_id() == @params.target)
             {
                 FindHostileFactions(candidates, @params.player.get_rep(), hostile);
@@ -227,27 +228,15 @@ public partial class SPPzr
                 FindHostileFactions(candidates, rep, hostile);
             }
 
-            if (hostile.empty())
+            if (hostile.Count == 0)
             {
                 return false;
             }
 
-            @params.faction = (int)RandomElement(ref hostile).Value.first;
-            foreach (ref StdPair<RandomEncounterParams.ShipGroup, float> group in @params.groups)
+            @params.faction = (int)hostile[RandomElementIndex(hostile)].faction;
+            foreach ((RandomEncounterParams.ShipGroup group, float _) in @params.groups)
             {
-                weighted_list<VectorSet<uint>> choices = group.first.choices;
-                StdList<StdPair<VectorSet<uint>, float>>.Iterator choice = choices.begin();
-                while (choice != choices.end())
-                {
-                    if (!HasShipClass((uint)@params.faction, choice.Value.first))
-                    {
-                        choice = choices.erase(choice);
-                    }
-                    else
-                    {
-                        ++choice;
-                    }
-                }
+                group.choices.RemoveAll(choice => !HasShipClass((uint)@params.faction, choice.Value));
             }
         }
 
@@ -266,12 +255,12 @@ public partial class SPPzr
             {
                 if (ini.is_value("label"))
                 {
-                    @params.ids.push_back(CreateID(ini.get_value_string(0)));
+                    @params.ids.Add(CreateID(ini.get_value_string(0)));
                 }
                 else if (ini.is_value("activation_type"))
                 {
                     string? type = ini.get_value_string(0);
-                    if (CRuntime.StrICmp(type, "location") == 0)
+                    if (string.Equals(type, "location", StringComparison.OrdinalIgnoreCase))
                     {
                         if (sp.activation == 0)
                         {
@@ -279,11 +268,11 @@ public partial class SPPzr
                             sp.location.Y = (float)ini.value_num(2);
                             sp.location.Z = (float)ini.value_num(3);
                             double radius = ini.value_num(4);
-                            sp.location_radius = CRuntime.LegacyFtol(radius * radius);
+                            sp.location_radius = CNumbers.LegacyFtol(radius * radius);
                             sp.activation = 1;
                         }
                     }
-                    else if (CRuntime.StrICmp(type, "time") == 0 && sp.activation == 0)
+                    else if (string.Equals(type, "time", StringComparison.OrdinalIgnoreCase) && sp.activation == 0)
                     {
                         sp.time_min = (float)ini.value_num(1);
                         sp.time_max = (float)ini.value_num(2);
@@ -307,18 +296,16 @@ public partial class SPPzr
 
                     for (uint i = 4; !ini.is_value_empty(i); i += 2)
                     {
-                        string name = Text.Fit(ini.get_value_string(i), 63);
+                        string name = CutText(ini.get_value_string(i), MaxLongNameLength);
                         VectorSet<uint>? ship_class = FindShipClass(CreateID(name));
-                        if (ship_class != null && !ship_class.empty())
+                        if (ship_class != null && ship_class.Count != 0)
                         {
                             float weight = (float)ini.value_num(i + 1);
-                            VectorSet<uint> classes = new();
-                            classes.CopyFrom(ship_class);
-                            group.choices.push_back(new StdPair<VectorSet<uint>, float>(classes, weight));
+                            group.choices.Add((new VectorSet<uint>(ship_class), weight));
                         }
                     }
 
-                    @params.groups.push_back(new StdPair<RandomEncounterParams.ShipGroup, float>(group, group.weight));
+                    @params.groups.Add((group, group.weight));
                 }
                 else if (ini.is_value("formation_position"))
                 {
@@ -326,7 +313,7 @@ public partial class SPPzr
                     position.X = (float)ini.value_num(0);
                     position.Y = (float)ini.value_num(1);
                     position.Z = (float)ini.value_num(2);
-                    @params.spawns.push_back(new StdPair<Vector, float>(position, 1.0f));
+                    @params.spawns.Add((position, 1.0f));
                 }
                 else if (ini.is_value("orientation"))
                 {
@@ -367,7 +354,7 @@ public partial class SPPzr
                 else if (ini.is_value("arrival_obj"))
                 {
                     string? value = ini.get_value_string(0);
-                    @params.flags = CRuntime.LegacyAtoi(value) == 0 ? Pub.GetNicknameId(value) : (uint)ini.get_value_int(0);
+                    @params.flags = CNumbers.LegacyAtoi(Encoding.Latin1.GetBytes(value)) == 0 ? Pub.GetNicknameId(value) : (uint)ini.get_value_int(0);
                 }
             }
         }

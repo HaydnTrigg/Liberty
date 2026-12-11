@@ -1,7 +1,7 @@
 
 namespace Liberty.Client;
 
-public partial class RadioMessage : IClone<RadioMessage>
+public partial class RadioMessage
 {
     public RadioMessage()
     {
@@ -21,13 +21,6 @@ public partial class RadioMessage : IClone<RadioMessage>
     public float volume;
     public float radioSilence;
     public uint result;
-
-    public RadioMessage Clone()
-    {
-        RadioMessage copy = new RadioMessage();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(RadioMessage other)
     {
@@ -60,8 +53,7 @@ public partial class RadioInbox
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/space/radio.h", 58,
-                "inbox overflow - too many comm messages");
+            GameLog.Warning("Lancer/space/radio.h(58) : *** WARNING: inbox overflow - too many comm messages");
         }
     }
 

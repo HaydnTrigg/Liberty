@@ -29,23 +29,24 @@ public static partial class Globals
         return s_version & 0xFFFF;
     }
 
-    internal static char[] LoadMotd_buffer = new char[MOTD_MAX_CHARS + 1];
-
     public static void LoadMotd()
     {
-        string path = "";
-        Players.MakeLocalUserPath(ref path, MOTD_FILE);
+        string path = ServerModule.Current.Players.MakeLocalUserPath(MOTD_FILE);
 
-        CFile? file = CFile.fopen(path, "rb");
-        if (file != null)
+        byte[] bytes = new byte[MOTD_MAX_CHARS * sizeof(char)];
+        try
         {
-            global::System.Array.Clear(LoadMotd_buffer);
-            CFile.fread(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(LoadMotd_buffer)), MOTD_MAX_CHARS * sizeof(char), 1, file);
-            CFile.fclose(file);
-
-            s_motd = Text.FromWide(LoadMotd_buffer);
-            Players.SetMOTD(ref s_motd);
+            using global::System.IO.FileStream file = new(path, global::System.IO.FileMode.Open, global::System.IO.FileAccess.Read,
+                global::System.IO.FileShare.ReadWrite);
+            file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
         }
+        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        s_motd = FieldText(global::Liberty.Game.Text.FromUtf16(bytes), MOTD_MAX_CHARS);
+        ServerModule.Current.Players.SetMOTD(ref s_motd);
     }
 
     public static void ApplyFloatingPointMode()

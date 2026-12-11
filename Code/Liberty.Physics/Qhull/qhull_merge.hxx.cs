@@ -28,6 +28,6 @@ public static partial class qhull_merge
 
 	public const double qh_ANGLEconcave = 1.5;
 
-	public const boolT qh_MERGEapex = True;
+	public const bool qh_MERGEapex = true;
 
 }

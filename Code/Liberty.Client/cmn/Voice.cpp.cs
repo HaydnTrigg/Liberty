@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System.IO;
 namespace Liberty.Client;
 using static Liberty.Client.Voice_cpp;
 
@@ -53,7 +55,7 @@ public partial class VoiceMsg
 
         if (refs <= 0 && handle != -1)
         {
-            ClientDALib.Sound!.DestroyArchetype(handle);
+            ClientSoundManager.Current!.DestroyArchetype(handle);
             handle = -1;
         }
 
@@ -112,9 +114,9 @@ public partial class VoiceProfile
     {
         string dir = "";
         string path;
-        GetFileSysPath(ref dir, "audio", DALib.Data);
-        path = CRuntime._makepath(null, dir, name.value, "utf");
-        if (CRuntime._access(path, 0) != -1)
+        GetFileSysPath(ref dir, "audio", global::Liberty.Files.FileSystems.DataFolder.Files);
+        path = Path.Join(dir, name.value + ".utf");
+        if (Path.Exists(path))
         {
             utf = path;
         }
@@ -133,22 +135,18 @@ public partial class VoiceProfile
         }
     }
 
-    private static string get_file_node = "";
-
     public override string? get_file(uint msg)
     {
         if (utf.Length == 0)
         {
-            var it = files.find(msg);
-            if (it != files.end())
+            if (files.TryGetValue(msg, out string? file))
             {
-                return it.Value.second;
+                return file;
             }
         }
         else if (find_line(msg) is Archetype_Client.ISound line)
         {
-            get_file_node = Text.Fit(CFormat.Sprintf("0x%X", line.nickname.id), 15);
-            return get_file_node;
+            return $"0x{line.nickname.id:X}";
         }
 
         return "";
@@ -160,7 +158,7 @@ public partial class VoiceProfile
         {
             global::Liberty.Files.FileSystems.OpenDescription desc = new(utf, "UTF");
             global::Liberty.Files.FileSystems.FileSystem? fs;
-            if (DALib.Data!.CreateInstance(desc, out fs) == global::Liberty.Files.FileSystems.GenResult.Ok)
+            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out fs) == global::Liberty.Files.FileSystems.GenResult.Ok)
             {
                 return fs;
             }
@@ -171,16 +169,10 @@ public partial class VoiceProfile
 
     public override Archetype_Client.ISound? find_line(uint msg)
     {
-        var it = msgs.find(msg);
-        if (it != msgs.end())
-        {
-            return it.Value.second;
-        }
-
-        return null;
+        return msgs.GetValueOrDefault(msg);
     }
 
-    public override StdList<string>? get_scripts()
+    public override List<string>? get_scripts()
     {
         return scripts;
     }
@@ -190,10 +182,9 @@ public static partial class Globals
 {
     public static VoiceProfile? Voice_Find(uint id)
     {
-        var it = voices.find(id);
-        if (it != voices.end())
+        if (voices.TryGetValue(id, out VoiceProfile? voice))
         {
-            return it.Value.second;
+            return voice;
         }
 
         return null;
@@ -202,7 +193,7 @@ public static partial class Globals
     public static void Voice_Load(string? file)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -224,17 +215,17 @@ public static partial class Globals
                     }
                     else if (ini.is_value("extend"))
                     {
-                        extend = Text.Fit(ini.get_value_string(), 127);
+                        extend = ini.get_value_string();
                     }
                     else if (ini.is_value("script"))
                     {
-                        profile.scripts.push_back(ini.get_value_string()!);
+                        profile.scripts.Add(ini.get_value_string()!);
                     }
                     else
                     {
                         string? name_ptr = ini.get_name_ptr();
                         string? profile_name = profile.get_name();
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Voice (%s) has invalid parameter %s", "Lancer/cmn/Voice.cpp", 292, profile_name, name_ptr);
+                        GameLog.Warning($"Lancer/cmn/Voice.cpp(292) : *** WARNING: Voice ({profile_name}) has invalid parameter {name_ptr}");
                     }
                 }
 
@@ -244,7 +235,7 @@ public static partial class Globals
             {
                 if (voice == null)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/cmn/Voice.cpp", 303, "Voice [Sound] listed outside [Voice] block\n");
+                    GameLog.Warning("Lancer/cmn/Voice.cpp(303) : *** WARNING: Voice [Sound] listed outside [Voice] block\n");
                     continue;
                 }
 
@@ -274,13 +265,13 @@ public static partial class Globals
                     {
                         string? name_ptr = ini.get_name_ptr();
                         string? voice_name = voice.get_name();
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Voice (%s) has invalid [Sound] parameter %s", "Lancer/cmn/Voice.cpp", 334, voice_name, name_ptr);
+                        GameLog.Warning($"Lancer/cmn/Voice.cpp(334) : *** WARNING: Voice ({voice_name}) has invalid [Sound] parameter {name_ptr}");
                     }
                 }
 
                 if (msg.nickname.IsEmpty())
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Voice (%s) missing [Sound] msg parameter", "Lancer/cmn/Voice.cpp", 341, voice.get_name());
+                    GameLog.Error($"Lancer/cmn/Voice.cpp(341) : *** ERROR: Voice ({voice.get_name()}) missing [Sound] msg parameter");
                 }
                 else
                 {
@@ -293,70 +284,62 @@ public static partial class Globals
 
     public static void Voice_Shutdown()
     {
-        voices.clear();
+        voices.Clear();
     }
 
     public static void CensusVoices(CensusWriter census)
     {
         census.section("client.voice");
-        foreach (ref var e in voices)
+        foreach ((uint id, VoiceProfile voice) in voices)
         {
-            uint id = e.first;
-            VoiceProfile voice = e.second;
-            using CensusScope scope = new(census, "voice 0x%08x", id);
+            using CensusScope scope = new(census, $"voice 0x{id:x8}");
             census.text("nickname", voice.name.value);
 
             string utf = voice.utf;
             int slash = utf.LastIndexOf('\\');
             census.text("utf", slash != -1 ? utf.Substring(slash + 1) : utf);
 
-            census.integer("script.count", (long)voice.scripts.size());
+            census.integer("script.count", voice.scripts.Count);
             int index = 0;
             foreach (string script in voice.scripts)
             {
-                string key = Text.Fit(CFormat.Sprintf("script[%d]", index++), 31);
+                string key = $"script[{index++}]";
                 census.text(key, script);
             }
 
-            census.integer("msg.count", (long)voice.msgs.size());
-            foreach (ref var m in voice.msgs)
+            census.integer("msg.count", voice.msgs.Count);
+            foreach ((uint msg, VoiceMsg line) in voice.msgs)
             {
-                uint msg = m.first;
-                VoiceMsg line = m.second;
-                using CensusScope element = new(census, "msg 0x%08x", msg);
+                using CensusScope element = new(census, $"msg 0x{msg:x8}");
                 census.integer("priority", line.priority);
                 census.integer("attenuation", line.attenuation);
             }
 
-            census.integer("file.count", (long)voice.files.size());
-            foreach (ref var f in voice.files)
+            census.integer("file.count", voice.files.Count);
+            foreach ((uint msg, string file) in voice.files)
             {
-                uint msg = f.first;
-                string file = f.second;
-                using CensusScope element = new(census, "file 0x%08x", msg);
+                using CensusScope element = new(census, $"file 0x{msg:x8}");
                 census.text("", file);
             }
         }
         using CensusScope scope2 = new(census, "voice");
-        census.integer("count", (long)voices.size());
+        census.integer("count", voices.Count);
     }
 }
 
 internal static partial class Voice_cpp
 {
     internal const int VOICE_SOUND_TYPE = 2;
-    internal static StdMap<uint, VoiceProfile> voices = new(() => new VoiceProfile());
+    internal static SortedDictionary<uint, VoiceProfile> voices = [];
 
     internal static VoiceProfile? AddVoice(VoiceProfile profile)
     {
-        var result = voices.emplace(profile.nickname.id, profile);
-        if (!result.second)
+        if (!voices.TryAdd(profile.nickname.id, profile))
         {
             return null;
         }
 
-        VoiceProfile voice = result.first.Value.second;
-        voice.find_utf();
-        return voice;
+        profile.find_utf();
+        return profile;
     }
 }

@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class RoomShip
@@ -41,7 +42,7 @@ public partial class RoomShips
         return -1;
     }
 
-    public StdVector<RoomShip> ships = new(() => new RoomShip());
+    public List<RoomShip> ships = [];
     public int count = 0;
     public int player = -1;
 }

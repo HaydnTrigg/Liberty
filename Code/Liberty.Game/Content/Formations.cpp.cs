@@ -1,12 +1,12 @@
 
 namespace Liberty.Game.Content;
-using static Liberty.Game.Content.Formations_cpp;
+using System.Collections.Generic;
 
 public partial class Formation
 {
     public Vector get_position(uint index)
     {
-        if (index < (uint)positions.size())
+        if (index < (uint)positions.Count)
         {
             return orient * positions[(int)index].pos + pos;
         }
@@ -15,7 +15,7 @@ public partial class Formation
 
     public void get_placement(uint index, ref Vector position, ref Matrix3 orientation)
     {
-        if (index >= (uint)positions.size())
+        if (index >= (uint)positions.Count)
         {
             return;
         }
@@ -25,7 +25,7 @@ public partial class Formation
 
     public bool is_player_position(uint index)
     {
-        return index < (uint)positions.size() && positions[(int)index].player;
+        return index < (uint)positions.Count && positions[(int)index].player;
     }
 }
 
@@ -48,31 +48,30 @@ public static partial class Globals
             {
                 bool player = ini.is_value("pl_pos");
                 Vector position = ini.get_vector();
-                formation.positions.push_back(new FormationPos(position, orient, player));
+                formation.positions.Add(new FormationPos(position, orient, player));
             }
         }
 
-        formations.insert(new StdPair<uint, Formation>(nickname.get_id(), formation));
+        ContentModule.Current.formations.TryAdd(nickname.get_id(), formation);
     }
 
     public static void ClearFormations()
     {
-        formations.clear();
+        ContentModule.Current.formations.Clear();
     }
 
     public static Formation? FindFormation(uint id)
     {
-        StdMap<uint, Formation>.Iterator it = formations.find(id);
-        return it != formations.end() ? it.Value.second : null;
+        return ContentModule.Current.formations.GetValueOrDefault(id);
     }
 
-    public static StdMap<uint, Formation> CensusFormations()
+    public static SortedDictionary<uint, Formation> CensusFormations()
     {
-        return formations;
+        return ContentModule.Current.formations;
     }
 }
 
-internal static partial class Formations_cpp
+public sealed partial class ContentModule
 {
-    internal static StdMap<uint, Formation> formations = new();
+    internal readonly SortedDictionary<uint, Formation> formations = new();
 }

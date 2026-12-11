@@ -1,7 +1,6 @@
 
 namespace Liberty.Game.Common;
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8)]
 public partial struct CollisionGroupDesc
 {
     public static bool operator ==(CollisionGroupDesc left, CollisionGroupDesc right)
@@ -24,6 +23,6 @@ public partial struct CollisionGroupDesc
         return left.id != right.id;
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort id;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public float health;
+    public ushort id;
+    public float health;
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 
@@ -12,9 +13,9 @@ public partial class LoginList
 {
     public void SetAccount(string account)
     {
-        logins[current].account = account;
+        Login(current).account = account;
     }
 
     public uint current = 0;
-    public StdMap<uint, LoginInfo> logins = new(() => new LoginInfo());
+    public SortedDictionary<uint, LoginInfo> logins = new();
 }

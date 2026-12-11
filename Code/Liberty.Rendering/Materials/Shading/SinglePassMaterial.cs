@@ -39,7 +39,7 @@ public class SinglePassMaterial : MaterialBase
 
     public override string TypeName => "SinglePassMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -75,11 +75,11 @@ public class SinglePassMaterial : MaterialBase
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
         SetRenderStates(alphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        Span<float> transform = stackalloc float[16];
+        Span<float> transform = new float[16];
         if (animation != null && animation.GetTransform(transform))
         {
             pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
-            PipelineAccess.SetTextureTransform(pipeline, 0, transform);
+            pipeline.SetTextureTransform(0, transform);
         }
         return true;
     }
@@ -93,7 +93,7 @@ public class SinglePassMaterial : MaterialBase
         return base.Unapply(context);
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags) =>
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
         DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
 
     public override void Dispose()
@@ -108,9 +108,9 @@ public sealed class SinglePassTwoMaterial : SinglePassMaterial
 {
     public override string TypeName => "SinglePassTwoMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.TwoSided;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.TwoSided;
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         GraphicsResult result = DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
         if (result < GraphicsResult.Ok || context.Vertices == null)

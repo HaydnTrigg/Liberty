@@ -47,7 +47,7 @@ public class BtDetailMapMaterial : MaterialBase
 
     public override string TypeName => "BtDetailMapMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -117,8 +117,8 @@ public sealed class BtDetailMapTwoMaterial : BtDetailMapMaterial
 {
     public override string TypeName => "BtDetailMapTwoMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.TwoSided;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.TwoSided;
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags) =>
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
         DrawTwoSided(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
 }

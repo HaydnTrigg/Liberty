@@ -1,3 +1,4 @@
+using System.Globalization;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CEEngine_cpp;
@@ -18,7 +19,7 @@ public partial class ExhaustNozzleInfo
 
 public partial class CEEngine
 {
-    public CEEngine(CShip? ship, ushort id, Archetype.Engine? archetype, bool temporary) : base(ENGINE_TYPE, ship, id, archetype, temporary)
+    public CEEngine(CShip? ship, ushort id, Archetype.Engine? archetype, bool temporary) : base(EquipType.ENGINE, ship, id, archetype, temporary)
     {
         lastThrottle = 0.0f;
         cruiseAccelTimeElapsed = 0.0f;
@@ -38,7 +39,7 @@ public partial class CEEngine
                 nozzle.hardpoint = hardpoint;
                 nozzle.orientation = info.Orientation;
                 nozzle.position = info.Point;
-                nozzles.push_back(nozzle);
+                nozzles.Add(nozzle);
             }
         }
         Activate(true);
@@ -59,7 +60,7 @@ public partial class CEEngine
 
     public new static CEEngine? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == ENGINE_TYPE)
+        if (equip != null && equip.GetType() == EquipType.ENGINE)
         {
             return (CEEngine)equip;
         }
@@ -68,13 +69,12 @@ public partial class CEEngine
 
     public static void BuildNozzleHPName(int number, ref CacheString name)
     {
-        string buffer = CFormat.Sprintf("HpEngine0%d", number);
-        name.value = StringAlloc(buffer, false);
+        name.value = StringAlloc(string.Create(CultureInfo.InvariantCulture, $"HpEngine0{number}"), false);
     }
 
     public override bool IsFunctioning()
     {
-        bool thrust = nozzles.size() == 0 ? EngineArch()!.indestructible : true;
+        bool thrust = nozzles.Count == 0 ? EngineArch()!.indestructible : true;
         return base.IsFunctioning() && IsControllerEnabled() && thrust;
     }
 
@@ -96,7 +96,7 @@ public partial class CEEngine
         return active;
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         if (IsFunctioning())
         {
@@ -134,7 +134,7 @@ public partial class CEEngine
                 }
             }
 
-            if ((flags & CObject.NO_DYNAMICS) == 0)
+            if ((flags & UpdateFlags.NO_DYNAMICS) == 0)
             {
                 float throttle = CShip.cast(owner)!.get_throttle();
                 if (throttle != lastThrottle && throttle != 0.0f)
@@ -149,17 +149,16 @@ public partial class CEEngine
 
     public override void NotifyArchGroupDestroyed(ushort group)
     {
-        StdVector<ExhaustNozzleInfo>.Iterator it = nozzles.begin();
-        while (it != nozzles.end())
+        for (int index = 0; index < nozzles.Count;)
         {
-            if (it.Value.subObjID == group)
+            if (nozzles[index].subObjID == group)
             {
-                it = nozzles.erase(it);
+                nozzles.RemoveAt(index);
                 Notify(INotify.Event.ARCH_GROUP_DESTROYED, (long)group);
             }
             else
             {
-                ++it;
+                index++;
             }
         }
     }

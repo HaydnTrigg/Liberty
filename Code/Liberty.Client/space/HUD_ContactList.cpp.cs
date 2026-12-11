@@ -1,14 +1,11 @@
 
+using System.Linq;
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_ContactList_cpp;
 
 public partial class ContactEntry
 {
-    public bool CompareTo(ContactEntry other)
-    {
-        return distance < other.distance;
-    }
-
     public int kind;
     public Watcher<IObjRW> @object = new();
     public float distance;
@@ -32,7 +29,7 @@ public partial class HUD_ContactList : WinControl, HUDItem, Event.Handler
     public TextControl?[] rangeTexts = new TextControl?[8];
     public TextControl?[] nameTexts = new TextControl?[8];
     public UIScroll? scroll;
-    public StdList<ContactEntry> entries = new();
+    public List<ContactEntry> entries = [];
     public int firstRow;
     public float refreshTime;
     public ButtonControl? importantButton;
@@ -156,14 +153,14 @@ public partial class HUD_ContactList
         scanner = null;
         GameObject? player = Space_GetPlayer();
         if (player != null)
-            scanner = (CEScanner?)CShip.cast(player)!.equipManager.FindFirst(CEquip.SCANNER_TYPE);
+            scanner = (CEScanner?)CShip.cast(player)!.equipManager.FindFirst(EquipType.SCANNER);
         smallFont = Font.FindFont("HudSmall");
         playerNameFont = Font.FindFont("PlayerName");
         blinkTime = 0.0f;
         contactListObjectivesChanged = false;
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         foreach (string? model in CONTACT_MODELS)
             modelCache.load(model);
@@ -175,21 +172,21 @@ public partial class HUD_ContactList
         for (int i = 0; i < ROW_COUNT; i++)
         {
             float y = 0.016f - (i + 1) * ROW_HEIGHT;
-            string name = CFormat.Sprintf("ContactListRangeText%d", i);
+            string name = $"ContactListRangeText{i}";
             rangeTexts[i] = create_text(name, "HudSmall", new Vector(-0.126f, 0.0075f + y, 0.0f), null, 0.043f, 0.015f,
                 0, 1, 0, false);
-            rangeTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
-            name = CFormat.Sprintf("ContactListNameText%d", i);
+            rangeTexts[i]!.set_clickable(true);
+            name = $"ContactListNameText{i}";
             Vector position = new Vector(-0.107f, 0.015f + y, 0.0f);
             nameTexts[i] = create_text(name, "HudSmall", position, null, NAME_SIZE, ROW_HEIGHT, 0, 0, 0,
                 true);
             nameTexts[i]!.homePosition = position;
-            nameTexts[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
+            nameTexts[i]!.set_clickable(true);
             nameTexts[i]!.set_max_lines(1);
         }
         for (int i = 0; i < ROW_COUNT; i++)
         {
-            string name = CFormat.Sprintf("ContactListIcon%d", i);
+            string name = $"ContactListIcon{i}";
             iconButtons[i] = create_button_control(name, "Interface\\hud\\HUD_contactwaypoint.3db", null,
                 "ui_select_item", null, new Vector(-0.17f, 0.019f - (i + 1) * ROW_HEIGHT, 0.0f), null,
                 new Vector(0.006f, 0.006f, 0.0f), false, false, 1, 0, 0);
@@ -206,7 +203,7 @@ public partial class HUD_ContactList
             "ui_filter_select", null, new Vector(-0.026f, 0.024f, 0.0f), null, buttonSize, false, false, 1312, 0, 0);
         allButton = create_button_control("AllFilterButton", "interface\\HUD\\HUD_contactall.3db", null,
             "ui_filter_select", null, new Vector(0.008f, 0.024f, 0.0f), null, buttonSize, false, false, 1572, 0, 0);
-        allButton!.handle_message(WIN_HIDE, global::Liberty.Game.Common.Globals.SinglePlayer(), 0);
+        allButton!.set_shown(!global::Liberty.Game.Common.Globals.SinglePlayer());
 
         scroll = create_scroll("ContactListScroll", new Vector(-0.267f, -0.234f, -1.0f), 0.016f, 0.118f, 0, 5, 8, false);
 
@@ -230,7 +227,7 @@ public partial class HUD_ContactList
         public int filter;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
@@ -248,22 +245,22 @@ public partial class HUD_ContactList
                 };
                 foreach (handle_message_FilterButton entry in filters)
                 {
-                    if (wParam == MsgArg.Of(entry.button))
+                    if (sender == entry.button)
                     {
                         filter = entry.filter;
                         changed = true;
-                        return 1;
+                        return true;
                     }
                 }
                 for (int i = 0; i < ROW_COUNT; i++)
                 {
-                    if (wParam == MsgArg.Of(iconButtons[i]) ||
-                        wParam == MsgArg.Of(rangeTexts[i]) ||
-                        wParam == MsgArg.Of(nameTexts[i]))
+                    if (sender == iconButtons[i] ||
+                        sender == rangeTexts[i] ||
+                        sender == nameTexts[i])
                     {
                         choose_entry(firstRow + i);
                         InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-                        return 1;
+                        return true;
                     }
                 }
                 break;
@@ -272,24 +269,24 @@ public partial class HUD_ContactList
             case WIN_DOUBLE_CLICKED:
                 for (int i = 0; i < ROW_COUNT; i++)
                 {
-                    if (wParam == MsgArg.Of(iconButtons[i]) ||
-                        wParam == MsgArg.Of(rangeTexts[i]) ||
-                        wParam == MsgArg.Of(nameTexts[i]))
+                    if (sender == iconButtons[i] ||
+                        sender == rangeTexts[i] ||
+                        sender == nameTexts[i])
                     {
                         choose_entry(firstRow + i);
                         hudTarget!.set_mode(TARGET_MODE_TARGET);
                         InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-                        return 1;
+                        return true;
                     }
                 }
                 break;
 
             case SCROLL_CHANGED:
-                if (!NeuroNet_IsUnavailable() && wParam == MsgArg.Of(scroll))
-                    firstRow = lParam.AsInt();
+                if (!NeuroNet_IsUnavailable() && sender == scroll)
+                    firstRow = value;
                 break;
         }
-        return 0;
+        return false;
     }
 
     public ContactEntry? get_entry(int index)
@@ -304,7 +301,7 @@ public partial class HUD_ContactList
 
     public void choose_entry(int index)
     {
-        int count = entries.size();
+        int count = entries.Count;
         if (count <= 0 || index >= count)
             return;
         ContactEntry? chosen = get_entry(index);
@@ -360,7 +357,7 @@ public partial class HUD_ContactList
 
     public void add_ship(CSimple? simple, IObjRW? @object)
     {
-        uint type = simple!.type;
+        ObjectType type = simple!.type;
         if (@object == null)
             return;
         CShip ship = (CShip)simple;
@@ -371,22 +368,22 @@ public partial class HUD_ContactList
                 GameObject? own = Space_GetPlayer();
                 if (own != null && CShip.cast(own)!.groupID == ship.groupID)
                 {
-                    entries.push_back(new ContactEntry(CONTACT_GROUP_PLAYER, @object, 0.0f, 0, 0));
+                    entries.Add(new ContactEntry(CONTACT_GROUP_PLAYER, @object, 0.0f, 0, 0));
                     return;
                 }
             }
-            entries.push_back(new ContactEntry(CONTACT_PLAYER, @object, 0.0f, 0, 0));
+            entries.Add(new ContactEntry(CONTACT_PLAYER, @object, 0.0f, 0, 0));
         }
         else if ((type & (OBJ_FREIGHTER | OBJ_MINING)) != 0)
-            entries.push_back(new ContactEntry(CONTACT_FREIGHTER, @object, 0.0f, 0, 0));
+            entries.Add(new ContactEntry(CONTACT_FREIGHTER, @object, 0.0f, 0, 0));
         else if (IsNomad(simple))
-            entries.push_back(new ContactEntry(CONTACT_NOMAD, @object, 0.0f, 0, 0));
+            entries.Add(new ContactEntry(CONTACT_NOMAD, @object, 0.0f, 0, 0));
         else if ((type & OBJ_TRANSPORT) != 0)
-            entries.push_back(new ContactEntry(CONTACT_TRANSPORT, @object, 0.0f, 0, 0));
+            entries.Add(new ContactEntry(CONTACT_TRANSPORT, @object, 0.0f, 0, 0));
         else if ((type & OBJ_CAPITAL) != 0)
-            entries.push_back(new ContactEntry(CONTACT_BATTLESHIP, @object, 0.0f, 0, 0));
+            entries.Add(new ContactEntry(CONTACT_BATTLESHIP, @object, 0.0f, 0, 0));
         else
-            entries.push_back(new ContactEntry(CONTACT_SHIP, @object, 0.0f, 0, 0));
+            entries.Add(new ContactEntry(CONTACT_SHIP, @object, 0.0f, 0, 0));
     }
 
     public void add_solar(GameObject? @object, CSimple? simple, bool limited, float maxRange)
@@ -406,7 +403,7 @@ public partial class HUD_ContactList
             (simple!.get_position() - position).MagnitudeSquared() < NEAR_RANGE_SQUARED;
 
         bool solars = filter == FILTER_SOLARS || filter == FILTER_ALL || close;
-        uint type = simple!.get_type();
+        ObjectType type = simple!.get_type();
         if ((type & LISTED_SOLARS) != 0)
         {
             if (HUD_IsUnvisitedSolar(simple))
@@ -416,22 +413,22 @@ public partial class HUD_ContactList
                 if (!((simple.get_position() - position).MagnitudeSquared() < NEAR_RANGE_SQUARED))
                     return;
                 if (solars)
-                    entries.push_back(new ContactEntry(CONTACT_TRADE_LANE, @object, 0.0f, 0, 0));
+                    entries.Add(new ContactEntry(CONTACT_TRADE_LANE, @object, 0.0f, 0, 0));
             }
             else if ((type & (OBJ_MOON | OBJ_PLANET)) != 0)
             {
                 if (solars)
-                    entries.push_back(new ContactEntry(CONTACT_PLANET, @object, 0.0f, 0, 0));
+                    entries.Add(new ContactEntry(CONTACT_PLANET, @object, 0.0f, 0, 0));
             }
             else if ((type & OBJ_CAPITAL) == 0)
             {
                 if ((type & OBJ_GATES) != 0)
                 {
                     if (solars)
-                        entries.push_back(new ContactEntry(CONTACT_JUMP_GATE, @object, 0.0f, 0, 0));
+                        entries.Add(new ContactEntry(CONTACT_JUMP_GATE, @object, 0.0f, 0, 0));
                 }
                 else if (solars)
-                    entries.push_back(new ContactEntry(CONTACT_STATION, @object, 0.0f, 0, 0));
+                    entries.Add(new ContactEntry(CONTACT_STATION, @object, 0.0f, 0, 0));
             }
         }
         else
@@ -441,21 +438,21 @@ public partial class HUD_ContactList
             if (IsNomad(simple) && filter != FILTER_LOOT)
             {
                 if (hostile || filter == FILTER_SOLARS || filter == FILTER_ALL)
-                    entries.push_back(new ContactEntry(CONTACT_NOMAD, @object, 0.0f, 0, 0));
+                    entries.Add(new ContactEntry(CONTACT_NOMAD, @object, 0.0f, 0, 0));
             }
             else if ((type & PLATFORM_TYPES) != 0)
             {
                 if (HUD_IsUnvisitedSolar(simple))
                     return;
                 if (solars)
-                    entries.push_back(new ContactEntry(CONTACT_WEAPONS_PLATFORM, @object, 0.0f, 0, 0));
+                    entries.Add(new ContactEntry(CONTACT_WEAPONS_PLATFORM, @object, 0.0f, 0, 0));
             }
             else if ((type & OBJ_DESTROYABLE_DEPOT) != 0)
             {
                 if (HUD_IsUnvisitedSolar(simple))
                     return;
                 if (filter == FILTER_LOOT || filter == FILTER_ALL || close)
-                    entries.push_back(new ContactEntry(CONTACT_DEPOT, @object, 0.0f, 0, 0));
+                    entries.Add(new ContactEntry(CONTACT_DEPOT, @object, 0.0f, 0, 0));
             }
         }
     }
@@ -468,7 +465,7 @@ public partial class HUD_ContactList
         {
             old.Delete();
         }
-        entries.clear();
+        entries.Clear();
         GameObject? player = Space_GetPlayer();
         if (player == null)
             return;
@@ -519,7 +516,7 @@ public partial class HUD_ContactList
                 if (leaderShip != null)
                 {
                     add_ship(leaderShip, ObjDB_FindByID(leader!.get_id(), (int)OBJDB_SHIP));
-                    int count = leaderShip.formationFollowers.size();
+                    int count = leaderShip.formationFollowers.Count;
                     for (int i = 0; i < count; i++)
                     {
                         IObjRW? follower = leaderShip.formationFollowers[i].get();
@@ -562,7 +559,7 @@ public partial class HUD_ContactList
                 for (GameObject? @object = ObjDB_First((int)OBJDB_SHIP); @object != null; @object = @object.next)
                 {
                     CShip? other = CShip.cast(@object);
-                    if (other == null || other.is_cloaked() != 0 || other.get_id() == objectiveID)
+                    if (other == null || other.is_cloaked() || other.get_id() == objectiveID)
                         continue;
                     Vector delta = other.get_position() - position;
                     if (@object == player || !(delta.MagnitudeSquared() < rangeSquared || other.is_player()))
@@ -575,15 +572,15 @@ public partial class HUD_ContactList
                             affiliation == unchecked((uint)-1))
                             continue;
                     }
-                    uint type = other.get_type();
+                    ObjectType type = other.get_type();
                     if (other.is_player())
                     {
                         if (filter != FILTER_IMPORTANT && filter != FILTER_ALL)
                             continue;
                         if (other.groupID != 0 && ship.groupID == other.groupID)
-                            entries.push_back(new ContactEntry(CONTACT_GROUP_PLAYER, @object, 0.0f, 0, 0));
+                            entries.Add(new ContactEntry(CONTACT_GROUP_PLAYER, @object, 0.0f, 0, 0));
                         else
-                            entries.push_back(new ContactEntry(CONTACT_PLAYER, @object, 0.0f, 0, 0));
+                            entries.Add(new ContactEntry(CONTACT_PLAYER, @object, 0.0f, 0, 0));
                         continue;
                     }
                     int kind = CONTACT_SHIP;
@@ -596,7 +593,7 @@ public partial class HUD_ContactList
                     else if (IsNomad(other))
                         kind = CONTACT_NOMAD;
                     if (hostile || filter == FILTER_SHIPS || filter == FILTER_ALL)
-                        entries.push_back(new ContactEntry(kind, @object, 0.0f, 0, 0));
+                        entries.Add(new ContactEntry(kind, @object, 0.0f, 0, 0));
                 }
             }
 
@@ -615,7 +612,7 @@ public partial class HUD_ContactList
                     }
                     else if ((@object.get_position() - position).MagnitudeSquared() > NEAR_RANGE_SQUARED)
                         continue;
-                    entries.push_back(new ContactEntry(CONTACT_LOOT, @object, 0.0f, 0, 0));
+                    entries.Add(new ContactEntry(CONTACT_LOOT, @object, 0.0f, 0, 0));
                 }
             }
 
@@ -666,7 +663,7 @@ public partial class HUD_ContactList
                     PlayerWaypoint? waypoint = Player_GetWaypoint(i);
                     if (waypoint != null && waypoint.system == Player_GetSystem())
                     {
-                        entries.push_back(new ContactEntry(CONTACT_WAYPOINT, null, 0.0f, 0, i));
+                        entries.Add(new ContactEntry(CONTACT_WAYPOINT, null, 0.0f, 0, i));
                         break;
                     }
                 }
@@ -681,7 +678,7 @@ public partial class HUD_ContactList
                     uint whereSystem = 0;
                     if (objective!.get_object() != null ||
                         (objective.get_location(ref where, ref whereSystem) && whereSystem == system!.get_id()))
-                        entries.push_back(new ContactEntry(CONTACT_OBJECTIVE, null, 0.0f, 0, i));
+                        entries.Add(new ContactEntry(CONTACT_OBJECTIVE, null, 0.0f, 0, i));
                 }
             }
         }
@@ -731,8 +728,7 @@ public partial class HUD_ContactList
             }
             if (!listed)
             {
-                entries.push_back(new ContactEntry(kind, @object, 0.0f, 0, 0));
-                entries.back().watched = true;
+                entries.Add(new ContactEntry(kind, @object, 0.0f, 0, 0) { watched = true });
             }
         }
         if (gone)
@@ -749,12 +745,12 @@ public partial class HUD_ContactList
                 {
                     GameObject? @object = ObjDB_FindByID(simple!.get_id(), (int)OBJDB_ANY);
                     if (@object != null)
-                        entries.push_back(new ContactEntry(kind, @object, 0.0f, 0, 0));
+                        entries.Add(new ContactEntry(kind, @object, 0.0f, 0, 0));
                 }
             }
         }
         if (hudTarget.get_mode(false) != TARGET_MODE_FORMATION)
-            entries.sort((left, right) => left.CompareTo(right));
+            entries = [.. entries.OrderBy(entry => entry.distance)];
     }
 
     public void set_row_icon(int row, ContactEntry entry, GameObject? @object)
@@ -766,11 +762,9 @@ public partial class HUD_ContactList
             model = CHAT_MODEL;
             icon = chatIcon;
         }
-        var current = new global::System.Runtime.CompilerServices.StrongBox<string>("");
-        iconButtons[row]!.handle_message(WIN_GET_MODEL_FILE, MsgArg.Of(current), 256);
-        if (string.CompareOrdinal(current.Value, model) != 0)
+        if (string.CompareOrdinal(iconButtons[row]!.modelFile, model) != 0)
         {
-            iconButtons[row]!.handle_message(WIN_SET_MODEL, model, 0);
+            iconButtons[row]!.set_model(model, null);
             iconButtons[row]!.icon = icon;
         }
     }
@@ -787,9 +781,9 @@ public partial class HUD_ContactList
                 nameTexts[row]!.hit_test(direction)) && !NeuroNet_IsUnavailable())
                 color = BlinkColor(color);
         }
-        iconButtons[row]!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
-        rangeTexts[row]!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
-        nameTexts[row]!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
+        iconButtons[row]!.set_custom_color(color, true);
+        rangeTexts[row]!.set_custom_color(color, true);
+        nameTexts[row]!.set_custom_color(color, true);
     }
 
     public void swap_blocks()
@@ -808,7 +802,7 @@ public partial class HUD_ContactList
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_HUD) == 0 || !Mouse_IsEnabled() ||
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_HUD) || !Mouse_IsEnabled() ||
             Space_GetPlayer() == null || Letterbox_IsOn())
             return;
         if (contactListObjectivesChanged)
@@ -818,11 +812,11 @@ public partial class HUD_ContactList
         }
         blinkTime += (float)Timing_GetDelta();
         global::System.Array.Clear(savedBlocks);
-        importantButton!.handle_message(WIN_SET_SELECTED, filter == FILTER_IMPORTANT, 0);
-        shipsButton!.handle_message(WIN_SET_SELECTED, filter == FILTER_SHIPS, 0);
-        solarButton!.handle_message(WIN_SET_SELECTED, filter == FILTER_SOLARS, 0);
-        allButton!.handle_message(WIN_SET_SELECTED, filter == FILTER_ALL, 0);
-        lootButton!.handle_message(WIN_SET_SELECTED, filter == FILTER_LOOT, 0);
+        importantButton!.set_selected(filter == FILTER_IMPORTANT);
+        shipsButton!.set_selected(filter == FILTER_SHIPS);
+        solarButton!.set_selected(filter == FILTER_SOLARS);
+        allButton!.set_selected(filter == FILTER_ALL);
+        lootButton!.set_selected(filter == FILTER_LOOT);
 
         bool rebuilt = false;
         refreshTime += (float)Timing_GetDelta();
@@ -850,20 +844,20 @@ public partial class HUD_ContactList
         }
 
         uint last = 0;
-        if (entries.size() > ROW_COUNT)
-            last = (uint)entries.size() - ROW_COUNT;
+        if (entries.Count > ROW_COUNT)
+            last = (uint)entries.Count - ROW_COUNT;
         if ((uint)firstRow > last)
             firstRow = (int)last;
-        StdList<ContactEntry>.Iterator it = entries.begin();
-        for (int i = 0; i != firstRow && it != entries.end(); i++)
+        int it = 0;
+        for (int i = 0; i != firstRow && it < entries.Count; i++)
             ++it;
         int row = 0;
 
         if (lastFirstRow == firstRow && !rebuilt)
         {
-            while (it != entries.end())
+            while (it < entries.Count)
             {
-                ContactEntry entry = it.Value;
+                ContactEntry entry = entries[it];
                 GameObject? @object = (GameObject?)entry.@object.get();
                 if (@object == null && entry.kind != CONTACT_WAYPOINT && entry.kind != CONTACT_OBJECTIVE)
                 {
@@ -915,12 +909,12 @@ public partial class HUD_ContactList
             blinkTime = 0.0f;
             blink = true;
         }
-        while (it != entries.end())
+        while (it < entries.Count)
         {
             iconButtons[row]!.show();
             rangeTexts[row]!.show();
             nameTexts[row]!.show();
-            ContactEntry entry = it.Value;
+            ContactEntry entry = entries[it];
             GameObject? @object = (GameObject?)entry.@object.get();
             if (@object == null && entry.kind != CONTACT_WAYPOINT && entry.kind != CONTACT_OBJECTIVE)
             {
@@ -931,13 +925,13 @@ public partial class HUD_ContactList
 
             int range = FloatToInt(entry.distance);
             if (range < 2000)
-                rangeTexts[row]!.set_text_ascii(CFormat.Sprintf("%d", range));
+                rangeTexts[row]!.set_text_ascii($"{range}");
             else if (range < 10000)
-                rangeTexts[row]!.set_text_ascii(CFormat.Sprintf("%d.%dK", range / 1000, range % 1000 / 100));
+                rangeTexts[row]!.set_text_ascii($"{range / 1000}.{range % 1000 / 100}K");
             else if (range < 99999)
-                rangeTexts[row]!.set_text_ascii(CFormat.Sprintf("%dK", range / 1000));
+                rangeTexts[row]!.set_text_ascii($"{range / 1000}K");
             else
-                rangeTexts[row]!.handle_message(TEXT_SET_IDS, 974, 0);
+                rangeTexts[row]!.replace_text_ids(974);
 
             string name = "";
             bool found = false;
@@ -950,7 +944,7 @@ public partial class HUD_ContactList
                         PlayerWaypoint waypoint = Player_GetWaypoint(entry.index)!;
                         string format = "";
                         LoadResourceString(1092, ref format, 64);
-                        name = Text.Fit(CFormat.Swprintf(format, waypoint.number), 255);
+                        name = Liberty.Game.ResourceFormat.FormatWide(format, waypoint.number);
                     }
                     else
                         LoadResourceString(IDS_WAYPOINT, ref name, 255);
@@ -987,7 +981,7 @@ public partial class HUD_ContactList
                         }
                         else
                         {
-                            name += Text.FromWide(playerName);
+                            name += playerName;
                             found = true;
                         }
                     }
@@ -1076,9 +1070,9 @@ public partial class HUD_ContactList
             text.offset = text.homePosition;
             if (players)
                 text.offset.Y = (float)(text.offset.Y - 0.004);
-            text.handle_message(WIN_SET_OFFSET, MsgArg.Of(text.offset), 0);
+            text.set_model_offset(text.offset);
             if (savedBlocks[row] == null)
-                text.handle_message(TEXT_SET_TEXT, name, 0);
+                text.replace_text(name);
 
             bool active = EntryIs(entry, target, filter != FILTER_ALL);
             set_row_icon(row, entry, @object);
@@ -1088,7 +1082,7 @@ public partial class HUD_ContactList
             else
                 color = NeuroNet_GetObjectColor(player, @object);
             set_row_color(row, color, active);
-            iconButtons[row]!.handle_message(WIN_SET_TOOLTIP, CONTACT_TOOL_TIPS[entry.kind], 0);
+            iconButtons[row]!.set_tool_tip(CONTACT_TOOL_TIPS[entry.kind]);
             if (++row >= ROW_COUNT)
                 break;
             ++it;
@@ -1099,7 +1093,7 @@ public partial class HUD_ContactList
             nameTexts[row]!.hide();
             iconButtons[row]!.hide();
         }
-        scroll!.handle_message(SCROLL_SET_RANGE, 0, (uint)entries.size() - 1);
+        scroll!.set_scroll_range(0, entries.Count - 1);
         swap_blocks();
         base.draw();
         swap_blocks();
@@ -1130,7 +1124,7 @@ public partial class HUD_ContactList
             ship = CShip.cast(player);
         if (ship == null)
             return false;
-        int count = entries.size();
+        int count = entries.Count;
         if (count == 0)
             return false;
 
@@ -1139,9 +1133,9 @@ public partial class HUD_ContactList
         {
             uint id = target.get_id();
             int index = 0;
-            for (var it = entries.begin(); it != entries.end(); ++it, index++)
+            for (int at = 0; at < entries.Count; ++at, index++)
             {
-                if (!EntryIs(it.Value, id, true))
+                if (!EntryIs(entries[at], id, true))
                     continue;
                 if (@event == USER_NEXT_TARGET)
                 {
@@ -1171,7 +1165,7 @@ public partial class HUD_ContactList
     {
         if (@object == null)
             return CONTACT_NONE;
-        uint type = @object.type;
+        ObjectType type = @object.type;
         CShip? ship = CShip.cast(@object);
         if (ship != null)
         {
@@ -1296,9 +1290,9 @@ internal static partial class HUD_ContactList_cpp
     internal const int FILTER_ALL = 4;
 
     internal const int ATTITUDE_HOSTILE = -1;
-    internal const uint LISTED_SOLARS = 6295011;
-    internal const uint STATION_TYPES = 6295008;
-    internal const uint PLATFORM_TYPES = 36880;
+    internal const ObjectType LISTED_SOLARS = OBJ_MOON | OBJ_PLANET | OBJ_DOCKING_RING | OBJ_JUMP_GATE | OBJ_TRADELANE_RING | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_CAPITAL | OBJ_MINING;
+    internal const ObjectType STATION_TYPES = OBJ_DOCKING_RING | OBJ_JUMP_GATE | OBJ_TRADELANE_RING | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_CAPITAL | OBJ_MINING;
+    internal const ObjectType PLATFORM_TYPES = OBJ_SATELLITE | OBJ_WEAPONS_PLATFORM | OBJ_MISSION_SATELLITE;
     internal const float NEAR_RANGE = 14000.0f;
     internal const float NEAR_RANGE_SQUARED = 196000000.0f;
     internal const float REFRESH_TIME = 3.0f;

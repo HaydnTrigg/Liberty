@@ -109,7 +109,7 @@ public sealed class DetailMapMaterial : DetailMapMaterialBase
 
     public override string TypeName => "DetailMapMaterial";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -167,7 +167,7 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
 
     public override uint PassCount => passCount;
 
-    public override uint Flags => MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -197,7 +197,7 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
 
     public override bool Apply(MaterialContext? context) => true;
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (passCount == 1)
         {

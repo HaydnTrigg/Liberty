@@ -45,7 +45,7 @@ public class MaterialBatcher : MaterialLibrary
         public int VertexCount;
         public int StartIndex;
         public int IndexCount;
-        public uint Flags;
+        public MaterialRenderFlags Flags;
         public object? ClientObject;
         public object? ClientRoom;
         public float Depth;
@@ -68,7 +68,7 @@ public class MaterialBatcher : MaterialLibrary
 
     private readonly record struct BatchMap(uint Type, MaterialPattern Pattern);
 
-    private readonly record struct SortEntry(uint MaterialFlags, float Depth, Record Record, BatchedMaterial Batched);
+    private readonly record struct SortEntry(MaterialFlags MaterialFlags, float Depth, Record Record, BatchedMaterial Batched);
 
     private readonly record struct SortTriangle(float Depth, ushort Index0, ushort Index1, ushort Index2);
 
@@ -232,7 +232,7 @@ public class MaterialBatcher : MaterialLibrary
         }
     }
 
-    public bool QueuePrimitive(BatchedMaterial material, MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, float depth, uint flags)
+    public bool QueuePrimitive(BatchedMaterial material, MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, float depth, MaterialRenderFlags flags)
     {
         Bin bin = currentBin;
         if (bin.Priority < 0)
@@ -328,7 +328,7 @@ public class MaterialBatcher : MaterialLibrary
         List<SortEntry> entries = [];
         foreach ((BatchedMaterial batched, List<Record> records) in bin.Batches.Values)
         {
-            uint materialFlags = batched.Inner?.Flags ?? 0;
+            MaterialFlags materialFlags = batched.Inner?.Flags ?? MaterialFlags.None;
             foreach (Record record in records)
             {
                 float depth;
@@ -370,7 +370,7 @@ public class MaterialBatcher : MaterialLibrary
         ReadOnlySpan<ushort> indices = record.Context.Indices.Span[record.StartIndex..];
         int triangleCount = record.IndexCount / 3;
         SortTriangle[] triangles = new SortTriangle[triangleCount];
-        Span<ushort> corners = stackalloc ushort[3];
+        Span<ushort> corners = new ushort[3];
         for (int triangle = 0; triangle < triangleCount; triangle++)
         {
             indices.Slice(triangle * 3, 3).CopyTo(corners);
@@ -446,12 +446,12 @@ public class MaterialBatcher : MaterialLibrary
 
             if (MaterialStates.ViewSpaceLights(pipeline))
             {
-                PipelineAccess.SetModelView(pipeline, record.ObjectToView);
+                pipeline.SetModelView(record.ObjectToView);
             }
             else
             {
-                PipelineAccess.SetWorld(pipeline, record.Context.ObjectToWorld);
-                PipelineAccess.SetView(pipeline, record.Context.WorldToView);
+                pipeline.SetWorld(record.Context.ObjectToWorld);
+                pipeline.SetView(record.Context.WorldToView);
             }
 
             if (applied != entry.Batched || (entry.MaterialFlags & MaterialFlags.ApplyPerPrimitive) != 0)

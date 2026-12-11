@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.ServerFuse_cpp;
 
@@ -70,7 +72,7 @@ public partial class ServerFuse
 
             if (action.Read(ini))
             {
-                actions.insert(new StdPair<float, FuseAction?>(action.GetTriggerTime(), action));
+                AddAction(action.GetTriggerTime(), action);
                 if (action.ShouldRandomize())
                 {
                     randomize = true;
@@ -82,41 +84,42 @@ public partial class ServerFuse
 
     public void SetOwner(EqObj? @object)
     {
-        foreach (ref StdPair<float, FuseAction?> entry in actions)
+        foreach ((float _, FuseAction action) in actions)
         {
-            ((ServerFuseAction)entry.second).owner = @object;
+            ((ServerFuseAction)action).owner = @object;
         }
     }
 }
 
 public partial class ServerFuseDB
 {
-    public static StdMap<uint, ServerFuse?> GetFuses()
+    public static global::System.Collections.Generic.SortedDictionary<uint, ServerFuse> GetFuses()
     {
-        return db.fuses;
+        return ServerModule.Current.fuseDB.fuses;
     }
 
     public static void Load()
     {
         foreach (string file in m_FuseINIFiles)
         {
-            db.LoadFile(file);
+            ServerModule.Current.fuseDB.LoadFile(file);
         }
     }
 
     public new static void Shutdown()
     {
-        foreach (ref StdPair<uint, ServerFuse?> entry in db.fuses)
+        ServerFuseDB db = ServerModule.Current.fuseDB;
+        foreach (ServerFuse fuse in db.fuses.Values)
         {
-            entry.second?.Delete();
+            fuse.Delete();
         }
-        db.fuses.clear();
+        db.fuses.Clear();
     }
 
     internal void LoadFile(string? file)
     {
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -131,11 +134,7 @@ public partial class ServerFuseDB
             }
 
             ServerFuse fuse = new ServerFuse();
-            if (fuse.Read(ini) && fuses.find(fuse.Name().id) == fuses.end())
-            {
-                fuses[fuse.Name().id] = fuse;
-            }
-            else
+            if (!fuse.Read(ini) || !fuses.TryAdd(fuse.Name().id, fuse))
             {
                 fuse.Delete();
             }

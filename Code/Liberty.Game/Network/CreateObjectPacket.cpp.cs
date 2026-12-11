@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using static Liberty.Game.Network.CreateObjectPacket_cpp;
 
 namespace Liberty.Game.Network;
@@ -11,106 +12,107 @@ public partial class CDAPCreateObjectPacket
         byte health = (byte)(maxHits != 0 ? PackFraction((double)hits / maxHits) : 0);
 
         byte accessories = (byte)costume.accessories;
-        if (!Write<uint>(id) ||
-            !Write<ushort>(Archetype.LargeIDToSmallID(archID)) ||
-            !Write<uint>(@base) ||
-            !Write<int>(rep) ||
-            !Write<uint>(costume.body) ||
-            !Write<uint>(costume.head) ||
-            !Write<byte>(accessories) ||
-            !WriteBytes<uint>(costume.accessory, costume.accessories * sizeof(uint)) ||
-            !Write<uint>(voiceID) ||
-            !Write<PacketVector>(pos) ||
-            !Write<sbyte>(PackUnit(dir.x)) ||
-            !Write<sbyte>(PackUnit(dir.y)) ||
-            !Write<sbyte>(PackUnit(dir.z)) ||
-            !Write<sbyte>(PackUnit(dir.w)) ||
-            !Write<byte>(health))
+        if (!WriteUInt32(id) ||
+            !WriteUInt16(Archetype.LargeIDToSmallID(archID)) ||
+            !WriteUInt32(@base) ||
+            !WriteInt32(rep) ||
+            !WriteUInt32(costume.body) ||
+            !WriteUInt32(costume.head) ||
+            !WriteByte(accessories) ||
+            !WriteUInt32s(costume.accessory, costume.accessories) ||
+            !WriteUInt32(voiceID) ||
+            !WriteVector(pos) ||
+            !WriteSByte(PackUnit(dir.x)) ||
+            !WriteSByte(PackUnit(dir.y)) ||
+            !WriteSByte(PackUnit(dir.z)) ||
+            !WriteSByte(PackUnit(dir.w)) ||
+            !WriteByte(health))
         {
             return false;
         }
 
-        StdList<PacketEquipItem?> items = equipment.GetItems();
-        if (!Write<ushort>((ushort)items.size()))
+        List<PacketEquipItem?> items = equipment.GetItems();
+        if (!WriteUInt16((ushort)items.Count))
         {
             return false;
         }
         foreach (PacketEquipItem? item in items)
         {
-            byte flags = 0;
+            EquipItemFlags flags = 0;
             byte hardpointID = 0;
             if (item!.equipped)
             {
-                flags |= EQUIP_ITEM_EQUIPPED;
+                flags |= EquipItemFlags.Equipped;
             }
             if (item.count > 255)
             {
-                flags |= EQUIP_ITEM_COUNT_INT;
+                flags |= EquipItemFlags.CountInt;
             }
             if (item.id > 255)
             {
-                flags |= EQUIP_ITEM_ID_SHORT;
+                flags |= EquipItemFlags.IdShort;
             }
             if (item.hardpoint == null)
             {
-                flags |= EQUIP_ITEM_INTERNAL;
+                flags |= EquipItemFlags.Internal;
             }
             else
             {
-                hardpointID = (byte)GetHardpointID(CRuntime.FromAnsi(item.hardpoint));
+                hardpointID = (byte)GetHardpointID(item.hardpoint);
                 if (hardpointID == 0)
                 {
-                    flags |= EQUIP_ITEM_HARDPOINT_NAME;
+                    flags |= EquipItemFlags.HardpointName;
                 }
             }
             if (item.count == 1)
             {
-                flags |= EQUIP_ITEM_ONE;
+                flags |= EquipItemFlags.One;
             }
             if (item.status == 1.0f)
             {
-                flags |= EQUIP_ITEM_FULL_STATUS;
+                flags |= EquipItemFlags.FullStatus;
             }
 
-            if (!Write<byte>(flags))
+            if (!WriteByte((byte)flags))
             {
                 return false;
             }
 
-            if ((flags & EQUIP_ITEM_ONE) == 0)
+            if (!flags.HasFlag(EquipItemFlags.One))
             {
-                bool written = (flags & EQUIP_ITEM_COUNT_INT) != 0
-                    ? Write<int>(item.count)
-                    : Write<byte>((byte)item.count);
+                bool written = flags.HasFlag(EquipItemFlags.CountInt)
+                    ? WriteInt32(item.count)
+                    : WriteByte((byte)item.count);
                 if (!written)
                 {
                     return false;
                 }
             }
 
-            if ((flags & EQUIP_ITEM_FULL_STATUS) == 0 && !Write<byte>(PackFraction(item.status)))
+            if (!flags.HasFlag(EquipItemFlags.FullStatus) && !WriteByte(PackFraction(item.status)))
             {
                 return false;
             }
 
-            if (!Write<ushort>(Archetype.LargeIDToSmallID(item.archID)))
+            if (!WriteUInt16(Archetype.LargeIDToSmallID(item.archID)))
             {
                 return false;
             }
 
-            bool idWritten = (flags & EQUIP_ITEM_ID_SHORT) != 0
-                ? Write<ushort>(item.id)
-                : Write<byte>((byte)item.id);
+            bool idWritten = flags.HasFlag(EquipItemFlags.IdShort)
+                ? WriteUInt16(item.id)
+                : WriteByte((byte)item.id);
             if (!idWritten)
             {
                 return false;
             }
 
-            if ((flags & EQUIP_ITEM_INTERNAL) == 0)
+            if (!flags.HasFlag(EquipItemFlags.Internal))
             {
-                bool hardpointWritten = (flags & EQUIP_ITEM_HARDPOINT_NAME) != 0
-                    ? Write<byte>((byte)item.hardpointLength) && WriteBytes(item.hardpoint, item.hardpointLength)
-                    : Write<byte>(hardpointID);
+                byte[] hardpoint = TerminatedAnsi(item.hardpoint);
+                bool hardpointWritten = flags.HasFlag(EquipItemFlags.HardpointName)
+                    ? WriteByte((byte)hardpoint.Length) && WriteBytes(hardpoint, (uint)hardpoint.Length)
+                    : WriteByte(hardpointID);
                 if (!hardpointWritten)
                 {
                     return false;
@@ -118,14 +120,14 @@ public partial class CDAPCreateObjectPacket
             }
         }
 
-        if (!Write<byte>((byte)groups.size()))
+        if (!WriteByte((byte)groups.Count))
         {
             return false;
         }
         foreach (CollisionGroupDesc group in groups)
         {
-            if (!Write<byte>((byte)group.id) ||
-                !Write<byte>(PackFraction(group.health)))
+            if (!WriteByte((byte)group.id) ||
+                !WriteByte(PackFraction(group.health)))
             {
                 return false;
             }
@@ -137,8 +139,8 @@ public partial class CDAPCreateObjectPacket
     {
         ushort smallID = 0;
         byte accessories = 0;
-        if (!Read<uint>(ref id) ||
-            !Read<ushort>(ref smallID))
+        if (!ReadUInt32(ref id) ||
+            !ReadUInt16(ref smallID))
         {
             return false;
         }
@@ -146,18 +148,18 @@ public partial class CDAPCreateObjectPacket
 
         costume.leftHand = 0;
         costume.rightHand = 0;
-        if (!Read<uint>(ref @base) ||
-            !Read<int>(ref rep) ||
-            !Read<uint>(ref costume.body) ||
-            !Read<uint>(ref costume.head) ||
-            !Read<byte>(ref accessories))
+        if (!ReadUInt32(ref @base) ||
+            !ReadInt32(ref rep) ||
+            !ReadUInt32(ref costume.body) ||
+            !ReadUInt32(ref costume.head) ||
+            !ReadByte(ref accessories))
         {
             return false;
         }
         costume.accessories = accessories;
         if (accessories > 0)
         {
-            if (!ReadArray(ref costume.accessory, accessories))
+            if (!ReadUInt32Array(ref costume.accessory, accessories))
             {
                 return false;
             }
@@ -165,13 +167,13 @@ public partial class CDAPCreateObjectPacket
 
         sbyte x = 0, y = 0, z = 0, w = 0;
         byte health = 0;
-        if (!Read<uint>(ref voiceID) ||
-            !Read<PacketVector>(ref pos) ||
-            !Read<sbyte>(ref x) ||
-            !Read<sbyte>(ref y) ||
-            !Read<sbyte>(ref z) ||
-            !Read<sbyte>(ref w) ||
-            !Read<byte>(ref health))
+        if (!ReadUInt32(ref voiceID) ||
+            !ReadVector(ref pos) ||
+            !ReadSByte(ref x) ||
+            !ReadSByte(ref y) ||
+            !ReadSByte(ref z) ||
+            !ReadSByte(ref w) ||
+            !ReadByte(ref health))
         {
             return false;
         }
@@ -182,7 +184,7 @@ public partial class CDAPCreateObjectPacket
         hitPoints = (int)PacketTruncate(Archetype.GetArchMaxHitPts(archID) * UnpackFraction(health));
 
         ushort count = 0;
-        if (!Read<ushort>(ref count))
+        if (!ReadUInt16(ref count))
         {
             return false;
         }
@@ -190,36 +192,37 @@ public partial class CDAPCreateObjectPacket
         {
             PacketEquipItem item = new PacketEquipItem();
 
-            byte flags = 0;
-            if (!Read<byte>(ref flags))
+            byte bits = 0;
+            if (!ReadByte(ref bits))
             {
                 return false;
             }
-            item.equipped = (flags & EQUIP_ITEM_EQUIPPED) != 0;
+            EquipItemFlags flags = (EquipItemFlags)bits;
+            item.equipped = flags.HasFlag(EquipItemFlags.Equipped);
 
-            if ((flags & EQUIP_ITEM_ONE) != 0)
+            if (flags.HasFlag(EquipItemFlags.One))
             {
                 item.count = 1;
             }
             else
             {
-                bool read = (flags & EQUIP_ITEM_COUNT_INT) != 0
-                    ? Read<int>(ref item.count)
-                    : Read<byte, int>(ref item.count);
+                bool read = flags.HasFlag(EquipItemFlags.CountInt)
+                    ? ReadInt32(ref item.count)
+                    : ReadByte(ref item.count);
                 if (!read)
                 {
                     return false;
                 }
             }
 
-            if ((flags & EQUIP_ITEM_FULL_STATUS) != 0)
+            if (flags.HasFlag(EquipItemFlags.FullStatus))
             {
                 item.status = 1.0f;
             }
             else
             {
                 byte status = 0;
-                if (!Read<byte>(ref status))
+                if (!ReadByte(ref status))
                 {
                     return false;
                 }
@@ -227,31 +230,30 @@ public partial class CDAPCreateObjectPacket
             }
 
             ushort itemID = 0;
-            if (!Read<ushort>(ref itemID))
+            if (!ReadUInt16(ref itemID))
             {
                 return false;
             }
             item.archID = Archetype.SmallIDToLargeID(itemID);
 
-            bool idRead = (flags & EQUIP_ITEM_ID_SHORT) != 0
-                ? Read<ushort>(ref item.id)
-                : Read<byte, ushort>(ref item.id);
+            bool idRead = flags.HasFlag(EquipItemFlags.IdShort)
+                ? ReadUInt16(ref item.id)
+                : ReadByte(ref item.id);
             if (!idRead)
             {
                 return false;
             }
 
-            if ((flags & EQUIP_ITEM_INTERNAL) == 0)
+            if (!flags.HasFlag(EquipItemFlags.Internal))
             {
-                if ((flags & EQUIP_ITEM_HARDPOINT_NAME) != 0)
+                if (flags.HasFlag(EquipItemFlags.HardpointName))
                 {
                     byte length = 0;
-                    if (!Read<byte>(ref length))
+                    if (!ReadByte(ref length))
                     {
                         return false;
                     }
-                    item.hardpointLength = length;
-                    if (length > 0 && !ReadArray(ref item.hardpoint, length))
+                    if (!ReadTerminatedAnsi(ref item.hardpoint, length))
                     {
                         return false;
                     }
@@ -259,17 +261,14 @@ public partial class CDAPCreateObjectPacket
                 else
                 {
                     byte hardpointID = 0;
-                    if (!Read<byte>(ref hardpointID))
+                    if (!ReadByte(ref hardpointID))
                     {
                         return false;
                     }
                     string? name = GetHardpointName(hardpointID);
                     if (name != null)
                     {
-                        byte[] text = CRuntime.Ansi(name);
-                        item.hardpointLength = (ushort)(text.Length + 1);
-                        item.hardpoint = new byte[item.hardpointLength];
-                        text.CopyTo(item.hardpoint, 0);
+                        SetHardpoint(item, name);
                     }
                 }
             }
@@ -277,7 +276,7 @@ public partial class CDAPCreateObjectPacket
         }
 
         byte groupCount = 0;
-        if (!Read<byte>(ref groupCount))
+        if (!ReadByte(ref groupCount))
         {
             return false;
         }
@@ -285,15 +284,15 @@ public partial class CDAPCreateObjectPacket
         {
             byte groupID = 0;
             byte groupHealth = 0;
-            if (!Read<byte>(ref groupID) ||
-                !Read<byte>(ref groupHealth))
+            if (!ReadByte(ref groupID) ||
+                !ReadByte(ref groupHealth))
             {
                 return false;
             }
             CollisionGroupDesc group = default;
             group.id = groupID;
             group.health = (float)UnpackFraction(groupHealth);
-            groups.push_back(group);
+            groups.Add(group);
         }
         return true;
     }
@@ -301,14 +300,6 @@ public partial class CDAPCreateObjectPacket
 
 internal static partial class CreateObjectPacket_cpp
 {
-    public const int EQUIP_ITEM_EQUIPPED = 0x01;
-    public const int EQUIP_ITEM_COUNT_INT = 0x04;
-    public const int EQUIP_ITEM_ID_SHORT = 0x08;
-    public const int EQUIP_ITEM_HARDPOINT_NAME = 0x10;
-    public const int EQUIP_ITEM_INTERNAL = 0x20;
-    public const int EQUIP_ITEM_FULL_STATUS = 0x40;
-    public const int EQUIP_ITEM_ONE = 0x80;
-
     internal static byte PackFraction(double value)
     {
         return (byte)PacketTruncate(value * 255.0);
@@ -318,4 +309,16 @@ internal static partial class CreateObjectPacket_cpp
     {
         return value * (1.0 / 255.0);
     }
+}
+
+[global::System.Flags]
+internal enum EquipItemFlags : byte
+{
+    Equipped = 0x01,
+    CountInt = 0x04,
+    IdShort = 0x08,
+    HardpointName = 0x10,
+    Internal = 0x20,
+    FullStatus = 0x40,
+    One = 0x80,
 }

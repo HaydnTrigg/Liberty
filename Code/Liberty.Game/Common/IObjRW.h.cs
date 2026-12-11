@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -31,11 +32,11 @@ public abstract partial class IObjRW : IObjInspect, Watchable
 
     public abstract void remove_follow_follower(IObjRW? follower);
 
-    public abstract void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, in Vector target, int client);
+    public abstract void fire_weapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, int client);
 
     public abstract void jettison_cargo(ushort id, uint count, uint client);
 
-    public abstract void tractor_objects(ushort tractor, StdVector<IObjRW?> objects, int client);
+    public abstract void tractor_objects(ushort tractor, List<IObjRW> objects, int client);
 
     public abstract int tractor_single(ushort tractor, IObjRW? @object, int client);
 
@@ -51,7 +52,7 @@ public abstract partial class IObjRW : IObjInspect, Watchable
 
     public abstract int use_item(ushort id, uint count, int client);
 
-    public abstract void request_event(uint type, uint target, uint param, uint noTimeout, IObjAffect.RequestCB? callback);
+    public abstract void request_event(uint type, uint target, uint param, bool noTimeout, IObjAffect.RequestCB? callback);
 
     public abstract void request_cancel(uint type, uint target, uint param);
 

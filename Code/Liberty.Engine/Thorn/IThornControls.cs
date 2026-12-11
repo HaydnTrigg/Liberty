@@ -71,13 +71,13 @@ public interface ICameraControl
 
 public interface ID3DLightControl
 {
-    void SetOn(int on);
+    void SetOn(bool on);
 
     void SetLight(D3DLight light);
 
     void SetDirection(Vector direction);
 
-    void GetOn(ref int on);
+    void GetOn(ref bool on);
 
     void GetLight(ref D3DLight light);
 
@@ -90,9 +90,9 @@ public interface ISoundControl
 
     void StopSound();
 
-    void SetProperties(ThornAudioProperties props, uint propertyMask);
+    void SetProperties(ThornAudioProperties props, AudioProperties propertyMask);
 
-    void GetProperties(ref ThornAudioProperties props, uint propertyMask);
+    void GetProperties(ref ThornAudioProperties props, AudioProperties propertyMask);
 }
 
 public interface IReverbControl

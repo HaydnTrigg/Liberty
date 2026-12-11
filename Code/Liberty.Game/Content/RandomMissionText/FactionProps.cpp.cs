@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System;
 using static Liberty.Game.Content.FactionProps_cpp;
 
 public partial class NameRange
@@ -11,17 +13,17 @@ public partial class NameRange
             return 0;
         }
 
-        StdVector<StdPair<uint, int>>.Iterator it = ranges.begin();
-        uint size = (uint)it.Value.second - it.Value.first + 1;
+        int range = 0;
+        uint size = (uint)ranges[range].Last - ranges[range].First + 1;
 
         while (size <= index)
         {
-            ++it;
+            ++range;
             index -= size;
-            size = (uint)it.Value.second - it.Value.first + 1;
+            size = (uint)ranges[range].Last - ranges[range].First + 1;
         }
 
-        return it.Value.first + index;
+        return ranges[range].First + index;
     }
 
     public bool empty()
@@ -42,51 +44,47 @@ public partial class FactionProps
 
     public void get_formation(uint id, ref uint formation)
     {
-        StdMap<uint, uint>.Iterator it = formations.find(id);
-        if (it == formations.end())
+        if (formations.TryGetValue(id, out uint found))
         {
-            return;
+            formation = found;
         }
-
-        formation = it.Value.second;
     }
 
     public void pick_costume(int gender, ref Costume costume)
     {
-        StdVector<uint> matches = new();
-        matches.reserve(costumes.size());
-        for (uint i = 0; i < (uint)costumes.size(); i++)
+        List<uint> matches = new();
+        for (uint i = 0; i < (uint)costumes.Count; i++)
         {
             int costume_gender = 0;
-            Pub.GF.GetCostumeSkeletonGender(in costumes[(int)i], ref costume_gender);
+            Pub.GF.GetCostumeSkeletonGender(costumes[(int)i], ref costume_gender);
             if (gender == costume_gender)
             {
-                matches.push_back(i);
+                matches.Add(i);
             }
         }
 
-        if (matches.empty())
+        if (matches.Count == 0)
         {
             return;
         }
 
-        costume = costumes[(int)matches[RandomIndex(matches.size())]];
+        costume = costumes[(int)matches[RandomIndex(matches.Count)]];
     }
 
-    public void pick_voice(uint flags, ref uint voice)
+    public void pick_voice(VoiceFlags flags, ref uint voice)
     {
-        StdVector<uint> candidates = voices.Clone();
-        while (!candidates.empty())
+        List<uint> candidates = new(voices);
+        while (candidates.Count != 0)
         {
-            StdVector<uint>.Iterator it = RandomElement(ref candidates);
-            VoiceInfo? info = FindVoiceInfo(it.Value);
+            int it = RandomElementIndex(candidates);
+            VoiceInfo? info = FindVoiceInfo(candidates[it]);
             if (info != null && info.has(flags))
             {
-                voice = it.Value;
+                voice = candidates[it];
                 return;
             }
 
-            candidates.erase(it);
+            candidates.RemoveAt(it);
         }
     }
 
@@ -96,18 +94,18 @@ public partial class FactionProps
         foreach (uint voice in voices)
         {
             VoiceInfo? info = FindVoiceInfo(voice);
-            if (info != null && info.has(1))
+            if (info != null && info.has(VoiceFlags.Male))
             {
                 males++;
             }
         }
 
-        if (voices.empty())
+        if (voices.Count == 0)
         {
             return;
         }
 
-        gender = (uint)RandomIndex(voices.size()) < males ? 1 : 2;
+        gender = (uint)RandomIndex(voices.Count) < males ? 1 : 2;
     }
 }
 
@@ -141,7 +139,7 @@ public static partial class Globals
                 {
                     uint id = CreateID(ini.get_value_string(0));
                     uint formation = CreateID(ini.get_value_string(1));
-                    props.formations.insert(new StdPair<uint, uint>(id, formation));
+                    props.formations.TryAdd(id, formation);
                 }
                 else if (ini.is_value("scan_chance"))
                 {
@@ -149,7 +147,7 @@ public static partial class Globals
                 }
                 else if (ini.is_value("npc_ship"))
                 {
-                    props.npc_ships.push_back(CreateID(ini.get_value_string()));
+                    props.npc_ships.Add(CreateID(ini.get_value_string()));
                 }
                 else if (ini.is_value("scan_for_cargo"))
                 {
@@ -164,7 +162,7 @@ public static partial class Globals
                         cargo.level = level;
                     }
 
-                    props.scan.cargo.insert(cargo);
+                    props.scan.cargo.AddUnique(cargo);
                 }
                 else if (((CommReferrable)props).read_comm_ini_data(ini))
                 {
@@ -177,20 +175,20 @@ public static partial class Globals
                 {
                     Costume costume = new();
                     ReadSpaceCostume(ref costume, ini);
-                    props.costumes.push_back(costume);
+                    props.costumes.Add(costume);
                 }
                 else if (ini.is_value("voice"))
                 {
                     uint voice = 0;
                     Pub.GetVoiceID(ref voice, ini.get_value_string());
-                    props.voices.push_back(voice);
+                    props.voices.Add(voice);
                 }
                 else if (names.read(ini))
                 {
                 }
                 else if (ini.is_value("jump_preference"))
                 {
-                    string preference = Text.Fit(ini.get_value_string(0) ?? "", 31);
+                    string preference = ini.get_value_string(0) ?? "";
                     if (preference == "jumpgate")
                     {
                         props.jump_preference = 1;
@@ -202,22 +200,22 @@ public static partial class Globals
                 }
                 else if (ini.is_value("Legality"))
                 {
-                    if (CRuntime.StrICmp(ini.get_value_string(0), "lawful") == 0)
+                    if (string.Equals(ini.get_value_string(0), "lawful", StringComparison.OrdinalIgnoreCase))
                     {
                         props.legality = 1;
                     }
-                    else if (CRuntime.StrICmp(ini.get_value_string(0), "unlawful") == 0)
+                    else if (string.Equals(ini.get_value_string(0), "unlawful", StringComparison.OrdinalIgnoreCase))
                     {
                         props.legality = 2;
                     }
                 }
                 else if (ini.is_value("nickname_plurality"))
                 {
-                    if (CRuntime.StrICmp(ini.get_value_string(0), "singular") == 0)
+                    if (string.Equals(ini.get_value_string(0), "singular", StringComparison.OrdinalIgnoreCase))
                     {
                         props.singular = true;
                     }
-                    else if (CRuntime.StrICmp(ini.get_value_string(0), "plural") == 0)
+                    else if (string.Equals(ini.get_value_string(0), "plural", StringComparison.OrdinalIgnoreCase))
                     {
                         props.singular = false;
                     }
@@ -235,8 +233,8 @@ public static partial class Globals
 
             if (group != unchecked((uint)-1))
             {
-                s_faction_names.insert(new StdPair<uint, FactionNames>(group, names));
-                s_faction_props.insert(new StdPair<uint, FactionProps>(group, props));
+                ContentModule.Current.s_faction_names.TryAdd(group, names);
+                ContentModule.Current.s_faction_props.TryAdd(group, props);
             }
         }
 
@@ -266,7 +264,7 @@ public static partial class Globals
                 {
                     uint good = 0;
                     Pub.GetGoodID(ref good, ini.get_value_string(0));
-                    props.goods.push_back(good);
+                    props.goods.Add(good);
                 }
             }
         }
@@ -274,24 +272,22 @@ public static partial class Globals
 
     public static FactionProps? FindFactionProps(uint group)
     {
-        StdMap<uint, FactionProps>.Iterator it = s_faction_props.find(group);
-        return it != s_faction_props.end() ? it.Value.second : null;
+        return ContentModule.Current.s_faction_props.GetValueOrDefault(group);
     }
 
     public static FactionNames? FindFactionNames(uint group)
     {
-        StdMap<uint, FactionNames>.Iterator it = s_faction_names.find(group);
-        return it != s_faction_names.end() ? it.Value.second : null;
+        return ContentModule.Current.s_faction_names.GetValueOrDefault(group);
     }
 
     public static void ClearFactionProps()
     {
-        s_faction_props.clear();
+        ContentModule.Current.s_faction_props.Clear();
     }
 
     public static VectorSet<uint> GetFactionGroups()
     {
-        return s_faction_groups;
+        return ContentModule.Current.s_faction_groups;
     }
 }
 
@@ -301,9 +297,6 @@ public partial class IdPair
 
 internal static partial class FactionProps_cpp
 {
-    internal static StdMap<uint, FactionProps> s_faction_props = new(() => new FactionProps());
-    internal static StdMap<uint, FactionNames> s_faction_names = new(() => new FactionNames());
-    internal static VectorSet<uint> s_faction_groups = new();
     internal const uint TEXT_LAWFUL = 16500;
     internal const uint TEXT_UNLAWFUL = 16501;
     internal const uint TEXT_LEGALITY = 16502;
@@ -312,8 +305,15 @@ internal static partial class FactionProps_cpp
     {
         public override bool process(uint group)
         {
-            s_faction_groups.insert(group);
+            ContentModule.Current.s_faction_groups.AddUnique(group);
             return true;
         }
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly Dictionary<uint, FactionProps> s_faction_props = new();
+    internal readonly Dictionary<uint, FactionNames> s_faction_names = new();
+    internal readonly VectorSet<uint> s_faction_groups = new();
 }

@@ -11,7 +11,7 @@ public partial class EncounterObjectList
         }
     }
 
-    public new EncounterObject? find(uint @object)
+    public EncounterObject? find(uint @object)
     {
         if (@object == 0)
         {
@@ -27,22 +27,6 @@ public partial class EncounterObjectList
         return null;
     }
 
-    public new EncounterObject? find(string name)
-    {
-        name = Text.Fit(name, 47);
-        if (name.Length == 0)
-        {
-            return null;
-        }
-        foreach (EncounterObject? it in this)
-        {
-            if (string.CompareOrdinal(name, it!.name) == 0)
-            {
-                return it;
-            }
-        }
-        return null;
-    }
 }
 
 public partial class EncounterSolarMachine
@@ -77,15 +61,15 @@ public partial class EncounterSolarMachine
         return false;
     }
 
-    public EncounterObjectList find(int kind, int state, uint flags)
+    public EncounterObjectList find(int kind, int state, EncounterObjectFlags flags)
     {
         EncounterObjectList result = new();
         foreach (EncounterObject? solar in solars)
         {
             if ((kind == -1 || ((EncounterSolar)solar!).kind == kind) && (state == 0 || solar!.state == state) &&
-                (flags == 0 || (solar!.flags & flags) != 0))
+                (flags == EncounterObjectFlags.None || (solar!.flags & flags) != 0))
             {
-                result.push_back(solar);
+                result.Add(solar);
             }
         }
         return result;
@@ -102,7 +86,7 @@ public partial class EncounterLootMachine
 
     public void add(EncounterLoot record)
     {
-        loot.push_back(record.Clone());
+        loot.Add(record.Clone());
 
         LootStateMessage created = new(MSG_LOOT_CREATED, record.@object, 0);
         send_immediate_message(created, owner);
@@ -137,7 +121,7 @@ public partial class EncounterLootMachine
             info.velocity = velocity + new Vector(0.0f, 10.0f, 0.0f);
             info.angularVelocity = spin;
             info.count = 1;
-            info.hitPtsPercentage = (float)(CRuntime.rand() * (1.0f / 32768.0f) * 0.5) + 0.5f;
+            info.hitPtsPercentage = GameRandom.NextSingle(0.5f, 1.0f);
             info.canAITractor = false;
             info.isMissionLoot = true;
             Pub.SpaceObj.CreateLoot(ref item.@object, info);
@@ -172,7 +156,7 @@ public partial class EncounterLootMachine
                     send_immediate_message(vanished, owner);
                 }
 
-                if (item.kind == PART_CRITICAL_LOOT && find(0, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0).empty())
+                if (item.kind == PART_CRITICAL_LOOT && find(0, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0).Count == 0)
                 {
                     LootStateMessage gone = new(MSG_LOOT_ALL_GONE, item.@object, destroyed_message.killer);
                     send_immediate_message(gone, owner);
@@ -196,7 +180,7 @@ public partial class EncounterLootMachine
                     LootStateMessage tractored = new(MSG_LOOT_TRACTORED, item.@object, tractored_message.ship);
                     send_immediate_message(tractored, owner);
 
-                    if (item.kind == PART_CRITICAL_LOOT && find(0, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0).empty())
+                    if (item.kind == PART_CRITICAL_LOOT && find(0, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0).Count == 0)
                     {
                         LootStateMessage gone = new(MSG_LOOT_ALL_GONE, item.@object, tractored_message.ship);
                         send_immediate_message(gone, owner);
@@ -227,9 +211,9 @@ public partial class EncounterLootMachine
         {
             uint unloaded = (uint)system_data;
             EncounterObjectList left = find(0, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0);
-            if (!left.empty())
+            if (left.Count > 0)
             {
-                uint @object = left.front()!.@object;
+                uint @object = left[0]!.@object;
                 uint system = 0;
                 Pub.SpaceObj.GetSystem(@object, ref system);
                 if (system == unloaded)
@@ -253,7 +237,7 @@ public partial class EncounterLootMachine
                 (goal == 0 || item.goal == goal) && (kind == 0 || item.kind == kind) &&
                 (state == 0 || item.state == state))
             {
-                result.push_back(@object);
+                result.Add(@object);
             }
         }
         return result;
@@ -296,17 +280,17 @@ public partial class EncounterShipMachine
                     {
                         count++;
                     }
-                    if (other.state == OBJECT_ALIVE && (other.flags & OBJECT_TARGET) != 0)
+                    if (other.state == OBJECT_ALIVE && other.flags.HasFlag(EncounterObjectFlags.Target))
                     {
                         targets_left = true;
                     }
                 }
-                if (count == (uint)group.size())
+                if (count == (uint)group.Count)
                 {
                     ShipStateMessage group_destroyed = new(MSG_SHIP_GROUP_DESTROYED, ship.@object);
                     send_immediate_message(group_destroyed, owner);
                 }
-                if ((ship.flags & OBJECT_TARGET) != 0 && !targets_left)
+                if (ship.flags.HasFlag(EncounterObjectFlags.Target) && !targets_left)
                 {
                     ShipStateMessage last = new(MSG_SHIP_LAST_DESTROYED, ship.@object);
                     send_immediate_message(last, owner);
@@ -317,15 +301,15 @@ public partial class EncounterShipMachine
         return false;
     }
 
-    public EncounterObjectList find(int role, int state, uint flags)
+    public EncounterObjectList find(int role, int state, EncounterObjectFlags flags)
     {
         EncounterObjectList result = new();
         foreach (EncounterObject? ship in ships)
         {
             if ((role == 0 || ((EncounterShip)ship!).role == role) && (state == 0 || ship!.state == state) &&
-                (flags == 0 || (ship!.flags & flags) != 0))
+                (flags == EncounterObjectFlags.None || (ship!.flags & flags) != 0))
             {
-                result.push_back(ship);
+                result.Add(ship);
             }
         }
         return result;
@@ -340,7 +324,7 @@ public partial class EncounterShipMachine
             {
                 if (((EncounterShip)ship!).group == group)
                 {
-                    result.push_back(ship);
+                    result.Add(ship);
                 }
             }
         }

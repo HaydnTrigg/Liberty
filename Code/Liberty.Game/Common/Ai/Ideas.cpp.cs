@@ -653,7 +653,7 @@ public partial class FaceIdea
                 else
                 {
                     target_orient = TurnHelper.get_orientation(state.info.get_orientation(), to,
-                        in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                        null);
                 }
                 break;
             }
@@ -669,7 +669,7 @@ public partial class FaceIdea
                 else
                 {
                     target_orient = TurnHelper.get_orientation(state.info.get_orientation(), to,
-                        in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                        null);
                 }
                 break;
             }
@@ -683,7 +683,7 @@ public partial class FaceIdea
                 else
                 {
                     target_orient = TurnHelper.get_orientation(state.info.get_orientation(), direction,
-                        in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                        null);
                 }
                 break;
 
@@ -718,14 +718,14 @@ public partial class FaceIdea
             else
             {
                 target_orient = TurnHelper.get_orientation(state.info.get_orientation(), to,
-                    in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                    null);
             }
         }
         if (state.info.is_player())
         {
             mgr.level_ship_up(true);
         }
-        throttle = TurnHelper.get_angular_throttle(state.info.get_orientation(), target_orient, ref angle);
+        throttle = TurnHelper.get_angular_throttle(state.info.get_orientation(), target_orient, out angle);
         if ((state.info.is_player() && mgr.get_camera_level_status() && state.thrust.get_level_status()) ||
             !state.info.is_player())
         {
@@ -864,7 +864,7 @@ public partial interface DirectionPicker
         float w1 = last == 2 ? 0.0f : weight[1];
         float w2 = last == 3 ? 0.0f : weight[2];
         float w3 = last == 4 ? 0.0f : weight[3];
-        float r = CRuntime.rand() * (w3 + w2 + w1 + w0) * (1.0f / 32768.0f);
+        float r = GameRandom.NextSingle() * (w3 + w2 + w1 + w0);
         if (r < w0)
         {
             last = 1;
@@ -930,14 +930,14 @@ public partial class DodgeIdea
         float angle = 0.0f;
         if (timer <= 0.0f)
         {
-            float r = CRuntime.rand() * (1.0f / 32768.0f);
+            float r = GameRandom.NextSingle();
             timer = interval_time - interval_variance * interval_time * r;
-            distance_factor = CRuntime.rand() * distance_variance * (1.0f / 32768.0f) + 1.0f;
+            distance_factor = GameRandom.NextSingle() * distance_variance + 1.0f;
             Vector dir = default;
             if (mgr.pathfindManager.get_zone_direction(ref dir) == 0)
             {
                 Matrix3 m = TurnHelper.get_orientation(state.info.get_orientation(), dir,
-                    in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                    null);
                 orientation = TurnHelper.get_random_orientation(m, MathConstants.Pi / 16, 0.0f);
             }
             else
@@ -960,12 +960,12 @@ public partial class DodgeIdea
 
                     case 1:
                     {
-                        float cone = (1.0f - CRuntime.rand() * cone_angle_variance * (1.0f / 32768.0f)) * cone_angle;
+                        float cone = (1.0f - GameRandom.NextSingle() * cone_angle_variance) * cone_angle;
                         Matrix3 m = new Matrix3();
                         if (has_direction)
                         {
                             m = TurnHelper.get_orientation(state.info.get_orientation(), dodge_direction,
-                                in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                                null);
                         }
                         else
                         {
@@ -976,14 +976,14 @@ public partial class DodgeIdea
                                 away = has_threat ? heading : -heading;
                             }
                             m = TurnHelper.get_orientation(state.info.get_orientation(), away,
-                                in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                                null);
                         }
                         if (state.info.is_player())
                         {
                             Matrix3 level = new Matrix3();
                             if (state.thrust.get_level_status() &&
                                 TurnHelper.is_aligned(dodge_direction, ref level, 0.999f,
-                                    in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>()))
+                                    null))
                             {
                                 orientation = TurnHelper.get_random_orientation(level, cone, 0.0f);
                             }
@@ -1002,12 +1002,12 @@ public partial class DodgeIdea
 
                     case 0:
                     {
-                        float cone = (1.0f - CRuntime.rand() * cone_angle_variance * (1.0f / 32768.0f)) * cone_angle;
-                        float r2 = CRuntime.rand() * (1.0f / 32768.0f);
+                        float cone = (1.0f - GameRandom.NextSingle() * cone_angle_variance) * cone_angle;
+                        float r2 = GameRandom.NextSingle();
                         float roll = r2 * waggle_axis_cone_angle * 2.0f - waggle_axis_cone_angle;
                         Vector up = new Vector(0.0f, 1.0f, 0.0f);
                         Vector ahead = has_direction ? dodge_direction : -state.info.get_orientation().GetK();
-                        orientation = TurnHelper.get_orientation(state.info.get_orientation(), ahead, in up);
+                        orientation = TurnHelper.get_orientation(state.info.get_orientation(), ahead, up);
                         switch (((DirectionPicker)this).pick())
                         {
                             case 1:
@@ -1046,7 +1046,7 @@ public partial class DodgeIdea
         if (avoid.type == 2)
         {
             orientation = TurnHelper.get_orientation(state.info.get_orientation(), avoid.point - state.info.get_center(),
-                in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                null);
         }
 
         float t = throttle;
@@ -1105,7 +1105,7 @@ public partial class DodgeIdea
                     }
                     Matrix3 level = TurnHelper.get_level_orientation(state.info.get_orientation(),
                         -state.info.get_orientation().GetK(), new Vector(0.0f, 1.0f, 0.0f));
-                    Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), level, ref angle);
+                    Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), level, out angle);
                     TurnHelper.add_roll(state.info, mgr.get_ship_up_direction(), ref level, ref turn, true);
                     turn = TurnHelper.get_turn_throttle(state.ship.get(), turn, level, 0.0f, MathConstants.Pi / 8, true);
                     if (state.surroundings.roll_active())
@@ -1119,7 +1119,7 @@ public partial class DodgeIdea
             case 0:
             case 1:
             {
-                Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), orientation, ref angle);
+                Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), orientation, out angle);
                 turn = turn * turn_throttle;
                 TurnHelper.add_roll(state.info, mgr.get_ship_up_direction(), ref orientation, ref turn, true);
                 turn = TurnHelper.get_turn_throttle(state.ship.get(), turn, orientation, 0.0f, MathConstants.Pi / 8, true);
@@ -1270,10 +1270,10 @@ public partial class BreakAwayIdea
         if (mgr.pathfindManager.get_zone_direction(ref dir) == 0)
         {
             Matrix3 m = TurnHelper.get_orientation(state.info.get_orientation(), dir,
-                in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                null);
             Matrix3 zone = TurnHelper.get_random_orientation(m, MathConstants.Pi / 16, 0.0f);
             float angle = 0.0f;
-            Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), zone, ref angle);
+            Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), zone, out angle);
             if (angle > MathConstants.Pi / 16)
             {
                 TurnHelper.add_roll(state.info, mgr.get_ship_up_direction(), ref zone, ref turn, true);
@@ -1292,7 +1292,7 @@ public partial class BreakAwayIdea
         {
             Vector up = new Vector(0.0f, 1.0f, 0.0f);
             orientation = TurnHelper.get_orientation(state.info.get_orientation(), -state.info.get_orientation().GetK(),
-                in up);
+                up);
             switch (((DirectionPicker)this).pick())
             {
                 case 1:
@@ -1347,7 +1347,7 @@ public partial class BreakAwayIdea
                 if (Vector.Dot(state.info.get_heading(), away) > 0.0f)
                 {
                     Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), orientation,
-                        ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
+                        out _);
                     turn *= turn_throttle;
                     turn = TurnHelper.get_turn_throttle(owner, turn, orientation, 0.0f, 1.0f, true);
                     TurnHelper.add_roll(state.info, mgr.get_ship_up_direction(), ref orientation, ref turn, false);
@@ -1530,10 +1530,10 @@ public partial class DodgeMissileIdea
         if (mgr.pathfindManager.get_zone_direction(ref dir) == 0)
         {
             Matrix3 m = TurnHelper.get_orientation(state.info.get_orientation(), dir,
-                in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                null);
             Matrix3 zone = TurnHelper.get_random_orientation(m, MathConstants.Pi / 16, 0.0f);
             float angle = 0.0f;
-            Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), zone, ref angle);
+            Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), zone, out angle);
             if (angle > MathConstants.Pi / 16)
             {
                 TurnHelper.add_roll(state.info, mgr.get_ship_up_direction(), ref zone, ref turn, true);
@@ -1569,9 +1569,9 @@ public partial class DodgeMissileIdea
                 }
                 side = normalized(side);
                 Vector up = state.info.get_orientation().GetJ();
-                Matrix3 target = TurnHelper.get_orientation(state.info.get_orientation(), side, in up);
+                Matrix3 target = TurnHelper.get_orientation(state.info.get_orientation(), side, up);
                 Vector turn = TurnHelper.get_angular_throttle(state.info.get_orientation(), target,
-                    ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
+                    out _);
                 TurnHelper.add_roll(state.info, mgr.get_ship_up_direction(), ref target, ref turn, true);
                 state.thrust.set_axis_throttle(turn);
                 state.thrust.set_throttle(1.0f, 0);
@@ -1725,7 +1725,8 @@ public partial class SplineMoveIdea
         move.set_throttle(th);
         move.set_turn_rate(MathConstants.Pi);
         move.set_target_position(spline.points[2]);
-        move.mgr.pathfindManager.dock_id = 0x30038010;
+        move.mgr.pathfindManager.obstacle_types = ObjectType.OBJ_SATELLITE | ObjectType.OBJ_MISSION_SATELLITE | ObjectType.OBJ_FIGHTER |
+            ObjectType.OBJ_FREIGHTER | ObjectType.OBJ_LOOT | ObjectType.OBJ_ASTEROID;
         int r = move.update(dt);
         if (t1 < 1.0)
         {

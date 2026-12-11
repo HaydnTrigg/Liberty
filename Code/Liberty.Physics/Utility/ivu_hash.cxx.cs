@@ -1,4 +1,4 @@
-using System;
+global using static Liberty.Physics.ivu_hash;
 
 namespace Liberty.Physics;
 
@@ -110,59 +110,4 @@ public static class ivu_hash
 		0x2d2295d1, 0xbaf50313, 0x02188a35, 0xce55d1c1, 0x8aab06d5,
 		0x1aa3ef22, 0x30effb6f,
 	];
-}
-
-public partial class IVP_Hash
-{
-	public int hash_index(ReadOnlySpan<byte> key)
-	{
-		uint c;
-		uint index = 0xffffffff;
-		int i;
-		int k = 0;
-		for (i = key_size - 1; i >= 0; i--)
-		{
-			c = key[k++];
-			index = IVP_Hash_crctab[((int)index ^ (int)c) & 0xff] ^ (index >> 8);
-		}
-		index = index % (uint)size;
-		return (int)index;
-	}
-
-	public IVP_Hash(int sizei, int key_sizei, nint not_found_valuei = 0)
-	{
-		size = sizei;
-		key_size = key_sizei;
-		not_found_value = not_found_valuei;
-		elems = new IVP_Hash_Elem[size];
-	}
-
-	public nint find(ReadOnlySpan<byte> key)
-	{
-		int i = hash_index(key);
-		IVP_Hash_Elem el;
-		for (el = elems[i]; el != null; el = el.next)
-		{
-			if (el.key.AsSpan(0, key_size).SequenceEqual(key.Slice(0, key_size))) break;
-		}
-		if (el != null)
-		{
-			return el.value;
-		}
-		else
-		{
-			return not_found_value;
-		}
-	}
-
-	public void add(ReadOnlySpan<byte> key, nint val)
-	{
-		int i = hash_index(key);
-
-		IVP_Hash_Elem el = new IVP_Hash_Elem();
-		el.key = key.Slice(0, key_size).ToArray();
-		el.next = elems[i];
-		elems[i] = el;
-		el.value = val;
-	}
 }

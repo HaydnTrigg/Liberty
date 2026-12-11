@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
 public partial class GoodInfoList
 {
-    public StdList<GoodInfo?> goods = new();
-    public StdMap<uint, GoodInfo?> byID = new();
-    public StdMap<uint, GoodInfo?> byArchetype = new();
+    public List<GoodInfo> goods = [];
+    public SortedDictionary<uint, GoodInfo> byID = [];
+    public SortedDictionary<uint, GoodInfo> byArchetype = [];
 }

@@ -12,51 +12,46 @@ public partial class NpcShipEvents
             {
                 Pub.Controller.TimerExpired timer = (Pub.Controller.TimerExpired)data!;
 
-                for (Iterator it = begin(); it != end(); ++it)
+                NpcShipEvent? @event = Find(waiting => waiting.timer == timer.id);
+                if (@event == null)
                 {
-                    if (it.Value.timer != timer.id)
-                    {
-                        continue;
-                    }
-
-                    NpcShip? npc = it.Value.npc;
-
-                    switch (it.Value.kind)
-                    {
-                        case EVENT_QUIET:
-                            npc.set_quiet(false);
-                            break;
-
-                        case EVENT_LEAD:
-                            last_lead = NO_LEAD;
-                            npc.lead_object_event(it.Value.@object, it.Value.lead, it.Value.distance, it.Value.position);
-                            break;
-
-                        case EVENT_TETHER:
-                            last_tether = NO_TETHER;
-                            npc.tether_object_event(npc.id, it.Value.@object, it.Value.tether, it.Value.position);
-                            break;
-                    }
-                    if (it.Value.kind >= EVENT_QUIET && it.Value.kind <= EVENT_TETHER)
-                    {
-                        it.Value.timer = 0;
-                    }
-                    return;
+                    break;
                 }
-                break;
+
+                NpcShip? npc = @event.npc;
+
+                switch (@event.kind)
+                {
+                    case EVENT_QUIET:
+                        npc.set_quiet(false);
+                        break;
+
+                    case EVENT_LEAD:
+                        last_lead = NO_LEAD;
+                        npc.lead_object_event(@event.@object, @event.lead, @event.distance, @event.position);
+                        break;
+
+                    case EVENT_TETHER:
+                        last_tether = NO_TETHER;
+                        npc.tether_object_event(npc.id, @event.@object, @event.tether, @event.position);
+                        break;
+                }
+                if (@event.kind >= EVENT_QUIET && @event.kind <= EVENT_TETHER)
+                {
+                    @event.timer = 0;
+                }
+                return;
             }
 
             case (int)CONTROLLER_MSG_OBJECT_DESTROYED:
             {
                 ObjectDestroyedMessage destroyed = (ObjectDestroyedMessage)data!;
 
-                for (Iterator it = begin(); it != end(); ++it)
+                int index = FindIndex(waiting => waiting.npc.id == destroyed.@object);
+                if (index >= 0)
                 {
-                    if (it.Value.npc.id == destroyed.@object)
-                    {
-                        erase(it);
-                        return;
-                    }
+                    RemoveAt(index);
+                    return;
                 }
                 break;
             }
@@ -65,11 +60,11 @@ public partial class NpcShipEvents
             {
                 CommCompleteMessage done = (CommCompleteMessage)data!;
 
-                for (Iterator it = begin(); it != end(); ++it)
+                foreach (NpcShipEvent waiting in this)
                 {
-                    if (it.Value.npc.id == done.sender && it.Value.report_line == (int)done.line && done.result == 0)
+                    if (waiting.npc.id == done.sender && waiting.report_line == (int)done.line && done.result == 0)
                     {
-                        it.Value.npc.report_target();
+                        waiting.npc.report_target();
                         return;
                     }
                 }
@@ -80,13 +75,11 @@ public partial class NpcShipEvents
 
     public void set_report_line(NpcShip? npc, int value)
     {
-        for (Iterator it = begin(); it != end(); ++it)
+        NpcShipEvent? found = Find(waiting => waiting.npc.id == npc.id);
+        if (found != null)
         {
-            if (it.Value.npc.id == npc.id)
-            {
-                it.Value.report_line = value;
-                return;
-            }
+            found.report_line = value;
+            return;
         }
 
         NpcShipEvent @event = new();
@@ -94,18 +87,15 @@ public partial class NpcShipEvents
         @event.npc = npc;
         @event.timer = 0;
         @event.report_line = value;
-        push_back(@event);
+        Add(@event);
     }
 
     public void cancel(NpcShip? npc)
     {
-        for (Iterator it = begin(); it != end(); ++it)
+        NpcShipEvent? found = Find(waiting => waiting.npc.id == npc.id);
+        if (found != null)
         {
-            if (it.Value.npc.id == npc.id)
-            {
-                it.Value.timer = 0;
-                return;
-            }
+            found.timer = 0;
         }
     }
 
@@ -116,22 +106,9 @@ public partial class NpcShipEvents
         npc.set_quiet(true);
         npc.report_countdown = 5;
 
-        Iterator it = begin();
-
-        while (it != end() && it.Value.npc.id != npc.id)
-        {
-            ++it;
-        }
-        if (it == end())
-        {
-            NpcShipEvent @event = new();
-
-            @event.npc = npc;
-            @event.report_line = 0;
-            it = insert(end(), @event);
-        }
-        it.Value.timer = id;
-        it.Value.kind = EVENT_QUIET;
+        NpcShipEvent @event = event_of(npc);
+        @event.timer = id;
+        @event.kind = EVENT_QUIET;
 
         last_lead = NO_LEAD;
         last_tether = NO_TETHER;
@@ -141,26 +118,13 @@ public partial class NpcShipEvents
     public void delay_lead(NpcShip? npc, uint @object, Pub.AI.ContentCallback.LeadProgressType lead, float distance, in Vector position)
     {
         uint id = NextTimerId();
-        Iterator it = begin();
-
-        while (it != end() && it.Value.npc.id != npc.id)
-        {
-            ++it;
-        }
-        if (it == end())
-        {
-            NpcShipEvent @event = new();
-
-            @event.npc = npc;
-            @event.report_line = 0;
-            it = insert(end(), @event);
-        }
-        it.Value.kind = EVENT_LEAD;
-        it.Value.timer = id;
-        it.Value.@object = @object;
-        it.Value.lead = lead;
-        it.Value.distance = distance;
-        it.Value.position = position;
+        NpcShipEvent @event = event_of(npc);
+        @event.kind = EVENT_LEAD;
+        @event.timer = id;
+        @event.@object = @object;
+        @event.lead = lead;
+        @event.distance = distance;
+        @event.position = position;
 
         StartTimer(id, REPORT_DELAY);
         last_lead = lead;
@@ -169,28 +133,30 @@ public partial class NpcShipEvents
     public void delay_tether(NpcShip? npc, uint @object, Pub.AI.ContentCallback.TetherStatusType tether, in Vector position)
     {
         uint id = NextTimerId();
-        Iterator it = begin();
-
-        while (it != end() && it.Value.npc.id != npc.id)
-        {
-            ++it;
-        }
-        if (it == end())
-        {
-            NpcShipEvent @event = new();
-
-            @event.npc = npc;
-            @event.report_line = 0;
-            it = insert(end(), @event);
-        }
-        it.Value.kind = EVENT_TETHER;
-        it.Value.timer = id;
-        it.Value.@object = @object;
-        it.Value.tether = tether;
-        it.Value.position = position;
+        NpcShipEvent @event = event_of(npc);
+        @event.kind = EVENT_TETHER;
+        @event.timer = id;
+        @event.@object = @object;
+        @event.tether = tether;
+        @event.position = position;
 
         StartTimer(id, REPORT_DELAY);
         last_tether = tether;
+    }
+
+    private NpcShipEvent event_of(NpcShip npc)
+    {
+        NpcShipEvent? found = Find(waiting => waiting.npc.id == npc.id);
+        if (found != null)
+        {
+            return found;
+        }
+
+        NpcShipEvent @event = new();
+        @event.npc = npc;
+        @event.report_line = 0;
+        Add(@event);
+        return @event;
     }
 }
 
@@ -207,6 +173,6 @@ internal static partial class ShipEvents_cpp
     {
         Pub.Controller.TimerExpired timer = new(id);
 
-        Pub.SetTimer(g_space_support_id, timer, seconds);
+        Pub.SetTimer(ContentModule.Current.g_space_support_id, timer, seconds);
     }
 }

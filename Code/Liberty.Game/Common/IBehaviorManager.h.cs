@@ -1,5 +1,6 @@
 global using static Liberty.Game.Common.CancelRequestType;
 global using static Liberty.Game.Common.EvaluateResult;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -11,7 +12,7 @@ public enum EvaluateResult
 {
 }
 
-public partial class IDirectiveInfo : IClone<IDirectiveInfo>
+public partial class IDirectiveInfo
 {
     public IDirectiveInfo()
     {
@@ -23,13 +24,6 @@ public partial class IDirectiveInfo : IClone<IDirectiveInfo>
     public int kind;
     public int fireWeapons;
     public int behavior;
-
-    public IDirectiveInfo Clone()
-    {
-        IDirectiveInfo copy = new IDirectiveInfo();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(IDirectiveInfo other)
     {
@@ -53,7 +47,7 @@ public partial class IBehaviorManager
         CAMERA_THIRD_PERSON = 1,
     }
 
-    public partial class FollowerEvent : IClone<FollowerEvent>
+    public partial class FollowerEvent
     {
         public FollowerEvent()
         {
@@ -75,22 +69,6 @@ public partial class IBehaviorManager
         }
 
         public void Delete() => Destruct();
-
-        public FollowerEvent Clone()
-        {
-            FollowerEvent copy = new FollowerEvent();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(FollowerEvent other)
-        {
-            type = other.type;
-            leader.CopyFrom(other.leader);
-            @object.CopyFrom(other.@object);
-            @event = other.@event;
-            delay = other.delay;
-        }
     }
 
     public partial struct DockingPort
@@ -148,7 +126,7 @@ public partial class IBehaviorManager
     public Vector cameraUp;
     public bool userTurningInput;
     public IBehaviorManager.IBehaviorCameraMode cameraMode;
-    public StdList<IBehaviorManager.FollowerEvent> events = new(() => new IBehaviorManager.FollowerEvent());
+    public List<IBehaviorManager.FollowerEvent> events = [];
     public float turn_sensitivity;
     public IBehaviorManager.DockingPort port = new();
     public bool stopped;

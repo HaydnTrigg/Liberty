@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class MissionBase
 {
@@ -43,7 +44,7 @@ public partial class MissionBase
             }
         }
 
-        rtcs.clear();
+        rtcs.Clear();
     }
 
     public void base_enter(ControllerArgs args)
@@ -89,22 +90,22 @@ public partial class MissionBase
 
         if (@base != null)
         {
-            for (StdList<MissionRtc>.Iterator rtc = rtcs.begin(); rtc != rtcs.end();)
+            for (int rtcIndex = 0; rtcIndex < rtcs.Count;)
             {
-                if (rtc.Value.info != null)
+                if (rtcs[rtcIndex].info != null)
                 {
-                    @base.end_scene(rtc.Value.scene, null);
-                    rtc.Value.scene = -1;
-                    rtc.Value.info = null;
+                    @base.end_scene(rtcs[rtcIndex].scene, null);
+                    rtcs[rtcIndex].scene = -1;
+                    rtcs[rtcIndex].info = null;
                 }
 
-                if (rtc.Value.played)
+                if (rtcs[rtcIndex].played)
                 {
-                    rtc = rtcs.erase(rtc);
+                    rtcs.RemoveAt(rtcIndex);
                 }
                 else
                 {
-                    ++rtc;
+                    ++rtcIndex;
                 }
             }
         }
@@ -121,19 +122,19 @@ public partial class MissionBase
     {
         foreach (MissionRtc rtc in rtcs)
         {
-            if (!rtc.played && !rtc.repeatable && FindPlayer(owner_client) != null && rtc.info != null && !rtc.info.actors.empty())
+            if (!rtc.played && !rtc.repeatable && FindPlayer(owner_client) != null && rtc.info != null && rtc.info.actors.Count != 0)
             {
                 BaseInfo? @base = owner_player!.get_base();
 
                 if (@base != null)
                 {
                     RoomInfo? room = @base.find_room(location);
-                    StdList<Character>.Iterator character = default;
+                    Character? character = default;
 
-                    if (room != null && room.find_character(rtc.info.actors.front().fixture, owner_client, ref character) &&
-                        character.Value.handle == args.id)
+                    if (room != null && room.find_character(rtc.info.actors[0].fixture, owner_client, ref character) &&
+                        character.handle == args.id)
                     {
-                        character.Value.set_behavior(unchecked((uint)-1));
+                        character.set_behavior(unchecked((uint)-1));
                         rtc.played = true;
                     }
                 }
@@ -147,19 +148,19 @@ public partial class MissionBase
     {
         foreach (MissionRtc rtc in rtcs)
         {
-            if (CRuntime.StrCmp(rtc.file, file) == 0 && FindPlayer(owner_client) != null)
+            if (rtc.file == file && FindPlayer(owner_client) != null)
             {
                 BaseInfo? @base = owner_player!.get_base();
 
                 if (@base != null)
                 {
                     RoomInfo? room = @base.find_room(location);
-                    StdList<Character>.Iterator character = default;
+                    Character? character = default;
 
-                    if (room != null && rtc.info != null && !rtc.info.actors.empty() && FindPlayer(owner_client) != null &&
-                        room.find_character(rtc.info.actors.front().fixture, owner_client, ref character))
+                    if (room != null && rtc.info != null && rtc.info.actors.Count != 0 && FindPlayer(owner_client) != null &&
+                        room.find_character(rtc.info.actors[0].fixture, owner_client, ref character))
                     {
-                        character.Value.set_behavior(unchecked((uint)-1));
+                        character.set_behavior(unchecked((uint)-1));
                     }
                 }
                 rtc.played = true;
@@ -178,28 +179,28 @@ public partial class MissionBase
 
         if (@base != null)
         {
-            StdVector<SceneActor> keep = new(() => new SceneActor());
+            List<SceneActor> keep = new();
 
             foreach (MissionRtc rtc in rtcs)
             {
                 if (!rtc.played && rtc.info != null && rtc.info.location == args.id)
                 {
-                    keep.insert(keep.end(), rtc.info.actors.begin(), rtc.info.actors.end());
+                    keep.AddRange(rtc.info.actors);
                 }
             }
 
-            for (StdList<MissionRtc>.Iterator rtc = rtcs.begin(); rtc != rtcs.end();)
+            for (int rtcIndex = 0; rtcIndex < rtcs.Count;)
             {
-                if (rtc.Value.played == true && rtc.Value.info != null)
+                if (rtcs[rtcIndex].played == true && rtcs[rtcIndex].info != null)
                 {
-                    @base.end_scene(rtc.Value.scene, keep);
-                    rtc.Value.scene = -1;
-                    rtc.Value.info = null;
-                    rtc = rtcs.erase(rtc);
+                    @base.end_scene(rtcs[rtcIndex].scene, keep);
+                    rtcs[rtcIndex].scene = -1;
+                    rtcs[rtcIndex].info = null;
+                    rtcs.RemoveAt(rtcIndex);
                 }
                 else
                 {
-                    ++rtc;
+                    ++rtcIndex;
                 }
             }
         }
@@ -214,7 +215,7 @@ public partial class MissionBase
             return;
         }
 
-        foreach (ref Costume costume in player_costumes)
+        foreach (Costume costume in player_costumes)
         {
             CostumeHint hint = new();
 
@@ -244,18 +245,18 @@ public partial class MissionBase
         {
             MissionRtc replay = new();
 
-            for (StdList<MissionRtc>.Iterator rtc = rtcs.begin(); rtc != rtcs.end(); ++rtc)
+            for (int rtcIndex = 0; rtcIndex < rtcs.Count; ++rtcIndex)
             {
                 BaseInfo? @base;
 
-                if (rtc.Value.info != null && rtc.Value.info.text != 0 && !rtc.Value.played && (@base = owner_player.get_base()) != null)
+                if (rtcs[rtcIndex].info != null && rtcs[rtcIndex].info.text != 0 && !rtcs[rtcIndex].played && (@base = owner_player.get_base()) != null)
                 {
-                    replay.file = Text.Fit(rtc.Value.file, 127);
-                    replay.repeatable = rtc.Value.repeatable;
-                    @base.end_scene(rtc.Value.scene, null);
-                    rtc.Value.scene = -1;
-                    rtc.Value.info = null;
-                    rtcs.erase(rtc);
+                    replay.file = rtcs[rtcIndex].file;
+                    replay.repeatable = rtcs[rtcIndex].repeatable;
+                    @base.end_scene(rtcs[rtcIndex].scene, null);
+                    rtcs[rtcIndex].scene = -1;
+                    rtcs[rtcIndex].info = null;
+                    rtcs.RemoveAt(rtcIndex);
                     break;
                 }
             }
@@ -263,7 +264,7 @@ public partial class MissionBase
             if (!string.IsNullOrEmpty(replay.file))
             {
                 start_rtc(replay);
-                rtcs.push_back(replay);
+                rtcs.Add(replay);
             }
         }
 
@@ -271,16 +272,18 @@ public partial class MissionBase
         {
             MissionPlayer? player = find_player(owner_client);
 
-            if (player != null && !player.objectives.empty())
+            if (player != null && player.objectives.Count > 0)
             {
                 MissionObjective? objective = player.objectives.front();
-                int type = (int)objective!.objective.state;
+                Pub.Player.ObjectiveKind kind = objective!.objective.kind;
+                Pub.Player.ObjectiveChanges changes = objective.objective.changes;
 
-                objective.set_type(type | 0x30);
+                objective.objective.changes |= Pub.Player.ObjectiveChanges.Queued | Pub.Player.ObjectiveChanges.Logged;
                 player.set_resending(true);
                 player.send_objectives();
                 player.set_resending(false);
-                objective.set_type(type);
+                objective.objective.kind = kind;
+                objective.objective.changes = changes;
             }
         }
     }

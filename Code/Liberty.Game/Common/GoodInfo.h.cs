@@ -1,9 +1,6 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
-
-public partial class GoodAddonList : StdList<EquipDesc>
-{
-}
 
 public partial class GoodInfo : CommReferrable
 {
@@ -30,8 +27,8 @@ public partial class GoodInfo : CommReferrable
     public int idsInfo;
     public uint hullGoodID;
     public EquipDescList loadout = new();
-    public GoodAddonList addonsMid = new();
-    public GoodAddonList addonsHigh = new();
+    public List<EquipDesc> addonsMid = [];
+    public List<EquipDesc> addonsHigh = [];
     public uint freeAmmoArchetype;
     public int freeAmmoCount;
 

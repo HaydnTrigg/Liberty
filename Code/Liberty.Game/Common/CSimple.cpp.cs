@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Common;
+using static System.FormattableString;
 
 public partial class CSimple
 {
@@ -36,15 +37,13 @@ public partial class CSimple
         }
         else if (parms.hitPts < 0.0f)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: ARCH(%s) ID(0x%X) CSimple::init(): Negative init_hit_pts (%f)",
-                "Common/CSimple.cpp", 47, get_archetype()!.archID.get_string(), id, parms.hitPts);
+            GameLog.Error(Invariant($"Common/CSimple.cpp(47) : *** ERROR: ARCH({get_archetype()!.archID.get_string()}) ID(0x{id:X}) CSimple::init(): Negative init_hit_pts ({parms.hitPts:F6})"));
             hitPoints = 0.5f;
         }
         else if (parms.hitPts > get_max_hit_pts())
         {
             float max_hit_pts = archetype!.hitPoints;
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: ARCH(%s) ID(0x%X) CSimple::init(): init_hit_pts (%f) greater than max (%f)",
-                "Common/CSimple.cpp", 54, get_archetype()!.archID.get_string(), id, parms.hitPts, max_hit_pts);
+            GameLog.Error(Invariant($"Common/CSimple.cpp(54) : *** ERROR: ARCH({get_archetype()!.archID.get_string()}) ID(0x{id:X}) CSimple::init(): init_hit_pts ({parms.hitPts:F6}) greater than max ({max_hit_pts:F6})"));
             hitPoints = max_hit_pts;
         }
         else
@@ -53,7 +52,7 @@ public partial class CSimple
         }
         set_position(parms.position);
         set_orientation(parms.orientation);
-        DALib.Engine.UpdateInstance(index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         init_physics(parms.velocity, parms.angularVelocity);
     }
 
@@ -139,7 +138,7 @@ public partial class CSimple
         }
         else
         {
-            DALib.Engine.GetInstanceBoundingSphere(index, global::Liberty.Engine.Scene.EngineFlags.None, out physicalRadius, out physicalCenter);
+            EngineHost.Engine.GetInstanceBoundingSphere(index, global::Liberty.Engine.Scene.EngineFlags.None, out physicalRadius, out physicalCenter);
             physicalCenter = transform.RotateTranslate(physicalCenter);
         }
     }

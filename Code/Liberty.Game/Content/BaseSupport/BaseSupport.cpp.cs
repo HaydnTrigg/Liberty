@@ -1,10 +1,12 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.BaseSupport_cpp;
 
 public static partial class Globals
 {
-    public static void GetNpcPlacements(uint location, StdVector<int> placements)
+    public static void GetNpcPlacements(uint location, List<int> placements)
     {
         int count = Pub.GF.GetNumCharacterPlacements(location);
         for (int i = 0; i < count; i++)
@@ -23,31 +25,31 @@ public static partial class Globals
                 switch (level)
                 {
                     case 0:
-                        if (CRuntime.StrICmp(part, "zg") == 0)
+                        if (string.Equals(part, "zg", StringComparison.OrdinalIgnoreCase))
                         {
                             level = 1;
                         }
                         break;
 
                     case 1:
-                        if (CRuntime.StrICmp(part, "npc") == 0)
+                        if (string.Equals(part, "npc", StringComparison.OrdinalIgnoreCase))
                         {
                             level = 2;
                         }
                         break;
 
                     case 2:
-                        if (CRuntime.tolower((int)(byte)part[0]) == 'm')
+                        if (part[0] is 'm' or 'M')
                         {
                             level = 3;
                         }
                         break;
 
                     case 3:
-                        if (CRuntime.StrICmp(part, "a") == 0)
+                        if (string.Equals(part, "a", StringComparison.OrdinalIgnoreCase))
                         {
                             level = 4;
-                            placements.push_back(i);
+                            placements.Add(i);
                         }
                         break;
                 }
@@ -100,37 +102,34 @@ public partial class BaseSupport
                     LoadVendorOffers(@base, visit, player);
                 }
                 AddBaseNews(visit, @base!.@base, player);
-                players.insert(new StdPair<uint, BaseVisit>(args.client, visit));
+                ContentModule.Current.base_visits.TryAdd(args.client, visit);
             }
                 break;
 
             case (int)CONTROLLER_MSG_BASE_EXIT:
             {
                 BaseInfo? @base = FindBaseInfo(args!.id);
-                StdMap<uint, BaseVisit>.Iterator it = players.find(args.client);
-                if (it != players.end())
+                if (ContentModule.Current.base_visits.TryGetValue(args.client, out BaseVisit? visit))
                 {
-                    foreach (ref uint news in it.Value.second.news)
+                    foreach (uint news in visit.news)
                     {
-                        Pub.GF.NewsBroadcastDestroy(ref news);
+                        uint handle = news;
+                        Pub.GF.NewsBroadcastDestroy(ref handle);
                     }
-                    it.Value.second.news.clear();
-                    ClearVendorOffers(it.Value.second);
-                    players.erase(it);
+                    visit.news.Clear();
+                    ClearVendorOffers(visit);
+                    ContentModule.Current.base_visits.Remove(args.client);
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s",
-                        "Content/BaseSupport/BaseSupport.cpp", 196, "BaseSupport: a player leaves a base he did not enter");
+                    GameLog.Warning("Content/BaseSupport/BaseSupport.cpp(196) : WARNING:General:BaseSupport: a player leaves a base he did not enter");
                 }
 
                 if (@base != null)
                 {
                     if (BasePop.has_characters(args.client))
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s",
-                            "Content/BaseSupport/BaseSupport.cpp", 203,
-                            "BaseSupport: a player leaves a base with his bar characters still there");
+                        GameLog.Warning("Content/BaseSupport/BaseSupport.cpp(203) : WARNING:General:BaseSupport: a player leaves a base with his bar characters still there");
                     }
                     @base.unload();
                 }
@@ -145,21 +144,21 @@ public partial class BaseSupport
                     break;
                 }
                 BaseInfo? @base = player.get_base();
-                StdList<Character>.Iterator character = default;
+                Character? character = default;
                 if (@base == null || !@base.find_character(ref character, args.id))
                 {
                     break;
                 }
 
-                player.meet(@base.@base, character.Value.nickname);
-                character.Value.add_talk();
-                if (character.Value.offer.type == Offer.RUMOR)
+                player.meet(@base.@base, character.nickname);
+                character.add_talk();
+                if (character.offer.type == Offer.RUMOR)
                 {
-                    player.learn(character.Value.offer.get_rumor_text());
+                    player.learn(character.offer.get_rumor_text());
 
                     RumorHeardMessage heard = new();
                     heard.client = args.client;
-                    heard.fixture = character.Value.fixture;
+                    heard.fixture = character.fixture;
                     SendContentMessage(ALL_OBJECTS, CONTENT_MSG_RUMOR_HEARD, heard);
                     ShareRumor(player, character);
                 }
@@ -187,15 +186,14 @@ public partial class BaseSupport
 
                 if (response.type == RESPONSE_VENDOR)
                 {
-                    StdMap<uint, BaseVisit>.Iterator visit = players.find(client);
-                    if (visit == players.end())
+                    if (!ContentModule.Current.base_visits.TryGetValue(client, out BaseVisit? visit))
                     {
                         break;
                     }
-                    StdList<MissionVendorOffer> offers = visit.Value.second.offers;
-                    for (StdList<MissionVendorOffer>.Iterator offer = offers.begin(); offer != offers.end(); ++offer)
+                    List<MissionVendorOffer> offers = visit.offers;
+                    foreach (MissionVendorOffer offer in offers)
                     {
-                        if (offer.Value.id != response.id)
+                        if (offer.id != response.id)
                         {
                             continue;
                         }
@@ -205,11 +203,11 @@ public partial class BaseSupport
                         if (player.get_group_mission() == 0)
                         {
                             int reason = 0;
-                            accepted = offer.Value.info.mission!.accept(text, ref reason);
+                            accepted = offer.info.mission!.accept(text, ref reason);
                             if (accepted)
                             {
-                                uint controller = Pub.Controller.Create("content.dll", offer.Value.info.name,
-                                    offer.Value.info.parms, (Pub.Controller.PRIORITY)1);
+                                uint controller = Pub.Controller.Create("content.dll", offer.info.name,
+                                    offer.info.parms, (Pub.Controller.PRIORITY)1);
 
                                 ID_String no_npc = new();
                                 player.start_mission(controller, 0, in no_npc, false, 0);
@@ -227,12 +225,12 @@ public partial class BaseSupport
                             text.begin_mad_lib(MISSION_ALREADY_TAKEN_TEXT);
                         }
 
-                        Pub.GF.MissionVendorAcceptance(offer.Value.handle, accepted, text, client);
+                        Pub.GF.MissionVendorAcceptance(offer.handle, accepted, text, client);
                         if (accepted)
                         {
-                            Pub.GF.MissionVendorOfferDestroy(ref offer.Value.handle);
-                            ((IRefCounted)offer.Value.info.mission!).Release();
-                            offers.erase(offer);
+                            Pub.GF.MissionVendorOfferDestroy(ref offer.handle);
+                            ((RefCounted)offer.info.mission!).Release();
+                            offers.Remove(offer);
                         }
                         break;
                     }
@@ -245,12 +243,12 @@ public partial class BaseSupport
                     {
                         break;
                     }
-                    for (StdList<Character>.Iterator it = room.characters.begin(); it != room.characters.end(); ++it)
+                    foreach (Character it in room.characters)
                     {
-                        if (it.Value.handle == response.id && it.Value.offer.accept(player, it.Value))
+                        if (it.handle == response.id && it.offer.accept(player, it))
                         {
-                            it.Value.set_behavior(unchecked((uint)-1));
-                            it.Value.set_offer(new Offer());
+                            it.set_behavior(unchecked((uint)-1));
+                            it.set_offer(new Offer());
                         }
                     }
                 }
@@ -266,11 +264,10 @@ public static partial class Globals
 {
     public static void NotifyBribe(MPlayer? player)
     {
-        StdMap<uint, BaseVisit>.Iterator it = BaseSupport.players.find(player!.get_client());
-        if (it != BaseSupport.players.end())
+        if (ContentModule.Current.base_visits.TryGetValue(player!.get_client(), out BaseVisit? visit))
         {
-            ClearVendorOffers(it.Value.second);
-            LoadVendorOffers(player.get_base(), it.Value.second, player);
+            ClearVendorOffers(visit);
+            LoadVendorOffers(player.get_base(), visit, player);
         }
     }
 }
@@ -298,13 +295,13 @@ internal static partial class BaseSupport_cpp
             return;
         }
 
-        for (StdList<Character>.Iterator it = room.characters.begin(); it != room.characters.end(); ++it)
+        foreach (Character it in room.characters)
         {
             StartCharacterScript(it);
         }
     }
 
-    internal static void ShareRumor(MPlayer? player, StdList<Character>.Iterator character)
+    internal static void ShareRumor(MPlayer? player, Character? character)
     {
         RoomInfo? room = player!.get_base()!.find_room(player.get_location());
         if (room == null)
@@ -312,14 +309,14 @@ internal static partial class BaseSupport_cpp
             return;
         }
 
-        uint text = character.Value.offer.get_rumor_text();
-        for (StdList<Character>.Iterator it = room.characters.begin(); it != room.characters.end(); ++it)
+        uint text = character.offer.get_rumor_text();
+        foreach (Character it in room.characters)
         {
-            if (it.Value.offer.type == Offer.RUMOR && it.Value.offer.get_rumor_text() == text)
+            if (it.offer.type == Offer.RUMOR && it.offer.get_rumor_text() == text)
             {
                 if (it != character)
                 {
-                    it.Value.set_offer(new Offer());
+                    it.set_offer(new Offer());
                 }
                 StartCharacterScript(it);
             }

@@ -85,9 +85,9 @@ public partial struct IVP_U_Quat
 		}
 		else
 		{
-			Span<IVP_DOUBLE> q = stackalloc IVP_DOUBLE[4];
+			IVP_Array4<IVP_DOUBLE> q = default;
 			int i, j, k;
-			Span<int> nxt = [1, 2, 0];
+			ReadOnlySpan<int> nxt = [1, 2, 0];
 
 			i = 0;
 

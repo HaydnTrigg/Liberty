@@ -3,7 +3,7 @@ global using static Liberty.Physics.qhull_mem;
 
 namespace Liberty.Physics;
 
-public sealed unsafe class qhmemT
+public sealed class qhmemT
 {
 	public int BUFsize;
 	public int BUFinit;
@@ -11,12 +11,9 @@ public sealed unsafe class qhmemT
 	public int NUMsizes;
 	public int LASTsize;
 	public int ALIGNmask;
-	public int* sizetable;
-	public int* indextable;
-	public byte* shortblocks;
+	public int[] sizetable;
+	public int[] indextable;
 	public setT? tempstack;
-	public int totlong;
-	public int maxlong;
 }
 
 public static partial class qhull_mem

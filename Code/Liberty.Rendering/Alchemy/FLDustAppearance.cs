@@ -17,7 +17,7 @@ internal sealed class FLDustAppearanceProperties() : FxTexturedProperties(FxRamp
 {
     public readonly FxRampSingleRamp Size = FxRampSingleRamp.Constant(1.0f);
 
-    protected override uint FlagOf(uint key) => key switch
+    protected override FxAppearanceFlags FlagOf(uint key) => key switch
     {
         FxPropertyKeys.BasicAppUseCommonTexFrame => FxAppearanceFlags.UseCommonTexFrame,
         FxPropertyKeys.BasicAppFlipTexU => FxAppearanceFlags.FlipTexU,

@@ -1,6 +1,4 @@
 
-using System.Runtime.CompilerServices;
-
 namespace Liberty.Physics;
 
 public partial class IVP_Event_Manager_Standard
@@ -51,7 +49,7 @@ public partial class IVP_Time_Manager
 
 	protected virtual void Destruct()
 	{
-		while (min_hash.has_elements() != IVP_FALSE)
+		while (min_hash.has_elements())
 		{
 			get_next_event();
 		}
@@ -72,7 +70,7 @@ public partial class IVP_Time_Manager
 
 	private IVP_Time_Event get_next_event()
 	{
-		if (min_hash.has_elements() != IVP_FALSE)
+		if (min_hash.has_elements())
 		{
 			IVP_Time_Event @event = (IVP_Time_Event)this.min_hash.find_min_elem();
 			this.min_hash.remove_minlist_elem((uint)@event.index);
@@ -113,10 +111,9 @@ public partial class IVP_Time_Event_PSI
 		IVP_FLOAT event_time = env.time_of_last_psi.get_time();
 		{
 			IVP_U_Min_List_Enumerator enumerator = new IVP_U_Min_List_Enumerator(tm.min_hash);
-			while (true)
+			while (enumerator.has_next_element())
 			{
 				ref IVP_U_Min_List_Element h = ref enumerator.get_next_element_header();
-				if (Unsafe.IsNullRef(ref h)) break;
 				h.value -= event_time;
 			}
 			tm.min_hash.min_value -= event_time;

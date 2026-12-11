@@ -92,8 +92,8 @@ public sealed class SphereMeshInstance : IMatHookUp
             }
         }
 
-        Span<Vector> corners = stackalloc Vector[8];
-        Span<bool> visible = stackalloc bool[8];
+        Span<Vector> corners = new Vector[8];
+        Span<bool> visible = new bool[8];
         if (nearestFace >= 0)
         {
             foreach (int corner in FaceCorners[nearestFace])
@@ -105,7 +105,7 @@ public sealed class SphereMeshInstance : IMatHookUp
 
         UpdateTessellation(distance * pixelError / (camera.ZNear * camera.Hpc));
         VertexBufferDescription vertices = patch.Vertices;
-        PipelineAccess.AcquireVertices(pipeline, vertices, 0, vertices.VertexCount, out VertexAcquire acquired);
+        pipeline.AcquireVertices(vertices, 0, vertices.VertexCount, out VertexAcquire acquired);
         MaterialContext context = new()
         {
             Instance = instance,
@@ -130,11 +130,11 @@ public sealed class SphereMeshInstance : IMatHookUp
                 Transform faceToWorld = objectToWorld * FaceRotations[face];
                 if (MaterialStates.ViewSpaceLights(pipeline))
                 {
-                    PipelineAccess.SetModelView(pipeline, worldToView * faceToWorld);
+                    pipeline.SetModelView(worldToView * faceToWorld);
                 }
                 else
                 {
-                    PipelineAccess.SetWorld(pipeline, faceToWorld);
+                    pipeline.SetWorld(faceToWorld);
                 }
                 context.ObjectToWorld = faceToWorld;
                 Draw(drawn, context);

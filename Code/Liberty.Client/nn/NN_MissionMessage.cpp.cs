@@ -91,7 +91,7 @@ internal static partial class NN_MissionMessage_cpp
     {
         MissionMessage_Close();
         missionMessageMode = mode;
-        Win3D_CreateWindow("NeuroNetMissionMessage", "NeuroNetMissionMessage", null, 0);
+        Win3D_CreateWindow("NeuroNetMissionMessage", "NeuroNetMissionMessage", null, null);
     }
 
     public partial class NeuroNetMissionMessage
@@ -114,7 +114,7 @@ internal static partial class NN_MissionMessage_cpp
             base.Destruct();
         }
 
-        public override bool setup(Win3D? owner, MsgArg param)
+        public override bool setup(Win3D? owner, object? param)
         {
             mode = missionMessageMode;
             set_model("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
@@ -151,7 +151,7 @@ internal static partial class NN_MissionMessage_cpp
                 missionTitle.sprintf(ref formatted, neuroNetBufferSize);
                 NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, formatted);
                 NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text()!.ToUpperInvariant());
-                title!.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+                title!.replace_text(NeuroNet_Text());
 
                 if ((missionButtons & POPUP_YES) != 0)
                 {
@@ -204,7 +204,7 @@ internal static partial class NN_MissionMessage_cpp
                         if (!name.empty())
                         {
                             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, name.str);
-                            title!.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+                            title!.replace_text(NeuroNet_Text());
                         }
                         name.Delete();
                     }
@@ -217,7 +217,7 @@ internal static partial class NN_MissionMessage_cpp
             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, formattedText);
             string chars = NeuroNet_Text()!;
             RenderDisplayList list = new();
-            list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+            list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
             RichText_Read(chars, (uint)chars.Length, list, false);
             text!.set_scroll(0, 0);
             text.clear();
@@ -271,14 +271,14 @@ internal static partial class NN_MissionMessage_cpp
             }
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             if (message != WIN_CLICKED)
             {
-                return 0;
+                return false;
             }
 
-            if (wParam == MsgArg.Of(dropCargoButton))
+            if (sender == dropCargoButton)
             {
                 uint arch = Good2Arch(scanGood);
                 if (arch != 0)
@@ -291,34 +291,34 @@ internal static partial class NN_MissionMessage_cpp
                     }
                 }
                 Win3D_Destroy(this);
-                return 1;
+                return true;
             }
-            if (wParam == MsgArg.Of(cancelButton))
+            if (sender == cancelButton)
             {
                 Win3D_Destroy(this);
-                return 1;
+                return true;
             }
 
             uint answer = 0;
-            if (wParam == MsgArg.Of(yesButton))
+            if (sender == yesButton)
             {
                 answer = POPUP_YES;
             }
-            else if (wParam == MsgArg.Of(noButton))
+            else if (sender == noButton)
             {
                 answer = POPUP_NO;
             }
-            else if (wParam == MsgArg.Of(laterButton))
+            else if (sender == laterButton)
             {
                 answer = POPUP_LATER;
             }
-            else if (wParam == MsgArg.Of(closeButton) || wParam == MsgArg.Of(okButton))
+            else if (sender == closeButton || sender == okButton)
             {
                 answer = (uint)(missionMessageMode == MESSAGE_POPUP ? POPUP_OK : 0);
             }
             else
             {
-                return 0;
+                return false;
             }
 
             if (answer != 0)
@@ -327,7 +327,7 @@ internal static partial class NN_MissionMessage_cpp
             }
             neuroNetDialogOpen = false;
             Win3D_Destroy(this);
-            return 1;
+            return true;
         }
     }
 }

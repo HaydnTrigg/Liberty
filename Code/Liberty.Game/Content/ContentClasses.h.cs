@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class GameSupport : IDLL
 {
@@ -11,11 +12,6 @@ public partial class GameSupport : IDLL
 public partial class SpaceSupport : IDLL
 {
     public const string NAME = "SpaceSupport";
-
-    public static GcsHandlerList gcs_handlers = new();
-    public static StdList<DockReservation> dock_requests = new(() => new DockReservation());
-    public static StdList<DockReservation> dock_queue = new(() => new DockReservation());
-    public static StdList<NpcShip?> behavior_ships = new();
 }
 
 public partial class DestroyMission : RandomMission
@@ -55,7 +51,7 @@ public partial class Story : IDLL, MissionOwner
     public int state;
     public float next_worth;
     public bool ship_bought;
-    public string mission { get; set => field = Text.Fit(value, 31); } = "";
+    public string mission { get; set => field = CutText(value, MaxShortNameLength); } = "";
 }
 
 public partial class Mission01a : MissionBase
@@ -135,4 +131,12 @@ public partial class Mission12 : MissionBase
 public partial class GenericMission : MissionBase
 {
     public const string NAME = "GenericMission";
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly GcsHandlerList gcs_handlers = new();
+    internal readonly LinkedList<DockReservation> dock_requests = new();
+    internal readonly LinkedList<DockReservation> dock_queue = new();
+    internal readonly LinkedList<NpcShip?> behavior_ships = new();
 }

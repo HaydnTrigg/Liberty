@@ -1,43 +1,33 @@
 
+using System.Collections.Generic;
+using System.Collections.Immutable;
+
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.dlls_cpp;
 
 public static partial class Pub
 {
-    public static object? DLL_LoadLibrary(string? file)
+    public static global::Liberty.Game.Content.ContentModule? DLL_LoadLibrary(string? file)
     {
-        string path = "";
+        string path = file!.StartsWith('\\') || (file.Length > 1 && file[1] == ':') ? file :
+            global::System.IO.Path.GetFullPath(MakePath(ServerModule.Current.dllPath, file, null));
 
-        if (CRuntime.CharAt(file!, 0) == '\\' || (CRuntime.CharAt(file!, 0) != 0 && CRuntime.CharAt(file!, 1) == ':'))
+        if (Globals.IsModule(path, "Content"))
         {
-            CopyTruncated(ref path, CRuntime.MAX_PATH, file);
+            return global::Liberty.Game.Content.ContentModule.Load();
         }
-        else
-        {
-            if (dllPath.Length + file!.Length + 2 > CRuntime.MAX_PATH)
-            {
-                SERVER_WARNING("Server/dlls.cpp", 295, "failed to load mission DLL '%s'\n", file);
-                return null;
-            }
+        SERVER_WARNING("Server/dlls.cpp", 310, $"failed to load mission DLL '{path}'\n");
+        return null;
+    }
+}
 
-            string relative = CRuntime._makepath(null, dllPath, file, null);
-            string? full = CRuntime._fullpath(relative, CRuntime.MAX_PATH);
-            if (full == null)
-            {
-                CopyTruncated(ref path, CRuntime.MAX_PATH, relative);
-            }
-            else
-            {
-                path = full;
-            }
-        }
-
-        object? module = Modules.Load(path);
-        if (module == null)
-        {
-            SERVER_WARNING("Server/dlls.cpp", 310, "failed to load mission DLL '%s'\n", path);
-        }
-        return module;
+public static partial class Globals
+{
+    public static bool IsModule(string? dll, string module)
+    {
+        string file = global::System.IO.Path.GetFileName(dll ?? "");
+        return file.Equals(module, global::System.StringComparison.OrdinalIgnoreCase) ||
+            file.Equals(module + ".dll", global::System.StringComparison.OrdinalIgnoreCase);
     }
 }
 
@@ -61,24 +51,24 @@ public static partial class Pub
             entry.interval = -1.0f;
             entry.Load(dll, priority);
 
-            if (sending != 0)
+            if (ServerModule.Current.sending != 0)
             {
-                pending.push_back(entry.Clone());
-                ControllerEntry controller = pending.back();
+                ControllerEntry controller = entry.Clone();
+                ServerModule.Current.pending.Add(controller);
                 if (!controller.CreateInstance(id, name, parms))
                 {
                     controller.Unload();
-                    pending.pop_back();
+                    ServerModule.Current.pending.RemoveAt(ServerModule.Current.pending.Count - 1);
                     return 0;
                 }
             }
             else
             {
-                StdList<ControllerEntry>.Iterator it = AddController(entry);
-                if (!it.Value.CreateInstance(id, name, parms))
+                LinkedListNode<ControllerEntry> node = AddController(entry);
+                if (!node.Value.CreateInstance(id, name, parms))
                 {
-                    it.Value.Unload();
-                    controllers.erase(it);
+                    node.Value.Unload();
+                    ServerModule.Current.controllers.Remove(node);
                     return 0;
                 }
             }
@@ -88,19 +78,19 @@ public static partial class Pub
 
         public static void Destroy(uint controller)
         {
-            foreach (StdList<ControllerEntry>.Iterator it in destroyed)
+            foreach (LinkedListNode<ControllerEntry> node in ServerModule.Current.destroyed)
             {
-                if (it.Value.id == controller)
+                if (node.Value.id == controller)
                 {
                     return;
                 }
             }
 
-            for (StdList<ControllerEntry>.Iterator it = controllers.begin(); it != controllers.end(); ++it)
+            for (LinkedListNode<ControllerEntry>? node = ServerModule.Current.controllers.First; node != null; node = node.Next)
             {
-                if (it.Value.id == controller)
+                if (node.Value.id == controller)
                 {
-                    destroyed.push_back(it);
+                    ServerModule.Current.destroyed.Add(node);
                 }
             }
         }
@@ -114,31 +104,31 @@ public static partial class Pub
             }
 
             entry.interval = interval;
-            entry.elapsed = interval * ((float)CRuntime.rand() / 32768.0f);
+            entry.elapsed = interval * GameRandom.NextSingle();
         }
 
-        public static int _SendMessage(uint controller, int message, object? data)
+        public static bool _SendMessage(uint controller, int message, object? data)
         {
             RefreshLoadingProgress();
 
             if ((controller & 0x3FFFFFFF) == 0)
             {
-                sending++;
-                foreach (ControllerEntry entry2 in controllers)
+                ServerModule.Current.sending++;
+                foreach (ControllerEntry entry2 in ServerModule.Current.controllers)
                 {
                     entry2.instance!.handle_message(message, data);
                 }
                 EndSending();
-                return 0;
+                return true;
             }
 
             ControllerEntry? entry = FindController(controller);
             if (entry == null)
             {
-                return -2;
+                return false;
             }
             entry.instance!.handle_message(message, data);
-            return 0;
+            return true;
         }
     }
 }
@@ -153,16 +143,16 @@ public static partial class Globals
 
     public static void UpdateControllers(float delta)
     {
-        foreach (StdList<ControllerEntry>.Iterator it in destroyed)
+        foreach (LinkedListNode<ControllerEntry> node in ServerModule.Current.destroyed)
         {
-            it.Value.Unload();
-            controllers.erase(it);
+            node.Value.Unload();
+            ServerModule.Current.controllers.Remove(node);
         }
-        destroyed.clear();
+        ServerModule.Current.destroyed.Clear();
 
-        sending++;
+        ServerModule.Current.sending++;
 
-        foreach (ControllerEntry controller in controllers)
+        foreach (ControllerEntry controller in ServerModule.Current.controllers)
         {
             if (controller.interval >= 0.0f)
             {
@@ -188,7 +178,7 @@ public static partial class Globals
     public static void LoadControllers(string? ini_file)
     {
         INI_Reader ini = new();
-        if (!ini.open(ini_file, false))
+        if (!ini.open(ini_file))
         {
             return;
         }
@@ -206,18 +196,18 @@ public static partial class Globals
             {
                 if (ini.is_value("path"))
                 {
-                    dllPath = ini.get_value_string();
+                    ServerModule.Current.dllPath = ini.get_value_string();
                 }
                 else if (ini.is_value("DLL"))
                 {
-                    string dll = Text.Fit(ini.get_value_string(0), 259);
-                    string name = Text.Fit(ini.get_value_string(1), 259);
-                    string order = Text.Fit(ini.get_value_string(2), 31);
+                    string? dll = ini.get_value_string(0);
+                    string? name = ini.get_value_string(1);
+                    string? order = ini.get_value_string(2);
 
                     Pub.Controller.PRIORITY priority = (Pub.Controller.PRIORITY)2;
                     foreach (PriorityName entry in priorityNames)
                     {
-                        if (CRuntime.StrICmp(entry.name, order) == 0)
+                        if (string.Equals(entry.name, order, global::System.StringComparison.OrdinalIgnoreCase))
                         {
                             priority = entry.priority;
                             break;
@@ -232,10 +222,19 @@ public static partial class Globals
 
     public static void ShutdownControllers()
     {
-        controllers.sort((left, right) => left.CompareTo(right));
-        for (StdList<ControllerEntry>.ReverseIterator it = controllers.rbegin(); it != controllers.rend(); ++it)
+        List<LinkedListNode<ControllerEntry>> nodes = new();
+        for (LinkedListNode<ControllerEntry>? node = ServerModule.Current.controllers.First; node != null; node = node.Next)
         {
-            Pub.Controller.Destroy(it.Value.id);
+            nodes.Add(node);
+        }
+        foreach (LinkedListNode<ControllerEntry> node in global::System.Linq.Enumerable.OrderBy(nodes, node => node.Value.id))
+        {
+            ServerModule.Current.controllers.Remove(node);
+            ServerModule.Current.controllers.AddLast(node);
+        }
+        for (LinkedListNode<ControllerEntry>? node = ServerModule.Current.controllers.Last; node != null; node = node.Previous)
+        {
+            Pub.Controller.Destroy(node.Value.id);
         }
 
         UpdateControllers(0.0f);
@@ -245,11 +244,7 @@ public static partial class Globals
 internal static partial class dlls_cpp
 {
 
-    public delegate global::Liberty.Game.Content.IDLL? CreateInstanceProc(uint id, string? name, Pub.Controller.CreateParms? parms);
-
-    public delegate void DestroyInstanceProc(global::Liberty.Game.Content.IDLL? instance);
-
-    public partial class ControllerEntry : IClone<ControllerEntry>
+    public partial class ControllerEntry
     {
         public void Load(string? dll, Pub.Controller.PRIORITY order)
         {
@@ -257,7 +252,7 @@ internal static partial class dlls_cpp
             module = Pub.DLL_LoadLibrary(dll);
             if (module == null)
             {
-                SERVER_ERROR("Server/dlls.cpp", 51, "failed create DLL instance '%s' (make sure file exists)\n", dll);
+                SERVER_ERROR("Server/dlls.cpp", 51, $"failed create DLL instance '{dll}' (make sure file exists)\n");
             }
         }
 
@@ -268,11 +263,7 @@ internal static partial class dlls_cpp
             instance = null;
             if (module != null)
             {
-                CreateInstanceProc? create = Modules.GetProcAddress<CreateInstanceProc>(module, "CreateInstance");
-                if (create != null)
-                {
-                    instance = create(controller_id, name, parms);
-                }
+                instance = global::Liberty.Game.Content.Globals.CreateInstance(controller_id, name, parms);
             }
             return instance != null;
         }
@@ -281,24 +272,18 @@ internal static partial class dlls_cpp
         {
             if (module != null)
             {
-                DestroyInstanceProc? destroy = Modules.GetProcAddress<DestroyInstanceProc>(module, "DestroyInstance");
-                if (destroy != null && instance != null)
+                if (instance != null)
                 {
-                    destroy(instance);
+                    global::Liberty.Game.Content.Globals.DestroyInstance(instance);
                 }
-                Modules.Free(module);
+                module.Free();
             }
             instance = null;
             module = null;
         }
 
-        public bool CompareTo(ControllerEntry other)
-        {
-            return id < other.id;
-        }
-
         public global::Liberty.Game.Content.IDLL? instance;
-        public object? module;
+        public global::Liberty.Game.Content.ContentModule? module;
         public float interval;
         public float elapsed;
         public uint id;
@@ -322,13 +307,13 @@ internal static partial class dlls_cpp
         }
     }
 
-    public partial class PriorityName
+    public sealed partial class PriorityName
     {
-        public string? name;
-        public Pub.Controller.PRIORITY priority;
+        public string? name { get; init; }
+        public Pub.Controller.PRIORITY priority { get; init; }
     }
 
-    internal static readonly PriorityName[] priorityNames =
+    internal static readonly ImmutableArray<PriorityName> priorityNames =
     [
         new() { name = "HIGHEST", priority = (Pub.Controller.PRIORITY)0 },
         new() { name = "ABOVE_NORMAL", priority = (Pub.Controller.PRIORITY)1 },
@@ -336,22 +321,17 @@ internal static partial class dlls_cpp
         new() { name = "BELOW_NORMAL", priority = (Pub.Controller.PRIORITY)3 },
         new() { name = "LOWEST", priority = (Pub.Controller.PRIORITY)4 },
     ];
-    internal static string dllPath { get; set => field = Text.Fit(value, 259); } = "";
-    internal static StdList<ControllerEntry> controllers = new(() => new ControllerEntry());
-    internal static StdList<ControllerEntry> pending = new(() => new ControllerEntry());
-    internal static StdList<StdList<ControllerEntry>.Iterator> destroyed = new();
-    internal static int sending = 0;
 
     internal static ControllerEntry? FindController(uint id)
     {
-        foreach (ControllerEntry controller in controllers)
+        foreach (ControllerEntry controller in ServerModule.Current.controllers)
         {
             if (controller.id == id)
             {
                 return controller;
             }
         }
-        foreach (ControllerEntry controller in pending)
+        foreach (ControllerEntry controller in ServerModule.Current.pending)
         {
             if (controller.id == id)
             {
@@ -361,25 +341,34 @@ internal static partial class dlls_cpp
         return null;
     }
 
-    internal static StdList<ControllerEntry>.Iterator AddController(ControllerEntry entry)
+    internal static LinkedListNode<ControllerEntry> AddController(ControllerEntry entry)
     {
-        StdList<ControllerEntry>.Iterator position = controllers.begin();
-        while (position != controllers.end() && (int)position.Value.priority < (int)entry.priority)
+        LinkedListNode<ControllerEntry>? position = ServerModule.Current.controllers.First;
+        while (position != null && (int)position.Value.priority < (int)entry.priority)
         {
-            ++position;
+            position = position.Next;
         }
-        return controllers.insert(position, entry.Clone());
+        return position != null ? ServerModule.Current.controllers.AddBefore(position, entry.Clone()) : ServerModule.Current.controllers.AddLast(entry.Clone());
     }
 
     internal static void EndSending()
     {
-        if (--sending == 0)
+        if (--ServerModule.Current.sending == 0)
         {
-            foreach (ControllerEntry entry in pending)
+            foreach (ControllerEntry entry in ServerModule.Current.pending)
             {
                 AddController(entry);
             }
-            pending.clear();
+            ServerModule.Current.pending.Clear();
         }
     }
+}
+
+public sealed partial class ServerModule
+{
+    internal string dllPath = "";
+    internal readonly LinkedList<dlls_cpp.ControllerEntry> controllers = new();
+    internal readonly List<dlls_cpp.ControllerEntry> pending = new();
+    internal readonly List<LinkedListNode<dlls_cpp.ControllerEntry>> destroyed = new();
+    internal int sending = 0;
 }

@@ -54,7 +54,7 @@ public partial class IVP_Object_Attach
 		}
 
 		{
-			attached_object.unlink_contact_points(IVP_TRUE);
+			attached_object.unlink_contact_points(true);
 			old_core.unlink_obj_from_core_and_maybe_destroy(attached_object);
 			attached_object.physical_core = ncore;
 			attached_object.friction_core = ncore;
@@ -72,7 +72,7 @@ public partial class IVP_Object_Attach
 
 	public static void detach_object(IVP_Real_Object attached_object, IVP_Template_Real_Object t)
 	{
-		attached_object.unlink_contact_points(IVP_TRUE);
+		attached_object.unlink_contact_points(true);
 
 		IVP_Environment env = attached_object.get_environment();
 		IVP_Core old_core = attached_object.get_core();
@@ -94,14 +94,11 @@ public partial class IVP_Object_Attach
 
 		IVP_DOUBLE moved_distance_val = attached_object.get_shift_core_f_object().real_length();
 
-		if (t.get_nocoll_group_ident()[0] != 0)
+		if (t.get_nocoll_group_ident().Length != 0)
 		{
-			System.ReadOnlySpan<byte> src = t.get_nocoll_group_ident();
-			int n;
-			for (n = 0; n < IVP_NO_COLL_GROUP_STRING_LEN && src[n] != 0; n++) attached_object.nocoll_group_ident[n] = src[n];
-			for (; n < IVP_NO_COLL_GROUP_STRING_LEN; n++) attached_object.nocoll_group_ident[n] = 0;
+			attached_object.nocoll_group_ident = t.get_nocoll_group_ident();
 		}
-		IVP_BOOL old_core_simulated = IVP_MTIS_SIMULATED(old_core.movement_state) ? IVP_TRUE : IVP_FALSE;
+		bool old_core_simulated = IVP_MTIS_SIMULATED(old_core.movement_state);
 		{
 			int n_objs = old_core.objects.len();
 			old_core.unlink_obj_from_core_and_maybe_destroy(attached_object);
@@ -113,7 +110,7 @@ public partial class IVP_Object_Attach
 		}
 		{
 			attached_object.flags.object_movement_state = IVP_MT_NOT_SIM;
-			attached_object.physical_core = new IVP_Core(attached_object, in q_world_f_object, in position_ws, IVP_FALSE );
+			attached_object.physical_core = new IVP_Core(attached_object, in q_world_f_object, in position_ws, false );
 
 			attached_object.friction_core = attached_object.physical_core;
 			attached_object.original_core = attached_object.physical_core;
@@ -132,7 +129,7 @@ public partial class IVP_Object_Attach
 			attached_object.init_object_core(env, t);
 		}
 
-		if (old_core_simulated != IVP_FALSE)
+		if (old_core_simulated)
 		{
 			attached_object.get_core().fire_event_object_frozen();
 			attached_object.ensure_in_simulation_now();
@@ -143,7 +140,7 @@ public partial class IVP_Object_Attach
 			IVP_DOUBLE delta_time_till_next_PSI = env.get_next_PSI_time() - env.get_current_time();
 			IVP_Vector_of_Hulls_128 active_hull_managers = new IVP_Vector_of_Hulls_128();
 			IVP_Core my_core = attached_object.get_core();
-			if (my_core.physical_unmoveable == IVP_FALSE)
+			if (!my_core.physical_unmoveable)
 			{
 				IVP_Hull_Manager h_manager = attached_object.get_hull_manager();
 				h_manager.jump_add_hull(moved_distance_val, 0.0f);

@@ -11,10 +11,7 @@ public abstract partial class IServerImpl : IServer, IChatServer
     public abstract void PushToServer(CDAPacket? packet);
 
     public CDAPacketFactory? factory;
-}
 
-public static partial class Globals
-{
-    public static IClient? g_pClient;
-    public static IChatClient? g_pChatClient;
+    public IClient? gameClient;
+    public IChatClient? gameChatClient;
 }

@@ -1,7 +1,6 @@
 global using static Liberty.Physics.ivp_core;
 
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
 
 namespace Liberty.Physics;
 
@@ -14,7 +13,7 @@ public partial class IVP_Old_Sync_Rot_Z
 {
 	public IVP_U_Float_Point old_sync_rot_speed;
 	public IVP_U_Quat old_sync_q_world_f_core_next_psi;
-	public IVP_BOOL was_pushed_during_i_s;
+	public bool was_pushed_during_i_s;
 }
 
 public struct IVP_Core_Friction_Info
@@ -34,12 +33,12 @@ public partial class IVP_Vector_of_Objects : IVP_U_Vector<IVP_Real_Object>
 	public void reset() { elems = elem_buffer; memsize = 1; elems_preallocated = true; }
 }
 
-public unsafe partial class IVP_Core_Fast_Static
+public partial class IVP_Core_Fast_Static
 {
-	public IVP_BOOL fast_piling_allowed_flag;
-	public IVP_BOOL physical_unmoveable;
-	public IVP_BOOL is_in_wakeup_vec;
-	public IVP_BOOL rot_inertias_are_equal;
+	public bool fast_piling_allowed_flag;
+	public bool physical_unmoveable;
+	public bool is_in_wakeup_vec;
+	public bool rot_inertias_are_equal;
 	public IVP_FLOAT upper_limit_radius;
 	public IVP_FLOAT max_surface_deviation;
 	public IVP_Environment environment;
@@ -52,7 +51,6 @@ public unsafe partial class IVP_Core_Fast_Static
 
 	public IVP_FLOAT speed_damp_factor;
 	public IVP_FLOAT inv_object_diameter;
-	public IVP_U_Float_Point* spin_clipping;
 
 	public IVP_Vector_of_Objects objects = new IVP_Vector_of_Objects();
 
@@ -68,7 +66,7 @@ public unsafe partial class IVP_Core_Fast_Static
 public partial class IVP_Core_Fast_PSI : IVP_Core_Fast_Static
 {
 	public IVP_Movement_Type movement_state;
-	public IVP_BOOL temporarily_unmovable;
+	public bool temporarily_unmovable;
 	public short impacts_since_last_PSI;
 	public IVP_Time time_of_last_psi;
 
@@ -111,7 +109,7 @@ public partial class IVP_Core : IVP_Core_Fast, IVP_Serial
 
 	public IVP_Time_CODE mindist_event_already_done;
 
-	public IVP_BOOL fast_piling_allowed() { return (IVP_BOOL)fast_piling_allowed_flag; }
+	public bool fast_piling_allowed() { return fast_piling_allowed_flag; }
 
 	public void calc_next_PSI_matrix(IVP_U_Vector<IVP_Core> cores_which_needs_calc_next_psi)
 	{

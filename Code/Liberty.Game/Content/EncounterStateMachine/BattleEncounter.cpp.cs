@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.BattleEncounter_cpp;
 
 public partial class BattleEncounter
@@ -26,12 +27,12 @@ public partial class BattleEncounter
 
     private bool clear_for_end()
     {
-        if (!objectives.empty() &&
-            (objectives.size() != 1 || find_objective(OBJECTIVE_RETURN_TO_BATTLE) == objectives.end()))
+        if (objectives.Count > 0 &&
+            (objectives.Count != 1 || !has_objective(OBJECTIVE_RETURN_TO_BATTLE)))
         {
             return false;
         }
-        if (objectives.size() == 1)
+        if (objectives.Count == 1)
         {
             remove_objective(OBJECTIVE_RETURN_TO_BATTLE);
             left_time = -1.0f;
@@ -45,7 +46,7 @@ public partial class BattleEncounter
         desc.Arrow()!.pre_battle.table[OBJECTIVE_GUIDE_TO_MAIN_FROM_PRE]!.set_target(desc.Arrow()!.system!.get_id(), OBJECTIVE_MARKER_VALUE,
             desc.Arrow()!.main_position());
         insert_objective(OBJECTIVE_GUIDE_TO_MAIN_BATTLE, desc.Arrow()!.pre_battle.table[OBJECTIVE_GUIDE_TO_MAIN_FROM_PRE],
-            objectives.begin());
+            0);
         set_state(ENCOUNTER_TO_MAIN_BATTLE);
     }
 
@@ -104,7 +105,7 @@ public partial class BattleEncounter
             GcsCopyableSequence? rule = ((EncounterRuleMessage)message).rule;
             if (rule!.is_valid())
             {
-                GcsManager.ms_Singleton!.add_sequence(rule);
+                ContentModule.Current.gcs_manager.add_sequence(rule);
             }
             return true;
         }
@@ -129,8 +130,8 @@ public partial class BattleEncounter
             GetControllerData(@event, (int)CONTROLLER_MSG_GROUP_MEMBER_ADDED);
         if (client != null)
         {
-            StdMap<uint, MPlayer?> players = get_player_map();
-            if (players.find((uint)client) != players.end())
+            SortedDictionary<uint, MPlayer?> players = get_player_map();
+            if (players.ContainsKey((uint)client))
             {
                 on_player_ship((uint)client);
             }
@@ -140,13 +141,11 @@ public partial class BattleEncounter
         StateMachineMessage? message2 = GetStateMessage(@event, get_state(), MSG_ENCOUNTER_EVENT);
         if (message2 != null)
         {
-            StdMap<uint, MPlayer?> players = get_player_map();
-            StdMap<uint, MPlayer?>.Iterator it =
-                players.find(((EncounterEventMessage)message2).value);
-            if (it != players.end())
+            SortedDictionary<uint, MPlayer?> players = get_player_map();
+            if (players.TryGetValue(((EncounterEventMessage)message2).value, out MPlayer? player))
             {
-                StdVector<MPlayer?> list = new();
-                list.push_back(it.Value.second);
+                List<MPlayer?> list = new();
+                list.Add(player);
                 on_players_changed(list);
             }
             return true;
@@ -156,11 +155,11 @@ public partial class BattleEncounter
             (ContentLoadData?)GetControllerData(@event, (int)CONTROLLER_MSG_CHARACTER_LOADED);
         if (client2 != null)
         {
-            StdMap<uint, MPlayer?> players = get_player_map();
-            StdMap<uint, MPlayer?>.Iterator it = players.find(client2.client);
-            if (it != players.end())
+            SortedDictionary<uint, MPlayer?> players = get_player_map();
+            bool itFound = players.TryGetValue(client2.client, out MPlayer? itValue);
+            if (itFound)
             {
-                on_player(it.Value.second);
+                on_player(itValue);
             }
             return true;
         }
@@ -173,8 +172,8 @@ public partial class BattleEncounter
                 MPlayer? player = FindPlayerByShip(ship.ship);
                 if (player != null)
                 {
-                    StdMap<uint, MPlayer?> players = get_player_map();
-                    if (players.find(player.get_client()) != players.end())
+                    SortedDictionary<uint, MPlayer?> players = get_player_map();
+                    if (players.ContainsKey(player.get_client()))
                     {
                         result = 13;
                         set_state(ENCOUNTER_FAILED);
@@ -214,21 +213,20 @@ public partial class BattleEncounter
                 Pub.SpaceObj.GetLocation(item.get_object(), ref at, ref orientation);
                 Pub.SpaceObj.GetSystem(item.@object, ref system2);
 
-                StdVector<EncounterObjective?>.Iterator it = find_objective(type);
-                if (it != objectives.end())
+                EncounterObjective? objective = find_objective(type);
+                if (objective != null)
                 {
                     EncounterObjectList list = loot.find(item.goal, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0);
-                    EncounterObjective? objective = it.Value;
-                    ((EncounterObjectsObjective)objective!).set_objects(list, get_players(), OBJECT_TARGET,
+                    ((EncounterObjectsObjective)objective).set_objects(list, get_players(), EncounterObjectFlags.Target,
                         system2, at);
                     restart_objective(objective.get_type());
                 }
                 else
                 {
                     EncounterObjectList list = new();
-                    list.push_back(item);
+                    list.Add(item);
                     ((EncounterObjectsObjective)desc.Arrow()!.spawner.table[type]!).set_objects(list, get_players(),
-                        OBJECT_TARGET, system2, at);
+                        EncounterObjectFlags.Target, system2, at);
                     add_objective(type, desc.Arrow()!.spawner.table[type]);
                 }
             }
@@ -239,14 +237,14 @@ public partial class BattleEncounter
             (ObjectDestroyedMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_OBJECT_DESTROYED);
         if (kill != null)
         {
-            StdMap<uint, MPlayer?> players = get_player_map();
-            StdMap<uint, MPlayer?>.Iterator it = players.find(kill.ownerPlayer);
-            if (it != players.end())
+            SortedDictionary<uint, MPlayer?> players = get_player_map();
+            bool itFound = players.TryGetValue(kill.ownerPlayer, out MPlayer? itValue);
+            if (itFound)
             {
                 Vector offset = kill.position - position;
                 if (offset.Y * offset.Y + offset.Z * offset.Z + offset.X * offset.X < 1.0e8f && mission!.dec_players_left() <= 0)
                 {
-                    desc.Arrow()!.spawner.start_conditions(COMM_GLOBAL_FAIL_OTHER, this, it.Value.second);
+                    desc.Arrow()!.spawner.start_conditions(COMM_GLOBAL_FAIL_OTHER, this, itValue);
                     result = Pub.SinglePlayer() ? 2 : 3;
                     set_state(ENCOUNTER_FAILED);
                 }
@@ -264,12 +262,12 @@ public partial class BattleEncounter
 
             EncounterTimedObjective objective = new();
             objective.strid = desc.Arrow()!.spawner.table[OBJECTIVE_RETURN_TO_BATTLE]!.strid;
-            objective.set_target(FloatToInt(g_battle_return_time), system, OBJECTIVE_MARKER_VALUE, position);
-            insert_objective(OBJECTIVE_RETURN_TO_BATTLE, objective, objectives.begin());
+            objective.set_target(FloatToInt(ContentModule.Current.g_battle_return_time), system, OBJECTIVE_MARKER_VALUE, position);
+            insert_objective(OBJECTIVE_RETURN_TO_BATTLE, objective, 0);
 
             add_trigger(new PlayerNearTrigger(TRIGGER_PLAYERS_BACK, get_id(), system, position, radius - 250.0f,
                 get_players()));
-            add_trigger(new TimerTrigger(TRIGGER_GIVE_UP, get_id(), g_battle_return_time));
+            add_trigger(new TimerTrigger(TRIGGER_GIVE_UP, get_id(), ContentModule.Current.g_battle_return_time));
 
             StateMachineMessage update = new(MSG_RETURN_TIME);
             send_delayed_message_to_me(update, RETURN_TIME_INTERVAL, SM_SCOPE_ANY_STATE, 0);
@@ -282,12 +280,11 @@ public partial class BattleEncounter
             desc.Arrow()!.spawner.start_conditions(COMM_REENTERED_COMBAT_AREA, this, get_trigger_player(trigger2));
             send_temporary_objectives();
 
-            StdVector<EncounterObjective?>.Iterator it = find_objective(OBJECTIVE_RETURN_TO_BATTLE);
-            if (it != objectives.end())
+            EncounterObjective? objective = find_objective(OBJECTIVE_RETURN_TO_BATTLE);
+            if (objective != null)
             {
-                EncounterObjective? objective = it.Value;
                 remove_objective(OBJECTIVE_RETURN_TO_BATTLE);
-                objective!.Delete();
+                objective.Delete();
             }
 
             add_state_trigger(new PlayerFarTrigger(TRIGGER_PLAYERS_LEFT, get_id(), system, position, radius + 250.0f,
@@ -299,7 +296,7 @@ public partial class BattleEncounter
         TriggerMessage? trigger3 = get_trigger(@event, TRIGGER_GIVE_UP);
         if (trigger3 != null)
         {
-            if (left_time != -1.0f && GetTimeDifference(left_time, Globals.GetGameTime()) >= g_battle_return_time - 1.0f)
+            if (left_time != -1.0f && GetTimeDifference(left_time, Globals.GetGameTime()) >= ContentModule.Current.g_battle_return_time - 1.0f)
             {
                 desc.Arrow()!.spawner.start_conditions(COMM_GLOBAL_FAIL_COMBAT_RANGE, this, get_trigger_player(trigger3));
                 result = Pub.SinglePlayer() ? 11 : 12;
@@ -316,21 +313,20 @@ public partial class BattleEncounter
                 return true;
             }
 
-            StdVector<EncounterObjective?>.Iterator it = find_objective(OBJECTIVE_RETURN_TO_BATTLE);
-            if (it == objectives.end())
+            EncounterObjective? objective = find_objective(OBJECTIVE_RETURN_TO_BATTLE);
+            if (objective == null)
             {
                 return true;
             }
             int elapsed = DoubleToInt(GetTimeDifference(left_time, Globals.GetGameTime()));
-            EncounterObjective? objective = it.Value;
             remove_objective(OBJECTIVE_RETURN_TO_BATTLE);
 
-            float left = g_battle_return_time - elapsed;
+            float left = ContentModule.Current.g_battle_return_time - elapsed;
             if (left > 0.0f)
             {
                 ((EncounterTimedObjective)objective!).set_target(FloatToInt(left), system, OBJECTIVE_MARKER_VALUE,
                     position);
-                insert_objective(OBJECTIVE_RETURN_TO_BATTLE, objective, objectives.begin());
+                insert_objective(OBJECTIVE_RETURN_TO_BATTLE, objective, 0);
 
                 StateMachineMessage update = new(MSG_RETURN_TIME);
                 send_delayed_message_to_me(update, RETURN_TIME_INTERVAL, SM_SCOPE_ANY_STATE, 0);
@@ -429,15 +425,16 @@ public partial class BattleEncounter
             add_state_trigger(new PlayerFarTrigger(TRIGGER_PLAYERS_LEFT, get_id(), desc.Arrow()!.system!.get_id(), battle.position,
                 radius + 250.0f, get_players()));
 
-            if (!battle.groups.empty())
+            if (battle.groups.Count != 0)
             {
-                spawn_group(battle.groups.front().get_id(), battle, TRIGGER_PRE_BATTLE_SPAWN);
-                for (StdVector<EncounterShipGroup>.Iterator it = battle.groups.begin() + 1; it != battle.groups.end(); ++it)
+                spawn_group(battle.groups[0].get_id(), battle, TRIGGER_PRE_BATTLE_SPAWN);
+                for (int i = 1; i < battle.groups.Count; i++)
                 {
-                    if (it.Value.spawn_kind == SPAWN_AFTER_START)
+                    EncounterShipGroup group = battle.groups[i];
+                    if (group.spawn_kind == SPAWN_AFTER_START)
                     {
-                        EncounterValueMessage spawn = new((uint)it.Value.get_id());
-                        send_delayed_message_to_me(spawn, (float)it.Value.spawn_value, SM_SCOPE_CURRENT_STATE, 0);
+                        EncounterValueMessage spawn = new((uint)group.get_id());
+                        send_delayed_message_to_me(spawn, (float)group.spawn_value, SM_SCOPE_CURRENT_STATE, 0);
                     }
                 }
             }
@@ -462,7 +459,7 @@ public partial class BattleEncounter
         {
             if (!battle.groups.has_waiting())
             {
-                if (!ships!.find(0, OBJECT_ALIVE, 0).empty())
+                if (ships!.find(0, OBJECT_ALIVE, EncounterObjectFlags.None).Count > 0)
                 {
                     go_to_main_battle(COMM_SUCCESS_NOT_KILLED_ALL_GOING_TO_MAIN);
                 }
@@ -526,28 +523,20 @@ public partial class BattleEncounter
             {
                 radius = BATTLE_OUTER_RADIUS;
 
-                using ComPtr<NpcDirective> stay = new();
-                ref NpcDirective? stay_slot = ref stay.Out();
-                object? stay_made = stay_slot;
-                CreateDirective(NPC_DIRECTIVE_STAY_IN_RANGE, ref stay_made);
-                stay_slot = (NpcDirective?)stay_made;
-                ((NpcStayInRangeDirective)stay.ptr!).set_target(desc.Arrow()!.main_position(), BATTLE_STAY_RANGE);
+                NpcDirective? stay = CreateDirective(NPC_DIRECTIVE_STAY_IN_RANGE);
+                ((NpcStayInRangeDirective)stay).set_target(desc.Arrow()!.main_position(), BATTLE_STAY_RANGE);
 
-                using ComPtr<NpcDirective> go = new();
-                ref NpcDirective? go_slot = ref go.Out();
-                object? go_made = go_slot;
-                CreateDirective(NPC_DIRECTIVE_GOTO_VEC, ref go_made);
-                go_slot = (NpcDirective?)go_made;
-                ((NpcGotoDirective)go.ptr!).set_target(desc.Arrow()!.main_position(), 750.0f, NO_TIME, 0, false, true);
+                NpcDirective? go = CreateDirective(NPC_DIRECTIVE_GOTO_VEC);
+                ((NpcGotoDirective)go).set_target(desc.Arrow()!.main_position(), 750.0f, NO_TIME, 0, false, true);
 
-                EncounterObjectList list = ships!.find(0, OBJECT_ALIVE, 0);
+                EncounterObjectList list = ships!.find(0, OBJECT_ALIVE, EncounterObjectFlags.None);
                 foreach (EncounterObject? ship in list)
                 {
                     NpcDirectives? npc = ship!.npc;
                     BreakFormation(npc);
                     npc!.cancel_directives();
-                    npc.add_directive(stay.ptr);
-                    npc.add_directive(go.ptr);
+                    npc.add_directive(stay);
+                    npc.add_directive(go);
                     npc.restart_directives();
                 }
             }
@@ -603,7 +592,7 @@ public partial class BattleEncounter
         {
             EncounterSolar solar = (EncounterSolar)
                 solars!.find(((SolarStateMessage)message2).@object)!;
-            if (!solars.find(solar.kind, OBJECT_ALIVE, OBJECT_TARGET).empty())
+            if (solars.find(solar.kind, OBJECT_ALIVE, EncounterObjectFlags.Target).Count > 0)
             {
                 return true;
             }
@@ -616,17 +605,17 @@ public partial class BattleEncounter
                     remove_objective(OBJECTIVE_KILL_OTHER_SOLARS);
                     break;
             }
-            if (!solars.find(-1, OBJECT_ALIVE, OBJECT_TARGET).empty())
+            if (solars.find(-1, OBJECT_ALIVE, EncounterObjectFlags.Target).Count > 0)
             {
                 return true;
             }
-            if (objectives.size() == 1 && find_objective(OBJECTIVE_DONT_KILL_SHIPS) != objectives.end())
+            if (objectives.Count == 1 && has_objective(OBJECTIVE_DONT_KILL_SHIPS))
             {
                 remove_objective(OBJECTIVE_DONT_KILL_SHIPS);
             }
             if (!desc.Arrow()!.main_battle.groups.has_waiting() && !has_loot_objectives() && !has_ship_objectives())
             {
-                if (find_objective(OBJECTIVE_RETURN_TO_BATTLE) != objectives.end())
+                if (has_objective(OBJECTIVE_RETURN_TO_BATTLE))
                 {
                     remove_objective(OBJECTIVE_RETURN_TO_BATTLE);
                     left_time = -1.0f;
@@ -679,29 +668,29 @@ public partial class BattleEncounter
         {
             radius = BATTLE_RADIUS;
 
-            EncounterObjectList defensive = solars!.find(1, OBJECT_ALIVE, OBJECT_TARGET);
-            if (!defensive.empty())
+            EncounterObjectList defensive = solars!.find(1, OBJECT_ALIVE, EncounterObjectFlags.Target);
+            if (defensive.Count > 0)
             {
                 EncounterObjective? objective = desc.Arrow()!.main_solars.table[OBJECTIVE_KILL_OTHER_SOLARS];
-                ((EncounterObjectsObjective)objective!).set_objects(defensive, get_players(), OBJECT_TARGET,
+                ((EncounterObjectsObjective)objective!).set_objects(defensive, get_players(), EncounterObjectFlags.Target,
                     system, position);
                 add_objective(OBJECTIVE_KILL_OTHER_SOLARS, objective);
             }
 
-            EncounterObjectList big = solars.find(0, OBJECT_ALIVE, OBJECT_TARGET);
-            if (!big.empty())
+            EncounterObjectList big = solars.find(0, OBJECT_ALIVE, EncounterObjectFlags.Target);
+            if (big.Count > 0)
             {
                 EncounterObjective? objective = desc.Arrow()!.main_solars.table[OBJECTIVE_KILL_BIG_SOLAR];
-                ((EncounterObjectsObjective)objective!).set_objects(big, get_players(), OBJECT_TARGET,
+                ((EncounterObjectsObjective)objective!).set_objects(big, get_players(), EncounterObjectFlags.Target,
                     system, position);
                 add_objective(OBJECTIVE_KILL_BIG_SOLAR, objective);
             }
 
-            if (!battle.groups.empty())
+            if (battle.groups.Count != 0)
             {
-                if (battle.groups.front().spawn_kind != SPAWN_AFTER_START)
+                if (battle.groups[0].spawn_kind != SPAWN_AFTER_START)
                 {
-                    spawn_group(battle.groups.front().get_id(), battle, TRIGGER_MAIN_BATTLE_SPAWN);
+                    spawn_group(battle.groups[0].get_id(), battle, TRIGGER_MAIN_BATTLE_SPAWN);
                 }
                 foreach (EncounterShipGroup group in battle.groups)
                 {
@@ -751,7 +740,7 @@ public partial class BattleEncounter
         {
             EncounterSolar solar = (EncounterSolar)
                 solars!.find(((SolarStateMessage)message3).@object)!;
-            if (solars.find(solar.kind, OBJECT_ALIVE, OBJECT_TARGET).empty())
+            if (solars.find(solar.kind, OBJECT_ALIVE, EncounterObjectFlags.Target).Count == 0)
             {
                 switch (solar.kind)
                 {
@@ -762,7 +751,7 @@ public partial class BattleEncounter
                         remove_objective(OBJECTIVE_KILL_OTHER_SOLARS);
                         break;
                 }
-                if (objectives.size() == 1 && find_objective(OBJECTIVE_DONT_KILL_SHIPS) != objectives.end())
+                if (objectives.Count == 1 && has_objective(OBJECTIVE_DONT_KILL_SHIPS))
                 {
                     remove_objective(OBJECTIVE_DONT_KILL_SHIPS);
                 }
@@ -788,14 +777,14 @@ public partial class BattleEncounter
         if (message != null)
         {
             uint client = ((EncounterEventMessage)message).value;
-            StdMap<uint, MPlayer?> players = get_player_map();
-            StdMap<uint, MPlayer?>.Iterator it = players.find(client);
-            if (it != players.end() && it.Value.second!.has_ship())
+            SortedDictionary<uint, MPlayer?> players = get_player_map();
+            bool itFound = players.TryGetValue(client, out MPlayer? itValue);
+            if (itFound && itValue!.has_ship())
             {
                 EncounterObjectList list = loot!.find(0, PART_CRITICAL_LOOT, 0, OBJECT_CARRIED, client);
-                if (!list.empty())
+                if (list.Count > 0)
                 {
-                    drop_loot((EncounterLoot?)list.front());
+                    drop_loot((EncounterLoot?)list[0]);
                 }
             }
             return false;
@@ -815,8 +804,8 @@ public partial class BattleEncounter
                 case LOOT_GOAL_RETURN:
                 {
                     MPlayer? player = FindPlayerByShip(tractored.value);
-                    StdMap<uint, MPlayer?> players = get_player_map();
-                    if (players.find(player!.get_client()) == players.end())
+                    SortedDictionary<uint, MPlayer?> players = get_player_map();
+                    if (!players.ContainsKey(player!.get_client()))
                     {
                         drop_loot(item);
                         break;
@@ -833,8 +822,7 @@ public partial class BattleEncounter
                     Matrix3 orientation = default;
                     Pub.SpaceObj.GetLocation(dock, ref at, ref orientation);
 
-                    StdVector<uint> ids = new();
-                    ids.push_back(dock);
+                    List<uint> ids = [dock];
                     EncounterObjective? objective = desc.Arrow()!.spawner.table[OBJECTIVE_RETURN_LOOT];
                     ((EncounterObjectsObjective)objective!).set_object_ids(ids, get_players(),
                         @base.get_system()!.get_id(), at);
@@ -845,8 +833,8 @@ public partial class BattleEncounter
                 case LOOT_GOAL_TRACTOR:
                 {
                     MPlayer? player = FindPlayerByShip(tractored.value);
-                    StdMap<uint, MPlayer?> players = get_player_map();
-                    if (players.find(player!.get_client()) != players.end())
+                    SortedDictionary<uint, MPlayer?> players = get_player_map();
+                    if (players.ContainsKey(player!.get_client()))
                     {
                         remove_objective(OBJECTIVE_TRACTOR_LOOT);
                         set_state(ENCOUNTER_SUCCESS);
@@ -882,23 +870,23 @@ public partial class BattleEncounter
                 remove_objective(OBJECTIVE_TRACTOR_LOOT);
 
                 EncounterObjectList list = new();
-                list.push_back(item);
+                list.Add(item);
                 EncounterObjective? objective = desc.Arrow()!.spawner.table[OBJECTIVE_TRACTOR_LOOT];
-                ((EncounterObjectsObjective)objective!).set_objects(list, get_players(), OBJECT_TARGET,
+                ((EncounterObjectsObjective)objective!).set_objects(list, get_players(), EncounterObjectFlags.Target,
                     system, at);
                 add_objective(OBJECTIVE_TRACTOR_LOOT, objective);
             }
             else
             {
                 int type = item.goal == LOOT_GOAL_DESTROY ? OBJECTIVE_DESTROY_LOOT : OBJECTIVE_TRACTOR_LOOT;
-                StdVector<EncounterObjective?>.Iterator it = find_objective(type);
-                if (it == objectives.end())
+                EncounterObjective? found = find_objective(type);
+                if (found == null)
                 {
                     return true;
                 }
                 EncounterObjectList list = loot.find(item.goal, PART_CRITICAL_LOOT, 0, OBJECT_ALIVE, 0);
-                EncounterObjectsObjective objective = (EncounterObjectsObjective)it.Value!;
-                objective.set_objects(list, get_players(), OBJECT_TARGET, system, at);
+                EncounterObjectsObjective objective = (EncounterObjectsObjective)found;
+                objective.set_objects(list, get_players(), EncounterObjectFlags.Target, system, at);
                 restart_objective(objective.get_type());
             }
             return true;
@@ -955,11 +943,11 @@ public partial class BattleEncounter
             (ObjectDestroyedMessage?)GetControllerData(@event, (int)CONTROLLER_MSG_OBJECT_DESTROYED);
         if (kill != null)
         {
-            StdMap<uint, MPlayer?> players = get_player_map();
-            if (players.find(kill.ownerPlayer) != players.end())
+            SortedDictionary<uint, MPlayer?> players = get_player_map();
+            if (players.ContainsKey(kill.ownerPlayer))
             {
                 EncounterObjectList list = loot!.find(0, PART_CRITICAL_LOOT, 0, 0, 0);
-                EncounterLoot? item = list.empty() ? null : (EncounterLoot?)list.front();
+                EncounterLoot? item = list.Count == 0 ? null : (EncounterLoot?)list[0];
                 if (item != null && item.state == OBJECT_CARRIED && item.client == kill.ownerPlayer)
                 {
                     result = 9;
@@ -1045,7 +1033,7 @@ public partial class BattleEncounter
         }
         RemoveEncounterZone(desc.Arrow()!.system!.get_id(), desc.Arrow()!.main_position(), BATTLE_ALERT_RANGE);
 
-        EncounterObjectList ship_list = ships!.find(0, OBJECT_ALIVE, 0);
+        EncounterObjectList ship_list = ships!.find(0, OBJECT_ALIVE, EncounterObjectFlags.None);
         Pub.AI.SetZoneBehaviorParams @params = new();
         @params.mode = 2;
         foreach (EncounterObject? ship in ship_list)
@@ -1060,7 +1048,7 @@ public partial class BattleEncounter
             }
         }
 
-        EncounterObjectList solar_list = solars!.find(-1, OBJECT_ALIVE, 0);
+        EncounterObjectList solar_list = solars!.find(-1, OBJECT_ALIVE, EncounterObjectFlags.None);
         foreach (EncounterObject? solar in solar_list)
         {
             desc.Arrow()!.system!.set_far_solar(solar!.get_object(), true);
@@ -1082,9 +1070,9 @@ public partial class BattleEncounter
         on_players_changed(get_players());
     }
 
-    public virtual void on_players_changed(StdVector<MPlayer?>? players)
+    public virtual void on_players_changed(List<MPlayer?>? players)
     {
-        EncounterObjectList ship_list = ships!.find(0, OBJECT_ALIVE, 0);
+        EncounterObjectList ship_list = ships!.find(0, OBJECT_ALIVE, EncounterObjectFlags.None);
         foreach (EncounterObject? ship in ship_list)
         {
             foreach (MPlayer? player in players!)
@@ -1093,7 +1081,7 @@ public partial class BattleEncounter
             }
         }
 
-        EncounterObjectList solar_list = solars!.find(-1, OBJECT_ALIVE, 0);
+        EncounterObjectList solar_list = solars!.find(-1, OBJECT_ALIVE, EncounterObjectFlags.None);
         foreach (EncounterObject? solar in solar_list)
         {
             foreach (MPlayer? player in players!)
@@ -1130,7 +1118,7 @@ public partial class BattleEncounter
     public void on_timeout()
     {
         FmtStr? text = desc.Arrow()!.reward_text.get_text(this);
-        StdVector<MPlayer?> players = get_players();
+        List<MPlayer?> players = get_players();
 
         foreach (MPlayer? player in players)
         {
@@ -1139,40 +1127,37 @@ public partial class BattleEncounter
                 Vector offset = player.get_position() - position;
                 if (offset.Y * offset.Y + offset.Z * offset.Z + offset.X * offset.X < BATTLE_ALERT_RANGE * BATTLE_ALERT_RANGE)
                 {
-                    player.set_flags(4);
+                    player.set_flags(PlayerFlags.ClampAttitudes);
                     player.set_flags_timer(BATTLE_END_FLAGS_TIME);
                     continue;
                 }
             }
-            player.set_flags(0);
+            player.set_flags(PlayerFlags.None);
         }
 
-        Pub.Player.DisplayMissionMessage(players.front()!.get_client(), text!, MISSION_MESSAGE_SUCCESS, true);
+        Pub.Player.DisplayMissionMessage(players[0]!.get_client(), text!, MISSION_MESSAGE_SUCCESS, true);
     }
 
     public void spawn_group(int id, BattleShipSpawner? spawner, uint trigger)
     {
         EncounterShipGroups groups = spawner!.groups;
-        StdVector<EncounterShipGroup>.Iterator group = groups.begin();
-        while (group != groups.end() && group.Value.get_id() != id)
-        {
-            ++group;
-        }
+        int index = groups.FindIndex(candidate => candidate.get_id() == id);
 
-        if (group == groups.end() || group.Value.spawned)
+        if (index == -1 || groups[index].spawned)
         {
             return;
         }
-        if (group.Value.ends_ship_objectives)
+        EncounterShipGroup group = groups[index];
+        if (group.ends_ship_objectives)
         {
             start_main_battle();
         }
-        spawn_ships(group.Value, group != groups.begin());
+        spawn_ships(group, index != 0);
 
-        EncounterObjectList list = ships!.find_group(group.Value.get_id());
+        EncounterObjectList list = ships!.find_group(group.get_id());
         add_ship_objectives(list, spawner.table);
 
-        if (group.Value.attitude > REP_NEUTRAL)
+        if (group.attitude > REP_NEUTRAL)
         {
             if (!friendly_spawned)
             {
@@ -1208,31 +1193,32 @@ public partial class BattleEncounter
             }
         }
 
-        StdVector<EncounterShipGroup>.Iterator next = group + 1;
-        while (next != groups.end() && next.Value.spawned)
+        int next_index = index + 1;
+        while (next_index < groups.Count && groups[next_index].spawned)
         {
-            ++next;
+            next_index++;
         }
-        if (next == groups.end())
+        if (next_index == groups.Count)
         {
             return;
         }
+        EncounterShipGroup next = groups[next_index];
 
         ShipCountTrigger none_left = new(trigger, get_id(), ships.ships, 0);
-        none_left.set_object((uint)next.Value.get_id());
+        none_left.set_object((uint)next.get_id());
         add_state_trigger(none_left);
-        switch (next.Value.spawn_kind)
+        switch (next.spawn_kind)
         {
             case SPAWN_AFTER_PREVIOUS:
             {
-                EncounterValueMessage spawn = new((uint)next.Value.get_id());
-                send_delayed_message_to_me(spawn, (float)next.Value.spawn_value, SM_SCOPE_CURRENT_STATE, 0);
+                EncounterValueMessage spawn = new((uint)next.get_id());
+                send_delayed_message_to_me(spawn, (float)next.spawn_value, SM_SCOPE_CURRENT_STATE, 0);
                 break;
             }
             case SPAWN_SHIPS_LEFT:
             {
-                ShipCountTrigger left = new(trigger, get_id(), ships.ships, next.Value.spawn_value);
-                left.set_object((uint)next.Value.get_id());
+                ShipCountTrigger left = new(trigger, get_id(), ships.ships, next.spawn_value);
+                left.set_object((uint)next.get_id());
                 add_state_trigger(left);
                 break;
             }
@@ -1241,12 +1227,12 @@ public partial class BattleEncounter
 
     public void on_player_entered(uint client, uint system)
     {
-        StdMap<uint, MPlayer?> players = get_player_map();
-        StdMap<uint, MPlayer?>.Iterator it = players.find(client);
-        if (it != players.end() && it.Value.second!.has_ship())
+        SortedDictionary<uint, MPlayer?> players = get_player_map();
+        bool itFound = players.TryGetValue(client, out MPlayer? itValue);
+        if (itFound && itValue!.has_ship())
         {
             desc.Arrow()!.spawner.start_conditions(system == get_system() ? COMM_IN_SPACE_IN_SYSTEM : COMM_IN_SPACE_NOT_IN_SYSTEM,
-                this, it.Value.second);
+                this, itValue);
         }
     }
 }

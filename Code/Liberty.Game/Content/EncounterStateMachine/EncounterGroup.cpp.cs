@@ -1,10 +1,11 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.EncounterGroup_cpp;
 
 public partial class EncounterGroup
 {
-    public EncounterGroup(EncounterDesc? desc) : base(g_message_router)
+    public EncounterGroup(EncounterDesc? desc) : base(ContentModule.Current.g_message_router)
     {
         mission = desc!.mission;
         description = new EncounterDescRef(desc);
@@ -18,7 +19,7 @@ public partial class EncounterGroup
 
         if (!Pub.SinglePlayer())
         {
-            g_battle_return_time = BATTLE_RETURN_TIME_MP;
+            ContentModule.Current.g_battle_return_time = BATTLE_RETURN_TIME_MP;
         }
 
         solars = new EncounterSolarMachine(get_id());
@@ -84,7 +85,7 @@ public partial class EncounterGroup
 
     public virtual uint get_system()
     {
-        if (!tasks.empty())
+        if (tasks.Count > 0)
         {
             uint system = 0;
             foreach (EncounterObjective? objective in objectives)
@@ -98,12 +99,12 @@ public partial class EncounterGroup
         return description.desc!.system!.get_id();
     }
 
-    public StdVector<MPlayer?> get_players()
+    public List<MPlayer?> get_players()
     {
         return mission!.get_players();
     }
 
-    public StdMap<uint, MPlayer?> get_player_map()
+    public SortedDictionary<uint, MPlayer?> get_player_map()
     {
         return mission!.get_player_map();
     }
@@ -123,12 +124,12 @@ public partial class EncounterGroup
 
                 case COMM_BIG_SOLAR:
                 {
-                    EncounterObjectList list = solars!.find(0, OBJECT_ALIVE, 0);
-                    if (list.empty())
+                    EncounterObjectList list = solars!.find(0, OBJECT_ALIVE, EncounterObjectFlags.None);
+                    if (list.Count == 0)
                     {
                         return false;
                     }
-                    rule.sender = list.front()!.get_object();
+                    rule.sender = list[0]!.get_object();
                     return true;
                 }
 
@@ -171,13 +172,13 @@ public partial class EncounterGroup
         switch (rule!.audience)
         {
             case COMM_PLAYER:
-                rule.clients.push_back(player!.get_client());
+                rule.clients.Add(player!.get_client());
                 return true;
 
             case COMM_ALL_PLAYERS:
                 foreach (MPlayer? other_player in get_players())
                 {
-                    rule.clients.push_back(other_player!.get_client());
+                    rule.clients.Add(other_player!.get_client());
                 }
                 return true;
 
@@ -189,7 +190,7 @@ public partial class EncounterGroup
                 {
                     if (other_player!.has_ship() && (other_player.get_system()!.get_id() == get_system()) == in_system)
                     {
-                        rule.clients.push_back(other_player.get_client());
+                        rule.clients.Add(other_player.get_client());
                     }
                 }
                 return true;
@@ -207,7 +208,7 @@ public partial class EncounterGroup
                         float distance = (other_player.get_ship()!.get_position() - center).MagnitudeSquared();
                         if (in_range ? distance <= BATTLE_COMM_RANGE_SQUARED : distance > BATTLE_COMM_RANGE_SQUARED)
                         {
-                            rule.clients.push_back(other_player.get_client());
+                            rule.clients.Add(other_player.get_client());
                         }
                     }
                 }
@@ -223,84 +224,88 @@ public partial class EncounterGroup
 
         MissionObjective? task = objective.create(mission, this);
         task!.update_text();
-        objectives.push_back(objective);
-        tasks.push_back(task);
+        objectives.Add(objective);
+        tasks.Add(task);
         update_objectives();
     }
 
-    public void insert_objective(int type, EncounterObjective? objective, StdVector<EncounterObjective?>.Iterator where)
+    public void insert_objective(int type, EncounterObjective? objective, int where)
     {
         objective!.type = type;
 
         MissionObjective? task = objective.create(mission, this);
         task!.update_text();
 
-        StdList<MissionObjective?>.Iterator at = FindTask(tasks, where - objectives.begin());
-        objectives.insert(where, objective);
-        tasks.insert(at, task);
+        int at = FindTask(tasks, where);
+        objectives.Insert(where, objective);
+        tasks.Insert(at, task);
         update_objectives();
     }
 
     public void restart_objective(int type)
     {
-        StdVector<EncounterObjective?>.Iterator it = find_objective(type);
-        if (it == objectives.end())
+        int index = find_objective_index(type);
+        if (index < 0)
         {
             return;
         }
 
-        StdList<MissionObjective?>.Iterator at = FindTask(tasks, it - objectives.begin());
-        EncounterObjective? objective = it.Value;
-        it = objectives.erase(it);
-        tasks.delete_range(at, Std.next(at));
-        insert_objective(type, objective, it);
+        int at = FindTask(tasks, index);
+        EncounterObjective? objective = objectives[index];
+        objectives.RemoveAt(index);
+        tasks.delete_range(at, at + 1);
+        insert_objective(type, objective, index);
     }
 
     public void remove_objective(int type)
     {
-        StdVector<EncounterObjective?>.Iterator it = find_objective(type);
-        if (it == objectives.end())
+        int index = find_objective_index(type);
+        if (index < 0)
         {
             return;
         }
 
-        StdList<MissionObjective?>.Iterator at = FindTask(tasks, it - objectives.begin());
-        objectives.erase(it);
-        tasks.delete_range(at, Std.next(at));
+        int at = FindTask(tasks, index);
+        objectives.RemoveAt(index);
+        tasks.delete_range(at, at + 1);
         update_objectives();
     }
 
-    public StdVector<EncounterObjective?>.Iterator find_objective(int type)
+    public int find_objective_index(int type)
     {
-        for (StdVector<EncounterObjective?>.Iterator it = objectives.begin(); it != objectives.end(); ++it)
-        {
-            if (it.Value!.get_type() == type)
-            {
-                return it;
-            }
-        }
-        return objectives.end();
+        return objectives.FindIndex(objective => objective!.get_type() == type);
+    }
+
+    public EncounterObjective? find_objective(int type)
+    {
+        int index = find_objective_index(type);
+        return index < 0 ? null : objectives[index];
+    }
+
+    public bool has_objective(int type)
+    {
+        return find_objective_index(type) >= 0;
     }
 
     public bool has_ship_objectives()
     {
-        return find_objective(OBJECTIVE_KILL_BIG_SHIPS) != objectives.end() ||
-            find_objective(OBJECTIVE_KILL_BIG_SOLAR) != objectives.end() ||
-            find_objective(OBJECTIVE_KILL_SHIPS) != objectives.end() ||
-            find_objective(OBJECTIVE_KILL_OTHER_SOLARS) != objectives.end();
+        return has_objective(OBJECTIVE_KILL_BIG_SHIPS) ||
+            has_objective(OBJECTIVE_KILL_BIG_SOLAR) ||
+            has_objective(OBJECTIVE_KILL_SHIPS) ||
+            has_objective(OBJECTIVE_KILL_OTHER_SOLARS);
     }
 
     public bool has_loot_objectives()
     {
-        return find_objective(OBJECTIVE_DESTROY_LOOT) != objectives.end() ||
-            find_objective(OBJECTIVE_TRACTOR_LOOT) != objectives.end() ||
-            find_objective(OBJECTIVE_RETURN_LOOT) != objectives.end() ||
-            find_objective(OBJECTIVE_JETTISON_LOOT) != objectives.end();
+        return has_objective(OBJECTIVE_DESTROY_LOOT) ||
+            has_objective(OBJECTIVE_TRACTOR_LOOT) ||
+            has_objective(OBJECTIVE_RETURN_LOOT) ||
+            has_objective(OBJECTIVE_JETTISON_LOOT);
     }
 
     public virtual void update_objectives()
     {
-        StdVector<MPlayer?> players = get_players().Clone();
+        List<MPlayer?> players = new(get_players());
         foreach (MPlayer? player in players)
         {
             if (player!.get_system_id() == get_system())
@@ -312,7 +317,7 @@ public partial class EncounterGroup
 
     public virtual void send_temporary_objectives()
     {
-        StdVector<MPlayer?> players = get_players().Clone();
+        List<MPlayer?> players = new(get_players());
         foreach (MPlayer? player in players)
         {
             mission!.get_player(player!.get_client())!.send_temporary_objective();
@@ -331,26 +336,26 @@ public partial class EncounterGroup
         MPlayer? owner = player.record;
         bool changed = false;
 
-        StdList<MissionObjective?>.Iterator first = list.begin();
-        if (!owner!.has_ship() && first != list.end())
+        int first = 0;
+        if (!owner!.has_ship() && first != list.Count)
         {
             ++first;
         }
-        while (first != list.end() && first.Value!.get_type() == 5)
+        while (first != list.Count && list[first]!.get_type() == 5)
         {
             ++first;
         }
 
-        StdList<MissionObjective?>.Iterator last = first;
-        while (last != list.end() && last.Value!.get_type() != 8 && last.Value.get_type() != 5)
+        int last = first;
+        while (last != list.Count && list[last]!.get_type() != 8 && list[last]!.get_type() != 5)
         {
             ++last;
         }
 
-        if (!EqualObjectives(first, last, tasks.begin(), tasks.end()))
+        if (!EqualObjectives(list, first, last, tasks))
         {
             list.delete_range(first, last);
-            list.insert_clones(last, tasks, mission);
+            list.insert_clones(first, tasks, mission);
             changed = true;
         }
 
@@ -365,7 +370,7 @@ public partial class EncounterGroup
             if (!player.in_trade_lane)
             {
                 player.in_trade_lane = true;
-                if (!list.empty())
+                if (list.Count > 0)
                 {
                     MissionObjective? objective = list.front();
                     if (objective!.get_type() == 5 &&
@@ -383,16 +388,14 @@ public partial class EncounterGroup
             update_path(player, ref path_changed);
             if (path_changed)
             {
-                StdList<MissionObjective?>.Iterator it = list.begin();
                 int count = 0;
-                while (it != list.end() && it.Value!.get_type() == 5)
+                while (count < list.Count && list[count]!.get_type() == 5)
                 {
-                    ++it;
                     ++count;
                 }
-                if (count == 1 && it != list.end())
+                if (count == 1 && count < list.Count)
                 {
-                    it.Value!.objective.state |= 0x50;
+                    list[count]!.objective.changes |= Pub.Player.ObjectiveChanges.Queued | Pub.Player.ObjectiveChanges.QueueAgain;
                 }
             }
         }
@@ -413,16 +416,16 @@ public partial class EncounterGroup
         ObjectiveList list = player!.objectives;
 
         Vector target = default;
-        if (objectives.empty() || !objectives.front()!.get_position(ref target))
+        if (objectives.Count == 0 || !objectives[0]!.get_position(ref target))
         {
-            if (!list.empty())
+            if (list.Count > 0)
             {
                 DropPathObjectives(list, ref changed);
             }
             return;
         }
 
-        EncounterObjective? objective = objectives.front();
+        EncounterObjective? objective = objectives[0];
         SystemInfo? system = GetSystemInfo(get_system());
         MPlayer? owner = player.record;
         if (owner!.get_position().Equal(new Vector(0.0f, 0.0f, 0.0f), 1.0f))
@@ -430,7 +433,7 @@ public partial class EncounterGroup
             return;
         }
 
-        StdList<GuideWaypoint> waypoints = new(() => new GuideWaypoint());
+        List<GuideWaypoint> waypoints = new();
         PlanWaypoints(system, owner.get_position(), target, waypoints, 0.1f);
 
         int first_ids = 0;
@@ -447,12 +450,7 @@ public partial class EncounterGroup
                 break;
         }
 
-        StdList<MissionObjective?>.Iterator first = list.begin();
-        StdList<MissionObjective?>.Iterator? after = null;
-        if (!owner.has_ship() && !list.empty())
-        {
-            after = first;
-        }
+        bool after_first = !owner.has_ship() && list.Count > 0;
 
         uint nearest = 0;
         if (objective!.type == OBJECTIVE_RETURN_LOOT)
@@ -464,12 +462,12 @@ public partial class EncounterGroup
         }
 
         changed = mission!.set_route_objectives(system, waypoints, list, first_ids, 1, 1, nearest, (owner.has_ship() ? 0x50 : 0) | 0x0A, 9,
-            10, after);
+            10, after_first);
     }
 
     public virtual void on_player(MPlayer? player)
     {
-        EncounterObjectList ship_list = ships!.find(0, OBJECT_ALIVE, 0);
+        EncounterObjectList ship_list = ships!.find(0, OBJECT_ALIVE, EncounterObjectFlags.None);
         foreach (EncounterObject? ship in ship_list)
         {
             if (ship!.attitude != ENCOUNTER_NO_ATTITUDE)
@@ -478,7 +476,7 @@ public partial class EncounterGroup
             }
         }
 
-        EncounterObjectList solar_list = solars!.find(-1, OBJECT_ALIVE, 0);
+        EncounterObjectList solar_list = solars!.find(-1, OBJECT_ALIVE, EncounterObjectFlags.None);
         foreach (EncounterObject? solar in solar_list)
         {
             if (solar!.attitude != ENCOUNTER_NO_ATTITUDE)
@@ -492,7 +490,7 @@ public partial class EncounterGroup
     {
         on_player(FindPlayer(client));
 
-        for (int i = 0; i < objectives.size(); i++)
+        for (int i = 0; i < objectives.Count; i++)
         {
             if (objectives[i]!.get_kind() == 3)
             {
@@ -513,11 +511,11 @@ public partial class EncounterGroup
         remove_objective(OBJECTIVE_KILL_SHIPS);
         remove_objective(OBJECTIVE_KILL_BIG_SHIPS);
 
-        EncounterObjectList list = ships!.find(0, OBJECT_ALIVE, OBJECT_TARGET);
+        EncounterObjectList list = ships!.find(0, OBJECT_ALIVE, EncounterObjectFlags.Target);
         foreach (EncounterObject? it in list)
         {
             EncounterObject? ship = ships.find(it!.@object);
-            ship!.flags = 0;
+            ship!.flags = EncounterObjectFlags.None;
             foreach (MPlayer? player in get_players())
             {
                 Pub.Player.MarkObj(player!.get_client(), ship.@object, 0);
@@ -530,11 +528,11 @@ public partial class EncounterGroup
         remove_objective(OBJECTIVE_KILL_BIG_SOLAR);
         remove_objective(OBJECTIVE_KILL_OTHER_SOLARS);
 
-        EncounterObjectList list = solars!.find(-1, OBJECT_ALIVE, OBJECT_TARGET);
+        EncounterObjectList list = solars!.find(-1, OBJECT_ALIVE, EncounterObjectFlags.Target);
         foreach (EncounterObject? it in list)
         {
             EncounterObject? solar = solars.find(it!.@object);
-            solar!.flags = 0;
+            solar!.flags = EncounterObjectFlags.None;
             foreach (MPlayer? player in get_players())
             {
                 Pub.Player.MarkObj(player!.get_client(), solar.@object, 0);
@@ -547,14 +545,14 @@ public partial class EncounterGroup
         int role = ((EncounterShip)ships!.find(ship)!).role;
         if (role == SHIP_ROLE_BIG)
         {
-            if (ships.find(SHIP_ROLE_BIG, OBJECT_ALIVE, OBJECT_TARGET).empty())
+            if (ships.find(SHIP_ROLE_BIG, OBJECT_ALIVE, EncounterObjectFlags.Target).Count == 0)
             {
                 remove_objective(OBJECTIVE_KILL_BIG_SHIPS);
             }
         }
         else if (role == SHIP_ROLE_DEFENSIVE)
         {
-            if (ships.find(SHIP_ROLE_DEFENSIVE, OBJECT_ALIVE, OBJECT_TARGET).empty())
+            if (ships.find(SHIP_ROLE_DEFENSIVE, OBJECT_ALIVE, EncounterObjectFlags.Target).Count == 0)
             {
                 remove_objective(OBJECTIVE_KILL_SHIPS);
             }
@@ -568,30 +566,29 @@ public partial class EncounterGroup
 
         foreach (EncounterObject? @object in ships)
         {
-            if ((@object!.flags & OBJECT_TARGET) == 0)
+            if (!@object!.flags.HasFlag(EncounterObjectFlags.Target))
             {
                 continue;
             }
 
             EncounterShip ship = (EncounterShip)@object;
             int type = ship.role == SHIP_ROLE_DEFENSIVE ? OBJECTIVE_KILL_SHIPS : OBJECTIVE_KILL_BIG_SHIPS;
-            StdVector<EncounterObjective?>.Iterator objective = find_objective(type);
-            if (objective == objectives.end())
+            EncounterObjective? objective = find_objective(type);
+            if (objective == null)
             {
-                StdMap<int, EncounterObjective?>.Iterator rule = table.find(type);
-                if (rule != table.end())
+                if (table.TryGetValue(type, out EncounterObjective? rule))
                 {
-                    ((EncounterObjectsObjective)rule.Value.second!).set_objects(ships, get_players(), OBJECT_TARGET,
+                    ((EncounterObjectsObjective)rule!).set_objects(ships, get_players(), EncounterObjectFlags.Target,
                         system, position);
-                    add_objective(type, rule.Value.second);
+                    add_objective(type, rule);
                 }
             }
             else
             {
-                EncounterObjectList list = this.ships!.find(ship.role, OBJECT_ALIVE, OBJECT_TARGET);
-                ((EncounterObjectsObjective)objective.Value!).set_objects(list, get_players(), OBJECT_TARGET,
+                EncounterObjectList list = this.ships!.find(ship.role, OBJECT_ALIVE, EncounterObjectFlags.Target);
+                ((EncounterObjectsObjective)objective).set_objects(list, get_players(), EncounterObjectFlags.Target,
                     system, position);
-                restart_objective(objective.Value!.get_type());
+                restart_objective(objective.get_type());
             }
 
             remove_objective(OBJECTIVE_DONT_KILL_SHIPS);
@@ -599,10 +596,10 @@ public partial class EncounterGroup
             break;
         }
 
-        if (!ships.empty() && ships.front()!.attitude < REP_NEUTRAL && table.find(OBJECTIVE_DONT_KILL_SHIPS) != table.end() && !done &&
-            find_objective(OBJECTIVE_DONT_KILL_SHIPS) == objectives.end() &&
-            find_objective(OBJECTIVE_KILL_SHIPS) == objectives.end() &&
-            find_objective(OBJECTIVE_KILL_BIG_SHIPS) == objectives.end())
+        if (ships.Count > 0 && ships[0]!.attitude < REP_NEUTRAL && table.ContainsKey(OBJECTIVE_DONT_KILL_SHIPS) && !done &&
+            !has_objective(OBJECTIVE_DONT_KILL_SHIPS) &&
+            !has_objective(OBJECTIVE_KILL_SHIPS) &&
+            !has_objective(OBJECTIVE_KILL_BIG_SHIPS))
         {
             add_objective(OBJECTIVE_DONT_KILL_SHIPS, table[OBJECTIVE_DONT_KILL_SHIPS]);
         }
@@ -662,7 +659,7 @@ public partial class EncounterGroup
         record.kind = part.kind;
         if (record.kind == PART_CRITICAL_LOOT)
         {
-            record.flags = OBJECT_TARGET;
+            record.flags = EncounterObjectFlags.Target;
             if (record.goal != LOOT_GOAL_DESTROY)
             {
                 Pub.SpaceObj.SetInvincible2(record.@object, false, true, 1.0f);
@@ -675,16 +672,15 @@ public partial class EncounterGroup
     {
         group!.spawned = true;
 
-        StdList<NpcShipInfo> created = new(() => new NpcShipInfo());
-        StdVector<EncounterShip> records = new(() => new EncounterShip());
-        records.reserve(group.ships.size());
+        List<NpcShipInfo> created = new();
+        List<EncounterShip> records = new(group.ships.Count);
 
         uint system_id = group.system!.get_id();
         Vector place = default;
         if (!main)
         {
             Pub.SpaceObj.PosSelectionType type = (Pub.SpaceObj.PosSelectionType)3;
-            if (Pub.SpaceObj.GetEmptyPos(system_id, new Transform(group.transform.Translation), 350.0f, 50.0f, type, ref place) != 0)
+            if (!Pub.SpaceObj.GetEmptyPos(system_id, new Transform(group.transform.Translation), 350.0f, 50.0f, type, ref place))
             {
                 Pub.SpaceObj.GetEmptyPos(system_id, new Transform(group.transform.Translation + new Vector(0.0f, 250.0f, 0.0f)),
                     350.0f, 50.0f, type, ref place);
@@ -693,80 +689,76 @@ public partial class EncounterGroup
         else
         {
             Pub.SpaceObj.PosSelectionType type = (Pub.SpaceObj.PosSelectionType)2;
-            if (Pub.SpaceObj.GetEmptyPos(system_id, new Transform(group.transform.Translation), 2625.0f, 1000.0f, type,
-                ref place) != 0)
+            if (!Pub.SpaceObj.GetEmptyPos(system_id, new Transform(group.transform.Translation), 2625.0f, 1000.0f, type,
+                ref place))
             {
                 Pub.SpaceObj.GetEmptyPos(system_id, new Transform(group.transform.Translation + new Vector(0.0f, 150.0f, 0.0f)),
                     2625.0f, 250.0f, type, ref place);
             }
         }
 
-        for (StdVector<EncounterShipSpawn>.Iterator spawn = group.ships.begin(); spawn != group.ships.end(); ++spawn)
+        for (int index = 0; index < group.ships.Count; index++)
         {
-            created.push_back(new NpcShipInfo());
-            records.push_back(new EncounterShip());
+            EncounterShipSpawn spawn = group.ships[index];
+            NpcShipInfo info = new();
+            created.Add(info);
+            EncounterShip ship = new();
+            records.Add(ship);
 
-            EncounterShip ship = records.back();
-            NpcShipInfo info = created.back();
-            SpaceNpc npc = spawn.Value.npc;
+            SpaceNpc npc = spawn.npc;
 
             NpcRepInfo name = new();
-            if (spawn.Value.name != null)
+            if (spawn.name != null)
             {
-                name.CopyFrom(spawn.Value.name);
-                CreateNpcRep(name, ref info.rep.Out());
+                name.CopyFrom(spawn.name);
+                info.rep.release();
+                CreateNpcRep(name, ref info.rep.@object);
             }
-            else if (spawn.Value.random_name)
+            else if (spawn.random_name)
             {
                 PickNpcGender(npc.affiliation, name);
                 CreateNpcName(npc.affiliation, new NpcNameInfo(), name, true);
-                CreateNpcRep(name, ref info.rep.Out());
+                info.rep.release();
+                CreateNpcRep(name, ref info.rep.@object);
             }
             else
             {
-                CreateNpcRep(npc, ref info.rep.Out());
+                info.rep.release();
+                CreateNpcRep(npc, ref info.rep.@object);
             }
 
-            info.nickname = spawn.Value.nickname;
-            SetNpcShipArch(info, npc.npc_ship_arch.id, in global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>(),
-                in global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>());
+            info.nickname = spawn.nickname;
+            SetNpcShipArch(info, npc.npc_ship_arch.id);
             PickNpcLooks(npc.affiliation, name.gender, info);
             info.creation_type = 1;
             info.orientation = group.transform.Orientation;
             info.controller = mission!.id;
-            info.labels.CopyFrom(spawn.Value.labels);
-            info.cargo.CopyFrom(spawn.Value.cargo);
-            info.priority = (Pub.AI.DirectivePriority)spawn.Value.ol_priority;
-            info.hit_points = spawn.Value.hit_points;
+            info.labels.Clear();
+            info.labels.AddRange(spawn.labels);
+            info.cargo.Clear();
+            info.cargo.AddRange(spawn.cargo);
+            info.priority = (Pub.AI.DirectivePriority)spawn.ol_priority;
+            info.hit_points = spawn.hit_points;
 
-            ship.name = spawn.Value.nickname;
             ship.state = OBJECT_ALIVE;
-            ship.parts.CopyFromDeep(spawn.Value.parts);
+            EncounterObject.CopyParts(ship.parts, spawn.parts);
             ship.group = group.get_id();
-            ship.flags = spawn.Value.flags;
+            ship.flags = spawn.flags;
             ship.attitude = group.attitude;
-            ship.role = spawn.Value.role;
+            ship.role = spawn.role;
             ship.hostile = npc.affiliation == description.desc!.enemy_group;
 
-            using ComPtr<NpcDirective> stay = new();
-            ref NpcDirective? stay_slot = ref stay.Out();
-            object? stay_made = stay_slot;
-            CreateDirective(NPC_DIRECTIVE_STAY_IN_RANGE, ref stay_made);
-            stay_slot = (NpcDirective?)stay_made;
-            ((NpcStayInRangeDirective)stay.ptr!).set_target(group.transform.Translation, BATTLE_STAY_RANGE);
-            info.directives.add(stay.ptr);
+            NpcDirective? stay = CreateDirective(NPC_DIRECTIVE_STAY_IN_RANGE);
+            ((NpcStayInRangeDirective)stay).set_target(group.transform.Translation, BATTLE_STAY_RANGE);
+            info.directives.Add(stay);
 
-            if (spawn == group.ships.begin())
+            if (index == 0)
             {
-                using ComPtr<NpcDirective> go = new();
-                ref NpcDirective? go_slot = ref go.Out();
-                object? go_made = go_slot;
-                CreateDirective(NPC_DIRECTIVE_GOTO_VEC, ref go_made);
-                go_slot = (NpcDirective?)go_made;
-                NpcGotoDirective go_to = (NpcGotoDirective)go.ptr!;
+                NpcDirective? go = CreateDirective(NPC_DIRECTIVE_GOTO_VEC);
+                NpcGotoDirective go_to = (NpcGotoDirective)go;
                 go_to.set_target(group.transform.Translation, 500.0f, NO_TIME, 0, false, false);
                 go_to.op.fireWeapons = 1;
-                info.directives.add(go.ptr);
+                info.directives.Add(go);
             }
         }
 
@@ -775,31 +767,17 @@ public partial class EncounterGroup
             FormUpShips(created, FindFormation(group.formation.id), new Transform(place));
         }
 
-        uint queue = 0;
-        if (group.launch_solar.Length != 0)
+        List<NpcShip?> spawned = new();
+        group.system.create_ships(created, 0, spawned);
+
+        for (int i = 0; i < records.Count; i++)
         {
-            queue = solars!.solars.find(group.launch_solar)!.get_object();
-        }
+            EncounterShip record = records[i];
+            NpcShip spawned_ship = spawned[i]!;
+            record.@object = spawned_ship.get_id();
+            record.npc = spawned_ship;
 
-        StdList<NpcShip?> spawned = new();
-        group.system.create_ships(created, queue, spawned);
-
-        if (queue != 0)
-        {
-            foreach (NpcShipInfo created_info in created)
-            {
-                created_info.Delete();
-            }
-            return;
-        }
-
-        StdList<NpcShip?>.Iterator npc2 = spawned.begin();
-        for (StdVector<EncounterShip>.Iterator it = records.begin(); it != records.end(); ++it, ++npc2)
-        {
-            it.Value.@object = npc2.Value!.get_id();
-            it.Value.npc = npc2.Value;
-
-            Pub.AI.Personality personality = npc2.Value.get_personality()!.Clone();
+            Pub.AI.Personality personality = spawned_ship.get_personality()!.Clone();
             float range = 2.0f * BATTLE_STAY_RANGE;
             personality.job.flee_scene_threat_style = Pub.AI.Personality.TOUGHNESS_TYPE.HARDEST;
             personality.job.scene_toughness_threshold = Pub.AI.Personality.TOUGHNESS_TYPE.HARDEST;
@@ -809,28 +787,28 @@ public partial class EncounterGroup
             personality.job.range_threshold = 0;
             personality.job.attack_order[0].type = 0;
             personality.job.attack_order[0].distance = range;
-            personality.job.attack_order[0].weapons = 1;
+            personality.job.attack_order[0].weapons = AttackWeapons.GUNS;
             personality.job.attack_order[1].type = 8;
             personality.job.attack_order[1].distance = range;
-            personality.job.attack_order[1].weapons = 15;
+            personality.job.attack_order[1].weapons = AttackWeapons.ALL;
             personality.job.attack_order[2].type = 10;
             personality.job.attack_order[2].distance = range;
-            personality.job.attack_order[2].weapons = 15;
+            personality.job.attack_order[2].weapons = AttackWeapons.ALL;
             personality.job.attack_order[3].type = 11;
             personality.job.attack_order[3].distance = range;
-            personality.job.attack_order[3].weapons = 15;
+            personality.job.attack_order[3].weapons = AttackWeapons.ALL;
             personality.job.attack_order[4].type = 12;
 
             Pub.AI.SetPersonalityParams @params = new();
             @params.personalityValid = true;
             @params.personality.CopyFrom(personality);
-            @params.stateGraph = Pub.AI.get_state_graph_id(npc2.Value.get_id());
-            Pub.AI.SubmitState(npc2.Value.get_id(), @params);
+            @params.stateGraph = Pub.AI.get_state_graph_id(spawned_ship.get_id());
+            Pub.AI.SubmitState(spawned_ship.get_id(), @params);
 
-            ships!.add(it.Value);
+            ships!.add(record);
         }
 
-        StdVector<MPlayer?> players = get_players();
+        List<MPlayer?> players = get_players();
         foreach (EncounterShip ship in records)
         {
             if (ship.attitude == ENCOUNTER_NO_ATTITUDE)
@@ -860,7 +838,7 @@ public partial class EncounterGroup
         }
     }
 
-    public virtual void spawn_solars(StdList<EncounterSolarGroup>? groups)
+    public virtual void spawn_solars(List<EncounterSolarGroup>? groups)
     {
         foreach (EncounterSolarGroup group in groups!)
         {
@@ -886,16 +864,15 @@ public partial class EncounterGroup
         info.loadout = group.loadout;
         info.@base = group.@base;
         info.voiceID = group.voice;
-        info.visit = false;
+        info.visit = VisitFlags.NONE;
 
         FmtStr name = new();
         name.begin_mad_lib((uint)(group.solar!.string_id + 329680));
         Pub.Reputation.Alloc(ref info.vibe, name, new FmtStr());
 
         EncounterSolar solar = new();
-        solar.name = group.name;
         solar.state = OBJECT_ALIVE;
-        solar.parts.CopyFromDeep(group.parts);
+        EncounterObject.CopyParts(solar.parts, group.parts);
         solar.kind = group.kind;
         solar.flags = group.flags;
         solar.attitude = group.attitude;
@@ -903,7 +880,7 @@ public partial class EncounterGroup
         solar.hostile = true;
         Pub.Reputation.SetAffiliation(info.vibe, group.faction);
 
-        if (Pub.SpaceObj.CreateSolar(ref solar.@object, info) != 0)
+        if (!Pub.SpaceObj.CreateSolar(ref solar.@object, info))
         {
             return;
         }
@@ -919,7 +896,7 @@ public partial class EncounterGroup
         }
         Pub.AI.SubmitState(solar.@object, @params);
 
-        if ((group.flags & OBJECT_INVINCIBLE) != 0)
+        if (group.flags.HasFlag(EncounterObjectFlags.Invincible))
         {
             Pub.SpaceObj.SetInvincible(solar.@object, true, false, 0.0f);
         }
@@ -939,7 +916,7 @@ public partial class EncounterGroup
 
 internal static partial class EncounterGroup_cpp
 {
-    internal const uint DOCK_OBJECTS = 6295008;
+    internal const ObjectType DOCK_OBJECTS = OBJ_DOCKING_RING | OBJ_JUMP_GATE | OBJ_TRADELANE_RING | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_CAPITAL | OBJ_MINING;
 
     internal static void DropPathObjectives(ObjectiveList list, ref bool changed)
     {
@@ -947,25 +924,29 @@ internal static partial class EncounterGroup_cpp
         {
             changed = true;
         }
-        while (!list.empty() && list.front_type() == 5)
+        while (list.Count > 0 && list.front_type() == 5)
         {
             list.delete_front();
         }
     }
 
-    internal static bool EqualObjectives(StdList<MissionObjective?>.Iterator first, StdList<MissionObjective?>.Iterator last, StdList<MissionObjective?>.Iterator first2, StdList<MissionObjective?>.Iterator last2)
+    internal static bool EqualObjectives(ObjectiveList list, int first, int last, ObjectiveList tasks)
     {
-        for (; first != last && first2 != last2; ++first, ++first2)
+        if (last - first != tasks.Count)
         {
-            if (!first.Value!.equals(first2.Value!))
+            return false;
+        }
+        for (int index = 0; index < tasks.Count; index++)
+        {
+            if (!list[first + index]!.equals(tasks[index]!))
             {
                 return false;
             }
         }
-        return first == last && first2 == last2;
+        return true;
     }
 
-    internal static StdList<MissionObjective?>.Iterator FindTask(ObjectiveList tasks, int index)
+    internal static int FindTask(ObjectiveList tasks, int index)
     {
         foreach (MissionObjective? task in tasks)
         {
@@ -975,8 +956,6 @@ internal static partial class EncounterGroup_cpp
                 break;
             }
         }
-        StdList<MissionObjective?>.Iterator at = tasks.begin();
-        Std.advance(ref at, index);
-        return at;
+        return index;
     }
 }

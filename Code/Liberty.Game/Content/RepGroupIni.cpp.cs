@@ -6,7 +6,7 @@ public partial class KnowRecord
 {
     public bool is_available(MPlayer? player, float reputation)
     {
-        return reputation >= REP_LEVELS[level] && !player!.knows(knowledge);
+        return reputation >= REP_LEVELS[(int)level] && !player!.knows(knowledge);
     }
 
     public bool read(INI_Reader ini)
@@ -70,7 +70,7 @@ public partial class BribeRecord
 
     public bool read(INI_Reader ini)
     {
-        if (Pub.Reputation.GetReputationGroup(ref faction, ini.get_value_string(0)) != 0)
+        if (!Pub.Reputation.GetReputationGroup(ref faction, ini.get_value_string(0)))
         {
             return false;
         }
@@ -88,5 +88,5 @@ public partial class BribeRecord
 
 internal static partial class RepGroupIni_cpp
 {
-    internal static readonly float[] REP_LEVELS = [0.0f, 0.2f, 0.4f, 0.6f];
+    internal static global::System.ReadOnlySpan<float> REP_LEVELS => [0.0f, 0.2f, 0.4f, 0.6f];
 }

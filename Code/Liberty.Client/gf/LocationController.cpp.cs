@@ -41,11 +41,7 @@ public partial class LocationController
 
     public void refresh_inventory()
     {
-        Win3D? window = Win3D_Find("NN_Inventory");
-        if (window != null && window.as_control() != null)
-        {
-            window.as_control()!.handle_message(INVENTORY_GOODS_CHANGED, 0, 0);
-        }
+        (Win3D_Find("NN_Inventory") as NN_Inventory)?.goods_changed();
     }
 
     public void force_release_room(LocationRoomEntry entry)
@@ -79,9 +75,9 @@ public partial class LocationController
             }
             force_release_base(entry.baseData!.get_base_id());
         }
-        bases.clear();
-        room_map.clear();
-        base_map.clear();
+        bases.Clear();
+        room_map.Clear();
+        base_map.Clear();
         NavBar_Close();
     }
 
@@ -100,17 +96,17 @@ public partial class LocationController
                 room_entry.state = null;
                 room_entry.control = null;
                 room_entry.refs = 0;
-                entry.rooms.push_back(room_entry);
+                entry.rooms.Add(room_entry);
             }
-            bases.push_back(entry);
+            bases.Add(entry);
         }
 
         foreach (LocationBaseEntry entry in bases)
         {
-            base_map.insert(StdPair.make_pair<uint, LocationBaseEntry?>(entry.baseData!.get_base_id(), entry));
+            base_map.TryAdd(entry.baseData!.get_base_id(), entry);
             foreach (LocationRoomEntry room_entry in entry.rooms)
             {
-                room_map.insert(StdPair.make_pair<uint, LocationRoomEntry?>(room_entry.roomData!.roomID, room_entry));
+                room_map.TryAdd(room_entry.roomData!.roomID, room_entry);
             }
         }
     }
@@ -135,25 +131,21 @@ public partial class LocationController
 
     public LocationBaseEntry? find_base(uint base_id)
     {
-        var it = base_map.find(base_id);
-        if (it != base_map.end())
+        if (base_map.TryGetValue(base_id, out LocationBaseEntry? entry))
         {
-            return it.Value.second;
+            return entry;
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Could not find base id %d\n", "Lancer/gf/LocationController.cpp", 261,
-            base_id);
+        GameLog.Error($"Lancer/gf/LocationController.cpp(261) : *** ERROR: Could not find base id {base_id}\n");
         return null;
     }
 
     public LocationRoomEntry? find_room(uint location)
     {
-        var it = room_map.find(location);
-        if (it != room_map.end())
+        if (room_map.TryGetValue(location, out LocationRoomEntry? entry))
         {
-            return it.Value.second;
+            return entry;
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Could not find location id %d\n", "Lancer/gf/LocationController.cpp",
-            274, location);
+        GameLog.Error($"Lancer/gf/LocationController.cpp(274) : *** ERROR: Could not find location id {location}\n");
         return null;
     }
 
@@ -176,8 +168,7 @@ public partial class LocationController
         {
             return find_base(roomData.baseID);
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Could not find location %d\n", "Lancer/gf/LocationController.cpp", 297,
-            location);
+        GameLog.Error($"Lancer/gf/LocationController.cpp(297) : *** ERROR: Could not find location {location}\n");
         return null;
     }
 
@@ -220,16 +211,16 @@ public partial class LocationController
         int count = state.news.count();
         if (count > 0)
         {
-            state.news.at(CRuntime.rand() * count / (CRuntime.RAND_MAX + 1))!.get_key();
+            state.news.at(GameRandom.Next(count))!.get_key();
         }
         state.market.init(baseData!.get_price_variance(), null);
 
         base_object = FindBaseObject(base_id);
         if (base_object != 0)
         {
-            byte visited = 0;
+            VisitFlags visited = VisitFlags.NONE;
             Player_GetVisitedState(base_object, ref visited);
-            visited |= 0x1E;
+            visited |= VisitFlags.INFO | VisitFlags.COMMODITIES | VisitFlags.EQUIPMENT | VisitFlags.SHIPS;
             Player_SetVisitedState(base_object, visited, true);
         }
         StoryStar_ForgetLastObjective();
@@ -508,8 +499,7 @@ public partial class LocationController
         {
             if (Globals.g_pServer != null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/gf/LocationController.cpp", 645,
-                    "Failed to get start location\n");
+                GameLog.Warning("Lancer/gf/LocationController.cpp(645) : *** WARNING: Failed to get start location\n");
             }
             start = entry.baseData!.get_start_location();
         }
@@ -724,8 +714,6 @@ public static partial class Globals
 
 internal static partial class LocationController_cpp
 {
-    internal const uint INVENTORY_GOODS_CHANGED = 0x4B;
-
     internal static LocationController? MakeLocationController_controller;
     internal static bool MakeLocationController_controller_guard;
 

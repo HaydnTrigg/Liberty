@@ -1,4 +1,7 @@
 
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Liberty.Client;
 using static Liberty.Client.Player_cpp;
 
@@ -64,14 +67,10 @@ public static partial class Globals
 
     public static void Player_ResetLists()
     {
-        collisionGroups.clear();
-        equipment.equip.clear();
-        for (StdMap<uint, MissionObjectives>.ReverseIterator it = missionObjectives.rbegin(); it != missionObjectives.rend(); ++it)
-        {
-            it.Value.second.Delete();
-        }
-        missionObjectives.clear();
-        visited.clear();
+        collisionGroups.Clear();
+        equipment.equip.Clear();
+        Player_ClearObjectives();
+        visited.Clear();
         StoryStar_ClearObjectives();
         StoryStar_SetNewRank(0);
     }
@@ -124,7 +123,7 @@ public static partial class Globals
         }
 
         shipArch = arch;
-        collisionGroups.clear();
+        collisionGroups.Clear();
         if (!IsNullID(arch))
         {
             Archetype.Ship? ship = Archetype.GetShip(arch);
@@ -134,7 +133,7 @@ public static partial class Globals
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/nn/Player.cpp", 241, CFormat.Sprintf("Error retrieving ship type %u", arch));
+                GameLog.Error($"Lancer/nn/Player.cpp(241) : ERROR:General:Error retrieving ship type {arch}");
             }
         }
 
@@ -147,19 +146,20 @@ public static partial class Globals
         }
     }
 
-    public static StdList<CollisionGroupDesc>? Player_GetCollisionGroups()
+    public static List<CollisionGroupDesc>? Player_GetCollisionGroups()
     {
         return collisionGroups;
     }
 
-    public static void Player_ReqCollisionGroups(StdList<CollisionGroupDesc> groups)
+    public static void Player_ReqCollisionGroups(List<CollisionGroupDesc> groups)
     {
         Globals.g_pServer!.ReqCollisionGroups(groups, clientID);
     }
 
-    public static void Player_SetCollisionGroups(StdList<CollisionGroupDesc> groups)
+    public static void Player_SetCollisionGroups(List<CollisionGroupDesc> groups)
     {
-        collisionGroups.CopyFrom(groups);
+        collisionGroups.Clear();
+        collisionGroups.AddRange(groups);
         collisionGroupsVersion++;
         ShipObject? ship = ShipObject_GetPlayer();
         if (ship != null)
@@ -170,7 +170,7 @@ public static partial class Globals
 
     public static void Player_SetCollisionGroupHealth(ushort id, float health)
     {
-        foreach (ref CollisionGroupDesc group in collisionGroups)
+        foreach (ref CollisionGroupDesc group in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(collisionGroups))
         {
             if (group.id == id)
             {
@@ -213,7 +213,7 @@ public static partial class Globals
 
     public static void Player_SetEquipment(EquipDescList list)
     {
-        equipment.equip.clear();
+        equipment.equip.Clear();
         equipment.CopyFrom(list);
         equipmentVersion++;
     }
@@ -434,30 +434,23 @@ public static partial class Globals
         orientation = value;
     }
 
-    public static bool Player_GetVisitedState(uint id, ref byte state)
+    public static bool Player_GetVisitedState(uint id, ref VisitFlags state)
     {
-        StdMap<uint, byte>.Iterator it = visited.find(id);
-        if (it == visited.end())
-        {
-            return false;
-        }
-        state = it.Value.second;
-        return true;
+        return visited.TryGetValue(id, out state);
     }
 
-    public static void Player_SetVisitedState(uint id, byte flags, bool send)
+    public static void Player_SetVisitedState(uint id, VisitFlags flags, bool send)
     {
-        byte state = 0;
+        VisitFlags state = VisitFlags.NONE;
         if (Player_GetVisitedState(id, ref state) && (state & flags) == flags)
         {
             return;
         }
 
-        visited[id] |= flags;
+        visited[id] = visited.GetValueOrDefault(id) | flags;
         if (send)
         {
-            StdVector<VisitEntry> visits = new();
-            visits.push_back(new VisitEntry { id = id, flags = flags });
+            global::System.Collections.Generic.List<VisitEntry> visits = [new VisitEntry { id = id, flags = flags }];
             Globals.g_pServer!.SetVisitedState(clientID, visits);
         }
     }
@@ -481,6 +474,15 @@ public static partial class Globals
         }
 
         return waypoints[index];
+    }
+
+    public static void Player_ClearObjectives()
+    {
+        foreach (MissionObjectives objectives in missionObjectives.Values.Reverse())
+        {
+            objectives.Delete();
+        }
+        missionObjectives.Clear();
     }
 
     public static void Player_ClearWaypoints()
@@ -544,8 +546,8 @@ public static partial class Globals
         waypointObject = @object;
         BestPath request = new BestPath();
         request.id = (uint)reputation;
-        request.waypoints.push_back(new BestPathWaypoint { position = from, @object = 0, system = systemID });
-        request.waypoints.push_back(new BestPathWaypoint { position = to, @object = 0, system = system });
+        request.waypoints.Add(new BestPathWaypoint { position = from, @object = 0, system = systemID });
+        request.waypoints.Add(new BestPathWaypoint { position = to, @object = 0, system = system });
         Globals.g_pServer!.RequestBestPath(clientID, request);
     }
 
@@ -556,23 +558,23 @@ public static partial class Globals
 
     public static MissionObjectives? Player_GetObjectives()
     {
-        if (missionObjectives.empty())
+        foreach (MissionObjectives first in missionObjectives.Values)
         {
-            return null;
+            return first;
         }
-        return missionObjectives.begin().Value.second;
+        return null;
     }
 
     public static int Player_GetObjectiveCount()
     {
         MissionObjectives? objectives = Player_GetObjectives();
-        return objectives != null ? objectives.objectives.size() : 0;
+        return objectives != null ? objectives.objectives.Count : 0;
     }
 
     public static MissionObjective? Player_GetObjective(int index)
     {
         MissionObjectives? objectives = Player_GetObjectives();
-        if (objectives != null && index >= 0 && index < objectives.objectives.size())
+        if (objectives != null && index >= 0 && index < objectives.objectives.Count)
         {
             return objectives.objectives[index];
         }
@@ -627,22 +629,22 @@ public static partial class Globals
 
     public static void Player_ClearFormation()
     {
-        formation.clear();
+        formation.Clear();
     }
 
     public static void Player_AddFormationShip(uint ship)
     {
-        formation.push_back(ship);
+        formation.Add(ship);
     }
 
     public static int Player_GetFormationCount()
     {
-        return formation.size();
+        return formation.Count;
     }
 
     public static uint Player_GetFormationShip(int index)
     {
-        if (index >= 0 && index < formation.size())
+        if (index >= 0 && index < formation.Count)
         {
             return formation[index];
         }
@@ -652,13 +654,13 @@ public static partial class Globals
 
 internal static partial class Player_cpp
 {
-    internal static StdMap<uint, byte> visited = new();
+    internal static Dictionary<uint, VisitFlags> visited = [];
     internal static Vector position;
     internal static Matrix3 orientation;
     internal static PlayerWaypoint[] waypoints = Arrays.New<PlayerWaypoint>(99);
     internal static int waypointCount = 0;
     internal static uint waypointObject = 0;
-    internal static StdList<CollisionGroupDesc> collisionGroups = new();
+    internal static List<CollisionGroupDesc> collisionGroups = new();
     internal static EquipDescList equipment = new();
     internal static int equipmentVersion = 0;
     internal static int collisionGroupsVersion = 0;
@@ -672,7 +674,7 @@ internal static partial class Player_cpp
     internal static uint shipArch = 0;
     internal static float hullStatus = 0.0f;
     internal static uint rankLevel = 0;
-    internal static StdVector<uint> formation = new();
+    internal static List<uint> formation = [];
     internal static uint objectiveBase = 0;
     internal static uint objectiveSystem = 0;
     internal static bool objectiveSearched = false;
@@ -721,10 +723,10 @@ internal static partial class Player_cpp
         Universe.ISystem? info = Universe.get_system(system);
         if (info != null)
         {
-            byte flags = info.get_visit();
-            if ((flags & (VISITED_SEEN | VISITED_NEVER)) == 0)
+            VisitFlags flags = info.get_visit();
+            if ((flags & (VisitFlags.SEEN | VisitFlags.NEVER)) == 0)
             {
-                Player_SetVisitedState(system, (byte)(flags | VISITED_SEEN), true);
+                Player_SetVisitedState(system, flags | VisitFlags.SEEN, true);
             }
         }
     }

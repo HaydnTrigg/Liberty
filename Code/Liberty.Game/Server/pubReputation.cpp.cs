@@ -24,14 +24,14 @@ public static partial class Pub
             FreeReputationID(vibe);
         }
 
-        public static int GetAffiliation(int vibe, ref uint group)
+        public static bool GetAffiliation(int vibe, ref uint group)
         {
             if (global::Liberty.Game.Common.Reputation.Vibe.GetAffiliation(vibe, ref group, true) != 0)
             {
                 group = unchecked((uint)(-1));
-                return -2;
+                return false;
             }
-            return 0;
+            return true;
         }
 
         public static void SetAffiliation(int vibe, uint group)
@@ -58,10 +58,10 @@ public static partial class Pub
             global::Liberty.Game.Common.Reputation.Vibe.GetGroupFeelingsTowards(vibe, group, ref feelings);
         }
 
-        public static int GetAttitude(int vibe, int other, ref float attitude)
+        public static bool GetAttitude(int vibe, int other, ref float attitude)
         {
             attitude = 0.0f;
-            return AttitudeResult(global::Liberty.Game.Common.Reputation.Vibe.AttitudeTowards(vibe, other, ref attitude));
+            return global::Liberty.Game.Common.Reputation.Vibe.AttitudeTowards(vibe, other, ref attitude) == 0;
         }
 
         public static void SetAttitude(int vibe, int other, float attitude)
@@ -75,7 +75,6 @@ public static partial class Pub
                     SendReputation(vibe, client);
                 }
             }
-            AttitudeResult(error);
         }
 
         public static void GetRank(int vibe, ref float rank)
@@ -111,20 +110,20 @@ public static partial class Pub
 
             if ((client & 0x3FFFFFFF) != 0 && newRank != oldRank)
             {
-                for (PlayerData? player = Players.traverse_active(null); player != null; player = Players.traverse_active(player))
+                for (PlayerData? player = ServerModule.Current.Players.traverse_active(null); player != null; player = ServerModule.Current.Players.traverse_active(player))
                 {
-                    pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(player.client, client, newRank);
+                    ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(player.client, client, newRank);
                 }
             }
         }
 
-        public static int GetReputationGroup(ref uint group, string? nickname)
+        public static bool GetReputationGroup(ref uint group, string? nickname)
         {
-            string name = Text.Fit(nickname ?? "", 16 - 1);
+            string name = nickname ?? "";
 
             uint id = global::Liberty.Game.Common.Reputation.get_id(name);
             group = id;
-            return id != unchecked((uint)(-1)) ? 0 : -2;
+            return id != unchecked((uint)(-1));
         }
 
         public static void GetName(int vibe, FmtStr first_name, FmtStr second_name)
@@ -152,9 +151,9 @@ public static partial class Pub
             name = global::Liberty.Game.Common.Reputation.get_short_name(group);
         }
 
-        public static int GetGroupFeelingsTowards(int vibe, uint group, ref float feelings)
+        public static bool GetGroupFeelingsTowards(int vibe, uint group, ref float feelings)
         {
-            return global::Liberty.Game.Common.Reputation.Vibe.GetGroupFeelingsTowards(vibe, group, ref feelings) == -1 ? -2 : 0;
+            return global::Liberty.Game.Common.Reputation.Vibe.GetGroupFeelingsTowards(vibe, group, ref feelings) != -1;
         }
 
         public static void GetReputation(ref int vibe, string? nickname)
@@ -190,55 +189,29 @@ public static partial class Globals
                 info.relations[i].group = relations[i].group;
                 info.relations[i].feeling = relations[i].feelings;
             }
-            if (name != null)
-            {
-                for (int i = 0; i < name.Length; i++)
-                {
-                    info.name[i] = name[i];
-                }
-                info.name[name.Length] = 0;
-            }
-            else
-            {
-                info.name[0] = 0;
-            }
+            info.name = name ?? "";
 
-            for (PlayerData? player = Players.traverse_active(null); player != null; player = Players.traverse_active(player))
+            for (PlayerData? player = ServerModule.Current.Players.traverse_active(null); player != null; player = ServerModule.Current.Players.traverse_active(player))
             {
-                pClient.Send_FLPACKET_SERVER_SETREPUTATION(player.get_client_id(), info);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_SETREPUTATION(player.get_client_id(), info);
             }
 
         }
-        else if (Players.is_valid(client))
+        else if (ServerModule.Current.Players.is_valid(client))
         {
             FLPACKET_SETREPUTATION info = new();
             info.vibe = vibe;
             info.affiliation = unchecked((uint)(-1));
             info.rank = 0;
-            int player = Players[client].reputation;
+            int player = ServerModule.Current.Players[client].reputation;
             Reputation.Vibe.AttitudeTowards(info.vibe, player, ref info.attitude);
-            pClient.Send_FLPACKET_SERVER_SETREPUTATION(client, info);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_SETREPUTATION(client, info);
         }
     }
 }
 
 internal static partial class pubReputation_cpp
 {
-    internal static int AttitudeResult(int error)
-    {
-        switch (error)
-        {
-            case 0:
-                return 0;
-
-            case -2:
-                return -3;
-
-            default:
-                return -2;
-        }
-    }
-
     public partial class GroupEnumerator : Reputation.RepGroupCB
     {
         public GroupEnumerator(Pub.Reputation.Enumerator to)

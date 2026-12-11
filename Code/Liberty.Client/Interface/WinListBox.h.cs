@@ -4,7 +4,7 @@ namespace Liberty.Client;
 
 public partial class TextWin : Win3D
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         Win3D_SetParent(this, parent);
         Win3D_Open(this);
@@ -79,7 +79,7 @@ public partial class ListBox : Win3D
         selectable = true;
     }
 
-    public void set_value(int index, MsgArg value)
+    public void set_value(int index, object? value)
     {
         if (index < count && index < MAX_ITEMS)
         {
@@ -115,7 +115,7 @@ public partial class ListBox : Win3D
     public int mouseOver;
     public int blinkLine;
     public IFont? font;
-    public MsgArg[] values = new MsgArg[256];
+    public object?[] values = new object?[256];
     public StringRef[] items = Arrays.New<StringRef>(256);
     public int top;
     public float width;

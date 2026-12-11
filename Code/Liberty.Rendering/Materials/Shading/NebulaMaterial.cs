@@ -31,7 +31,7 @@ public class NebulaMaterial : MaterialBase
 
     public override string TypeName => "Nebula";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -59,8 +59,8 @@ public sealed class NebulaTwoMaterial : NebulaMaterial
 {
     public override string TypeName => "NebulaTwo";
 
-    public override uint Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.TwoSided;
+    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.TwoSided;
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags) =>
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
         DrawTwoSided(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
 }

@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Patrols_cpp;
 
 public partial class PatrolBehavior
@@ -108,7 +109,6 @@ public partial class PatrolBehavior
                         owner.set_directives(directives, (Pub.AI.DirectivePriority)0);
                         done = true;
                     }
-                    directives.Delete();
                     break;
                 }
 
@@ -117,7 +117,7 @@ public partial class PatrolBehavior
                     DirectiveList directives = new();
                     if (scan.update(directives) == 1)
                     {
-                        if (!directives.empty())
+                        if (directives.Count != 0)
                         {
                             owner.set_directives(directives, (Pub.AI.DirectivePriority)0);
                         }
@@ -127,7 +127,6 @@ public partial class PatrolBehavior
                     {
                         state = 1;
                     }
-                    directives.Delete();
                     break;
                 }
 
@@ -143,7 +142,7 @@ public partial class PatrolBehavior
                 {
                     uint target = 0;
                     uint index = 0;
-                    if (!FindDockReservation(owner.get_id(), ref target, ref index, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<uint>()))
+                    if (!FindDockReservation(owner.get_id(), ref target, ref index))
                     {
                         reverse_route();
                         state = 1;
@@ -162,10 +161,10 @@ public partial class PatrolBehavior
                     launch();
                     reverse_route();
 
-                    StdVector<int> points = new();
+                    List<int> points = new();
                     path.path.get_object_points(destination, points);
-                    int count = points.size();
-                    path.turn(count != 0 ? points[count * CRuntime.rand() / 0x8000] : path.end);
+                    int count = points.Count;
+                    path.turn(count != 0 ? points[GameRandom.Next(count)] : path.end);
 
                     state = 1;
                     active = true;
@@ -245,7 +244,7 @@ public partial class PathTask
             return 0;
         }
 
-        int count = path.points.size();
+        int count = path.points.Count;
         if (direction > 0)
         {
             return index <= end ? end - index : end - index + count + 1;
@@ -260,7 +259,7 @@ public partial class PathTask
             return;
         }
 
-        int last = path.points.size() - 1;
+        int last = path.points.Count - 1;
         if (direction == -1 && index == 0)
         {
             if (path.loop)
@@ -297,18 +296,17 @@ public partial class PathTask
         {
             case 1:
             {
-                using ComPtr<NpcGotoDirective> go = new();
-                NewDirective(NPC_DIRECTIVE_GOTO_VEC, go, 1);
-                go.ptr.set_target(path.points[index], PATH_POINT_RADIUS, -1.0f, 0, false, false);
-                go.ptr.op.keepMoving = true;
-                directives.add(go.ptr);
+                NewDirective(NPC_DIRECTIVE_GOTO_VEC, out NpcGotoDirective go, 1);
+                go.set_target(path.points[index], PATH_POINT_RADIUS, -1.0f, 0, false, false);
+                go.op.keepMoving = true;
+                directives.Add(go);
                 state = 2;
                 break;
             }
 
             case 2:
             {
-                NpcDirective? current = owner.get_current().ptr;
+                NpcDirective? current = owner.get_current();
                 if (current.get_type() == NPC_DIRECTIVE_GOTO_VEC)
                 {
                     Vector target = ((NpcGotoDirective)current).op.position;
@@ -327,11 +325,10 @@ public partial class PathTask
 
                 if (state != 4)
                 {
-                    using ComPtr<NpcGotoDirective> go = new();
-                    NewDirective(NPC_DIRECTIVE_GOTO_VEC, go, 1);
-                    go.ptr.set_target(path.points[index], PATH_POINT_RADIUS, -1.0f, 0, false, false);
-                    go.ptr.op.keepMoving = true;
-                    directives.add(go.ptr);
+                    NewDirective(NPC_DIRECTIVE_GOTO_VEC, out NpcGotoDirective go, 1);
+                    go.set_target(path.points[index], PATH_POINT_RADIUS, -1.0f, 0, false, false);
+                    go.op.keepMoving = true;
+                    directives.Add(go);
                 }
                 break;
             }

@@ -5,7 +5,7 @@ using static Liberty.Physics.PhysicsMath;
 
 namespace Liberty.Physics;
 
-public sealed unsafe class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Object>
+public sealed class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Object>
 {
 	private IVP_Real_Object? @object;
 	private PhysicsSurface? surface;
@@ -41,14 +41,14 @@ public sealed unsafe class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Obj
 	private static void SetupTemplate(IVP_Template_Real_Object templ, in PhysicsPhantomParms parms)
 	{
 		templ.set_nocoll_group_ident(parms.Group);
-		templ.physical_unmoveable = parms.Unmoveable ? IVP_TRUE : IVP_FALSE;
+		templ.physical_unmoveable = parms.Unmoveable;
 	}
 
 	private void ConvertToPhantom(in PhysicsPhantomParms parms)
 	{
 		IVP_Template_Phantom templ = new();
-		templ.manage_intruding_objects = IVP_TRUE;
-		templ.full_collision = parms.FullCollision ? IVP_TRUE : IVP_FALSE;
+		templ.manage_intruding_objects = true;
+		templ.full_collision = parms.FullCollision;
 		@object!.convert_to_phantom(templ);
 		if (user != null)
 		{
@@ -124,7 +124,7 @@ public sealed unsafe class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Obj
 	{
 		IVP_Template_Real_Object templ = new();
 		templ.set_nocoll_group_ident(group);
-		templ.physical_unmoveable = IVP_TRUE;
+		templ.physical_unmoveable = true;
 		templ.material = PhysicsWorld.material;
 		IVP_Object_Attach.detach_object(@object!, templ);
 	}
@@ -144,17 +144,17 @@ public sealed unsafe class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Obj
 		IVP_U_Quat orientation = default;
 		IVP_U_Point old_position = default;
 		@object!.get_quat_world_f_object_AT(ref orientation, ref old_position);
-		@object.beam_object_to_new_position(in orientation, in point, IVP_FALSE);
+		@object.beam_object_to_new_position(in orientation, in point, false);
 	}
 
 	public bool GetCollision()
 	{
-		return @object!.is_collision_detection_enabled() != IVP_FALSE;
+		return @object!.is_collision_detection_enabled();
 	}
 
 	public void SetCollision(bool enable)
 	{
-		@object!.enable_collision_detection(enable ? IVP_TRUE : IVP_FALSE);
+		@object!.enable_collision_detection(enable);
 	}
 
 	public int Intruders(Span<PhysicsIntruder> intruders)
@@ -210,27 +210,27 @@ public sealed unsafe class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Obj
 		switch (synapse.get_status())
 		{
 		case IVP_ST_POINT:
-			cache.transform_position_to_world_coords(in *synapse.get_edge()->get_start_point(synapse.get_ledge()), ref closest);
+			cache.transform_position_to_world_coords(in synapse.get_edge().get_start_point(synapse.get_ledge()), ref closest);
 			break;
 
 		case IVP_ST_EDGE:
 		{
-			IVP_Compact_Edge* edge = synapse.get_edge();
+			IVP_Compact_Edge edge = synapse.get_edge();
 			IVP_U_Point w0 = default, w1 = default;
-			cache.transform_position_to_world_coords(in *edge->get_start_point(synapse.get_ledge()), ref w0);
-			cache.transform_position_to_world_coords(in *edge->get_opposite()->get_start_point(synapse.get_ledge()), ref w1);
+			cache.transform_position_to_world_coords(in edge.get_start_point(synapse.get_ledge()), ref w0);
+			cache.transform_position_to_world_coords(in edge.get_opposite().get_start_point(synapse.get_ledge()), ref w1);
 			ShortestDistanceUtil.PointToEdge(in point, in w0, in w1, ref closest);
 			break;
 		}
 
 		case IVP_ST_TRIANGLE:
 		{
-			IVP_Compact_Ledge* ledge = synapse.get_ledge();
-			IVP_Compact_Triangle* triangle = synapse.get_edge()->get_triangle();
+			IVP_Compact_Ledge ledge = synapse.get_ledge();
+			IVP_Compact_Triangle triangle = synapse.get_edge().get_triangle();
 			IVP_U_Point w0 = default, w1 = default, w2 = default;
-			cache.transform_position_to_world_coords(in *triangle->get_edge(0)->get_start_point(ledge), ref w0);
-			cache.transform_position_to_world_coords(in *triangle->get_edge(1)->get_start_point(ledge), ref w1);
-			cache.transform_position_to_world_coords(in *triangle->get_edge(2)->get_start_point(ledge), ref w2);
+			cache.transform_position_to_world_coords(in triangle.get_edge(0).get_start_point(ledge), ref w0);
+			cache.transform_position_to_world_coords(in triangle.get_edge(1).get_start_point(ledge), ref w1);
+			cache.transform_position_to_world_coords(in triangle.get_edge(2).get_start_point(ledge), ref w2);
 			ShortestDistanceUtil.PointToTriangle(in point, in w0, in w1, in w2, ref closest);
 			break;
 		}

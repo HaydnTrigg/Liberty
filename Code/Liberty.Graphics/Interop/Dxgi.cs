@@ -67,84 +67,120 @@ public struct SwapChainDescription
     public const uint SwapEffectFlipDiscard = 4;
 }
 
-public unsafe struct IDXGIDevice : IComInterface
+public sealed unsafe class IDXGIDevice(nint pointer) : ComObject(pointer), IComObject<IDXGIDevice>
 {
     public static Guid Iid { get; } = new("54ec77fa-1377-44e6-8c32-88fd5f44c84c");
 
-    private readonly void** vtable;
+    public static IDXGIDevice Wrap(nint pointer) => new(pointer);
 
-    private void* Self => Unsafe.AsPointer(ref this);
-
-    public int GetAdapter(IDXGIAdapter** adapter) =>
-        ((delegate* unmanaged[Stdcall]<void*, IDXGIAdapter**, int>)vtable[7])(Self, adapter);
+    public int GetAdapter(out IDXGIAdapter? adapter)
+    {
+        nint created = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(7))(Pointer, &created);
+        adapter = Com.Wrap<IDXGIAdapter>(created);
+        return result;
+    }
 }
 
-public unsafe struct IDXGIAdapter : IComInterface
+public sealed unsafe class IDXGIAdapter(nint pointer) : ComObject(pointer), IComObject<IDXGIAdapter>
 {
     public static Guid Iid { get; } = new("2411e7e1-12ac-4ccf-bd14-9798e8534dc0");
 
-    private readonly void** vtable;
+    public static IDXGIAdapter Wrap(nint pointer) => new(pointer);
 
-    private void* Self => Unsafe.AsPointer(ref this);
+    public int GetParent<T>(out T? parent) where T : ComObject, IComObject<T>
+    {
+        Guid iid = T.Iid;
+        nint created = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)Method(6))(Pointer, &iid, &created);
+        parent = Com.Wrap<T>(created);
+        return result;
+    }
 
-    public int GetParent(Guid* iid, void** parent) =>
-        ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)vtable[6])(Self, iid, parent);
-
-    public int EnumOutputs(uint index, IDXGIOutput** output) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, IDXGIOutput**, int>)vtable[7])(Self, index, output);
+    public int EnumOutputs(uint index, out IDXGIOutput? output)
+    {
+        nint created = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)Method(7))(Pointer, index, &created);
+        output = Com.Wrap<IDXGIOutput>(created);
+        return result;
+    }
 }
 
-public unsafe struct IDXGIOutput : IComInterface
+public sealed unsafe class IDXGIOutput(nint pointer) : ComObject(pointer), IComObject<IDXGIOutput>
 {
     public static Guid Iid { get; } = new("ae02eedb-c735-4690-8d52-5a8dc20213aa");
 
-    private readonly void** vtable;
+    public static IDXGIOutput Wrap(nint pointer) => new(pointer);
 
-    private void* Self => Unsafe.AsPointer(ref this);
-
-    public int GetDisplayModeList(DxgiFormat format, uint flags, uint* count, ModeDescription* modes) =>
-        ((delegate* unmanaged[Stdcall]<void*, DxgiFormat, uint, uint*, ModeDescription*, int>)vtable[8])(Self, format, flags, count, modes);
+    public ModeDescription[]? GetDisplayModeList(DxgiFormat format, uint flags)
+    {
+        uint count = 0;
+        if (((delegate* unmanaged[Stdcall]<nint, DxgiFormat, uint, uint*, ModeDescription*, int>)Method(8))(Pointer, format, flags, &count, null) < 0 ||
+            count == 0)
+        {
+            return null;
+        }
+        ModeDescription[] modes = new ModeDescription[count];
+        fixed (ModeDescription* list = modes)
+        {
+            if (((delegate* unmanaged[Stdcall]<nint, DxgiFormat, uint, uint*, ModeDescription*, int>)Method(8))(Pointer, format, flags, &count, list) < 0)
+            {
+                return null;
+            }
+        }
+        return count < modes.Length ? modes[..(int)count] : modes;
+    }
 }
 
-public unsafe struct IDXGIFactory2 : IComInterface
+public sealed unsafe class IDXGIFactory2(nint pointer) : ComObject(pointer), IComObject<IDXGIFactory2>
 {
     public static Guid Iid { get; } = new("50c83a1c-e072-4c48-87b0-3630fa36a6d0");
 
-    private readonly void** vtable;
-
-    private void* Self => Unsafe.AsPointer(ref this);
-
-    public void MakeWindowAssociation(nint window, uint flags) =>
-        ((delegate* unmanaged[Stdcall]<void*, nint, uint, int>)vtable[8])(Self, window, flags);
-
-    public int CreateSwapChainForHwnd(void* device, nint window, SwapChainDescription* description, void* fullscreenDescription,
-        void* restrictToOutput, IDXGISwapChain1** swapChain) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, nint, SwapChainDescription*, void*, void*, IDXGISwapChain1**, int>)vtable[15])(
-            Self, device, window, description, fullscreenDescription, restrictToOutput, swapChain);
+    public static IDXGIFactory2 Wrap(nint pointer) => new(pointer);
 
     public const uint NoWindowChanges = 0x1;
 
     public const uint NoAltEnter = 0x2;
+
+    public void MakeWindowAssociation(nint window, uint flags) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, uint, int>)Method(8))(Pointer, window, flags);
+
+    public int CreateSwapChainForHwnd(ComObject device, nint window, in SwapChainDescription description, out IDXGISwapChain1? swapChain)
+    {
+        nint created = 0;
+        int result;
+        fixed (SwapChainDescription* values = &description)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, nint, nint, SwapChainDescription*, void*, void*, nint*, int>)Method(15))(
+                Pointer, device.Pointer, window, values, null, null, &created);
+        }
+        swapChain = Com.Wrap<IDXGISwapChain1>(created);
+        return result;
+    }
 }
 
-public unsafe struct IDXGISwapChain1 : IComInterface
+public sealed unsafe class IDXGISwapChain1(nint pointer) : ComObject(pointer), IComObject<IDXGISwapChain1>
 {
     public static Guid Iid { get; } = new("790a45f7-0d42-4876-983a-0a55cfe6f4aa");
 
-    private readonly void** vtable;
-
-    private void* Self => Unsafe.AsPointer(ref this);
-
-    public int Present(uint syncInterval, uint flags) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, int>)vtable[8])(Self, syncInterval, flags);
-
-    public int GetBuffer(uint index, Guid* iid, void** surface) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, Guid*, void**, int>)vtable[9])(Self, index, iid, surface);
-
-    public int ResizeBuffers(uint count, uint width, uint height, DxgiFormat format, uint flags) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, uint, DxgiFormat, uint, int>)vtable[13])(Self, count, width, height, format, flags);
+    public static IDXGISwapChain1 Wrap(nint pointer) => new(pointer);
 
     public const int ErrorDeviceRemoved = unchecked((int)0x887A0005);
 
     public const int ErrorDeviceReset = unchecked((int)0x887A0007);
+
+    public int Present(uint syncInterval, uint flags) =>
+        ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Method(8))(Pointer, syncInterval, flags);
+
+    public int GetBuffer<T>(uint index, out T? surface) where T : ComObject, IComObject<T>
+    {
+        Guid iid = T.Iid;
+        nint created = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, uint, Guid*, nint*, int>)Method(9))(Pointer, index, &iid, &created);
+        surface = Com.Wrap<T>(created);
+        return result;
+    }
+
+    public int ResizeBuffers(uint count, uint width, uint height, DxgiFormat format, uint flags) =>
+        ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, DxgiFormat, uint, int>)Method(13))(Pointer, count, width, height, format, flags);
 }

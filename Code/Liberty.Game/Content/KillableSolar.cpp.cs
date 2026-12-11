@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.KillableSolar_cpp;
 
 public static partial class Globals
@@ -59,12 +62,12 @@ public static partial class Globals
                 }
                 else if (ini.is_value("only_allowed_in_zone_type"))
                 {
-                    solar.zone_types = 0;
+                    solar.zone_types = ZoneProperties.NONE;
                     for (uint i = 0; !ini.is_value_empty(i); i++)
                     {
                         uint bit = 0;
                         FindNamedValue(ZONE_TYPE_NAMES, (uint)ZONE_TYPE_NAMES.Length, ini.get_value_string(i), ref bit);
-                        solar.zone_types |= bit;
+                        solar.zone_types |= (ZoneProperties)bit;
                     }
                 }
                 else if (ini.is_value("pilot_choices"))
@@ -73,7 +76,7 @@ public static partial class Globals
                 }
             }
 
-            if (!solar.nickname.IsEmpty() && solar.kind != -1 && (solar.all_factions || !solar.factions.empty()) &&
+            if (!solar.nickname.IsEmpty() && solar.kind != -1 && (solar.all_factions || solar.factions.Count != 0) &&
                 solar.archetype != 0 && solar.loadout != 0 && solar.min_hit_points > 0.0f &&
                 solar.max_hit_points >= solar.min_hit_points && solar.min_difficulty >= DIFFICULTY_MIN &&
                 solar.min_difficulty <= solar.max_difficulty && solar.max_difficulty <= DIFFICULTY_MAX)
@@ -86,26 +89,25 @@ public static partial class Globals
                     solar.max_hit_points = solar.min_hit_points;
                 }
 
-                killable_solars.insert(new StdPair<uint, KillableSolar>(solar.nickname.get_id(), solar));
+                ContentModule.Current.killable_solars.TryAdd(solar.nickname.get_id(), solar);
             }
         }
     }
 
-    public static KillableSolar? PickKillableSolar(uint faction, int kind, uint properties, float difficulty)
+    public static KillableSolar? PickKillableSolar(uint faction, int kind, ZoneProperties properties, float difficulty)
     {
-        StdVector<KillableSolar?> solars = new();
-        foreach (ref StdPair<uint, KillableSolar> entry in killable_solars)
+        List<KillableSolar> solars = new();
+        foreach (KillableSolar solar in ContentModule.Current.killable_solars.Values)
         {
-            KillableSolar solar = entry.second;
-            if ((solar.all_factions || solar.factions.contains(faction)) && solar.kind == kind &&
+            if ((solar.all_factions || solar.factions.Contains(faction)) && solar.kind == kind &&
                 solar.min_difficulty <= difficulty && difficulty <= solar.max_difficulty &&
                 (properties | solar.zone_types) == properties)
             {
-                solars.push_back(solar);
+                solars.Add(solar);
             }
         }
 
-        return !solars.empty() ? RandomElement(ref solars).Value : null;
+        return solars.Count != 0 ? solars[RandomElementIndex(solars)] : null;
     }
 
     public static void ReadVignetteCriticalLoot(INI_Reader ini)
@@ -117,8 +119,8 @@ public static partial class Globals
                 continue;
             }
 
-            critical_loots.push_back(new VignetteCriticalLoot());
-            VignetteCriticalLoot loot = critical_loots.back();
+            VignetteCriticalLoot loot = new();
+            ContentModule.Current.critical_loots.Add(loot);
 
             while (ini.read_value())
             {
@@ -139,17 +141,17 @@ public static partial class Globals
                     for (uint i = 0; !ini.is_value_empty(i); i++)
                     {
                         string? type = ini.get_value_string(i);
-                        if (CRuntime.StrICmp(type, "destroy") == 0)
+                        if (string.Equals(type, "destroy", StringComparison.OrdinalIgnoreCase))
                         {
-                            loot.types.insert(1);
+                            loot.types.AddUnique(1);
                         }
-                        else if (CRuntime.StrICmp(type, "tractor") == 0)
+                        else if (string.Equals(type, "tractor", StringComparison.OrdinalIgnoreCase))
                         {
-                            loot.types.insert(2);
+                            loot.types.AddUnique(2);
                         }
-                        else if (CRuntime.StrICmp(type, "return") == 0)
+                        else if (string.Equals(type, "return", StringComparison.OrdinalIgnoreCase))
                         {
-                            loot.types.insert(3);
+                            loot.types.AddUnique(3);
                         }
                     }
                 }
@@ -159,45 +161,43 @@ public static partial class Globals
 
     public static VignetteCriticalLoot? FindCriticalLoot(uint faction, uint type)
     {
-        StdVector<VignetteCriticalLoot?> found = new();
-        foreach (VignetteCriticalLoot loot in critical_loots)
+        List<VignetteCriticalLoot> found = new();
+        foreach (VignetteCriticalLoot loot in ContentModule.Current.critical_loots)
         {
-            if ((loot.all_factions || loot.factions.contains(faction)) && loot.types.contains(type))
+            if ((loot.all_factions || loot.factions.Contains(faction)) && loot.types.Contains(type))
             {
-                found.push_back(loot);
+                found.Add(loot);
             }
         }
 
-        return !found.empty() ? RandomElement(ref found).Value : null;
+        return found.Count != 0 ? found[RandomElementIndex(found)] : null;
     }
 
-    public static StdMap<uint, KillableSolar> CensusKillableSolars()
+    public static SortedDictionary<uint, KillableSolar> CensusKillableSolars()
     {
-        return killable_solars;
+        return ContentModule.Current.killable_solars;
     }
 
-    public static StdVector<VignetteCriticalLoot> CensusCriticalLoot()
+    public static List<VignetteCriticalLoot> CensusCriticalLoot()
     {
-        return critical_loots;
+        return ContentModule.Current.critical_loots;
     }
 }
 
 internal static partial class KillableSolar_cpp
 {
-    internal static StdMap<uint, KillableSolar> killable_solars = new(() => new KillableSolar());
-    internal static StdVector<VignetteCriticalLoot> critical_loots = new(() => new VignetteCriticalLoot());
-    internal static readonly NamedValue[] ZONE_TYPE_NAMES =
+    internal static readonly ImmutableArray<NamedValue> ZONE_TYPE_NAMES =
     [
-        new NamedValue { name = "rock", value = 0x40 },
-        new NamedValue { name = "debris", value = 0x80 },
-        new NamedValue { name = "ice", value = 0x100 },
-        new NamedValue { name = "lava", value = 0x200 },
-        new NamedValue { name = "crystal", value = 0x800 },
+        new NamedValue { name = "rock", value = (int)ZoneProperties.ROCK },
+        new NamedValue { name = "debris", value = (int)ZoneProperties.DEBRIS },
+        new NamedValue { name = "ice", value = (int)ZoneProperties.ICE },
+        new NamedValue { name = "lava", value = (int)ZoneProperties.LAVA },
+        new NamedValue { name = "crystal", value = (int)ZoneProperties.CRYSTAL },
     ];
 
     internal static void ReadFactions(INI_Reader ini, ref bool all_factions, VectorSet<uint> factions)
     {
-        if (CRuntime.StrICmp(ini.get_value_string(), "all") == 0)
+        if (string.Equals(ini.get_value_string(), "all", StringComparison.OrdinalIgnoreCase))
         {
             all_factions = true;
             return;
@@ -208,7 +208,13 @@ internal static partial class KillableSolar_cpp
         {
             uint group = 0;
             Pub.Reputation.GetReputationGroup(ref group, ini.get_value_string(i));
-            factions.insert(group);
+            factions.AddUnique(group);
         }
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly SortedDictionary<uint, KillableSolar> killable_solars = new();
+    internal readonly List<VignetteCriticalLoot> critical_loots = new();
 }

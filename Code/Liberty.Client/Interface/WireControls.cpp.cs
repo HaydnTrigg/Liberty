@@ -34,7 +34,7 @@ public partial class WireStaticControl
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_NEURONET) == 0)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_NEURONET))
         {
             return;
         }
@@ -126,32 +126,35 @@ public partial class WireStaticControl
         center.Orientation = m;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void set_draw_disabled(bool drawDisabled)
+    {
+        showDisabled = drawDisabled;
+    }
+
+    public override void set_custom_color(RGBA color, bool use)
+    {
+        this.color = color;
+        hasColor = use;
+    }
+
+    public override void set_selected(bool selected)
+    {
+        this.selected = selected;
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
-            case WIN_SET_DRAW_DISABLED:
-                showDisabled = wParam != 0;
-                return 0;
-
-            case WIN_SET_COLOR:
-                color = (RGBA)wParam.Ref!;
-                hasColor = lParam == 1;
-                return 0;
-
-            case WIN_SET_SELECTED:
-                selected = wParam != 0;
-                return 0;
-
             case WIN_MOUSE_ENTER:
                 highlight = true;
-                return 0;
+                return false;
 
             case WIN_MOUSE_LEAVE:
                 highlight = false;
-                return 0;
+                return false;
         }
-        return base.handle_message(message, wParam, lParam);
+        return base.handle_message(message, sender, value);
     }
 
     public override void show_tool_tip()
@@ -164,7 +167,7 @@ public partial class WireStaticControl
         ToolTip_Request(tip);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         base.setup(parent, param);
         if (this.parent != null)
@@ -315,8 +318,7 @@ public partial class WireButtonControl
                 }
                 else
                 {
-                    Sound_PlayOnce(SoundArch_Find(new ID_String(soundName)), null,
-                        ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>());
+                    Sound_PlayOnce(SoundArch_Find(new ID_String(soundName)), null);
                 }
 
                 if (!doubleClick)
@@ -327,9 +329,9 @@ public partial class WireButtonControl
                 {
                     WinControl? control = parent.as_control();
                     if (control != null &&
-                        control.handle_message(WIN_DOUBLE_CLICKED, MsgArg.Of(as_control()), 0) == 0)
+                        !control.handle_message(WIN_DOUBLE_CLICKED, as_control(), 0))
                     {
-                        control.handle_message(WIN_CLICKED, MsgArg.Of(as_control()), 0);
+                        control.handle_message(WIN_CLICKED, as_control(), 0);
                     }
                 }
             }
@@ -373,7 +375,7 @@ public partial class RichTextWireButtonControl
 
         string text = name;
         text += "Text";
-        richText = (RichTextWin?)Win3D_CreateWindow(text, "RichTextWin", this, 0);
+        richText = (RichTextWin?)Win3D_CreateWindow(text, "RichTextWin", this, null);
         if (richText == null)
         {
             return;
@@ -387,8 +389,8 @@ public partial class RichTextWireButtonControl
         if (infocard != 0)
         {
             RenderDisplayList list = new();
-            list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_BUTTON_STYLE)));
-            list.nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+            list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_BUTTON_STYLE)));
+            list.nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
             RichText_ReadInfocard(infocard, list);
             richText.append(list);
             list.Delete();
@@ -569,15 +571,15 @@ internal static partial class WireControls_cpp
             numIndices = 0;
             if (vertexBuffer == null)
             {
-                vertexBuffer = ClientDALib.Pipeline;
+                vertexBuffer = RenderHost.Pipeline;
             }
             if (indexBuffer == null)
             {
-                indexBuffer = ClientDALib.Pipeline;
+                indexBuffer = RenderHost.Pipeline;
             }
             if (draw == null)
             {
-                draw = ClientDALib.Pipeline;
+                draw = RenderHost.Pipeline;
             }
         }
 
@@ -624,16 +626,16 @@ internal static partial class WireControls_cpp
                 glDisable(GL_CULL_FACE);
                 glDisable(GL_DEPTH_TEST);
                 glDisable(GL_FOG);
-                ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.CullMode,
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode,
                     global::Liberty.Graphics.D3D8Values.CullNone);
                 glOrthoCamera(interfaceCamera);
-                ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             }
 
             global::Liberty.Graphics.VertexBufferDescription desc = new();
-            desc.Flags = global::Liberty.Graphics.VertexBufferDescription.ArrayOfStructures;
+            desc.Flags = global::Liberty.Graphics.VertexDescriptionFlags.ArrayOfStructures;
             desc.Positions = desc.Positions with { Data = global::Liberty.Graphics.VertexItem.Bytes(vertices!, 0) };
             desc.Positions = desc.Positions with { Size = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() };
             desc.Positions = desc.Positions with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<LineVertex>() };
@@ -646,11 +648,11 @@ internal static partial class WireControls_cpp
             desc.Format = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse;
             desc.VertexCount = numVertices;
 
-            set_render_states(ClientDALib.Pipeline, vertex_color_states);
+            set_render_states(RenderHost.Pipeline, vertex_color_states);
             {
-                using ScopedRenderState lighting = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.Lighting, 0u);
-                set_texture_stage_states(ClientDALib.Pipeline, 0, disabled_stage_states);
-                set_texture_stage_states(ClientDALib.Pipeline, 1, disabled_stage_states);
+                using ScopedRenderState lighting = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.Lighting, 0u);
+                set_texture_stage_states(RenderHost.Pipeline, 0, disabled_stage_states);
+                set_texture_stage_states(RenderHost.Pipeline, 1, disabled_stage_states);
 
                 uint firstVertex = 0;
                 uint firstIndex = 0;
@@ -666,7 +668,7 @@ internal static partial class WireControls_cpp
                     draw!.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, firstIndex, (uint)numIndices);
                 }
 
-                set_render_states(ClientDALib.Pipeline, no_vertex_color_states);
+                set_render_states(RenderHost.Pipeline, no_vertex_color_states);
             }
             if (ortho)
             {

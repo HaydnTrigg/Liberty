@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class StoryLauncher
 {
@@ -17,14 +18,14 @@ public partial class StoryLauncher
                 NpcCharacter npc = new();
                 ID_String nickname = new();
                 ReadNpcCharacter(ref nickname, npc, ini);
-                g_npc_characters.insert(new StdPair<uint, NpcCharacter>(nickname.id, npc));
+                ContentModule.Current.g_npc_characters.TryAdd(nickname.id, npc);
             }
         }
     }
 
     protected override void Destruct()
     {
-        g_npc_characters.clear();
+        ContentModule.Current.g_npc_characters.Clear();
         base.Destruct();
     }
 
@@ -36,9 +37,7 @@ public partial class StoryLauncher
             parms.client = (uint)data!;
             parms.owner = null;
 
-            string path = Text.Fit(global::System.IO.Path.Combine(global::System.AppContext.BaseDirectory, "Content.dll"),
-                CRuntime.MAX_PATH - 1);
-            Pub.Controller.Create(path, Story.NAME, parms, Pub.Controller.PRIORITY.PRIORITY_NORMAL);
+            Pub.Controller.Create("Content.dll", Story.NAME, parms, Pub.Controller.PRIORITY.PRIORITY_NORMAL);
         }
     }
 }

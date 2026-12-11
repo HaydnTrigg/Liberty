@@ -1,7 +1,7 @@
 
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Mindist_Recursive
+public partial class IVP_Mindist_Recursive
 {
 	protected internal override void mindist_rescue_push()
 	{
@@ -14,78 +14,11 @@ public unsafe partial class IVP_Mindist_Recursive
 		IVP_Synapse_Real syn0 = this.get_synapse(0);
 		IVP_Synapse_Real syn1 = this.get_synapse(1);
 
-		if (this.get_spawned_mindist_count() > ivp_mindist_settings.max_spawned_mindist_count)
-			goto do_impact;
-
-		switch (syn0.get_status())
+		if (this.get_spawned_mindist_count() > ivp_mindist_settings.max_spawned_mindist_count
+			|| !find_recursive_synapse(syn0, syn1))
 		{
-			case IVP_ST_BALL:
-			case IVP_ST_POINT:
-				switch (syn1.get_status())
-				{
-					case IVP_ST_BALL:
-					case IVP_ST_POINT:
-						goto do_impact;
-					case IVP_ST_EDGE:
-						if (syn1.get_edge()->get_is_virtual() == 0) goto do_impact;
-						recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
-						break;
-					case IVP_ST_TRIANGLE:
-						if (syn1.get_edge()->get_triangle()->get_is_virtual() == 0) goto do_impact;
-						recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
-						break;
-					default: throw ivp_fatal_error();
-				}
-				break;
-
-			case IVP_ST_EDGE:
-				switch (syn1.get_status())
-				{
-					case IVP_ST_BALL:
-					case IVP_ST_POINT:
-						if (syn0.get_edge()->get_triangle()->get_is_virtual() == 0) goto do_impact;
-						recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
-						break;
-					case IVP_ST_EDGE:
-						if (syn1.get_edge()->get_is_virtual() == 0)
-						{
-							if (syn0.get_edge()->get_is_virtual() == 0)
-							{
-								goto do_impact;
-							}
-							recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
-							break;
-						}
-						if (syn0.get_edge()->get_is_virtual() == 0)
-						{
-							recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
-							break;
-						}
-						{
-							IVP_Compact_Ledge* l0 = syn0.get_edge()->get_triangle()->get_compact_ledge();
-							IVP_Compact_Ledge* l1 = syn1.get_edge()->get_triangle()->get_compact_ledge();
-
-							IVP_Compact_Ledgetree_Node* n0 = l0->get_ledgetree_node();
-							IVP_Compact_Ledgetree_Node* n1 = l1->get_ledgetree_node();
-							if (n0->radius > n1->radius)
-							{
-								recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
-							}
-							else
-							{
-								recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
-							}
-						}
-						break;
-					default: throw ivp_fatal_error();
-				}
-				break;
-			case IVP_ST_TRIANGLE:
-				if (syn0.get_edge()->get_triangle()->get_is_virtual() == 0) goto do_impact;
-				recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
-				break;
-			default:
-				throw ivp_fatal_error();
+			base.do_impact();
+			return;
 		}
 		{
 			IVP_Mindist_Manager mm = env.get_mindist_manager();
@@ -96,12 +29,78 @@ public unsafe partial class IVP_Mindist_Recursive
 			IVP_Mindist_Manager.insert_lazy_hull_mindist(this, dist0 + dist1);
 			this.mindist_status = IVP_MD_HULL_RECURSIVE;
 			this.recheck_recursive_childs(dist0 + dist1);
-			return;
 		}
-	do_impact:
+	}
+
+	private bool find_recursive_synapse(IVP_Synapse_Real syn0, IVP_Synapse_Real syn1)
+	{
+		switch (syn0.get_status())
 		{
-			base.do_impact();
-			return;
+			case IVP_ST_BALL:
+			case IVP_ST_POINT:
+				switch (syn1.get_status())
+				{
+					case IVP_ST_BALL:
+					case IVP_ST_POINT:
+						return false;
+					case IVP_ST_EDGE:
+						if (!syn1.get_edge().get_is_virtual()) return false;
+						recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
+						return true;
+					case IVP_ST_TRIANGLE:
+						if (!syn1.get_edge().get_triangle().get_is_virtual()) return false;
+						recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
+						return true;
+					default: throw ivp_fatal_error();
+				}
+
+			case IVP_ST_EDGE:
+				switch (syn1.get_status())
+				{
+					case IVP_ST_BALL:
+					case IVP_ST_POINT:
+						if (!syn0.get_edge().get_triangle().get_is_virtual()) return false;
+						recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
+						return true;
+					case IVP_ST_EDGE:
+						if (!syn1.get_edge().get_is_virtual())
+						{
+							if (!syn0.get_edge().get_is_virtual())
+							{
+								return false;
+							}
+							recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
+							return true;
+						}
+						if (!syn0.get_edge().get_is_virtual())
+						{
+							recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
+							return true;
+						}
+						{
+							IVP_Compact_Ledge l0 = syn0.get_edge().get_triangle().get_compact_ledge();
+							IVP_Compact_Ledge l1 = syn1.get_edge().get_triangle().get_compact_ledge();
+
+							IVP_Compact_Ledgetree_Node n0 = l0.get_ledgetree_node();
+							IVP_Compact_Ledgetree_Node n1 = l1.get_ledgetree_node();
+							if (n0.radius > n1.radius)
+							{
+								recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
+							}
+							else
+							{
+								recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
+							}
+						}
+						return true;
+					default: throw ivp_fatal_error();
+				}
+			case IVP_ST_TRIANGLE:
+				if (!syn0.get_edge().get_triangle().get_is_virtual()) return false;
+				recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
+				return true;
+			default:
+				throw ivp_fatal_error();
 		}
 	}
 
@@ -115,22 +114,22 @@ public unsafe partial class IVP_Mindist_Recursive
 			return;
 		}
 
-		IVP_Compact_Ledge* l0 = syn0.get_edge()->get_compact_ledge();
-		IVP_Compact_Ledge* l1 = syn1.get_edge()->get_compact_ledge();
+		IVP_Compact_Ledge l0 = syn0.get_edge().get_compact_ledge();
+		IVP_Compact_Ledge l1 = syn1.get_edge().get_compact_ledge();
 
-		if (l0->is_terminal() != IVP_FALSE)
+		if (l0.is_terminal())
 		{
 			recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
 		}
-		else if (l1->is_terminal() != IVP_FALSE)
+		else if (l1.is_terminal())
 		{
 			recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
 		}
 		else
 		{
-			IVP_Compact_Ledgetree_Node* n0 = l0->get_ledgetree_node();
-			IVP_Compact_Ledgetree_Node* n1 = l1->get_ledgetree_node();
-			if (n0->radius > n1->radius)
+			IVP_Compact_Ledgetree_Node n0 = l0.get_ledgetree_node();
+			IVP_Compact_Ledgetree_Node n1 = l1.get_ledgetree_node();
+			if (n0.radius > n1.radius)
 			{
 				recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
 			}
@@ -161,22 +160,22 @@ public unsafe partial class IVP_Mindist_Recursive
 			return;
 		}
 
-		IVP_Compact_Ledge* l0 = syn0.get_edge()->get_compact_ledge();
-		IVP_Compact_Ledge* l1 = syn1.get_edge()->get_compact_ledge();
+		IVP_Compact_Ledge l0 = syn0.get_edge().get_compact_ledge();
+		IVP_Compact_Ledge l1 = syn1.get_edge().get_compact_ledge();
 
-		if (l0->is_terminal() != IVP_FALSE)
+		if (l0.is_terminal())
 		{
 			recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
 		}
-		else if (l1->is_terminal() != IVP_FALSE)
+		else if (l1.is_terminal())
 		{
 			recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
 		}
 		else
 		{
-			IVP_Compact_Ledgetree_Node* n0 = l0->get_ledgetree_node();
-			IVP_Compact_Ledgetree_Node* n1 = l1->get_ledgetree_node();
-			if (n0->radius > n1->radius)
+			IVP_Compact_Ledgetree_Node n0 = l0.get_ledgetree_node();
+			IVP_Compact_Ledgetree_Node n1 = l1.get_ledgetree_node();
+			if (n0.radius > n1.radius)
 			{
 				recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
 			}
@@ -234,12 +233,12 @@ public unsafe partial class IVP_Mindist_Recursive
 		if (this.get_spawned_mindist_count() > ivp_mindist_settings.max_spawned_mindist_count)
 			return;
 
-		IVP_Compact_Ledge** sl = stackalloc IVP_Compact_Ledge*[2];
+		IVP_Array2<IVP_Compact_Ledge> sl = default;
 		sl[0] = null; sl[1] = null;
-		IVP_Compact_Ledge** rl = stackalloc IVP_Compact_Ledge*[2];
+		IVP_Array2<IVP_Compact_Ledge> rl = default;
 		rl[0] = null; rl[1] = null;
-		sl[1 - (int)recursive_status] = get_synapse(1 - (int)recursive_status).get_edge()->get_triangle()->get_compact_ledge();
-		rl[(int)recursive_status] = get_synapse((int)recursive_status).get_edge()->get_triangle()->get_compact_ledge();
+		sl[1 - (int)recursive_status] = get_synapse(1 - (int)recursive_status).get_edge().get_triangle().get_compact_ledge();
+		rl[(int)recursive_status] = get_synapse((int)recursive_status).get_edge().get_triangle().get_compact_ledge();
 
 
 		int l = mindists.len();

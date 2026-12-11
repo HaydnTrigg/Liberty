@@ -128,7 +128,7 @@ internal static class ThornUtil
 
     public static void ComputeD3DLight(in ThornLightProperties props, ref D3DLight light)
     {
-        if (props.Infinite != 0)
+        if (props.Infinite)
         {
             light.Type = D3DLightType.Directional;
         }
@@ -174,8 +174,8 @@ internal static class ThornUtil
     public static void InitLight(ref ThornLightProperties props)
     {
         props.Cutoff = 180.0f;
-        props.On = 1;
-        props.Infinite = 0;
+        props.On = true;
+        props.Infinite = false;
         props.Range = 1000.0f;
         props.Direction = new Vector(0.0f, 0.0f, 1.0f);
         props.Color = new LightRgb { R = 255, G = 255, B = 255 };

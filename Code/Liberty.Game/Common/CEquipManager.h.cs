@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -11,7 +12,7 @@ public partial class CEquipManager
 
     public int Size()
     {
-        return others.size() + equip.size();
+        return others.Count + equip.Count;
     }
 
     public bool HasDecayingCargo()
@@ -20,7 +21,7 @@ public partial class CEquipManager
     }
 
     public CEqObj? owner;
-    public StdList<CEquip?> equip = new();
-    public StdList<CEquip?> others = new();
+    public LinkedList<CEquip?> equip = [];
+    public LinkedList<CEquip?> others = [];
     public int decayingCargo;
 }

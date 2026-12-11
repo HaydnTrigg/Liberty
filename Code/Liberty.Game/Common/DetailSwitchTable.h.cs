@@ -1,8 +1,9 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
 public partial class DetailSwitchTable
 {
-    public StdVector<StdPair<float, float>> table = new();
+    public List<(float distance, float value)> table = [];
     public float fov;
 }

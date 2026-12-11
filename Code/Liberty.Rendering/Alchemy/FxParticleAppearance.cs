@@ -20,21 +20,21 @@ internal sealed class FxParticleAppearanceProperties : FxAppearanceProperties
 
     public string? DeathName = "";
 
-    public uint Flags;
+    public bool UseDynamicRotation;
+
+    public bool SmoothRotation;
 
     public override void SetBool(uint key, bool value)
     {
-        uint bit = key switch
+        switch (key)
         {
-            FxPropertyKeys.ParticleAppUseDynamicRotation => FxAppearanceFlags.UseDynamicRotation,
-            FxPropertyKeys.ParticleAppSmoothRotation => FxAppearanceFlags.SmoothRotation,
-            _ => 0,
-        };
-        if (bit == 0)
-        {
-            return;
+            case FxPropertyKeys.ParticleAppUseDynamicRotation:
+                UseDynamicRotation = value;
+                break;
+            case FxPropertyKeys.ParticleAppSmoothRotation:
+                SmoothRotation = value;
+                break;
         }
-        Flags = value ? Flags | bit : Flags & ~bit;
     }
 
     public override bool SetString(uint key, string? value)
@@ -202,8 +202,7 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
     {
         particle.Motion.Position = particle.Motion.Position + particle.Motion.Velocity * seconds;
         Transform local = new(particle.Motion.Position);
-        uint flags = ParticleProperties.Flags;
-        if ((flags & FxAppearanceFlags.UseDynamicRotation) != 0)
+        if (ParticleProperties.UseDynamicRotation)
         {
             Vector velocity = particle.Motion.Velocity;
             float inverse = FastMath.InverseSquareRoot(velocity.Y * velocity.Y + velocity.X * velocity.X + velocity.Z * velocity.Z);
@@ -220,7 +219,7 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
                 Quaternion quarter = new(new Vector(0.0f, 0.0f, 1.0f), -90.0f * MathConstants.DegreesToRadians);
                 target = turn * quarter;
             }
-            if ((flags & FxAppearanceFlags.SmoothRotation) != 0)
+            if (ParticleProperties.SmoothRotation)
             {
                 float step;
                 if (speed < 0.5f)

@@ -37,7 +37,7 @@ public sealed class TriMeshAnimation
 
     public float Fps { get; init; }
 
-    public uint Interpolate { get; init; }
+    public bool Interpolate { get; init; }
 
     public float Duration { get; init; }
 }
@@ -107,7 +107,7 @@ public sealed class TriMeshData
                     FrameCount = frameCount,
                     Frames = ReadArray<float>(geometry, "UV0_anim"),
                     Fps = fps,
-                    Interpolate = ReadValue<uint>(geometry, "UV0_interpolate"),
+                    Interpolate = ReadValue<uint>(geometry, "UV0_interpolate") != 0,
                     Duration = (float)(frameCount - 1) / fps,
                 };
             }

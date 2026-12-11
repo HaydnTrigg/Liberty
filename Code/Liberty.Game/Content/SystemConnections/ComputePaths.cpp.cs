@@ -1,28 +1,28 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System;
 using static Liberty.Game.Content.ComputePaths_cpp;
 
 public static partial class Globals
 {
-    internal static bool ComputeSystemPaths_computed = false;
 
     public static void ComputeSystemPaths(bool save)
     {
-        if (ComputeSystemPaths_computed)
+        if (ContentModule.Current.ComputeSystemPaths_computed)
         {
             return;
         }
 
-        GetSystemPathTable((int)CONNECTION_JUMP_HOLE)!.clear();
-        GetSystemPathTable((int)CONNECTION_JUMP_GATE)!.clear();
-        GetSystemPathTable((int)CONNECTION_ANY)!.clear();
-        ComputeSystemPaths_computed = true;
+        GetSystemPathTable((int)CONNECTION_JUMP_HOLE)!.Clear();
+        GetSystemPathTable((int)CONNECTION_JUMP_GATE)!.Clear();
+        GetSystemPathTable((int)CONNECTION_ANY)!.Clear();
+        ContentModule.Current.ComputeSystemPaths_computed = true;
 
-        StdVector<uint> systems = new();
-        foreach (ref StdPair<uint, SystemInfo> system in GetSystemInfos())
-        {
-            systems.push_back(system.first);
-        }
+        List<uint> systems = new(GetSystemInfos().Keys);
 
         ComputeTable(systems, (int)CONNECTION_ANY);
         ComputeTable(systems, (int)CONNECTION_JUMP_GATE);
@@ -37,10 +37,10 @@ public static partial class Globals
 
 internal static partial class ComputePaths_cpp
 {
-    internal static void GetConnectedSystems(uint system, StdList<uint> systems, int type)
+    internal static void GetConnectedSystems(uint system, List<uint> systems, int type)
     {
         Pub.System.ConnectionEnumerator connections = new();
-        if (Pub.System.EnumerateConnections(system, connections, (ConnectionType)type) != 0)
+        if (!Pub.System.EnumerateConnections(system, connections, (ConnectionType)type))
         {
             return;
         }
@@ -49,107 +49,102 @@ internal static partial class ComputePaths_cpp
         {
             if (!IsGateLocked(ALL_OBJECTS, connections.@object[i]))
             {
-                systems.push_back(connections.system[i]);
+                systems.Add(connections.system[i]);
             }
         }
     }
 
-    internal static void GetShortestPath(StdList<StdList<uint>> paths, StdList<uint> path)
+    internal static List<uint> GetShortestPath(List<List<uint>> paths)
     {
-        int shortest = -1;
-        foreach (StdList<uint> it in paths)
+        List<uint> shortest = paths[0];
+        foreach (List<uint> path in paths)
         {
-            int length = it.size();
-            if (shortest == -1 || shortest > length)
+            if (path.Count < shortest.Count)
             {
-                path.CopyFrom(it);
-                shortest = length;
+                shortest = path;
             }
         }
+        return shortest;
     }
 
-    internal static void ComputeTable(StdVector<uint> systems, int type)
+    internal static void ComputeTable(List<uint> systems, int type)
     {
-        StdMap<uint, StdMap<uint, StdList<uint>>> table = GetSystemPathTable(type)!;
+        SortedDictionary<uint, SortedDictionary<uint, List<uint>>> table = GetSystemPathTable(type)!;
         foreach (uint system in systems)
         {
-            StdList<StdList<uint>> queue = new();
-            StdList<uint> neighbours = new();
+            List<List<uint>> queue = new();
+            List<uint> neighbours = new();
             GetConnectedSystems(system, neighbours, type);
             foreach (uint neighbour in neighbours)
             {
-                StdList<uint> path = new();
-                path.push_back(system);
-                path.push_back(neighbour);
-                queue.push_back(path);
+                queue.Add([system, neighbour]);
             }
 
-            while (!queue.empty())
+            while (queue.Count > 0)
             {
-                StdList<uint> path = new();
-                GetShortestPath(queue, path);
-                uint last = path.back();
-                queue.remove_if(item => SamePath(item, path));
+                List<uint> path = GetShortestPath(queue);
+                uint last = path[^1];
+                queue.RemoveAll(item => item.SequenceEqual(path));
 
                 if (GetSystemInfo(last) == null)
                 {
                     continue;
                 }
 
-                StdMap<uint, StdList<uint>> paths = table[system];
-                StdList<uint> self = new();
-                self.push_back(system);
-                paths.insert(new StdPair<uint, StdList<uint>>(system, self));
+                if (!table.TryGetValue(system, out SortedDictionary<uint, List<uint>>? paths))
+                {
+                    paths = new SortedDictionary<uint, List<uint>>();
+                    table.Add(system, paths);
+                }
+                paths.TryAdd(system, [system]);
 
                 int length = GetPathLength(system, last, type);
-                if (length >= 0 && length <= path.size())
+                if (length >= 0 && length <= path.Count)
                 {
                     continue;
                 }
 
-                paths[last].CopyFrom(path);
+                paths[last] = path;
 
-                StdList<uint> next = new();
+                List<uint> next = new();
                 GetConnectedSystems(last, next, type);
                 foreach (uint neighbour in next)
                 {
-                    StdList<uint> longer = path.Clone();
-                    longer.push_back(neighbour);
-                    queue.push_back(longer);
+                    queue.Add([.. path, neighbour]);
                 }
             }
         }
     }
 
-    internal static string? GetSystemName(StdMap<uint, string> names, uint system)
+    internal static string GetSystemName(Dictionary<uint, string> names, uint system)
     {
-        StdMap<uint, string>.Iterator it = names.find(system);
-        return it != names.end() ? it.Value.second : "";
+        return names.GetValueOrDefault(system, "");
     }
 
-    internal static void WriteSystemPaths(CFile? file, StdMap<uint, StdMap<uint, StdList<uint>>> table, StdMap<uint, string> names)
+    internal static void WriteSystemPaths(TextWriter file, SortedDictionary<uint, SortedDictionary<uint, List<uint>>> table, Dictionary<uint, string> names)
     {
-        foreach (ref StdPair<uint, StdMap<uint, StdList<uint>>> start in table)
+        foreach ((uint start, SortedDictionary<uint, List<uint>> paths) in table)
         {
-            CFile.fprintf(file!, "[SystemConnections]\n\n");
-            foreach (ref StdPair<uint, StdList<uint>> path in start.second)
+            file.WriteLine("[SystemConnections]");
+            file.WriteLine();
+            foreach ((uint destination, List<uint> path) in paths)
             {
-                string? to = GetSystemName(names, path.first);
-                string? from = GetSystemName(names, start.first);
-                CFile.fprintf(file!, "Path = %s, %s", from, to);
-                foreach (uint system in path.second)
+                string to = GetSystemName(names, destination);
+                string from = GetSystemName(names, start);
+                file.Write($"Path = {from}, {to}");
+                foreach (uint system in path)
                 {
-                    CFile.fprintf(file!, ", %s", GetSystemName(names, system));
+                    file.Write($", {GetSystemName(names, system)}");
                 }
-                CFile.fprintf(file!, "\n");
+                file.WriteLine();
             }
-            CFile.fprintf(file!, "\n");
+            file.WriteLine();
         }
     }
 
     internal static void SaveSystemPaths()
     {
-        StdMap<uint, string> names = new();
+        Dictionary<uint, string> names = new();
         INI_Reader ini = new();
         OpenDataIni("Universe\\universe.ini", ini);
         while (ini.read_header())
@@ -162,10 +157,10 @@ internal static partial class ComputePaths_cpp
             {
                 if (ini.is_value("nickname"))
                 {
-                    string nickname = Text.Fit(ini.get_value_string(0), 16 - 1);
+                    string nickname = ini.get_value_string(0)!;
                     uint id = 0;
                     Pub.GetSystemID(ref id, nickname);
-                    names.insert(new StdPair<uint, string>(id, nickname));
+                    names.TryAdd(id, nickname);
                 }
             }
         }
@@ -178,31 +173,20 @@ internal static partial class ComputePaths_cpp
         }
         foreach (int type in new int[] { (int)CONNECTION_ANY, (int)CONNECTION_JUMP_GATE, (int)CONNECTION_JUMP_HOLE })
         {
-            string path = CRuntime._makepath(null, folder, SYSTEM_PATH_FILES[type], null);
-            CFile? file = CFile.fopen(path, "wt");
-            if (file != null)
+            string path = Path.Combine(folder, SYSTEM_PATH_FILES[type]);
+            try
             {
+                using StreamWriter file = new(path, false, Encoding.Latin1) { NewLine = "\r\n" };
                 WriteSystemPaths(file, GetSystemPathTable(type)!, names);
-                CFile.fclose(file);
             }
-        }
-    }
-
-    internal static bool SamePath(StdList<uint> left, StdList<uint> right)
-    {
-        if (left.size() != right.size())
-        {
-            return false;
-        }
-        StdList<uint>.Iterator r = right.begin();
-        foreach (uint system in left)
-        {
-            if (system != r.Value)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                return false;
             }
-            ++r;
         }
-        return true;
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal bool ComputeSystemPaths_computed = false;
 }

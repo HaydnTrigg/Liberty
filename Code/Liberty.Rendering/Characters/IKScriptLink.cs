@@ -19,7 +19,7 @@ internal sealed class IKScriptLink : IVirtualChannel
     private readonly AnimationComponent animation;
     private readonly Func<Vector> point;
     private readonly Func<Matrix3> orient;
-    private readonly uint flags;
+    private readonly AimFlags flags;
     private readonly float dampingFactor;
     private readonly bool childOffset;
 
@@ -73,7 +73,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             {
                 if (Channels[i] == channel)
                 {
-                    Span<float> state = stackalloc float[7];
+                    Span<float> state = new float[7];
                     destination.CopyTo(state);
                     engine.GetJointState(Joints[i], state);
                     state[..destination.Length].CopyTo(destination);
@@ -204,11 +204,11 @@ internal sealed class IKScriptLink : IVirtualChannel
         return limit ? MatrixFromEulerAngles(x, y, z) : r;
     }
 
-    private static Matrix3 ComputeGoalOrientation(in Vector look, in Matrix3 r, uint aimFlags)
+    private static Matrix3 ComputeGoalOrientation(in Vector look, in Matrix3 r, AimFlags aimFlags)
     {
         Vector i, j, k;
 
-        if ((aimFlags & AimDesc.AimI) != 0)
+        if ((aimFlags & AimFlags.AimI) != 0)
         {
             i = look;
             k = r.GetK();
@@ -216,7 +216,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             j.Normalize();
             k = Vector.Cross(i, j);
         }
-        else if ((aimFlags & AimDesc.AimJ) != 0)
+        else if ((aimFlags & AimFlags.AimJ) != 0)
         {
             j = look;
             i = r.GetI();
@@ -224,7 +224,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             k.Normalize();
             i = Vector.Cross(j, k);
         }
-        else if ((aimFlags & AimDesc.AimK) != 0)
+        else if ((aimFlags & AimFlags.AimK) != 0)
         {
             k = look;
             j = r.GetJ();
@@ -283,20 +283,20 @@ internal sealed class IKScriptLink : IVirtualChannel
         Matrix3 rrel;
         Matrix3 rp = engine.GetOrientation(parent);
 
-        if ((flags & AimDesc.EndEffectorOrientation) != 0)
+        if ((flags & AimFlags.EndEffectorOrientation) != 0)
         {
             rrel = rp.Transpose() * orient();
         }
         else
         {
             Vector eePosition = engine.GetPosition(effector);
-            Vector aim = (flags & AimDesc.Point) != 0 ? point() - eePosition : point();
+            Vector aim = (flags & AimFlags.Point) != 0 ? point() - eePosition : point();
             aim.Normalize();
 
             rrel = rp.Transpose() * ComputeGoalOrientation(aim, rp, flags);
         }
 
-        if ((flags & AimDesc.IgnoreLimits) == 0 && joint is JointInfo info)
+        if ((flags & AimFlags.IgnoreLimits) == 0 && joint is JointInfo info)
         {
             rrel = EnforceLimits(info, rrel);
         }
@@ -306,8 +306,8 @@ internal sealed class IKScriptLink : IVirtualChannel
 
     private void SolveSR()
     {
-        bool computePosition = (flags & AimDesc.EndEffectorPosition) != 0;
-        bool computeOrientation = (flags & AimDesc.EndEffectorOrientation) != 0;
+        bool computePosition = (flags & AimFlags.EndEffectorPosition) != 0;
+        bool computeOrientation = (flags & AimFlags.EndEffectorOrientation) != 0;
 
         int lastJoint = computeOrientation || childOffset ? NumJoints : NumJoints - 1;
 
@@ -318,7 +318,7 @@ internal sealed class IKScriptLink : IVirtualChannel
         R[0] = RTemp[0] = engine.GetOrientation(Root);
 
         int i;
-        Span<float> state = stackalloc float[7];
+        Span<float> state = new float[7];
         for (i = 0; i < NumJoints; i++)
         {
             Data[i].CopyTo(state);
@@ -439,7 +439,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             damped.GetPseudoInverse(dampedInverse);
 
             IKVector secondaryTask = new(numDofs);
-            bool secondary = (flags & AimDesc.IgnoreLimits) == 0;
+            bool secondary = (flags & AimFlags.IgnoreLimits) == 0;
             if (secondary)
             {
                 int index = 0;

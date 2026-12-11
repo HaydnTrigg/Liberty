@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -23,6 +24,12 @@ public static partial class Exclusion
 
         public abstract bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type, ref float density);
 
+        public bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type)
+        {
+            float density = 0.0f;
+            return is_excluded(position, type, ref density);
+        }
+
         public abstract void sort(in Vector viewpoint);
     }
 
@@ -38,7 +45,7 @@ public static partial class Exclusion
             maxDynamicAsteroidDistanceSquared = distance * distance;
         }
 
-        public StdVector<Exclusion.AsteroidExclusionZone?> zones = new();
+        public List<Exclusion.AsteroidExclusionZone> zones = [];
         public float maxCliAsteroidDistanceSquared;
         public float maxDynamicAsteroidDistanceSquared;
     }
@@ -58,6 +65,6 @@ public static partial class Exclusion
 
     public partial class NebulaExclusionZoneMgr : Exclusion.ExclusionZoneMgr
     {
-        public StdVector<Exclusion.NebulaExclusionZone?> zones = new();
+        public List<Exclusion.NebulaExclusionZone> zones = [];
     }
 }

@@ -9,10 +9,7 @@ public abstract partial class IClientImpl : IClient, IChatClient
     }
 
     public CDAPacketFactory? factory;
-}
 
-public static partial class Globals
-{
-    public static IServer? g_pServer;
-    public static IChatServer? g_pChatServer;
+    public IServer? gameServer;
+    public IChatServer? gameChatServer;
 }

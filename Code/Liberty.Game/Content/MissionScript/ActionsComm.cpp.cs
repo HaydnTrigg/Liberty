@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System;
 using static Liberty.Game.Content.ActionsComm_cpp;
 
 public partial class Act_SendComm
@@ -40,26 +41,25 @@ public partial class Act_SendComm
             if (!ini.is_value_empty(6))
             {
                 ReadCommCostume(ini, 6, ref costume);
-                if (CRuntime.StrICmp(receiver, PLAYER_NICKNAME) == 0)
+                if (string.Equals(receiver, PLAYER_NICKNAME, StringComparison.OrdinalIgnoreCase))
                 {
-                    mission.player_costumes.insert(costume);
+                    mission.player_costumes.AddUnique(costume);
                 }
             }
         }
 
-        if (ini.is_value_empty(6) && CRuntime.StrICmp(receiver, PLAYER_NICKNAME) == 0)
+        if (ini.is_value_empty(6) && string.Equals(receiver, PLAYER_NICKNAME, StringComparison.OrdinalIgnoreCase))
         {
-            ref Costume found = ref mission.find_costume(sender);
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref found))
+            if (mission.find_costume(sender) is Costume found)
             {
-                mission.player_costumes.insert(found);
+                mission.player_costumes.AddUnique(found);
             }
         }
     }
 
     public override void execute()
     {
-        bool anyone = CRuntime.StrICmp(receiver, "anyone") == 0;
+        bool anyone = string.Equals(receiver, "anyone", StringComparison.OrdinalIgnoreCase);
         uint sender_id = mission.find_object_id(sender);
         uint receiver_id = mission.find_object_id(receiver);
 
@@ -91,11 +91,11 @@ public partial class Act_SendComm
 
         if (costume.head != 0)
         {
-            system.send_comm(sender_id, receiver_id, line, voice, name, in costume, time);
+            system.send_comm(sender_id, receiver_id, line, voice, name, costume, time);
         }
         else
         {
-            system.send_comm(sender_id, receiver_id, line, 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), time);
+            system.send_comm(sender_id, receiver_id, line, 0, 0, null, time);
         }
     }
 }
@@ -125,7 +125,7 @@ public partial class Act_EtherComm
         }
 
         ReadCommCostume(ini, 5, ref costume);
-        mission.player_costumes.insert(costume);
+        mission.player_costumes.AddUnique(costume);
     }
 
     public override void execute()
@@ -142,7 +142,7 @@ public partial class Act_EtherComm
             time = COMM_DELAY_PLAYER;
         }
 
-        Pub.SpaceObj.SendComm(0, ship, voice, in costume, name, ref line, 1, 0, time, true);
+        Pub.SpaceObj.SendComm(0, ship, voice, costume, name, [line], 0, time, true);
     }
 }
 
@@ -179,7 +179,7 @@ public partial class Act_StartDialog
             MissionTimer timer = new();
             timer.time = (float)repeat;
             timer.action = this;
-            mission.timers.push_back(timer);
+            mission.timers.Add(timer);
             waiting = false;
             return;
         }
@@ -227,15 +227,15 @@ public partial class Act_PopUpDialog
         if (!ini.is_value_empty(2))
         {
             string? kind = ini.get_value_string(2);
-            if (CRuntime.StrICmp(kind, "YES_NO") == 0)
+            if (string.Equals(kind, "YES_NO", StringComparison.OrdinalIgnoreCase))
             {
                 buttons = 3;
             }
-            else if (CRuntime.StrICmp(kind, "YES_NO_LATER") == 0)
+            else if (string.Equals(kind, "YES_NO_LATER", StringComparison.OrdinalIgnoreCase))
             {
                 buttons = 7;
             }
-            else if (CRuntime.StrICmp(kind, "CLOSE") == 0)
+            else if (string.Equals(kind, "CLOSE", StringComparison.OrdinalIgnoreCase))
             {
                 buttons = 8;
             }
@@ -263,7 +263,7 @@ public partial class Act_PlayMusic
 
     public override void read(INI_Reader ini)
     {
-        if (ini.is_value_empty(0) || CRuntime.StrICmp(ini.get_value_string(0), "no_params") == 0)
+        if (ini.is_value_empty(0) || string.Equals(ini.get_value_string(0), "no_params", StringComparison.OrdinalIgnoreCase))
         {
             cancel = true;
             return;
@@ -285,17 +285,17 @@ public partial class Act_PlayMusic
         }
         for (uint i = 0; i < 4; i++)
         {
-            if (!ini.is_value_empty(i) && CRuntime.StrICmp(ini.get_value_string(i), "none") != 0)
+            if (!ini.is_value_empty(i) && !string.Equals(ini.get_value_string(i), "none", StringComparison.OrdinalIgnoreCase))
             {
                 tracks(i) = Pub.GetNicknameId(ini.get_value_string(i));
             }
         }
 
-        if (!ini.is_value_empty(4) && CRuntime.StrICmp(ini.get_value_string(4), "none") != 0)
+        if (!ini.is_value_empty(4) && !string.Equals(ini.get_value_string(4), "none", StringComparison.OrdinalIgnoreCase))
         {
             music.crossFadeDuration = ini.get_value_float(4);
         }
-        if (!ini.is_value_empty(5) && CRuntime.StrICmp(ini.get_value_string(5), "none") != 0)
+        if (!ini.is_value_empty(5) && !string.Equals(ini.get_value_string(5), "none", StringComparison.OrdinalIgnoreCase))
         {
             music.playOnce = ini.get_value_bool(5);
         }
@@ -339,7 +339,7 @@ internal static partial class ActionsComm_cpp
 
     internal static void ReadCommCostume(INI_Reader ini, uint index, ref Costume costume)
     {
-        if (CRuntime.StrICmp(ini.get_value_string(index), "NO_HEAD") != 0)
+        if (!string.Equals(ini.get_value_string(index), "NO_HEAD", StringComparison.OrdinalIgnoreCase))
         {
             costume.head = (uint)Pub.GF.GetBodyPart(ini.get_value_string(index), 1);
         }
@@ -351,7 +351,7 @@ internal static partial class ActionsComm_cpp
 
         for (uint i = index + 2; !ini.is_value_empty(i) && costume.accessories < 8; i++)
         {
-            costume.accessory[costume.accessories++] = (uint)Pub.GF.GetAccessory(ini.get_value_string(i));
+            costume.add_accessory((uint)Pub.GF.GetAccessory(ini.get_value_string(i)));
         }
     }
 }

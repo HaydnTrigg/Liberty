@@ -5,6 +5,6 @@ public partial class RoomLightInfo
 {
     public Csys csys = new();
     public Vector dir;
-    public byte[] d3dLight = new byte[104];
+    public global::Liberty.Engine.Thorn.D3DLight d3dLight;
     public byte lightGroup;
 }

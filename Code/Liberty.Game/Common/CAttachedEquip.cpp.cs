@@ -4,7 +4,7 @@ using static Liberty.Game.Common.CAttachedEquip_cpp;
 
 public partial class CAttachedEquip
 {
-    public CAttachedEquip(uint type, CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
+    public CAttachedEquip(EquipType type, CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
         attachment = null;
         debris_object = null;
@@ -21,8 +21,7 @@ public partial class CAttachedEquip
     {
         if (debris_object != null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Common/CAttachedEquip.cpp", 141,
-                "Deleting equipment with un-retrieved debris object!");
+            GameLog.Warning("Common/CAttachedEquip.cpp(141) : *** WARNING: Deleting equipment with un-retrieved debris object!");
             debris_object.Release();
             debris_object = null;
         }
@@ -33,7 +32,7 @@ public partial class CAttachedEquip
 
     public new static CAttachedEquip? cast(CEquip? equip)
     {
-        if (equip != null && (equip.GetType() & ATTACHED_TYPES) != 0)
+        if (equip != null && (equip.GetType() & EquipType.ATTACHED) != 0)
         {
             return (CAttachedEquip)equip;
         }
@@ -45,7 +44,7 @@ public partial class CAttachedEquip
         return (Archetype.AttachedEquipment?)archetype;
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         if (IsDestroyed() && debris_object != null)
         {
@@ -84,10 +83,10 @@ public partial class CAttachedEquip
         bool result = base.Connect(hardpoint);
         if (result)
         {
-            uint crc = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi(hardpoint!));
-            CObject? parent = (CObject?)DALib.Engine.GetUserObject(parent_connector);
+            uint crc = global::Liberty.Engine.Components.DacomCrc.Compute(hardpoint!);
+            CObject? parent = (CObject?)EngineHost.Engine.GetUserObject(parent_connector);
             PhyArch.Part? part = parent!.surfaceExtents;
-            if (part != null && part.hardpoints.contains(crc))
+            if (part != null && part.hardpoints.Contains(crc))
             {
                 attachment = new CNonPhysAttachment();
             }
@@ -126,8 +125,7 @@ public partial class CAttachedEquip
                 attachment!.Disconnect(this, false);
                 if (fate != DamageEntry.SubObjFate.SOF_DISAPPEAR && fate != DamageEntry.SubObjFate.SOF_LOOT)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Common/CAttachedEquip.cpp", 262,
-                        "Disconnecting equipment with FATE_UNKNOWN, using FATE_DISAPPEAR");
+                    GameLog.Warning("Common/CAttachedEquip.cpp(262) : *** WARNING: Disconnecting equipment with FATE_UNKNOWN, using FATE_DISAPPEAR");
                 }
             }
             attachment!.Delete();
@@ -163,7 +161,7 @@ public partial class CAttachedEquip
             sphere_cached = true;
             ComputeBoundingSphere(ref sphere_radius, ref sphere_centre);
         }
-        center = DALib.Engine.GetTransform(attachment!.GetRootIndex()) * sphere_centre;
+        center = EngineHost.Engine.GetTransform(attachment!.GetRootIndex()) * sphere_centre;
         return true;
     }
 
@@ -217,7 +215,7 @@ public partial class CAttachedEquip
 
     protected virtual void ComputeBoundingSphere(ref float radius, ref Vector center)
     {
-        DALib.Engine.GetInstanceBoundingSphere(GetRootIndex(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+        EngineHost.Engine.GetInstanceBoundingSphere(GetRootIndex(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
     }
 }
 
@@ -239,7 +237,7 @@ public partial class CNonPhysAttachment
     {
         if (instance != -1)
         {
-            return (CObject?)DALib.Engine.GetUserObject(instance);
+            return (CObject?)EngineHost.Engine.GetUserObject(instance);
         }
         return null;
     }
@@ -257,19 +255,16 @@ public partial class CNonPhysAttachment
         }
         if (on)
         {
-            owner.parts.push_back(new CObject.PartInstance { part = part, inst = instance, shield = shield });
+            owner.parts.Add(new CObject.PartInstance { part = part, inst = instance, shield = shield });
             listed = true;
         }
         else
         {
-            for (StdVector<CObject.PartInstance>.Iterator it = owner.parts.begin(); it != owner.parts.end(); ++it)
+            int found = owner.parts.FindIndex(entry => entry.inst == instance);
+            if (found >= 0)
             {
-                if (instance == it.Value.inst)
-                {
-                    shield = it.Value.shield;
-                    owner.parts.erase(it);
-                    break;
-                }
+                shield = owner.parts[found].shield;
+                owner.parts.RemoveAt(found);
             }
             listed = false;
         }
@@ -278,7 +273,7 @@ public partial class CNonPhysAttachment
     public override bool Connect(CAttachedEquip? equipment)
     {
         instance = equipment!.EquipArch()!.create_instance(null);
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         if (instance == -1)
         {
             return false;
@@ -290,14 +285,14 @@ public partial class CNonPhysAttachment
             return false;
         }
 
-        part = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi(equipment.GetParentHPName().get_string()));
-        CObject? owner = (CObject?)DALib.Engine.GetUserObject(equipment.GetParentConnector(false));
-        DALib.Engine.SetUserObject(instance, owner);
-        owner!.parts.push_back(new CObject.PartInstance { part = part, inst = instance, shield = false });
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, -1); child != -1;
-            child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        part = global::Liberty.Engine.Components.DacomCrc.Compute(equipment.GetParentHPName().get_string());
+        CObject? owner = (CObject?)EngineHost.Engine.GetUserObject(equipment.GetParentConnector(false));
+        EngineHost.Engine.SetUserObject(instance, owner);
+        owner!.parts.Add(new CObject.PartInstance { part = part, inst = instance, shield = false });
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, -1); child != -1;
+            child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, child))
         {
-            DALib.Engine.SetUserObject(child, owner);
+            EngineHost.Engine.SetUserObject(child, owner);
         }
         listed = true;
         return true;
@@ -306,28 +301,25 @@ public partial class CNonPhysAttachment
     public override CObject? Disconnect(CAttachedEquip? equipment, bool explode)
     {
         CObject? @object = null;
-        CObject? owner = (CObject?)DALib.Engine.GetUserObject(instance);
+        CObject? owner = (CObject?)EngineHost.Engine.GetUserObject(instance);
         if (owner == null)
         {
-            DALib.Engine.DestroyInstance(instance);
+            EngineHost.Engine.DestroyInstance(instance);
         }
         else if (explode)
         {
-            for (StdVector<CObject.PartInstance>.Iterator it = owner.parts.begin(); it != owner.parts.end(); ++it)
+            int found = owner.parts.FindIndex(entry => entry.part == part);
+            if (found >= 0)
             {
-                if (part == it.Value.part)
-                {
-                    owner.parts.erase(it);
-                    break;
-                }
+                owner.parts.RemoveAt(found);
             }
-            DALib.Engine.DestroyJoint(DALib.Engine.GetInstanceParent(instance), instance);
+            EngineHost.Engine.DestroyJoint(EngineHost.Engine.GetInstanceParent(instance), instance);
             @object = CObject.Alloc(CObject.Class.CEQUIPMENT_OBJECT);
             @object!.open(equipment!.EquipArch());
-            DALib.Engine.SetInstanceHandler(instance, @object);
+            EngineHost.Engine.SetInstanceHandler(instance, @object);
 
             PhySys.CreateParms parms = new();
-            parms.collisionGroup = CRuntime._itoa((int)equipment.GetOwner()!.id, 24);
+            parms.collisionGroup = PhySys.CollisionGroupOf(equipment.GetOwner()!.id);
             parms.unmoveable = false;
             parms.animTechnique = 2;
             parms.system = owner.system;
@@ -407,14 +399,14 @@ public partial class CPhysAttachment
         @object = CObject.Alloc(CObject.Class.CEQUIPMENT_OBJECT);
         @object!.open(equipment.EquipArch());
         equipment.EquipArch()!.create_instance(@object);
-        DALib.Engine.UpdateInstance(@object.get_index(), global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(@object.get_index(), global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
 
         bool connected = false;
         if (ConnectHardpoints(equipment.GetParentConnector(false), equipment.GetParentHPName().get_string(), @object.get_index(),
             equipment.AttachedEquipArch()!.hpChild.get_string()) != null)
         {
             PhySys.CreateParms parms = new();
-            parms.collisionGroup = CRuntime._itoa((int)owner!.id, 24);
+            parms.collisionGroup = PhySys.CollisionGroupOf(owner!.id);
             parms.unmoveable = false;
             parms.animTechnique = 2;
             parms.system = owner.system;
@@ -481,7 +473,7 @@ public partial class CEquipmentObj
 
 public partial class CECloakingDevice
 {
-    public CECloakingDevice(CEqObj? owner, ushort id, Archetype.CloakingDevice? archetype, bool temporary) : base(CLOAKING_DEVICE_TYPE, owner, id, archetype, temporary)
+    public CECloakingDevice(CEqObj? owner, ushort id, Archetype.CloakingDevice? archetype, bool temporary) : base(EquipType.CLOAKING_DEVICE, owner, id, archetype, temporary)
     {
         cloaking = false;
         cloaked = false;
@@ -525,7 +517,7 @@ public partial class CECloakingDevice
         return (float)(1.0 - percent2);
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         if (!IsDestroyed() && cloaking != cloaked)
         {
@@ -586,15 +578,15 @@ internal static partial class CAttachedEquip_cpp
     internal static global::Liberty.Engine.Scene.JointInfo? ConnectHardpoints(int parent, string? parent_hardpoint, int child, string? child_hardpoint)
     {
         global::Liberty.Engine.Scene.JointInfo? joint = null;
-        int parent_arch = DALib.Engine.GetInstanceArchetype(parent);
+        int parent_arch = EngineHost.Engine.GetInstanceArchetype(parent);
         global::Liberty.Engine.Scene.HardpointInfo parent_info;
         if (parent_arch != -1 &&
-            DALib.Hardpoint.RetrieveHardpointInfo(parent_arch, global::Liberty.Engine.Scene.PartName.Of(parent_hardpoint), out parent_info))
+            EngineHost.Hardpoint.RetrieveHardpointInfo(parent_arch, global::Liberty.Engine.Scene.PartName.Of(parent_hardpoint), out parent_info))
         {
-            int child_arch = DALib.Engine.GetInstanceArchetype(child);
+            int child_arch = EngineHost.Engine.GetInstanceArchetype(child);
             global::Liberty.Engine.Scene.HardpointInfo child_info;
             if (child_arch != -1 &&
-                DALib.Hardpoint.RetrieveHardpointInfo(child_arch, global::Liberty.Engine.Scene.PartName.Of(child_hardpoint), out child_info))
+                EngineHost.Hardpoint.RetrieveHardpointInfo(child_arch, global::Liberty.Engine.Scene.PartName.Of(child_hardpoint), out child_info))
             {
                 if (child_info.Type == global::Liberty.Engine.Scene.JointType.Revolute && parent_info.Type == global::Liberty.Engine.Scene.JointType.Revolute)
                 {
@@ -642,30 +634,27 @@ internal static partial class CAttachedEquip_cpp
                         info.Min0 = child_info.Min0;
                         info.Max0 = child_info.Max0;
                     }
-                    DALib.Engine.CreateJoint(parent, child, info);
+                    EngineHost.Engine.CreateJoint(parent, child, info);
                 }
                 else
                 {
-                    DALib.Hardpoint.Connect(parent, global::Liberty.Engine.Scene.PartName.Of(parent_hardpoint), child, global::Liberty.Engine.Scene.PartName.Of(child_hardpoint));
+                    EngineHost.Hardpoint.Connect(parent, global::Liberty.Engine.Scene.PartName.Of(parent_hardpoint), child, global::Liberty.Engine.Scene.PartName.Of(child_hardpoint));
                 }
-                joint = DALib.Engine.GetJointInfo(child);
+                joint = EngineHost.Engine.GetJointInfo(child);
             }
-            DALib.Engine.ReleaseArchetype(child_arch);
+            EngineHost.Engine.ReleaseArchetype(child_arch);
         }
-        DALib.Engine.ReleaseArchetype(parent_arch);
+        EngineHost.Engine.ReleaseArchetype(parent_arch);
         return joint;
     }
 
     internal static void report_connect_failure(CAttachedEquip? equipment)
     {
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: CAttachedEquip: Failed to connect %s on %s to %s (Ignorable)",
-            "Common/CAttachedEquip.cpp", 115, equipment!.AttachedEquipArch()!.hpChild.value, equipment.EquipArch()!.archName.get_string(),
-            equipment.GetParentHPName().value);
+        GameLog.Error($"Common/CAttachedEquip.cpp(115) : *** ERROR: CAttachedEquip: Failed to connect {equipment!.AttachedEquipArch()!.hpChild.value} on {equipment.EquipArch()!.archName.get_string()} to {equipment.GetParentHPName().value} (Ignorable)");
     }
 
     internal static void report_physics_failure(CAttachedEquip? equipment)
     {
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: CAttachedEquip: Failed to create physics for [%s]: %s (Ignorable)",
-            "Common/CAttachedEquip.cpp", 122, equipment!.EquipArch()!.archID.get_string(), equipment.EquipArch()!.archName.get_string());
+        GameLog.Error($"Common/CAttachedEquip.cpp(122) : *** ERROR: CAttachedEquip: Failed to create physics for [{equipment!.EquipArch()!.archID.get_string()}]: {equipment.EquipArch()!.archName.get_string()} (Ignorable)");
     }
 }

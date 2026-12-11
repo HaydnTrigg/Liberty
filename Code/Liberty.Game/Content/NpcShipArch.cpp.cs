@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
 using static Liberty.Game.Content.NpcShipArch_cpp;
 
 public partial class SpaceNpc
@@ -127,7 +130,7 @@ public partial class NpcCharacter
         if (ini.is_value("base_appr"))
         {
             int id = 0;
-            if (Pub.GetCostumeID(ref id, ini.get_value_string()) == 0)
+            if (Pub.GetCostumeID(ref id, ini.get_value_string()))
             {
                 Pub.GF.GetCostumeByID(id, ref costume);
             }
@@ -152,8 +155,7 @@ public partial class NpcCharacter
         {
             if (costume.accessories < 8)
             {
-                costume.accessory[costume.accessories] = (uint)Pub.GF.GetAccessory(ini.get_value_string());
-                costume.accessories++;
+                costume.add_accessory((uint)Pub.GF.GetAccessory(ini.get_value_string()));
             }
         }
         else if (ini.is_value("nickname"))
@@ -190,8 +192,7 @@ public static partial class Globals
         costume.body = (uint)Pub.GF.GetBodyPart(ini.get_value_string(1), 0);
         for (uint i = 2; !ini.is_value_empty(i) && costume.accessories < 8; i++)
         {
-            costume.accessory[costume.accessories] = (uint)Pub.GF.GetAccessory(ini.get_value_string(i));
-            costume.accessories++;
+            costume.add_accessory((uint)Pub.GF.GetAccessory(ini.get_value_string(i)));
         }
     }
 
@@ -274,15 +275,13 @@ public static partial class Globals
                 info.call_sign.begin_mad_lib((uint)NameMadLib.CALLSIGN_PLAIN);
             }
 
-            uint first = 0;
-            uint last = 0;
-            names.pick_name(ref first, ref last, info.gender, true);
+            names.pick_name(out uint first, out uint last, info.gender, true);
             info.call_sign.append_string(first);
             info.call_sign.append_string(last);
             return true;
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.GetType(name.ship_arch, ref type);
         bool fighter = (type & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0;
 
@@ -314,12 +313,10 @@ public static partial class Globals
                 call_sign.begin_mad_lib((uint)(name.number == 0 ? NameMadLib.CALLSIGN_FIGHTER_WING : NameMadLib.CALLSIGN_FIGHTER_NUMBERED));
             }
 
-            uint first = 0;
-            uint last = 0;
             if (call_sign.strid != (uint)NameMadLib.CALLSIGN_FIGHTER_NUMBERED)
             {
                 call_sign.append_string(names.get_rank_desig(name.level));
-                names.pick_name(ref first, ref last, info.gender, true);
+                names.pick_name(out uint first, out uint last, info.gender, true);
                 call_sign.append_string(first);
                 call_sign.append_string(last);
             }
@@ -328,8 +325,7 @@ public static partial class Globals
                 call_sign.append_string((uint)NameMadLib.NUMBER_TEXT);
                 call_sign.append_int(name.number);
                 call_sign.append_string(names.get_rank_desig(name.level));
-                names.pick_name(ref global::System.Runtime.CompilerServices.Unsafe.NullRef<uint>(), ref last, info.gender, true);
-                call_sign.append_string(last);
+                call_sign.append_string(names.pick_last_name(info.gender, true));
             }
             return true;
         }
@@ -430,29 +426,24 @@ public static partial class Globals
         value = RandomIndex(5) + 1;
     }
 
-    public static NpcShipArch? FindNpcShipArch(uint nickname, StdMap<uint, NpcShipArch> archs)
+    public static NpcShipArch? FindNpcShipArch(uint nickname, SortedDictionary<uint, NpcShipArch> archs)
     {
-        StdMap<uint, NpcShipArch>.Iterator it = archs.find(nickname);
-        if (it != archs.end())
-        {
-            return it.Value.second;
-        }
-        return null;
+        return archs.GetValueOrDefault(nickname);
     }
 
-    public static NpcShipArch? FindNpcShipArchByShip(uint ship_arch, StdMap<uint, NpcShipArch> archs)
+    public static NpcShipArch? FindNpcShipArchByShip(uint ship_arch, SortedDictionary<uint, NpcShipArch> archs)
     {
-        for (StdMap<uint, NpcShipArch>.Iterator it = archs.begin(); it != archs.end(); ++it)
+        foreach (NpcShipArch arch in archs.Values)
         {
-            if (it.Value.second.ship_arch == ship_arch)
+            if (arch.ship_arch == ship_arch)
             {
-                return it.Value.second;
+                return arch;
             }
         }
         return null;
     }
 
-    public static void LoadNpcShipArchs(INI_Reader ini, StdMap<uint, NpcShipArch> archs)
+    public static void LoadNpcShipArchs(INI_Reader ini, SortedDictionary<uint, NpcShipArch> archs)
     {
         while (ini.read_header())
         {
@@ -491,27 +482,33 @@ public static partial class Globals
                 {
                     for (uint i = 0; !ini.is_value_empty(i); i++)
                     {
-                        arch.npc_class.insert(CreateID(ini.get_value_string(i)));
+                        arch.npc_class.AddUnique(CreateID(ini.get_value_string(i)));
                     }
                 }
                 else if (ini.is_value("level"))
                 {
                     string level = ini.get_value_string(0);
-                    int index = 0;
-                    while (CRuntime.CharAt(level, index) != 0 && (CRuntime.CharAt(level, index) < '0' || CRuntime.CharAt(level, index) > '9'))
+                    int start = 0;
+                    while (start < level.Length && !char.IsAsciiDigit(level[start]))
                     {
-                        index++;
+                        start++;
                     }
-                    arch.level = CRuntime.atoi(level.Substring(index));
+                    int end = start;
+                    while (end < level.Length && char.IsAsciiDigit(level[end]))
+                    {
+                        end++;
+                    }
+                    arch.level = end == start ? 0 :
+                        int.TryParse(level.AsSpan(start, end - start), NumberStyles.None, CultureInfo.InvariantCulture, out int digits) ? digits : int.MaxValue;
                 }
             }
-            archs.insert(new StdPair<uint, NpcShipArch>(nickname.get_id(), arch));
+            archs.TryAdd(nickname.get_id(), arch);
         }
     }
 
     public static void ClearNpcShipArchs()
     {
-        g_npc_ship_archs.clear();
+        ContentModule.Current.g_npc_ship_archs.Clear();
     }
 
     public static void ReadNpcCharacter(ref ID_String nickname, NpcCharacter npc, INI_Reader ini)

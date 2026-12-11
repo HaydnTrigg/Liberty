@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -10,5 +11,5 @@ public partial class CArchGroupManager
 
     protected const int MAX_GROUP_DEPTH = 0x7FFF;
     public CEqObj? owner;
-    public StdMap<ushort, CArchGroup?> groups = new();
+    public SortedList<ushort, CArchGroup> groups = [];
 }

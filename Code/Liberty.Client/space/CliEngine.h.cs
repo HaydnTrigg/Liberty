@@ -1,5 +1,6 @@
 global using static Liberty.Client.CliEngine_h;
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class EngineSource : Sound.Source3D
@@ -90,7 +91,7 @@ public partial class CliEngine : ClientEquip
                 nozzle.trail.release();
             }
         }
-        nozzles.clear();
+        nozzles.Clear();
     }
 
     public CEEngine? engine()
@@ -103,7 +104,7 @@ public partial class CliEngine : ClientEquip
         return (Archetype.Engine?)equip!.EquipArch();
     }
 
-    public StdVector<EngineNozzle> nozzles = new(() => new EngineNozzle());
+    public List<EngineNozzle> nozzles = [];
     public float throttle;
     public float steadyTime;
     public float cruiseTime;

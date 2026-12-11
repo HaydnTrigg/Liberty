@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 
 namespace Liberty.Graphics.Resources;
 
-internal static unsafe class Dds
+internal static class Dds
 {
     private const uint Magic = 0x20534444;
     private const int HeaderSize = 4 + 124;
@@ -149,20 +149,14 @@ internal static unsafe class Dds
                 }
 
                 byte[] pixels = fileFormat == SurfaceFormat.R8G8B8 ? Widen24(source, levelWidth, levelHeight) : source.ToArray();
-                fixed (byte* data = pixels)
-                {
-                    texture.Upload(face, level, data, SurfaceFormats.RowBytes(format, levelWidth));
-                }
+                texture.Upload(face, level, pixels, SurfaceFormats.RowBytes(format, levelWidth));
                 upper = pixels;
             }
 
             for (int level = 1; makeMips && level < texture.Levels; level++)
             {
                 byte[] lower = BoxFilter(upper!, texture.LevelWidth(level - 1), texture.LevelHeight(level - 1), texture.LevelWidth(level), texture.LevelHeight(level));
-                fixed (byte* data = lower)
-                {
-                    texture.Upload(face, level, data, texture.LevelWidth(level) * 4);
-                }
+                texture.Upload(face, level, lower, texture.LevelWidth(level) * 4);
                 upper = lower;
             }
         }

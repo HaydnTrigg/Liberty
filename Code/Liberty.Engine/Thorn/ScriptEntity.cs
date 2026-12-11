@@ -140,7 +140,7 @@ internal abstract class ScriptEntity
     protected static T? Query<T>(object component) where T : class => component as T;
 
     protected static bool HasProperties(ThornEntity entity, ThornEntityType type) =>
-        (entity.Flags & ThornFlags.EntityReference) == 0 && entity.EntityType == type;
+        (entity.Flags & ThornEntityFlags.EntityReference) == 0 && entity.EntityType == type;
 
     private static int Fold(char character) => character is >= 'A' and <= 'Z' ? character + ('a' - 'A') : character;
 }

@@ -4,7 +4,7 @@ public sealed class NullMaterial : MaterialBase
 {
     public override string TypeName => "NullMaterial";
 
-    public override uint Flags => MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
 
     public override bool Verify(uint maxPasses, float maxDetailLevel) => true;
 
@@ -12,5 +12,5 @@ public sealed class NullMaterial : MaterialBase
 
     public override bool Unapply(MaterialContext? context) => true;
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags) => true;
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) => true;
 }

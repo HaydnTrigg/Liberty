@@ -20,7 +20,7 @@ internal sealed class FxOrientedAppearanceProperties() : FxTexturedProperties(Fx
 
     public readonly FxAnimatedTransform ParticleTransform = new();
 
-    protected override uint FlagOf(uint key) => key switch
+    protected override FxAppearanceFlags FlagOf(uint key) => key switch
     {
         FxPropertyKeys.RectAppViewingAngleFade => FxAppearanceFlags.ViewingAngleFade,
         FxPropertyKeys.BasicAppUseCommonTexFrame => FxAppearanceFlags.UseCommonTexFrame,

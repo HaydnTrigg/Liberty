@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.VignetteTree_cpp;
 
 public partial class VignetteParams
@@ -81,7 +82,7 @@ public partial class VignetteDecisionTree
             {
                 node.read(ini);
             }
-            nodes.insert(new StdPair<uint, VignetteNode>(node.id, node));
+            nodes.TryAdd(node.id, node);
         }
 
         build();
@@ -111,57 +112,57 @@ public partial class VignetteDecisionTree
 
     internal uint pick_leaf(VignetteParams @params)
     {
-        weighted_vector<uint> found = new();
+        weighted_vector<uint> found = [];
         foreach (uint id in leaves)
         {
-            VignetteNode node = nodes.find(id).Value.second;
+            VignetteNode node = nodes[id];
             if (node.fits(@params))
             {
-                found.push_back(new StdPair<uint, float>(node.id, node.data.weight));
+                found.Add((node.id, node.data.weight));
             }
         }
 
-        StdVector<StdPair<uint, float>>.Iterator pick = found.Pick();
-        return pick != found.end() ? pick.Value.first : unchecked((uint)-1);
+        int pick = found.Pick();
+        return pick != -1 ? found[pick].value : unchecked((uint)-1);
     }
 
-    internal void find_paths(StdVector<VignetteTreePath> paths, StdList<bool> path, uint id, VignetteRange range, uint group)
+    internal void find_paths(List<VignetteTreePath> paths, List<bool> path, uint id, VignetteRange range, uint group)
     {
-        VignetteNode node = nodes.find(id).Value.second;
+        VignetteNode node = nodes[id];
 
-        if (node.parents.empty())
+        if (node.parents.Count == 0)
         {
-            paths.push_back(new VignetteTreePath());
-            VignetteTreePath steps = paths.back();
+            VignetteTreePath steps = new();
+            paths.Add(steps);
             foreach (bool step in path)
             {
-                steps.push_back(step);
+                steps.Add(step);
             }
             return;
         }
 
         foreach (uint parent_id in node.parents)
         {
-            VignetteNode parent = nodes.find(parent_id).Value.second;
+            VignetteNode parent = nodes[parent_id];
             bool first = parent.children[0] == id;
 
             if (parent.ranges.overlaps(in range) &&
-                (parent.data.offer_groups.empty() || parent.data.offer_groups.contains(group)))
+                (parent.data.offer_groups.Count == 0 || parent.data.offer_groups.Contains(group)))
             {
                 VignetteRange above = new();
                 above.low = range.low - parent.data.difficulty.high;
                 above.high = range.high - parent.data.difficulty.low;
 
-                path.push_front(first);
+                path.Insert(0, first);
                 find_paths(paths, path, parent.id, above, group);
-                path.pop_front();
+                path.RemoveAt(0);
             }
         }
     }
 
-    internal VignetteTreePath? pick_path(StdVector<VignetteTreePath> paths)
+    internal VignetteTreePath? pick_path(List<VignetteTreePath> paths)
     {
-        weighted_vector<VignetteTreePath?> chances = new();
+        weighted_vector<VignetteTreePath?> chances = [];
 
         foreach (VignetteTreePath path in paths)
         {
@@ -169,21 +170,21 @@ public partial class VignetteDecisionTree
             uint id = root;
             foreach (bool first in path)
             {
-                VignetteNode node = nodes.find(id).Value.second;
+                VignetteNode node = nodes[id];
                 chance *= first ? node.get_first_chance() : 1.0f - node.get_first_chance();
                 id = StepChild(node, first);
             }
-            chances.push_back(new StdPair<VignetteTreePath?, float>(path, chance));
+            chances.Add((path, chance));
         }
 
-        StdVector<StdPair<VignetteTreePath?, float>>.Iterator pick = chances.Pick();
-        return pick != chances.end() ? pick.Value.first : null;
+        int pick = chances.Pick();
+        return pick != -1 ? chances[pick].value : null;
     }
 
     internal bool find_path(VignetteTreePath path, uint leaf, float difficulty, uint group)
     {
-        StdVector<VignetteTreePath> paths = new(() => new VignetteTreePath());
-        StdList<bool> steps = new();
+        List<VignetteTreePath> paths = new();
+        List<bool> steps = new();
         find_paths(paths, steps, leaf, new VignetteRange(difficulty, difficulty), group);
 
         VignetteTreePath? picked = pick_path(paths);
@@ -195,11 +196,11 @@ public partial class VignetteDecisionTree
         return true;
     }
 
-    internal void disable(StdVector<uint> children)
+    internal void disable(List<uint> children)
     {
         foreach (uint id in children)
         {
-            VignetteNode child = nodes.find(id).Value.second;
+            VignetteNode child = nodes[id];
             if (child.implemented)
             {
                 child.implemented = false;
@@ -210,16 +211,16 @@ public partial class VignetteDecisionTree
 
     internal void add_ranges(uint id)
     {
-        VignetteNode node = nodes.find(id).Value.second;
+        VignetteNode node = nodes[id];
 
-        if (node.ranges.ranges.empty())
+        if (node.ranges.ranges.Count == 0)
         {
             node.ranges.add(in node.data.difficulty);
         }
 
         foreach (uint child_id in node.children)
         {
-            VignetteNode child = nodes.find(child_id).Value.second;
+            VignetteNode child = nodes[child_id];
             VignetteRangeList child_ranges = node.ranges.Clone();
             child_ranges.shift(in child.data.difficulty);
             child.ranges.add(child_ranges);
@@ -234,33 +235,42 @@ public partial class VignetteDecisionTree
             return;
         }
 
-        for (StdMap<uint, VignetteNode>.Iterator entry = nodes.begin(); entry != nodes.end(); ++entry)
+        foreach (VignetteNode node in new List<VignetteNode>(nodes.Values))
         {
-            foreach (uint child in entry.Value.second.children)
+            foreach (uint child in node.children)
             {
-                nodes[child].parents.push_back(entry.Value.second.id);
+                if (!nodes.TryGetValue(child, out VignetteNode? linked))
+                {
+                    linked = new VignetteNode();
+                    nodes.Add(child, linked);
+                }
+                linked.parents.Add(node.id);
             }
         }
 
-        root = nodes.begin().Value.first;
-        while (!nodes.find(root).Value.second.parents.empty())
+        foreach (uint first in nodes.Keys)
         {
-            root = nodes.find(root).Value.second.parents[0];
+            root = first;
+            break;
+        }
+        while (nodes[root].parents.Count != 0)
+        {
+            root = nodes[root].parents[0];
         }
 
-        foreach (ref StdPair<uint, VignetteNode> entry in nodes)
+        foreach (VignetteNode node in nodes.Values)
         {
-            if (!entry.second.implemented)
+            if (!node.implemented)
             {
-                disable(entry.second.children);
+                disable(node.children);
             }
         }
 
-        foreach (ref StdPair<uint, VignetteNode> entry in nodes)
+        foreach (VignetteNode node in nodes.Values)
         {
-            if (entry.second.implemented && entry.second.children.empty())
+            if (node.implemented && node.children.Count == 0)
             {
-                leaves.push_back(entry.second.id);
+                leaves.Add(node.id);
             }
         }
 
@@ -272,23 +282,23 @@ public partial class VignetteDecisionTree
     {
         BattleEncounterDesc? battle = (BattleEncounterDesc?)desc.@object;
 
-        foreach (ref StdPair<int, EncounterText> text in objectives)
+        foreach (KeyValuePair<int, EncounterText> text in objectives)
         {
             EncounterObjective? rule;
-            if (text.first == OBJECTIVE_GUIDE_TO_PRE_BATTLE || text.first == OBJECTIVE_GUIDE_TO_MAIN_BATTLE ||
-                text.first == OBJECTIVE_GUIDE_TO_MAIN_FROM_PRE)
+            if (text.Key == OBJECTIVE_GUIDE_TO_PRE_BATTLE || text.Key == OBJECTIVE_GUIDE_TO_MAIN_BATTLE ||
+                text.Key == OBJECTIVE_GUIDE_TO_MAIN_FROM_PRE)
             {
-                EncounterObjective objective = new(text.second);
+                EncounterObjective objective = new(text.Value);
                 objective.set_target(@params.system, OBJECTIVE_MARKER_VALUE, @params.position);
                 rule = objective;
             }
             else
             {
-                rule = new EncounterObjectsObjective(text.second);
+                rule = new EncounterObjectsObjective(text.Value);
             }
 
             EncounterRuleTable? table = null;
-            switch (text.first)
+            switch (text.Key)
             {
                 case OBJECTIVE_GUIDE_TO_PRE_BATTLE:
                 case OBJECTIVE_GUIDE_TO_MAIN_BATTLE:
@@ -321,7 +331,7 @@ public partial class VignetteDecisionTree
                 continue;
             }
 
-            int type = text.first;
+            int type = text.Key;
             switch (type)
             {
                 case OBJECTIVE_PB_KILL_SHIPS:
@@ -338,7 +348,7 @@ public partial class VignetteDecisionTree
                     break;
             }
 
-            table.insert(new StdPair<int, EncounterObjective?>(type, rule));
+            table.TryAdd(type, rule);
         }
     }
 
@@ -350,27 +360,27 @@ public partial class VignetteDecisionTree
         FactionProps? enemy_props = FindFactionProps(@params.enemy_group);
         bool offer_singular = offer_props != null && offer_props.singular;
         bool enemy_singular = enemy_props != null && enemy_props.singular;
-        VignetteNode? node = nodes.find(root).Value.second;
+        VignetteNode node = nodes[root];
         VignetteObjectiveTexts objectives = new();
 
         title.begin_mad_lib(OFFER_TEXT);
 
-        for (StdVector<bool>.Iterator step = path.begin(); ; ++step)
+        for (int step = 0; ; step++)
         {
-            foreach (ref StdPair<int, EncounterText> text in node!.data.objective_texts)
+            foreach (KeyValuePair<int, EncounterText> text in node.data.objective_texts)
             {
-                objectives[text.first].CopyFrom(text.second);
+                objectives.at(text.Key).CopyFrom(text.Value);
             }
 
-            if (!node.data.offer_texts.empty())
+            if (node.data.offer_texts.Count != 0)
             {
-                StdVector<VignetteOfferText>.Iterator text = RandomElement(ref node.data.offer_texts);
-                if (!text.Value.append_mode)
+                VignetteOfferText text = node.data.offer_texts[RandomElementIndex(node.data.offer_texts)];
+                if (!text.append_mode)
                 {
                     title.clear();
                     title.begin_mad_lib(OFFER_TEXT);
                 }
-                text.Value.append(offer_singular, enemy_singular, title, encounter);
+                text.append(offer_singular, enemy_singular, title, encounter);
             }
 
             if (!node.data.reward_text.is_empty())
@@ -382,11 +392,11 @@ public partial class VignetteDecisionTree
                 encounter.failure_text.CopyFrom(node.data.failure_text);
             }
 
-            if (node.children.empty())
+            if (node.children.Count == 0)
             {
                 break;
             }
-            node = nodes.find(StepChild(node, step.Value)).Value.second;
+            node = nodes[StepChild(node, path[step])];
         }
 
         add_rules(@params, desc, objectives);
@@ -394,15 +404,14 @@ public partial class VignetteDecisionTree
 
     internal void add_comms(VignetteTreePath path, BattleEncounterDesc? battle)
     {
-        VignetteNode? node = nodes.find(root).Value.second;
-        StdVector<bool>.Iterator step = path.begin();
+        VignetteNode node = nodes[root];
 
-        for (;;)
+        for (int step = 0; ; step++)
         {
-            foreach (VignetteCommLine line in node!.data.comm_sequence)
+            foreach (VignetteCommLine line in node.data.comm_sequence)
             {
-                battle!.spawner.conditions.push_back(new EncounterCondition());
-                EncounterCondition condition = battle.spawner.conditions.back();
+                EncounterCondition condition = new();
+                battle!.spawner.conditions.Add(condition);
                 condition.@event = line.@event;
                 condition.delay = RandomBetween(line.min_delay, line.max_delay);
 
@@ -411,17 +420,16 @@ public partial class VignetteDecisionTree
                     EncounterCommLine comm = new();
                     comm.audience = line.receiver;
                     comm.speaker = voice.id;
-                    comm.line = Text.Fit(voice.text, 64 - 1);
-                    condition.lines.push_back(comm);
+                    comm.line = voice.text;
+                    condition.lines.Add(comm);
                 }
             }
 
-            if (node.children.empty())
+            if (node.children.Count == 0)
             {
                 break;
             }
-            node = nodes.find(StepChild(node, step.Value)).Value.second;
-            ++step;
+            node = nodes[StepChild(node, path[step])];
         }
     }
 
@@ -436,11 +444,11 @@ public partial class VignetteDecisionTree
 
         VignetteStage? stage = new VignetteStage();
         uint zone_type = zone.type;
-        VignetteNode? node = nodes.find(root).Value.second;
+        VignetteNode node = nodes[root];
 
         foreach (bool first in path)
         {
-            if ((zone_type & node!.data.zone_types) == 0)
+            if ((zone_type & node.data.zone_types) == 0)
             {
                 stage?.Delete();
                 return false;
@@ -453,7 +461,7 @@ public partial class VignetteDecisionTree
                 stage = next;
             }
 
-            node = nodes.find(StepChild(node, first)).Value.second;
+            node = nodes[StepChild(node, first)];
         }
 
         bool ok = stage!.create(@params, desc);
@@ -519,7 +527,7 @@ internal static partial class VignetteTree_cpp
                 {
                     float difficulty = ini.get_value_float(0);
                     int money = ini.get_value_int(1);
-                    VignetteGenerator.money.insert(new StdPair<float, int>(difficulty, money));
+                    ContentModule.Current.difficulty_money.TryAdd(difficulty, money);
                 }
             }
         }

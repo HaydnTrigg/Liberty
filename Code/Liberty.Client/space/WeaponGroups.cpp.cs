@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.WeaponGroups_cpp;
 
@@ -16,7 +17,7 @@ public partial class WeaponGroups
 
     public int find(int id)
     {
-        int count = groups.size();
+        int count = groups.Count;
         for (int i = 0; i < count; i++)
         {
             if (groups[i]!.id == id)
@@ -34,25 +35,25 @@ public partial class WeaponGroups
         if (index != -1)
         {
             group = groups[index];
-            group!.hardpoints.clear();
+            group!.hardpoints.Clear();
         }
         else
         {
             group = new WeaponGroup();
             group.id = id;
-            groups.push_back(group);
+            groups.Add(group);
         }
 
         CEqObj? eqobj = get_eqobj();
         if (eqobj != null)
         {
-            CEquipTraverser traverser = new((int)CEquip.LAUNCHER_TYPES);
+            CEquipTraverser traverser = new(EquipType.LAUNCHERS);
             for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null; equip = eqobj.equipManager.Traverse(traverser))
             {
                 if (equip.IsActive())
                 {
                     CacheString hardpoint = ((CExternalEquip)equip).GetParentHPName();
-                    group.hardpoints.push_back(hardpoint.value);
+                    group.hardpoints.Add(hardpoint.value);
                 }
             }
         }
@@ -72,7 +73,7 @@ public partial class WeaponGroups
         CEqObj? eqobj = get_eqobj();
         if (eqobj != null)
         {
-            CEquipTraverser traverser = new((int)CEquip.LAUNCHER_TYPES);
+            CEquipTraverser traverser = new(EquipType.LAUNCHERS);
             for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null && count < max; equip = eqobj.equipManager.Traverse(traverser))
             {
                 CacheString hardpoint = ((CExternalEquip)equip).GetParentHPName();
@@ -96,7 +97,7 @@ public partial class WeaponGroups
         int index = find(id);
         WeaponGroup? group = index != -1 ? groups[index] : null;
 
-        CEquipTraverser traverser = new((int)CEquip.LAUNCHER_TYPES);
+        CEquipTraverser traverser = new(EquipType.LAUNCHERS);
         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null; equip = eqobj.equipManager.Traverse(traverser))
         {
             if (group == null)
@@ -130,7 +131,7 @@ public partial class WeaponGroups
         {
             foreach (string hardpoint in group!.hardpoints)
             {
-                text += "wg = " + CFormat.Sprintf("%d", group.id) + ", " + hardpoint + "\n";
+                text += $"wg = {group.id}, {hardpoint}\n";
             }
         }
         text += "\n";
@@ -143,16 +144,12 @@ public partial class WeaponGroups
 
         int i = 0;
         int size = lines.Length;
-        int at()
-        {
-            return CRuntime.AnsiByte(lines[i]);
-        }
 
         while (i < size)
         {
-            while (i < size && !(at() >= '0' && at() <= '9'))
+            while (i < size && !(lines[i] >= '0' && lines[i] <= '9'))
             {
-                if (at() < ' ')
+                if (lines[i] < ' ')
                 {
                     return;
                 }
@@ -160,35 +157,35 @@ public partial class WeaponGroups
             }
 
             int id = 0;
-            while (i < size && at() >= '0' && at() <= '9')
+            while (i < size && lines[i] >= '0' && lines[i] <= '9')
             {
-                id = id * 10 + at() - '0';
+                id = id * 10 + lines[i] - '0';
                 i++;
             }
 
-            while (i < size && at() != ',')
+            while (i < size && lines[i] != ',')
             {
-                if (at() < ' ')
+                if (lines[i] < ' ')
                 {
                     return;
                 }
                 i++;
             }
-            while (i < size && (at() == ',' || at() == ' '))
+            while (i < size && (lines[i] == ',' || lines[i] == ' '))
             {
                 i++;
             }
 
             string hardpoint = "";
-            while (i < size && at() >= ' ')
+            while (i < size && lines[i] >= ' ')
             {
-                if (at() != ' ')
+                if (lines[i] != ' ')
                 {
                     hardpoint += lines[i];
                 }
                 i++;
             }
-            while (i < size && at() < ' ')
+            while (i < size && lines[i] < ' ')
             {
                 i++;
             }
@@ -203,9 +200,9 @@ public partial class WeaponGroups
             {
                 group = new WeaponGroup();
                 group.id = id;
-                groups.push_back(group);
+                groups.Add(group);
             }
-            group!.hardpoints.push_back(hardpoint);
+            group!.hardpoints.Add(hardpoint);
         }
     }
 
@@ -238,7 +235,7 @@ public partial class WeaponGroups
         {
             return;
         }
-        group!.hardpoints.push_back(hardpoint!);
+        group!.hardpoints.Add(hardpoint!);
         send();
     }
 
@@ -246,18 +243,7 @@ public partial class WeaponGroups
     {
         foreach (WeaponGroup? group in groups)
         {
-            StdVector<string> hardpoints = group!.hardpoints;
-            for (int i = 0; i < hardpoints.size();)
-            {
-                if (CRuntime.StrICmp(hardpoints[i], hardpoint) == 0)
-                {
-                    hardpoints.erase(hardpoints.begin() + i);
-                }
-                else
-                {
-                    i++;
-                }
-            }
+            group!.hardpoints.RemoveAll(name => string.Equals(name, hardpoint, StringComparison.OrdinalIgnoreCase));
         }
         send();
     }
@@ -269,7 +255,7 @@ internal static partial class WeaponGroups_cpp
     {
         foreach (string name in group!.hardpoints)
         {
-            if (CRuntime.StrICmp(name, hardpoint) == 0)
+            if (string.Equals(name, hardpoint, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

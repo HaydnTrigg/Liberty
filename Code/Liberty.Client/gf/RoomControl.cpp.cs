@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.RoomControl_cpp;
 
@@ -118,7 +120,7 @@ public partial class RoomObject
 
         FadeToBlack_SetAlpha(1.0f);
 
-        for (int i = 0; i < ships.ships.size(); i++)
+        for (int i = 0; i < ships.ships.Count; i++)
         {
             ships.ships[i].Delete();
         }
@@ -145,14 +147,13 @@ public partial class RoomObject
         light_count = room_data.lights.count();
         if (light_count > lights.Length)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: too many room lights, %d ignored", "Lancer/gf/RoomControl.cpp", 342,
-                light_count - lights.Length);
+            GameLog.Warning($"Lancer/gf/RoomControl.cpp(342) : *** WARNING: too many room lights, {light_count - lights.Length} ignored");
             light_count = lights.Length;
         }
         for (int i = 0; i < light_count; i++)
         {
             RoomLightInfo? light = room_data.lights[i];
-            lights[i] = CreateSceneLight(light!.csys, global::System.Runtime.InteropServices.MemoryMarshal.Read<global::Liberty.Engine.Thorn.D3DLight>(light.d3dLight),
+            lights[i] = CreateSceneLight(light!.csys, light.d3dLight,
                 light.dir, light.lightGroup);
         }
 
@@ -185,14 +186,13 @@ public partial class RoomObject
             int index = animations.find(room_data.scripts[i]);
             if (index == -1)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: animation name %s is not present in room mesh", "Lancer/gf/RoomControl.cpp", 382,
-                    room_data.scripts[i]);
+                GameLog.Error($"Lancer/gf/RoomControl.cpp(382) : *** ERROR: animation name {room_data.scripts[i]} is not present in room mesh");
                 continue;
             }
 
             scripts[i] = animations.create(instance, index);
-            uint flags = room_data.scriptLoops[i] ? global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop : global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward;
-            DALib.Anim.ScriptStart(scripts[i], flags, -2.0f, 1.0f, 0, 1.0f, 1.0f, null);
+            global::Liberty.Engine.Scene.Animation.AnimationFlags flags = room_data.scriptLoops[i] ? global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop : global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward;
+            EngineHost.Anim.ScriptStart(scripts[i], flags, -2.0f, 1.0f, 0, 1.0f, 1.0f, null);
         }
     }
 
@@ -211,7 +211,7 @@ public partial class RoomObject
             SetCameraState(camera, target);
             if (callback != null)
             {
-                callback(user1, user2, false);
+                callback(false);
             }
             return;
         }
@@ -267,7 +267,7 @@ public partial class RoomObject
 
             SetpointProperties setpoint = new();
             setpoint.extract_from_name(character.place.name);
-            if (CRuntime.StrICmp(setpoint.role, name) == 0)
+            if (string.Equals(setpoint.role, name, StringComparison.OrdinalIgnoreCase))
             {
                 return character;
             }
@@ -354,7 +354,7 @@ public partial class RoomObject
             }
             if (prop_count == props.Length)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: too many room props, %s ignored", "Lancer/gf/RoomControl.cpp", 554, info.name);
+                GameLog.Warning($"Lancer/gf/RoomControl.cpp(554) : *** WARNING: too many room props, {info.name} ignored");
                 continue;
             }
 
@@ -387,7 +387,7 @@ public partial class RoomObject
     {
         for (int i = 0; i < prop_count; i++)
         {
-            if (CRuntime.StrCmp(props[i]!.name, name) == 0)
+            if ((props[i]!.name ?? "") == (name ?? ""))
             {
                 return props[i];
             }
@@ -424,7 +424,7 @@ public partial class RoomObject
             {
                 if (bulb_count == bulbs.Length)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: too many flash lights", "Lancer/gf/RoomControl.cpp", 622);
+                    GameLog.Warning("Lancer/gf/RoomControl.cpp(622) : *** WARNING: too many flash lights");
                     return;
                 }
                 bulbs[bulb_count] = new LightBulb(set.color, new Vector(0.0f, 0.0f, 0.0f), period, -(j * step), set.blink, set.scale * 0.25f,
@@ -542,7 +542,7 @@ public partial class RoomObject
                     CharacterObject? character = find_character(key);
                     if (character != null)
                     {
-                        CharacterInfo_StartBehavior(character, this, character.place, behavior, null, 0);
+                        CharacterInfo_StartBehavior(character, this, character.place, behavior, null);
                         Globals.g_pServer!.GFObjSelect(key, clientID);
                         character_selected = true;
                     }
@@ -575,7 +575,7 @@ public partial class RoomObject
                 CharacterObject? character = find_character(key);
                 if (character != null)
                 {
-                    CharacterInfo_StartBehavior(character, this, character.place, behavior, null, 0);
+                    CharacterInfo_StartBehavior(character, this, character.place, behavior, null);
                     Globals.g_pServer!.GFObjSelect(key, clientID);
                     character_selected = true;
                 }
@@ -601,25 +601,24 @@ public partial class RoomObject
         SetCameraState(camera, target);
         if (callback != null)
         {
-            callback(user1, user2, false);
+            callback(false);
         }
         return true;
     }
 
     public void light_object(SupportObject? @object)
     {
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, SceneFog_IsOn() && @object!.fog ? 1u : 0u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, SceneFog_IsOn() && @object!.fog ? 1u : 0u);
 
         if (@object!.is_ambient_lit())
         {
-            ref global::Liberty.Engine.Thorn.LightRgb color = ref @object.get_ambient_color();
-            if (global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref color))
+            if (@object.get_ambient_color() is global::Liberty.Engine.Thorn.LightRgb color)
             {
-                LightsCamera_SetAmbient(ambient.X, ambient.Y, ambient.Z);
+                LightsCamera_SetAmbient(color.R * (1.0f / 255), color.G * (1.0f / 255), color.B * (1.0f / 255));
             }
             else
             {
-                LightsCamera_SetAmbient(color.R * (1.0f / 255), color.G * (1.0f / 255), color.B * (1.0f / 255));
+                LightsCamera_SetAmbient(ambient.X, ambient.Y, ambient.Z);
             }
         }
         else
@@ -659,7 +658,7 @@ public partial class RoomObject
                     {
                         appearance.SetValue(@object.get_instance(), new global::Liberty.Rendering.Materials.Appearance.AppearanceValue(0, "envmapbasic"));
                     }
-                    ClientDALib.Renderer!.RenderInstance(camera!, object_instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod, null, material);
+                    RenderHost.Renderer.RenderInstance(camera!, object_instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod, null, material);
                 }
                 break;
             case 1:
@@ -675,15 +674,14 @@ public partial class RoomObject
                 }
                 break;
             default:
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Invalid render type %d\n", "Lancer/gf/RoomControl.cpp", 908,
-                    @object.get_render_type());
+                GameLog.Warning($"Lancer/gf/RoomControl.cpp(908) : *** WARNING: Invalid render type {@object.get_render_type()}\n");
                 break;
         }
     }
 
     public void draw_shadow(int shadow_instance, float floor_height, bool character)
     {
-        if (GetConfigOption((int)CONFIG_SHADOWS) == 0 || !RtcSlider.is_enabled("shadow_glare") || !room_data!.hasShadowSource)
+        if (!ConfigOptionOn(CONFIG_SHADOWS) || !RtcSlider.is_enabled("shadow_glare") || !room_data!.hasShadowSource)
         {
             return;
         }
@@ -705,7 +703,7 @@ public partial class RoomObject
 
     public void setup_lights()
     {
-        if (GetConfigOption((int)CONFIG_LIGHTING) == 0)
+        if (!ConfigOptionOn(CONFIG_LIGHTING))
         {
             return;
         }
@@ -747,13 +745,13 @@ public partial class RoomObject
         setup_lights();
         SceneFog_Apply();
 
-        StdList<SupportObject?>? all = SupportObject.all();
-        StdSet<sbyte> groups = new();
+        global::System.Collections.Generic.LinkedList<SupportObject?>? all = SupportObject.all();
+        SortedSet<sbyte> groups = [];
         foreach (SupportObject? @object in all!)
         {
             if (@object!.room == this)
             {
-                groups.insert(@object.get_sort_group());
+                groups.Add(@object.get_sort_group());
             }
         }
 
@@ -793,20 +791,20 @@ public partial class RoomObject
         LightsCamera_SetAmbient(1.0f, 1.0f, 1.0f);
         LightsCamera_LightsOff();
 
-        ScopedRenderState dither = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.DitherEnable, 0);
-        if (ClientDALib.Alchemy!.Begin())
+        ScopedRenderState dither = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.DitherEnable, 0);
+        if (RenderHost.Alchemy!.Begin())
         {
             for_each_object(@object =>
             {
                 @object!.draw_effects(camera);
             });
             scriptSequences.draw(this, camera);
-            ClientDALib.Alchemy.End();
+            RenderHost.Alchemy.End();
         }
         dither.Delete();
     }
 
-    public bool move_camera(string? name, RoomCameraCallback? function, MsgArg user1, MsgArg user2)
+    public bool move_camera(string? name, RoomCameraCallback? function)
     {
         if (moving)
         {
@@ -826,8 +824,6 @@ public partial class RoomObject
         target = GetCameraState(info);
         start = GetCameraState(camera);
         callback = function;
-        this.user1 = user1;
-        this.user2 = user2;
 
         if (IsSameCameraState(start, target))
         {
@@ -849,7 +845,7 @@ public partial class RoomObject
         return IsSameCameraState(a, b);
     }
 
-    public bool next_camera_track(bool forward, RoomCameraCallback? function, MsgArg user1, MsgArg user2, bool skip)
+    public bool next_camera_track(bool forward, RoomCameraCallback? function, bool skip)
     {
         string name;
         if (track == 0)
@@ -859,12 +855,12 @@ public partial class RoomObject
         else if (forward)
         {
             track++;
-            name = Text.Fit(CFormat.Sprintf("Camera_Track_%d", track), 255);
+            name = $"Camera_Track_{track}";
             if (skip && is_camera_at(name))
             {
-                return next_camera_track(forward, function, user1, user2, false);
+                return next_camera_track(forward, function, false);
             }
-            if (move_camera(name, function, user1, user2))
+            if (move_camera(name, function))
             {
                 return true;
             }
@@ -878,19 +874,19 @@ public partial class RoomObject
                 do
                 {
                     track++;
-                    name = Text.Fit(CFormat.Sprintf("Camera_Track_%d", track), 255);
+                    name = $"Camera_Track_{track}";
                 }
                 while (find_camera(name) != null);
                 track--;
             }
         }
 
-        name = Text.Fit(CFormat.Sprintf("Camera_Track_%d", track), 255);
+        name = $"Camera_Track_{track}";
         if (skip && is_camera_at(name))
         {
-            return next_camera_track(forward, function, user1, user2, false);
+            return next_camera_track(forward, function, false);
         }
-        return move_camera(name, function, user1, user2);
+        return move_camera(name, function);
     }
 
     public void set_camera(string? name)
@@ -992,7 +988,7 @@ internal static partial class RoomControl_cpp
         }
         if (list.count == list.names.Length)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: too many ambient scripts, %s ignored", "Lancer/gf/RoomControl.cpp", 144, name);
+            GameLog.Warning($"Lancer/gf/RoomControl.cpp(144) : *** WARNING: too many ambient scripts, {name} ignored");
             return;
         }
         malloc_strcpy(ref list.names[list.count], name);
@@ -1037,12 +1033,12 @@ internal static partial class RoomControl_cpp
 
     internal static bool GetAppearance(ref global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance)
     {
-        appearance = ClientDALib.Appearance;
+        appearance = RenderHost.Appearance;
         return appearance != null;
     }
 
     internal static bool AreBulbsDrawn()
     {
-        return GetConfigOption((int)CONFIG_EFFECTS) != 0 && GetConfigOption((int)CONFIG_FLASHLIGHTS) > 0;
+        return ConfigOptionOn(CONFIG_EFFECTS) && GetConfigOption(CONFIG_FLASHLIGHTS) > 0;
     }
 }

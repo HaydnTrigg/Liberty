@@ -33,28 +33,16 @@ public partial class BaseWatcher
     public BaseWatcher? next;
 }
 
-public partial class Watcher<T> : BaseWatcher, IClone<Watcher<T>>
+public partial class Watcher<T> : BaseWatcher
 {
     public Watcher(T? @object = default)
     {
         set(@object);
     }
 
-    public Watcher<T> Clone()
-    {
-        Watcher<T> copy = new Watcher<T>();
-        copy.set(get());
-        return copy;
-    }
-
     public void CopyFrom(T? @object)
     {
         set(@object);
-    }
-
-    public void CopyFrom(Watcher<T> other)
-    {
-        CopyFrom(other.get());
     }
 
     public void set(T? @object)

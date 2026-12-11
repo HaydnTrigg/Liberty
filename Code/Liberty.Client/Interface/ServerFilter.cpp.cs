@@ -1,4 +1,6 @@
 
+using System.Globalization;
+
 namespace Liberty.Client;
 using static Liberty.Client.ServerFilter_cpp;
 
@@ -45,13 +47,11 @@ public static partial class Globals
     public static bool ServerFilterDialog_Run(Win3D? parent, ServerFilter? filter)
     {
         WinControl? dialog = (WinControl?)Win3D_CreateWindow(DIALOG_TYPE, DIALOG_TYPE, parent,
-            MsgArg.Of(filter));
+            filter);
         bool result = true;
 
         if (dialog != null)
         {
-            Vector position = new Vector(0.0f, 0.0f, 0.0f);
-            dialog.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(position), 0);
             dialog.capture_mouse();
 
             int exitCode = 0;
@@ -78,7 +78,7 @@ public static partial class Globals
 
 internal static partial class ServerFilter_cpp
 {
-    internal static string DIALOG_TYPE { get; set => field = Text.Fit(value, 18); } = "ServerFilterDialog";
+    internal const string DIALOG_TYPE = "ServerFilterDialog";
     internal const float ROW_HEIGHT = 0.03f;
     internal const float LABEL_WIDTH_SHORT = 0.28f;
     internal const float LABEL_WIDTH = 0.38f;
@@ -180,13 +180,13 @@ internal static partial class ServerFilter_cpp
     {
         internal void init(WinControl? parent, FilterDesc? desc)
         {
-            check = parent!.create_toggle_button(CFormat.Sprintf("FilterCheck%d", itemCount),
+            check = parent!.create_toggle_button($"FilterCheck{itemCount}",
                 "Interface\\NeuroNet\\Inventory\\check.3db", "Interface\\NeuroNet\\Inventory\\repairblackbox.3db",
                 "ui_shipview_select", null, new Vector(desc!.checkX, desc.y, desc.z), null, new Vector(0.012f, 0.012f, 0.0f),
                 false, false, desc.toolTip, desc.toolTip);
-            check!.handle_message(BUTTON_SET_DRAW_WIRE, 1, 0);
+            check!.set_draw_wire(true);
 
-            label = (RichTextWin?)Win3D_CreateWindow(CFormat.Sprintf("FilterLabel%d", itemCount), "RichTextWin", parent, 0);
+            label = (RichTextWin?)Win3D_CreateWindow($"FilterLabel{itemCount}", "RichTextWin", parent, null);
             {
                 RenderDisplayList text = new RenderDisplayList();
                 RichText_ReadInfocard(desc.label, text);
@@ -202,15 +202,15 @@ internal static partial class ServerFilter_cpp
 
             if (desc.hasData)
             {
-                data = (RichTextEditWin?)Win3D_CreateWindow(CFormat.Sprintf("FilterData%d", itemCount), "RichTextEditWin",
-                    parent, 0);
+                data = (RichTextEditWin?)Win3D_CreateWindow($"FilterData{itemCount}", "RichTextEditWin",
+                    parent, null);
                 data!.set_position(new Vector(desc.dataX, ROW_HEIGHT * 0.5f + desc.y, desc.z) + parent.offset);
                 data.set_size(DATA_WIDTH, ROW_HEIGHT);
                 data.set_use_style(true);
                 data.set_ime(false);
-                data.get_style().nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
-                data.get_prefix().nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
-                data.get_prefix().nodes.push_back(new RDLNodePtr(new TextNode(" ", -1)));
+                data.get_style().nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+                data.get_prefix().nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+                data.get_prefix().nodes.Add(new RDLNodePtr(new TextNode(" ", -1)));
                 data.set_max_length(PING_LENGTH);
                 data.set_outline(true);
                 data.set_outline_color(colorLightBlueAlpha);
@@ -230,21 +230,15 @@ internal static partial class ServerFilter_cpp
         {
             if (filter != null)
             {
-                global::System.Runtime.CompilerServices.StrongBox<int> state = new global::System.Runtime.CompilerServices.StrongBox<int>();
-                items[0].check!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
-                filter.filterPing = state.Value == 0;
-                items[1].check!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
-                filter.filterLogin = state.Value == 0;
-                items[2].check!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
-                filter.filterVersion = state.Value == 0;
-                items[3].check!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
-                filter.filterPassword = state.Value == 0;
-                items[4].check!.handle_message(TOGGLE_GET_STATE, MsgArg.Of(state), 0);
-                filter.filterLan = state.Value == 0;
+                filter.filterPing = !items[0].check!.state;
+                filter.filterLogin = !items[1].check!.state;
+                filter.filterVersion = !items[2].check!.state;
+                filter.filterPassword = !items[3].check!.state;
+                filter.filterLan = !items[4].check!.state;
 
                 string text = "";
                 items[0].data!.get_text(ref text, 16);
-                filter.maxPing = (uint)CRuntime._wtoi(text);
+                filter.maxPing = (uint)LeadingNumber.Integer(text);
             }
         }
 
@@ -252,18 +246,18 @@ internal static partial class ServerFilter_cpp
         {
             if (filter != null)
             {
-                items[0].check!.handle_message(TOGGLE_SET_STATE, filter.filterPing, 0);
-                items[1].check!.handle_message(TOGGLE_SET_STATE, filter.filterLogin, 0);
-                items[2].check!.handle_message(TOGGLE_SET_STATE, filter.filterVersion, 0);
-                items[3].check!.handle_message(TOGGLE_SET_STATE, filter.filterPassword, 0);
-                items[4].check!.handle_message(TOGGLE_SET_STATE, filter.filterLan, 0);
+                items[0].check!.set_state(!filter.filterPing);
+                items[1].check!.set_state(!filter.filterLogin);
+                items[2].check!.set_state(!filter.filterVersion);
+                items[3].check!.set_state(!filter.filterPassword);
+                items[4].check!.set_state(!filter.filterLan);
 
-                string text = CRuntime._ultoa(filter.maxPing, 10);
-                items[0].data!.set_text(text, in global::System.Runtime.CompilerServices.Unsafe.NullRef<RGBA>());
+                string text = filter.maxPing.ToString(CultureInfo.InvariantCulture);
+                items[0].data!.set_text(text);
             }
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             if (!base.setup(parent, 0))
             {
@@ -276,10 +270,10 @@ internal static partial class ServerFilter_cpp
                 offset + new Vector(0.0f, 0.0f, 0.01f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false,
                 0);
 
-            filter = param.AsObject<ServerFilter>();
+            filter = (ServerFilter?)param;
             saved.CopyFrom(filter!);
 
-            title = (RichTextWin?)Win3D_CreateWindow("FilterTitle", "RichTextWin", this, 0);
+            title = (RichTextWin?)Win3D_CreateWindow("FilterTitle", "RichTextWin", this, null);
             title!.set_position(new Vector(TITLE_X, TITLE_Y, 0.0f) + offset);
             title.set_size(TITLE_WIDTH, TITLE_HEIGHT);
             {
@@ -333,11 +327,11 @@ internal static partial class ServerFilter_cpp
             return true;
         }
 
-        public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+        public override bool handle_command(int command, WinControl? sender, int value)
         {
             if (command == RICHTEXTEDIT_ENTER)
             {
-                if (MsgArg.Of(items[0].data) == wParam)
+                if (items[0].data == sender)
                 {
                     items[0].unfocus();
                     read();
@@ -350,32 +344,32 @@ internal static partial class ServerFilter_cpp
                 close();
                 return true;
             }
-            return base.handle_command(command, wParam, lParam);
+            return base.handle_command(command, sender, value);
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             if (message == WIN_CLICKED)
             {
-                if (wParam == MsgArg.Of(okButton))
+                if (sender == okButton)
                 {
                     read();
                     close();
-                    return 0;
+                    return false;
                 }
-                if (wParam == MsgArg.Of(cancelButton))
+                if (sender == cancelButton)
                 {
                     restore();
                     close();
-                    return 0;
+                    return false;
                 }
             }
             else if (message == TOGGLE_CHANGED)
             {
                 read();
-                return 0;
+                return false;
             }
-            return base.handle_message(message, wParam, lParam);
+            return base.handle_message(message, sender, value);
         }
     }
 }

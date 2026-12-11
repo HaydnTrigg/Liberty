@@ -1,3 +1,4 @@
+using System;
 using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Thorn;
@@ -119,41 +120,56 @@ public static class ThornTarget
     public const uint Part = 2;
 }
 
-public static class ThornFlags
+[Flags]
+public enum ThornEntityFlags : uint
 {
-    public const uint EntityReference = 0x01;
+    None = 0,
 
-    public const uint LitAmbient = 0x02;
+    EntityReference = 0x01,
 
-    public const uint LitDynamic = 0x04;
+    LitAmbient = 0x02,
 
-    public const uint EntityHidden = 0x10;
+    LitDynamic = 0x04,
 
-    public const uint FogPropertiesRemoved = 0x20;
+    EntityHidden = 0x10,
 
-    public const uint Sound3D = 0x02;
+    FogPropertiesRemoved = 0x20,
 
-    public const uint StreamSound = 0x04;
+    Sound3D = 0x02,
 
-    public const uint LoopSound = 0x08;
+    StreamSound = 0x04,
 
-    public const uint UseScriptDuration = 0x01;
+    LoopSound = 0x08,
+}
 
-    public const uint LoopMotion = 0x02;
+[Flags]
+public enum ThornEventFlags : uint
+{
+    None = 0,
 
-    public const uint UpdatePosition = 0x02;
+    UseScriptDuration = 0x01,
 
-    public const uint UpdateOrientation = 0x04;
+    LoopMotion = 0x02,
 
-    public const uint LookAtEntity = 0x08;
+    UpdatePosition = 0x02,
 
-    public const uint QuaternionOrientation = 0x10;
+    UpdateOrientation = 0x04,
 
-    public const uint EntityRelative = 0x20;
+    LookAtEntity = 0x08,
 
-    public const uint ParentChild = 0x40;
+    QuaternionOrientation = 0x10,
 
-    public const uint OrientationRelative = 0x80;
+    EntityRelative = 0x20,
+
+    ParentChild = 0x40,
+
+    OrientationRelative = 0x80,
+
+    Sound3D = 0x02,
+
+    StreamSound = 0x04,
+
+    LoopSound = 0x08,
 }
 
 public enum LightPropertyIndex
@@ -203,23 +219,28 @@ public enum SpatialPropertyIndex
     AxisRotation,
 }
 
-public enum AudioPropertyIndex
+[Flags]
+public enum AudioProperties : uint
 {
-    Attenuation = 0,
+    None = 0,
 
-    Pan,
+    Attenuation = 1 << 0,
 
-    DMin,
+    Pan = 1 << 1,
 
-    DMax,
+    DMin = 1 << 2,
 
-    AIn,
+    DMax = 1 << 3,
 
-    AOut,
+    AIn = 1 << 4,
 
-    AtOut,
+    AOut = 1 << 5,
 
-    RMix,
+    AtOut = 1 << 6,
+
+    RMix = 1 << 7,
+
+    All = 0xFFFFFFFF,
 }
 
 public enum FogPropertyIndex
@@ -329,9 +350,9 @@ public struct ThornLightProperties
 
     public float Cutoff;
 
-    public int On;
+    public bool On;
 
-    public int Infinite;
+    public bool Infinite;
 
     public D3DLight D3DLight;
 }

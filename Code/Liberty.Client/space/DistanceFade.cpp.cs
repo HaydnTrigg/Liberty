@@ -22,14 +22,14 @@ public partial struct DistanceFade
         this.rate = rate > 0.0f ? rate : 0.0f;
     }
 
-    public float update(float dt, in Vector a, in Vector b)
+    public float update(float dt, in Vector a, Vector? b)
     {
-        if (global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in b))
+        if (b is not Vector other)
         {
             return approach(0.0f, dt);
         }
 
-        float distance2 = (a - b).MagnitudeSquared();
+        float distance2 = (a - other).MagnitudeSquared();
 
         if (distance2 >= far_distance * far_distance)
         {

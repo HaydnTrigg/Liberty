@@ -1,5 +1,6 @@
 global using static Liberty.Client.Sound_h;
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public static partial class Sound
@@ -73,7 +74,7 @@ public static partial class Sound
 
         public virtual void set_loop(bool loop)
         {
-            looping = (byte)(loop ? 1 : 0);
+            looping = loop;
         }
 
         public virtual void set_position(in Vector position)
@@ -105,12 +106,11 @@ public static partial class Sound
 
         public int type;
         public uint paused;
-        private byte bitfield0;
-        public byte looping { get => (byte)((bitfield0 >> 0) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | (((byte)value & 0x1) << 0)); }
-        public byte inside { get => (byte)((bitfield0 >> 1) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | (((byte)value & 0x1) << 1)); }
-        public byte managed { get => (byte)((bitfield0 >> 2) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 2)) | (((byte)value & 0x1) << 2)); }
-        public byte started { get => (byte)((bitfield0 >> 3) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 3)) | (((byte)value & 0x1) << 3)); }
-        public byte timed { get => (byte)((bitfield0 >> 4) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 4)) | (((byte)value & 0x1) << 4)); }
+        public bool looping;
+        public bool inside;
+        public bool managed;
+        public bool started;
+        public bool timed;
         public float pitch;
         public uint start_time;
         public Archetype_Client.ISound? arch;
@@ -118,12 +118,12 @@ public static partial class Sound
         public float pan;
         public uint refs;
         public float priority;
-        public StdList<Sound.Source?>.Iterator? node;
+        public LinkedListNode<Sound.Source>? node;
     }
 
     public partial class Source3D : Sound.Source
     {
-        public Source3D() : base(1)
+        public Source3D() : base(true)
         {
             position = new Vector(0.0f, 0.0f, 0.0f);
             cone_orientation = new Vector(0.0f, 0.0f, 1.0f);
@@ -160,7 +160,7 @@ public static partial class Sound
 
     public partial class StreamedSource : Sound.Source
     {
-        public StreamedSource() : base(0)
+        public StreamedSource() : base(false)
         {
             stream = 0;
             target = 0.0f;
@@ -170,7 +170,7 @@ public static partial class Sound
 
         public override void set_offset(int offset)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/cmn/Sound.h", 303, "Tried to restart streaming sound");
+            GameLog.Error("Lancer/cmn/Sound.h(303) : *** ERROR: Tried to restart streaming sound");
         }
 
         public void fade(float level, float time)
@@ -191,20 +191,19 @@ public partial class SoundParams
     public SoundParams()
     {
         offset = 0;
-        loop = 0;
-        is_3d = 0;
-        streamed = 0;
-        inside = 0;
+        loop = false;
+        is_3d = false;
+        streamed = false;
+        inside = false;
         position = new Vector(0.0f, 0.0f, 0.0f);
         volume = 0.0f;
     }
 
     public int offset;
-    private byte bitfield0;
-    public byte loop { get => (byte)((bitfield0 >> 0) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | (((byte)value & 0x1) << 0)); }
-    public byte is_3d { get => (byte)((bitfield0 >> 1) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | (((byte)value & 0x1) << 1)); }
-    public byte streamed { get => (byte)((bitfield0 >> 2) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 2)) | (((byte)value & 0x1) << 2)); }
-    public byte inside { get => (byte)((bitfield0 >> 3) & 0x1); set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 3)) | (((byte)value & 0x1) << 3)); }
+    public bool loop;
+    public bool is_3d;
+    public bool streamed;
+    public bool inside;
     public Vector position;
     public float volume;
 }

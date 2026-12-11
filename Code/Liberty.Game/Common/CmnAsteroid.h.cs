@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -64,18 +65,19 @@ public static partial class CmnAsteroid
             {
                 asteroid.Delete();
             }
-            asteroids.clear();
+            asteroids.Clear();
         }
 
         public void Delete() => Destruct();
 
         public CmnAsteroid.CubeAsteroid add_asteroid()
         {
-            asteroids.push_back(new CmnAsteroid.CubeAsteroid());
-            return asteroids.back();
+            CmnAsteroid.CubeAsteroid asteroid = new();
+            asteroids.Add(asteroid);
+            return asteroid;
         }
 
-        public StdList<CmnAsteroid.CubeAsteroid> asteroids = new(() => new CmnAsteroid.CubeAsteroid());
+        public List<CmnAsteroid.CubeAsteroid> asteroids = [];
         public int cubeSize;
     }
 
@@ -127,7 +129,7 @@ public static partial class CmnAsteroid
         public int dynamicLootDifficulty;
     }
 
-    public partial class CAsteroidCube : IClone<CAsteroidCube>
+    public partial class CAsteroidCube
     {
         public void set_system(uint cube_system)
         {
@@ -139,28 +141,9 @@ public static partial class CmnAsteroid
         public uint id;
         public Matrix3 orient;
         public CmnAsteroid.CubeState state;
-        public StdList<CAsteroid?> asteroids = new();
+        public List<CAsteroid> asteroids = [];
         public uint system;
         public bool empty;
-
-        public CAsteroidCube Clone()
-        {
-            CAsteroidCube copy = new(field);
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(CAsteroidCube other)
-        {
-            time = other.time;
-            field = other.field;
-            id = other.id;
-            orient = other.orient;
-            state = other.state;
-            asteroids.CopyFrom(other.asteroids);
-            system = other.system;
-            empty = other.empty;
-        }
     }
 
     public partial class CAsteroidField
@@ -208,11 +191,11 @@ public static partial class CmnAsteroid
 
         public CmnAsteroid.AsteroidCubeArch cubeArch = new();
         public int refCount;
-        public StdMap<uint, CmnAsteroid.CAsteroidCube> cubes = new();
+        public SortedDictionary<uint, CmnAsteroid.CAsteroidCube> cubes = [];
         public Universe.IZone? zone;
         public CmnAsteroid.asteroid_marker? changes;
         public Exclusion.AsteroidExclusionZoneMgr? exclusionMgr;
-        public StdList<Universe.IZone?> lootZones = new();
+        public List<Universe.IZone> lootZones = [];
         public uint system;
         public int cubeSize;
         public int fillDist;
@@ -220,7 +203,7 @@ public static partial class CmnAsteroid
         public CmnAsteroid.AxisRotations rotations = new();
     }
 
-    public partial class CAsteroidSystem : IClone<CAsteroidSystem>
+    public partial class CAsteroidSystem
     {
         public void set_sys_id(uint id)
         {
@@ -229,23 +212,8 @@ public static partial class CmnAsteroid
 
         public int refCount;
         public uint system;
-        public StdList<CmnAsteroid.CAsteroidField?> fields = new();
-        public StdList<CmnAsteroid.CAsteroidField?>.Iterator findIter = new();
-
-        public CAsteroidSystem Clone()
-        {
-            CAsteroidSystem copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(CAsteroidSystem other)
-        {
-            refCount = other.refCount;
-            system = other.system;
-            fields.CopyFrom(other.fields);
-            findIter = other.findIter;
-        }
+        public List<CmnAsteroid.CAsteroidField> fields = [];
+        public int findIndex;
     }
 
     public static int closest_cube_coord(int coord, int cube_size, int half_size)

@@ -18,11 +18,11 @@ public enum IVP_SYNAPSE_POLYGON_STATUS
 	IVP_ST_BACKSIDE = 5,
 }
 
-public unsafe partial class IVP_Synapse : IVP_Listener_Hull
+public partial class IVP_Synapse : IVP_Listener_Hull
 {
 	public IVP_Synapse next, prev;
 	public IVP_Real_Object l_obj;
-	public IVP_Compact_Edge* edge;
+	public IVP_Compact_Edge edge;
 
 	protected internal IVP_Mindist_Base mindist;
 	protected internal short status;
@@ -31,7 +31,7 @@ public unsafe partial class IVP_Synapse : IVP_Listener_Hull
 
 	public IVP_Real_Object get_object() { return l_obj; }
 	public IVP_SYNAPSE_POLYGON_STATUS get_status() { return (IVP_SYNAPSE_POLYGON_STATUS)status; }
-	public IVP_Compact_Edge* get_edge() { return edge; }
+	public IVP_Compact_Edge get_edge() { return edge; }
 	public IVP_Mindist_Base get_synapse_mindist() { return mindist; }
 	public void set_synapse_mindist(IVP_Mindist_Base md) { mindist = md; }
 
@@ -78,7 +78,7 @@ public enum IVP_MINDIST_FUNCTION
 	IVP_MF_PHANTOM = 1,
 }
 
-public unsafe partial class IVP_Mindist_Base : IVP_Collision, IVP_Serial
+public partial class IVP_Mindist_Base : IVP_Collision, IVP_Serial
 {
 	protected internal IVP_COLL_TYPE coll_type;
 	private uint synapse_sort_flag_bits;
@@ -88,10 +88,10 @@ public unsafe partial class IVP_Mindist_Base : IVP_Collision, IVP_Serial
 		set => synapse_sort_flag_bits = value & 0x3;
 	}
 
-	public IVP_BOOL is_in_phantom_set;
+	public bool is_in_phantom_set;
 	public IVP_MINDIST_FUNCTION mindist_function;
 	public IVP_MINIMAL_DIST_RECALC_RESULT recalc_result;
-	public IVP_BOOL disable_halfspace_optimization;
+	public bool disable_halfspace_optimization;
 	public IVP_MINIMAL_DIST_STATUS mindist_status;
 	private uint coll_dist_selector_bits;
 	public uint coll_dist_selector

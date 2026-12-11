@@ -97,11 +97,11 @@ public interface IBroadcastRecord
 
 public partial class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
 {
-    public void add(T record, uint client, StdVector<uint> clients)
+    public void add(T record, uint client, global::System.Collections.Generic.List<uint> clients)
     {
         record.client = client;
-        T added = records.emplace_back(record);
-        send(added, clients);
+        records.Add(record);
+        send(record, clients);
     }
 
     public T? find(uint id)
@@ -116,11 +116,11 @@ public partial class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         return null;
     }
 
-    public void remove(uint id, StdVector<uint> clients)
+    public void remove(uint id, global::System.Collections.Generic.List<uint> clients)
     {
-        for (StdVector<T>.Iterator it = records.begin(); it != records.end(); ++it)
+        for (int index = 0; index < records.Count; index++)
         {
-            T record = it.Value;
+            T record = records[index];
             if (record.get_id() == id)
             {
                 foreach (uint to in clients)
@@ -130,14 +130,14 @@ public partial class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
                         record.unsend(to);
                     }
                 }
-                records.erase(it);
+                records.RemoveAt(index);
                 record.Delete();
                 return;
             }
         }
     }
 
-    public void update(StdVector<uint> clients)
+    public void update(global::System.Collections.Generic.List<uint> clients)
     {
         foreach (T record in records)
         {
@@ -161,12 +161,12 @@ public partial class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         T.send_complete(to, place);
     }
 
-    public StdVector<T> get_records()
+    public global::System.Collections.Generic.List<T> get_records()
     {
         return records;
     }
 
-    private void send(T record, StdVector<uint> clients)
+    private void send(T record, global::System.Collections.Generic.List<uint> clients)
     {
         foreach (uint to in clients)
         {
@@ -177,7 +177,7 @@ public partial class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         }
     }
 
-    private StdVector<T> records = new();
+    private global::System.Collections.Generic.List<T> records = new();
 }
 
 public partial class BaseRoom
@@ -201,7 +201,7 @@ public partial class BaseRoom
 
     public bool has_clients()
     {
-        return !clients.empty();
+        return clients.Count != 0;
     }
 
     internal uint id;
@@ -209,7 +209,7 @@ public partial class BaseRoom
     internal RecordList<CharacterRecord> characters = new();
     internal RecordList<BehaviorRecord> behaviors = new();
     internal RecordList<AmbientScriptRecord> ambients = new();
-    internal StdVector<uint> clients = new();
+    internal global::System.Collections.Generic.List<uint> clients = new();
 }
 
 public partial class BaseInfo
@@ -220,33 +220,33 @@ public partial class BaseInfo
         return id;
     }
 
-    public StdVector<BaseRoom> get_rooms()
+    public global::System.Collections.Generic.List<BaseRoom> get_rooms()
     {
         return rooms;
     }
 
     public bool has_clients()
     {
-        return !clients.empty();
+        return clients.Count != 0;
     }
 
     public BaseData? data;
     internal uint id;
-    internal StdVector<BaseRoom> rooms = new();
+    internal global::System.Collections.Generic.List<BaseRoom> rooms = new();
     internal RecordList<MissionComputerRecord> missions = new();
     internal RecordList<NewsBroadcastRecord> news = new();
-    internal StdVector<uint> clients = new();
+    internal global::System.Collections.Generic.List<uint> clients = new();
 }
 
 public partial class BaseDB
 {
 
-    internal StdVector<BaseInfo> bases = new();
-    internal StdMap<uint, BaseInfo?> baseMap = new();
-    internal StdMap<uint, BaseRoom?> roomMap = new();
-    internal StdMap<uint, BaseRoom?> characterMap = new();
-    internal StdMap<uint, BaseRoom?> behaviorMap = new();
-    internal StdMap<uint, BaseInfo?> missionMap = new();
-    internal StdMap<uint, BaseInfo?> newsMap = new();
-    internal StdMap<uint, BaseRoom?> ambientMap = new();
+    internal global::System.Collections.Generic.List<BaseInfo> bases = new();
+    internal global::System.Collections.Generic.SortedDictionary<uint, BaseInfo> baseMap = new();
+    internal global::System.Collections.Generic.SortedDictionary<uint, BaseRoom> roomMap = new();
+    internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> characterMap = new();
+    internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> behaviorMap = new();
+    internal global::System.Collections.Generic.Dictionary<uint, BaseInfo> missionMap = new();
+    internal global::System.Collections.Generic.Dictionary<uint, BaseInfo> newsMap = new();
+    internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> ambientMap = new();
 }

@@ -16,11 +16,11 @@ public partial class NN_ArrivalText
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         text = create_text("ArrivalText", "PageHeader", new Vector(-0.45f, 0.24f, 0.0f), null, 0.95f, 0.06f, 0, 0, 0,
             true);
-        text!.handle_message(WIN_SET_COLOR, MsgArg.Of(colorLightGreen), 1);
+        text!.set_custom_color(colorLightGreen, true);
         text.hide();
         set_offset(new Vector(0.0f, 0.0f, -1.0f));
         move_to(transform.Translation);
@@ -82,7 +82,7 @@ public partial class NN_ArrivalText
 
         if (!shown && text.visible)
         {
-            text.handle_message(TEXT_TYPE, 1, TYPE_INTERVAL);
+            text.type_out((uint)TYPE_INTERVAL);
         }
     }
 
@@ -132,12 +132,10 @@ public partial class NN_ArrivalText
         {
             string format = "";
             string name = "";
-            string result;
             LoadResourceString(IDS_ARRIVAL_SYSTEM, ref format, 64);
             LoadResourceString(system, ref name, neuroNetBufferSize / 2);
-            result = Text.Fit(CFormat.Swprintf(format, name), neuroNetBufferSize - 1);
-            result = result.ToUpperInvariant();
-            text!.handle_message(TEXT_SET_TEXT, result, 0);
+            string result = ResourceFormat.FormatWide(format, name).ToUpperInvariant();
+            text!.replace_text(result);
             delay = 2.0f;
         }
 
@@ -211,7 +209,7 @@ public static partial class Globals
         {
             window.delay = time;
             window.named = false;
-            window.text!.set_text_resource((uint)ids);
+            window.text!.replace_text_ids((uint)ids);
         }
     }
 
@@ -279,14 +277,12 @@ internal static partial class NN_ArrivalText_cpp
         string formatText = "";
         string first = "";
         string second = "";
-        string result;
 
         LoadResourceString(format, ref formatText, 64);
         LoadResourceString(name1, ref first, neuroNetBufferSize / 2);
         LoadResourceString(name2, ref second, neuroNetBufferSize / 2);
-        result = Text.Fit(CFormat.Swprintf(formatText, first, second), neuroNetBufferSize - 1);
-        result = result.ToUpperInvariant();
-        text!.handle_message(TEXT_SET_TEXT, result, 0);
+        string result = ResourceFormat.FormatWide(formatText, first, second).ToUpperInvariant();
+        text!.replace_text(result);
         return result;
     }
 
@@ -294,7 +290,7 @@ internal static partial class NN_ArrivalText_cpp
     {
         if (arrivalTextWindow == null)
         {
-            Win3D_CreateWindow("NN_ArrivalText", "NN_ArrivalText", null, 0);
+            Win3D_CreateWindow("NN_ArrivalText", "NN_ArrivalText", null, null);
         }
         return arrivalTextWindow;
     }

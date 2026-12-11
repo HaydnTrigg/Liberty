@@ -1,6 +1,7 @@
 
 namespace Liberty.Client;
 using static Liberty.Client.Wireframe_cpp;
+using RenderFlags = global::Liberty.Rendering.Meshes.RenderFlags;
 
 public partial struct DepthStates : global::System.IDisposable
 {
@@ -10,24 +11,24 @@ public partial struct DepthStates : global::System.IDisposable
 
     public DepthStates(bool depth_test)
     {
-        ClientDALib.Pipeline!.GetRenderState(global::Liberty.Graphics.RenderState.ZFunction, out zfunc);
-        ClientDALib.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, out zwrite);
+        RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.ZFunction, out zfunc);
+        RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, out zwrite);
         if (depth_test)
         {
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
         }
         else
         {
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
         }
     }
 
     public void Destruct()
     {
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, zfunc);
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, zwrite);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, zfunc);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, zwrite);
     }
 
     public void Dispose() => Destruct();
@@ -38,7 +39,7 @@ public partial struct DepthStates : global::System.IDisposable
 
 public static partial class Globals
 {
-    public static int Wireframe_DrawSolid(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, bool children, in RGBA color, bool depth_test, float scale, bool ownTexture, int flags)
+    public static int Wireframe_DrawSolid(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, bool children, in RGBA color, bool depth_test, float scale, bool ownTexture, RenderFlags flags)
     {
         if (instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
@@ -59,32 +60,32 @@ public static partial class Globals
         option.UInt = ownTexture ? 1u : 0u;
         material!.SetOptionValue(10, option);
 
-        flags |= (int)global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum;
+        flags |= RenderFlags.DontCullFrustum;
         if (!children)
         {
-            flags |= (int)global::Liberty.Rendering.Meshes.RenderFlags.DontRenderChildren;
+            flags |= RenderFlags.DontRenderChildren;
         }
         return DrawScaled(camera, instance, scale, flags, material);
     }
 
-    public static void Wireframe_Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, bool children, in RGBA color, bool depth_test, float scale, int flags)
+    public static void Wireframe_Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, bool children, in RGBA color, bool depth_test, float scale, RenderFlags flags)
     {
-        flags |= (int)(RF_WIREFRAME | global::Liberty.Rendering.Meshes.RenderFlags.DontCullFaces);
+        flags |= RenderFlags.NoVertexBuffer | RenderFlags.DontCullFaces;
         if (!children)
         {
-            flags |= (int)global::Liberty.Rendering.Meshes.RenderFlags.DontRenderChildren;
+            flags |= RenderFlags.DontRenderChildren;
         }
         DrawAppearance(camera, instance, 1, flags, color, depth_test, scale);
     }
 
-    public static void Wireframe_DrawHiddenLine(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, bool children, in RGBA color, float scale, int flags)
+    public static void Wireframe_DrawHiddenLine(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, bool children, in RGBA color, float scale, RenderFlags flags)
     {
         RGBA black = new RGBA(0, 0, 0, 0);
         Wireframe_DrawSolid(camera, instance, children, black, false, scale, false, flags);
-        flags |= (int)(RF_WIREFRAME | global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum);
+        flags |= RenderFlags.NoVertexBuffer | RenderFlags.DontCullFrustum;
         if (!children)
         {
-            flags |= (int)global::Liberty.Rendering.Meshes.RenderFlags.DontRenderChildren;
+            flags |= RenderFlags.DontRenderChildren;
         }
         DrawAppearance(camera, instance, 1, flags, color, true, scale);
     }
@@ -92,12 +93,9 @@ public static partial class Globals
 
 internal static partial class Wireframe_cpp
 {
-    internal const uint RF_WIREFRAME = 0x8000;
-    internal const uint RF_LOCAL_SCALE = 48;
-
     internal static bool GetAppearanceMaterial(int type, ref global::Liberty.Rendering.Materials.IMaterial? material)
     {
-        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = ClientDALib.Appearance;
+        global::Liberty.Rendering.Materials.Appearance.FLAppearance? appearance = RenderHost.Appearance;
         if (appearance != null)
         {
             return (material = appearance.GetMaterial((global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial)type)) != null;
@@ -116,20 +114,20 @@ internal static partial class Wireframe_cpp
         material!.SetOptionValue(0, value);
     }
 
-    internal static int DrawScaled(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, float scale, int flags, global::Liberty.Rendering.Materials.IMaterial? material)
+    internal static int DrawScaled(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, float scale, RenderFlags flags, global::Liberty.Rendering.Materials.IMaterial? material)
     {
         if (scale != 1.0f)
         {
             Transform transform = Transform.Identity;
             transform.Orientation.Scale(scale);
-            return (int)ClientDALib.Renderer!.RenderInstance(camera!, instance, 1.0f, (uint)flags | RF_LOCAL_SCALE, transform, material);
+            return (int)RenderHost.Renderer.RenderInstance(camera!, instance, 1.0f, flags | RenderFlags.LocalScale, transform, material);
         }
-        return (int)ClientDALib.Renderer!.RenderInstance(camera!, instance, 1.0f, (uint)flags, null, material);
+        return (int)RenderHost.Renderer.RenderInstance(camera!, instance, 1.0f, flags, null, material);
     }
 
-    internal static void DrawAppearance(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, int type, int flags, in RGBA color, bool depth_test, float scale)
+    internal static void DrawAppearance(global::Liberty.Engine.Cameras.IRenderCamera? camera, int instance, int type, RenderFlags flags, in RGBA color, bool depth_test, float scale)
     {
-        if (GetConfigOption(11) == 0 || instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (!ConfigOptionOn(CONFIG_SHIP_WIRES) || instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
             return;
         }

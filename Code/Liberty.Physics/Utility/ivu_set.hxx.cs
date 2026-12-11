@@ -27,7 +27,7 @@ public struct IVP_U_Set_Enumerator<T> where T : class
 
 public class IVP_U_Set<T> : IVP_VHash where T : class, IVP_Serial
 {
-	protected override IVP_BOOL compare(object elem0, object elem1) { return (elem0 == elem1) ? IVP_TRUE : IVP_FALSE; }
+	protected override bool compare(object elem0, object elem1) { return elem0 == elem1; }
 	protected int elem_to_index(T elem) { return fast_hash_index(elem.ivp_serial); }
 
 	public void add_element(T elem)

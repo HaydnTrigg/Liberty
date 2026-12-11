@@ -38,7 +38,7 @@ internal sealed class FxFileReader(byte[] data)
 
     public bool ReadByte(out byte value)
     {
-        Span<byte> bytes = stackalloc byte[1];
+        Span<byte> bytes = new byte[1];
         bool ok = Read(bytes);
         value = bytes[0];
         return ok;
@@ -46,7 +46,7 @@ internal sealed class FxFileReader(byte[] data)
 
     public bool ReadUInt16(out ushort value)
     {
-        Span<byte> bytes = stackalloc byte[2];
+        Span<byte> bytes = new byte[2];
         bool ok = Read(bytes);
         value = BinaryPrimitives.ReadUInt16LittleEndian(bytes);
         return ok;
@@ -54,7 +54,7 @@ internal sealed class FxFileReader(byte[] data)
 
     public bool ReadUInt32(out uint value)
     {
-        Span<byte> bytes = stackalloc byte[4];
+        Span<byte> bytes = new byte[4];
         bool ok = Read(bytes);
         value = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
         return ok;

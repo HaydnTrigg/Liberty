@@ -44,11 +44,11 @@ public partial class ExitDoorButton
         }
         else if (state == 2)
         {
-            if (launch == 0)
+            if (!launch)
             {
                 locationController.go_to_location_later(location, 0.0f, false);
             }
-            else if (launch == 1)
+            else
             {
                 ShipObject? ship = ShipObject_GetPlayer();
                 if (ship != null)
@@ -76,7 +76,7 @@ public partial class NewsVendorButton
     public override void activate()
     {
         CloseNews();
-        Win3D_CreateWindow("NN_News", "NN_News", null, 0);
+        Win3D_CreateWindow("NN_News", "NN_News", null, null);
     }
 }
 
@@ -94,7 +94,7 @@ public partial class MissionVendorButton
 
     public override void activate()
     {
-        Win3D_CreateWindow("NN_MissionVendor", "NN_MissionVendor", null, 0);
+        Win3D_CreateWindow("NN_MissionVendor", "NN_MissionVendor", null, null);
         Mouse_SetEnabled(true);
     }
 }

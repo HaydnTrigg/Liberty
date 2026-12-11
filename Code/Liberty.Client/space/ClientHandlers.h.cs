@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public abstract partial class EquippedObj : Simple, INotify
@@ -13,9 +14,9 @@ public abstract partial class EquippedObj : Simple, INotify
         public ushort subObj = SUBOBJ_ID_NONE;
     }
 
-    public StdList<ClientEquip?> equipment = new();
-    public StdList<ClientFuse> fuses = new();
-    public StdMap<ushort, EquippedObj.GunTarget> targets = new(() => new EquippedObj.GunTarget());
+    public List<ClientEquip> equipment = [];
+    public List<ClientFuse> fuses = [];
+    public Dictionary<ushort, EquippedObj.GunTarget> targets = [];
     public bool cloaked;
 }
 
@@ -23,15 +24,13 @@ public partial class ShipLaneState
 {
     public partial struct Flags
     {
-        private byte bitfield0;
-        public bool laneSide { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-        public bool ringSide { get => ((bitfield0 >> 1) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
-        public bool travelStarted { get => ((bitfield0 >> 5) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 5)) | ((value ? 1 : 0) << 5)); }
-        public bool traveling { get => ((bitfield0 >> 7) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 7)) | ((value ? 1 : 0) << 7)); }
-        private byte bitfield1;
-        public bool splashed { get => ((bitfield1 >> 0) & 0x1) != 0; set => bitfield1 = (byte)((bitfield1 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-        public bool entered { get => ((bitfield1 >> 1) & 0x1) != 0; set => bitfield1 = (byte)((bitfield1 & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
-        public bool exited { get => ((bitfield1 >> 2) & 0x1) != 0; set => bitfield1 = (byte)((bitfield1 & ~(0x1 << 2)) | ((value ? 1 : 0) << 2)); }
+        public bool laneSide;
+        public bool ringSide;
+        public bool travelStarted;
+        public bool traveling;
+        public bool splashed;
+        public bool entered;
+        public bool exited;
     }
 
     public ShipLaneState()
@@ -77,9 +76,8 @@ public partial class Ship : EquippedObj
     public bool arrivalSet;
     public ShipLaneState laneState = new();
     public JumpEffect? jumpEffect;
-    private byte bitfield0;
-    public bool hullHit { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-    public bool shieldHit { get => ((bitfield0 >> 1) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
-    public bool tradeRequested { get => ((bitfield0 >> 2) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 2)) | ((value ? 1 : 0) << 2)); }
-    public bool landing { get => ((bitfield0 >> 3) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 3)) | ((value ? 1 : 0) << 3)); }
+    public bool hullHit;
+    public bool shieldHit;
+    public bool tradeRequested;
+    public bool landing;
 }

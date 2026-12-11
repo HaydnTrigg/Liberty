@@ -13,7 +13,7 @@ public partial class TextMsgButton : TextWin
     {
         if (@event!.type == WINEVENT_PRESSED && @event.key == -1 && parent != null)
         {
-            return parent.handle_command(TEXTMSGBUTTON_CLICKED, message, 0);
+            return parent.handle_command(TEXTMSGBUTTON_CLICKED, null, message);
         }
         return false;
     }

@@ -23,6 +23,7 @@ public static partial class Pub
                 return;
             }
 
+            pubGF_cpp.BasePosition lastPosition = ServerModule.Current.lastPosition;
             if (@base == lastPosition.@base)
             {
                 position = lastPosition.position;
@@ -59,7 +60,7 @@ public static partial class Pub
             bodypart? part = GetCostumeDescriptions().find_bodypart(kind, name);
             if (part == null)
             {
-                SERVER_ERROR("Server/gf/pubGF.cpp", 104, "Cannot find bodypart %s\n", name);
+                SERVER_ERROR("Server/gf/pubGF.cpp", 104, $"Cannot find bodypart {name}\n");
                 return 0;
             }
             return (int)part.id;
@@ -70,7 +71,7 @@ public static partial class Pub
             accessory? part = GetCostumeDescriptions().find_accessory(name);
             if (part == null)
             {
-                SERVER_ERROR("Server/gf/pubGF.cpp", 115, "Cannot find accessory %s\n", name);
+                SERVER_ERROR("Server/gf/pubGF.cpp", 115, $"Cannot find accessory {name}\n");
                 return 0;
             }
             return (int)part.id;
@@ -157,7 +158,7 @@ public static partial class Pub
 
         public static void ReportWhyMissionVendorEmpty(uint client, MVEmptyReason reason)
         {
-            pClient.Send_FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY(client, (uint)reason);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFMISSIONVENDORWHYEMPTY(client, (uint)reason);
         }
 
         public static uint NewsBroadcastCreate(NewsBroadcastDescription description)
@@ -182,16 +183,16 @@ public static partial class Pub
             return room != null ? room.get_placement_count() : 0;
         }
 
-        public static int GetCharacterPlacementByName(uint location, string? name, ref int index)
+        public static bool GetCharacterPlacementByName(uint location, string? name, ref int index)
         {
             BaseRoom? room = BaseDB.get().get_room(location);
             if (room == null)
             {
-                return -2;
+                return false;
             }
 
             index = room.find_placement(name);
-            return index != -1 ? 0 : -3;
+            return index != -1;
         }
 
         public static string? GetCharacterPlacementName(uint location, int index)
@@ -278,6 +279,11 @@ public static partial class Pub
     }
 }
 
+public sealed partial class ServerModule
+{
+    internal readonly pubGF_cpp.BasePosition lastPosition = new();
+}
+
 internal static partial class pubGF_cpp
 {
     public partial class BasePosition
@@ -285,8 +291,6 @@ internal static partial class pubGF_cpp
         public uint @base = 0;
         public Vector position = new Vector(0.0f, 0.0f, 0.0f);
     }
-
-    internal static BasePosition lastPosition = new();
 
     internal static CharPlaceInfo? FindPlacement(uint location, int index)
     {

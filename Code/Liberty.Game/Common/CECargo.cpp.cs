@@ -1,9 +1,10 @@
+using System;
 
 namespace Liberty.Game.Common;
 
 public partial class CECargo
 {
-    public CECargo(CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(CARGO_TYPE, owner, id, archetype, temporary)
+    public CECargo(CEqObj? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(EquipType.CARGO, owner, id, archetype, temporary)
     {
         container = null;
         hit_points = 0.0f;
@@ -22,15 +23,15 @@ public partial class CECargo
         hit_points = GetMaxHitPoints() * health;
         count = units;
 
-        if (hardpoint.get_string().Length == 0 || CRuntime.StrICmp(hardpoint.get_string(), EquipDesc.CARGO_BAY_HP_NAME.get_string()) == 0)
+        if (hardpoint.get_string().Length == 0 || string.Equals(hardpoint.get_string(), EquipDesc.CARGO_BAY_HP_NAME.get_string(), StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
-        CEquipTraverser traverser = new((int)CARGO_POD_TYPE);
+        CEquipTraverser traverser = new(EquipType.CARGO_POD);
         for (CECargoPod? pod = CECargoPod.cast(owner!.equipManager.Traverse(traverser)); pod != null;
             pod = CECargoPod.cast(owner.equipManager.Traverse(traverser)))
         {
-            if (pod.IsConnected() && CRuntime.StrICmp(pod.GetParentHPName().get_string(), hardpoint.get_string()) == 0)
+            if (pod.IsConnected() && string.Equals(pod.GetParentHPName().get_string(), hardpoint.get_string(), StringComparison.OrdinalIgnoreCase))
             {
                 container = pod;
                 pod.FillPod(this);
@@ -39,8 +40,7 @@ public partial class CECargo
         }
         if (container == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s cannot find a cargo pod attached to hardpoint %s for %s.",
-                "Common/CECargo.cpp", 56, IdentifyEquipment(), hardpoint.get_string(), owner.get_archetype()!.archID.get_string());
+            GameLog.Error($"Common/CECargo.cpp(56) : *** ERROR: {IdentifyEquipment()} cannot find a cargo pod attached to hardpoint {hardpoint.get_string()} for {owner.get_archetype()!.archID.get_string()}.");
         }
     }
 
@@ -160,7 +160,7 @@ public partial class CECargo
 
     public new static CECargo? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == CARGO_TYPE)
+        if (equip != null && equip.GetType() == EquipType.CARGO)
         {
             return (CECargo)equip;
         }

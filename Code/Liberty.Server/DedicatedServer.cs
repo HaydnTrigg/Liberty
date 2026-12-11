@@ -2,18 +2,11 @@ namespace Liberty.Server;
 
 public static class DedicatedServer
 {
-    private const uint DLL_PROCESS_ATTACH = 1;
-
     public static int Run(string[] args)
     {
-        Registrations.RunCommon();
-        global::Liberty.Game.Server.Globals.DllMain(DLL_PROCESS_ATTACH);
-        Globals.DllMain(DLL_PROCESS_ATTACH);
-        Modules.RegisterLoader("Content.dll", () =>
-        {
-            Registrations.RunContent();
-            global::Liberty.Game.Content.Globals.DllMain();
-        });
+        global::Liberty.Game.Server.ServerModule server = global::Liberty.Game.Server.ServerModule.Load();
+        Globals.Client.gameServer = server.Server;
+        Globals.Client.gameChatServer = server.Server;
 
         return Globals.LibertyServer_Main(args);
     }

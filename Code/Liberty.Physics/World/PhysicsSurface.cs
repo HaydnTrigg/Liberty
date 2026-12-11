@@ -3,14 +3,14 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Physics;
 
-public sealed unsafe class PhysicsSurface
+public sealed class PhysicsSurface
 {
 	private const int MAX_CONVEX_POINTS = 8;
 
-	internal IVP_Compact_Surface* compact;
+	internal IVP_Compact_Surface compact;
 	private int references;
 
-	private PhysicsSurface(IVP_Compact_Surface* compact)
+	private PhysicsSurface(IVP_Compact_Surface compact)
 	{
 		this.compact = compact;
 		references = 1;
@@ -25,13 +25,13 @@ public sealed unsafe class PhysicsSurface
 			throw ivp_fatal_error();
 		}
 
-		IVP_U_Point* p = stackalloc IVP_U_Point[MAX_CONVEX_POINTS];
-		IVP_U_Vector_Ptr<IVP_U_Point> vector = new();
+		IVP_U_Vector<IVP_U_Point> vector = new();
 		for (int i = 0; i < count; i++)
 		{
-			p[i].set(points[i].X, points[i].Y, points[i].Z);
-			p[i].hesse_val = 0.0f;
-			vector.add(&p[i]);
+			IVP_U_Point p = default;
+			p.set(points[i].X, points[i].Y, points[i].Z);
+			p.hesse_val = 0.0f;
+			vector.add(p);
 		}
 
 		IVP_SurfaceBuilder_Ledge_Soup builder = new();
@@ -41,9 +41,7 @@ public sealed unsafe class PhysicsSurface
 
 	public static PhysicsSurface FromBytes(ReadOnlySpan<byte> bytes)
 	{
-		IVP_Compact_Surface* compact = (IVP_Compact_Surface*)ivp_malloc_aligned(bytes.Length, 16);
-		bytes.CopyTo(new Span<byte>(compact, bytes.Length));
-		return new PhysicsSurface(compact);
+		return new PhysicsSurface(IVP_Compact_Surface_Reader.read(bytes));
 	}
 
 	public void AddRef()
@@ -55,13 +53,12 @@ public sealed unsafe class PhysicsSurface
 	{
 		if (--references == 0)
 		{
-			ivp_free_aligned(compact);
 			compact = null;
 		}
 	}
 }
 
-public sealed unsafe class PhysicsShape
+public sealed class PhysicsShape
 {
 	internal readonly IVP_SurfaceManager_Polygon manager;
 	private readonly PhysicsSurface surface;
@@ -86,11 +83,11 @@ public sealed unsafe class PhysicsShape
 		return PhysicsCallbacks.PartPresent(user, part);
 	}
 
-	private void RemoveMissingParts(IVP_U_BigVector_Ptr<IVP_Compact_Ledge> ledges)
+	private void RemoveMissingParts(IVP_U_BigVector<IVP_Compact_Ledge> ledges)
 	{
 		for (int i = ledges.len() - 1; i >= 0; i--)
 		{
-			if (!PartPresent((uint)ledges.element_at(i)->get_client_data()))
+			if (!PartPresent((uint)ledges.element_at(i).get_client_data()))
 			{
 				ledges.remove_at(i);
 			}
@@ -101,13 +98,13 @@ public sealed unsafe class PhysicsShape
 	{
 		private readonly PhysicsShape shape;
 
-		public SurfaceManager(IVP_Compact_Surface* compact_surface, PhysicsShape shape) : base(compact_surface)
+		public SurfaceManager(IVP_Compact_Surface compact_surface, PhysicsShape shape) : base(compact_surface)
 		{
 			this.shape = shape;
 		}
 
-		public override void get_all_ledges_within_radius(in IVP_U_Point observer_os, IVP_DOUBLE radius, IVP_Compact_Ledge* root_ledge,
-			IVP_Compact_Ledge* other_reference_ledge, IVP_U_BigVector_Ptr<IVP_Compact_Ledge> resulting_ledges)
+		public override void get_all_ledges_within_radius(in IVP_U_Point observer_os, IVP_DOUBLE radius, IVP_Compact_Ledge root_ledge,
+			IVP_Compact_Ledge other_reference_ledge, IVP_U_BigVector<IVP_Compact_Ledge> resulting_ledges)
 		{
 			base.get_all_ledges_within_radius(in observer_os, radius, root_ledge, other_reference_ledge, resulting_ledges);
 			shape.RemoveMissingParts(resulting_ledges);
@@ -129,13 +126,13 @@ public sealed unsafe class PhysicsShape
 			this.shape = shape;
 		}
 
-		public override IVP_BOOL check_ray_against_compact_ledge_os(IVP_Compact_Ledge* ledge_to_compare)
+		public override bool check_ray_against_compact_ledge_os(IVP_Compact_Ledge ledge_to_compare)
 		{
-			if (shape.PartPresent((uint)ledge_to_compare->get_client_data()))
+			if (shape.PartPresent((uint)ledge_to_compare.get_client_data()))
 			{
 				return base.check_ray_against_compact_ledge_os(ledge_to_compare);
 			}
-			return IVP_FALSE;
+			return false;
 		}
 	}
 }

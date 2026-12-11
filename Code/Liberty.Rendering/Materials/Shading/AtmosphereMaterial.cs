@@ -45,7 +45,7 @@ public sealed class AtmosphereMaterial : MaterialBase
 
     public override string TypeName => "AtmosphereMaterial";
 
-    public override uint Flags => MaterialFlags.ApplyPerPrimitive | MaterialFlags.Translucent;
+    public override MaterialFlags Flags => MaterialFlags.ApplyPerPrimitive | MaterialFlags.Translucent;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -99,7 +99,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (!enabled)
         {
@@ -110,7 +110,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         {
             return false;
         }
-        Span<byte> copied = PipelineAccess.CopyVertices(acquired, vertices, startVertex, vertexCount);
+        Span<byte> copied = PipelineExtensions.CopyVertices(acquired, vertices, startVertex, vertexCount);
 
         int vertexSize = MaterialVertexFormat.SizeOf(acquired.VertexFormat);
         int texCoords = vertexSize - MaterialVertexFormat.SizeOfTexCoords(acquired.VertexFormat);
@@ -122,11 +122,11 @@ public sealed class AtmosphereMaterial : MaterialBase
         Transform scaledObjectToWorld = context.ObjectToWorld * scaleTransform;
         if (MaterialStates.ViewSpaceLights(pipeline))
         {
-            PipelineAccess.SetModelView(pipeline, context.WorldToView * scaledObjectToWorld);
+            pipeline.SetModelView(context.WorldToView * scaledObjectToWorld);
         }
         else
         {
-            PipelineAccess.SetWorld(pipeline, scaledObjectToWorld);
+            pipeline.SetWorld(scaledObjectToWorld);
         }
 
         float radius = 1.0f;
@@ -162,7 +162,7 @@ public sealed class AtmosphereMaterial : MaterialBase
             v *= 2.0f * distanceFade;
         }
 
-        if ((vertices.Flags & VertexBufferDescription.Indexed) == 0)
+        if ((vertices.Flags & VertexDescriptionFlags.Indexed) == 0)
         {
             ReadOnlySpan<byte> normals = vertices.Normals.Data.Span;
             for (int vertex = 0; vertex < vertexCount && (vertex * vertexSize + texCoords + 8) <= copied.Length; vertex++)
@@ -187,7 +187,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         {
             using ScopedRenderState zFunction = new(pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
             using ScopedRenderState zWrite = new(pipeline, RenderState.ZWriteEnable, 0);
-            PipelineAccess.DrawIndexed(pipeline, primitiveType, acquired.VertexBuffer, acquired.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
+            pipeline.DrawIndexedVertices(primitiveType, acquired.VertexBuffer, acquired.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
         }
         SetRenderStates(MaterialStates.RenderNoColorVertex);
         return true;

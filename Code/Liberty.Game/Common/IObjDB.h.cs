@@ -7,7 +7,7 @@ public abstract partial class IObjDB
     {
         public object? node;
         public object? list;
-        public uint types;
+        public ObjectType types;
     }
 
     public abstract IObjRW? traverse(IObjDB.Iterator it);
@@ -16,7 +16,7 @@ public abstract partial class IObjDB
 
     public abstract Universe.ISystem? get_system();
 
-    public virtual ISpatialPartition? get_spatial(uint types)
+    public virtual ISpatialPartition? get_spatial(ObjectType types)
     {
         return null;
     }

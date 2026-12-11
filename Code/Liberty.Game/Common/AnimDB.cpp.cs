@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.AnimDB_cpp;
@@ -18,112 +20,107 @@ public static partial class AnimDB
             return;
         }
 
-        AnimChannel added = channels.emplace_back();
+        AnimChannel added = new();
+        channels.Add(added);
         added.channel = channel;
         CObject? @object = object_of(channel.GetInstance());
         added.target.root = GetRoot(@object);
         if (@object!.get_index() == channel.GetInstance())
         {
-            added.target.objects.push_back(@object);
+            added.target.objects.Add(@object);
         }
     }
 
     public static void Rem(AnimDB.VChannel? channel)
     {
-        for (StdList<AnimChannel>.Iterator it = channels.begin(); it != channels.end(); ++it)
+        int index = channels.FindIndex(listed => listed.channel == channel);
+        if (index >= 0)
         {
-            if (it.Value.channel == channel)
-            {
-                channels.erase(it);
-                return;
-            }
+            channels.RemoveAt(index);
         }
     }
 
     public static void Add(int script)
     {
-        StdPair<StdMap<int, AnimTarget>.Iterator, bool> emplaced = scripts.try_emplace(script);
-        StdMap<int, AnimTarget>.Iterator entry = emplaced.first;
-        bool added = emplaced.second;
-        if (!added)
+        AnimTarget entry = new();
+        if (!scripts.TryAdd(script, entry))
         {
             return;
         }
 
-        StdVector<global::Liberty.Engine.Scene.Animation.ChannelObject?> channel_list = new();
-        DALib.Anim.EnumerateChannels(channel =>
+        List<global::Liberty.Engine.Scene.Animation.ChannelObject?> channel_list = [];
+        EngineHost.Anim.EnumerateChannels(channel =>
         {
-            channel_list.push_back(channel);
+            channel_list.Add(channel);
             return true;
         }, script);
 
         CObject? @object = null;
         foreach (global::Liberty.Engine.Scene.Animation.ChannelObject? channel in channel_list)
         {
-            global::Liberty.Engine.Scene.Animation.Target target = DALib.Channel.GetChannelTarget(channel);
+            global::Liberty.Engine.Scene.Animation.Target target = EngineHost.Anim.GetChannelTarget(channel);
             if (target.Type == global::Liberty.Engine.Scene.Animation.TargetType.Joint)
             {
                 @object = object_of(target.Instance);
                 if (@object!.get_index() == target.Instance)
                 {
-                    entry.Value.second.objects.push_back(@object);
+                    entry.objects.Add(@object);
                 }
             }
         }
         if (@object != null)
         {
-            entry.Value.second.root = GetRoot(@object);
+            entry.root = GetRoot(@object);
         }
         else
         {
-            scripts.erase(entry);
+            scripts.Remove(script);
         }
     }
 
     public static void Rem(int script)
     {
-        scripts.erase(script);
+        scripts.Remove(script);
     }
 
     public static void Update(float delta)
     {
-        StdSet<int> roots = new();
-        StdVector<AnimTarget?> moved = new();
+        SortedSet<int> roots = [];
+        List<AnimTarget?> moved = [];
 
-        foreach (ref var e in scripts)
+        foreach (AnimTarget target in scripts.Values)
         {
-            AnimTarget target = e.second;
-            if (roots.insert(target.root!.get_index()).second)
+            if (roots.Add(target.root!.get_index()))
             {
-                DALib.Anim.UpdateInstance(target.root.get_index(), delta);
+                EngineHost.Anim.UpdateInstance(target.root.get_index(), delta);
             }
             if (target.root.physical != null)
             {
-                moved.push_back(target);
+                moved.Add(target);
             }
         }
 
         foreach (AnimChannel channel in channels)
         {
             channel.channel!.Update(delta);
-            roots.insert(channel.target.root!.get_index());
+            roots.Add(channel.target.root!.get_index());
             if (channel.target.root.physical != null)
             {
-                moved.push_back(channel.target);
+                moved.Add(channel.target);
             }
         }
 
         foreach (int root in roots)
         {
-            DALib.Engine.UpdateInstance(root, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+            EngineHost.Engine.UpdateInstance(root, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         }
 
-        StdSet<CObject?> objects = new();
+        SortedSet<CObject?> objects = new(CObject.CreationOrder.Instance);
         foreach (AnimTarget? target in moved)
         {
             foreach (CObject? @object in target!.objects)
             {
-                objects.insert(@object);
+                objects.Add(@object);
                 collect_objects(@object, @object!.get_index(), objects);
             }
         }
@@ -132,75 +129,42 @@ public static partial class AnimDB
             move_physics(@object);
         }
 
-        channels.clear();
+        channels.Clear();
 
-        for (StdMap<int, AnimTarget>.Iterator it = scripts.begin(); it != scripts.end(); )
+        foreach (int script in scripts.Keys.Where(EngineHost.Anim.ScriptIsDone).ToList())
         {
-            if (DALib.Anim.ScriptIsDone(it.Value.first))
-            {
-                it = scripts.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
+            scripts.Remove(script);
         }
     }
 }
 
 internal static partial class AnimDB_cpp
 {
-    public partial class AnimTarget : IClone<AnimTarget>
+    public partial class AnimTarget
     {
         public CObject? root;
-        public StdList<CObject?> objects = new();
-
-        public AnimTarget Clone()
-        {
-            AnimTarget copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(AnimTarget other)
-        {
-            root = other.root;
-            objects.CopyFrom(other.objects);
-        }
+        public List<CObject?> objects = [];
     }
 
-    public partial class AnimChannel : IClone<AnimChannel>
+    public partial class AnimChannel
     {
         public AnimDB.VChannel? channel;
         public AnimTarget target = new();
-
-        public AnimChannel Clone()
-        {
-            AnimChannel copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(AnimChannel other)
-        {
-            channel = other.channel;
-            target.CopyFrom(other.target);
-        }
     }
 
-    internal static StdMap<int, AnimTarget> scripts = new(() => new AnimTarget());
-    internal static StdList<AnimChannel> channels = new(() => new AnimChannel());
+    internal static SortedDictionary<int, AnimTarget> scripts = [];
+    internal static List<AnimChannel> channels = [];
 
     internal static CObject? object_of(int instance)
     {
-        return (CObject?)DALib.Engine.GetUserObject(instance);
+        return (CObject?)EngineHost.Engine.GetUserObject(instance);
     }
 
-    internal static void collect_objects(CObject? @object, int instance, StdSet<CObject?> objects)
+    internal static void collect_objects(CObject? @object, int instance, SortedSet<CObject?> objects)
     {
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
             child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+            child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
             CObject? child_object = object_of(child);
             if (child_object == null || child_object == @object)
@@ -209,7 +173,7 @@ internal static partial class AnimDB_cpp
             }
             else
             {
-                objects.insert(child_object);
+                objects.Add(child_object);
                 collect_objects(child_object, child, objects);
             }
         }

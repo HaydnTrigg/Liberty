@@ -1,8 +1,6 @@
 global using static Liberty.Physics.ivp_real_object;
 global using static Liberty.Physics.IVP_Movement_Type;
 
-using System.Runtime.CompilerServices;
-
 namespace Liberty.Physics;
 
 public static partial class ivp_real_object
@@ -44,13 +42,13 @@ public partial class IVP_Hull_Manager_Base : IVP_Hull_Manager_Base_Gradient
 	internal IVP_U_Min_List sorted_synapses;
 }
 
-public unsafe partial class IVP_Real_Object_Fast_Static : IVP_Object
+public partial class IVP_Real_Object_Fast_Static : IVP_Object
 {
 	internal IVP_Controller_Phantom controller_phantom;
 	internal IVP_Synapse_Real exact_synapses;
 	internal IVP_Synapse_Real invalid_synapses;
 	internal IVP_Synapse_Friction friction_synapses;
-	internal IVP_U_Quat* q_core_f_object;
+	internal IVP_U_Quat? q_core_f_object;
 	internal IVP_U_Float_Point shift_core_f_object;
 
 	protected IVP_Real_Object_Fast_Static(IVP_Cluster father) : base(father) { }
@@ -61,8 +59,8 @@ public unsafe partial class IVP_Real_Object_Fast_Static : IVP_Object
 public struct IVP_Real_Object_Fast_Flags
 {
 	public IVP_Movement_Type object_movement_state;
-	public IVP_BOOL collision_detection_enabled;
-	public IVP_BOOL shift_core_f_object_is_zero;
+	public bool collision_detection_enabled;
+	public bool shift_core_f_object_is_zero;
 }
 
 public partial class IVP_Real_Object_Fast : IVP_Real_Object_Fast_Static
@@ -78,14 +76,14 @@ public partial class IVP_Real_Object_Fast : IVP_Real_Object_Fast_Static
 	}
 }
 
-public unsafe partial class IVP_Real_Object : IVP_Real_Object_Fast, IVP_Serial
+public partial class IVP_Real_Object : IVP_Real_Object_Fast, IVP_Serial
 {
 	internal IVP_SurfaceManager surface_manager;
 
 	public int ivp_serial;
 	int IVP_Serial.ivp_serial => ivp_serial;
 
-	public IVP_Array8<byte> nocoll_group_ident;
+	public string nocoll_group_ident = "";
 	public IVP_Material l_default_material;
 	public IVP_OV_Element ov_element;
 	public IVP_FLOAT extra_radius;
@@ -109,9 +107,9 @@ public unsafe partial class IVP_Real_Object : IVP_Real_Object_Fast, IVP_Serial
 	public IVP_Core get_core() { return physical_core; }
 	public IVP_Movement_Type get_movement_state() { return (IVP_Movement_Type)flags.object_movement_state; }
 
-	public IVP_BOOL is_collision_detection_enabled()
+	public bool is_collision_detection_enabled()
 	{
-		return (IVP_BOOL)flags.collision_detection_enabled;
+		return flags.collision_detection_enabled;
 	}
 
 	public IVP_Controller_Phantom get_controller_phantom() { return controller_phantom; }

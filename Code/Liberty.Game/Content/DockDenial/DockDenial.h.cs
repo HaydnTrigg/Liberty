@@ -7,8 +7,6 @@ public static partial class Globals
 
     public static VectorSet<uint> GetClassSet(NpcDirectives? ship)
     {
-        VectorSet<uint> classes = new();
-        classes.assign(ship!.members.data());
-        return classes;
+        return new VectorSet<uint>(ship!.members);
     }
 }

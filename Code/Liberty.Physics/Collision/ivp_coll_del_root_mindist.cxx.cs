@@ -1,6 +1,6 @@
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Collision_Delegator_Root_Mindist
+public partial class IVP_Collision_Delegator_Root_Mindist
 {
 	public void object_is_removed_from_collision_detection(IVP_Real_Object o)
 	{
@@ -29,18 +29,18 @@ public unsafe partial class IVP_Collision_Delegator_Root_Mindist
 	public IVP_Collision delegate_collisions_for_object(IVP_Real_Object obj0, IVP_Real_Object obj1)
 	{
 		IVP_Collision coll;
-		IVP_Compact_Ledge* l0 = obj0.get_surface_manager().get_single_convex();
-		IVP_Compact_Ledge* l1 = obj1.get_surface_manager().get_single_convex();
+		IVP_Compact_Ledge l0 = obj0.get_surface_manager().get_single_convex();
+		IVP_Compact_Ledge l1 = obj1.get_surface_manager().get_single_convex();
 
 		if (l0 != null && l1 != null)
 		{
-			IVP_Compact_Triangle* tri0 = l0->get_first_triangle();
-			IVP_Compact_Triangle* tri1 = l1->get_first_triangle();
+			IVP_Compact_Triangle tri0 = l0.get_first_triangle();
+			IVP_Compact_Triangle tri1 = l1.get_first_triangle();
 
 			IVP_Environment env = obj0.get_environment();
 
 			IVP_Mindist md;
-			if (l0->is_terminal() == IVP_FALSE || l1->is_terminal() == IVP_FALSE)
+			if (!l0.is_terminal() || !l1.is_terminal())
 			{
 				md = new IVP_Mindist_Recursive(env, this);
 			}
@@ -48,7 +48,7 @@ public unsafe partial class IVP_Collision_Delegator_Root_Mindist
 			{
 				md = new IVP_Mindist(env, this);
 			}
-			md.init_mindist(obj0, obj1, tri0->get_first_edge(), tri1->get_first_edge());
+			md.init_mindist(obj0, obj1, tri0.get_first_edge(), tri1.get_first_edge());
 			coll = md;
 		}
 		else

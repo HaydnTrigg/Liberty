@@ -10,7 +10,7 @@ public partial class SpaceSupport
 
     public void request_lane(LaneRequestMessage? request)
     {
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.SpaceObj.GetType(request!.target, ref type);
 
         int response = (int)DOCK;
@@ -30,7 +30,7 @@ public partial class SpaceSupport
             {
                 response = (int)PROCEED_DOCK;
                 GcsDockEvent @event = new(GetSystemInfo(request.system), request.target, request.ship, response);
-                GcsManager.instance.handle(@event);
+                ContentModule.Current.gcs_manager.handle(@event);
             }
         }
 

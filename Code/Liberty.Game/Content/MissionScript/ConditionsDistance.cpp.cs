@@ -1,18 +1,22 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.ConditionsDistance_cpp;
 
 public partial class Cnd_CmpToPlane
 {
     public override void read(INI_Reader ini)
     {
-        if (CRuntime.StrICmp("inside", ini.get_value_string(0)) == 0)
+        if (string.Equals("inside", ini.get_value_string(0), StringComparison.OrdinalIgnoreCase))
         {
-            side = 0;
+            outside = false;
         }
-        else if (CRuntime.StrICmp("outside", ini.get_value_string(0)) == 0)
+        else if (string.Equals("outside", ini.get_value_string(0), StringComparison.OrdinalIgnoreCase))
         {
-            side = 1;
+            outside = true;
         }
 
         @object = ini.get_value_string(1);
@@ -42,11 +46,11 @@ public partial class Cnd_CmpToPlane
         Vector location = default;
         Matrix3 orientation = default;
 
-        if (!IsNullID(object_id) && Pub.SpaceObj.GetLocation(object_id, ref location, ref orientation) == 0)
+        if (!IsNullID(object_id) && Pub.SpaceObj.GetLocation(object_id, ref location, ref orientation))
         {
             float d = Vector.Dot(normal, location) + offset;
 
-            return (d < 0.0f && side == 0) || (d > 0.0f && side == 1);
+            return (d < 0.0f && !outside) || (d > 0.0f && outside);
         }
         return false;
     }
@@ -88,7 +92,7 @@ public partial class Cnd_DistCircle
             Vector location = default;
             Matrix3 orientation = default;
 
-            if (Pub.SpaceObj.GetLocation(ship, ref location, ref orientation) == 0)
+            if (Pub.SpaceObj.GetLocation(ship, ref location, ref orientation))
             {
                 float denominator = (location.X - last.X) * normal.X + (location.Y - last.Y) * normal.Y +
                     (location.Z - last.Z) * normal.Z;
@@ -161,7 +165,7 @@ public partial class Cnd_DistShip
         Vector location = default;
         Matrix3 orientation = default;
 
-        if (IsNullID(object_id) || Pub.SpaceObj.GetLocation(object_id, ref location, ref orientation) != 0)
+        if (IsNullID(object_id) || !Pub.SpaceObj.GetLocation(object_id, ref location, ref orientation))
         {
             return false;
         }
@@ -170,7 +174,7 @@ public partial class Cnd_DistShip
 
         Vector other_location = default;
 
-        if (IsNullID(other_object_id) || Pub.SpaceObj.GetLocation(other_object_id, ref other_location, ref orientation) != 0)
+        if (IsNullID(other_object_id) || !Pub.SpaceObj.GetLocation(other_object_id, ref other_location, ref orientation))
         {
             return false;
         }
@@ -189,9 +193,9 @@ public partial class Cnd_DistShip
             (float)data!, ref last, ref time_left, duration);
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_DistShip = %f, %f\n", time_left, last);
+        file!.WriteLine(Invariant($"Cnd_DistShip = {time_left:F6}, {last:F6}"));
     }
 
     public override void load(INI_Reader ini)
@@ -253,7 +257,7 @@ public partial class Cnd_DistVec
         Vector location = default;
         Matrix3 orientation = default;
 
-        if (IsNullID(object_id) || Pub.SpaceObj.GetLocation(object_id, ref location, ref orientation) != 0)
+        if (IsNullID(object_id) || !Pub.SpaceObj.GetLocation(object_id, ref location, ref orientation))
         {
             return false;
         }
@@ -262,9 +266,9 @@ public partial class Cnd_DistVec
             ref last, ref time_left, duration);
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_DistVec = %f, %f\n", time_left, last);
+        file!.WriteLine(Invariant($"Cnd_DistVec = {time_left:F6}, {last:F6}"));
     }
 
     public override void load(INI_Reader ini)
@@ -285,7 +289,7 @@ public partial class Cnd_DistVecLbl
     public override void read(INI_Reader ini)
     {
         ReadSide(ini, ref inside);
-        any = CRuntime.StrICmp(ini.get_value_string(1), "any") == 0;
+        any = string.Equals(ini.get_value_string(1), "any", StringComparison.OrdinalIgnoreCase);
         label.id = CreateID(ini.get_value_string(2));
         position.X = ini.get_value_float(3);
         position.Y = ini.get_value_float(4);
@@ -310,15 +314,12 @@ public partial class Cnd_DistVecLbl
 
     public bool test_any(float time)
     {
-        StdMultiMap<uint, uint>.Iterator end = mission.label_objects.upper_bound(label.id);
-
-        for (StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label.id); it != end;
-            ++it)
+        for (LinkedListNode<uint>? it = mission.label_objects.First(label.id); it != null; it = it.Next)
         {
             Vector location = default;
             Matrix3 orientation = default;
 
-            if (Pub.SpaceObj.GetLocation(it.Value.second, ref location, ref orientation) == 0)
+            if (Pub.SpaceObj.GetLocation(it.Value, ref location, ref orientation))
             {
                 float dist = SquaredDistance(location, position);
 
@@ -342,15 +343,12 @@ public partial class Cnd_DistVecLbl
     public bool test_all(float time)
     {
         int count = 0;
-        StdMultiMap<uint, uint>.Iterator end = mission.label_objects.upper_bound(label.id);
-
-        for (StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label.id); it != end;
-            ++it)
+        for (LinkedListNode<uint>? it = mission.label_objects.First(label.id); it != null; it = it.Next)
         {
             Vector location = default;
             Matrix3 orientation = default;
 
-            if (Pub.SpaceObj.GetLocation(it.Value.second, ref location, ref orientation) == 0)
+            if (Pub.SpaceObj.GetLocation(it.Value, ref location, ref orientation))
             {
                 float dist = SquaredDistance(location, position);
 
@@ -361,7 +359,7 @@ public partial class Cnd_DistVecLbl
             }
         }
 
-        if (count == mission.label_objects.count(label.id))
+        if (count == mission.label_objects.Count(label.id))
         {
             time_left -= time;
             return time_left <= 0.0f;
@@ -382,9 +380,9 @@ public partial class Cnd_DistVecLbl
         return any ? test_any(time) : test_all(time);
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_DistVecLbl = %f\n", time_left);
+        file!.WriteLine(Invariant($"Cnd_DistVecLbl = {time_left:F6}"));
     }
 
     public override void load(INI_Reader ini)
@@ -483,9 +481,9 @@ public partial class Cnd_TetherBroke
         return result;
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "Cnd_TetherBroke = %f, %f\n", time_apart, last_distance);
+        file!.WriteLine(Invariant($"Cnd_TetherBroke = {time_apart:F6}, {last_distance:F6}"));
     }
 
     public override void load(INI_Reader ini)
@@ -518,7 +516,7 @@ public partial class Cnd_InTradelane
 
         NpcDirectives? ship;
 
-        if (CRuntime.StrICmp(PLAYER_NICKNAME, @object) == 0)
+        if (string.Equals(PLAYER_NICKNAME, @object, StringComparison.OrdinalIgnoreCase))
         {
             ship = mission.owner_player.ship;
         }
@@ -540,21 +538,21 @@ public partial class Cnd_InZone
 
         if (!ini.is_value_empty(2))
         {
-            if (CRuntime.StrICmp(ini.get_value_string(2), "OBJECT_ZONE") == 0)
+            if (string.Equals(ini.get_value_string(2), "OBJECT_ZONE", StringComparison.OrdinalIgnoreCase))
             {
-                zone_type = 0x7FC0;
+                zone_type = ZoneProperties.DENSITY;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(2), "EXCLUSION_ZONE") == 0)
+            else if (string.Equals(ini.get_value_string(2), "EXCLUSION_ZONE", StringComparison.OrdinalIgnoreCase))
             {
-                zone_type = 0x30000;
+                zone_type = ZoneProperties.EXCLUSION;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(2), "NEBULA_ZONE") == 0)
+            else if (string.Equals(ini.get_value_string(2), "NEBULA_ZONE", StringComparison.OrdinalIgnoreCase))
             {
-                zone_type = 0x8000;
+                zone_type = ZoneProperties.NEBULA;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(2), "DUST_ZONE") == 0)
+            else if (string.Equals(ini.get_value_string(2), "DUST_ZONE", StringComparison.OrdinalIgnoreCase))
             {
-                zone_type = 0x200000;
+                zone_type = ZoneProperties.SPACEDUST;
             }
         }
     }
@@ -586,7 +584,7 @@ public partial class Cnd_InZone
         Vector location = default;
         Matrix3 orientation = default;
 
-        if (Pub.SpaceObj.GetLocation(object_id, ref location, ref orientation) != 0)
+        if (!Pub.SpaceObj.GetLocation(object_id, ref location, ref orientation))
         {
             return false;
         }
@@ -600,7 +598,7 @@ public partial class Cnd_InZone
 
         for (uint i = 0; i < count; i++)
         {
-            uint properties = 0;
+            ZoneProperties properties = ZoneProperties.NONE;
 
             Pub.Zone.GetProperties(zones[(int)i], ref properties);
             if ((properties & zone_type) != 0)
@@ -609,7 +607,7 @@ public partial class Cnd_InZone
             }
         }
 
-        return in_zone == inside || (!inside && zone_type == 0);
+        return in_zone == inside || (!inside && zone_type == ZoneProperties.NONE);
     }
 }
 
@@ -626,15 +624,15 @@ internal static partial class ConditionsDistance_cpp
     {
         if (!ini.is_value_empty(index))
         {
-            if (CRuntime.StrICmp(ini.get_value_string(index), "TICK_AWAY") == 0)
+            if (string.Equals(ini.get_value_string(index), "TICK_AWAY", StringComparison.OrdinalIgnoreCase))
             {
                 tick = (int)Tick.TICK_AWAY;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(index), "TICK_TOWARDS") == 0)
+            else if (string.Equals(ini.get_value_string(index), "TICK_TOWARDS", StringComparison.OrdinalIgnoreCase))
             {
                 tick = (int)Tick.TICK_TOWARDS;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(index), "TICK_ALWAYS") == 0)
+            else if (string.Equals(ini.get_value_string(index), "TICK_ALWAYS", StringComparison.OrdinalIgnoreCase))
             {
                 tick = (int)Tick.TICK_ALWAYS;
             }
@@ -645,11 +643,11 @@ internal static partial class ConditionsDistance_cpp
     {
         string? side = ini.get_value_string(0);
 
-        if (CRuntime.StrICmp(side, "inside") == 0)
+        if (string.Equals(side, "inside", StringComparison.OrdinalIgnoreCase))
         {
             inside = true;
         }
-        else if (CRuntime.StrICmp(side, "outside") == 0)
+        else if (string.Equals(side, "outside", StringComparison.OrdinalIgnoreCase))
         {
             inside = false;
         }

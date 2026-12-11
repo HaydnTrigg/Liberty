@@ -10,7 +10,7 @@ public class ThornEvent
 
     public uint EventTime;
 
-    public uint Flags;
+    public ThornEventFlags Flags;
 
     public uint EventFlags;
 

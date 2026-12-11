@@ -1,5 +1,6 @@
 global using static Liberty.Client.DestroyType;
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public enum DestroyType
@@ -15,7 +16,7 @@ public partial class ObjectSound
     public Sound.Source? source;
 }
 
-public partial class ObjectLod : IClone<ObjectLod>
+public partial class ObjectLod
 {
     public ObjectLod()
     {
@@ -108,13 +109,12 @@ public abstract partial class GameObject : IObjInspectImpl
     public INebula? zone;
     public float zoneImmersion;
     public Archetype.Explosion? explosion;
-    private byte bitfield0;
-    public bool vanished_ { get => ((bitfield0 >> 0) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-    public bool fused { get => ((bitfield0 >> 2) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 2)) | ((value ? 1 : 0) << 2)); }
-    public bool textLaidOut { get => ((bitfield0 >> 3) & 0x1) != 0; set => bitfield0 = (byte)((bitfield0 & ~(0x1 << 3)) | ((value ? 1 : 0) << 3)); }
+    public bool vanished_;
+    public bool fused;
+    public bool textLaidOut;
     public TextBlock text = new();
     public int textScreenWidth;
-    public StdVector<ObjectSound> sounds = new(() => new ObjectSound());
+    public List<ObjectSound> sounds = [];
     public Effect?[] hitEffects = new Effect?[3];
     public uint attitude;
     public int attitudeCalls;

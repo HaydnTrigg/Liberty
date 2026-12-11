@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.ScriptCompound_cpp;
 
@@ -63,10 +64,10 @@ public partial class Thorn_Compound
             {
                 return false;
             }
-            this.motion[slot] = DALib.Anim.CreateScriptInstance(scripts, instance, motion.ScriptName);
+            this.motion[slot] = EngineHost.Anim.CreateScriptInstance(scripts, instance, motion.ScriptName);
             if (this.motion[slot] != -1)
             {
-                DALib.Anim.ScriptStart(this.motion[slot], motion.EventFlags, motion.StartTime, motion.TimeScale,
+                EngineHost.Anim.ScriptStart(this.motion[slot], (global::Liberty.Engine.Scene.Animation.AnimationFlags)motion.EventFlags, motion.StartTime, motion.TimeScale,
                     motion.TransitionDuration, motion.Weight, motion.TranslationScale, null);
             }
         }
@@ -98,35 +99,35 @@ public partial class Thorn_Compound
     {
         frame.pos = position;
         Vector pos = frame.pos + frame.orient * origin.pos;
-        DALib.Engine.SetPosition(instance, csys.trans_from_frame(pos));
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+        EngineHost.Engine.SetPosition(instance, csys.trans_from_frame(pos));
+        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
     }
 
     public override void SetOrientation(Matrix3 orientation)
     {
         frame.orient = orientation;
         Matrix3 orient = frame.orient * origin.orient;
-        DALib.Engine.SetOrientation(instance, csys.trans_from_frame(orient));
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+        EngineHost.Engine.SetOrientation(instance, csys.trans_from_frame(orient));
+        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
     }
 
     public override void GetPosition(ref Vector position)
     {
-        Vector pos = csys.trans_to_frame(DALib.Engine.GetPosition(instance));
-        Matrix3 orient = csys.trans_to_frame(DALib.Engine.GetOrientation(instance));
+        Vector pos = csys.trans_to_frame(EngineHost.Engine.GetPosition(instance));
+        Matrix3 orient = csys.trans_to_frame(EngineHost.Engine.GetOrientation(instance));
         Matrix3 frame_orient = orient * origin.orient.Transpose();
         position = pos - frame_orient * origin.pos;
     }
 
     public override void GetOrientation(ref Matrix3 orientation)
     {
-        Matrix3 orient = csys.trans_to_frame(DALib.Engine.GetOrientation(instance));
+        Matrix3 orient = csys.trans_to_frame(EngineHost.Engine.GetOrientation(instance));
         orientation = orient * origin.orient.Transpose();
     }
 
     public override void GetPartTransform(uint targetType, string? targetPart, ref Transform transform)
     {
-        if (targetType == global::Liberty.Engine.Thorn.ThornTarget.Root || (targetType == global::Liberty.Engine.Thorn.ThornTarget.Part && (CRuntime.StrICmp(targetPart, "root") == 0 || CRuntime.StrICmp(targetPart, "") == 0)))
+        if (targetType == global::Liberty.Engine.Thorn.ThornTarget.Root || (targetType == global::Liberty.Engine.Thorn.ThornTarget.Part && (string.IsNullOrEmpty(targetPart) || string.Equals(targetPart, "root", StringComparison.OrdinalIgnoreCase))))
         {
             get_root_transform(ref transform);
             return;
@@ -142,14 +143,14 @@ public partial class Thorn_Compound
 
             int part = hardpoints.get_instance(index);
             global::Liberty.Engine.Scene.HardpointInfo info = hardpoints.get_info(index);
-            Vector pos = DALib.Engine.GetPosition(part);
-            Matrix3 orient = DALib.Engine.GetOrientation(part);
+            Vector pos = EngineHost.Engine.GetPosition(part);
+            Matrix3 orient = EngineHost.Engine.GetOrientation(part);
             transform.Translation = pos + orient * info.Point;
             transform.Orientation = orient * info.Orientation;
             return;
         }
 
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/gf/ScriptCompound.cpp", 178, "Thorn requested a sub_part for which the implementation is not written");
+        GameLog.Error("Lancer/gf/ScriptCompound.cpp(178) : ERROR:General:Thorn requested a sub_part for which the implementation is not written");
     }
 
     public override bool ConnectHardpoints(global::Liberty.Engine.Thorn.ThornConnectHardpointsEvent connect)

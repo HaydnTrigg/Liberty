@@ -64,9 +64,9 @@ public partial class TextControl
         }
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        INI_Reader? ini = param.AsObject<INI_Reader>();
+        INI_Reader? ini = (INI_Reader?)param;
 
         setup_Own(parent);
 
@@ -256,8 +256,8 @@ public partial class TextControl
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_NEURONET) == 0 ||
-            GetConfigOption((int)CONFIG_DRAW_TEXT_CONTROLS) == 0)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_NEURONET) ||
+            !ConfigOptionOn(CONFIG_DRAW_TEXT_CONTROLS))
         {
             return;
         }
@@ -277,8 +277,8 @@ public partial class TextControl
                     typing = false;
                     stop_typing();
                 }
-                string buffer = Text.Fit(fullText.str, typedChars);
-                set_text(buffer);
+                string typed = fullText.str;
+                set_text(typed[..global::System.Math.Clamp(typedChars, 0, typed.Length)]);
             }
         }
 
@@ -413,7 +413,7 @@ public partial class TextControl
     {
         base.update();
 
-        if (typing && !block!.lines.empty() && visible && !Timing_IsGameSuspended())
+        if (typing && block!.lines.Count != 0 && visible && !Timing_IsGameSuspended())
         {
             if (fullText.empty())
             {
@@ -444,7 +444,7 @@ public partial class TextControl
                 }
             }
         }
-        else if (typingSound && (!visible || block!.lines.empty()))
+        else if (typingSound && (!visible || block!.lines.Count == 0))
         {
             stop_typing();
         }
@@ -461,74 +461,73 @@ public partial class TextControl
         }
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void set_model_offset(Vector offset)
     {
-        switch (message)
+        this.offset = offset;
+        if (@object.instance != -1)
         {
-            case WIN_SET_BLINK:
-                blinking = wParam != 0;
-                if (blinking)
-                {
-                    customColor = true;
-                }
-                return 0;
-
-            case TEXT_TYPE:
-                stop_typing();
-                typing = false;
-                typedChars = 1;
-                typeTime = 0.0f;
-                fullText.clear();
-                if (wParam == 1)
-                {
-                    typing = true;
-                    typeInterval = lParam.AsUInt() * 0.001f;
-                }
-                return 0;
-
-            case WIN_SET_COLOR:
-                customRGBA = (RGBA)wParam.Ref!;
-                customColor = lParam == 1;
-                return 0;
-
-            case WIN_SET_OFFSET:
-                offset = (Vector)wParam.Ref!;
-                if (@object.instance != -1)
-                {
-                    Vector at = get_hardpoint_position();
-                    if (!topLeft)
-                    {
-                        at.X -= width * 0.5f;
-                        at.Y += height * 0.5f;
-                    }
-                    base.move_to(at + offset);
-                }
-                return 0;
-
-            case TEXT_SET_CLICKABLE:
-                clickable = wParam != 0;
-                return 0;
-
-            case TEXT_SET_IDS:
-                set_text_ids(wParam.AsUInt());
-                fullText.clear();
-                return 0;
-
-            case TEXT_SET_TEXT:
-                set_text(wParam.AsObject<string>());
-                fullText.clear();
-                return 0;
-
-            case WIN_SET_SELECTED:
-                highlight = wParam != 0;
-                return 0;
-
-            case TEXT_SET_CUT:
-                cutLeft = global::System.BitConverter.UInt32BitsToSingle(wParam.AsUInt());
-                cutRight = global::System.BitConverter.UInt32BitsToSingle(lParam.AsUInt());
-                return 0;
+            Vector at = get_hardpoint_position();
+            if (!topLeft)
+            {
+                at.X -= width * 0.5f;
+                at.Y += height * 0.5f;
+            }
+            base.move_to(at + offset);
         }
-        return base.handle_message(message, wParam, lParam);
+    }
+
+    public void set_blink(bool blinking)
+    {
+        this.blinking = blinking;
+        if (blinking)
+        {
+            customColor = true;
+        }
+    }
+
+    public override void set_custom_color(RGBA color, bool use)
+    {
+        customRGBA = color;
+        customColor = use;
+    }
+
+    public override void set_selected(bool selected)
+    {
+        highlight = selected;
+    }
+
+    public void type_out(uint milliseconds)
+    {
+        stop_typing();
+        typing = false;
+        typedChars = 1;
+        typeTime = 0.0f;
+        fullText.clear();
+        typing = true;
+        typeInterval = milliseconds * 0.001f;
+    }
+
+    public override void set_clickable(bool clickable)
+    {
+        this.clickable = clickable;
+    }
+
+    public override void replace_text_ids(uint ids)
+    {
+        set_text_ids(ids);
+        fullText.clear();
+    }
+
+    public override void replace_text(string? text)
+    {
+        set_text(text);
+        fullText.clear();
+    }
+
+    public void set_cut(float left, float right)
+    {
+        cutLeft = left;
+        cutRight = right;
     }
 
     public void set_width(float width)
@@ -546,199 +545,190 @@ public partial class TextControl
 internal static partial class TextControl_cpp
 {
     internal const int MAX_TYPED_CHARS = 1023;
+}
 
-    public partial class EditControl : TextControl
+public partial class EditControl : TextControl
+{
+    public void tell_parent(string? text)
     {
-        public void tell_parent(string? text, uint enter)
+        if (parent == null)
         {
-            if (parent == null)
-            {
-                return;
-            }
-            WinControl? control = parent.as_control();
-            if (control != null)
-            {
-                control.handle_message(EDIT_CHANGED, MsgArg.Of(text), enter);
-            }
+            return;
         }
-
-        public void append_char(char c)
+        WinControl? control = parent.as_control();
+        if (control != null)
         {
-            WString text = new();
-            text.CopyFrom(get_text());
-            uint length = text.length();
-            text.reserve(length + 2);
-            text.str += c;
-            set_text(text.str);
+            control.on_edit_changed(text);
         }
-
-        public float cursorTime = 0.0f;
-        public bool cursorShown = false;
-        public int maxLength = -1;
-        public bool editing = true;
-        public bool digitsOnly = false;
     }
 
-
-    public partial class EditControl
+    public void append_char(char c)
     {
-        public override bool on_key(int key, in WinKey state)
+        WString text = new();
+        text.CopyFrom(get_text());
+        uint length = text.length();
+        text.reserve(length + 2);
+        text.str += c;
+        set_text(text.str);
+    }
+
+    public float cursorTime = 0.0f;
+    public bool cursorShown = false;
+    public int maxLength = -1;
+    public bool editing = true;
+    public bool digitsOnly = false;
+}
+
+public partial class EditControl
+{
+    public override bool on_key(int key, in WinKey state)
+    {
+        if (!active || !editing)
         {
-            if (!active || !editing)
-            {
-                return false;
-            }
+            return false;
+        }
 
-            if (key == VK_RETURN)
+        if (key == VK_RETURN)
+        {
+            if (state.up)
             {
-                if (state.up)
+                if (parent != null)
                 {
-                    if (parent != null)
-                    {
-                        hide_cursor();
-                        cursorTime = 0.0f;
-                        tell_parent(block!.text.str, 1);
-                    }
-                    return true;
+                    hide_cursor();
+                    cursorTime = 0.0f;
+                    tell_parent(block!.text.str);
                 }
-            }
-            else if (key == VK_BACK)
-            {
-                if (state.down)
-                {
-                    return true;
-                }
-                hide_cursor();
-                cursorTime = 0.0f;
-
-                WString text = new();
-                text.CopyFrom(get_text());
-                int length = (int)text.length();
-                if (length > 0)
-                {
-                    text.str = text.str!.Substring(0, length - 1);
-                    set_text(text.str);
-                }
-                tell_parent(length - 1 > 0 ? block!.text.str : null, 0);
                 return true;
             }
-
-            char c = (char)0;
-            if (key >= VK_NUMPAD0 && key <= VK_NUMPAD9)
-            {
-                c = (char)('0' + (key - VK_NUMPAD0));
-            }
-            else
-            {
-                global::System.Span<byte> keys = stackalloc byte[256];
-                global::System.Span<char> chars = stackalloc char[2];
-                if (global::Liberty.Platform.Keyboard.GetKeyboardState(keys) &&
-                    global::Liberty.Platform.Keyboard.ToUnicode((uint)key,
-                        global::Liberty.Platform.Keyboard.MapVirtualKey((uint)key, MAPVK_VK_TO_VSC), keys, chars, 4) == 1 &&
-                    chars[0] >= ' ')
-                {
-                    c = chars[0];
-                }
-            }
-
-            if (digitsOnly && (c < '0' || c > '9'))
-            {
-                return false;
-            }
+        }
+        else if (key == VK_BACK)
+        {
             if (state.down)
             {
                 return true;
             }
-            if (maxLength > 0)
-            {
-                WString text = new(get_text());
-                if (text.str!.Length + 1 > maxLength)
-                {
-                    return true;
-                }
-            }
-
-            if (c != 0)
-            {
-                hide_cursor();
-                cursorTime = 0.0f;
-                append_char(c);
-                tell_parent(block!.text.str, 0);
-            }
-            return true;
-        }
-
-        public void hide_cursor()
-        {
-            if (!cursorShown)
-            {
-                return;
-            }
+            hide_cursor();
+            cursorTime = 0.0f;
 
             WString text = new();
             text.CopyFrom(get_text());
-            uint length = text.length();
+            int length = (int)text.length();
             if (length > 0)
             {
-                text.str = text.str!.Substring(0, (int)length - 1);
+                text.str = text.str!.Substring(0, length - 1);
                 set_text(text.str);
             }
-            cursorShown = false;
+            tell_parent(length - 1 > 0 ? block!.text.str : null);
+            return true;
         }
 
-        public override void update()
+        char c = (char)0;
+        if (key >= VK_NUMPAD0 && key <= VK_NUMPAD9)
         {
-            if (!editing)
-            {
-                return;
-            }
-
-            cursorTime = (float)(cursorTime + Timing_GetDelta());
-            while (cursorTime >= 0.5f)
-            {
-                cursorTime -= 0.5f;
-                if (!cursorShown)
-                {
-                    append_char('|');
-                    cursorShown = true;
-                }
-                else
-                {
-                    hide_cursor();
-                }
-            }
-            base.update();
+            c = (char)('0' + (key - VK_NUMPAD0));
         }
-
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        else
         {
-            switch (message)
+            global::System.Span<byte> keys = stackalloc byte[256];
+            global::System.Span<char> chars = stackalloc char[2];
+            if (global::Liberty.Platform.Keyboard.GetKeyboardState(keys) &&
+                global::Liberty.Platform.Keyboard.ToUnicode((uint)key,
+                    global::Liberty.Platform.Keyboard.MapVirtualKey((uint)key, MAPVK_VK_TO_VSC), keys, chars, 4) == 1 &&
+                chars[0] >= ' ')
             {
-                case EDIT_SET_DIGITS:
-                    digitsOnly = (wParam.Value & 1) != 0;
-                    return 1;
-
-                case EDIT_SET_ACTIVE:
-                    if (wParam == 0)
-                    {
-                        editing = false;
-                        hide_cursor();
-                    }
-                    else
-                    {
-                        editing = true;
-                        if (lParam.Value != 0)
-                        {
-                            maxLength = lParam.AsInt();
-                        }
-                    }
-                    return 1;
-
-                case TEXT_SET_TEXT:
-                    cursorShown = false;
-                    break;
+                c = chars[0];
             }
-            return base.handle_message(message, wParam, lParam);
         }
+
+        if (digitsOnly && (c < '0' || c > '9'))
+        {
+            return false;
+        }
+        if (state.down)
+        {
+            return true;
+        }
+        if (maxLength > 0)
+        {
+            WString text = new(get_text());
+            if (text.str!.Length + 1 > maxLength)
+            {
+                return true;
+            }
+        }
+
+        if (c != 0)
+        {
+            hide_cursor();
+            cursorTime = 0.0f;
+            append_char(c);
+            tell_parent(block!.text.str);
+        }
+        return true;
+    }
+
+    public void hide_cursor()
+    {
+        if (!cursorShown)
+        {
+            return;
+        }
+
+        WString text = new();
+        text.CopyFrom(get_text());
+        uint length = text.length();
+        if (length > 0)
+        {
+            text.str = text.str!.Substring(0, (int)length - 1);
+            set_text(text.str);
+        }
+        cursorShown = false;
+    }
+
+    public override void update()
+    {
+        if (!editing)
+        {
+            return;
+        }
+
+        cursorTime = (float)(cursorTime + Timing_GetDelta());
+        while (cursorTime >= 0.5f)
+        {
+            cursorTime -= 0.5f;
+            if (!cursorShown)
+            {
+                append_char('|');
+                cursorShown = true;
+            }
+            else
+            {
+                hide_cursor();
+            }
+        }
+        base.update();
+    }
+
+    public void set_digits_only()
+    {
+        digitsOnly = true;
+    }
+
+    public void start_editing(int maxLength)
+    {
+        editing = true;
+        this.maxLength = maxLength;
+    }
+
+    public void stop_editing()
+    {
+        editing = false;
+        hide_cursor();
+    }
+
+    public override void replace_text(string? text)
+    {
+        cursorShown = false;
+        base.replace_text(text);
     }
 }

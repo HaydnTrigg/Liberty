@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class VignetteOfferLine
 {
@@ -23,7 +24,7 @@ public partial class VignetteOfferLine
 
     public uint strid;
     public int number;
-    public StdVector<int> @params = new();
+    public List<int> @params = new();
 }
 
 public partial class VignetteOfferText
@@ -34,7 +35,7 @@ public partial class VignetteOfferText
     }
 
     public bool append_mode;
-    public StdVector<VignetteOfferLine> lines = new(() => new VignetteOfferLine());
+    public List<VignetteOfferLine> lines = new();
 }
 
 public partial class VignetteCommLine
@@ -51,7 +52,7 @@ public partial class VignetteCommLine
     public int receiver;
     public float min_delay;
     public float max_delay;
-    public StdVector<SceneString> lines = new(() => new SceneString());
+    public List<SceneString> lines = new();
 }
 
 public partial struct VignetteRange
@@ -104,11 +105,11 @@ public partial struct VignetteRange
     public float high;
 }
 
-public partial class VignetteRangeList : IClone<VignetteRangeList>
+public partial class VignetteRangeList
 {
     public void add(VignetteRangeList other)
     {
-        foreach (ref VignetteRange range in other.ranges)
+        foreach (VignetteRange range in other.ranges)
         {
             add(in range);
         }
@@ -116,7 +117,7 @@ public partial class VignetteRangeList : IClone<VignetteRangeList>
 
     public bool contains(float value)
     {
-        foreach (ref VignetteRange range in ranges)
+        foreach (VignetteRange range in ranges)
         {
             if (range.contains(value))
             {
@@ -128,7 +129,7 @@ public partial class VignetteRangeList : IClone<VignetteRangeList>
 
     public bool overlaps(in VignetteRange other)
     {
-        foreach (ref VignetteRange range in ranges)
+        foreach (VignetteRange range in ranges)
         {
             if (range.overlaps(in other))
             {
@@ -138,7 +139,7 @@ public partial class VignetteRangeList : IClone<VignetteRangeList>
         return false;
     }
 
-    public StdList<VignetteRange> ranges = new();
+    public List<VignetteRange> ranges = new();
 
     public VignetteRangeList Clone()
     {
@@ -149,14 +150,21 @@ public partial class VignetteRangeList : IClone<VignetteRangeList>
 
     public void CopyFrom(VignetteRangeList other)
     {
-        ranges.CopyFrom(other.ranges);
+        ranges.Clear();
+        ranges.AddRange(other.ranges);
     }
 }
 
-public partial class VignetteObjectiveTexts : StdMap<int, EncounterText>
+public partial class VignetteObjectiveTexts : SortedDictionary<int, EncounterText>
 {
-    public VignetteObjectiveTexts() : base(() => new EncounterText())
+    public EncounterText at(int type)
     {
+        if (!TryGetValue(type, out EncounterText? text))
+        {
+            text = new EncounterText();
+            Add(type, text);
+        }
+        return text;
     }
 }
 
@@ -169,14 +177,14 @@ public partial class VignetteNodeData
     }
 
     public float weight;
-    public StdVector<VignetteOfferText> offer_texts = new(() => new VignetteOfferText());
+    public List<VignetteOfferText> offer_texts = new();
     public VignetteObjectiveTexts objective_texts = new();
     public EncounterText failure_text = new();
     public EncounterText reward_text = new();
     public VignetteRange difficulty = new();
     public VectorSet<uint> offer_groups = new();
     public VectorSet<uint> hostile_groups = new();
-    public StdVector<VignetteCommLine> comm_sequence = new(() => new VignetteCommLine());
+    public List<VignetteCommLine> comm_sequence = new();
     public uint zone_types;
 }
 
@@ -190,25 +198,25 @@ public partial class VignetteNode
 
     public float get_first_chance()
     {
-        return 1.0f / children.size();
+        return 1.0f / children.Count;
     }
 
     public bool fits(VignetteParams @params)
     {
-        return data.offer_groups.contains(@params.offer_group) && data.hostile_groups.contains(@params.enemy_group) &&
+        return data.offer_groups.Contains(@params.offer_group) && data.hostile_groups.Contains(@params.enemy_group) &&
             ranges.contains(@params.difficulty);
     }
 
     public ID_String nickname = new();
     public uint id;
-    public StdVector<uint> parents = new();
-    public StdVector<uint> children = new();
+    public List<uint> parents = new();
+    public List<uint> children = new();
     public bool implemented;
     public VignetteRangeList ranges = new();
     public VignetteNodeData data = new();
 }
 
-public partial class VignetteShipChoice : IClone<VignetteShipChoice>
+public partial class VignetteShipChoice
 {
     public VignetteShipChoice()
     {
@@ -225,11 +233,6 @@ public partial class VignetteShipChoice : IClone<VignetteShipChoice>
     public int rank;
     public int count;
 
-    public VignetteShipChoice Clone()
-    {
-        return new VignetteShipChoice(rank, count);
-    }
-
     public void CopyFrom(VignetteShipChoice other)
     {
         rank = other.rank;
@@ -237,7 +240,7 @@ public partial class VignetteShipChoice : IClone<VignetteShipChoice>
     }
 }
 
-public partial class VignetteWave : IClone<VignetteWave>
+public partial class VignetteWave
 {
     public VignetteWave()
     {
@@ -294,7 +297,7 @@ public partial class VignetteWave : IClone<VignetteWave>
     }
 }
 
-public partial class VignetteStage : IClone<VignetteStage>
+public partial class VignetteStage
 {
     public VignetteStage()
     {
@@ -314,13 +317,6 @@ public partial class VignetteStage : IClone<VignetteStage>
     public bool assassinate;
     public bool destroy_ships;
     public bool loot_item;
-
-    public VignetteStage Clone()
-    {
-        VignetteStage copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
 
     public void CopyFrom(VignetteStage other)
     {
@@ -433,7 +429,7 @@ public partial class VignetteDecisionTree : VignetteGenerator
 {
     internal bool built;
     internal uint root;
-    internal StdVector<uint> leaves = new();
-    internal StdMap<uint, VignetteNode> nodes = new(() => new VignetteNode());
+    internal List<uint> leaves = new();
+    internal SortedDictionary<uint, VignetteNode> nodes = new();
 }
 

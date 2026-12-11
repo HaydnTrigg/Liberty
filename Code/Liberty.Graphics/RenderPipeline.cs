@@ -6,7 +6,7 @@ using Liberty.Platform;
 
 namespace Liberty.Graphics;
 
-public sealed unsafe partial class RenderPipeline : IDisposable
+public sealed partial class RenderPipeline : IDisposable
 {
     public const int StageCount = 8;
 
@@ -175,7 +175,7 @@ public sealed unsafe partial class RenderPipeline : IDisposable
 
         uint adapter = uint.MaxValue;
         uint bits = BitsPerPixel32;
-        if (requested.Fullscreen != 0)
+        if (requested.Fullscreen)
         {
             adapter = requested.Adapter;
             if ((adapter & 0x80000000) != 0)
@@ -213,19 +213,19 @@ public sealed unsafe partial class RenderPipeline : IDisposable
             return GraphicsResult.Failed;
         }
 
-        bool flip = requested.Flip != 0 && pipelineStates[(int)PipelineState.BrokenFlip] == 0;
+        bool flip = requested.Flip && pipelineStates[(int)PipelineState.BrokenFlip] == 0;
         uint swapEffect = requested.PresentationInterval != 0 ? 4u : 3u;
         uint backBuffers = 1;
-        if (requested.Fullscreen != 0 && flip)
+        if (requested.Fullscreen && flip)
         {
             backBuffers = requested.BufferCount - 1;
             swapEffect = 1;
         }
-        else if (requested.Fullscreen == 0 && !flip)
+        else if (!requested.Fullscreen && !flip)
         {
             swapEffect = 3;
         }
-        syncInterval = requested.Fullscreen != 0 ? Math.Min(requested.PresentationInterval, 4u) : requested.PresentationInterval != 0 ? 1u : 0u;
+        syncInterval = requested.Fullscreen ? Math.Min(requested.PresentationInterval, 4u) : requested.PresentationInterval != 0 ? 1u : 0u;
 
         buffers = new BuffersInfo
         {
@@ -237,14 +237,14 @@ public sealed unsafe partial class RenderPipeline : IDisposable
             StencilBits = stencilBits,
             PresentationInterval = requested.PresentationInterval,
             BufferCount = backBuffers + 1,
-            Flip = (byte)(swapEffect & 1),
+            Flip = (swapEffect & 1) != 0,
             Fullscreen = requested.Fullscreen,
         };
         made = buffers;
         buffersCreated = true;
         CreateBufferMemory();
         inScene = false;
-        device.SetGammaRamp(buffers.Fullscreen != 0 ? gammaRamp : null);
+        device.SetGammaRamp(buffers.Fullscreen ? gammaRamp : null);
 
         ResetRenderStates();
         ResetStageStates();
@@ -385,7 +385,7 @@ public sealed unsafe partial class RenderPipeline : IDisposable
         int result = device!.Present(syncInterval);
         if (result == IDXGISwapChain1.ErrorDeviceRemoved || result == IDXGISwapChain1.ErrorDeviceReset)
         {
-            Log.Fatal($"Liberty.Graphics: the Direct3D device was removed (0x{device.Device->GetDeviceRemovedReason():X8})");
+            Log.Fatal($"Liberty.Graphics: the Direct3D device was removed (0x{device.Device.GetDeviceRemovedReason():X8})");
             return GraphicsResult.Failed;
         }
         InvalidateDrawState();
@@ -473,7 +473,7 @@ public sealed unsafe partial class RenderPipeline : IDisposable
                 }
             }
         }
-        if (buffers.Fullscreen != 0)
+        if (buffers.Fullscreen)
         {
             device!.SetGammaRamp(gammaRamp);
         }

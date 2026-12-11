@@ -18,7 +18,7 @@ internal sealed class FxRectAppearanceProperties() : FxTexturedProperties(FxRamp
 
     public readonly FxRampSingleRamp Width = FxRampSingleRamp.Constant(1.0f);
 
-    protected override uint FlagOf(uint key) => key switch
+    protected override FxAppearanceFlags FlagOf(uint key) => key switch
     {
         FxPropertyKeys.RectAppCenterOnPos => FxAppearanceFlags.CenterOnPos,
         FxPropertyKeys.BasicAppMotionBlur => FxAppearanceFlags.MotionBlur,
@@ -128,7 +128,7 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
     {
         FxRectAppearanceProperties properties = RectProperties;
         FxDrawBatch batch = renderer.RectBatch;
-        uint propertyFlags = properties.Flags;
+        FxAppearanceFlags propertyFlags = properties.Flags;
         FxTextureInfo texture = Texture;
         bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTexFrame) == 0;
         bool motionBlur = (propertyFlags & FxAppearanceFlags.MotionBlur) != 0;

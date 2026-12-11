@@ -24,7 +24,7 @@ public partial class PlayerShip
     {
         this.target = target;
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.SpaceObj.GetType(target, ref type);
 
         MPlayer? player = FindPlayerByShip(get_id());
@@ -56,14 +56,10 @@ public partial class PlayerShip
                 continue;
             }
 
-            StdList<PlayerThreat>.Iterator it = near_threats.begin();
-            while (it != near_threats.end() && it.Value.npc != npc)
-            {
-                ++it;
-            }
+            PlayerThreat? known = near_threats.Find(threat => threat.npc == npc);
 
             float attitude = 0.0f;
-            if (it != near_threats.end())
+            if (known != null)
             {
                 if (Pub.SinglePlayer())
                 {
@@ -73,32 +69,22 @@ public partial class PlayerShip
                         continue;
                     }
                 }
-                it.Value.unseen = 0.0f;
+                known.unseen = 0.0f;
             }
             else
             {
                 Pub.Reputation.GetAttitude(npc.rep!.get_rep(), rep!.get_rep(), ref attitude);
                 if (attitude <= REP_HOSTILE)
                 {
-                    near_threats.push_back(new PlayerThreat(npc));
+                    near_threats.Add(new PlayerThreat(npc));
                     threat_count++;
                 }
             }
         }
 
-        for (StdList<PlayerThreat>.Iterator it = near_threats.begin(); it != near_threats.end();)
-        {
-            if (it.Value.unseen != 0.0f)
-            {
-                it = near_threats.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
+        near_threats.RemoveAll(threat => threat.unseen != 0.0f);
 
-        if (near_threats.empty())
+        if (near_threats.Count == 0)
         {
             if (in_combat)
             {

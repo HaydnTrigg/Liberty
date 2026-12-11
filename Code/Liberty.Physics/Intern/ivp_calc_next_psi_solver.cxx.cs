@@ -1,6 +1,4 @@
 
-using System.Runtime.CompilerServices;
-
 namespace Liberty.Physics;
 
 public partial class IVP_Calc_Next_PSI_Solver
@@ -9,7 +7,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 	{
 		IVP_Core pc = core;
 
-		if (pc.rot_inertias_are_equal != IVP_FALSE || pc.environment.get_env_state() == IVP_ES_AT)
+		if (pc.rot_inertias_are_equal || pc.environment.get_env_state() == IVP_ES_AT)
 		{
 			q_core_f_core.set_fast_multiple_with_clip(in pc.rot_speed, delta_sim_time);
 			return;
@@ -85,7 +83,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 			IVP_Real_Object r_obj = core.objects.element_at(c);
 			IVP_Hull_Manager h_manager = r_obj.get_hull_manager();
 			h_manager.increase_hull_by_x(event_sim.environment.get_current_time(), event_sim.delta_time, new_speed, core.current_speed);
-			if (h_manager.are_events_in_hull() != IVP_FALSE)
+			if (h_manager.are_events_in_hull())
 			{
 				active_hull_managers_out.add(h_manager);
 			}
@@ -105,7 +103,8 @@ public partial class IVP_Calc_Next_PSI_Solver
 			core.abs_omega = 2.0f * abs_angle * core.i_delta_time;
 
 			IVP_U_Point rot_axis_ws = default;
-			core.m_world_f_core_last_psi.inline_vmult3(in Unsafe.As<IVP_U_Quat, IVP_U_Point>(ref Unsafe.AsRef(in q_core_f_core)), ref rot_axis_ws);
+			IVP_U_Point q_core_f_core_axis = new IVP_U_Point(q_core_f_core.x, q_core_f_core.y, q_core_f_core.z);
+			core.m_world_f_core_last_psi.inline_vmult3(in q_core_f_core_axis, ref rot_axis_ws);
 			core.rotation_axis_world_space.set_multiple(in rot_axis_ws, ilen);
 		}
 		else
@@ -116,7 +115,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 		core.max_surface_rot_speed = core.max_surface_deviation * core.abs_omega;
 	}
 
-	public void set_transformation(in IVP_U_Quat rotation, in IVP_U_Point position, IVP_BOOL optimize_for_repeated_calls)
+	public void set_transformation(in IVP_U_Quat rotation, in IVP_U_Point position, bool optimize_for_repeated_calls)
 	{
 		IVP_Environment env = core.get_environment();
 		IVP_Time current_time = env.get_current_time();
@@ -157,7 +156,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 		core.m_world_f_core_last_psi.vv.set(in position);
 		rotation.set_matrix(ref core.m_world_f_core_last_psi);
 
-		if (optimize_for_repeated_calls != IVP_FALSE)
+		if (optimize_for_repeated_calls)
 		{
 			core.current_speed = moved_distance_val * core.i_delta_time;
 			this.calc_psi_rotation_axis(in q_core_f_core);
@@ -185,7 +184,7 @@ public partial class IVP_Calc_Next_PSI_Solver
 				r_obj.recalc_invalid_mindists_of_object();
 			}
 
-			if (optimize_for_repeated_calls == IVP_FALSE)
+			if (!optimize_for_repeated_calls)
 			{
 				env.get_mindist_manager().recheck_ov_element(r_obj);
 			}

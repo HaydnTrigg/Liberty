@@ -19,51 +19,31 @@ public partial class CAccount
 
     public void InitFromFolder(string? folder)
     {
-        string file = "";
-
-        MakePath(ref file, folder, "name", null);
-        CFile? @in = CFile.fopen(file, "rb");
-        if (@in != null)
+        string? text = ReadAccountNameFile(MakePath(folder, "name", null));
+        if (text != null)
         {
-            byte[] scrambled = new byte[1024 * sizeof(char)];
-            string text = "";
-            int count = CFile.fread(scrambled, sizeof(char), 1024, @in);
-            CFile.fclose(@in);
-            Unscramble(ref text, new string(global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(new global::System.ReadOnlySpan<byte>(scrambled, 0, count * sizeof(char)))), count, NAME_KEY);
             int end = text.IndexOf('\0');
             name = end >= 0 ? text.Substring(0, end) : text;
         }
 
-        MakePath(ref file, folder, "banned", null);
-        CFile? banned = CFile.fopen(file, "rb");
-        if (banned != null)
+        if (global::System.IO.File.Exists(MakePath(folder, "banned", null)))
         {
             enabled = false;
-            CFile.fclose(banned);
         }
-
-        MakePath(ref file, folder, "admin", null);
-        CFile? rights = CFile.fopen(file, "rb");
-        if (rights != null)
+        if (global::System.IO.File.Exists(MakePath(folder, "admin", null)))
         {
             admin = true;
-            CFile.fclose(rights);
         }
     }
 
     public void DeleteCharacterFromID(ref string file_name)
     {
-        for (var it = characters.begin(); it != characters.end(); ++it)
+        for (int i = 0; i < characters.Count; i++)
         {
-            string file;
-            file = "";
-            GetCharacterFile(ref file, it.Value);
-            if (CRuntime.StrICmp(file_name, file) == 0)
+            if (global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(file_name, GetCharacterFile("", characters[i])))
             {
-                GetAccountPath(ref file, name);
-                GetCharacterFile(ref file, it.Value);
-                CRuntime._unlink(file);
-                characters.erase(it);
+                DeleteFile(GetCharacterFile(GetAccountPath(name), characters[i]));
+                characters.RemoveAt(i);
                 return;
             }
         }
@@ -71,10 +51,10 @@ public partial class CAccount
 
     public void ForceLogout()
     {
-        StdVector<uint> logged_in = clients.Clone();
+        global::System.Collections.Generic.List<uint> logged_in = new(clients);
         foreach (uint client in logged_in)
         {
-            pClient.CDPClientProxy__Disconnect(client);
+            ServerModule.Current.pClient.CDPClientProxy__Disconnect(client);
         }
     }
 }

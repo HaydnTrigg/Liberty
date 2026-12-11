@@ -1,10 +1,12 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
 
 public partial class ContentSaveData
 {
     public uint client;
-    public CFile? file;
+    public TextWriter? file;
 }
 
 public partial class ContentLoadData
@@ -24,7 +26,7 @@ public abstract partial class MissionObjective
 
     public abstract void read(INI_Reader ini);
 
-    public abstract void write(CFile? file);
+    public abstract void write(TextWriter? file);
 
     public abstract bool update_text();
 
@@ -45,7 +47,7 @@ public abstract partial class MissionObjective
 
     public void set_type(int type)
     {
-        objective.state = (uint)type;
+        objective.State = (uint)type;
     }
 
     public bool hidden;
@@ -57,7 +59,7 @@ public abstract partial class MissionObjective
     public Pub.Player.MissionObjective objective = new();
 }
 
-public partial class BaseObjective : MissionObjective, IClone<BaseObjective>
+public partial class BaseObjective : MissionObjective
 {
     public BaseObjective(Mission? mission) : base(mission)
     {
@@ -89,7 +91,7 @@ public partial class BaseObjective : MissionObjective, IClone<BaseObjective>
     }
 }
 
-public partial class NavMarkerObjective : MissionObjective, IClone<NavMarkerObjective>
+public partial class NavMarkerObjective : MissionObjective
 {
     public NavMarkerObjective(Mission? mission) : base(mission)
     {
@@ -121,7 +123,7 @@ public partial class NavMarkerObjective : MissionObjective, IClone<NavMarkerObje
     }
 }
 
-public partial class IdsObjective : MissionObjective, IClone<IdsObjective>
+public partial class IdsObjective : MissionObjective
 {
     public IdsObjective(Mission? mission) : base(mission)
     {
@@ -150,7 +152,7 @@ public partial class IdsObjective : MissionObjective, IClone<IdsObjective>
     }
 }
 
-public partial class RepInstObjective : MissionObjective, IClone<RepInstObjective>
+public partial class RepInstObjective : MissionObjective
 {
     public RepInstObjective(Mission? mission) : base(mission)
     {
@@ -166,7 +168,7 @@ public partial class RepInstObjective : MissionObjective, IClone<RepInstObjectiv
         return Clone();
     }
 
-    public string @object { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string @object { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public FmtStr.NavMarker marker = new();
 
     public RepInstObjective Clone()
@@ -184,7 +186,7 @@ public partial class RepInstObjective : MissionObjective, IClone<RepInstObjectiv
     }
 }
 
-public partial class ObjectObjective : MissionObjective, IClone<ObjectObjective>
+public partial class ObjectObjective : MissionObjective
 {
     public ObjectObjective(Mission? mission) : base(mission)
     {
@@ -251,7 +253,7 @@ public partial class ObjectObjective6 : ObjectObjective
     }
 }
 
-public partial class TextObjective : MissionObjective, IClone<TextObjective>
+public partial class TextObjective : MissionObjective
 {
     public TextObjective(Mission? mission) : base(mission)
     {
@@ -261,7 +263,7 @@ public partial class TextObjective : MissionObjective, IClone<TextObjective>
     {
     }
 
-    public override void write(CFile? file)
+    public override void write(TextWriter? file)
     {
     }
 
@@ -297,7 +299,7 @@ public partial class TextObjective : MissionObjective, IClone<TextObjective>
     }
 }
 
-public partial class NumberObjective : MissionObjective, IClone<NumberObjective>
+public partial class NumberObjective : MissionObjective
 {
     public NumberObjective(Mission? mission) : base(mission)
     {
@@ -307,7 +309,7 @@ public partial class NumberObjective : MissionObjective, IClone<NumberObjective>
     {
     }
 
-    public override void write(CFile? file)
+    public override void write(TextWriter? file)
     {
     }
 
@@ -337,7 +339,7 @@ public partial class NumberObjective : MissionObjective, IClone<NumberObjective>
     }
 }
 
-public partial class ObjectiveList : StdList<MissionObjective?>
+public partial class ObjectiveList : List<MissionObjective?>
 {
     protected virtual void Destruct()
     {
@@ -346,22 +348,12 @@ public partial class ObjectiveList : StdList<MissionObjective?>
 
     public void Delete() => Destruct();
 
-    public new virtual StdList<MissionObjective?>.Iterator erase(StdList<MissionObjective?>.Iterator it)
-    {
-        return base.erase(it);
-    }
-
-    public new void insert(StdList<MissionObjective?>.Iterator where, MissionObjective? objective)
-    {
-        base.insert(where, objective);
-    }
-
     public void CopyFrom(ObjectiveList other)
     {
         delete_all();
         foreach (MissionObjective? objective in other)
         {
-            push_back(objective!.clone());
+            Add(objective!.clone());
         }
     }
 }
@@ -401,7 +393,7 @@ public partial class MissionPlayer
     public ObjectiveListEx sent_objectives = new();
 }
 
-public partial class MissionShip : IClone<MissionShip>
+public partial class MissionShip
 {
     public MissionShip()
     {
@@ -416,24 +408,24 @@ public partial class MissionShip : IClone<MissionShip>
 
     protected virtual void Destruct()
     {
-        behavior.Delete();
-        objectives.Delete();
+        behavior.release();
+        objectives.Clear();
     }
 
     public void Delete() => Destruct();
 
-    public string nickname { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string nickname { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public ID_String npc_nickname = new();
-    public StdList<uint> labels = new();
+    public List<uint> labels = new();
     public bool jumper;
     public bool original_jump_flag;
     public int ol_priority;
     public bool random_name;
     public ID_String init_objectives = new();
-    public RefList objectives = new();
+    public DirectiveList objectives = new();
     public ID_String init_metabehavior = new();
-    public RefPtr<RefCounted> behavior = new();
-    public StdVector<StdPair<uint, uint>> cargo = new();
+    public RefPtr<MetaBehavior> behavior = new();
+    public List<GoodCount> cargo = new();
     public int hit_points;
     public int initial_hit_points;
     public float radius;
@@ -449,7 +441,8 @@ public partial class MissionShip : IClone<MissionShip>
     {
         nickname = other.nickname;
         npc_nickname = other.npc_nickname;
-        labels.CopyFrom(other.labels);
+        labels.Clear();
+        labels.AddRange(other.labels);
         jumper = other.jumper;
         original_jump_flag = other.original_jump_flag;
         ol_priority = other.ol_priority;
@@ -457,20 +450,16 @@ public partial class MissionShip : IClone<MissionShip>
         init_objectives = other.init_objectives;
         objectives.CopyFrom(other.objectives);
         init_metabehavior = other.init_metabehavior;
-        behavior.release();
-        behavior.@object = other.behavior.@object;
-        if (behavior.@object != null)
-        {
-            behavior.@object.AddRef();
-        }
-        cargo.CopyFrom(other.cargo);
+        behavior.Assign(other.behavior);
+        cargo.Clear();
+        cargo.AddRange(other.cargo);
         hit_points = other.hit_points;
         initial_hit_points = other.initial_hit_points;
         radius = other.radius;
     }
 }
 
-public partial class MissionOwnedObject : IClone<MissionOwnedObject>
+public partial class MissionOwnedObject
 {
     public MissionOwnedObject()
     {
@@ -486,19 +475,6 @@ public partial class MissionOwnedObject : IClone<MissionOwnedObject>
 
     public ObjDistance? @object;
     public uint owned;
-
-    public MissionOwnedObject Clone()
-    {
-        MissionOwnedObject copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(MissionOwnedObject other)
-    {
-        @object = other.@object;
-        owned = other.owned;
-    }
 }
 
 public partial class MissionStoredEncounter
@@ -514,41 +490,26 @@ public partial class MissionStoredEncounter
     public int leader;
     public Transform transform = Transform.Identity;
     public int num_ships;
-    public StdList<StdPair<VectorSet<uint>, float>> ship_types = new();
-    public StdList<string> names = new();
-    public RefList objectives = new();
+    public List<(VectorSet<uint> Value, float Weight)> ship_types = new();
+    public List<string> names = new();
+    public DirectiveList objectives = new();
     public MetaBehavior? behavior;
     public int ol_priority;
 
     protected virtual void Destruct()
     {
-        objectives.Delete();
+        objectives.Clear();
     }
 
     public void Delete() => Destruct();
 }
 
-public partial class MissionWingGroup : IClone<MissionWingGroup>
+public partial class MissionWingGroup
 {
     public ID_String label = new();
     public int leader;
     public ID_String member_label = new();
-    public StdList<int> ships = new();
-
-    public MissionWingGroup Clone()
-    {
-        MissionWingGroup copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(MissionWingGroup other)
-    {
-        label = other.label;
-        leader = other.leader;
-        member_label = other.member_label;
-        ships.CopyFrom(other.ships);
-    }
+    public List<int> ships = new();
 }
 
 public partial class MissionRandomEncounter
@@ -559,22 +520,14 @@ public partial class MissionRandomEncounter
         ships_joined = 0;
     }
 
-    public string name { get; set => field = Text.Fit(value ?? "", 31); } = "";
+    public string name { get; set => field = CutText(value ?? "", MaxShortNameLength); } = "";
     public bool enabled;
     public ID_String id = new();
     public int next_group;
-    public StdList<MissionWingGroup> groups = new(() => new MissionWingGroup());
-    public global::Liberty.Game.Runtime.ComPtr<RandomEncounterParams> @params = new();
-    public global::Liberty.Game.Runtime.ComPtr<RandomEncounterPzr> pzr = new();
+    public List<MissionWingGroup> groups = new();
+    public RandomEncounterParams? @params;
+    public RandomEncounterPzr? pzr;
     public int ships_joined;
-
-    protected virtual void Destruct()
-    {
-        pzr.Dispose();
-        @params.Dispose();
-    }
-
-    public void Delete() => Destruct();
 }
 
 public partial class MissionSolar
@@ -599,7 +552,7 @@ public partial class MissionSolar
     public Pub.AI.Personality personality = new();
     public bool has_pilot;
     public float radius;
-    public string name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public Transform transform = Transform.Identity;
     public uint archetype;
     public uint system;
@@ -607,10 +560,10 @@ public partial class MissionSolar
     public uint faction;
     public uint @base;
     public uint voice;
-    public StdList<uint> labels = new();
+    public List<uint> labels = new();
     public Costume costume = new();
     public FmtStr text = new();
-    public byte visit;
+    public VisitFlags visit;
 
     protected virtual void Destruct()
     {
@@ -620,7 +573,7 @@ public partial class MissionSolar
     public void Delete() => Destruct();
 }
 
-public partial class MissionLoot : IClone<MissionLoot>
+public partial class MissionLoot
 {
     public MissionLoot()
     {
@@ -630,13 +583,13 @@ public partial class MissionLoot : IClone<MissionLoot>
         mission_loot = false;
     }
 
-    public string name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public uint id;
     public Pub.SpaceObj.LootInfo loot = new();
-    public string rel_object { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string rel_object { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public Vector rel_offset;
     public bool rel_pos;
-    public StdList<uint> labels = new();
+    public List<uint> labels = new();
     public bool mission_loot;
 
     public MissionLoot Clone()
@@ -654,12 +607,13 @@ public partial class MissionLoot : IClone<MissionLoot>
         rel_object = other.rel_object;
         rel_offset = other.rel_offset;
         rel_pos = other.rel_pos;
-        labels.CopyFrom(other.labels);
+        labels.Clear();
+        labels.AddRange(other.labels);
         mission_loot = other.mission_loot;
     }
 }
 
-public partial class MissionInvulnerable : IClone<MissionInvulnerable>
+public partial class MissionInvulnerable
 {
     public MissionInvulnerable(string name, float value, bool allow_player_damage)
     {
@@ -668,14 +622,9 @@ public partial class MissionInvulnerable : IClone<MissionInvulnerable>
         this.allow_player_damage = allow_player_damage;
     }
 
-    public string name { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public float max_hp_loss;
     public bool allow_player_damage;
-
-    public MissionInvulnerable Clone()
-    {
-        return new MissionInvulnerable(name, max_hp_loss, allow_player_damage);
-    }
 }
 
 public partial class MissionVibe
@@ -696,14 +645,14 @@ public partial class MissionVibe
         this.attitude = attitude;
     }
 
-    public string from { get; set => field = Text.Fit(value ?? "", 47); } = "";
-    public string to { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string from { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
+    public string to { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public int from_rep;
     public int to_rep;
     public float attitude;
 }
 
-public partial class MissionTrigger : IClone<MissionTrigger>
+public partial class MissionTrigger
 {
     public const int ACTIVE = 0;
     public const int INACTIVE = 1;
@@ -720,32 +669,14 @@ public partial class MissionTrigger : IClone<MissionTrigger>
 
     public int state;
     public TriggerCondition? condition;
-    public StdList<TriggerAction?> actions = new();
+    public List<TriggerAction?> actions = new();
     public MissionBase? mission;
-    public StdVector<int> events = new();
+    public List<int> events = new();
     public bool repeatable;
     public ID_String id = new();
-
-    public MissionTrigger Clone()
-    {
-        MissionTrigger copy = new(mission, id);
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(MissionTrigger other)
-    {
-        state = other.state;
-        condition = other.condition;
-        actions.CopyFrom(other.actions);
-        mission = other.mission;
-        events.CopyFrom(other.events);
-        repeatable = other.repeatable;
-        id = other.id;
-    }
 }
 
-public partial class MissionAmbiScene : IClone<MissionAmbiScene>
+public partial class MissionAmbiScene
 {
     public MissionAmbiScene()
     {
@@ -763,7 +694,7 @@ public partial class MissionAmbiScene : IClone<MissionAmbiScene>
         }
     }
 
-    public string script { get; set => field = Text.Fit(value ?? "", 127); } = "";
+    public string script { get; set => field = CutText(value ?? "", MaxFileNameLength); } = "";
     public uint ambient;
     public uint room;
     public uint @base;
@@ -784,7 +715,7 @@ public partial class MissionAmbiScene : IClone<MissionAmbiScene>
     }
 }
 
-public partial class MissionRtc : IClone<MissionRtc>
+public partial class MissionRtc
 {
     public MissionRtc()
     {
@@ -794,63 +725,34 @@ public partial class MissionRtc : IClone<MissionRtc>
         repeatable = false;
     }
 
-    public string file { get; set => field = Text.Fit(value ?? "", 127); } = "";
+    public string file { get; set => field = CutText(value ?? "", MaxFileNameLength); } = "";
     public int scene;
     public SceneInfo? info;
     public bool played;
     public bool repeatable;
-
-    public MissionRtc Clone()
-    {
-        MissionRtc copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(MissionRtc other)
-    {
-        file = other.file;
-        scene = other.scene;
-        info = other.info;
-        played = other.played;
-        repeatable = other.repeatable;
-    }
 }
 
-public partial class MissionTimer : IClone<MissionTimer>
+public partial class MissionTimer
 {
     public float time;
     public TriggerAction? action;
-
-    public MissionTimer Clone()
-    {
-        MissionTimer copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(MissionTimer other)
-    {
-        time = other.time;
-        action = other.action;
-    }
 }
 
-public partial class MissionFormation : IClone<MissionFormation>
+public partial class MissionFormation
 {
-    public string nickname { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string nickname { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public SystemInfo? system;
     public Transform transform = Transform.Identity;
     public float rel_angle;
-    public string rel_object { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string rel_object { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public float rel_distance;
     public bool rel_pos;
     public bool has_orientation;
-    public string arrival_object { get; set => field = Text.Fit(value ?? "", 47); } = "";
+    public string arrival_object { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
     public uint arrival_obj;
     public int arrival_index;
     public ID_String formation = new();
-    public StdVector<MissionShip> ships = new(() => new MissionShip());
+    public List<MissionShip> ships = new();
 
     protected virtual void Destruct()
     {
@@ -889,7 +791,11 @@ public partial class MissionFormation : IClone<MissionFormation>
             {
                 ship.Delete();
             }
-            ships.CopyFromDeep(other.ships);
+            ships.Clear();
+            foreach (MissionShip ship in other.ships)
+            {
+                ships.Add(ship.Clone());
+            }
         }
     }
 }
@@ -935,7 +841,7 @@ public abstract partial class MissionBaseObject
     public uint line;
     public int name;
     public bool done;
-    public StdVector<uint> events = new();
+    public List<uint> events = new();
 }
 
 public partial class MissionBaseObjects
@@ -947,13 +853,14 @@ public partial class MissionBaseObjects
 
     public void delete_objects()
     {
-        for (StdMap<uint, MissionBaseObject?>.Iterator it = objects.begin(); it != objects.end(); it = objects.erase(it))
+        foreach (MissionBaseObject? @object in objects.Values)
         {
-            it.Value.second?.Delete();
+            @object?.Delete();
         }
+        objects.Clear();
     }
 
-    public StdMap<uint, MissionBaseObject?> objects = new();
+    public SortedDictionary<uint, MissionBaseObject?> objects = new();
     public bool quiet;
 }
 
@@ -992,36 +899,36 @@ public partial class Mission : IDLL
     public float heartbeat;
     public bool at_save_point;
     public bool ended;
-    public StdList<MissionOwnedObject> jumpers = new(() => new MissionOwnedObject());
+    public List<MissionOwnedObject> jumpers = new();
     public uint jump_system;
     public uint jump_gate;
     public bool jumpers_waiting;
     public float jump_in_timer;
-    public StdMap<uint, MissionPlayer?> players = new();
+    public SortedDictionary<uint, MissionPlayer?> players = new();
     public FmtStr mission_title = new();
     public FmtStr mission_offer = new();
     public byte mission_type;
     public bool destroyed;
     public float resend_timer;
-    public StdList<MissionStoredEncounter> stored_encounters = new(() => new MissionStoredEncounter());
-    public StdList<MissionRandomEncounter> random_encounters = new(() => new MissionRandomEncounter());
-    public StdMap<uint, NpcShip?> npc_ships = new();
-    public StdList<MissionFormation> formations = new(() => new MissionFormation());
-    public StdList<MissionSolar> solars = new(() => new MissionSolar());
-    public StdList<MissionLoot> loots = new(() => new MissionLoot());
-    public StdVector<uint> docked_clients = new();
-    public StdMultiMap<uint, uint> label_objects = new();
-    public StdMap<uint, RefList> obj_lists = new(() => new RefList());
-    public StdMap<uint, RefList> meta_behaviors = new(() => new RefList());
-    public StdList<MissionFormation> stored_formations = new(() => new MissionFormation());
-    public StdList<string> stored_solars = new();
-    public StdList<string> marked_objects = new();
-    public StdList<MissionInvulnerable> invulnerables = new();
-    public StdList<string> decloaked_objects = new();
-    public StdVector<MissionVibe> vibes = new(() => new MissionVibe());
+    public List<MissionStoredEncounter> stored_encounters = new();
+    public List<MissionRandomEncounter> random_encounters = new();
+    public SortedDictionary<uint, NpcShip?> npc_ships = new();
+    public List<MissionFormation> formations = new();
+    public List<MissionSolar> solars = new();
+    public List<MissionLoot> loots = new();
+    public List<uint> docked_clients = new();
+    public LabelObjects label_objects = new();
+    public SortedDictionary<uint, DirectiveList> obj_lists = new();
+    public SortedDictionary<uint, List<MetaBehaviorDef>> meta_behaviors = new();
+    public List<MissionFormation> stored_formations = new();
+    public List<string> stored_solars = new();
+    public List<string> marked_objects = new();
+    public List<MissionInvulnerable> invulnerables = new();
+    public List<string> decloaked_objects = new();
+    public List<MissionVibe> vibes = new();
     public VectorSet<int> vibe_groups = new();
-    public StdMap<uint, SpaceNpc> npcs = new(() => new SpaceNpc());
-    public StdMap<uint, NpcShipArch> npc_ship_archs = new(() => new NpcShipArch());
+    public SortedDictionary<uint, SpaceNpc> npcs = new();
+    public SortedDictionary<uint, NpcShipArch> npc_ship_archs = new();
     public const int jump_in_delay = 3;
 }
 
@@ -1045,15 +952,15 @@ public partial class MissionNavPath
     public void clear_path()
     {
         objectives.delete_all();
-        legs.clear();
+        legs.Clear();
     }
 
     public ObjectiveListEx objectives = new();
     public Vector target_position;
     public uint target_id;
     public float target_radius;
-    public string target_name { get; set => field = Text.Fit(value ?? "", 47); } = "";
-    public StdList<GuideWaypoint> legs = new(() => new GuideWaypoint());
+    public string target_name { get; set => field = CutText(value ?? "", MaxNicknameLength); } = "";
+    public List<GuideWaypoint> legs = new();
     public int path_ids;
     public int arrival_ids;
     public uint target_system;
@@ -1071,7 +978,7 @@ public partial class MissionNavPath
     public void Delete() => Destruct();
 }
 
-public partial class MissionRepChangeRequest : IClone<MissionRepChangeRequest>
+public partial class MissionRepChangeRequest
 {
     public MissionRepChangeRequest()
     {
@@ -1085,19 +992,55 @@ public partial class MissionRepChangeRequest : IClone<MissionRepChangeRequest>
     public uint system;
     public VectorSet<uint> groups = new();
 
-    public MissionRepChangeRequest Clone()
-    {
-        MissionRepChangeRequest copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
     public void CopyFrom(MissionRepChangeRequest other)
     {
         offered = other.offered;
         pending = other.pending;
         system = other.system;
-        groups.CopyFrom(other.groups);
+        groups.Clear();
+        groups.AddRange(other.groups);
+    }
+}
+
+public sealed class LabelObjects
+{
+    private readonly Dictionary<uint, LinkedList<uint>> labels = new();
+
+    public void Add(uint label, uint @object)
+    {
+        if (!labels.TryGetValue(label, out LinkedList<uint>? objects))
+        {
+            objects = new LinkedList<uint>();
+            labels.Add(label, objects);
+        }
+        objects.AddLast(@object);
+    }
+
+    public LinkedListNode<uint>? First(uint label)
+    {
+        return labels.TryGetValue(label, out LinkedList<uint>? objects) ? objects.First : null;
+    }
+
+    public int Count(uint label)
+    {
+        return labels.TryGetValue(label, out LinkedList<uint>? objects) ? objects.Count : 0;
+    }
+
+    public void Remove(uint @object)
+    {
+        foreach (LinkedList<uint> objects in labels.Values)
+        {
+            LinkedListNode<uint>? node = objects.First;
+            while (node != null)
+            {
+                LinkedListNode<uint>? next = node.Next;
+                if (node.Value == @object)
+                {
+                    objects.Remove(node);
+                }
+                node = next;
+            }
+        }
     }
 }
 
@@ -1105,34 +1048,33 @@ public partial class MissionBase : Mission
 {
     public void activate_start_triggers()
     {
-        for (StdMap<uint, uint>.Iterator trigger = start_triggers.begin(); trigger != start_triggers.end(); ++trigger)
+        foreach (uint trigger in start_triggers.Keys)
         {
-            activate_trigger(trigger.Value.first);
+            activate_trigger(trigger);
         }
     }
 
-    public void activate_pending_trigger(StdMap<uint, uint>.Iterator pending)
+    public void activate_pending_trigger(uint id)
     {
-        uint id = pending.Value.first;
-        pending_triggers.erase(pending);
+        pending_triggers.Remove(id);
         activate_trigger(id);
     }
 
     public void reset_triggers()
     {
-        active_triggers.clear();
-        for (StdMap<uint, MissionTrigger>.Iterator it = triggers.begin(); it != triggers.end(); ++it)
+        active_triggers.Clear();
+        foreach (MissionTrigger trigger in triggers.Values)
         {
-            it.Value.second.delete_parts();
+            trigger.delete_parts();
         }
-        triggers.clear();
+        triggers.Clear();
     }
 
-    public StdMap<uint, MissionTrigger> triggers = new();
-    public StdList<StdMap<uint, MissionTrigger>.Iterator> active_triggers = new();
-    public StdMap<uint, uint> pending_triggers = new();
-    public StdMap<uint, uint> start_triggers = new();
-    public StdList<MissionTimer> timers = new(() => new MissionTimer());
+    public SortedDictionary<uint, MissionTrigger> triggers = new();
+    public LinkedList<KeyValuePair<uint, MissionTrigger>> active_triggers = new();
+    public SortedDictionary<uint, uint> pending_triggers = new();
+    public SortedDictionary<uint, uint> start_triggers = new();
+    public List<MissionTimer> timers = new();
     public MissionBaseObjects nags = new();
     public MissionNavPath nav_path = new();
     public MissionOwner? story;
@@ -1144,21 +1086,20 @@ public partial class MissionBase : Mission
     public ID_String save_trigger = new();
     public int result_text;
     public bool state_loaded;
-    public StdList<MissionRtc> rtcs = new(() => new MissionRtc());
-    public StdList<string> friendly_fire_excused = new();
+    public List<MissionRtc> rtcs = new();
+    public List<string> friendly_fire_excused = new();
     public uint location;
     public float script_time;
-    public StdList<MissionAmbiScene> ambi_scenes = new(() => new MissionAmbiScene());
+    public List<MissionAmbiScene> ambi_scenes = new();
     public VectorSet<Costume> player_costumes = new();
 }
 
 public abstract partial class RandomMission : Mission, StateMachineGroup
 {
-    public static StdList<uint> loaded_systems = new();
-    public StdMultiMap<string, int> rep_changes = new();
+    public HashSet<(string Player, int Faction)> rep_changes = new();
     public RefPtr<RandomMissionInfo> info = new();
-    public StdVector<MPlayer?> player_list = new();
-    public StdMap<uint, MPlayer?> player_map = new();
+    public List<MPlayer?> player_list = new();
+    public SortedDictionary<uint, MPlayer?> player_map = new();
     public int players_left;
     public VectorSet<string> player_names = new();
     public float elapsed;
@@ -1190,4 +1131,9 @@ public abstract partial class RandomMission : Mission, StateMachineGroup
         StateMachineGroup.remove_state_machine(this, machine);
     public virtual void remove_state_machine(uint id) => StateMachineGroup.remove_state_machine(this, id);
     public void remove_dying_machines() => StateMachineGroup.remove_dying_machines(this);
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly List<uint> loaded_systems = new();
 }

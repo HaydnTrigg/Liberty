@@ -5,7 +5,7 @@ public static partial class Globals
 {
     public static double frand()
     {
-        return CRuntime.rand() * (1.0f / 32768);
+        return GameRandom.NextSingle();
     }
 
     public static float RandRange(float lo, float hi)

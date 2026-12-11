@@ -74,7 +74,7 @@ internal static partial class Collide_cpp
         subObj = eqobj.inst_to_subobj_id(instance);
         if (!SubObjectID.IsShieldEquipID(subObj))
         {
-            CEShield? shield = CEShield.cast(eqobj.equipManager.FindFirst(CEquip.SHIELD_TYPE));
+            CEShield? shield = CEShield.cast(eqobj.equipManager.FindFirst(EquipType.SHIELD));
             if (shield != null && shield.IsFunctioning())
             {
                 subObj = shield.GetID();

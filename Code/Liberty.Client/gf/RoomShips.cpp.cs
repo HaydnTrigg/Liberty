@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.RoomShips_cpp;
 
@@ -83,14 +84,14 @@ public partial class RoomShips
             ships[player].create_player_ship();
         }
 
-        StdList<LocationMarketGood?> goods = new();
+        List<LocationMarketGood> goods = [];
         market!.find_goods(goods, GoodInfo.SHIP);
-        foreach (LocationMarketGood? good in goods)
+        foreach (LocationMarketGood good in goods)
         {
             int slot = find_sale_slot();
             if (slot != -1)
             {
-                ships[slot].create_dealer_ship(good!.info.goodID);
+                ships[slot].create_dealer_ship(good.info.goodID);
             }
         }
     }
@@ -100,18 +101,18 @@ public static partial class Globals
 {
     public static void MountInstance(int instance, Csys csys)
     {
-        int arch = DALib.Engine.GetInstanceArchetype(instance);
+        int arch = EngineHost.Engine.GetInstanceArchetype(instance);
         global::Liberty.Engine.Scene.HardpointInfo info;
-        if (!DALib.Hardpoint.RetrieveHardpointInfo(arch, global::Liberty.Engine.Scene.PartName.Of("HpMount"), out info))
+        if (!EngineHost.Hardpoint.RetrieveHardpointInfo(arch, global::Liberty.Engine.Scene.PartName.Of("HpMount"), out info))
         {
             info.Point = new Vector(0.0f, 0.0f, 0.0f);
             info.Orientation = Matrix3.Identity;
         }
-        DALib.Engine.ReleaseArchetype(arch);
+        EngineHost.Engine.ReleaseArchetype(arch);
 
         Transform mount = new(info.Orientation, info.Point);
-        DALib.Engine.SetTransform(instance, csys!.get_transform() * mount.Inverse());
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.SetTransform(instance, csys!.get_transform() * mount.Inverse());
+        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
     }
 }
 

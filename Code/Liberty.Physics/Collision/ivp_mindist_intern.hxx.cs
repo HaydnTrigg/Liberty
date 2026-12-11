@@ -64,10 +64,10 @@ public partial class IVP_OO_Watcher : IVP_Collision, IVP_Collision_Delegator
 
 }
 
-public unsafe partial class IVP_Synapse_Real : IVP_Synapse
+public partial class IVP_Synapse_Real : IVP_Synapse
 {
 
-	public void update_synapse(IVP_Compact_Edge* e, IVP_SYNAPSE_POLYGON_STATUS s)
+	public void update_synapse(IVP_Compact_Edge e, IVP_SYNAPSE_POLYGON_STATUS s)
 	{
 		edge = e;
 		status = (short)s;
@@ -75,7 +75,7 @@ public unsafe partial class IVP_Synapse_Real : IVP_Synapse
 
 	internal IVP_Synapse_Real() { }
 
-	protected internal void init_synapse(IVP_Mindist min, IVP_Real_Object object_to_link, IVP_Compact_Edge* e, IVP_SYNAPSE_POLYGON_STATUS s)
+	protected internal void init_synapse(IVP_Mindist min, IVP_Real_Object object_to_link, IVP_Compact_Edge e, IVP_SYNAPSE_POLYGON_STATUS s)
 	{
 		base.init_synapse_real((IVP_Mindist_Base)min, object_to_link);
 		update_synapse(e, s);
@@ -103,7 +103,7 @@ public enum IVP_MINDIST_EVENT_HINT
 	IVP_EH_BIG_DELAY,
 }
 
-public unsafe partial class IVP_Mindist : IVP_Mindist_Base
+public partial class IVP_Mindist : IVP_Mindist_Base
 {
 	protected internal IVP_Time_CODE recalc_time_stamp;
 
@@ -114,7 +114,7 @@ public unsafe partial class IVP_Mindist : IVP_Mindist_Base
 	public IVP_Synapse_Real get_sorted_synapse(int i) { return (IVP_Synapse_Real)synapse[synapse_sort_flag ^ i]; }
 	public IVP_DOUBLE get_coll_dist() { return ivp_mindist_settings.coll_dists[coll_dist_selector]; }
 
-	public virtual IVP_BOOL is_recursive() { return IVP_FALSE; }
+	public virtual bool is_recursive() { return false; }
 
 	public IVP_Environment get_environment() { return get_synapse(0).get_object().get_environment(); }
 
@@ -132,7 +132,7 @@ public partial class IVP_Mindist_Recursive : IVP_Mindist, IVP_Collision_Delegato
 	public IVP_MINDIST_RECURSIVE_TYPES recursive_status;
 	public IVP_U_FVector<IVP_Collision> mindists = new IVP_U_FVector<IVP_Collision>();
 	public int spawned_mindist_count;
-	public override IVP_BOOL is_recursive() { return IVP_TRUE; }
+	public override bool is_recursive() { return true; }
 
 }
 

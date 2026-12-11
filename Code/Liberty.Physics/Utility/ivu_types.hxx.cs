@@ -1,16 +1,9 @@
 global using static Liberty.Physics.ivu_types;
-global using static Liberty.Physics.IVP_BOOL;
 global using static Liberty.Physics.IVP_RETURN_TYPE;
 
 using System;
 
 namespace Liberty.Physics;
-
-public enum IVP_BOOL
-{
-	IVP_FALSE = 0,
-	IVP_TRUE = 1,
-}
 
 public enum IVP_RETURN_TYPE
 {
@@ -73,8 +66,4 @@ public static partial class ivu_types
 	public const float P_RES_EPS = P_MAX_WORLD_DOUBLE * P_DOUBLE_RES;
 
 	public static Exception ivp_fatal_error() => throw new InvalidOperationException("IVP fatal error");
-
-	public static IVP_BOOL ivp_bool(bool condition) => condition ? IVP_TRUE : IVP_FALSE;
-
-	public static int ivp_int(bool condition) => condition ? 1 : 0;
 }

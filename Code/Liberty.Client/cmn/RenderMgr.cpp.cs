@@ -1,4 +1,5 @@
 
+using System.IO;
 namespace Liberty.Client;
 using static Liberty.Client.RenderMgr_cpp;
 
@@ -9,13 +10,13 @@ public partial class DisplayMode
         for (uint i = 0; i < command_line.count; i++)
         {
             string word = command_line.words[i]!;
-            if (CRuntime.CharAt(word, 0) != '+' && CRuntime.CharAt(word, 0) != '-')
+            if (!word.StartsWith('+') && !word.StartsWith('-'))
             {
                 continue;
             }
 
-            bool on = CRuntime.CharAt(word, 0) != '-';
-            char option = CRuntime.toupper(CRuntime.CharAt(word, 1));
+            bool on = word[0] != '-';
+            char option = word.Length > 1 ? char.ToUpperInvariant(word[1]) : '\0';
             word = word.Substring(global::System.Math.Min(2, word.Length));
 
             switch (option)
@@ -33,7 +34,7 @@ public partial class DisplayMode
                     break;
 
                 case 'M':
-                    switch (CRuntime.atoi(word))
+                    switch (LeadingNumber.Integer(word))
                     {
                         case 320:
                             width = 320;
@@ -71,9 +72,9 @@ public static partial class Globals
     public static bool RenderMgr_Startup()
     {
         bool result = false;
-        if (ClientDALib.Pipeline != null)
+        if (RenderHost.Started)
         {
-            result = ClientDALib.Pipeline.Startup(global::Liberty.Files.Profile.ProfileFile.Dacom?.Section("RenderPipeline")) >= global::Liberty.Graphics.GraphicsResult.Ok;
+            result = RenderHost.Pipeline.Startup(global::Liberty.Files.Profile.ProfileFile.Dacom?.Section("RenderPipeline")) >= global::Liberty.Graphics.GraphicsResult.Ok;
         }
 
         return result;
@@ -86,7 +87,7 @@ public static partial class Globals
             shuttingDown = true;
             nint hwnd = mainWindow;
             SetWindowMode(false, 10, 10);
-            if (ClientDALib.Pipeline != null && release)
+            if (RenderHost.Started && release)
             {
                 if (clientConfig.display.width > 0 && clientConfig.display.height > 0 && clientConfig.display.fullscreen)
                 {
@@ -95,8 +96,8 @@ public static partial class Globals
                     RenderMgr_SetDisplayMode(hwnd, mode);
                 }
 
-                ClientDALib.Pipeline.CleanupVertexBuffers();
-                ClientDALib.Pipeline.DestroyBuffers();
+                RenderHost.Pipeline.CleanupVertexBuffers();
+                RenderHost.Pipeline.DestroyBuffers();
             }
         }
 
@@ -170,13 +171,13 @@ public static partial class Globals
             width = 800;
             height = 600;
             bpp = 16;
-            ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out version);
+            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out version);
             version >>= 20;
             if (version >= 0x11)
             {
                 uint geometry = 0;
                 bpp = 32;
-                ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry);
+                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry);
                 if (geometry != 0)
                 {
                     width = 1024;
@@ -214,7 +215,7 @@ public static partial class Globals
 
         if (deviceReady)
         {
-            sceneBegun = ClientDALib.Pipeline.BeginScene() >= global::Liberty.Graphics.GraphicsResult.Ok;
+            sceneBegun = RenderHost.Pipeline.BeginScene() >= global::Liberty.Graphics.GraphicsResult.Ok;
         }
 
         if (!sceneBegun)
@@ -222,18 +223,18 @@ public static partial class Globals
             global::System.Threading.Thread.Sleep(1000);
             if (CreateBuffers(mainWindow, clientConfig.display, clientConfig.display))
             {
-                ClientDALib.Pipeline.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth, null);
-                if (ClientDALib.Pipeline.Present() >= global::Liberty.Graphics.GraphicsResult.Ok)
+                RenderHost.Pipeline.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth, null);
+                if (RenderHost.Pipeline.Present() >= global::Liberty.Graphics.GraphicsResult.Ok)
                 {
-                    sceneBegun = ClientDALib.Pipeline.BeginScene() >= global::Liberty.Graphics.GraphicsResult.Ok;
+                    sceneBegun = RenderHost.Pipeline.BeginScene() >= global::Liberty.Graphics.GraphicsResult.Ok;
                 }
             }
         }
 
         if (sceneBegun)
         {
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DitherEnable, clientConfig.display.color_bpp == 16 && dither != 0 ? 1u : 0u);
-            ClientDALib.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MipFilter, (uint)mipFilter);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DitherEnable, clientConfig.display.color_bpp == 16 && dither ? 1u : 0u);
+            RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MipFilter, (uint)mipFilter);
         }
 
         return sceneBegun;
@@ -241,8 +242,8 @@ public static partial class Globals
 
     public static void RenderMgr_EndScene()
     {
-        ClientDALib.MaterialBatcher.Flush(true);
-        ClientDALib.Pipeline.EndScene();
+        RenderHost.Batcher.Flush(true);
+        RenderHost.Pipeline.EndScene();
 
         glDisable(GL_FOG);
         glDepthMask(1);
@@ -255,7 +256,7 @@ public static partial class Globals
     public static void RenderMgr_SwapBuffers()
     {
         glFrameReset();
-        deviceReady = ClientDALib.Pipeline.Present() == global::Liberty.Graphics.GraphicsResult.Ok;
+        deviceReady = RenderHost.Pipeline.Present() == global::Liberty.Graphics.GraphicsResult.Ok;
     }
 
     public static bool RenderMgr_IsDeviceReady()
@@ -275,15 +276,14 @@ public static partial class Globals
         string name;
         do
         {
-            name = Text.Fit(CFormat.Sprintf("screen%d", ++screenShotCount), 127);
-            file = CRuntime._makepath(null, path, name, "BMP");
+            name = $"screen{++screenShotCount}";
+            file = Path.Join(path, name + ".BMP");
         }
-        while (CRuntime._access(file, 0) != -1);
+        while (Path.Exists(file));
 
-        global::Liberty.Graphics.RenderPipeline? texture;
-        if ((texture = ClientDALib.Pipeline) != null)
+        if (RenderHost.Started)
         {
-            texture.CaptureNextFrame(file);
+            RenderHost.Pipeline.CaptureNextFrame(file);
         }
     }
 }
@@ -291,7 +291,7 @@ public static partial class Globals
 internal static partial class RenderMgr_cpp
 {
     internal static float gamma = 1.3f;
-    internal static int dither = 1;
+    internal static bool dither = true;
     internal static int mipFilter = (int)global::Liberty.Graphics.D3D8Values.FilterPoint;
     internal static bool deviceReady = true;
     internal static bool windowActive = true;
@@ -307,13 +307,9 @@ internal static partial class RenderMgr_cpp
 
     internal static void SetGamma()
     {
-        if (ClientDALib.Pipeline != null)
+        if (RenderHost.Started)
         {
-            global::Liberty.Graphics.RenderPipeline? control;
-            if ((control = ClientDALib.Pipeline) != null)
-            {
-                control.SetGammaFunction(7u, gamma, 0.0f, 1.0f, 0.0f);
-            }
+            RenderHost.Pipeline.SetGammaFunction(7u, gamma, 0.0f, 1.0f, 0.0f);
         }
     }
 
@@ -343,7 +339,7 @@ internal static partial class RenderMgr_cpp
 
         public override void apply(float v)
         {
-            dither = v >= 0.3 ? 1 : 0;
+            dither = v >= 0.3;
         }
     }
 
@@ -369,7 +365,7 @@ internal static partial class RenderMgr_cpp
 
     internal static bool CreateBuffers(nint hwnd, DisplayMode requested, DisplayMode result)
     {
-        if (ClientDALib.Pipeline == null)
+        if (!RenderHost.Started)
         {
             return false;
         }
@@ -417,12 +413,12 @@ internal static partial class RenderMgr_cpp
             StencilBits = (uint)mode.stencil_bpp,
             PresentationInterval = (uint)mode.present_interval,
             BufferCount = (uint)mode.buffer_count,
-            Flip = (byte)(mode.flip ? 1 : 0),
-            Fullscreen = (byte)(mode.fullscreen ? 1 : 0),
+            Flip = mode.flip,
+            Fullscreen = mode.fullscreen,
         };
-        if (ClientDALib.Pipeline.CreateBuffers(hwnd, in requestedInfo, out global::Liberty.Graphics.BuffersInfo made) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (RenderHost.Pipeline.CreateBuffers(hwnd, in requestedInfo, out global::Liberty.Graphics.BuffersInfo made) != global::Liberty.Graphics.GraphicsResult.Ok)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: RenderMgr - failed to create_buffers(%d,%d) %d,%d\n", "Lancer/cmn/RenderMgr.cpp", 214, mode.width, mode.height, mode.color_bpp, mode.depth_bpp);
+            GameLog.Warning($"Lancer/cmn/RenderMgr.cpp(214) : *** WARNING: RenderMgr - failed to create_buffers({mode.width},{mode.height}) {mode.color_bpp},{mode.depth_bpp}\n");
             return false;
         }
 
@@ -434,8 +430,8 @@ internal static partial class RenderMgr_cpp
         result.stencil_bpp = (int)made.StencilBits;
         result.present_interval = (int)made.PresentationInterval;
         result.buffer_count = (int)made.BufferCount;
-        result.flip = made.Flip != 0;
-        result.fullscreen = made.Fullscreen != 0;
+        result.flip = made.Flip;
+        result.fullscreen = made.Fullscreen;
 
         SetGamma();
 

@@ -11,19 +11,19 @@ public static partial class Globals
         int index = 0;
         foreach (BaseInfo @base in db.bases)
         {
-            using CensusScope scope = new(census, "base[%d]", index++);
+            using CensusScope scope = new(census, $"base[{index++}]");
             census.hex("id", @base.id);
             census.hex("data", @base.data != null ? @base.data.get_base_id() : 0);
             WriteRecords(census, "mission", @base.missions);
             WriteRecords(census, "news", @base.news);
-            census.integer("clients", @base.clients.size());
+            census.integer("clients", @base.clients.Count);
 
             using CensusScope rooms = new(census, "room");
-            census.integer("count", @base.rooms.size());
+            census.integer("count", @base.rooms.Count);
             int roomIndex = 0;
             foreach (BaseRoom room in @base.rooms)
             {
-                using CensusScope element = new(census, "[%d]", roomIndex++);
+                using CensusScope element = new(census, $"[{roomIndex++}]");
                 census.hex("id", room.id);
                 census.hex("data", room.data != null ? room.data.roomID : 0);
                 census.hex("start_room", room.get_start_room());
@@ -31,7 +31,7 @@ public static partial class Globals
                 WriteRecords(census, "character", room.characters);
                 WriteRecords(census, "behavior", room.behaviors);
                 WriteRecords(census, "ambient", room.ambients);
-                census.integer("clients", room.clients.size());
+                census.integer("clients", room.clients.Count);
             }
         }
         {
@@ -40,23 +40,21 @@ public static partial class Globals
         }
 
         using CensusScope scope1 = new(census, "base_db");
-        census.integer("base_map", db.baseMap.size());
-        foreach (ref var entry in db.baseMap)
+        census.integer("base_map", db.baseMap.Count);
+        foreach ((uint id, BaseInfo @base) in db.baseMap)
         {
-            string key = Text.Fit(CFormat.Sprintf("base_map 0x%08x", entry.first), 31);
-            census.hex(key, entry.second!.get_id());
+            census.hex($"base_map 0x{id:x8}", @base.get_id());
         }
-        census.integer("room_map", db.roomMap.size());
-        foreach (ref var entry in db.roomMap)
+        census.integer("room_map", db.roomMap.Count);
+        foreach ((uint id, BaseRoom room) in db.roomMap)
         {
-            string key = Text.Fit(CFormat.Sprintf("room_map 0x%08x", entry.first), 31);
-            census.hex(key, entry.second!.get_id());
+            census.hex($"room_map 0x{id:x8}", room.get_id());
         }
-        census.integer("character_map", db.characterMap.size());
-        census.integer("behavior_map", db.behaviorMap.size());
-        census.integer("mission_map", db.missionMap.size());
-        census.integer("news_map", db.newsMap.size());
-        census.integer("ambient_map", db.ambientMap.size());
+        census.integer("character_map", db.characterMap.Count);
+        census.integer("behavior_map", db.behaviorMap.Count);
+        census.integer("mission_map", db.missionMap.Count);
+        census.integer("news_map", db.newsMap.Count);
+        census.integer("ambient_map", db.ambientMap.Count);
     }
 
     public static void CensusFuses(CensusWriter census)
@@ -64,36 +62,34 @@ public static partial class Globals
         census.section("server.fuse");
         {
             using CensusScope scope = new(census, "fuse_file");
-            census.integer("count", ServerFuseDB.m_FuseINIFiles.size());
+            census.integer("count", ServerFuseDB.m_FuseINIFiles.Count);
             int index = 0;
             foreach (string file in ServerFuseDB.m_FuseINIFiles)
             {
-                string key = Text.Fit(CFormat.Sprintf("[%d]", index++), 15);
-                census.text(key, DataRelative(file));
+                census.text($"[{index++}]", DataRelative(file));
             }
         }
 
-        StdMap<uint, ServerFuse?> fuses = ServerFuseDB.GetFuses();
-        foreach (ref var entry in fuses)
+        global::System.Collections.Generic.SortedDictionary<uint, ServerFuse> fuses = ServerFuseDB.GetFuses();
+        foreach ((uint id, ServerFuse fuse) in fuses)
         {
-            ServerFuse fuse = entry.second!;
-            using CensusScope scope = new(census, "fuse 0x%08x", entry.first);
+            using CensusScope scope = new(census, $"fuse 0x{id:x8}");
             census.hex("name", fuse.name.id);
             census.real("lifetime", fuse.lifetime);
             census.flag("death_fuse", fuse.deathFuse);
             census.flag("randomize", fuse.randomize);
             census.flag("destroy_root", fuse.destroyRoot);
-            census.integer("burnings", fuse.burnings.size());
+            census.integer("burnings", fuse.burnings.Count);
 
             using CensusScope actions = new(census, "action");
-            census.integer("count", fuse.actions.size());
+            census.integer("count", fuse.actions.Count);
             int index = 0;
-            foreach (ref var timed in fuse.actions)
+            foreach ((float time, FuseAction timed) in fuse.actions)
             {
-                ServerFuseAction action = (ServerFuseAction)timed.second!;
-                using CensusScope element = new(census, "[%d]", index++);
+                ServerFuseAction action = (ServerFuseAction)timed;
+                using CensusScope element = new(census, $"[{index++}]");
                 census.text("kind", ActionName(action));
-                census.real("key", timed.first);
+                census.real("key", time);
                 census.real("at_t", action.triggerTime);
                 census.real("at_t_max", action.triggerTimeMax);
 
@@ -166,28 +162,27 @@ public static partial class Globals
             }
         }
         using CensusScope scope1 = new(census, "fuse");
-        census.integer("count", fuses.size());
+        census.integer("count", fuses.Count);
     }
 
-    public static bool WriteCensus(string? path)
+    public static bool WriteCensus(string? path, bool withCommon = true)
     {
-        CFile? file = CFile._wfopen(path, "w");
-        if (file == null)
+        CensusWriter? census = CensusWriter.Create(path!);
+        if (census == null)
         {
-            SERVER_ERROR("Server/Census.cpp", 322, "cannot write the census to '%S'\n", path);
+            SERVER_ERROR("Server/Census.cpp", 322, $"cannot write the census to '{path}'\n");
             return false;
         }
 
-        CensusWriter census = new(file);
-        CensusCommon(census);
+        if (withCommon)
+        {
+            CensusCommon(census);
+        }
 
         bool complete = true;
-        object? content = Modules.Find("Content.dll");
-        ContentCensusProc? contentCensus =
-            content != null ? Modules.GetProcAddress<ContentCensusProc>(content, CONTENT_CENSUS_EXPORT) : null;
-        if (contentCensus != null)
+        if (global::Liberty.Game.Content.ContentModule.Current != null)
         {
-            contentCensus(census);
+            global::Liberty.Game.Content.Globals.ContentCensus(census);
         }
         else
         {
@@ -199,10 +194,9 @@ public static partial class Globals
         CensusBaseDB(census);
         CensusFuses(census);
 
-        bool written = census.ok();
-        if (CFile.fclose(file) != 0 || !written)
+        if (!census.Close())
         {
-            SERVER_ERROR("Server/Census.cpp", 350, "cannot write the census to '%S'\n", path);
+            SERVER_ERROR("Server/Census.cpp", 350, $"cannot write the census to '{path}'\n");
             return false;
         }
         return complete;
@@ -213,12 +207,12 @@ internal static partial class Census_cpp
 {
     internal static void WriteRecords<T>(CensusWriter census, string? key, RecordList<T> records) where T : BroadcastRecord, IBroadcastRecord
     {
-        using CensusScope scope = new(census, "%s", key);
-        census.integer("count", records.get_records().size());
+        using CensusScope scope = new(census, key);
+        census.integer("count", records.get_records().Count);
         int index = 0;
         foreach (T record in records.get_records())
         {
-            using CensusScope element = new(census, "[%d]", index++);
+            using CensusScope element = new(census, $"[{index++}]");
             census.hex("id", record.get_id());
             census.integer("client", record.client);
         }
@@ -226,35 +220,24 @@ internal static partial class Census_cpp
 
     internal static string? DataRelative(string? path)
     {
-        string directory = "";
-        if (DALib.Data != null)
+        string directory = global::Liberty.Files.FileSystems.DataFolder.Files != null ? global::Liberty.Files.FileSystems.DataFolder.Files.GetFileName() : "";
+        if (directory.Length != 0 && path!.StartsWith(directory, global::System.StringComparison.OrdinalIgnoreCase))
         {
-            directory = Text.Fit(DALib.Data.GetFileName(), CRuntime.MAX_PATH - 1);
+            return path.Substring(directory.Length).TrimStart('\\', '/');
         }
-        int length = directory.Length;
-        int start = 0;
-        if (length != 0 && CRuntime.StrICmp(path, directory, length) == 0)
-        {
-            start += length;
-            while (CRuntime.CharAt(path!, start) == '\\' || CRuntime.CharAt(path!, start) == '/')
-            {
-                start++;
-            }
-        }
-        return path!.Substring(start);
+        return path!;
     }
 
     internal static void CensusGame(CensusWriter census)
     {
         census.section("server.game");
-        census.text("game.initial_world", initialWorld);
+        census.text("game.initial_world", ServerModule.Current.initialWorld);
         census.real64("game.time", Globals.GetGameTime());
 
         census.section("server.system");
-        foreach (ref var entry in SysDB.SysMap)
+        foreach ((uint id, StarSystem system) in ServerModule.Current.SysMap)
         {
-            StarSystem system = entry.second;
-            using CensusScope scope = new(census, "system 0x%08x", entry.first);
+            using CensusScope scope = new(census, $"system 0x{id:x8}");
             census.hex("id", system.system != null ? system.system.get_id() : 0);
             census.flag("started", system.started);
             census.integer("ships", system.ships.count());
@@ -263,7 +246,7 @@ internal static partial class Census_cpp
             census.integer("asteroids", system.asteroids.count());
         }
         using CensusScope scope1 = new(census, "system");
-        census.integer("count", SysDB.SysMap.size());
+        census.integer("count", ServerModule.Current.SysMap.Count);
     }
 
     internal static string? ActionName(FuseAction action)

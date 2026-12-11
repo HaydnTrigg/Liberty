@@ -1,21 +1,24 @@
 
 namespace Liberty.Game.Content;
+using System.IO;
+using System.Collections.Immutable;
+using static System.FormattableString;
 using static Liberty.Game.Content.ObjList_cpp;
 
 public partial class NpcDirective
 {
-    public virtual void dump(CFile? stream)
+    public virtual void dump(TextWriter? stream)
     {
         if (name.Length != 0)
         {
-            CFile.fprintf(stream!, "%s\n", name);
+            stream!.WriteLine(Invariant($"{name}"));
         }
     }
 }
 
 public static partial class Globals
 {
-    public static void CreateDirective(int type, ref object? directive)
+    public static NpcDirective? CreateDirective(int type)
     {
         NpcDirective? result = null;
 
@@ -95,10 +98,10 @@ public static partial class Globals
                 break;
         }
 
-        directive = result;
+        return result;
     }
 
-    public static void ReadObjList(INI_Reader ini, RefList list, ref ID_String nickname)
+    public static void ReadObjList(INI_Reader ini, DirectiveList list, ref ID_String nickname)
     {
         nickname.id = CreateID("");
 
@@ -114,14 +117,10 @@ public static partial class Globals
             {
                 if (ini.is_value(key.key))
                 {
-                    using ComPtr<NpcDirective> directive = new();
-                    ref NpcDirective? slot = ref directive.Out();
-                    object? made = slot;
-                    CreateDirective(key.type, ref made);
-                    slot = (NpcDirective?)made;
-                    directive.ptr!.set_name(ini);
-                    directive.ptr.read(ini);
-                    list.add(directive.ptr);
+                    NpcDirective? directive = CreateDirective(key.type);
+                    directive.set_name(ini);
+                    directive.read(ini);
+                    list.Add(directive);
                     break;
                 }
             }
@@ -131,13 +130,13 @@ public static partial class Globals
 
 internal static partial class ObjList_cpp
 {
-    public partial class DirectiveKey
+    public sealed partial class DirectiveKey
     {
-        public string? key;
-        public int type;
+        public string? key { get; init; }
+        public int type { get; init; }
     }
 
-    internal static readonly DirectiveKey[] DIRECTIVE_KEYS =
+    internal static readonly ImmutableArray<DirectiveKey> DIRECTIVE_KEYS =
     [
         new() { key = "Avoidance", type = NPC_DIRECTIVE_AVOIDANCE },
         new() { key = "BreakFormation", type = NPC_DIRECTIVE_BREAK_FORMATION },

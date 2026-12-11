@@ -25,7 +25,7 @@ public partial class NN_MissionVendor : WinControl, Event.Handler
     public FmtStr text = new();
     public MissionVendorProperties[]? missions;
     public int missionCount;
-    public StdVector<string?> icons = new();
+    public string?[] icons = [];
     public WireButtonControl? acceptButton;
     public ButtonControl? closeButton;
     public StaticControl?[] rowIcons = new StaticControl?[5];

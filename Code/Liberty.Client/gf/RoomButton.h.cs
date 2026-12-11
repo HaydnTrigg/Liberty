@@ -24,7 +24,7 @@ public partial class RoomButton
 public partial class ExitDoorButton : RoomButton
 {
     public int state = 0;
-    public int launch = 0;
+    public bool launch = false;
     public float time;
 }
 
@@ -32,7 +32,7 @@ public partial class LaunchButton : ExitDoorButton
 {
     public LaunchButton()
     {
-        launch = 1;
+        launch = true;
     }
 }
 

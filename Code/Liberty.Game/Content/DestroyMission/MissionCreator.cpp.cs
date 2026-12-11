@@ -1,5 +1,9 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using Liberty.Files.Ini;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.MissionCreator_cpp;
 
 public partial class DestroyMissionInfo
@@ -8,28 +12,28 @@ public partial class DestroyMissionInfo
     {
         if (objective_zone != 0)
         {
-            s_objective_zones.remove(objective_zone);
+            ContentModule.Current.s_objective_zones.Remove(objective_zone);
         }
         foreach (RefPtr<EncounterDesc> encounter in encounters)
         {
-            encounter.Delete();
+            encounter.release();
         }
         base.Destruct();
     }
 
-    public override void save(CFile? file)
+    public override void save(TextWriter? file)
     {
         base.save(file);
-        CFile.fprintf(file!, "enemy_group = %u\n", enemy_group);
-        CFile.fprintf(file!, "dest_sys = %u\n", system);
+        file!.WriteLine(Invariant($"enemy_group = {enemy_group}"));
+        file!.WriteLine(Invariant($"dest_sys = {system}"));
 
-        string z = CRuntime.LegacyFormatG(objective_position.Z);
-        string y = CRuntime.LegacyFormatG(objective_position.Y);
-        string x = CRuntime.LegacyFormatG(objective_position.X);
-        CFile.fprintf(file!, "objective_pos = %s,%s,%s\n", x, y, z);
-        CFile.fprintf(file!, "objective_zone = %u\n", objective_zone);
-        CFile.fprintf(file!, "random_seed = %u\n", random_seed);
-        CFile.fprintf(file!, "\n");
+        string x = CNumbers.FormatG(objective_position.X);
+        string y = CNumbers.FormatG(objective_position.Y);
+        string z = CNumbers.FormatG(objective_position.Z);
+        file!.WriteLine($"objective_pos = {x},{y},{z}");
+        file!.WriteLine(Invariant($"objective_zone = {objective_zone}"));
+        file!.WriteLine(Invariant($"random_seed = {random_seed}"));
+        file!.WriteLine();
     }
 
     public override void read_value(INI_Reader ini)
@@ -53,11 +57,11 @@ public partial class DestroyMissionInfo
         else if (ini.is_value("objective_zone"))
         {
             objective_zone = (uint)ini.get_value_int(0);
-            s_objective_zones.insert(objective_zone);
+            ContentModule.Current.s_objective_zones.AddUnique(objective_zone);
         }
         else if (ini.is_value("random_seed"))
         {
-            random_seed = (uint)ini.get_value_int(0);
+            random_seed = ini.get_value_int(0);
         }
     }
 }
@@ -87,15 +91,15 @@ public partial class DestroyMissionCreator
 
         RefPtr<EncounterDesc> encounter = new();
 
-        CRuntime.srand(info.@object.random_seed);
-        if (g_vignette_generator!.create(@params, encounter, info.@object.tree_path))
+        GameRandom.Seed(info.@object.random_seed);
+        if (ContentModule.Current.g_vignette_generator!.create(@params, encounter, info.@object.tree_path))
         {
-            info.@object.encounters.push_back(new RefPtr<EncounterDesc>(encounter.@object));
+            info.@object.encounters.Add(new RefPtr<EncounterDesc>(encounter.@object));
             info.@object.text.CopyFrom(encounter.@object!.title);
         }
 
-        int result = info.@object.encounters.empty() ? 2 : 0;
-        encounter.Delete();
+        int result = info.@object.encounters.Count == 0 ? 2 : 0;
+        encounter.release();
         return result;
     }
 
@@ -132,7 +136,7 @@ public partial class DestroyMissionCreator
         DestroyMissionInfo? offer = (DestroyMissionInfo?)parms;
 
         description.@base = offer!.offer_base;
-        description.type = offer.encounters.front().@object!.mission_type + 1;
+        description.type = offer.encounters[0].@object!.mission_type + 1;
 
         description.text0.begin_mad_lib(IDS_OFFER_SYSTEM);
         description.text0.append_system(info.@object!.system);
@@ -165,7 +169,7 @@ public partial class DestroyMissionCreator
         while (system != to)
         {
             uint gate = GetNextJump(system, to, info.@object!.jump_pref);
-            if (gate == 0 || locked.contains(gate))
+            if (gate == 0 || locked.Contains(gate))
             {
                 return true;
             }
@@ -206,7 +210,7 @@ public partial class DestroyMissionCreator
             SystemZone? zone = system.find_zone(found[(int)i]);
             if (zone != null && (zone.lawful_missions || zone.unlawful_missions))
             {
-                zones.insert(found[(int)i]);
+                zones.AddUnique(found[(int)i]);
             }
         }
     }
@@ -306,28 +310,21 @@ public partial class DestroyMissionCreator
         VectorSet<uint> zones = new();
         find_reachable_zones(player, system, position, range, zones);
 
-        for (StdVector<uint>.Iterator it = zones.begin(); it != zones.end();)
+        zones.RemoveAll(id =>
         {
-            SystemZone? zone = GetSystemInfo(Pub.Zone.GetSystem(it.Value))!.find_zone(it.Value);
+            SystemZone? zone = GetSystemInfo(Pub.Zone.GetSystem(id))!.find_zone(id);
             int legality = FindFactionProps(info.@object!.offer_group)!.legality;
 
-            if (!s_objective_zones.contains(it.Value) &&
-                ((legality == LEGALITY_LAWFUL && zone!.lawful_missions) || (legality == LEGALITY_UNLAWFUL && zone!.unlawful_missions)))
-            {
-                ++it;
-            }
-            else
-            {
-                it = zones.erase(it);
-            }
-        }
+            return !(!ContentModule.Current.s_objective_zones.Contains(id) &&
+                ((legality == LEGALITY_LAWFUL && zone!.lawful_missions) || (legality == LEGALITY_UNLAWFUL && zone!.unlawful_missions)));
+        });
 
-        if (zones.empty())
+        if (zones.Count == 0)
         {
             return 0;
         }
 
-        uint zone2 = RandomElement(ref zones).Value;
+        uint zone2 = zones[RandomElementIndex(zones)];
         if (is_blocked(system.get_id(), Pub.Zone.GetSystem(zone2), player))
         {
             return 0;
@@ -351,7 +348,7 @@ public partial class DestroyMissionCreator
             AddEnemyGroups(population, group, groups);
         }
 
-        if (groups.empty())
+        if (groups.Count == 0)
         {
             ZoneList list = new();
             Pub.System.EnumerateZones(system.get_id(), list);
@@ -362,7 +359,7 @@ public partial class DestroyMissionCreator
             }
         }
 
-        return groups.empty() ? NO_FACTION : RandomElement(ref groups).Value;
+        return groups.Count == 0 ? NO_FACTION : groups[RandomElementIndex(groups)];
     }
 
     public override int create(in MissionParams @params, ref Pub.Controller.CreateParms? parms)
@@ -370,8 +367,8 @@ public partial class DestroyMissionCreator
         int result = 3;
 
         new_info();
-        info.@object!.random_seed = (uint)CRuntime.rand();
-        CRuntime.srand(info.@object.random_seed);
+        info.@object!.random_seed = GameRandom.Next(int.MaxValue);
+        GameRandom.Seed(info.@object.random_seed);
 
         info.@object.player = @params.client;
         info.@object.offer_base = @params.@base;
@@ -390,7 +387,7 @@ public partial class DestroyMissionCreator
         float range = BASE_RANGE;
         if (!Pub.SinglePlayer())
         {
-            int others = FindPlayer(info.@object.player)!.get_system()!.get_players().size() - 1;
+            int others = FindPlayer(info.@object.player)!.get_system()!.get_players().Count - 1;
             range = others * RANGE_PER_PLAYER + BASE_RANGE;
             if (range > MAX_RANGE)
             {
@@ -401,7 +398,7 @@ public partial class DestroyMissionCreator
         uint zone = find_objective_zone(info.@object.player, system, position, range);
         if (zone != 0)
         {
-            s_objective_zones.insert(zone);
+            ContentModule.Current.s_objective_zones.AddUnique(zone);
 
             info.@object.system = Pub.Zone.GetSystem(zone);
             SystemInfo? destination = GetSystemInfo(info.@object.system);
@@ -451,22 +448,21 @@ internal static partial class MissionCreator_cpp
     internal const uint MAX_ZONES = 256;
     internal const int LEGALITY_LAWFUL = 1;
     internal const int LEGALITY_UNLAWFUL = 2;
-    internal static VectorSet<uint> s_objective_zones = new();
 
     internal static void AddEnemyGroups(weighted_vector<uint>? population, uint group, VectorSet<uint> groups)
     {
-        for (StdVector<StdPair<uint, float>>.Iterator it = population!.begin(); it != population.end(); ++it)
+        foreach ((uint faction, float _) in population!)
         {
-            if (it.Value.first == SKIPPED_FACTION)
+            if (faction == SKIPPED_FACTION)
             {
                 continue;
             }
 
             float reputation = 0;
-            Pub.Reputation.GetReputation(group, it.Value.first, ref reputation);
+            Pub.Reputation.GetReputation(group, faction, ref reputation);
             if (reputation <= REP_ENEMY)
             {
-                groups.insert(it.Value.first);
+                groups.AddUnique(faction);
             }
         }
     }
@@ -475,9 +471,14 @@ internal static partial class MissionCreator_cpp
     {
         public override void zone(uint id, INI_Reader ini)
         {
-            zones.push_back(id);
+            zones.Add(id);
         }
 
-        public StdVector<uint> zones = new();
+        public List<uint> zones = new();
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly VectorSet<uint> s_objective_zones = new();
 }

@@ -121,7 +121,7 @@ public partial class IVP_OV_Tree_Manager
 		return PFM_LD(x);
 	}
 
-	internal IVP_BOOL box_contains_box(in IVP_OV_Node_Data master_data, IVP_OV_Node sub_node, int rasterlevel_diff)
+	internal bool box_contains_box(in IVP_OV_Node_Data master_data, IVP_OV_Node sub_node, int rasterlevel_diff)
 	{
 
 		int master_x1 = master_data.x << rasterlevel_diff;
@@ -129,15 +129,15 @@ public partial class IVP_OV_Tree_Manager
 		int master_z1 = master_data.z << rasterlevel_diff;
 		int offset = (2 << rasterlevel_diff) - 2;
 
-		if (sub_node.data.x < master_x1) return (IVP_FALSE);
-		if (sub_node.data.y < master_y1) return (IVP_FALSE);
-		if (sub_node.data.z < master_z1) return (IVP_FALSE);
+		if (sub_node.data.x < master_x1) return (false);
+		if (sub_node.data.y < master_y1) return (false);
+		if (sub_node.data.z < master_z1) return (false);
 
-		if (sub_node.data.x > (master_x1 + offset)) return (IVP_FALSE);
-		if (sub_node.data.y > (master_y1 + offset)) return (IVP_FALSE);
-		if (sub_node.data.z > (master_z1 + offset)) return (IVP_FALSE);
+		if (sub_node.data.x > (master_x1 + offset)) return (false);
+		if (sub_node.data.y > (master_y1 + offset)) return (false);
+		if (sub_node.data.z > (master_z1 + offset)) return (false);
 
-		return (IVP_TRUE);
+		return (true);
 	}
 
 	internal IVP_DOUBLE calc_optimal_box(IVP_OV_Element element, IVP_DOUBLE min_radius, IVP_DOUBLE max_radius)
@@ -225,17 +225,17 @@ public partial class IVP_OV_Tree_Manager
 		return (max_radius);
 	}
 
-	internal IVP_BOOL box_overlaps_with_box(IVP_OV_Node largenode, IVP_OV_Node smallnode, int rasterlevel_diff)
+	internal bool box_overlaps_with_box(IVP_OV_Node largenode, IVP_OV_Node smallnode, int rasterlevel_diff)
 	{
-		if (smallnode.data.x + 2 <= (largenode.data.x << rasterlevel_diff)) return (IVP_FALSE);
-		if (smallnode.data.y + 2 <= (largenode.data.y << rasterlevel_diff)) return (IVP_FALSE);
-		if (smallnode.data.z + 2 <= (largenode.data.z << rasterlevel_diff)) return (IVP_FALSE);
+		if (smallnode.data.x + 2 <= (largenode.data.x << rasterlevel_diff)) return (false);
+		if (smallnode.data.y + 2 <= (largenode.data.y << rasterlevel_diff)) return (false);
+		if (smallnode.data.z + 2 <= (largenode.data.z << rasterlevel_diff)) return (false);
 
-		if (smallnode.data.x >= ((largenode.data.x + 2) << rasterlevel_diff)) return (IVP_FALSE);
-		if (smallnode.data.y >= ((largenode.data.y + 2) << rasterlevel_diff)) return (IVP_FALSE);
-		if (smallnode.data.z >= ((largenode.data.z + 2) << rasterlevel_diff)) return (IVP_FALSE);
+		if (smallnode.data.x >= ((largenode.data.x + 2) << rasterlevel_diff)) return (false);
+		if (smallnode.data.y >= ((largenode.data.y + 2) << rasterlevel_diff)) return (false);
+		if (smallnode.data.z >= ((largenode.data.z + 2) << rasterlevel_diff)) return (false);
 
-		return (IVP_TRUE);
+		return (true);
 	}
 
 	internal IVP_OV_Node find_smallest_box(IVP_OV_Node master_node, IVP_OV_Node sub_node)
@@ -245,7 +245,7 @@ public partial class IVP_OV_Tree_Manager
 		for (i = 0; i < master_node.children.len(); i++)
 		{
 			IVP_OV_Node child = master_node.children.element_at(i);
-			if (box_contains_box(in child.data, sub_node, rasterlevel_diff) == IVP_TRUE)
+			if (box_contains_box(in child.data, sub_node, rasterlevel_diff))
 			{
 				return (find_smallest_box(child, sub_node));
 			}
@@ -433,7 +433,7 @@ public partial class IVP_OV_Tree_Manager
 				}
 				else
 				{
-					if (box_overlaps_with_box(child, new_node, rasterlevel_diff) == IVP_TRUE)
+					if (box_overlaps_with_box(child, new_node, rasterlevel_diff))
 					{
 						collect_collision_partners(elem, child, new_node);
 					}
@@ -452,7 +452,7 @@ public partial class IVP_OV_Tree_Manager
 				}
 				else
 				{
-					if (box_overlaps_with_box(new_node, child, rasterlevel_diff) == IVP_TRUE)
+					if (box_overlaps_with_box(new_node, child, rasterlevel_diff))
 					{
 						collect_collision_partners(elem, child, new_node);
 					}
@@ -509,7 +509,7 @@ public partial class IVP_OV_Tree_Manager
 			{
 				if (this.root.data.rasterlevel >= new_node.data.rasterlevel)
 				{
-					if (box_contains_box(in this.root.data, new_node, this.root.data.rasterlevel - new_node.data.rasterlevel) == IVP_FALSE)
+					if (!box_contains_box(in this.root.data, new_node, this.root.data.rasterlevel - new_node.data.rasterlevel))
 					{
 						expand_tree(new_node);
 						continue;

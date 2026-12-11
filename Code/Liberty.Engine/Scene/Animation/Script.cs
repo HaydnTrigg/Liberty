@@ -7,7 +7,7 @@ namespace Liberty.Engine.Scene.Animation;
 
 internal sealed class Script
 {
-    private const uint KeptFlags = AnimationFlags.Loop | AnimationFlags.Oscillate | AnimationFlags.TranslationBlendX |
+    private const AnimationFlags KeptFlags = AnimationFlags.Loop | AnimationFlags.Oscillate | AnimationFlags.TranslationBlendX |
         AnimationFlags.TranslationBlendY | AnimationFlags.TranslationBlendZ | AnimationFlags.NoTranslationOffset | AnimationFlags.Overlay;
 
     private ChannelObject? longest;
@@ -175,7 +175,7 @@ internal sealed class Script
         }
     }
 
-    public int Start(uint flags, float time, float scale, float transitionDuration, float weight, float translationScale, Transform? start)
+    public int Start(AnimationFlags flags, float time, float scale, float transitionDuration, float weight, float translationScale, Transform? start)
     {
         int result = 0;
 

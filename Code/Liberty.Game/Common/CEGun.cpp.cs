@@ -4,7 +4,7 @@ using static Liberty.Game.Common.CEGun_cpp;
 
 public partial class CEGun
 {
-    public CEGun(CEqObj? owner, ushort id, Archetype.Gun? archetype, bool temporary) : base(GUN_TYPE, owner, id, archetype, temporary)
+    public CEGun(CEqObj? owner, ushort id, Archetype.Gun? archetype, bool temporary) : base(EquipType.GUN, owner, id, archetype, temporary)
     {
         targetSubObj = SUBOBJ_ID_NONE;
         targetPoint = new Vector(0.0f, 0.0f, 0.0f);
@@ -32,7 +32,7 @@ public partial class CEGun
 
     public new static CEGun? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == GUN_TYPE)
+        if (equip != null && equip.GetType() == EquipType.GUN)
         {
             return (CEGun)equip;
         }
@@ -54,7 +54,7 @@ public partial class CEGun
         return result;
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         if (!base.Update(delta, flags))
         {
@@ -165,7 +165,7 @@ public partial class CEGun
             Vector axis = Vector.Cross(RandomVector(1.0f), launch.velocity);
             float dispersion = GunArch()!.dispersionAngle;
             float speed = launch.velocity.Magnitude();
-            float length = global::System.MathF.Tan((CRuntime.rand() / 32768.0f) * dispersion) * speed;
+            float length = global::System.MathF.Tan(GameRandom.NextSingle() * dispersion) * speed;
             axis.Resize(length);
             launch.velocity += axis;
             launch.velocity.Resize(speed);
@@ -188,16 +188,16 @@ public partial class CEGun
     {
         if (joint2.joint != -1)
         {
-            Matrix3 orientation = DALib.Engine.GetOrientation(joint2.joint);
-            Vector position = DALib.Engine.GetPosition(joint2.joint);
-            global::Liberty.Engine.Scene.JointInfo? info = DALib.Engine.GetJointInfo(joint2.joint);
+            Matrix3 orientation = EngineHost.Engine.GetOrientation(joint2.joint);
+            Vector position = EngineHost.Engine.GetPosition(joint2.joint);
+            global::Liberty.Engine.Scene.JointInfo? info = EngineHost.Engine.GetJointInfo(joint2.joint);
             return position - orientation * info!.Value.ChildPoint;
         }
         if (joint1.joint != -1)
         {
-            return DALib.Engine.GetPosition(joint1.joint);
+            return EngineHost.Engine.GetPosition(joint1.joint);
         }
-        return DALib.Engine.GetPosition(GetRootIndex());
+        return EngineHost.Engine.GetPosition(GetRootIndex());
     }
 
     protected bool IsMovable()
@@ -208,10 +208,10 @@ public partial class CEGun
     protected void ComputeTurretFrame()
     {
         int root = GetRootIndex();
-        Matrix3 parent = DALib.Engine.GetOrientation(GetParentConnector(false));
+        Matrix3 parent = EngineHost.Engine.GetOrientation(GetParentConnector(false));
 
         Vector up;
-        global::Liberty.Engine.Scene.JointInfo? root_info = DALib.Engine.GetJointInfo(root);
+        global::Liberty.Engine.Scene.JointInfo? root_info = EngineHost.Engine.GetJointInfo(root);
         if (joint1.joint != -1)
         {
             up = parent * root_info!.Value.Axis;
@@ -224,13 +224,13 @@ public partial class CEGun
         Vector right;
         if (joint2.joint != -1)
         {
-            Matrix3 orientation = DALib.Engine.GetOrientation(DALib.Engine.GetInstanceParent(joint2.joint));
-            global::Liberty.Engine.Scene.JointInfo? info = DALib.Engine.GetJointInfo(joint2.joint);
+            Matrix3 orientation = EngineHost.Engine.GetOrientation(EngineHost.Engine.GetInstanceParent(joint2.joint));
+            global::Liberty.Engine.Scene.JointInfo? info = EngineHost.Engine.GetJointInfo(joint2.joint);
             right = orientation * info!.Value.Axis;
         }
         else
         {
-            right = DALib.Engine.GetOrientation(root) * new Vector(1.0f, 0.0f, 0.0f);
+            right = EngineHost.Engine.GetOrientation(root) * new Vector(1.0f, 0.0f, 0.0f);
         }
 
         Vector k = Vector.Cross(right, up);
@@ -240,7 +240,7 @@ public partial class CEGun
 
     protected void DecomposeJointMotion(in Vector direction, ref float yaw, ref float pitch)
     {
-        Matrix3 parent = DALib.Engine.GetOrientation(GetParentConnector(false));
+        Matrix3 parent = EngineHost.Engine.GetOrientation(GetParentConnector(false));
         Matrix3 frame = parent * turretFrame;
         Vector local = frame.Transpose() * direction;
         yaw = global::System.MathF.Atan2(local.X, -local.Z);
@@ -250,14 +250,14 @@ public partial class CEGun
     protected void LocateJoints()
     {
         int root = GetRootIndex();
-        if (DALib.Engine.GetJointInfo(root)!.Value.Type == global::Liberty.Engine.Scene.JointType.Revolute)
+        if (EngineHost.Engine.GetJointInfo(root)!.Value.Type == global::Liberty.Engine.Scene.JointType.Revolute)
         {
             joint1.Init(this, root);
         }
-        for (int child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
-            global::Liberty.Engine.Scene.JointInfo? info = DALib.Engine.GetJointInfo(child);
+            global::Liberty.Engine.Scene.JointInfo? info = EngineHost.Engine.GetJointInfo(child);
             if (info != null && info.Value.Type == global::Liberty.Engine.Scene.JointType.Revolute)
             {
                 joint2.Init(this, child);
@@ -386,9 +386,9 @@ public partial class CEGun
         }
 
         CObject? shooter = null;
-        if (!barrels.empty())
+        if (barrels.Count != 0)
         {
-            shooter = (CObject?)DALib.Engine.GetUserObject(barrels[0].hardpoint);
+            shooter = (CObject?)EngineHost.Engine.GetUserObject(barrels[0].hardpoint);
         }
         if (shooter == null)
         {
@@ -488,7 +488,7 @@ public partial class CEGun
         {
             if (joint != -1)
             {
-                global::Liberty.Engine.Scene.JointInfo? info = DALib.Engine.GetJointInfo(joint);
+                global::Liberty.Engine.Scene.JointInfo? info = EngineHost.Engine.GetJointInfo(joint);
                 low += info!.Value.Min0;
                 high += info.Value.Max0;
             }
@@ -498,15 +498,14 @@ public partial class CEGun
         {
             gun = owner_gun;
             joint = instance;
-            global::Liberty.Engine.Scene.JointInfo? info = DALib.Engine.GetJointInfo(joint);
+            global::Liberty.Engine.Scene.JointInfo? info = EngineHost.Engine.GetJointInfo(joint);
             if (info != null && global::System.MathF.Abs(info.Value.Min0 - info.Value.Max0) >= TWO_PI)
             {
                 limited = false;
             }
-            if (!DALib.Engine.GetJointState(joint, new global::System.Span<float>(ref current)))
+            if (!EngineHost.Engine.GetJointState(joint, new global::System.Span<float>(ref current)))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: ID(0x%X) Failed to get_joint_state() for gun.  Get Scott. ARCH(%s) FILE(%s)",
-                    "Common/CEGun.cpp", 603, gun!.GetOwner()!.id, gun.EquipArch()!.archID.get_string(), gun.EquipArch()!.archName.get_string());
+                GameLog.Error($"Common/CEGun.cpp(603) : *** ERROR: ID(0x{gun!.GetOwner()!.id:X}) Failed to get_joint_state() for gun.  Get Scott. ARCH({gun.EquipArch()!.archID.get_string()}) FILE({gun.EquipArch()!.archName.get_string()})");
             }
         }
 
@@ -546,8 +545,8 @@ public partial class CEGun
             {
                 angle += TWO_PI;
             }
-            DALib.Engine.SetJointState(joint, new global::System.ReadOnlySpan<float>(in angle));
-            DALib.Engine.GetJointState(joint, new global::System.Span<float>(ref angle));
+            EngineHost.Engine.SetJointState(joint, new global::System.ReadOnlySpan<float>(in angle));
+            EngineHost.Engine.GetJointState(joint, new global::System.Span<float>(ref angle));
             settled = global::System.MathF.Abs(current - angle) < 0.0001;
             current = angle;
         }

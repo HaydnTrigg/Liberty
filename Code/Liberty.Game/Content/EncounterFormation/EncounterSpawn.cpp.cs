@@ -1,15 +1,16 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.EncounterSpawn_cpp;
 
 public partial class Encounter
 {
     public void update_factions(EncounterFormation formation)
     {
-        formation.factions.clear();
+        formation.factions.Clear();
 
         VectorSet<uint> class_factions = new();
-        VectorSet<uint> both = new();
+        VectorSet<uint> both;
         VectorSet<uint> archs = new();
         bool have_arch = false;
         bool have_class = false;
@@ -19,7 +20,7 @@ public partial class Encounter
             if (ship.npc_ship_arch.id != 0)
             {
                 have_arch = true;
-                archs.push_back(ship.npc_ship_arch.id);
+                archs.Add(ship.npc_ship_arch.id);
             }
             else
             {
@@ -27,12 +28,12 @@ public partial class Encounter
                 GetFactionsWithClasses(ship.classes, factions);
                 if (!have_class)
                 {
-                    class_factions.CopyFrom(factions);
+                    class_factions = factions;
                     have_class = true;
                 }
                 else
                 {
-                    class_factions.CopyFrom(Intersection(class_factions, factions));
+                    class_factions = Intersection(class_factions, factions);
                 }
             }
         }
@@ -41,25 +42,24 @@ public partial class Encounter
         {
             VectorSet<uint> arch_factions = new();
             GetFactionsWithShips(archs, arch_factions);
-            both.CopyFrom(have_class ? Intersection(class_factions, arch_factions) : arch_factions);
+            both = have_class ? Intersection(class_factions, arch_factions) : arch_factions;
         }
         else
         {
-            both.CopyFrom(class_factions);
+            both = class_factions;
         }
 
-        if (both.empty())
+        if (both.Count == 0)
         {
             return;
         }
 
-        formation.factions.reserve(this.factions.size() < both.size() ? this.factions.size() : both.size());
         SelectWeights(formation.factions, this.factions, both);
     }
 
     public bool pick_faction(EncounterFormation formation)
     {
-        if (formation.factions.empty())
+        if (formation.factions.Count == 0)
         {
             return false;
         }
@@ -68,24 +68,24 @@ public partial class Encounter
         {
             weighted_vector<uint> choices = new();
             SelectFactions(choices, formation.factions, formation.feeling, formations[formation.target].faction);
-            if (choices.empty())
+            if (choices.Count == 0)
             {
                 return false;
             }
 
-            StdVector<StdPair<uint, float>>.Iterator choice = choices.Pick();
-            if (choice != choices.end())
+            int choice = choices.Pick();
+            if (choice != -1)
             {
-                formation.faction = choice.Value.first;
+                formation.faction = choices[choice].value;
                 return true;
             }
         }
         else
         {
-            StdVector<StdPair<uint, float>>.Iterator choice = formation.factions.Pick();
-            if (choice != formation.factions.end())
+            int choice = formation.factions.Pick();
+            if (choice != -1)
             {
-                formation.faction = choice.Value.first;
+                formation.faction = formation.factions[choice].value;
                 return true;
             }
         }
@@ -93,19 +93,17 @@ public partial class Encounter
         return false;
     }
 
-    public void make_ships(EncounterFormation formation, StdList<NpcShipInfo> ships, SystemZone? zone, uint controller)
+    public void make_ships(EncounterFormation formation, List<NpcShipInfo> ships, SystemZone? zone, uint controller)
     {
-        int index = 0;
-        for (StdVector<FormationShip>.Iterator ship = formation.ships.begin(); ship != formation.ships.end();
-            ++ship, ++index)
+        for (int index = 0; index < formation.ships.Count; index++)
         {
+            FormationShip ship = formation.ships[index];
             NpcShipInfo info = new();
             info.controller = controller;
 
             MetaBehaviorParams behavior = new();
-            info.behavior.Assign(behavior);
-            ((IRefCounted)behavior).Release();
-            info.level = ship.Value.arch!.level;
+            info.behavior = behavior;
+            info.level = ship.arch!.level;
             if (index == 0)
             {
                 behavior.zone = new uint[] { zone!.zone };
@@ -113,50 +111,43 @@ public partial class Encounter
             }
             else
             {
-                info.behavior.free();
+                info.behavior = null;
             }
 
             info.despawn_time = (float)formation.longevity;
             info.despawn_timer = info.despawn_time + info.despawn_time;
 
-            int count = (int)RandomRange(ship.Value.lowest, ship.Value.highest);
+            int count = (int)RandomRange(ship.lowest, ship.highest);
             for (int i = 0; i < count; i++)
             {
-                ref ID_String pilot = ref (ship.Value.pilot.IsEmpty()
-                    ? ref global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>()
-                    : ref ship.Value.pilot);
-                ApplyNpcShipArch(info, ship.Value.arch, in global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>(),
-                    in pilot);
+                ApplyNpcShipArch(info, ship.arch, null, ship.pilot.IsEmpty() ? null : ship.pilot);
                 if (i > 0)
                 {
-                    info.behavior.free();
+                    info.behavior = null;
                 }
-                foreach (uint member in ship.Value.make_class)
+                foreach (uint member in ship.make_class)
                 {
-                    info.members.insert(member);
+                    info.members.AddUnique(member);
                 }
-                ships.push_back(info.Clone());
+                ships.Add(info.Clone());
             }
 
             info.Delete();
         }
     }
 
-    private static uint create_ships_CLASS_FREIGHTER;
-    private static bool create_ships_CLASS_FREIGHTER_guard;
+    private static readonly uint CLASS_FREIGHTER = CreateID("class_freighter");
+    private static readonly uint CLASS_TRANSPORT = CreateID("class_transport");
 
-    private static uint create_ships_CLASS_TRANSPORT;
-    private static bool create_ships_CLASS_TRANSPORT_guard;
-
-    public void create_ships(SpawnLocation spawn, MetaBehaviorRoute placement, EncounterFormation formation, StdList<NpcShipInfo> ships)
+    public void create_ships(SpawnLocation spawn, MetaBehaviorRoute placement, EncounterFormation formation, List<NpcShipInfo> ships)
     {
         SystemInfo? sys = GetSystemInfo(system);
         SystemZone? zone = sys!.find_zone(this.zone);
 
         make_ships(formation, ships, zone, spawn.controller);
-        if (Pub.SinglePlayer() && spawn.nearby && !ships.empty())
+        if (Pub.SinglePlayer() && spawn.nearby && ships.Count != 0)
         {
-            ships.front().despawn_timer = 76.0f;
+            ships[0].despawn_timer = 76.0f;
         }
 
         if (!ArriveEncounter(spawn, sys, zone, formation.creation_distance, formation.arrival, placement, formation.faction,
@@ -166,42 +157,34 @@ public partial class Encounter
             {
                 info.Delete();
             }
-            ships.clear();
+            ships.Clear();
             return;
         }
 
         NameShips(ships, formation);
-        SetNpcRoute(sys, placement, ships.front());
-        if (ships.front().behavior.IsTrue())
+        SetNpcRoute(sys, placement, ships[0]);
+        if (ships[0].behavior != null)
         {
-            ((MetaBehaviorParams)ships.front().behavior.ptr!).route.CopyFrom(placement);
-            if (ships.front().behavior.ptr!.type == 2)
+            ((MetaBehaviorParams)ships[0].behavior).route.CopyFrom(placement);
+            if (ships[0].behavior.type == 2)
             {
-                if (!create_ships_CLASS_FREIGHTER_guard)
+                weighted_vector<GoodCount> cargo = new();
+                PickCargo(ships[0], cargo);
+                if (cargo.Count != 0)
                 {
-                    create_ships_CLASS_FREIGHTER = CreateID("class_freighter");
-                    create_ships_CLASS_FREIGHTER_guard = true;
-                }
-                if (!create_ships_CLASS_TRANSPORT_guard)
-                {
-                    create_ships_CLASS_TRANSPORT = CreateID("class_transport");
-                    create_ships_CLASS_TRANSPORT_guard = true;
-                }
-
-                weighted_vector<StdPair<uint, uint>> cargo = new();
-                PickCargo(ships.front(), cargo);
-                if (!cargo.empty())
-                {
-                    for (StdList<NpcShipInfo>.Iterator it = Std.next(ships.begin()); it != ships.end(); ++it)
+                    for (int i = 1; i < ships.Count; i++)
                     {
-                        if (it.Value.members.contains(create_ships_CLASS_FREIGHTER) ||
-                            it.Value.members.contains(create_ships_CLASS_TRANSPORT))
+                        NpcShipInfo escort = ships[i];
+                        if (escort.members.Contains(CLASS_FREIGHTER) ||
+                            escort.members.Contains(CLASS_TRANSPORT))
                         {
-                            cargo.begin().Value.first.second = 1;
-                            FitCargo(it.Value.ship_arch, cargo);
-                            foreach (StdPair<StdPair<uint, uint>, float> good in cargo)
+                            (GoodCount first, float weight) = cargo[0];
+                            first.count = 1;
+                            cargo[0] = (first, weight);
+                            FitCargo(escort.ship_arch, cargo);
+                            foreach ((GoodCount good, float _) in cargo)
                             {
-                                it.Value.cargo.push_back(good.first);
+                                escort.cargo.Add(good);
                             }
                         }
                     }
@@ -209,8 +192,8 @@ public partial class Encounter
             }
         }
 
-        Vector start_position = ships.front().position;
-        Matrix3 start_orientation = ships.front().orientation;
+        Vector start_position = ships[0].position;
+        Matrix3 start_orientation = ships[0].orientation;
         Transform start = new(start_orientation, start_position);
         ID_String id = new();
         if (!formation.formation_by_class.IsEmpty())
@@ -222,7 +205,7 @@ public partial class Encounter
             id = formation.formation;
         }
 
-        if (!id.IsEmpty() && ships.size() > 1)
+        if (!id.IsEmpty() && ships.Count > 1)
         {
             FormUpShips(ships, FindFormation(id.id), start);
         }
@@ -264,18 +247,7 @@ public partial class Encounter
 
         foreach (EncounterFormation formation in formations)
         {
-            StdVector<uint>.Iterator it = formation.spawned.begin();
-            while (it != formation.spawned.end())
-            {
-                if (sys!.find_ship(it.Value) == null)
-                {
-                    it = formation.spawned.erase(it);
-                }
-                else
-                {
-                    ++it;
-                }
-            }
+            formation.spawned.RemoveAll(ship => sys!.find_ship(ship) == null);
             if (reroll)
             {
                 formation.created = 0;
@@ -302,12 +274,12 @@ public partial class Encounter
         return true;
     }
 
-    public int spawn(SpawnLocation spawn, ref bool forced, StdList<EncounterDensity> density)
+    public int spawn(SpawnLocation spawn, ref bool forced, List<EncounterDensity> density)
     {
         PlayerShip? ship = (PlayerShip?)spawn.@object;
         int count = 0;
 
-        foreach (EncounterFormationRef @ref in permutation.Value.first)
+        foreach (EncounterFormationRef @ref in permutations[permutation].value)
         {
             EncounterFormation formation = formations[@ref.formation];
             float attitude = 0.0f;
@@ -317,12 +289,12 @@ public partial class Encounter
                 continue;
             }
 
-            uint flags = FindPlayerByShip(ship.get_id())!.get_flags();
-            if ((flags & 1) != 0 && attitude <= REP_HOSTILE)
+            PlayerFlags flags = FindPlayerByShip(ship.get_id())!.get_flags();
+            if (flags.HasFlag(PlayerFlags.NoHostileFormations) && attitude <= REP_HOSTILE)
             {
                 continue;
             }
-            if ((flags & 2) != 0 && attitude > REP_HOSTILE)
+            if (flags.HasFlag(PlayerFlags.NoOtherFormations) && attitude > REP_HOSTILE)
             {
                 continue;
             }
@@ -353,7 +325,7 @@ public partial class Encounter
                 }
             }
 
-            if (@ref.forced == forced && (formation.allow_simultaneous || formation.spawned.empty()) &&
+            if (@ref.forced == forced && (formation.allow_simultaneous || formation.spawned.Count == 0) &&
                 (formation.times_to_create == -1 || formation.created < formation.times_to_create) &&
                 formation.faction != unchecked((uint)-1))
             {
@@ -366,7 +338,7 @@ public partial class Encounter
                     }
                     else
                     {
-                        formation_ship.arch = FindNpcShipArch(formation_ship.npc_ship_arch.id, g_npc_ship_archs);
+                        formation_ship.arch = FindNpcShipArch(formation_ship.npc_ship_arch.id, ContentModule.Current.g_npc_ship_archs);
                     }
                     found = formation_ship.arch != null;
                     if (!found)
@@ -380,12 +352,12 @@ public partial class Encounter
                     formation.created++;
                     if (forced || check_density(spawn.transform, density, formation))
                     {
-                        StdList<NpcShipInfo> ships = new();
-                        StdList<NpcShip?> created = new();
+                        List<NpcShipInfo> ships = new();
+                        List<NpcShip?> created = new();
                         MetaBehaviorRoute placement = new();
 
                         create_ships(spawn, placement, formation, ships);
-                        if (!ships.empty())
+                        if (ships.Count != 0)
                         {
                             SystemInfo? sys = GetSystemInfo(system);
                             if (placement.type == 2)
@@ -407,10 +379,10 @@ public partial class Encounter
 
                             foreach (NpcShip? npc in created)
                             {
-                                formation.spawned.push_back(npc.get_id());
+                                formation.spawned.Add(npc.get_id());
                             }
                         }
-                        count = ships.size();
+                        count = ships.Count;
 
                         foreach (NpcShipInfo info in ships)
                         {
@@ -429,7 +401,7 @@ public partial class Encounter
         return count;
     }
 
-    public bool check_density(in Transform position, StdList<EncounterDensity> density, EncounterFormation formation)
+    public bool check_density(in Transform position, List<EncounterDensity> density, EncounterFormation formation)
     {
         foreach (EncounterDensity restriction in density)
         {
@@ -438,14 +410,14 @@ public partial class Encounter
 
             foreach (FormationShip ship in formation.ships)
             {
-                if (ship.classes.contains(ship_class) || ship.make_class.contains(ship_class))
+                if (ship.classes.Contains(ship_class) || ship.make_class.Contains(ship_class))
                 {
                     count++;
                 }
                 else if (ship.npc_ship_arch.id != 0)
                 {
-                    NpcShipArch? arch = FindNpcShipArch(ship.npc_ship_arch.id, g_npc_ship_archs);
-                    if (arch!.npc_class.contains(ship_class))
+                    NpcShipArch? arch = FindNpcShipArch(ship.npc_ship_arch.id, ContentModule.Current.g_npc_ship_archs);
+                    if (arch!.npc_class.Contains(ship_class))
                     {
                         count++;
                     }
@@ -468,46 +440,47 @@ internal static partial class EncounterSpawn_cpp
 {
     internal static void SelectWeights(weighted_vector<uint> @out, weighted_vector<uint> weights, VectorSet<uint> keys)
     {
-        foreach (StdPair<uint, float> entry in weights)
+        foreach ((uint value, float weight) entry in weights)
         {
-            if (keys.contains(entry.first))
+            if (keys.Contains(entry.value))
             {
-                @out.push_back(entry);
+                @out.Add(entry);
             }
         }
     }
 
     internal static void SelectFactions(weighted_vector<uint> @out, weighted_vector<uint> factions, int feeling, uint other)
     {
-        @out.clear();
-        foreach (StdPair<uint, float> entry in factions)
+        @out.Clear();
+        foreach ((uint value, float weight) entry in factions)
         {
-            bool match = feeling == 8 ? entry.first == other : (GetAttitude(entry.first, other) & feeling) != 0;
+            bool match = feeling == 8 ? entry.value == other : (GetAttitude(entry.value, other) & (Attitude)feeling) != 0;
             if (match)
             {
-                @out.push_back(entry);
+                @out.Add(entry);
             }
         }
     }
 
-    internal static void NameShips(StdList<NpcShipInfo> ships, EncounterFormation formation)
+    internal static void NameShips(List<NpcShipInfo> ships, EncounterFormation formation)
     {
-        StdList<NpcShipInfo>.Iterator it = ships.begin();
-        NpcNameInfo name = new(it.Value.behavior.IsTrue() ? (uint)it.Value.behavior.ptr!.type : 0, ships.size(), 0, 0, 0);
+        NpcNameInfo name = new(ships[0].behavior != null ? (uint)ships[0].behavior.type : 0, ships.Count, 0, 0, 0);
 
-        for (; it != ships.end(); ++it)
+        for (int index = 0; index < ships.Count; index++)
         {
-            name.level = it.Value.level;
-            name.ship_arch = it.Value.get_ship_arch();
+            NpcShipInfo ship = ships[index];
+            name.level = ship.level;
+            name.ship_arch = ship.get_ship_arch();
 
             NpcRepInfo rep = new();
             PickNpcGender(formation.faction, rep);
             if (CreateNpcName(formation.faction, name, rep, true))
             {
-                PickNpcLooks(formation.faction, rep.gender, it.Value);
-                CreateNpcRep(rep, ref it.Value.rep.Out());
+                PickNpcLooks(formation.faction, rep.gender, ship);
+                ship.rep.release();
+                CreateNpcRep(rep, ref ship.rep.@object);
             }
-            if (it == ships.begin())
+            if (index == 0)
             {
                 int first_name = (int)name.first_name;
                 GetFirstName(rep.name, ref first_name);

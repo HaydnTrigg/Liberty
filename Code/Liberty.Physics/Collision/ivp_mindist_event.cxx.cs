@@ -1,6 +1,5 @@
 
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Liberty.Physics;
 
@@ -247,14 +246,14 @@ public partial class IVP_U_Matrix_Cache
 	}
 }
 
-public unsafe partial class IVP_Mindist_Event_Solver
+public partial class IVP_Mindist_Event_Solver
 {
 	static IVP_Mindist_Event_Solver()
 	{
 		init_mim_function_table();
 	}
 
-	protected void calc_next_event_PF(IVP_Compact_Edge* P, IVP_Compact_Edge* F,
+	protected void calc_next_event_PF(IVP_Compact_Edge P, IVP_Compact_Edge F,
 		IVP_Cache_Ledge_Point m_cache_P,
 		IVP_Cache_Ledge_Point m_cache_F)
 	{
@@ -268,8 +267,8 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		IVP_3D_Solver_PF_COLL pf_coll_solver = new IVP_3D_Solver_PF_COLL();
 
 		{
-			pf_coll_solver.point_object.set(in *IVP_Compact_Ledge_Solver.give_object_coords(P, m_cache_P));
-			pf_coll_solver.point_of_area_object.set(in *IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_F));
+			pf_coll_solver.point_object.set(in IVP_Compact_Ledge_Solver.give_object_coords(P, m_cache_P));
+			pf_coll_solver.point_of_area_object.set(in IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_F));
 
 			IVP_Compact_Ledge_Solver.calc_hesse_vec_object_not_normized(F, m_cache_F.get_compact_ledge(), ref pf_coll_solver.hesse_of_area_object);
 			pf_coll_solver.hesse_of_area_object.fast_normize();
@@ -280,9 +279,9 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			IVP_DOUBLE sec_dist1 = mindist.get_coll_dist() + radius;
 			IVP_DOUBLE real_coll = ivp_mindist_settings.real_coll_dist + 0.5f * radius;
 			IVP_DOUBLE now_len = mindist.len_numerator + radius;
-			IVP_BOOL result = pf_coll_solver.find_first_t_for_value_coll(sec_dist1, real_coll, t_now, event_time_out,
-				cache_P, cache_F, ref now_len, ref event_time_out);
-			if (result != IVP_FALSE)
+			bool result = pf_coll_solver.find_first_t_for_value_coll(sec_dist1, real_coll, t_now, event_time_out,
+				cache_P, cache_F, now_len, ref event_time_out);
+			if (result)
 			{
 				event_type_out = IVP_COLL_PF_COLL;
 			}
@@ -309,12 +308,12 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		pf_npf_solver.set_max_deviation(max_rot_speed + P_DOUBLE_EPS);
 		IVP_DOUBLE max_grad_change = pf_npf_solver.max_deviation * (event_time_out - t_now);
 
-		IVP_U_Float_Point* p_object = IVP_Compact_Ledge_Solver.give_object_coords(P, m_cache_P);
-		for (IVP_Compact_Edge* e = P->get_prev()->get_opposite(); ; e = e->get_prev()->get_opposite())
+		ref readonly IVP_U_Float_Point p_object = ref IVP_Compact_Ledge_Solver.give_object_coords(P, m_cache_P);
+		for (IVP_Compact_Edge e = P.get_prev().get_opposite(); ; e = e.get_prev().get_opposite())
 		{
-			IVP_U_Float_Point* p_next_object = IVP_Compact_Ledge_Solver.give_object_coords(e->get_next(), m_cache_P);
+			ref readonly IVP_U_Float_Point p_next_object = ref IVP_Compact_Ledge_Solver.give_object_coords(e.get_next(), m_cache_P);
 			IVP_U_Point vec_object = default;
-			vec_object.subtract(in *p_next_object, in *p_object);
+			vec_object.subtract(in p_next_object, in p_object);
 			IVP_DOUBLE grad = hesse_in_P_object.dot_product(in vec_object);
 			IVP_DOUBLE qlen = vec_object.quad_length();
 			IVP_DOUBLE ilen = IVP_Inline_Math.isqrt_float(qlen);
@@ -322,10 +321,10 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			if (grad < max_grad_change)
 			{
 				pf_npf_solver.vec_object.set_multiple(in vec_object, ilen);
-				IVP_BOOL found_flag;
+				bool found_flag;
 				found_flag = pf_npf_solver.find_first_t_for_value_max_dev(sec_dist, t_now, event_time_out, 0,
-					cache_P, cache_F, ref grad, ref event_time_out);
-				if (found_flag != IVP_FALSE)
+					cache_P, cache_F, grad, ref event_time_out);
+				if (found_flag)
 				{
 					event_type_out = IVP_COLL_PF_NPF;
 				}
@@ -334,7 +333,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		}
 	}
 
-	protected void calc_next_event_BF(IVP_Compact_Edge* F,
+	protected void calc_next_event_BF(IVP_Compact_Edge F,
 		IVP_Cache_Object m_cache_B,
 		IVP_Cache_Ledge_Point m_cache_F)
 	{
@@ -345,7 +344,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		IVP_3D_Solver_PF_COLL pf_coll_solver = new IVP_3D_Solver_PF_COLL();
 		{
 			pf_coll_solver.point_object.set_to_zero();
-			pf_coll_solver.point_of_area_object.set(in *IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_F));
+			pf_coll_solver.point_of_area_object.set(in IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_F));
 
 			IVP_Compact_Ledge_Solver.calc_hesse_vec_object_not_normized(F, m_cache_F.get_compact_ledge(), ref pf_coll_solver.hesse_of_area_object);
 			pf_coll_solver.hesse_of_area_object.fast_normize();
@@ -356,17 +355,17 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			IVP_DOUBLE real_coll = ivp_mindist_settings.real_coll_dist + 0.5f * radius;
 			IVP_DOUBLE now_len = mindist.len_numerator + radius;
 
-			IVP_BOOL result = pf_coll_solver.find_first_t_for_value_coll(sec_dist, real_coll, t_now, t_max,
-				cache_P, cache_F, ref now_len, ref event_time_out);
-			if (result != IVP_FALSE)
+			bool result = pf_coll_solver.find_first_t_for_value_coll(sec_dist, real_coll, t_now, t_max,
+				cache_P, cache_F, now_len, ref event_time_out);
+			if (result)
 			{
 				event_type_out = IVP_COLL_PF_COLL;
 			}
 		}
 	}
 
-	protected void calc_next_event_KK(IVP_Compact_Edge* K,
-		IVP_Compact_Edge* L,
+	protected void calc_next_event_KK(IVP_Compact_Edge K,
+		IVP_Compact_Edge L,
 		IVP_Cache_Ledge_Point m_cache_K,
 		IVP_Cache_Ledge_Point m_cache_L)
 	{
@@ -385,18 +384,18 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		int side;
 
 		{
-			IVP_U_Float_Point* k = IVP_Compact_Ledge_Solver.give_object_coords(K, m_cache_K);
-			IVP_U_Float_Point* kn = IVP_Compact_Ledge_Solver.give_object_coords(K->get_next(), m_cache_K);
-			IVP_U_Float_Point* l = IVP_Compact_Ledge_Solver.give_object_coords(L, m_cache_L);
-			IVP_U_Float_Point* ln = IVP_Compact_Ledge_Solver.give_object_coords(L->get_next(), m_cache_L);
+			ref readonly IVP_U_Float_Point k = ref IVP_Compact_Ledge_Solver.give_object_coords(K, m_cache_K);
+			ref readonly IVP_U_Float_Point kn = ref IVP_Compact_Ledge_Solver.give_object_coords(K.get_next(), m_cache_K);
+			ref readonly IVP_U_Float_Point l = ref IVP_Compact_Ledge_Solver.give_object_coords(L, m_cache_L);
+			ref readonly IVP_U_Float_Point ln = ref IVP_Compact_Ledge_Solver.give_object_coords(L.get_next(), m_cache_L);
 
-			solver_kk_coll.k_vec_object.subtract(in *kn, in *k);
+			solver_kk_coll.k_vec_object.subtract(in kn, in k);
 			solver_kk_coll.k_vec_object.fast_normize();
-			solver_kk_coll.l_vec_object.subtract(in *ln, in *l);
+			solver_kk_coll.l_vec_object.subtract(in ln, in l);
 			solver_kk_coll.l_vec_object.fast_normize();
 
-			solver_kk_coll.k_point_object.set(in *k);
-			solver_kk_coll.l_point_object.set(in *l);
+			solver_kk_coll.k_point_object.set(in k);
+			solver_kk_coll.l_point_object.set(in l);
 			solver_kk_coll.set_max_deviation(this.max_coll_speed);
 
 			{
@@ -420,11 +419,11 @@ public unsafe partial class IVP_Mindist_Event_Solver
 				}
 			}
 
-			IVP_BOOL found =
+			bool found =
 				solver_kk_coll.find_first_t_for_value_coll(mindist.get_coll_dist(), ivp_mindist_settings.real_coll_dist,
 					t_now, event_time_out,
-					cache_K, cache_L, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-			if (found != IVP_FALSE)
+					cache_K, cache_L, null, ref event_time_out);
+			if (found)
 			{
 				event_type_out = IVP_COLL_KK_COLL;
 			}
@@ -436,20 +435,20 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			solver_kk_parallel.l_vec_object.set(in solver_kk_coll.l_vec_object);
 			IVP_DOUBLE dev = sum_abs_omega + sum_abs_omega;
 			solver_kk_parallel.set_max_deviation(dev + P_DOUBLE_EPS);
-			IVP_BOOL found =
+			bool found =
 				solver_kk_parallel.find_first_t_for_value_max_dev(P_DOUBLE_EPS,
 					t_now, event_time_out, 0,
-					cache_K, cache_L, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-			if (found != IVP_FALSE)
+					cache_K, cache_L, null, ref event_time_out);
+			if (found)
 			{
 				event_type_out = IVP_COLL_KK_PARALLEL;
 			}
 		}
 
-		IVP_Compact_Edge** F = stackalloc IVP_Compact_Edge*[4];
-		F[0] = K->get_opposite();
+		IVP_Array4<IVP_Compact_Edge> F = default;
+		F[0] = K.get_opposite();
 		F[1] = K;
-		F[2] = L->get_opposite();
+		F[2] = L.get_opposite();
 		F[3] = L;
 
 		ref IVP_U_Point edge_object(int i)
@@ -458,7 +457,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			return ref solver_kk_coll.k_vec_object;
 		}
 
-		Span<int> reversed = stackalloc int[4];
+		IVP_Array4<int> reversed = default;
 		reversed[0] = side;
 		reversed[1] = 1 - side;
 		reversed[2] = side;
@@ -489,7 +488,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			{
 				solver_KK_PF.vec_object.set(in edge_object(i));
 			}
-			IVP_Compact_Edge* f = F[i];
+			IVP_Compact_Edge f = F[i];
 			IVP_Compact_Ledge_Solver.calc_hesse_vec_object_not_normized(f, m_cache_tab[3 - i].get_compact_ledge(), ref solver_KK_PF.hesse_of_area_object);
 			solver_KK_PF.hesse_of_area_object.fast_normize();
 
@@ -497,18 +496,18 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			IVP_U_Matrix_Cache cache_F = cache_tab[3 - i];
 
 			IVP_DOUBLE sec_dist = -ivp_mindist_settings.mindist_change_force_dist * cache_e.core.inv_object_diameter;
-			IVP_BOOL found = solver_KK_PF.find_first_t_for_value_max_dev(sec_dist,
+			bool found = solver_KK_PF.find_first_t_for_value_max_dev(sec_dist,
 				t_now, event_time_out, 0,
-				cache_e, cache_F, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-			if (found != IVP_FALSE)
+				cache_e, cache_F, null, ref event_time_out);
+			if (found)
 			{
 				event_type_out = IVP_COLL_KK_PF;
 			}
 		}
 	}
 
-	protected void calc_next_event_PP(IVP_Compact_Edge* P,
-		IVP_Compact_Edge* P2,
+	protected void calc_next_event_PP(IVP_Compact_Edge P,
+		IVP_Compact_Edge P2,
 		IVP_Cache_Ledge_Point m_cache_P,
 		IVP_Cache_Ledge_Point m_cache_P2)
 	{
@@ -519,38 +518,38 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		IVP_Core solver_P2 = m_cache_P2.get_core();
 
 		event_time_out = t_max;
-		IVP_U_Float_Point** points_object = stackalloc IVP_U_Float_Point*[2];
-		IVP_U_Float_Point* p_object = IVP_Compact_Ledge_Solver.give_object_coords(P, m_cache_P);
-		IVP_U_Float_Point* p2_object = IVP_Compact_Ledge_Solver.give_object_coords(P2, m_cache_P2);
+		IVP_Array2<IVP_U_Float_Point> points_object = default;
+		ref readonly IVP_U_Float_Point p_object = ref IVP_Compact_Ledge_Solver.give_object_coords(P, m_cache_P);
+		ref readonly IVP_U_Float_Point p2_object = ref IVP_Compact_Ledge_Solver.give_object_coords(P2, m_cache_P2);
 		points_object[0] = p_object;
 		points_object[1] = p2_object;
 		{
 			IVP_3D_Solver_DISTANCE_OF_TWO_POINTS solver_pp_coll = new IVP_3D_Solver_DISTANCE_OF_TWO_POINTS();
-			solver_pp_coll.A_object.set(in *p_object);
-			solver_pp_coll.B_object.set(in *p2_object);
+			solver_pp_coll.A_object.set(in p_object);
+			solver_pp_coll.B_object.set(in p2_object);
 
 			solver_pp_coll.normized_direction_world_at_t0.set_multiple(in mindist.contact_plane, -1);
 			solver_pp_coll.set_max_deviation(this.max_coll_speed);
 			IVP_FLOAT radius = mindist.sum_extra_radius;
-			IVP_BOOL found =
+			bool found =
 				solver_pp_coll.find_first_t_for_value_coll(mindist.get_coll_dist() + radius,
 					ivp_mindist_settings.real_coll_dist + radius * 0.5f,
 					t_now, t_max,
-					cache_P, cache_P2, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-			if (found != IVP_FALSE)
+					cache_P, cache_P2, null, ref event_time_out);
+			if (found)
 			{
 				event_type_out = IVP_COLL_PP_COLL;
 			}
 		}
 		{
-			Span<IVP_DOUBLE> deviation = stackalloc IVP_DOUBLE[2];
+			IVP_Array2<IVP_DOUBLE> deviation = default;
 			IVP_DOUBLE neg_maximal_safe_s_value;
 			{
 				IVP_DOUBLE max_dist_PP = mindist.get_length();
 				max_dist_PP += this.worst_case_speed * (event_time_out - t_now);
 
-				IVP_DOUBLE speed_P = p_object->fast_real_length() * solver_P.abs_omega + solver_P.current_speed;
-				IVP_DOUBLE speed_P2 = p2_object->fast_real_length() * solver_P2.abs_omega + solver_P2.current_speed;
+				IVP_DOUBLE speed_P = p_object.fast_real_length() * solver_P.abs_omega + solver_P.current_speed;
+				IVP_DOUBLE speed_P2 = p2_object.fast_real_length() * solver_P2.abs_omega + solver_P2.current_speed;
 				deviation[0] = speed_P + speed_P2 + max_dist_PP * solver_P2.abs_omega;
 				deviation[1] = speed_P + speed_P2 + max_dist_PP * solver_P.abs_omega;
 
@@ -568,27 +567,27 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			mcache[0] = m_cache_P;
 			mcache[1] = m_cache_P2;
 
-			IVP_Compact_Edge** Point = stackalloc IVP_Compact_Edge*[2];
+			IVP_Array2<IVP_Compact_Edge> Point = default;
 			Point[0] = P;
 			Point[1] = P2;
 
 			for (int j = 0; j < 2; j++)
 			{
-				IVP_Compact_Edge* point2 = Point[1 - j];
+				IVP_Compact_Edge point2 = Point[1 - j];
 
-				IVP_U_Float_Point* p0 = points_object[j];
-				IVP_U_Float_Point* p1 = points_object[1 - j];
+				ref readonly IVP_U_Float_Point p0 = ref points_object[j];
+				ref readonly IVP_U_Float_Point p1 = ref points_object[1 - j];
 
 				IVP_3D_Solver_S_VALS solver_pp_pk = new IVP_3D_Solver_S_VALS();
-				solver_pp_pk.P_object.set(in *p0);
-				solver_pp_pk.K_object.set(in *p1);
+				solver_pp_pk.P_object.set(in p0);
+				solver_pp_pk.K_object.set(in p1);
 				solver_pp_pk.set_max_deviation(deviation[j]);
 
-				for (IVP_Compact_Edge* e = point2->get_prev()->get_opposite(); ; e = e->get_prev()->get_opposite())
+				for (IVP_Compact_Edge e = point2.get_prev().get_opposite(); ; e = e.get_prev().get_opposite())
 				{
-					IVP_U_Float_Point* epn = IVP_Compact_Ledge_Solver.give_object_coords(e->get_next(), mcache[1 - j]);
+					ref readonly IVP_U_Float_Point epn = ref IVP_Compact_Ledge_Solver.give_object_coords(e.get_next(), mcache[1 - j]);
 
-					solver_pp_pk.K_vec_object.subtract(in *epn, in *p1);
+					solver_pp_pk.K_vec_object.subtract(in epn, in p1);
 					IVP_DOUBLE qlen = solver_pp_pk.K_vec_object.quad_length();
 					IVP_DOUBLE inv_len = IVP_Inline_Math.isqrt_float(qlen);
 					solver_pp_pk.K_vec_object.mult(inv_len);
@@ -596,7 +595,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 					IVP_DOUBLE sec_dist = neg_maximal_safe_s_value * qlen * inv_len;
 
 					if (solver_pp_pk.find_first_t_for_value_max_dev(sec_dist, t_now, event_time_out, 0,
-						cache[j], cache[1 - j], ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out) != IVP_FALSE)
+						cache[j], cache[1 - j], null, ref event_time_out))
 					{
 						event_type_out = IVP_COLL_PP_PK;
 					}
@@ -606,7 +605,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		}
 	}
 
-	protected void calc_next_event_BP(IVP_Ball ball, IVP_Compact_Edge* P2,
+	protected void calc_next_event_BP(IVP_Ball ball, IVP_Compact_Edge P2,
 		IVP_Cache_Object m_cache_B,
 		IVP_Cache_Ledge_Point m_cache_P2)
 	{
@@ -619,23 +618,23 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		event_time_out = t_max;
 
 		IVP_U_Point p_object = default; p_object.set_to_zero();
-		IVP_U_Float_Point* p2_object = IVP_Compact_Ledge_Solver.give_object_coords(P2, m_cache_P2);
+		ref readonly IVP_U_Float_Point p2_object = ref IVP_Compact_Ledge_Solver.give_object_coords(P2, m_cache_P2);
 
 		{
 			IVP_3D_Solver_DISTANCE_OF_TWO_POINTS solver_pp_coll = new IVP_3D_Solver_DISTANCE_OF_TWO_POINTS();
 			solver_pp_coll.A_object.set(in p_object);
-			solver_pp_coll.B_object.set(in *p2_object);
+			solver_pp_coll.B_object.set(in p2_object);
 
 			solver_pp_coll.normized_direction_world_at_t0.set_multiple(in mindist.contact_plane, -1);
 
 			solver_pp_coll.set_max_deviation(this.max_coll_speed);
 			IVP_FLOAT radius = mindist.sum_extra_radius;
-			IVP_BOOL found =
+			bool found =
 				solver_pp_coll.find_first_t_for_value_coll(mindist.get_coll_dist() + radius,
 					ivp_mindist_settings.real_coll_dist + radius * 0.5f,
 					t_now, t_max,
-					cache_P, cache_P2, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-			if (found != IVP_FALSE)
+					cache_P, cache_P2, null, ref event_time_out);
+			if (found)
 			{
 				event_type_out = IVP_COLL_PP_COLL;
 			}
@@ -649,7 +648,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 				max_dist_PP += this.worst_case_speed * (event_time_out - t_now);
 
 				IVP_DOUBLE speed_P = solver_P.current_speed;
-				IVP_DOUBLE speed_P2 = p2_object->fast_real_length() * solver_P2.abs_omega + solver_P2.current_speed;
+				IVP_DOUBLE speed_P2 = p2_object.fast_real_length() * solver_P2.abs_omega + solver_P2.current_speed;
 				deviation = speed_P + speed_P2 + max_dist_PP * solver_P2.abs_omega;
 
 				IVP_DOUBLE inv_object_diameter = m_cache_P2.get_core().inv_object_diameter;
@@ -661,21 +660,21 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			{
 				IVP_3D_Solver_S_VALS solver_pp_pk = new IVP_3D_Solver_S_VALS();
 				solver_pp_pk.P_object.set(in p_object);
-				solver_pp_pk.K_object.set(in *p2_object);
+				solver_pp_pk.K_object.set(in p2_object);
 				solver_pp_pk.set_max_deviation(deviation);
 
-				for (IVP_Compact_Edge* e = P2->get_prev()->get_opposite(); ; e = e->get_prev()->get_opposite())
+				for (IVP_Compact_Edge e = P2.get_prev().get_opposite(); ; e = e.get_prev().get_opposite())
 				{
-					IVP_U_Float_Point* epn = IVP_Compact_Ledge_Solver.give_object_coords(e->get_next(), m_cache_P2);
+					ref readonly IVP_U_Float_Point epn = ref IVP_Compact_Ledge_Solver.give_object_coords(e.get_next(), m_cache_P2);
 
-					solver_pp_pk.K_vec_object.subtract(in *epn, in *p2_object);
+					solver_pp_pk.K_vec_object.subtract(in epn, in p2_object);
 					IVP_DOUBLE qlen = solver_pp_pk.K_vec_object.quad_length();
 					IVP_DOUBLE inv_len = IVP_Inline_Math.isqrt_float(qlen);
 					solver_pp_pk.K_vec_object.mult(inv_len);
 					IVP_DOUBLE sec_dist = neg_maximal_safe_s_value * qlen * inv_len;
 
 					if (solver_pp_pk.find_first_t_for_value_max_dev(sec_dist, t_now, event_time_out, 0,
-						cache_P, cache_P2, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out) != IVP_FALSE)
+						cache_P, cache_P2, null, ref event_time_out))
 					{
 						event_type_out = IVP_COLL_PP_PK;
 					}
@@ -705,20 +704,20 @@ public unsafe partial class IVP_Mindist_Event_Solver
 
 			solver_pp_coll.set_max_deviation(this.max_coll_speed);
 			IVP_FLOAT radius = mindist.sum_extra_radius;
-			IVP_BOOL found =
+			bool found =
 				solver_pp_coll.find_first_t_for_value_coll(mindist.get_coll_dist() + radius,
 					ivp_mindist_settings.real_coll_dist + radius * 0.5f,
 					t_now, t_max,
-					cache_A, cache_B, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-			if (found != IVP_FALSE)
+					cache_A, cache_B, null, ref event_time_out);
+			if (found)
 			{
 				event_type_out = IVP_COLL_PP_COLL;
 			}
 		}
 	}
 
-	protected void calc_next_event_PK(IVP_Compact_Edge* P,
-		IVP_Compact_Edge* K,
+	protected void calc_next_event_PK(IVP_Compact_Edge P,
+		IVP_Compact_Edge K,
 		IVP_Cache_Ledge_Point m_cache_P,
 		IVP_Cache_Ledge_Point m_cache_K)
 	{
@@ -732,16 +731,16 @@ public unsafe partial class IVP_Mindist_Event_Solver
 
 		event_time_out = t_max;
 
-		IVP_U_Float_Point* p_object = IVP_Compact_Ledge_Solver.give_object_coords(P, m_cache_P);
+		ref readonly IVP_U_Float_Point p_object = ref IVP_Compact_Ledge_Solver.give_object_coords(P, m_cache_P);
 
 		{
 			IVP_3D_Solver_PK_COLL solver_pk_coll = new IVP_3D_Solver_PK_COLL();
-			IVP_U_Float_Point* k_object = IVP_Compact_Ledge_Solver.give_object_coords(K, m_cache_K);
-			IVP_U_Float_Point* kn_object = IVP_Compact_Ledge_Solver.give_object_coords(K->get_next(), m_cache_K);
+			ref readonly IVP_U_Float_Point k_object = ref IVP_Compact_Ledge_Solver.give_object_coords(K, m_cache_K);
+			ref readonly IVP_U_Float_Point kn_object = ref IVP_Compact_Ledge_Solver.give_object_coords(K.get_next(), m_cache_K);
 
-			solver_pk_coll.P_object.set(in *p_object);
-			solver_pk_coll.K_object.set(in *k_object);
-			solver_pk_coll.K_vec_object.subtract(in *kn_object, in *k_object);
+			solver_pk_coll.P_object.set(in p_object);
+			solver_pk_coll.K_object.set(in k_object);
+			solver_pk_coll.K_vec_object.subtract(in kn_object, in k_object);
 			solver_pk_coll.K_vec_object.fast_normize();
 			solver_pk_coll.set_max_deviation(this.max_coll_speed);
 			IVP_FLOAT radius = mindist.sum_extra_radius;
@@ -764,12 +763,12 @@ public unsafe partial class IVP_Mindist_Event_Solver
 				solver_pk_coll.K_Lot_object.normize();
 			}
 
-			IVP_BOOL found =
+			bool found =
 				solver_pk_coll.find_first_t_for_value_coll(mindist.get_coll_dist() + radius,
 					ivp_mindist_settings.real_coll_dist + radius * 0.9f,
 					t_now, t_max,
-					cache_P, cache_K, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-			if (found != IVP_FALSE)
+					cache_P, cache_K, null, ref event_time_out);
+			if (found)
 			{
 				event_type_out = IVP_COLL_PK_COLL;
 			}
@@ -779,33 +778,33 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			IVP_3D_Solver_PF_COLL solver_pk_pf = new IVP_3D_Solver_PF_COLL();
 			solver_pk_pf.set_max_deviation(this.worst_case_speed);
 
-			solver_pk_pf.point_object.set(in *p_object);
+			solver_pk_pf.point_object.set(in p_object);
 
-			IVP_Compact_Edge** FF = stackalloc IVP_Compact_Edge*[2];
+			IVP_Array2<IVP_Compact_Edge> FF = default;
 			FF[0] = K;
-			FF[1] = K->get_opposite();
+			FF[1] = K.get_opposite();
 
 			int i;
 			for (i = 0; i <= 1; i++)
 			{
-				IVP_Compact_Edge* F = FF[i];
+				IVP_Compact_Edge F = FF[i];
 				IVP_U_Point v0 = default;
-				IVP_U_Float_Point* f_object = IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_K);
-				IVP_U_Float_Point* fn_object = IVP_Compact_Ledge_Solver.give_object_coords(F->get_next(), m_cache_K);
-				IVP_U_Float_Point* fp_object = IVP_Compact_Ledge_Solver.give_object_coords(F->get_prev(), m_cache_K);
-				v0.subtract(in *fn_object, in *f_object);
+				ref readonly IVP_U_Float_Point f_object = ref IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_K);
+				ref readonly IVP_U_Float_Point fn_object = ref IVP_Compact_Ledge_Solver.give_object_coords(F.get_next(), m_cache_K);
+				ref readonly IVP_U_Float_Point fp_object = ref IVP_Compact_Ledge_Solver.give_object_coords(F.get_prev(), m_cache_K);
+				v0.subtract(in fn_object, in f_object);
 				IVP_U_Point fhesse_vec = default;
-				fhesse_vec.inline_set_vert_to_area_defined_by_three_points(in *f_object, in *fp_object, in *fn_object);
+				fhesse_vec.inline_set_vert_to_area_defined_by_three_points(in f_object, in fp_object, in fn_object);
 				solver_pk_pf.hesse_of_area_object.calc_cross_product(in v0, in fhesse_vec);
 				solver_pk_pf.hesse_of_area_object.normize();
 
-				solver_pk_pf.point_of_area_object.set(in *f_object);
+				solver_pk_pf.point_of_area_object.set(in f_object);
 
 				IVP_DOUBLE sec_dist = -ivp_mindist_settings.mindist_change_force_dist;
-				IVP_BOOL found_flag =
+				bool found_flag =
 					solver_pk_pf.find_first_t_for_value_max_dev(sec_dist, t_now, event_time_out, 0,
-						cache_P, cache_K, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-				if (found_flag != IVP_FALSE)
+						cache_P, cache_K, null, ref event_time_out);
+				if (found_flag)
 				{
 					event_type_out = IVP_COLL_PK_PF;
 				}
@@ -819,20 +818,20 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			IVP_DOUBLE mindist_PK = dist_PK_now - this.worst_case_speed * (event_time_out - t_now);
 			if (mindist_PK < P_RES_EPS) mindist_PK = P_RES_EPS;
 
-			IVP_U_Float_Point* spp = p_object;
-			IVP_DOUBLE speed_P = spp->fast_real_length() * solver_P.abs_omega + m_cache_P.get_core().current_speed;
+			ref readonly IVP_U_Float_Point spp = ref p_object;
+			IVP_DOUBLE speed_P = spp.fast_real_length() * solver_P.abs_omega + m_cache_P.get_core().current_speed;
 			IVP_DOUBLE speed_K = m_cache_K.get_core().max_surface_rot_speed * solver_K.abs_omega + m_cache_K.get_core().current_speed;
 			max_dev = (speed_P + speed_K) / mindist_PK + sum_abs_omega;
 		}
 
 		{
 			IVP_3D_Solver_PK_KK solver_pk_kk = new IVP_3D_Solver_PK_KK();
-			IVP_U_Float_Point* k_object = IVP_Compact_Ledge_Solver.give_object_coords(K, m_cache_K);
-			IVP_U_Float_Point* kn_object = IVP_Compact_Ledge_Solver.give_object_coords(K->get_next(), m_cache_K);
+			ref readonly IVP_U_Float_Point k_object = ref IVP_Compact_Ledge_Solver.give_object_coords(K, m_cache_K);
+			ref readonly IVP_U_Float_Point kn_object = ref IVP_Compact_Ledge_Solver.give_object_coords(K.get_next(), m_cache_K);
 
-			solver_pk_kk.P_object.set(in *p_object);
-			solver_pk_kk.K_object.set(in *k_object);
-			solver_pk_kk.K_vec_object.subtract(in *kn_object, in *k_object);
+			solver_pk_kk.P_object.set(in p_object);
+			solver_pk_kk.K_object.set(in k_object);
+			solver_pk_kk.K_vec_object.subtract(in kn_object, in k_object);
 			solver_pk_kk.K_vec_object.fast_normize();
 			solver_pk_kk.set_max_deviation(max_dev);
 			IVP_DOUBLE dist;
@@ -847,17 +846,17 @@ public unsafe partial class IVP_Mindist_Event_Solver
 			}
 			IVP_DOUBLE sec_dist = -0.3f * dist * (m_cache_K.get_core().inv_object_diameter * 2.0f);
 
-			for (IVP_Compact_Edge* e = P->get_prev()->get_opposite(); ; e = e->get_prev()->get_opposite())
+			for (IVP_Compact_Edge e = P.get_prev().get_opposite(); ; e = e.get_prev().get_opposite())
 			{
-				IVP_U_Float_Point* en_object = IVP_Compact_Ledge_Solver.give_object_coords(e->get_next(), m_cache_P);
+				ref readonly IVP_U_Float_Point en_object = ref IVP_Compact_Ledge_Solver.give_object_coords(e.get_next(), m_cache_P);
 
-				solver_pk_kk.P_ne_vec_object.subtract(in *en_object, in *p_object);
+				solver_pk_kk.P_ne_vec_object.subtract(in en_object, in p_object);
 				solver_pk_kk.P_ne_vec_object.fast_normize();
 
-				IVP_BOOL found_flag =
+				bool found_flag =
 					solver_pk_kk.find_first_t_for_value_max_dev(sec_dist, t_now, event_time_out, 0,
-						cache_P, cache_K, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-				if (found_flag != IVP_FALSE)
+						cache_P, cache_K, null, ref event_time_out);
+				if (found_flag)
 				{
 					event_type_out = IVP_COLL_PK_KK;
 				}
@@ -866,7 +865,7 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		}
 	}
 
-	protected void calc_next_event_BK(IVP_Compact_Edge* K,
+	protected void calc_next_event_BK(IVP_Compact_Edge K,
 		IVP_Cache_Object m_cache_B,
 		IVP_Cache_Ledge_Point m_cache_K)
 	{
@@ -880,12 +879,12 @@ public unsafe partial class IVP_Mindist_Event_Solver
 
 		{
 			IVP_3D_Solver_PK_COLL solver_pk_coll = new IVP_3D_Solver_PK_COLL();
-			IVP_U_Float_Point* k_object = IVP_Compact_Ledge_Solver.give_object_coords(K, m_cache_K);
-			IVP_U_Float_Point* kn_object = IVP_Compact_Ledge_Solver.give_object_coords(K->get_next(), m_cache_K);
+			ref readonly IVP_U_Float_Point k_object = ref IVP_Compact_Ledge_Solver.give_object_coords(K, m_cache_K);
+			ref readonly IVP_U_Float_Point kn_object = ref IVP_Compact_Ledge_Solver.give_object_coords(K.get_next(), m_cache_K);
 
 			solver_pk_coll.P_object.set(in p_object);
-			solver_pk_coll.K_object.set(in *k_object);
-			solver_pk_coll.K_vec_object.subtract(in *kn_object, in *k_object);
+			solver_pk_coll.K_object.set(in k_object);
+			solver_pk_coll.K_vec_object.subtract(in kn_object, in k_object);
 			solver_pk_coll.K_vec_object.fast_normize();
 			solver_pk_coll.set_max_deviation(this.max_coll_speed);
 			IVP_FLOAT radius = mindist.sum_extra_radius;
@@ -908,12 +907,12 @@ public unsafe partial class IVP_Mindist_Event_Solver
 				solver_pk_coll.K_Lot_object.normize();
 			}
 
-			IVP_BOOL found =
+			bool found =
 				solver_pk_coll.find_first_t_for_value_coll(mindist.get_coll_dist() + radius,
 					ivp_mindist_settings.real_coll_dist + radius * 0.9f,
 					t_now, t_max,
-					cache_P, cache_K, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-			if (found != IVP_FALSE)
+					cache_P, cache_K, null, ref event_time_out);
+			if (found)
 			{
 				event_type_out = IVP_COLL_PK_COLL;
 			}
@@ -925,31 +924,31 @@ public unsafe partial class IVP_Mindist_Event_Solver
 
 			solver_pk_pf.point_object.set(in p_object);
 
-			IVP_Compact_Edge** FF = stackalloc IVP_Compact_Edge*[2];
+			IVP_Array2<IVP_Compact_Edge> FF = default;
 			FF[0] = K;
-			FF[1] = K->get_opposite();
+			FF[1] = K.get_opposite();
 
 			int i;
 			for (i = 0; i <= 1; i++)
 			{
-				IVP_Compact_Edge* F = FF[i];
+				IVP_Compact_Edge F = FF[i];
 				IVP_U_Point v0 = default;
-				IVP_U_Float_Point* f_object = IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_K);
-				IVP_U_Float_Point* fn_object = IVP_Compact_Ledge_Solver.give_object_coords(F->get_next(), m_cache_K);
-				IVP_U_Float_Point* fp_object = IVP_Compact_Ledge_Solver.give_object_coords(F->get_prev(), m_cache_K);
-				v0.subtract(in *fn_object, in *f_object);
+				ref readonly IVP_U_Float_Point f_object = ref IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_K);
+				ref readonly IVP_U_Float_Point fn_object = ref IVP_Compact_Ledge_Solver.give_object_coords(F.get_next(), m_cache_K);
+				ref readonly IVP_U_Float_Point fp_object = ref IVP_Compact_Ledge_Solver.give_object_coords(F.get_prev(), m_cache_K);
+				v0.subtract(in fn_object, in f_object);
 				IVP_U_Point fhesse_vec = default;
-				fhesse_vec.inline_set_vert_to_area_defined_by_three_points(in *f_object, in *fp_object, in *fn_object);
+				fhesse_vec.inline_set_vert_to_area_defined_by_three_points(in f_object, in fp_object, in fn_object);
 				solver_pk_pf.hesse_of_area_object.calc_cross_product(in v0, in fhesse_vec);
 				solver_pk_pf.hesse_of_area_object.normize();
 
-				solver_pk_pf.point_of_area_object.set(in *f_object);
+				solver_pk_pf.point_of_area_object.set(in f_object);
 
 				IVP_DOUBLE sec_dist = -ivp_mindist_settings.mindist_change_force_dist;
-				IVP_BOOL found_flag =
+				bool found_flag =
 					solver_pk_pf.find_first_t_for_value_max_dev(sec_dist, t_now, event_time_out, 0,
-						cache_P, cache_K, ref Unsafe.NullRef<IVP_DOUBLE>(), ref event_time_out);
-				if (found_flag != IVP_FALSE)
+						cache_P, cache_K, null, ref event_time_out);
+				if (found_flag)
 				{
 					event_type_out = IVP_COLL_PK_PF;
 				}
@@ -964,10 +963,10 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		syn0 = mim.mindist.get_synapse(0);
 		syn1 = mim.mindist.get_synapse(1);
 
-		IVP_Compact_Edge* e1 = syn1.edge;
+		IVP_Compact_Edge e1 = syn1.edge;
 		IVP_Ball ball = syn0.get_object().to_ball();
 		IVP_Cache_Object m_cache_0 = ball.get_cache_object();
-		IVP_Cache_Ledge_Point m_cache_1 = new IVP_Cache_Ledge_Point(syn1.get_object().to_poly(), e1->get_compact_ledge());
+		IVP_Cache_Ledge_Point m_cache_1 = new IVP_Cache_Ledge_Point(syn1.get_object().to_poly(), e1.get_compact_ledge());
 
 		mim.event_type_out = IVP_COLL_NONE;
 
@@ -1016,11 +1015,11 @@ public unsafe partial class IVP_Mindist_Event_Solver
 		syn0 = mim.mindist.get_sorted_synapse(0);
 		syn1 = mim.mindist.get_sorted_synapse(1);
 
-		IVP_Compact_Edge* e0 = syn0.edge;
-		IVP_Compact_Edge* e1 = syn1.edge;
+		IVP_Compact_Edge e0 = syn0.edge;
+		IVP_Compact_Edge e1 = syn1.edge;
 
-		IVP_Cache_Ledge_Point m_cache_0 = new IVP_Cache_Ledge_Point(syn0.get_object().to_poly(), e0->get_compact_ledge());
-		IVP_Cache_Ledge_Point m_cache_1 = new IVP_Cache_Ledge_Point(syn1.get_object().to_poly(), e1->get_compact_ledge());
+		IVP_Cache_Ledge_Point m_cache_0 = new IVP_Cache_Ledge_Point(syn0.get_object().to_poly(), e0.get_compact_ledge());
+		IVP_Cache_Ledge_Point m_cache_1 = new IVP_Cache_Ledge_Point(syn1.get_object().to_poly(), e1.get_compact_ledge());
 
 		mim.event_type_out = IVP_COLL_NONE;
 

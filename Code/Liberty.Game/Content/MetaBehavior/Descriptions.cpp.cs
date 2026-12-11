@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System;
 
 public partial class MetaBehavior
 {
@@ -47,20 +49,14 @@ public partial class MetaBehaviorParams
     {
         home = this.home;
         destination = this.destination;
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref home_base))
-        {
-            home_base = this.home_base;
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref destination_base))
-            {
-                destination_base = this.destination_base;
-            }
-        }
+        home_base = this.home_base;
+        destination_base = this.destination_base;
     }
 
     public BaseInfo? find_base(uint @object, int rep)
     {
         uint @base = 0;
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
 
         Pub.SpaceObj.GetType(@object, ref type);
         if ((type & OBJ_JUMP_GATE) != 0)
@@ -73,18 +69,17 @@ public partial class MetaBehaviorParams
             uint count = 0;
             Pub.GetBases(system, ids, 20, ref count);
 
-            StdVector<uint> candidates = new(ids.Slice(0, (int)count));
-            while (!candidates.empty() && @base == 0)
+            List<uint> candidates = new(ids.Slice(0, (int)count).ToArray());
+            while (candidates.Count > 0 && @base == 0)
             {
-                int size = candidates.size();
-                StdVector<uint>.Iterator it = candidates.begin() + size * CRuntime.rand() / 0x8000;
-                if (BaseHasFaction(rep, it.Value))
+                int pick = GameRandom.Next(candidates.Count);
+                if (BaseHasFaction(rep, candidates[pick]))
                 {
-                    @base = it.Value;
+                    @base = candidates[pick];
                 }
                 else
                 {
-                    candidates.erase(it);
+                    candidates.RemoveAt(pick);
                 }
             }
         }
@@ -133,11 +128,11 @@ public partial class GotoGuideDef
         }
         if (!ini.is_value_empty(9))
         {
-            if (CRuntime.StrICmp(ini.get_value_string(9), "NORMAL") == 0)
+            if (string.Equals(ini.get_value_string(9), "NORMAL", StringComparison.OrdinalIgnoreCase))
             {
                 priority = 1;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(9), "ALWAYS_EXECUTE") == 0)
+            else if (string.Equals(ini.get_value_string(9), "ALWAYS_EXECUTE", StringComparison.OrdinalIgnoreCase))
             {
                 priority = 0;
             }
@@ -198,7 +193,7 @@ public static partial class Globals
         return MB_NOTHING;
     }
 
-    public static void CreateMetaBehavior(MetaBehaviorInfo? info, global::Liberty.Game.Runtime.ComPtr<MetaBehavior> behavior)
+    public static void CreateMetaBehavior(MetaBehaviorInfo? info, RefPtr<MetaBehavior> behavior)
     {
         MetaBehavior? created = null;
 
@@ -229,14 +224,14 @@ public static partial class Globals
                 break;
         }
 
-        behavior.Assign(created);
-        if (behavior.ptr != null)
+        behavior.CopyFrom(created);
+        if (behavior.@object != null)
         {
-            ((IRefCounted)behavior.ptr).Release();
+            ((RefCounted)behavior.@object).Release();
         }
     }
 
-    public static void ReadMetaBehaviorDefs(INI_Reader ini, RefList defs, ref ID_String nickname)
+    public static void ReadMetaBehaviorDefs(INI_Reader ini, List<MetaBehaviorDef> defs, ref ID_String nickname)
     {
         while (ini.read_value())
         {
@@ -246,25 +241,24 @@ public static partial class Globals
             }
             else if (!ini.is_value("system"))
             {
-                using global::Liberty.Game.Runtime.ComPtr<MetaBehaviorDef> def = new();
-                if (CRuntime.StrICmp(ini.get_name_ptr(), "MB_GOTOGUIDE") == 0)
+                MetaBehaviorDef def;
+                if (string.Equals(ini.get_name_ptr(), "MB_GOTOGUIDE", StringComparison.OrdinalIgnoreCase))
                 {
-                    def.Assign(new GotoGuideDef());
-                    def.ptr.type = MB_GOTO_GUIDE;
+                    def = new GotoGuideDef();
+                    def.type = MB_GOTO_GUIDE;
                 }
-                else if (CRuntime.StrICmp(ini.get_name_ptr(), "MB_DOCKGUIDE") == 0)
+                else if (string.Equals(ini.get_name_ptr(), "MB_DOCKGUIDE", StringComparison.OrdinalIgnoreCase))
                 {
-                    def.Assign(new DockGuideDef());
-                    def.ptr.type = MB_DOCK_GUIDE;
+                    def = new DockGuideDef();
+                    def.type = MB_DOCK_GUIDE;
                 }
                 else
                 {
                     continue;
                 }
 
-                def.ptr.read_section(ini);
-                defs.add(def.ptr);
-                ((IRefCounted)def.ptr).Release();
+                def.read_section(ini);
+                defs.Add(def);
             }
         }
     }

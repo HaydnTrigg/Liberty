@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class WeaponEntry
@@ -42,10 +43,10 @@ public partial class HUD_Status : HUD_Target_Base, ButtonScaler, HUDItem
     public WinControl?[] ammoTexts = new WinControl?[10];
     public WinControl? closeButton;
     public float refreshTimer;
-    public StdVector<WeaponEntry> weapons = new();
+    public List<WeaponEntry> weapons = [];
     public WinControl? minimizedFrame;
-    public int weaponListShown;
-    public int weaponListState;
+    public bool weaponListShown;
+    public bool weaponListState;
     public WinControl? repairButton;
     public WinControl? repairCount;
     public WinControl? batteryButton;
@@ -60,7 +61,7 @@ public partial class HUD_Status : HUD_Target_Base, ButtonScaler, HUDItem
     public bool modeTextShown;
     public WString cancelName = new();
     public WinControl? lootButton;
-    public StdVector<HardpointGroup> groups = new();
+    public List<HardpointGroup> groups = [];
 
     public ButtonScaler_State ButtonScaler_state { get; } = new();
 }

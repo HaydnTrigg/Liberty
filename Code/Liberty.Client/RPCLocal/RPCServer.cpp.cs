@@ -1,51 +1,33 @@
 
 namespace Liberty.Client.RPCLocal;
 using Liberty.Game.Network.Client;
-using static Liberty.Game.Network.Client.Globals;
 using static Liberty.Client.RPCLocal.Globals;
-using static Liberty.Client.RPCLocal.RPCServer_cpp;
 
 public partial class IServerImpl
 {
     public override bool Startup(SStartupInfo info)
     {
-        Client.clientDll = Text.Fit(info.clientDll, 259);
+        RpcLocalModule dll = RpcLocalModule.Current;
+        dll.Client.gameStartupClient = info.client;
+        dll.Client.gameStartupChatClient = info.chatClient;
 
-        server = null;
-
-        serverDll = Modules.Load("server.dll");
-        if (serverDll == null)
-        {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "RPCLocal/RPCServer.cpp", 74,
-                CFormat.Sprintf("Connect - failed to LoadLibrary(%s)\n", "server.dll"));
-            return false;
-        }
-
-        GetServerInterfaceProc? getServer = Modules.GetProcAddress<GetServerInterfaceProc>(serverDll, "GetServerInterface");
-        GetChatServerInterfaceProc? getChatServer = Modules.GetProcAddress<GetChatServerInterfaceProc>(serverDll, "GetChatServerInterface");
-
-        server = getServer != null ? getServer() : null;
-        IChatServer? chatServer = getChatServer != null ? getChatServer() : null;
-
-        if (server == null)
-        {
-            return false;
-        }
+        dll.serverModule = ServerModule.Load();
+        dll.server = dll.serverModule.Server;
+        IChatServer chatServer = dll.serverModule.Server;
 
         SStartupInfo local = info.Clone();
-        object? module = ThisModule();
-        local.clientDll = Text.Fit(module != null ? global::System.IO.Path.Combine(global::System.AppContext.BaseDirectory, RPCLOCAL_MODULE)
-            : global::System.Environment.ProcessPath ?? "", 259);
+        local.client = dll.Client;
+        local.chatClient = dll.Client;
 
-        if (!server.Startup(local))
+        if (!dll.server.Startup(local))
         {
             return false;
         }
 
-        global::Liberty.Game.Network.Globals.g_pServer = server;
-        global::Liberty.Game.Network.Globals.g_pChatServer = chatServer;
+        dll.Client.gameServer = dll.server;
+        dll.Client.gameChatServer = chatServer;
 
-        factory = GetPacketFactory();
+        factory = GetPacketFactory(ref dll.packetFactory);
         RegisterClientPackets(factory);
         RegisterCommonPackets(factory);
         return true;
@@ -53,44 +35,46 @@ public partial class IServerImpl
 
     public override void Shutdown()
     {
-        if (queue == null)
+        RpcLocalModule dll = RpcLocalModule.Current;
+        if (dll.queue == null)
         {
             return;
         }
 
-        if (server != null)
+        if (dll.server != null)
         {
-            server.Shutdown();
-            server = null;
+            dll.server.Shutdown();
+            dll.server = null;
         }
 
-        global::Liberty.Game.Network.Globals.g_pServer = null;
-        global::Liberty.Game.Network.Globals.g_pChatServer = null;
+        dll.Client.gameServer = null;
+        dll.Client.gameChatServer = null;
 
-        if (serverDll != null)
+        if (dll.serverModule != null)
         {
-            Modules.Free(serverDll);
-            serverDll = null;
+            dll.serverModule.Free();
+            dll.serverModule = null;
         }
 
-        queue = null;
+        dll.queue = null;
 
         if (factory != null)
         {
-            factory.Release();
+            factory.Release(ref dll.packetFactory);
             factory = null;
         }
 
-        Client.CloseConnection();
+        dll.Client.CloseConnection();
     }
 
     public override void Update()
     {
         GiveServerRunPermission();
+        RpcLocalModule dll = RpcLocalModule.Current;
 
-        while (queue != null)
+        while (dll.queue != null)
         {
-            CDAPacket? packet = queue.PopForClient();
+            CDAPacket? packet = dll.queue.PopForClient();
             if (packet == null)
             {
                 break;
@@ -100,39 +84,42 @@ public partial class IServerImpl
 
         WaitForClientRunPermission();
 
-        Client.DispatchMsgs();
+        dll.Client.DispatchMsgs();
     }
 
     public override void ElapseTime(float seconds)
     {
-        if (server != null)
+        RpcLocalModule dll = RpcLocalModule.Current;
+        if (dll.server != null)
         {
-            server.ElapseTime(seconds);
+            dll.server.ElapseTime(seconds);
         }
     }
 
-    public override void Connect(string? address, ref string password)
+    public override void Connect(string? address, string? password)
     {
-        if (queue == null)
+        RpcLocalModule dll = RpcLocalModule.Current;
+        if (dll.queue == null)
         {
-            queue = new CPacketQueue();
-            Client.connected = true;
+            dll.queue = new CPacketQueue();
+            dll.Client.connected = true;
         }
 
-        if (server != null)
+        if (dll.server != null)
         {
-            server.Connect(address, ref password);
+            dll.server.Connect(address, password);
         }
     }
 
     public override void DisConnect(uint client)
     {
-        if (server != null)
+        RpcLocalModule dll = RpcLocalModule.Current;
+        if (dll.server != null)
         {
-            server.DisConnect(client);
+            dll.server.DisConnect(client);
         }
 
-        Client.connected = false;
+        dll.Client.connected = false;
     }
 
     public override void OnConnect(uint client)
@@ -146,9 +133,10 @@ public partial class IServerImpl
             return;
         }
 
-        if (queue != null)
+        RpcLocalModule dll = RpcLocalModule.Current;
+        if (dll.queue != null)
         {
-            queue.PushToServer(packet);
+            dll.queue.PushToServer(packet);
         }
     }
 }
@@ -157,28 +145,13 @@ public static partial class Globals
 {
     public static CPacketQueue? GetConnection()
     {
-        return queue;
-    }
-
-    public static IServer? GetServerInterface()
-    {
-        return Server;
-    }
-
-    public static IChatServer? GetChatServerInterface()
-    {
-        return Server;
+        return RpcLocalModule.Current.queue;
     }
 }
 
-internal static partial class RPCServer_cpp
+public sealed partial class RpcLocalModule
 {
-    internal static object? serverDll;
-    internal static IServer? server;
-    internal static CPacketQueue? queue;
-
-    internal static object? ThisModule()
-    {
-        return Modules.Find(RPCLOCAL_MODULE);
-    }
+    internal ServerModule? serverModule;
+    internal IServer? server;
+    internal CPacketQueue? queue;
 }

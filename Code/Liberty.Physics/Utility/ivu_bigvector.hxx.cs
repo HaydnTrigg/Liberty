@@ -63,11 +63,3 @@ public class IVP_U_BigVector<T>
 		return elems[index];
 	}
 }
-
-public unsafe class IVP_U_BigVector_Ptr<T> : IVP_U_BigVector<nint> where T : unmanaged
-{
-	public IVP_U_BigVector_Ptr(int size = 0) : base(size) { }
-
-	public int add(T* elem) => add((nint)elem);
-	public new T* element_at(int index) => (T*)base.element_at(index);
-}

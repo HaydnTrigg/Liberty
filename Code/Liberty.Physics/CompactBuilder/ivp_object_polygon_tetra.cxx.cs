@@ -1,6 +1,6 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
-using System.Runtime.InteropServices;
 
 using static Liberty.Physics.ivp_object_polygon_tetra_cxx;
 
@@ -14,44 +14,18 @@ internal static class ivp_object_polygon_tetra_cxx
 
 	public const float IVP_MAX_SCAL_VAL = -1E-6f;
 
-	public static int p_count_reachable(P_Sur_2D_Point i_point)
-	{
-		int reached_counter = 0;
-
-		P_Sur_2D_Point point;
-		for (point = i_point; point != null && point.was_reached == 0; point = point.line_ref.end_point)
-		{
-			point.was_reached = 1;
-			reached_counter++;
-		}
-		return reached_counter;
-	}
-
 	public static IVP_DOUBLE p_ab_quad_length(P_Sur_2D_Point pa, P_Sur_2D_Point pb, P_Sur_2D_Point pc)
 	{
 		return pc.base_point.quad_distance_to(in pa.base_point) + pc.base_point.quad_distance_to(in pb.base_point);
 	}
 
-	public static void ivp_check_for_opposite(IVP_Hash hash, IVP_U_Vector<IVP_Tri_Edge> hash_edges, IVP_Poly_Point p0, IVP_Poly_Point p1, IVP_Tri_Edge edge)
+	public static void ivp_check_for_opposite(Dictionary<(IVP_Poly_Point, IVP_Poly_Point), IVP_Tri_Edge> hash, IVP_Poly_Point p0, IVP_Poly_Point p1, IVP_Tri_Edge edge)
 	{
-		Span<int> hashval = stackalloc int[2];
-		if (p0.serial < p1.serial)
-		{
-			hashval[0] = p0.serial;
-			hashval[1] = p1.serial;
-		}
-		else
-		{
-			hashval[0] = p1.serial;
-			hashval[1] = p0.serial;
-		}
-		IVP_Tri_Edge edge2;
-		nint edge2_index = hash.find(MemoryMarshal.AsBytes(hashval));
-		edge2 = edge2_index != 0 ? hash_edges.element_at((int)edge2_index - 1) : null;
+		(IVP_Poly_Point, IVP_Poly_Point) hashval = p0.serial < p1.serial ? (p0, p1) : (p1, p0);
+		IVP_Tri_Edge edge2 = hash.GetValueOrDefault(hashval);
 		if (edge2 == null)
 		{
-			hash_edges.add(edge);
-			hash.add(MemoryMarshal.AsBytes(hashval), hash_edges.len());
+			hash.Add(hashval, edge);
 		}
 		else
 		{
@@ -89,7 +63,7 @@ public partial class IVP_Triangle
 	{
 		next = prev = other_side = null;
 		pierced_triangle = null;
-		flags.is_hidden = 0;
+		flags.is_hidden = false;
 		three_edges[0] = new IVP_Tri_Edge();
 		three_edges[1] = new IVP_Tri_Edge();
 		three_edges[2] = new IVP_Tri_Edge();
@@ -144,24 +118,24 @@ public partial class P_Sur_2D_Line
 		}
 	}
 
-	public int point_lies_to_the_left(in IVP_U_Point i_point)
+	public bool point_lies_to_the_left(in IVP_U_Point i_point)
 	{
 		IVP_DOUBLE hesse_dist = this.hesse_dist_to_point(in i_point);
-		if (hesse_dist <= P_DOUBLE_EPS) return 0;
-		return 1;
+		if (hesse_dist <= P_DOUBLE_EPS) return false;
+		return true;
 	}
 
-	public int has_points(P_Sur_2D_Point point_a, P_Sur_2D_Point point_b = null)
+	public bool has_points(P_Sur_2D_Point point_a, P_Sur_2D_Point point_b = null)
 	{
 		if (point_b == null)
 		{
-			if ((start_point == point_a) || (end_point == point_a)) return 1;
-			return 0;
+			if ((start_point == point_a) || (end_point == point_a)) return true;
+			return false;
 		}
 
-		if ((start_point == point_a) && (end_point == point_b)) return 1;
-		if ((end_point == point_a) && (start_point == point_b)) return 1;
-		return 0;
+		if ((start_point == point_a) && (end_point == point_b)) return true;
+		if ((end_point == point_a) && (start_point == point_b)) return true;
+		return false;
 	}
 
 	public IVP_DOUBLE dist_to_point(in IVP_U_Point i_point)
@@ -190,7 +164,7 @@ public partial class P_Sur_2D_Line
 		return hesse_dist;
 	}
 
-	public int point_lies_in_interval(in IVP_U_Point i_point)
+	public bool point_lies_in_interval(in IVP_U_Point i_point)
 	{
 
 		IVP_DOUBLE line_abs_delta = IVP_Inline_Math.fabsd(delta_x);
@@ -200,9 +174,9 @@ public partial class P_Sur_2D_Line
 			IVP_DOUBLE point_delta = (i_point.k[0] - start_point.base_point.k[0]) * dx;
 			if (point_delta > P_CROSS_EPS && point_delta < line_abs_delta - P_CROSS_EPS)
 			{
-				return 1;
+				return true;
 			}
-			return 0;
+			return false;
 		}
 
 		line_abs_delta = IVP_Inline_Math.fabsd(delta_y);
@@ -212,15 +186,15 @@ public partial class P_Sur_2D_Line
 			IVP_DOUBLE point_delta = (i_point.k[1] - start_point.base_point.k[1]) * dy;
 			if (point_delta > P_CROSS_EPS && point_delta < line_abs_delta - P_CROSS_EPS)
 			{
-				return 1;
+				return true;
 			}
-			return 0;
+			return false;
 		}
 
-		return 0;
+		return false;
 	}
 
-	public int overlaps_with_line(P_Sur_2D_Line line_v)
+	public bool overlaps_with_line(P_Sur_2D_Line line_v)
 	{
 		const float P_OVERLAP_EPS = 1E-8f;
 		P_Sur_2D_Line line_u = this;
@@ -247,9 +221,9 @@ public partial class P_Sur_2D_Line
 			if (((v_start <= u_lower) && (v_end <= u_lower)) ||
 				((v_start >= u_higher) && (v_end >= u_higher)))
 			{
-				return 0;
+				return false;
 			}
-			return 1;
+			return true;
 		}
 
 		line_abs_delta = IVP_Inline_Math.fabsd(delta_y);
@@ -274,15 +248,15 @@ public partial class P_Sur_2D_Line
 			if (((v_start <= u_lower) && (v_end <= u_lower)) ||
 				((v_start >= u_higher) && (v_end >= u_higher)))
 			{
-				return 0;
+				return false;
 			}
-			return 1;
+			return true;
 		}
 
 		return line_v.point_lies_in_interval(in line_u.start_point.base_point);
 	}
 
-	public int is_crossing_line(P_Sur_2D_Line line_v)
+	public bool is_crossing_line(P_Sur_2D_Line line_v)
 	{
 
 		P_Sur_2D_Line line_u = this;
@@ -294,18 +268,18 @@ public partial class P_Sur_2D_Line
 		{
 			if (IVP_Inline_Math.fabsd(line_u.dist_to_point(in line_v.start_point.base_point)) < P_CROSS_EPS_QUAD)
 			{
-				if (line_u.overlaps_with_line(line_v) != 0)
+				if (line_u.overlaps_with_line(line_v))
 				{
-					return 1;
+					return true;
 				}
 				else
 				{
-					return 0;
+					return false;
 				}
 			}
 			else
 			{
-				return 0;
+				return false;
 			}
 		}
 
@@ -314,7 +288,7 @@ public partial class P_Sur_2D_Line
 			(line_u.end_point == line_v.start_point) ||
 			(line_u.end_point == line_v.end_point))
 		{
-			return 0;
+			return false;
 		}
 
 		IVP_DOUBLE o_dx = line_v.start_point.base_point.k[0] - line_u.start_point.base_point.k[0];
@@ -335,14 +309,14 @@ public partial class P_Sur_2D_Line
 		IVP_DOUBLE u_t = line_v.delta_x * o_dy - line_v.delta_y * o_dx;
 		if (u_t < left_border || u_t > right_border)
 		{
-			return 0;
+			return false;
 		}
 		IVP_DOUBLE v_t = line_u.delta_x * o_dy - o_dx * line_u.delta_y;
 		if (v_t < left_border || v_t > right_border)
 		{
-			return 0;
+			return false;
 		}
-		return 1;
+		return true;
 	}
 }
 
@@ -395,10 +369,10 @@ public partial class P_Sur_2D
 				throw ivp_fatal_error();
 		}
 
-		int trafo_is_mirrored = 0;
-		if (hesse.k[max_koord] < 0.0f) trafo_is_mirrored = 1;
+		bool trafo_is_mirrored = false;
+		if (hesse.k[max_koord] < 0.0f) trafo_is_mirrored = true;
 
-		if (max_koord == 1) trafo_is_mirrored = 1 - trafo_is_mirrored;
+		if (max_koord == 1) trafo_is_mirrored = !trafo_is_mirrored;
 
 		P_Sur_2D_Point[] point_hash_array = new P_Sur_2D_Point[pop.n_points];
 		int i;
@@ -408,7 +382,7 @@ public partial class P_Sur_2D
 			ref IVP_Template_Line line = ref pop.template_polygon.lines[line_num];
 
 			int revert = sur.revert_line[i];
-			if (trafo_is_mirrored != 0) revert = 1 - revert;
+			if (trafo_is_mirrored) revert = 1 - revert;
 			int start_point_num = line.p[revert];
 			int end_point_num = line.p[1 - revert];
 
@@ -431,7 +405,6 @@ public partial class P_Sur_2D
 				pop.points[end_point_num].base_point.k[td_k1], 0.0f);
 
 			P_Sur_2D_Line td_line = new P_Sur_2D_Line(start_point, end_point);
-			start_point.line_ref = td_line;
 			this.lines.insert(td_line);
 		}
 
@@ -442,23 +415,12 @@ public partial class P_Sur_2D
 
 	public string calc_triangle_representation()
 	{
-		int having_islands = 0;
-		int n_lines = this.orig_surface.n_lines;
-		int reached_points_counter = p_count_reachable(this.lines.first.start_point);
-
 		IVP_U_Min_Hash ab_min_hash = new IVP_U_Min_Hash(16);
 		P_Sur_2D_Line td_base_line;
-
-		if (reached_points_counter < n_lines)
-		{
-			having_islands = 1;
-		}
-		having_islands = 1;
 
 		P_Sur_2D_Line td_ca_line = null;
 		P_Sur_2D_Line td_bc_line = null;
 
-		int wrong_flag = 0;
 		int loop_counter = 0;
 		while ((td_base_line = this.lines.first) != null)
 		{
@@ -495,12 +457,12 @@ public partial class P_Sur_2D
 
 				P_Sur_2D_Point point_c = td_point_line.start_point;
 
-				if (td_base_line.point_lies_to_the_left(in point_c.base_point) == 0)
+				if (!td_base_line.point_lies_to_the_left(in point_c.base_point))
 				{
 					continue;
 				}
 
-				int skip_this_point = 0;
+				bool skip_this_point = false;
 
 				td_ca_line = new P_Sur_2D_Line(point_c, point_a);
 				td_bc_line = new P_Sur_2D_Line(point_b, point_c);
@@ -508,25 +470,25 @@ public partial class P_Sur_2D
 				P_Sur_2D_Line td_cross_line;
 				for (td_cross_line = this.lines.first; td_cross_line != null; td_cross_line = td_cross_line.next)
 				{
-					if (td_cross_line.has_points(point_c, point_a) == 0)
+					if (!td_cross_line.has_points(point_c, point_a))
 					{
-						if (td_cross_line.is_crossing_line(td_ca_line) != 0)
+						if (td_cross_line.is_crossing_line(td_ca_line))
 						{
-							skip_this_point = 1;
+							skip_this_point = true;
 							break;
 						}
 					}
 
-					if (td_cross_line.has_points(point_b, point_c) == 0)
+					if (!td_cross_line.has_points(point_b, point_c))
 					{
-						if (td_cross_line.is_crossing_line(td_bc_line) != 0)
+						if (td_cross_line.is_crossing_line(td_bc_line))
 						{
-							skip_this_point = 1;
+							skip_this_point = true;
 							break;
 						}
 					}
 				}
-				if (skip_this_point != 0)
+				if (skip_this_point)
 				{
 					if (ab_min_hash.find_min_elem() == null)
 					{
@@ -536,22 +498,19 @@ public partial class P_Sur_2D
 					continue;
 				}
 
-				if (having_islands != 0)
+				P_Sur_2D_Line td_inside_line;
+				for (td_inside_line = this.lines.first; td_inside_line != null; td_inside_line = td_inside_line.next)
 				{
-					P_Sur_2D_Line td_inside_line;
-					for (td_inside_line = this.lines.first; td_inside_line != null; td_inside_line = td_inside_line.next)
+					P_Sur_2D_Point sp = td_inside_line.start_point;
+					if (td_base_line.point_lies_to_the_left(in sp.base_point) &&
+						td_bc_line.point_lies_to_the_left(in sp.base_point) &&
+						td_ca_line.point_lies_to_the_left(in sp.base_point))
 					{
-						P_Sur_2D_Point sp = td_inside_line.start_point;
-						if (td_base_line.point_lies_to_the_left(in sp.base_point) != 0 &&
-							td_bc_line.point_lies_to_the_left(in sp.base_point) != 0 &&
-							td_ca_line.point_lies_to_the_left(in sp.base_point) != 0)
-						{
-							skip_this_point = 1;
-							break;
-						}
+						skip_this_point = true;
+						break;
 					}
 				}
-				if (skip_this_point != 0)
+				if (skip_this_point)
 				{
 					if (td_point_line.next == null)
 					{
@@ -570,33 +529,33 @@ public partial class P_Sur_2D
 
 				P_Sur_2D_Line td_ident_line;
 				P_Sur_2D_Line td_ident_line_next;
-				int ca_removed = 0;
-				int bc_removed = 0;
+				bool ca_removed = false;
+				bool bc_removed = false;
 				td_base_line = null;
 
 				for (td_ident_line = this.lines.first; td_ident_line != null; td_ident_line = td_ident_line_next)
 				{
 					td_ident_line_next = td_ident_line.next;
-					if (td_ident_line.has_points(point_c, point_a) != 0)
+					if (td_ident_line.has_points(point_c, point_a))
 					{
 						this.lines.remove(td_ident_line);
-						ca_removed = 1;
+						ca_removed = true;
 						td_ident_line = null;
 					}
-					if (td_ident_line != null && td_ident_line.has_points(point_c, point_b) != 0)
+					if (td_ident_line != null && td_ident_line.has_points(point_c, point_b))
 					{
 						this.lines.remove(td_ident_line);
-						bc_removed = 1;
+						bc_removed = true;
 						td_ident_line = null;
 					}
 				}
 
-				if (ca_removed == 0)
+				if (!ca_removed)
 				{
 					P_Sur_2D_Line td_new_line = new P_Sur_2D_Line(point_a, point_c);
 					this.lines.insert(td_new_line);
 				}
-				if (bc_removed == 0)
+				if (!bc_removed)
 				{
 					P_Sur_2D_Line td_new_line = new P_Sur_2D_Line(point_c, point_b);
 					this.lines.insert(td_new_line);
@@ -609,10 +568,6 @@ public partial class P_Sur_2D
 		td_ca_line = null;
 		td_bc_line = null;
 
-		if (wrong_flag != 0)
-		{
-			return "something went wrong in calc_triangle_representation! break...\n";
-		}
 		return IVP_NO_ERROR;
 	}
 }
@@ -642,13 +597,12 @@ public partial class IVP_Object_Polygon_Tetra
 		IVP_Template_Surface sur;
 		IVP_Poly_Point po, po2, po3;
 		IVP_Triangle tri;
-		IVP_Hash hash;
+		Dictionary<(IVP_Poly_Point, IVP_Poly_Point), IVP_Tri_Edge> hash;
 		IVP_Template_Polygon templ = template_polygon;
 		int num_of_edges;
 
 		num_of_edges = 6 * (templ.n_points - 2);
-		hash = new IVP_Hash(num_of_edges , 2 * sizeof(int) , 0 );
-		IVP_U_Vector<IVP_Tri_Edge> hash_edges = new IVP_U_Vector<IVP_Tri_Edge>();
+		hash = new Dictionary<(IVP_Poly_Point, IVP_Poly_Point), IVP_Tri_Edge>(num_of_edges );
 		{
 			int i;
 			int s;
@@ -696,7 +650,7 @@ public partial class IVP_Object_Polygon_Tetra
 
 					tri = new IVP_Triangle();
 					this.triangles.insert(tri);
-					tri.flags.is_hidden = 0;
+					tri.flags.is_hidden = false;
 
 					edge = tri.three_edges[0];
 
@@ -704,21 +658,21 @@ public partial class IVP_Object_Polygon_Tetra
 					edge.triangle = tri;
 					edge.next = tri.three_edges[1];
 					edge.prev = tri.three_edges[2];
-					ivp_check_for_opposite(hash, hash_edges, po, po2, edge);
+					ivp_check_for_opposite(hash, po, po2, edge);
 
 					edge = tri.three_edges[1];
 					edge.start_point = po2;
 					edge.triangle = tri;
 					edge.next = tri.three_edges[2];
 					edge.prev = tri.three_edges[0];
-					ivp_check_for_opposite(hash, hash_edges, po2, po3, edge);
+					ivp_check_for_opposite(hash, po2, po3, edge);
 
 					edge = tri.three_edges[2];
 					edge.start_point = po3;
 					edge.triangle = tri;
 					edge.next = tri.three_edges[0];
 					edge.prev = tri.three_edges[1];
-					ivp_check_for_opposite(hash, hash_edges, po3, po, edge);
+					ivp_check_for_opposite(hash, po3, po, edge);
 				}
 				td_sur = null;
 			}
@@ -730,7 +684,7 @@ public partial class IVP_Object_Polygon_Tetra
 		{
 			tri = new IVP_Triangle();
 			this.triangles.insert(tri);
-			tri.flags.is_hidden = 1;
+			tri.flags.is_hidden = true;
 			tri.other_side = otri;
 			otri.other_side = tri;
 
@@ -750,32 +704,8 @@ public partial class IVP_Object_Polygon_Tetra
 					opp.opposite = edge;
 				}
 			}
-			for (i = 2; i >= 0; i--)
-			{
-				IVP_Tri_Edge edge = tri.three_edges[i];
-				this.add_edge_into_point_to_edge_hash(edge);
-			}
 		}
 		return null;
-	}
-
-	private void add_edge_into_point_to_edge_hash(IVP_Tri_Edge edge)
-	{
-		Span<int> p = stackalloc int[2];
-		int hp;
-
-		p[0] = edge.start_point.serial;
-		p[1] = edge.next.start_point.serial;
-
-		if (p[0] > p[1])
-		{
-			hp = p[0]; p[0] = p[1]; p[1] = hp;
-		}
-		if (this.points_to_edge_hash.find(MemoryMarshal.AsBytes(p)) != 0)
-		{
-			return;
-		}
-		this.points_to_edge_hash.add(MemoryMarshal.AsBytes(p), edge.serial);
 	}
 
 	public static IVP_Triangle generate_double_triangle(IVP_Poly_Point p1, IVP_Poly_Point p2, IVP_Poly_Point p3)
@@ -823,7 +753,7 @@ public partial class IVP_Object_Polygon_Tetra
 			IVP_Triangle tri;
 			for (tri = triangles.first; tri != null; tri = tri.next)
 			{
-				if (tri.flags.is_hidden != 0) continue;
+				if (tri.flags.is_hidden) continue;
 				if (tri.pierced_triangle != null) continue;
 
 				IVP_Triangle tri2;
@@ -831,7 +761,7 @@ public partial class IVP_Object_Polygon_Tetra
 				IVP_DOUBLE min_scal_val = IVP_MAX_SCAL_VAL;
 				for (tri2 = triangles.first; tri2 != null; tri2 = tri2.next)
 				{
-					if (tri2.flags.is_hidden != 0) continue;
+					if (tri2.flags.is_hidden) continue;
 					IVP_DOUBLE scal_val = tri.hesse.dot_product(in tri2.hesse);
 					if (scal_val < min_scal_val)
 					{

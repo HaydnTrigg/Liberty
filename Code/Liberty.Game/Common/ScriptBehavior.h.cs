@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class ScriptBehavior : IClone<ScriptBehavior>
+public partial class ScriptBehavior
 {
     public uint get_key()
     {

@@ -21,7 +21,7 @@ internal sealed class FLBeamAppearanceProperties() : FxTexturedProperties(
 
     public readonly FxAnimatedTransform UnnamedTransform = new();
 
-    protected override uint FlagOf(uint key) => key switch
+    protected override FxAppearanceFlags FlagOf(uint key) => key switch
     {
         FxPropertyKeys.BeamAppDisablePlaceHolder => FxAppearanceFlags.DisablePlaceHolder,
         FxPropertyKeys.BeamAppDupeFirstParticle => FxAppearanceFlags.DupeFirstParticle,
@@ -128,7 +128,7 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
         bool lines = (properties.Flags & FxAppearanceFlags.LineAppearance) != 0;
         pipeline.SetTexture(0, lines ? 0 : Texture.Frame.Texture);
         pipeline.SetRenderState(RenderState.FillMode, lines ? D3D8Values.FillWireframe : D3D8Values.FillSolid);
-        Interop.PipelineAccess.SetModelView(pipeline, renderer.Camera!.InverseTransform * world);
+        pipeline.SetModelView(renderer.Camera!.InverseTransform * world);
         renderer.BeamBatch.Draw();
         pipeline.SetRenderState(RenderState.FillMode, savedFillMode);
     }

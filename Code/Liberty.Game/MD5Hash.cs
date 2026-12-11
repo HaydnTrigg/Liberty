@@ -1,0 +1,94 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Security.Cryptography;
+
+namespace Liberty.Game;
+
+public sealed class MD5Hash
+{
+    private readonly uint[] state = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+    private readonly MemoryStream message = new();
+
+    public void XorReversed(MD5Hash other)
+    {
+        Span<byte> mine = stackalloc byte[16];
+        Span<byte> theirs = stackalloc byte[16];
+        for (int index = 0; index < 4; index++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(mine[(index * 4)..], state[index]);
+            BinaryPrimitives.WriteUInt32LittleEndian(theirs[(index * 4)..], other.state[index]);
+        }
+        for (int index = 0; index < 16; index++)
+        {
+            mine[index] ^= theirs[15 - index];
+        }
+        for (int index = 0; index < 4; index++)
+        {
+            state[index] = BinaryPrimitives.ReadUInt32LittleEndian(mine[(index * 4)..]);
+        }
+    }
+
+    public void AddData(ReadOnlySpan<byte> data)
+    {
+        message.Write(data);
+    }
+
+    public void CalcValue()
+    {
+        Span<byte> digest = stackalloc byte[16];
+        MD5.HashData(message.GetBuffer().AsSpan(0, (int)message.Length), digest);
+        for (int index = 0; index < 4; index++)
+        {
+            state[index] = BinaryPrimitives.ReadUInt32LittleEndian(digest[(index * 4)..]);
+        }
+    }
+
+    public string AsString() => $"{state[0]:x8}-{state[1]:x8}-{state[2]:x8}-{state[3]:x8}";
+
+    public void FromString(string hash)
+    {
+        int position = 0;
+        for (int index = 0; index < 4; index++)
+        {
+            if (index > 0)
+            {
+                if (position >= hash.Length || hash[position] != '-')
+                {
+                    return;
+                }
+                position++;
+            }
+            while (position < hash.Length && hash[position] is ' ' or (>= (char)9 and <= (char)13))
+            {
+                position++;
+            }
+            bool negative = false;
+            if (position < hash.Length && hash[position] is '-' or '+')
+            {
+                negative = hash[position] == '-';
+                position++;
+            }
+            if (position + 1 < hash.Length && hash[position] == '0' && (hash[position + 1] | 0x20) == 'x')
+            {
+                position += 2;
+            }
+            int start = position;
+            ulong value = 0;
+            while (position < hash.Length && char.IsAsciiHexDigit(hash[position]))
+            {
+                char digit = hash[position];
+                value = Math.Min(value * 16 + (uint)(char.IsAsciiDigit(digit) ? digit - '0' : (digit | 0x20) - 'a' + 10), uint.MaxValue + 1UL);
+                position++;
+            }
+            if (position == start)
+            {
+                return;
+            }
+            uint word = value > uint.MaxValue ? uint.MaxValue : negative ? unchecked(0u - (uint)value) : (uint)value;
+            state[index] = word;
+        }
+    }
+
+    public bool Compare(MD5Hash other) => state.AsSpan().SequenceEqual(other.state);
+}

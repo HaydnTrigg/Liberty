@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 public partial class Encounter
 {
@@ -19,7 +22,7 @@ public partial class Encounter
         period = 0.0f;
         last_time = -1.0f;
         difficulty = -1;
-        permutation = permutations.end();
+        permutation = -1;
         read(ini);
     }
 
@@ -35,11 +38,11 @@ public partial class Encounter
         {
             foreach (FormationShip ship in formation.ships)
             {
-                if (!ship.classes.empty())
+                if (ship.classes.Count != 0)
                 {
                     int ship_difficulty = ship.difficulty + difficulty;
-                    string name = Text.Fit(CFormat.Sprintf("diff%d", ship_difficulty < 1 ? 1 : ship_difficulty), 10 - 1);
-                    ship.classes.insert(CreateID(name));
+                    string name = $"diff{(ship_difficulty < 1 ? 1 : ship_difficulty)}";
+                    ship.classes.AddUnique(CreateID(name));
                 }
             }
         }
@@ -51,7 +54,7 @@ public partial class Encounter
         {
             if (ini.is_header("EncounterFormation"))
             {
-                formations.push_back(new EncounterFormation(ini));
+                formations.Add(new EncounterFormation(ini));
             }
             else if (ini.is_header("Creation"))
             {
@@ -59,28 +62,28 @@ public partial class Encounter
             }
         }
 
-        if (permutations.empty())
+        if (permutations.Count == 0)
         {
-            StdVector<EncounterFormationRef> all = new();
-            for (uint i = 0; i < (uint)formations.size(); i++)
+            List<EncounterFormationRef> all = new();
+            for (uint i = 0; i < (uint)formations.Count; i++)
             {
                 EncounterFormationRef entry = default;
                 entry.formation = (int)i;
                 entry.forced = false;
-                all.push_back(entry);
+                all.Add(entry);
             }
-            permutations.push_back(new StdPair<StdVector<EncounterFormationRef>, float>(all, 1.0f));
+            permutations.Add((all, 1.0f));
         }
     }
 
     public void read_creation(INI_Reader ini)
     {
-        StdVector<EncounterFormationRef> list = new();
+        List<EncounterFormationRef> list = new();
         EncounterFormationRef entry = default;
 
         while (ini.read_value())
         {
-            list.clear();
+            list.Clear();
             if (!ini.is_value("permutation"))
             {
                 continue;
@@ -96,7 +99,7 @@ public partial class Encounter
             }
             entry.forced = false;
             entry.formation = DoubleToInt(ParseNumber(text.Substring(i)));
-            list.push_back(entry);
+            list.Add(entry);
             while (i < length && text[i] >= '0' && text[i] <= '9')
             {
                 i++;
@@ -113,7 +116,7 @@ public partial class Encounter
                 }
                 if (text[i] == '*')
                 {
-                    list.back().forced = true;
+                    CollectionsMarshal.AsSpan(list)[^1].forced = true;
                     i++;
                     continue;
                 }
@@ -124,7 +127,7 @@ public partial class Encounter
                 }
                 entry.formation = DoubleToInt(ParseNumber(text.Substring(i)));
                 entry.forced = false;
-                list.push_back(entry);
+                list.Add(entry);
                 while (i < length && text[i] >= '0' && text[i] <= '9')
                 {
                     i++;
@@ -132,7 +135,7 @@ public partial class Encounter
             }
 
             float weight = (float)ini.get_value_int(1);
-            permutations.push_back(new StdPair<StdVector<EncounterFormationRef>, float>(list.Clone(), weight));
+            permutations.Add((new List<EncounterFormationRef>(list), weight));
             if (!ini.is_value_empty(2))
             {
                 period = (float)ini.get_value_int(2);
@@ -156,7 +159,7 @@ public partial class EncounterFormation
         allow_simultaneous = true;
         created = 0;
         longevity = 24;
-        arrival.assign(9, true);
+        Array.Fill(arrival, true);
         read(ini);
     }
 
@@ -222,12 +225,12 @@ public partial class EncounterFormation
                 FormationShip ship = new();
                 ship.lowest = ini.get_value_int(0);
                 ship.highest = ini.get_value_int(1);
-                ship.classes.insert(CreateID(ini.get_value_string(2)));
+                ship.classes.AddUnique(CreateID(ini.get_value_string(2)));
                 if (!ini.is_value_empty(3))
                 {
                     ship.difficulty = ini.get_value_int(3);
                 }
-                ships.push_back(ship);
+                ships.Add(ship);
             }
             else if (ini.is_value("ship_by_npc_arch"))
             {
@@ -235,16 +238,16 @@ public partial class EncounterFormation
                 ship.lowest = ini.get_value_int(0);
                 ship.highest = ini.get_value_int(1);
                 ship.npc_ship_arch = ini.get_value_string(2);
-                ships.push_back(ship);
+                ships.Add(ship);
             }
             else if (ini.is_value("make_class"))
             {
-                if (!ships.empty())
+                if (ships.Count != 0)
                 {
-                    FormationShip ship = ships.back();
+                    FormationShip ship = ships[^1];
                     for (uint i = 0; !ini.is_value_empty(i); i++)
                     {
-                        ship.make_class.insert(CreateID(ini.get_value_string(i)));
+                        ship.make_class.AddUnique(CreateID(ini.get_value_string(i)));
                     }
                 }
             }
@@ -253,9 +256,9 @@ public partial class EncounterFormation
             }
             else if (ini.is_value("pilot_job"))
             {
-                if (!ships.empty())
+                if (ships.Count != 0)
                 {
-                    ships.back().pilot = ini.get_value_string();
+                    ships[^1].pilot = ini.get_value_string();
                 }
             }
             else if (ini.is_value("formation"))
@@ -326,54 +329,54 @@ public partial class EncounterFormation
 
     public void read_arrival(INI_Reader ini)
     {
-        arrival.assign(9, false);
+        Array.Fill(arrival, false);
 
         for (uint i = 0; !ini.is_value_empty(i); i++)
         {
             string value = ini.get_value_string(i)!;
-            bool on = CRuntime.CharAt(value, 0) != '-';
+            bool on = !value.StartsWith('-');
             string name = "";
 
             TStringCopy(ref name, 50, on ? value : value.Substring(1));
-            if (CRuntime.StrICmp(name, "all") == 0)
+            if (string.Equals(name, "all", StringComparison.OrdinalIgnoreCase))
             {
                 for (int method = 1; method <= 8; method++)
                 {
                     arrival[method] = on;
                 }
             }
-            else if (CRuntime.StrICmp(name, "tradelane") == 0)
+            else if (string.Equals(name, "tradelane", StringComparison.OrdinalIgnoreCase))
             {
                 arrival[1] = on;
             }
-            else if (CRuntime.StrICmp(name, "object_all") == 0)
+            else if (string.Equals(name, "object_all", StringComparison.OrdinalIgnoreCase))
             {
                 arrival[3] = on;
                 arrival[4] = on;
                 arrival[5] = on;
                 arrival[6] = on;
             }
-            else if (CRuntime.StrICmp(name, "object_docking_ring") == 0)
+            else if (string.Equals(name, "object_docking_ring", StringComparison.OrdinalIgnoreCase))
             {
                 arrival[3] = on;
             }
-            else if (CRuntime.StrICmp(name, "object_capital") == 0)
+            else if (string.Equals(name, "object_capital", StringComparison.OrdinalIgnoreCase))
             {
                 arrival[6] = on;
             }
-            else if (CRuntime.StrICmp(name, "object_jump_gate") == 0)
+            else if (string.Equals(name, "object_jump_gate", StringComparison.OrdinalIgnoreCase))
             {
                 arrival[4] = on;
             }
-            else if (CRuntime.StrICmp(name, "object_station") == 0)
+            else if (string.Equals(name, "object_station", StringComparison.OrdinalIgnoreCase))
             {
                 arrival[5] = on;
             }
-            else if (CRuntime.StrICmp(name, "cruise") == 0)
+            else if (string.Equals(name, "cruise", StringComparison.OrdinalIgnoreCase))
             {
                 arrival[7] = on;
             }
-            else if (CRuntime.StrICmp(name, "buzz") == 0)
+            else if (string.Equals(name, "buzz", StringComparison.OrdinalIgnoreCase))
             {
                 arrival[8] = on;
             }

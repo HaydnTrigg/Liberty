@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.LocationMarket_cpp;
 
@@ -6,12 +7,7 @@ public partial class LocationMarket
 {
     public LocationMarketGood? find_good(uint good)
     {
-        var it = goods.find(good);
-        if (it == goods.end())
-        {
-            return null;
-        }
-        return it.Value.second;
+        return goods.GetValueOrDefault(good);
     }
 
     public void init(float variance, BaseData? @base)
@@ -38,19 +34,25 @@ public partial class LocationMarket
                 good.count = UNLIMITED_COUNT;
             }
             good.price_scale = RandRange(1.0f - variance, 1.0f + variance);
-            goods[info.goodID].CopyFrom(good);
+            if (goods.TryGetValue(info.goodID, out LocationMarketGood? existing))
+            {
+                existing.CopyFrom(good);
+            }
+            else
+            {
+                goods.Add(info.goodID, good);
+            }
         }
     }
 
-    public int find_goods(StdList<LocationMarketGood?> list, int category)
+    public int find_goods(List<LocationMarketGood> list, int category)
     {
         int count = 0;
-        foreach (ref var e in goods)
+        foreach (LocationMarketGood good in goods.Values)
         {
-            ref var good = ref e.second;
             if (good.count > 0 && IsCategory(good.info.goodID, category))
             {
-                list.push_back(good);
+                list.Add(good);
                 count++;
             }
         }
@@ -116,12 +118,7 @@ internal static partial class LocationMarket_cpp
     internal static MarketGoodInfo? GetMarketGood(BaseData? @base, uint good)
     {
         BaseData? baseData = @base != null ? @base : locationController.get_current_base_data();
-        var it = baseData!.market.find(good);
-        if (it == baseData.market.end())
-        {
-            return null;
-        }
-        return it.Value.second;
+        return baseData!.market.GetValueOrDefault(good);
     }
 
     internal static bool IsCategory(uint good, int category)

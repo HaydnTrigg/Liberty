@@ -21,46 +21,58 @@ public class DeformDesc
     public DeformPartDesc[] Parts { get; set; } = [];
 }
 
+[Flags]
+public enum DeformPartFlags : uint
+{
+    None = 0,
+
+    SkipHighLods = 0x0001,
+
+    SkipFirstLod = 0x0002,
+}
+
 public class DeformPartDesc
 {
-    public const uint SkipHighLods = 0x0001;
-
-    public const uint SkipFirstLod = 0x0002;
-
     public int NumMeshes { get; set; }
 
     public DeformPartMeshDesc[] Meshes { get; set; } = [];
 
     public string? FileName { get; set; }
 
-    public uint Flags { get; set; }
+    public DeformPartFlags Flags { get; set; }
 
     public uint NumDynamicLods { get; set; }
 }
 
+[Flags]
+public enum AimFlags : uint
+{
+    None = 0,
+
+    Point = 0x01,
+
+    AimI = 0x04,
+
+    AimJ = 0x08,
+
+    AimK = 0x10,
+
+    EndEffectorPosition = 0x20,
+
+    EndEffectorOrientation = 0x40,
+
+    IgnoreLimits = 0x80,
+
+    Overlay = 0x100,
+}
+
 public sealed class AimDesc
 {
-    public const uint Point = 0x01;
-
-    public const uint AimI = 0x04;
-
-    public const uint AimJ = 0x08;
-
-    public const uint AimK = 0x10;
-
-    public const uint EndEffectorPosition = 0x20;
-
-    public const uint EndEffectorOrientation = 0x40;
-
-    public const uint IgnoreLimits = 0x80;
-
-    public const uint Overlay = 0x100;
-
     public int Root { get; set; }
 
     public int EndEffector { get; set; }
 
-    public uint Flags { get; set; }
+    public AimFlags Flags { get; set; }
 
     public required Func<Vector> Target { get; init; }
 

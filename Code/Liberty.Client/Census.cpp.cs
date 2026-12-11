@@ -1,3 +1,4 @@
+using System;
 
 namespace Liberty.Client;
 using static Liberty.Client.Census_cpp;
@@ -6,13 +7,12 @@ public static partial class Globals
 {
     public static bool Lancer_WriteCensus(string? path)
     {
-        CFile? file = CFile.fopen(path, "w");
-        if (file == null)
+        CensusWriter? census = CensusWriter.Create(path!);
+        if (census == null)
         {
             return false;
         }
 
-        CensusWriter census = new(file);
         CensusCommon(census);
 
         CensusConfig(census);
@@ -44,19 +44,16 @@ public static partial class Globals
         CensusLightAnimations(census);
         CensusHUD(census);
 
-        bool written = census.ok();
-        return CFile.fclose(file) == 0 && written;
+        return census.Close();
     }
 
     public static void CensusShapeMap(CensusWriter census, string? key, ShapeMap shapes)
     {
-        using CensusScope scope = new(census, "%s", key);
-        census.integer("count", shapes.size());
-        foreach (ref var entry in shapes)
+        using CensusScope scope = new(census, key!);
+        census.integer("count", shapes.Count);
+        foreach ((string name, Shape shape) in shapes)
         {
-            string name = entry.first;
-            Shape shape = entry.second;
-            using CensusScope element = new(census, "%s", name);
+            using CensusScope element = new(census, name!);
             census.real("u0", shape.u0);
             census.real("v0", shape.v0);
             census.real("u1", shape.u1);
@@ -68,22 +65,12 @@ public static partial class Globals
 
     public static string? CensusDataPath(string? path)
     {
-        string directory = "";
-        if (DALib.Data != null)
+        string directory = global::Liberty.Files.FileSystems.DataFolder.Files?.GetFileName() ?? "";
+        if (path == null || directory.Length == 0 || !path.StartsWith(directory, StringComparison.OrdinalIgnoreCase))
         {
-            directory = Text.Fit(DALib.Data.GetFileName(), CRuntime.MAX_PATH - 1);
+            return path;
         }
-        int length = directory.Length;
-        int start = 0;
-        if (length != 0 && CRuntime.StrICmp(path, directory, length) == 0)
-        {
-            start += length;
-            while (CRuntime.CharAt(path!, start) == '\\' || CRuntime.CharAt(path!, start) == '/')
-            {
-                start++;
-            }
-        }
-        return path?.Substring(start);
+        return path.Substring(directory.Length).TrimStart('\\', '/');
     }
 }
 

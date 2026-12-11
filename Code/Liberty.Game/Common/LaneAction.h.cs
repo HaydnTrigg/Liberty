@@ -3,17 +3,10 @@ namespace Liberty.Game.Common;
 
 public partial class LaneAction : IAction, PhySys.Controller
 {
-    public partial class Ring : IClone<Ring>
+    public partial class Ring
     {
         public IObjInspect? ring;
         public Transform hardpoint = Transform.Identity;
-
-        public Ring Clone()
-        {
-            LaneAction.Ring copy = new LaneAction.Ring();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(Ring other)
         {

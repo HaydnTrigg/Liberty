@@ -6,16 +6,30 @@ public static partial class ServerConnect
 {
     public static void Connect(string? dll)
     {
-        serverDll = Modules.Load(dll);
-        if (serverDll != null)
+        if (IsModule(dll, "RPCLocal"))
         {
-            server = Modules.GetProcAddress<GetServerInterfaceFn>(serverDll, "GetServerInterface")!();
-            chatServer = Modules.GetProcAddress<GetChatServerInterfaceFn>(serverDll, "GetChatServerInterface")!();
+            RPCLocal.RpcLocalModule.Load();
+            server = RPCLocal.RpcLocalModule.Current.Server;
+            chatServer = RPCLocal.RpcLocalModule.Current.Server;
+            unload = RPCLocal.RpcLocalModule.Unload;
+        }
+        else if (IsModule(dll, "RemoteServer"))
+        {
+            RemoteServer.RemoteServerModule.Load(Globals.Client, Globals.HandleConnectError);
+            server = RemoteServer.RemoteServerModule.Current.Server;
+            chatServer = RemoteServer.RemoteServerModule.Current.Server;
+            unload = RemoteServer.RemoteServerModule.Unload;
+        }
+        else if (IsModule(dll, "Server"))
+        {
+            ServerModule module = ServerModule.Load();
+            server = module.Server;
+            chatServer = module.Server;
+            unload = module.Free;
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Connect - failed to LoadLibrary(%s)\n",
-                "Lancer/network/ServerConnect.cpp", 37, dll);
+            GameLog.Error($"Lancer/network/ServerConnect.cpp(37) : *** ERROR: Connect - failed to LoadLibrary({dll})\n");
         }
     }
 
@@ -31,10 +45,10 @@ public static partial class ServerConnect
 
     public static void Disconnect()
     {
-        if (serverDll != null)
+        if (unload != null)
         {
-            Modules.Free(serverDll);
-            serverDll = null;
+            unload();
+            unload = null;
             chatServer = null;
             server = null;
         }
@@ -43,11 +57,7 @@ public static partial class ServerConnect
 
 internal static partial class ServerConnect_cpp
 {
-    internal static object? serverDll;
+    internal static global::System.Action? unload;
     internal static IServer? server;
     internal static IChatServer? chatServer;
-
-    public delegate IServer? GetServerInterfaceFn();
-
-    public delegate IChatServer? GetChatServerInterfaceFn();
 }

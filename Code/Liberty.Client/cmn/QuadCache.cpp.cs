@@ -1,4 +1,6 @@
 
+using System.Runtime.InteropServices;
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.QuadCache_cpp;
 
@@ -26,16 +28,16 @@ public static partial class QuadCache
             }
             if (current == null)
             {
-                if (spare.empty())
+                if (spare.Count == 0)
                 {
-                    active.push_back(new QuadCache.Batch());
+                    current = new QuadCache.Batch();
                 }
                 else
                 {
-                    active.push_back(spare.back());
-                    spare.pop_back();
+                    current = spare[^1];
+                    spare.RemoveAt(spare.Count - 1);
                 }
-                current = active.back();
+                active.Add(current);
                 current.init(image.texture, blend);
             }
             return current;
@@ -47,16 +49,16 @@ public static partial class QuadCache
             {
                 if (batch.num_vertices() != 0)
                 {
-                    batch.render(ClientDALib.Pipeline, ClientDALib.Pipeline, ClientDALib.Pipeline, ClientDALib.Pipeline);
+                    batch.render(RenderHost.Pipeline, RenderHost.Pipeline, RenderHost.Pipeline, RenderHost.Pipeline);
                 }
-                spare.push_back(batch);
+                spare.Add(batch);
             }
-            active.clear();
+            active.Clear();
             current = null;
         }
 
-        public StdVector<QuadCache.Batch> spare = new();
-        public StdVector<QuadCache.Batch> active = new();
+        public List<QuadCache.Batch> spare = [];
+        public List<QuadCache.Batch> active = [];
         public QuadCache.Batch? current;
         public QuadImage image = new();
     }
@@ -72,7 +74,7 @@ public static partial class QuadCache
 
     public static void Clear()
     {
-        lists.clear();
+        lists.Clear();
         currentGroup = noGroup;
         currentList = null;
     }
@@ -206,10 +208,9 @@ public static partial class QuadCache
         }
         else
         {
-            var it = lists.find(group);
-            if (it != lists.end())
+            if (lists.TryGetValue(group, out QuadCache.BatchList? list))
             {
-                it.Value.second.draw();
+                list.draw();
             }
         }
 
@@ -246,7 +247,7 @@ public static partial class QuadCache
 
     public static void DrawImage(uint texture, uint color, global::Liberty.Client.Ximage.BIGIMAGERECT? rect, global::System.Span<global::Liberty.Client.Ximage.BIGIMAGEUV> uv)
     {
-        global::Liberty.Graphics.RenderPipeline? rp = ClientDALib.Pipeline;
+        global::Liberty.Graphics.RenderPipeline? rp = RenderHost.Pipeline;
 
         glPushProjection();
         glOrthoScreen();
@@ -297,7 +298,7 @@ public static partial class QuadCache
     {
         public void render(global::Liberty.Graphics.RenderPipeline? rp, global::Liberty.Graphics.RenderPipeline? vbm, global::Liberty.Graphics.RenderPipeline? ib, global::Liberty.Graphics.RenderPipeline? draw)
         {
-            rp.SetTexture(0, texture.AsUInt());
+            rp.SetTexture(0, texture);
             switch (blend)
             {
                 case 1:
@@ -324,17 +325,15 @@ public static partial class QuadCache
                     v[3].set(q.rect.x1, q.rect.y0, q.z, q.rhw, q.color, q.uv.x1, q.uv.y0);
                     v = v.Slice(4);
                 }
-                if (!verts.empty())
-                {
-                    verts.data().CopyTo(v);
-                }
+                CollectionsMarshal.AsSpan(verts).CopyTo(v);
                 vbm.ReleaseVertexBuffer(vb.VertexBuffer);
 
                 uint num_quads = count / 4;
                 uint num_indices = num_quads * 6;
                 uint start = 0;
-                if (ib.LockIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId, ref start, num_indices, out global::System.Span<ushort> indices) >= global::Liberty.Graphics.GraphicsResult.Ok)
+                if (ib.LockIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId, ref start, num_indices, out global::System.Memory<ushort> locked) >= global::Liberty.Graphics.GraphicsResult.Ok)
                 {
+                    global::System.Span<ushort> indices = locked.Span;
                     ushort index = 0;
                     for (uint i = 0; i < num_quads; i++)
                     {
@@ -362,21 +361,19 @@ public static partial class QuadCache
 
 internal static partial class QuadCache_cpp
 {
-    internal const uint VERTEX_FORMAT = 452;
-    internal static StdMap<QuadGroup, QuadCache.BatchList> lists = new(() => new QuadCache.BatchList());
-    internal static QuadGroup currentGroup;
+    internal const global::Liberty.Graphics.VertexFormat VERTEX_FORMAT = global::Liberty.Graphics.VertexFormat.XyzRhw | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Specular | global::Liberty.Graphics.VertexFormat.Texture1;
+    internal static Dictionary<QuadGroup, QuadCache.BatchList> lists = [];
+    internal static QuadGroup currentGroup = QuadCache.noGroup;
     internal static QuadCache.BatchList? currentList;
 
     internal static QuadCache.BatchList? GetList()
     {
         if (currentList == null)
         {
-            var result = lists.try_emplace(currentGroup);
-            var it = result.first;
-            bool inserted = result.second;
-            currentList = it.Value.second;
-            if (inserted)
+            if (!lists.TryGetValue(currentGroup, out currentList))
             {
+                currentList = new QuadCache.BatchList();
+                lists.Add(currentGroup, currentList);
                 currentList.get_batch(QuadCache.defaultImage, 0, true);
             }
         }

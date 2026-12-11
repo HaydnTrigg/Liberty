@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.EngineCamera_cpp;
 
@@ -38,21 +39,21 @@ public partial class EngineCamera
 
     public virtual bool set_parameter(string? name, string? value)
     {
-        if (CRuntime.StrICmp(name, "fovx") == 0)
+        if (string.Equals(name, "fovx", StringComparison.OrdinalIgnoreCase))
         {
-            set_fovx((float)(CRuntime.atof(value) * 0.5));
+            set_fovx((float)(LeadingNumber.Real(value) * 0.5));
         }
-        else if (CRuntime.StrICmp(name, "fovy") == 0)
+        else if (string.Equals(name, "fovy", StringComparison.OrdinalIgnoreCase))
         {
-            set_fovy((float)(CRuntime.atof(value) * 0.5));
+            set_fovy((float)(LeadingNumber.Real(value) * 0.5));
         }
-        else if (CRuntime.StrICmp(name, "znear") == 0)
+        else if (string.Equals(name, "znear", StringComparison.OrdinalIgnoreCase))
         {
-            znear = (float)CRuntime.atof(value);
+            znear = (float)LeadingNumber.Real(value);
         }
-        else if (CRuntime.StrICmp(name, "zfar") == 0)
+        else if (string.Equals(name, "zfar", StringComparison.OrdinalIgnoreCase))
         {
-            zfar = (float)CRuntime.atof(value);
+            zfar = (float)LeadingNumber.Real(value);
         }
         else
         {

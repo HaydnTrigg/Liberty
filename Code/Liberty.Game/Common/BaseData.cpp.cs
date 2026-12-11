@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.BaseData_cpp;
@@ -51,7 +52,14 @@ public partial class BaseData
         info.transType = transactionType;
         info.rep = rep;
         info.rank = rank;
-        market[goodID].CopyFrom(info);
+        if (market.TryGetValue(goodID, out MarketGoodInfo? entry))
+        {
+            entry.CopyFrom(info);
+        }
+        else
+        {
+            market.Add(goodID, info);
+        }
     }
 
     private void read_Base_block(INI_Reader? ini)
@@ -75,20 +83,20 @@ public partial class BaseData
             }
             else
             {
-                COMMON_ERROR("Common/BaseData.cpp", 108, "Invalid ini data in file %s\n", ini.get_file_name());
+                COMMON_ERROR("Common/BaseData.cpp", 108, $"Invalid ini data in file {ini.get_file_name()}\n");
             }
         }
 
         if (startLocation == 0)
         {
-            COMMON_ERROR("Common/BaseData.cpp", 114, "No start room in base ini file %s\n", ini.get_file_name());
+            COMMON_ERROR("Common/BaseData.cpp", 114, $"No start room in base ini file {ini.get_file_name()}\n");
         }
     }
 
     private void read_Room_block(INI_Reader? ini)
     {
         RoomData room = new RoomData();
-        roomDataList.push_back(room);
+        roomDataList.Add(room);
 
         string nickname = "";
         string file = "";
@@ -104,7 +112,7 @@ public partial class BaseData
             }
             else
             {
-                COMMON_ERROR("Common/BaseData.cpp", 139, "Invalid ini data in file %s\n", ini.get_name());
+                COMMON_ERROR("Common/BaseData.cpp", 139, $"Invalid ini data in file {ini.get_name()}\n");
             }
         }
 
@@ -114,7 +122,7 @@ public partial class BaseData
         }
         else
         {
-            COMMON_ERROR("Common/BaseData.cpp", 149, "Invalid [Room] entry in ini file %s, nickname or file is missing\n", ini.get_name());
+            COMMON_ERROR("Common/BaseData.cpp", 149, $"Invalid [Room] entry in ini file {ini.get_name()}, nickname or file is missing\n");
         }
     }
 
@@ -123,12 +131,12 @@ public partial class BaseData
         baseID = id;
 
         string path = "";
-        GetFileSysPath(ref path, file, DALib.Data);
+        GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
 
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
-            COMMON_ERROR("Common/BaseData.cpp", 163, "Cannot open base .ini file %s\n", path);
+            COMMON_ERROR("Common/BaseData.cpp", 163, $"Cannot open base .ini file {path}\n");
             return;
         }
 
@@ -144,7 +152,7 @@ public partial class BaseData
             }
             else
             {
-                COMMON_ERROR("Common/BaseData.cpp", 179, "Invalid ini block in file %s\n", ini.get_file_name());
+                COMMON_ERROR("Common/BaseData.cpp", 179, $"Invalid ini block in file {ini.get_file_name()}\n");
             }
         }
         ini.close();
@@ -172,7 +180,7 @@ public partial class BaseDataList
         for (Universe.IBase? universeBase = Universe.GetFirstBase(); universeBase != null; universeBase = Universe.GetNextBase())
         {
             BaseData @base = new BaseData();
-            baseDataList.push_back(@base);
+            baseDataList.Add(@base);
 
             string? file = universeBase.get_file();
             if (file != null && file.Length != 0)
@@ -181,16 +189,16 @@ public partial class BaseDataList
             }
             else
             {
-                COMMON_ERROR("Common/BaseData.cpp", 217, "No ini file for base %u\n", universeBase.get_id());
+                COMMON_ERROR("Common/BaseData.cpp", 217, $"No ini file for base {universeBase.get_id()}\n");
             }
         }
 
         foreach (BaseData? @base in baseDataList)
         {
-            baseMap.insert(new StdPair<uint, BaseData?>(@base.baseID, @base));
-            foreach (RoomData? room in @base.roomDataList)
+            baseMap.TryAdd(@base.baseID, @base);
+            foreach (RoomData room in @base.roomDataList)
             {
-                roomMap.insert(new StdPair<uint, RoomData?>(room.roomID, room));
+                roomMap.TryAdd(room.roomID, room);
             }
         }
     }
@@ -198,12 +206,12 @@ public partial class BaseDataList
     public void load_market_data(string? file)
     {
         string path = "";
-        GetFileSysPath(ref path, file, DALib.Data);
+        GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
 
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
-            COMMON_ERROR("Common/BaseData.cpp", 245, "Cannot open market .ini file %s\n", path);
+            COMMON_ERROR("Common/BaseData.cpp", 245, $"Cannot open market .ini file {path}\n");
             return;
         }
 
@@ -211,7 +219,7 @@ public partial class BaseDataList
         {
             if (!ini.is_header("BaseGood"))
             {
-                COMMON_WARNING("Common/BaseData.cpp", 253, "Unknown ini block [%s] in market .ini file %s - ignoring\n", ini.get_header_ptr(), path);
+                COMMON_WARNING("Common/BaseData.cpp", 253, $"Unknown ini block [{ini.get_header_ptr()}] in market .ini file {path} - ignoring\n");
                 continue;
             }
 
@@ -224,7 +232,7 @@ public partial class BaseDataList
                     uint id = Universe.get_base_id(name);
                     if (id == 0)
                     {
-                        COMMON_WARNING("Common/BaseData.cpp", 266, "base name %s is unknown in market data file %s", name, path);
+                        COMMON_WARNING("Common/BaseData.cpp", 266, $"base name {name} is unknown in market data file {path}");
                     }
                     else
                     {
@@ -277,8 +285,7 @@ public partial class BaseDataList
                     string? value = ini.get_value_string();
                     string? name = ini.get_name_ptr();
                     string? header = ini.get_header_ptr();
-                    COMMON_WARNING("Common/BaseData.cpp", 317, "Unknown ini data: [%s]  %s = %s in market .ini file - ignoring\n", header,
-                        name, value);
+                    COMMON_WARNING("Common/BaseData.cpp", 317, $"Unknown ini data: [{header}]  {name} = {value} in market .ini file - ignoring\n");
                 }
             }
         }
@@ -287,24 +294,22 @@ public partial class BaseDataList
 
     public BaseData? get_base_data(uint @base)
     {
-        StdMap<uint, BaseData?>.Iterator it = baseMap.find(@base);
-        if (it == baseMap.end())
+        if (!baseMap.TryGetValue(@base, out BaseData? data))
         {
-            COMMON_ERROR("Common/BaseData.cpp", 330, "Could not find base %u\n", @base);
+            COMMON_ERROR("Common/BaseData.cpp", 330, $"Could not find base {(@base)}\n");
             return null;
         }
-        return it.Value.second;
+        return data;
     }
 
     public RoomData? get_unloaded_room_data(uint room)
     {
-        StdMap<uint, RoomData?>.Iterator it = roomMap.find(room);
-        if (it == roomMap.end())
+        if (!roomMap.TryGetValue(room, out RoomData? data))
         {
-            COMMON_ERROR("Common/BaseData.cpp", 342, "Could not find room %u\n", room);
+            COMMON_ERROR("Common/BaseData.cpp", 342, $"Could not find room {room}\n");
             return null;
         }
-        return it.Value.second;
+        return data;
     }
 }
 
@@ -312,8 +317,7 @@ public static partial class Globals
 {
     public static uint MakeLocationID(uint @base, string? name)
     {
-        string buffer = CFormat.Sprintf("%X_%s", @base, name);
-        return CreateID(buffer);
+        return CreateID($"{@base:X}_{name ?? "(null)"}");
     }
 
     public static void BaseDataList_load()

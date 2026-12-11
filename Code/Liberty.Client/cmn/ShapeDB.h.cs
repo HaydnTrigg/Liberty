@@ -1,15 +1,12 @@
 
+using Liberty.Files.Text;
+using System.Linq;
+using System.Collections.Generic;
+using System.Collections;
+using System;
 namespace Liberty.Client;
 
-public partial struct ShapeNameLess
-{
-    public readonly bool Invoke(string a, string b)
-    {
-        return CRuntime.StrICmp(a, b) < 0;
-    }
-}
-
-public partial class TextureRef : IClone<TextureRef>
+public partial class TextureRef
 {
     public TextureRef()
     {
@@ -28,7 +25,7 @@ public partial class TextureRef : IClone<TextureRef>
     {
         if (texture != 0)
         {
-            ClientDALib.TextureLib!.ReleaseTexture(texture);
+            RenderHost.Textures!.ReleaseTexture(texture);
             texture = 0;
         }
     }
@@ -40,15 +37,6 @@ public partial class TextureRef : IClone<TextureRef>
 
     public uint texture;
     public int hasAlpha;
-
-    public TextureRef Clone()
-    {
-        TextureRef copy = new();
-        copy.texture = 0;
-        copy.set(texture);
-        copy.hasAlpha = hasAlpha;
-        return copy;
-    }
 }
 
 public partial class Shape : TextureRef
@@ -71,45 +59,60 @@ public partial class Shape : TextureRef
 
 }
 
-public partial class ShapeMap : StdMap<string, Shape>
+public partial class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
 {
-    public ShapeMap() : base(StdLess.Create<string>(new ShapeNameLess().Invoke), () => new Shape())
+    private readonly SortedDictionary<string, Shape> shapes = new(AsciiLowerCaseComparer.Instance);
+    private string? cacheName;
+    private Shape? cache;
+
+    public int Count => shapes.Count;
+
+    public Shape this[string name]
     {
-        cache = end();
+        get
+        {
+            if (!shapes.TryGetValue(name, out Shape? shape))
+            {
+                shape = new Shape();
+                shapes.Add(name, shape);
+            }
+            return shape;
+        }
     }
 
-    public StdMap<string, Shape>.Iterator lookup(string? name)
+    public Shape? lookup(string? name)
     {
-        string key = Text.Fit(name, 23);
-        if (cache == end() || CRuntime.StrICmp(cache.Value.first, key) != 0)
+        if (cache == null || !string.Equals(cacheName, name, StringComparison.OrdinalIgnoreCase))
         {
-            cache = find(key);
+            cacheName = name;
+            cache = shapes.GetValueOrDefault(name ?? "");
         }
         return cache;
     }
 
     public Shape? find_shape(string? name)
     {
-        StdMap<string, Shape>.Iterator it = lookup(name);
-        if (it == end())
+        Shape? shape = lookup(name);
+        if (shape == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: ShapeDB: unable to find shape '%s'", "Lancer/cmn/ShapeDB.h", 148, name);
-            return null;
+            GameLog.Warning($"Lancer/cmn/ShapeDB.h(148) : *** WARNING: ShapeDB: unable to find shape '{name}'");
         }
-        return it.Value.second;
+        return shape;
     }
 
-    public new void clear()
+    public void clear()
     {
-        for (StdMap<string, Shape>.ReverseIterator it = rbegin(); it != rend(); ++it)
+        foreach (Shape shape in shapes.Values.Reverse())
         {
-            it.Value.second.Delete();
+            shape.Delete();
         }
-        base.clear();
-        cache = end();
+        shapes.Clear();
+        cache = null;
     }
 
-    public StdMap<string, Shape>.Iterator cache = new();
+    public IEnumerator<KeyValuePair<string, Shape>> GetEnumerator() => shapes.GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 public static partial class Globals

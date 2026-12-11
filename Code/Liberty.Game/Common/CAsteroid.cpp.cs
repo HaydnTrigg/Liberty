@@ -20,7 +20,7 @@ public partial class CAsteroid
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
         return base.update(delta, flags);
     }
@@ -58,7 +58,7 @@ public partial class CDynamicAsteroid
         base.Destruct();
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
         return base.update(delta, flags);
     }

@@ -4,7 +4,7 @@ using static Liberty.Physics.PhysicsMath;
 
 namespace Liberty.Physics;
 
-public sealed unsafe class PhysicsBody
+public sealed class PhysicsBody
 {
 	internal readonly IVP_Real_Object @object;
 
@@ -23,10 +23,10 @@ public sealed unsafe class PhysicsBody
 		templ.mass = parms.Mass;
 		templ.speed_damp_factor = parms.LinearDamping;
 		templ.rot_speed_damp_factor = new IVP_U_Point(parms.AngularDamping.X, parms.AngularDamping.Y, parms.AngularDamping.Z);
-		templ.physical_unmoveable = parms.Unmoveable ? IVP_TRUE : IVP_FALSE;
+		templ.physical_unmoveable = parms.Unmoveable;
 		if (parms.HasInertia)
 		{
-			templ.rot_inertia_is_factor = IVP_FALSE;
+			templ.rot_inertia_is_factor = false;
 			templ.rot_inertia.set(parms.Inertia.X, parms.Inertia.Y, parms.Inertia.Z);
 			templ.auto_check_rot_inertia = 0.0f;
 		}
@@ -41,7 +41,7 @@ public sealed unsafe class PhysicsBody
 		if (parms.MassCenterIdentity)
 		{
 			mass_center.init();
-			templ.mass_center_override = &mass_center;
+			templ.mass_center_override = mass_center;
 		}
 
 		IVP_Polygon polygon = world.CreatePolygon(shape.manager, templ, position, orientation);
@@ -79,7 +79,7 @@ public sealed unsafe class PhysicsBody
 		ToIvp(ref point, position);
 		IVP_U_Quat rotation = default;
 		ToIvp(ref rotation, orientation);
-		@object.beam_object_to_new_position(in rotation, in point, optimize ? IVP_TRUE : IVP_FALSE);
+		@object.beam_object_to_new_position(in rotation, in point, optimize);
 	}
 
 	public float GetMass()
@@ -127,14 +127,15 @@ public sealed unsafe class PhysicsBody
 
 	public string GetGroup()
 	{
-		return GroupText(@object.nocoll_group_ident);
+		return @object.nocoll_group_ident;
 	}
 
 	public void SetGroup(string group)
 	{
 		IVP_Real_Object obj = @object;
-		CopyGroup(obj.nocoll_group_ident, GroupBytes(group));
-		obj.nocoll_group_ident[IVP_NO_COLL_GROUP_STRING_LEN - 1] = 0;
+		int end = group.IndexOf('\0');
+		if (end < 0) end = group.Length;
+		obj.nocoll_group_ident = group[..Math.Min(end, IVP_NO_COLL_GROUP_STRING_LEN - 1)];
 		obj.recheck_collision_filter();
 	}
 
@@ -280,7 +281,7 @@ public sealed unsafe class PhysicsBody
 	{
 		if (copyGroup)
 		{
-			CopyGroup(child.@object.nocoll_group_ident, @object.nocoll_group_ident);
+			child.@object.nocoll_group_ident = @object.nocoll_group_ident;
 		}
 		IVP_Object_Attach.attach_object(@object, child.@object, distance);
 	}
@@ -290,7 +291,7 @@ public sealed unsafe class PhysicsBody
 		IVP_Real_Object obj = @object;
 		IVP_Template_Real_Object templ = new();
 		SetupTemplate(templ, parms);
-		templ.physical_unmoveable = IVP_FALSE;
+		templ.physical_unmoveable = false;
 		templ.material = PhysicsWorld.material;
 		if (obj.get_type() == IVP_BALL)
 		{

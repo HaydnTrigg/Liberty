@@ -1,6 +1,14 @@
 
 namespace Liberty.Client;
 
+[global::System.Flags]
+public enum SoundClasses : uint
+{
+    None = 0,
+    Space = 1,
+    Gameflow = 2,
+}
+
 public static partial class Archetype_Client
 {
     public abstract partial class ISound

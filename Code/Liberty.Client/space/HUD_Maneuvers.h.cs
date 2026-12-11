@@ -1,11 +1,12 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class Maneuver
 {
-    public string nickname { get; set => field = Text.Fit(value, 31); } = "";
-    public string iconName { get; set => field = Text.Fit(value, 127); } = "";
-    public string litIconName { get; set => field = Text.Fit(value, 127); } = "";
+    public string nickname = "";
+    public string iconName = "";
+    public string litIconName = "";
     public int toolTip;
     public int key;
     public int behavior;
@@ -16,7 +17,7 @@ public partial class Maneuver
 public partial class HUD_Maneuvers : WinControl, HUDItem, Event.Handler, IObjAffect.RequestCB
 {
     public ButtonControl?[] buttons = new ButtonControl?[4];
-    public StdVector<Maneuver> maneuvers = new(() => new Maneuver());
+    public List<Maneuver> maneuvers = [];
     public int requestState;
     public Watcher<IObjRW> formationTarget = new();
     public float trailDistance;

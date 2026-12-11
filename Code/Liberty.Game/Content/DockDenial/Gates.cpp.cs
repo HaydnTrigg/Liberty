@@ -1,13 +1,14 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Gates_cpp;
 
 public static partial class Globals
 {
     public static bool IsGateLocked(uint player, uint gate)
     {
-        StdVector<LockedGate>.Iterator it = FindLockedGate(gate);
-        return it != DockState.locked_gates.end() && it.Value.is_locked(player);
+        LockedGate? locked = FindLockedGate(gate);
+        return locked != null && locked.is_locked(player);
     }
 
     public static bool IsDockLocked(uint ship, uint @object)
@@ -61,15 +62,14 @@ public static partial class Globals
             return;
         }
 
-        StdVector<NpcDirectives?> followers = new();
-        CollectFollowers(followers, npc.leader);
+        List<NpcDirectives?> followers = CollectFollowers(npc.leader);
         foreach (NpcDirectives? follower in followers)
         {
             MPlayer? player = FindPlayerByShip(follower.get_id());
             if (player != null)
             {
-                StdVector<LockedGate>.Iterator gate = FindLockedGate(@object);
-                if (gate != DockState.locked_gates.end() && gate.Value.is_locked(player.client))
+                LockedGate? gate = FindLockedGate(@object);
+                if (gate != null && gate.is_locked(player.client))
                 {
                     BreakFormation(follower);
                 }
@@ -79,42 +79,42 @@ public static partial class Globals
 
     public static void LockGateForNpcs(uint gate)
     {
-        DockState.npc_locked_gates.insert(gate);
+        ContentModule.Current.npc_locked_gates.AddUnique(gate);
     }
 
     public static void UnlockGateForNpcs(uint gate)
     {
-        DockState.npc_locked_gates.remove(gate);
+        ContentModule.Current.npc_locked_gates.Remove(gate);
     }
 
     public static bool IsDockDenied(uint @object)
     {
-        return DockState.npc_locked_gates.contains(@object);
+        return ContentModule.Current.npc_locked_gates.Contains(@object);
     }
 
     public static void GetLockedGates(uint client, VectorSet<uint> gates)
     {
-        foreach (LockedGate locked in DockState.locked_gates)
+        foreach (LockedGate locked in ContentModule.Current.locked_gates)
         {
-            if (locked.clients.contains(client) || locked.clients.contains(ALL_OBJECTS))
+            if (locked.clients.Contains(client) || locked.clients.Contains(ALL_OBJECTS))
             {
-                gates.insert(locked.gate);
+                gates.AddUnique(locked.gate);
             }
         }
     }
 
     public static void LockGate(uint client, uint gate)
     {
-        StdVector<LockedGate>.Iterator it = FindLockedGate(gate);
-        if (it != DockState.locked_gates.end())
+        LockedGate? locked = FindLockedGate(gate);
+        if (locked != null)
         {
-            it.Value.clients.insert(client);
+            locked.clients.AddUnique(client);
         }
         else
         {
             VectorSet<uint> clients = new();
-            clients.insert(client);
-            DockState.locked_gates.push_back(new LockedGate(gate, clients));
+            clients.AddUnique(client);
+            ContentModule.Current.locked_gates.Add(new LockedGate(gate, clients));
         }
     }
 
@@ -122,45 +122,45 @@ public static partial class Globals
     {
         if (client == ALL_OBJECTS)
         {
-            StdVector<LockedGate>.Iterator it = FindLockedGate(gate);
-            if (it != DockState.locked_gates.end())
+            LockedGate? locked = FindLockedGate(gate);
+            if (locked != null)
             {
-                DockState.locked_gates.erase(it);
+                ContentModule.Current.locked_gates.Remove(locked);
             }
         }
         else if (gate == 0)
         {
-            StdVector<LockedGate>.Iterator it = DockState.locked_gates.begin();
-            while (it != DockState.locked_gates.end())
+            for (int index = 0; index < ContentModule.Current.locked_gates.Count;)
             {
-                it.Value.clients.remove(client);
+                LockedGate locked = ContentModule.Current.locked_gates[index];
+                locked.clients.Remove(client);
                 if (Pub.SinglePlayer())
                 {
-                    it.Value.clients.remove(ALL_OBJECTS);
+                    locked.clients.Remove(ALL_OBJECTS);
                 }
-                if (it.Value.clients.empty())
+                if (locked.clients.Count == 0)
                 {
-                    it = DockState.locked_gates.erase(it);
+                    ContentModule.Current.locked_gates.RemoveAt(index);
                 }
                 else
                 {
-                    ++it;
+                    ++index;
                 }
             }
         }
         else
         {
-            StdVector<LockedGate>.Iterator it = FindLockedGate(gate);
-            if (it != DockState.locked_gates.end())
+            LockedGate? locked = FindLockedGate(gate);
+            if (locked != null)
             {
-                it.Value.clients.remove(client);
+                locked.clients.Remove(client);
                 if (Pub.SinglePlayer())
                 {
-                    it.Value.clients.remove(ALL_OBJECTS);
+                    locked.clients.Remove(ALL_OBJECTS);
                 }
-                if (it.Value.clients.empty())
+                if (locked.clients.Count == 0)
                 {
-                    DockState.locked_gates.erase(it);
+                    ContentModule.Current.locked_gates.Remove(locked);
                 }
             }
         }
@@ -169,13 +169,8 @@ public static partial class Globals
 
 internal static partial class Gates_cpp
 {
-    internal static StdVector<LockedGate>.Iterator FindLockedGate(uint gate)
+    internal static LockedGate? FindLockedGate(uint gate)
     {
-        StdVector<LockedGate>.Iterator it = DockState.locked_gates.begin();
-        while (it != DockState.locked_gates.end() && it.Value.gate != gate)
-        {
-            ++it;
-        }
-        return it;
+        return ContentModule.Current.locked_gates.Find(locked => locked.gate == gate);
     }
 }

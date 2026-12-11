@@ -29,8 +29,8 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
     private uint vertexBase;
     private uint indexBase;
     private uint vertexBuffer;
-    private nint vertexMemory;
-    private nint indexMemory;
+    private Memory<byte> vertexMemory;
+    private Memory<ushort> indexMemory;
 
     public bool Begin(uint type, int maxVertices, int maxIndices)
     {
@@ -62,8 +62,8 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
         {
             indices = new ushort[maxIndices];
         }
-        GraphicsResult vertexResult = PipelineAccess.LockVertices(renderer.Pipeline, vertexBuffer, (uint)maxVertices, ref vertexBase, out vertexMemory);
-        GraphicsResult indexResult = PipelineAccess.LockIndices(renderer.Pipeline, (uint)maxIndices, ref indexBase, out indexMemory);
+        GraphicsResult vertexResult = renderer.Pipeline.LockVertexBuffer(vertexBuffer, ref vertexBase, (uint)maxVertices, out vertexMemory);
+        GraphicsResult indexResult = renderer.Pipeline.LockIndexBuffer(RenderPipeline.SpecialId, ref indexBase, (uint)maxIndices, out indexMemory);
         return vertexResult >= 0 && indexResult >= 0;
     }
 
@@ -111,18 +111,19 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
             return 0;
         }
         RenderPipeline pipeline = renderer.Pipeline;
-        if (vertexMemory != 0)
+        int written = Math.Min(vertexCount, vertexLimit);
+        if (!vertexMemory.IsEmpty)
         {
-            PipelineAccess.Write<FxVertex>(vertexMemory, vertices.AsSpan(0, Math.Min(vertexCount, vertexLimit)));
+            vertices.AsSpan(0, written).CopyTo(VertexMemory.As<FxVertex>(vertexMemory, written));
         }
-        if (indexMemory != 0)
+        if (!indexMemory.IsEmpty)
         {
-            PipelineAccess.Write<ushort>(indexMemory, indices.AsSpan(0, indexCount));
+            indices.AsSpan(0, indexCount).CopyTo(indexMemory.Span);
         }
         pipeline.UnlockVertexBuffer(vertexBuffer);
         pipeline.UnlockIndexBuffer(RenderPipeline.SpecialId);
-        vertexMemory = 0;
-        indexMemory = 0;
+        vertexMemory = default;
+        indexMemory = default;
 
         if (vertexLimit < vertexCount)
         {

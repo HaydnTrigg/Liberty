@@ -1,8 +1,47 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
+[global::System.Flags]
+public enum UpdateFlags : uint
+{
+    DEFAULT = 0,
+    NO_DYNAMICS = 0x1,
+    NO_SCANNER = 0x4,
+    NO_BEHAVIOR = 0x8,
+    NO_ACTIONS = 0x10,
+    NO_COUNTERMEASURE_AI = 0x20,
+    DUMB = NO_DYNAMICS | NO_SCANNER | NO_BEHAVIOR | NO_ACTIONS | NO_COUNTERMEASURE_AI,
+}
+
 public partial class CObject : EngineObject
 {
+    private static long made;
+
+    public readonly long creationOrder = global::System.Threading.Interlocked.Increment(ref made);
+
+    public sealed class CreationOrder : IComparer<CObject?>
+    {
+        public static readonly CreationOrder Instance = new();
+
+        public int Compare(CObject? left, CObject? right)
+        {
+            if (ReferenceEquals(left, right))
+            {
+                return 0;
+            }
+            if (left is null)
+            {
+                return -1;
+            }
+            if (right is null)
+            {
+                return 1;
+            }
+            return left.creationOrder.CompareTo(right.creationOrder);
+        }
+    }
+
     public enum Class
     {
         COBJECT_MASK = 0x0001,
@@ -26,7 +65,7 @@ public partial class CObject : EngineObject
     public const int ANIM_GOLEM = 1;
     public const int ANIM_ATTACHED = 2;
 
-    public partial class PartInstance : IClone<PartInstance>
+    public partial class PartInstance
     {
         public uint part;
         public int inst;
@@ -151,23 +190,15 @@ public partial class CObject : EngineObject
         return -1;
     }
 
-    public const uint NO_ACTIONS = 0x10;
-    public const uint NO_BEHAVIOR = 8;
-    public const uint NO_COUNTERMEASURE_AI = 0x20;
-    public const uint NO_DYNAMICS = 1;
-    public const uint NO_SCANNER = 4;
-    public const uint UPDATE_DEFAULT = 0;
-    public const uint UPDATE_DUMB = 0x3D;
-
     public CObject.Class objectClass;
     public uint system;
     public global::Liberty.Physics.PhysicsBody? physical;
     public PhyArch.Part? surfaceExtents;
     public Liberty.Physics.PhysicsShape? multipart;
     public PhySys.ObjectController? controller;
-    public StdVector<CObject.PartInstance> parts = new(() => new CObject.PartInstance());
+    public List<CObject.PartInstance> parts = [];
     public uint animTechnique;
-    public StdList<object?> phantoms = new();
+    public List<object?> phantoms = [];
     public PhySys.PhyCollisionStateManager? collisionStateManager;
     public Archetype.Root? archetype;
     public uint refCount;

@@ -28,7 +28,7 @@ public partial class CBeam : CMunition
         velocity = v;
     }
 
-    public string collisionGroup { get; set => field = Text.Fit(value, 7); } = "";
+    public string collisionGroup = "";
     public Vector velocity;
     public Vector lastPosition;
     public bool moved;

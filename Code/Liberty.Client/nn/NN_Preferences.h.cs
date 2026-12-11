@@ -1,7 +1,9 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 
-public partial class PreferenceOption : IClone<PreferenceOption>
+public partial class PreferenceOption
 {
     public PreferenceOption()
     {
@@ -51,7 +53,7 @@ public partial struct PreferenceResolution
     public int depth;
 }
 
-public partial class PreferenceKey : IClone<PreferenceKey>
+public partial class PreferenceKey
 {
     public KeyBinding first = new();
     public KeyBinding second = new();
@@ -120,13 +122,13 @@ public partial class NN_Preferences : WinControl
     public WireButtonControl? setKeyCancelButton;
     public WinControl? setKeyOverwriteText;
     public WinControl? setKeyCancelText;
-    public StdVector<PreferenceOption> interfaceOptions = new(() => new PreferenceOption());
-    public StdVector<PreferenceOption> audioOptions = new(() => new PreferenceOption());
-    public StdVector<PreferenceOption> videoOptions = new(() => new PreferenceOption());
+    public List<PreferenceOption> interfaceOptions = [];
+    public List<PreferenceOption> audioOptions = [];
+    public List<PreferenceOption> videoOptions = [];
     public WinControl?[] videoMode = new WinControl?[4];
     public TextControl?[] optTitleTexts = new TextControl?[14];
     public TextControl?[] optTexts = new TextControl?[14];
-    public ButtonControl?[] optToggles = new ButtonControl?[14];
+    public ToggleButtonControl?[] optToggles = new ToggleButtonControl?[14];
     public TextControl?[] optToggleTexts = new TextControl?[14];
     public UIScroll?[] optScrolls = new UIScroll?[14];
     public TextControl?[] optScrollTextsLeft = new TextControl?[14];
@@ -139,13 +141,13 @@ public partial class NN_Preferences : WinControl
     public TextControl? cancelText;
     public WireButtonControl? defaultsButton;
     public TextControl? defaultsText;
-    public StdVector<float> rowValues = new();
+    public float[] rowValues = [];
     public UIScroll? optionsScroll;
     public int firstOption;
     public BaseRichTextWin? creditsMessage;
     public int page;
     public int button;
-    public StdVector<PreferenceKey>[] keyGroups = Arrays.New(3, () => new StdVector<PreferenceKey>(() => new PreferenceKey()));
+    public List<PreferenceKey>[] keyGroups = [[], [], []];
     public int group;
     public double slide;
     public bool pageChanged;

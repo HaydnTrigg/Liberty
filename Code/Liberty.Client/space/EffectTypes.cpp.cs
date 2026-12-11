@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.EffectTypes_cpp;
 
@@ -6,7 +7,7 @@ public partial class EffectList
 {
     public void add(EffectInstance instance)
     {
-        list.push_back(instance.Clone());
+        list.Add(instance.Clone());
     }
 
     public bool remove(EffectInstance instance)
@@ -25,21 +26,21 @@ public partial class EffectList
 
     public void purge()
     {
-        var it = list.begin();
-        while (it != list.end())
+        for (int i = 0; i < list.Count;)
         {
-            if (!it.Value.alive())
+            EffectInstance instance = list[i];
+            if (!instance.alive())
             {
-                it.Value.Delete();
-                it = list.erase(it);
+                instance.Delete();
+                list.RemoveAt(i);
             }
             else
             {
-                if (it.Value.effect != null)
+                if (instance.effect != null)
                 {
-                    it.Value.effect.show();
+                    instance.effect.show();
                 }
-                ++it;
+                i++;
             }
         }
     }
@@ -57,16 +58,14 @@ public partial class EffectList
         {
             item.Delete();
         }
-        list.clear();
+        list.Clear();
     }
 
     public void transfer(int root, GameObject? target)
     {
-        var it = list.begin();
-        while (it != list.end())
+        for (int i = 0; i < list.Count;)
         {
-            var current = it++;
-            EffectInstance instance = current.Value;
+            EffectInstance instance = list[i];
 
             int index = -1;
             if (instance.effect != null)
@@ -100,8 +99,12 @@ public partial class EffectList
                 {
                     instance.stop();
                 }
-                current.Value.Delete();
-                list.erase(current);
+                instance.Delete();
+                list.RemoveAt(i);
+            }
+            else
+            {
+                i++;
             }
         }
     }
@@ -142,8 +145,7 @@ public static partial class Globals
                 int type = EffectType_FromName(ini.get_value_string());
                 if (type >= EFT_NUMTYPES)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/EffectTypes.cpp", 230,
-                        "EffectTypes: unknown type");
+                    GameLog.Warning("Lancer/space/EffectTypes.cpp(230) : WARNING:General:EffectTypes: unknown type");
                 }
                 else
                 {
@@ -164,7 +166,7 @@ public static partial class Globals
                 {
                     for (int lod = EFT_LOD_TRAIL; lod < EFT_LOD_NUM_TYPES; lod++)
                     {
-                        if (CRuntime.StrICmp(ini.get_value_string(), lodTypeNames[lod]) == 0)
+                        if (string.Equals(ini.get_value_string(), lodTypeNames[lod], StringComparison.OrdinalIgnoreCase))
                         {
                             info.lod_type = lod;
                             break;
@@ -176,19 +178,18 @@ public static partial class Globals
                     float radius = ini.get_value_float(0);
                     if (radius < 0.0f)
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: effect type (%s) has negative radius",
-                            "Lancer/space/EffectTypes.cpp", 264, info.nickname);
+                        GameLog.Error($"Lancer/space/EffectTypes.cpp(264) : *** ERROR: effect type ({info.nickname}) has negative radius");
                         radius = 1.0f;
                     }
                     info.radius = radius;
                 }
                 else if (ini.is_value("visibility"))
                 {
-                    info.exist_offscreen = CRuntime.StrICmp(ini.get_value_string(), "EXIST_OFFSCREEN") == 0;
+                    info.exist_offscreen = string.Equals(ini.get_value_string(), "EXIST_OFFSCREEN", StringComparison.OrdinalIgnoreCase);
                 }
                 else if (ini.is_value("update"))
                 {
-                    info.update_offscreen = CRuntime.StrICmp(ini.get_value_string(), "UPDATE_OFFSCREEN") == 0;
+                    info.update_offscreen = string.Equals(ini.get_value_string(), "UPDATE_OFFSCREEN", StringComparison.OrdinalIgnoreCase);
                 }
                 else if (ini.is_value("run_time"))
                 {
@@ -203,14 +204,12 @@ public static partial class Globals
                     info.pbubble[1] = ini.get_value_float(1);
                     if (info.pbubble[1] < info.pbubble[0])
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/EffectTypes.cpp", 292,
-                            "pbubble ranges backwards");
+                        GameLog.Warning("Lancer/space/EffectTypes.cpp(292) : WARNING:General:pbubble ranges backwards");
                     }
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: EffectType (%s) has unknown parameter (%s)",
-                        "Lancer/space/EffectTypes.cpp", 298, info.nickname, ini.get_name());
+                    GameLog.Error($"Lancer/space/EffectTypes.cpp(298) : *** ERROR: EffectType ({info.nickname}) has unknown parameter ({ini.get_name()})");
                 }
             }
         }
@@ -222,7 +221,7 @@ public static partial class Globals
         for (int type = 0; type < EFT_NUMTYPES; type++)
         {
             EffectTypeInfo info = effectTypes[type];
-            using CensusScope scope = new(census, "effect_type[%d]", type);
+            using CensusScope scope = new(census, $"effect_type[{type}]");
             census.text("nickname", info.nickname);
             census.real("priority", info.priority);
             census.real("generic_priority", info.generic_priority);

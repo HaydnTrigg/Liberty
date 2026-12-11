@@ -1,3 +1,4 @@
+using System;
 
 namespace Liberty.Game.Common;
 
@@ -85,7 +86,7 @@ public partial class ActionDB
     {
         for (IAction? action = head; action != null; action = action.next)
         {
-            if (CRuntime.StrCmp(id, action.get_id()) == 0)
+            if (string.Equals(id, action.get_id(), StringComparison.Ordinal))
             {
                 return action;
             }

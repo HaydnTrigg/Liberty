@@ -298,7 +298,7 @@ internal sealed class PathAnimEvent() : TypedEvent<ThornPathAnimEvent>(ThornEven
             Vector position = entity.GetPosition();
             Matrix3 orientation = entity.GetOrientation();
 
-            if ((data.Flags & ThornFlags.UpdatePosition) != 0)
+            if ((data.Flags & ThornEventFlags.UpdatePosition) != 0)
             {
                 Vector pathPosition = default;
                 if (path.MotionPath.GetPosition(percent, ref pathPosition))
@@ -310,9 +310,9 @@ internal sealed class PathAnimEvent() : TypedEvent<ThornPathAnimEvent>(ThornEven
                 }
             }
 
-            if ((data.Flags & ThornFlags.UpdateOrientation) != 0)
+            if ((data.Flags & ThornEventFlags.UpdateOrientation) != 0)
             {
-                if ((data.Flags & ThornFlags.LookAtEntity) != 0)
+                if ((data.Flags & ThornEventFlags.LookAtEntity) != 0)
                 {
                     Vector direction = default;
                     if (path.MotionPath.GetTangent(percent, ref direction))
@@ -476,7 +476,7 @@ internal sealed class SpatialPropertyAnimEvent() : TypedEvent<ThornSpatialProper
     {
         data.PropertyMask = spatial.PropertyMask;
         data.TargetProps.Transform = spatial.TargetProps.Transform;
-        data.TargetProps.Orientation = (data.Flags & ThornFlags.QuaternionOrientation) != 0 ? spatial.TargetProps.Orientation :
+        data.TargetProps.Orientation = (data.Flags & ThornEventFlags.QuaternionOrientation) != 0 ? spatial.TargetProps.Orientation :
             new Quaternion(spatial.TargetProps.Transform.Orientation);
         data.TargetPart = spatial.TargetPart;
         data.TargetType = spatial.TargetType;
@@ -524,30 +524,30 @@ internal sealed class AttachEntityEvent() : TypedEvent<ThornAttachEntityEvent>(T
         if (entity != null && targetEntity != null)
         {
             Transform target = GetTarget(targetEntity);
-            uint flags = data.Flags;
+            ThornEventFlags flags = data.Flags;
 
-            if ((flags & ThornFlags.ParentChild) != 0)
+            if ((flags & ThornEventFlags.ParentChild) != 0)
             {
                 Transform transform = target * offsetTransform;
-                if ((flags & ThornFlags.UpdatePosition) != 0)
+                if ((flags & ThornEventFlags.UpdatePosition) != 0)
                 {
                     entity.SetPosition(transform.Translation);
                 }
-                if ((flags & ThornFlags.UpdateOrientation) != 0)
+                if ((flags & ThornEventFlags.UpdateOrientation) != 0)
                 {
                     entity.SetOrientation(transform.Orientation);
                 }
             }
             else
             {
-                if ((flags & ThornFlags.UpdatePosition) != 0)
+                if ((flags & ThornEventFlags.UpdatePosition) != 0)
                 {
                     entity.SetPosition(target.Translation + GetOffset(target));
                 }
 
-                if ((flags & ThornFlags.UpdateOrientation) != 0)
+                if ((flags & ThornEventFlags.UpdateOrientation) != 0)
                 {
-                    if ((flags & ThornFlags.OrientationRelative) != 0)
+                    if ((flags & ThornEventFlags.OrientationRelative) != 0)
                     {
                         Transform transform = target * offsetTransform;
                         entity.SetOrientation(transform.Orientation);
@@ -557,7 +557,7 @@ internal sealed class AttachEntityEvent() : TypedEvent<ThornAttachEntityEvent>(T
                         entity.SetOrientation(target.Orientation);
                     }
                 }
-                else if ((flags & ThornFlags.LookAtEntity) != 0)
+                else if ((flags & ThornEventFlags.LookAtEntity) != 0)
                 {
                     Vector lookAt = target.Translation + GetOffset(target);
                     Vector direction = lookAt - entity.GetPosition();
@@ -601,7 +601,7 @@ internal sealed class AttachEntityEvent() : TypedEvent<ThornAttachEntityEvent>(T
     }
 
     private Vector GetOffset(in Transform target) =>
-        (data.Flags & ThornFlags.EntityRelative) != 0 ? target.Rotate(data.Offset) : data.Offset;
+        (data.Flags & ThornEventFlags.EntityRelative) != 0 ? target.Rotate(data.Offset) : data.Offset;
 }
 
 internal sealed class FloorHeightAnimEvent() : TypedEvent<ThornFloorHeightAnimEvent>(ThornEventType.StartFloorHeightAnimation)
@@ -931,38 +931,38 @@ internal sealed class AudioPropertyAnimEvent() : TypedEvent<ThornAudioPropertyAn
             if (Find<SoundEntity>(entities, Entity1) is SoundEntity sound)
             {
                 float percent = GetPercent(now);
-                uint mask = data.PropertyMask;
+                AudioProperties mask = (AudioProperties)data.PropertyMask;
                 ThornAudioProperties props = sound.Props;
 
-                if ((mask & (1u << (int)AudioPropertyIndex.Attenuation)) != 0)
+                if ((mask & AudioProperties.Attenuation) != 0)
                 {
                     props.Attenuation = Interpolate(startProps.Attenuation, target.Attenuation, percent);
                 }
-                if ((mask & (1u << (int)AudioPropertyIndex.Pan)) != 0)
+                if ((mask & AudioProperties.Pan) != 0)
                 {
                     props.Pan = Interpolate(startProps.Pan, target.Pan, percent);
                 }
-                if ((mask & (1u << (int)AudioPropertyIndex.DMin)) != 0)
+                if ((mask & AudioProperties.DMin) != 0)
                 {
                     props.DMin = Interpolate(startProps.DMin, target.DMin, percent);
                 }
-                if ((mask & (1u << (int)AudioPropertyIndex.DMax)) != 0)
+                if ((mask & AudioProperties.DMax) != 0)
                 {
                     props.DMax = Interpolate(startProps.DMax, target.DMax, percent);
                 }
-                if ((mask & (1u << (int)AudioPropertyIndex.AIn)) != 0)
+                if ((mask & AudioProperties.AIn) != 0)
                 {
                     props.AIn = Interpolate(startProps.AIn, target.AIn, percent);
                 }
-                if ((mask & (1u << (int)AudioPropertyIndex.AOut)) != 0)
+                if ((mask & AudioProperties.AOut) != 0)
                 {
                     props.AOut = Interpolate(startProps.AOut, target.AOut, percent);
                 }
-                if ((mask & (1u << (int)AudioPropertyIndex.AtOut)) != 0)
+                if ((mask & AudioProperties.AtOut) != 0)
                 {
                     props.AtOut = Interpolate(startProps.AtOut, target.AtOut, percent);
                 }
-                if ((mask & (1u << (int)AudioPropertyIndex.RMix)) != 0)
+                if ((mask & AudioProperties.RMix) != 0)
                 {
                     props.RMix = Interpolate(startProps.RMix, target.RMix, percent);
                 }

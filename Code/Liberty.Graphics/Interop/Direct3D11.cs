@@ -23,9 +23,35 @@ public static unsafe partial class Direct3D11
 
     public const int FeatureLevel11_0 = 0xB000;
 
+    public static int CreateDevice(int driverType, uint flags, ReadOnlySpan<int> featureLevels, out ID3D11Device? device, out int featureLevel,
+        out ID3D11DeviceContext? context)
+    {
+        nint createdDevice = 0;
+        nint createdContext = 0;
+        int level = 0;
+        int result;
+        fixed (int* levels = featureLevels)
+        {
+            result = D3D11CreateDevice(null, driverType, 0, flags, levels, (uint)featureLevels.Length, SdkVersion, &createdDevice, &level,
+                &createdContext);
+        }
+        device = Com.Wrap<ID3D11Device>(createdDevice);
+        context = Com.Wrap<ID3D11DeviceContext>(createdContext);
+        featureLevel = level;
+        return result;
+    }
+
     [LibraryImport("d3d11.dll")]
-    public static partial int D3D11CreateDevice(void* adapter, int driverType, nint software, uint flags, int* featureLevels,
-        uint featureLevelCount, uint sdkVersion, ID3D11Device** device, int* featureLevel, ID3D11DeviceContext** context);
+    private static partial int D3D11CreateDevice(void* adapter, int driverType, nint software, uint flags, int* featureLevels,
+        uint featureLevelCount, uint sdkVersion, nint* device, int* featureLevel, nint* context);
+
+    internal static void Pointers<T>(ReadOnlySpan<T?> objects, Span<nint> pointers) where T : ComObject
+    {
+        for (int index = 0; index < objects.Length; index++)
+        {
+            pointers[index] = objects[index]?.Pointer ?? 0;
+        }
+    }
 }
 
 public enum Usage : uint
@@ -79,7 +105,7 @@ public struct BufferDescription
 }
 
 [StructLayout(LayoutKind.Sequential)]
-public unsafe struct SubresourceData
+internal unsafe struct SubresourceData
 {
     public void* SystemMemory;
     public uint SystemMemoryPitch;
@@ -87,7 +113,7 @@ public unsafe struct SubresourceData
 }
 
 [StructLayout(LayoutKind.Sequential)]
-public unsafe struct MappedSubresource
+internal unsafe struct MappedSubresource
 {
     public void* Data;
     public uint RowPitch;
@@ -133,8 +159,10 @@ public struct ShaderResourceViewDescription
     public const uint TextureCube = 9;
 }
 
+public readonly record struct InputElement(string SemanticName, uint SemanticIndex, DxgiFormat Format, uint InputSlot, uint AlignedByteOffset);
+
 [StructLayout(LayoutKind.Sequential)]
-public unsafe struct InputElementDescription
+internal unsafe struct InputElementDescription
 {
     public byte* SemanticName;
     public uint SemanticIndex;
@@ -249,208 +277,473 @@ public struct Box
     public uint Back;
 }
 
-public unsafe struct ID3D11Device : IComInterface
+public sealed unsafe class ID3D11Device(nint pointer) : ComObject(pointer), IComObject<ID3D11Device>
 {
     public static Guid Iid { get; } = new("db6f6ddb-ac77-4e88-8253-819df9bbf140");
 
-    private readonly void** vtable;
-
-    private void* Self => Unsafe.AsPointer(ref this);
-
-    public int CreateBuffer(BufferDescription* description, SubresourceData* data, ID3D11Buffer** buffer) =>
-        ((delegate* unmanaged[Stdcall]<void*, BufferDescription*, SubresourceData*, ID3D11Buffer**, int>)vtable[3])(Self, description, data, buffer);
-
-    public int CreateTexture2D(Texture2DDescription* description, SubresourceData* data, ID3D11Texture2D** texture) =>
-        ((delegate* unmanaged[Stdcall]<void*, Texture2DDescription*, SubresourceData*, ID3D11Texture2D**, int>)vtable[5])(Self, description, data, texture);
-
-    public int CreateShaderResourceView(void* resource, ShaderResourceViewDescription* description, ID3D11ShaderResourceView** view) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, ShaderResourceViewDescription*, ID3D11ShaderResourceView**, int>)vtable[7])(Self, resource, description, view);
-
-    public int CreateRenderTargetView(void* resource, void* description, ID3D11RenderTargetView** view) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, void*, ID3D11RenderTargetView**, int>)vtable[9])(Self, resource, description, view);
-
-    public int CreateDepthStencilView(void* resource, void* description, ID3D11DepthStencilView** view) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, void*, ID3D11DepthStencilView**, int>)vtable[10])(Self, resource, description, view);
-
-    public int CreateInputLayout(InputElementDescription* elements, uint count, void* shaderBytecode, nuint bytecodeLength, ID3D11InputLayout** layout) =>
-        ((delegate* unmanaged[Stdcall]<void*, InputElementDescription*, uint, void*, nuint, ID3D11InputLayout**, int>)vtable[11])(Self, elements, count, shaderBytecode, bytecodeLength, layout);
-
-    public int CreateVertexShader(void* bytecode, nuint length, void* linkage, ID3D11VertexShader** shader) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, nuint, void*, ID3D11VertexShader**, int>)vtable[12])(Self, bytecode, length, linkage, shader);
-
-    public int CreatePixelShader(void* bytecode, nuint length, void* linkage, ID3D11PixelShader** shader) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, nuint, void*, ID3D11PixelShader**, int>)vtable[15])(Self, bytecode, length, linkage, shader);
-
-    public int CreateBlendState(BlendDescription* description, ID3D11BlendState** state) =>
-        ((delegate* unmanaged[Stdcall]<void*, BlendDescription*, ID3D11BlendState**, int>)vtable[20])(Self, description, state);
-
-    public int CreateDepthStencilState(DepthStencilDescription* description, ID3D11DepthStencilState** state) =>
-        ((delegate* unmanaged[Stdcall]<void*, DepthStencilDescription*, ID3D11DepthStencilState**, int>)vtable[21])(Self, description, state);
-
-    public int CreateRasterizerState(RasterizerDescription* description, ID3D11RasterizerState** state) =>
-        ((delegate* unmanaged[Stdcall]<void*, RasterizerDescription*, ID3D11RasterizerState**, int>)vtable[22])(Self, description, state);
-
-    public int CreateSamplerState(SamplerDescription* description, ID3D11SamplerState** state) =>
-        ((delegate* unmanaged[Stdcall]<void*, SamplerDescription*, ID3D11SamplerState**, int>)vtable[23])(Self, description, state);
-
-    public int CheckFormatSupport(DxgiFormat format, uint* support) =>
-        ((delegate* unmanaged[Stdcall]<void*, DxgiFormat, uint*, int>)vtable[29])(Self, format, support);
-
-    public int GetDeviceRemovedReason() =>
-        ((delegate* unmanaged[Stdcall]<void*, int>)vtable[39])(Self);
+    public static ID3D11Device Wrap(nint pointer) => new(pointer);
 
     public const uint FormatSupportTexture2D = 0x20;
 
     public const uint FormatSupportShaderSample = 0x200;
+
+    private static int Created<T>(int result, nint created, out T? made) where T : ComObject, IComObject<T>
+    {
+        made = Com.Wrap<T>(created);
+        return result;
+    }
+
+    public int CreateBuffer(in BufferDescription description, out ID3D11Buffer? buffer)
+    {
+        nint created = 0;
+        int result;
+        fixed (BufferDescription* values = &description)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, BufferDescription*, SubresourceData*, nint*, int>)Method(3))(Pointer, values, null, &created);
+        }
+        return Created(result, created, out buffer);
+    }
+
+    public int CreateBuffer<T>(in BufferDescription description, ReadOnlySpan<T> contents, out ID3D11Buffer? buffer) where T : unmanaged
+    {
+        if ((ulong)contents.Length * (ulong)sizeof(T) < description.ByteWidth)
+        {
+            throw new ArgumentException("the buffer's bytes", nameof(contents));
+        }
+        nint created = 0;
+        int result;
+        fixed (BufferDescription* values = &description)
+        fixed (T* data = contents)
+        {
+            SubresourceData initial = new() { SystemMemory = data };
+            result = ((delegate* unmanaged[Stdcall]<nint, BufferDescription*, SubresourceData*, nint*, int>)Method(3))(Pointer, values, &initial, &created);
+        }
+        return Created(result, created, out buffer);
+    }
+
+    public int CreateConstantBuffer<T>(out ID3D11Buffer? buffer) where T : unmanaged =>
+        CreateBuffer(new BufferDescription
+        {
+            ByteWidth = (uint)sizeof(T),
+            Usage = Usage.Dynamic,
+            BindFlags = BindFlags.ConstantBuffer,
+            CpuAccessFlags = CpuAccessFlags.Write,
+        }, out buffer);
+
+    public int CreateTexture2D(in Texture2DDescription description, out ID3D11Texture2D? texture)
+    {
+        nint created = 0;
+        int result;
+        fixed (Texture2DDescription* values = &description)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, Texture2DDescription*, SubresourceData*, nint*, int>)Method(5))(Pointer, values, null, &created);
+        }
+        return Created(result, created, out texture);
+    }
+
+    public int CreateShaderResourceView(ComObject resource, out ID3D11ShaderResourceView? view)
+    {
+        nint created = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, nint, ShaderResourceViewDescription*, nint*, int>)Method(7))(Pointer, resource.Pointer, null, &created);
+        return Created(result, created, out view);
+    }
+
+    public int CreateShaderResourceView(ComObject resource, in ShaderResourceViewDescription description, out ID3D11ShaderResourceView? view)
+    {
+        nint created = 0;
+        int result;
+        fixed (ShaderResourceViewDescription* values = &description)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, nint, ShaderResourceViewDescription*, nint*, int>)Method(7))(Pointer, resource.Pointer, values, &created);
+        }
+        return Created(result, created, out view);
+    }
+
+    public int CreateRenderTargetView(ComObject resource, out ID3D11RenderTargetView? view)
+    {
+        nint created = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, nint, void*, nint*, int>)Method(9))(Pointer, resource.Pointer, null, &created);
+        return Created(result, created, out view);
+    }
+
+    public int CreateDepthStencilView(ComObject resource, out ID3D11DepthStencilView? view)
+    {
+        nint created = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, nint, void*, nint*, int>)Method(10))(Pointer, resource.Pointer, null, &created);
+        return Created(result, created, out view);
+    }
+
+    public int CreateInputLayout(ReadOnlySpan<InputElement> elements, ReadOnlySpan<byte> shaderCode, out ID3D11InputLayout? layout)
+    {
+        InputElementDescription[] descriptions = new InputElementDescription[elements.Length];
+        nint[] names = new nint[elements.Length];
+        try
+        {
+            for (int index = 0; index < elements.Length; index++)
+            {
+                InputElement element = elements[index];
+                names[index] = Marshal.StringToHGlobalAnsi(element.SemanticName);
+                descriptions[index] = new InputElementDescription
+                {
+                    SemanticName = (byte*)names[index],
+                    SemanticIndex = element.SemanticIndex,
+                    Format = element.Format,
+                    InputSlot = element.InputSlot,
+                    AlignedByteOffset = element.AlignedByteOffset,
+                };
+            }
+            nint created = 0;
+            int result;
+            fixed (InputElementDescription* first = descriptions)
+            fixed (byte* code = shaderCode)
+            {
+                result = ((delegate* unmanaged[Stdcall]<nint, InputElementDescription*, uint, void*, nuint, nint*, int>)Method(11))(
+                    Pointer, first, (uint)elements.Length, code, (nuint)shaderCode.Length, &created);
+            }
+            return Created(result, created, out layout);
+        }
+        finally
+        {
+            foreach (nint name in names)
+            {
+                Marshal.FreeHGlobal(name);
+            }
+        }
+    }
+
+    public int CreateVertexShader(ReadOnlySpan<byte> code, out ID3D11VertexShader? shader)
+    {
+        nint created = 0;
+        int result;
+        fixed (byte* bytes = code)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, void*, nuint, void*, nint*, int>)Method(12))(Pointer, bytes, (nuint)code.Length, null, &created);
+        }
+        return Created(result, created, out shader);
+    }
+
+    public int CreatePixelShader(ReadOnlySpan<byte> code, out ID3D11PixelShader? shader)
+    {
+        nint created = 0;
+        int result;
+        fixed (byte* bytes = code)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, void*, nuint, void*, nint*, int>)Method(15))(Pointer, bytes, (nuint)code.Length, null, &created);
+        }
+        return Created(result, created, out shader);
+    }
+
+    public int CreateBlendState(in BlendDescription description, out ID3D11BlendState? state)
+    {
+        nint created = 0;
+        int result;
+        fixed (BlendDescription* values = &description)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, BlendDescription*, nint*, int>)Method(20))(Pointer, values, &created);
+        }
+        return Created(result, created, out state);
+    }
+
+    public int CreateDepthStencilState(in DepthStencilDescription description, out ID3D11DepthStencilState? state)
+    {
+        nint created = 0;
+        int result;
+        fixed (DepthStencilDescription* values = &description)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, DepthStencilDescription*, nint*, int>)Method(21))(Pointer, values, &created);
+        }
+        return Created(result, created, out state);
+    }
+
+    public int CreateRasterizerState(in RasterizerDescription description, out ID3D11RasterizerState? state)
+    {
+        nint created = 0;
+        int result;
+        fixed (RasterizerDescription* values = &description)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, RasterizerDescription*, nint*, int>)Method(22))(Pointer, values, &created);
+        }
+        return Created(result, created, out state);
+    }
+
+    public int CreateSamplerState(in SamplerDescription description, out ID3D11SamplerState? state)
+    {
+        nint created = 0;
+        int result;
+        fixed (SamplerDescription* values = &description)
+        {
+            result = ((delegate* unmanaged[Stdcall]<nint, SamplerDescription*, nint*, int>)Method(23))(Pointer, values, &created);
+        }
+        return Created(result, created, out state);
+    }
+
+    public int CheckFormatSupport(DxgiFormat format, out uint support)
+    {
+        uint value = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, DxgiFormat, uint*, int>)Method(29))(Pointer, format, &value);
+        support = value;
+        return result;
+    }
+
+    public int GetDeviceRemovedReason() =>
+        ((delegate* unmanaged[Stdcall]<nint, int>)Method(39))(Pointer);
 }
 
-public unsafe struct ID3D11DeviceContext : IComInterface
+public sealed unsafe class ID3D11DeviceContext(nint pointer) : ComObject(pointer), IComObject<ID3D11DeviceContext>
 {
     public static Guid Iid { get; } = new("c0bfa96c-e089-44fb-8eaf-26f8796190da");
 
-    private readonly void** vtable;
-
-    private void* Self => Unsafe.AsPointer(ref this);
-
-    public void VSSetConstantBuffers(uint start, uint count, ID3D11Buffer** buffers) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, ID3D11Buffer**, void>)vtable[7])(Self, start, count, buffers);
-
-    public void PSSetShaderResources(uint start, uint count, ID3D11ShaderResourceView** views) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, ID3D11ShaderResourceView**, void>)vtable[8])(Self, start, count, views);
-
-    public void PSSetShader(ID3D11PixelShader* shader, void* classInstances, uint count) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11PixelShader*, void*, uint, void>)vtable[9])(Self, shader, classInstances, count);
-
-    public void PSSetSamplers(uint start, uint count, ID3D11SamplerState** samplers) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, ID3D11SamplerState**, void>)vtable[10])(Self, start, count, samplers);
-
-    public void VSSetShader(ID3D11VertexShader* shader, void* classInstances, uint count) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11VertexShader*, void*, uint, void>)vtable[11])(Self, shader, classInstances, count);
-
-    public void DrawIndexed(uint indexCount, uint startIndex, int baseVertex) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, int, void>)vtable[12])(Self, indexCount, startIndex, baseVertex);
-
-    public void Draw(uint vertexCount, uint startVertex) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, void>)vtable[13])(Self, vertexCount, startVertex);
-
-    public int Map(void* resource, uint subresource, MapType type, uint flags, MappedSubresource* mapped) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, uint, MapType, uint, MappedSubresource*, int>)vtable[14])(Self, resource, subresource, type, flags, mapped);
-
-    public void Unmap(void* resource, uint subresource) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, uint, void>)vtable[15])(Self, resource, subresource);
-
-    public void PSSetConstantBuffers(uint start, uint count, ID3D11Buffer** buffers) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, ID3D11Buffer**, void>)vtable[16])(Self, start, count, buffers);
-
-    public void IASetInputLayout(ID3D11InputLayout* layout) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11InputLayout*, void>)vtable[17])(Self, layout);
-
-    public void IASetVertexBuffers(uint start, uint count, ID3D11Buffer** buffers, uint* strides, uint* offsets) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, uint, ID3D11Buffer**, uint*, uint*, void>)vtable[18])(Self, start, count, buffers, strides, offsets);
-
-    public void IASetIndexBuffer(ID3D11Buffer* buffer, DxgiFormat format, uint offset) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11Buffer*, DxgiFormat, uint, void>)vtable[19])(Self, buffer, format, offset);
-
-    public void IASetPrimitiveTopology(PrimitiveTopology topology) =>
-        ((delegate* unmanaged[Stdcall]<void*, PrimitiveTopology, void>)vtable[24])(Self, topology);
-
-    public void OMSetRenderTargets(uint count, ID3D11RenderTargetView** views, ID3D11DepthStencilView* depthStencil) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, ID3D11RenderTargetView**, ID3D11DepthStencilView*, void>)vtable[33])(Self, count, views, depthStencil);
-
-    public void OMSetBlendState(ID3D11BlendState* state, float* blendFactor, uint sampleMask) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11BlendState*, float*, uint, void>)vtable[35])(Self, state, blendFactor, sampleMask);
-
-    public void OMSetDepthStencilState(ID3D11DepthStencilState* state, uint stencilReference) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11DepthStencilState*, uint, void>)vtable[36])(Self, state, stencilReference);
-
-    public void RSSetState(ID3D11RasterizerState* state) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11RasterizerState*, void>)vtable[43])(Self, state);
-
-    public void RSSetViewports(uint count, Viewport* viewports) =>
-        ((delegate* unmanaged[Stdcall]<void*, uint, Viewport*, void>)vtable[44])(Self, count, viewports);
-
-    public void CopySubresourceRegion(void* destination, uint destinationSubresource, uint x, uint y, uint z, void* source, uint sourceSubresource, Box* box) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, uint, uint, uint, uint, void*, uint, Box*, void>)vtable[46])(Self, destination, destinationSubresource, x, y, z, source, sourceSubresource, box);
-
-    public void CopyResource(void* destination, void* source) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, void*, void>)vtable[47])(Self, destination, source);
-
-    public void UpdateSubresource(void* resource, uint subresource, Box* box, void* data, uint rowPitch, uint depthPitch) =>
-        ((delegate* unmanaged[Stdcall]<void*, void*, uint, Box*, void*, uint, uint, void>)vtable[48])(Self, resource, subresource, box, data, rowPitch, depthPitch);
-
-    public void ClearRenderTargetView(ID3D11RenderTargetView* view, float* color) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11RenderTargetView*, float*, void>)vtable[50])(Self, view, color);
-
-    public void ClearDepthStencilView(ID3D11DepthStencilView* view, uint flags, float depth, byte stencil) =>
-        ((delegate* unmanaged[Stdcall]<void*, ID3D11DepthStencilView*, uint, float, byte, void>)vtable[53])(Self, view, flags, depth, stencil);
-
-    public void ClearState() =>
-        ((delegate* unmanaged[Stdcall]<void*, void>)vtable[110])(Self);
-
-    public void Flush() =>
-        ((delegate* unmanaged[Stdcall]<void*, void>)vtable[111])(Self);
+    public static ID3D11DeviceContext Wrap(nint pointer) => new(pointer);
 
     public const uint ClearDepth = 0x1;
 
     public const uint ClearStencil = 0x2;
+
+    private const int MaxObjects = 16;
+
+    private void SetObjects<T>(int slot, uint start, ReadOnlySpan<T?> objects) where T : ComObject
+    {
+        if (objects.Length > MaxObjects)
+        {
+            throw new ArgumentException($"at most {MaxObjects} objects", nameof(objects));
+        }
+        nint* pointers = stackalloc nint[MaxObjects];
+        Direct3D11.Pointers(objects, new Span<nint>(pointers, objects.Length));
+        ((delegate* unmanaged[Stdcall]<nint, uint, uint, nint*, void>)Method(slot))(Pointer, start, (uint)objects.Length, pointers);
+    }
+
+    public void VSSetConstantBuffers(uint start, ReadOnlySpan<ID3D11Buffer?> buffers) => SetObjects(7, start, buffers);
+
+    public void PSSetShaderResources(uint start, ReadOnlySpan<ID3D11ShaderResourceView?> views) => SetObjects(8, start, views);
+
+    public void PSSetShader(ID3D11PixelShader? shader) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, void*, uint, void>)Method(9))(Pointer, shader?.Pointer ?? 0, null, 0);
+
+    public void PSSetSamplers(uint start, ReadOnlySpan<ID3D11SamplerState?> samplers) => SetObjects(10, start, samplers);
+
+    public void VSSetShader(ID3D11VertexShader? shader) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, void*, uint, void>)Method(11))(Pointer, shader?.Pointer ?? 0, null, 0);
+
+    public void DrawIndexed(uint indexCount, uint startIndex, int baseVertex) =>
+        ((delegate* unmanaged[Stdcall]<nint, uint, uint, int, void>)Method(12))(Pointer, indexCount, startIndex, baseVertex);
+
+    public void Draw(uint vertexCount, uint startVertex) =>
+        ((delegate* unmanaged[Stdcall]<nint, uint, uint, void>)Method(13))(Pointer, vertexCount, startVertex);
+
+    private int Map(ComObject resource, uint subresource, MapType type, MappedSubresource* mapped) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, uint, MapType, uint, MappedSubresource*, int>)Method(14))(Pointer, resource.Pointer, subresource, type, 0, mapped);
+
+    private void Unmap(ComObject resource, uint subresource) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, uint, void>)Method(15))(Pointer, resource.Pointer, subresource);
+
+    public int Write<T>(ComObject buffer, MapType type, uint offset, ReadOnlySpan<T> values) where T : unmanaged
+    {
+        MappedSubresource mapped;
+        int result = Map(buffer, 0, type, &mapped);
+        if (result < 0)
+        {
+            return result;
+        }
+        values.CopyTo(new Span<T>((byte*)mapped.Data + offset, values.Length));
+        Unmap(buffer, 0);
+        return result;
+    }
+
+    public int Write<T>(ComObject buffer, in T value) where T : unmanaged => Write(buffer, MapType.WriteDiscard, 0, new ReadOnlySpan<T>(in value));
+
+    public int Read(ComObject resource, uint subresource, int rowBytes, int rows, Span<byte> destination)
+    {
+        if (destination.Length < rowBytes * rows)
+        {
+            throw new ArgumentException("the rows' bytes", nameof(destination));
+        }
+        MappedSubresource mapped;
+        int result = Map(resource, subresource, MapType.Read, &mapped);
+        if (result < 0)
+        {
+            return result;
+        }
+        for (int row = 0; row < rows; row++)
+        {
+            new ReadOnlySpan<byte>((byte*)mapped.Data + (nint)row * mapped.RowPitch, rowBytes).CopyTo(destination.Slice(row * rowBytes, rowBytes));
+        }
+        Unmap(resource, subresource);
+        return result;
+    }
+
+    public void PSSetConstantBuffers(uint start, ReadOnlySpan<ID3D11Buffer?> buffers) => SetObjects(16, start, buffers);
+
+    public void IASetInputLayout(ID3D11InputLayout? layout) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, void>)Method(17))(Pointer, layout?.Pointer ?? 0);
+
+    public void IASetVertexBuffer(uint slot, ID3D11Buffer? buffer, uint stride, uint offset)
+    {
+        nint pointer = buffer?.Pointer ?? 0;
+        ((delegate* unmanaged[Stdcall]<nint, uint, uint, nint*, uint*, uint*, void>)Method(18))(Pointer, slot, 1, &pointer, &stride, &offset);
+    }
+
+    public void IASetIndexBuffer(ID3D11Buffer? buffer, DxgiFormat format, uint offset) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, DxgiFormat, uint, void>)Method(19))(Pointer, buffer?.Pointer ?? 0, format, offset);
+
+    public void IASetPrimitiveTopology(PrimitiveTopology topology) =>
+        ((delegate* unmanaged[Stdcall]<nint, PrimitiveTopology, void>)Method(24))(Pointer, topology);
+
+    public void OMSetRenderTargets(ReadOnlySpan<ID3D11RenderTargetView?> views, ID3D11DepthStencilView? depthStencil)
+    {
+        if (views.Length > 8)
+        {
+            throw new ArgumentException("at most 8 render targets", nameof(views));
+        }
+        nint* pointers = stackalloc nint[8];
+        Direct3D11.Pointers(views, new Span<nint>(pointers, views.Length));
+        ((delegate* unmanaged[Stdcall]<nint, uint, nint*, nint, void>)Method(33))(Pointer, (uint)views.Length, views.IsEmpty ? null : pointers,
+            depthStencil?.Pointer ?? 0);
+    }
+
+    public void OMSetBlendState(ID3D11BlendState? state, uint sampleMask) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, float*, uint, void>)Method(35))(Pointer, state?.Pointer ?? 0, null, sampleMask);
+
+    public void OMSetDepthStencilState(ID3D11DepthStencilState? state, uint stencilReference) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, uint, void>)Method(36))(Pointer, state?.Pointer ?? 0, stencilReference);
+
+    public void RSSetState(ID3D11RasterizerState? state) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, void>)Method(43))(Pointer, state?.Pointer ?? 0);
+
+    public void RSSetViewport(in Viewport viewport)
+    {
+        fixed (Viewport* value = &viewport)
+        {
+            ((delegate* unmanaged[Stdcall]<nint, uint, Viewport*, void>)Method(44))(Pointer, 1, value);
+        }
+    }
+
+    public void CopySubresourceRegion(ComObject destination, uint destinationSubresource, ComObject source, uint sourceSubresource) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, uint, uint, uint, uint, nint, uint, Box*, void>)Method(46))(
+            Pointer, destination.Pointer, destinationSubresource, 0, 0, 0, source.Pointer, sourceSubresource, null);
+
+    public void CopyResource(ComObject destination, ComObject source) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)Method(47))(Pointer, destination.Pointer, source.Pointer);
+
+    public void UpdateSubresource<T>(ComObject resource, uint subresource, ReadOnlySpan<T> values, uint rowPitch) where T : unmanaged
+    {
+        fixed (T* data = values)
+        {
+            ((delegate* unmanaged[Stdcall]<nint, nint, uint, Box*, void*, uint, uint, void>)Method(48))(
+                Pointer, resource.Pointer, subresource, null, data, rowPitch, 0);
+        }
+    }
+
+    public void UpdateBuffer<T>(ComObject buffer, uint offset, ReadOnlySpan<T> values) where T : unmanaged
+    {
+        Box box = new() { Left = offset, Right = offset + (uint)(values.Length * sizeof(T)), Bottom = 1, Back = 1 };
+        fixed (T* data = values)
+        {
+            ((delegate* unmanaged[Stdcall]<nint, nint, uint, Box*, void*, uint, uint, void>)Method(48))(Pointer, buffer.Pointer, 0, &box, data, 0, 0);
+        }
+    }
+
+    public void ClearRenderTargetView(ID3D11RenderTargetView? view, ReadOnlySpan<float> color)
+    {
+        if (color.Length < 4)
+        {
+            throw new ArgumentException("r, g, b and a", nameof(color));
+        }
+        fixed (float* values = color)
+        {
+            ((delegate* unmanaged[Stdcall]<nint, nint, float*, void>)Method(50))(Pointer, view?.Pointer ?? 0, values);
+        }
+    }
+
+    public void ClearDepthStencilView(ID3D11DepthStencilView? view, uint flags, float depth, byte stencil) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, uint, float, byte, void>)Method(53))(Pointer, view?.Pointer ?? 0, flags, depth, stencil);
+
+    public void ClearState() =>
+        ((delegate* unmanaged[Stdcall]<nint, void>)Method(110))(Pointer);
+
+    public void Flush() =>
+        ((delegate* unmanaged[Stdcall]<nint, void>)Method(111))(Pointer);
 }
 
-public struct ID3D11Texture2D : IComInterface
+public sealed class ID3D11Texture2D(nint pointer) : ComObject(pointer), IComObject<ID3D11Texture2D>
 {
     public static Guid Iid { get; } = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
+
+    public static ID3D11Texture2D Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11Buffer : IComInterface
+public sealed class ID3D11Buffer(nint pointer) : ComObject(pointer), IComObject<ID3D11Buffer>
 {
     public static Guid Iid { get; } = new("48570b85-d1ee-4fcd-a250-eb350722b037");
+
+    public static ID3D11Buffer Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11ShaderResourceView : IComInterface
+public sealed class ID3D11ShaderResourceView(nint pointer) : ComObject(pointer), IComObject<ID3D11ShaderResourceView>
 {
     public static Guid Iid { get; } = new("b0e06fe0-8192-4e1a-b1ca-36d7414710b2");
+
+    public static ID3D11ShaderResourceView Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11RenderTargetView : IComInterface
+public sealed class ID3D11RenderTargetView(nint pointer) : ComObject(pointer), IComObject<ID3D11RenderTargetView>
 {
     public static Guid Iid { get; } = new("dfdba067-0b8d-4865-875b-d7b4516cc164");
+
+    public static ID3D11RenderTargetView Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11DepthStencilView : IComInterface
+public sealed class ID3D11DepthStencilView(nint pointer) : ComObject(pointer), IComObject<ID3D11DepthStencilView>
 {
     public static Guid Iid { get; } = new("9fdac92a-1876-48c3-afad-25b94f84a9b6");
+
+    public static ID3D11DepthStencilView Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11InputLayout : IComInterface
+public sealed class ID3D11InputLayout(nint pointer) : ComObject(pointer), IComObject<ID3D11InputLayout>
 {
     public static Guid Iid { get; } = new("e4819ddc-4cf0-4025-bd26-5de82a3e07b7");
+
+    public static ID3D11InputLayout Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11VertexShader : IComInterface
+public sealed class ID3D11VertexShader(nint pointer) : ComObject(pointer), IComObject<ID3D11VertexShader>
 {
     public static Guid Iid { get; } = new("3b301d64-d678-4289-8897-22f8928b72f3");
+
+    public static ID3D11VertexShader Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11PixelShader : IComInterface
+public sealed class ID3D11PixelShader(nint pointer) : ComObject(pointer), IComObject<ID3D11PixelShader>
 {
     public static Guid Iid { get; } = new("ea82e40d-51dc-4f33-93d4-db7c9125ae8c");
+
+    public static ID3D11PixelShader Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11BlendState : IComInterface
+public sealed class ID3D11BlendState(nint pointer) : ComObject(pointer), IComObject<ID3D11BlendState>
 {
     public static Guid Iid { get; } = new("75b68faa-347d-4159-8f45-a0640f01cd9a");
+
+    public static ID3D11BlendState Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11DepthStencilState : IComInterface
+public sealed class ID3D11DepthStencilState(nint pointer) : ComObject(pointer), IComObject<ID3D11DepthStencilState>
 {
     public static Guid Iid { get; } = new("03823efb-8d8f-4e1c-9aa2-f64bb2cbfdf1");
+
+    public static ID3D11DepthStencilState Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11RasterizerState : IComInterface
+public sealed class ID3D11RasterizerState(nint pointer) : ComObject(pointer), IComObject<ID3D11RasterizerState>
 {
     public static Guid Iid { get; } = new("9bb4ab81-ab1a-4d8f-b506-fc04200b6ee7");
+
+    public static ID3D11RasterizerState Wrap(nint pointer) => new(pointer);
 }
 
-public struct ID3D11SamplerState : IComInterface
+public sealed class ID3D11SamplerState(nint pointer) : ComObject(pointer), IComObject<ID3D11SamplerState>
 {
     public static Guid Iid { get; } = new("da6fea51-564c-4487-9810-f0d0f9b4e3a5");
+
+    public static ID3D11SamplerState Wrap(nint pointer) => new(pointer);
 }

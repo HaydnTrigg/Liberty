@@ -23,7 +23,7 @@ public partial class IVP_Cluster_Manager
 
 public partial class IVP_Core
 {
-	public IVP_BOOL revive_simulation_core()
+	public bool revive_simulation_core()
 	{
 		IVP_Core core = this;
 
@@ -37,7 +37,7 @@ public partial class IVP_Core
 		IVP_Event_Sim es = new IVP_Event_Sim(environment, environment.get_next_PSI_time() - environment.get_current_time());
 		core.calc_next_PSI_matrix_zero_speed(es);
 
-		IVP_BOOL fs_was_grown = core.grow_friction_system();
+		bool fs_was_grown = core.grow_friction_system();
 
 		for (int d = core.objects.len() - 1; d >= 0; d--)
 		{
@@ -80,7 +80,7 @@ public partial class IVP_Friction_System
 	public IVP_Friction_System(IVP_Environment env)
 	{
 		l_environment = env;
-		union_find_necessary = IVP_FALSE;
+		union_find_necessary = false;
 		first_friction_dist = null;
 		friction_obj_number = 0;
 		friction_dist_number = 0;
@@ -118,7 +118,7 @@ public partial class IVP_Friction_System
 		}
 	}
 
-	public IVP_BOOL dist_removed_update_pair_info(IVP_Contact_Point old_dist)
+	public bool dist_removed_update_pair_info(IVP_Contact_Point old_dist)
 	{
 		{
 			IVP_Friction_Core_Pair my_pair_info;
@@ -135,11 +135,11 @@ public partial class IVP_Friction_System
 			if (my_pair_info.number_of_pair_dists() == 0)
 			{
 				this.del_fr_pair(my_pair_info);
-				return IVP_TRUE;
+				return true;
 			}
 			else
 			{
-				return IVP_FALSE;
+				return false;
 			}
 		}
 	}
@@ -209,7 +209,7 @@ public partial class IVP_Friction_System
 	public void add_core_to_system(IVP_Core new_obj)
 	{
 		cores_of_friction_system.add(new_obj);
-		if (new_obj.physical_unmoveable == IVP_FALSE)
+		if (!new_obj.physical_unmoveable)
 		{
 			moveable_cores_of_friction_system.add(new_obj);
 			new_obj.add_core_controller(static_fs_handle);
@@ -222,7 +222,7 @@ public partial class IVP_Friction_System
 
 	public void remove_core_from_system(IVP_Core old_obj)
 	{
-		if (old_obj.physical_unmoveable == IVP_FALSE)
+		if (!old_obj.physical_unmoveable)
 		{
 			moveable_cores_of_friction_system.remove(old_obj);
 			old_obj.rem_core_controller(this.energy_fs_handle);
@@ -243,19 +243,19 @@ public partial class IVP_Environment
 		if (index >= 0)
 		{
 			this.core_revive_list.remove_at(index);
-			c.is_in_wakeup_vec = IVP_FALSE;
+			c.is_in_wakeup_vec = false;
 		}
 	}
 
 	internal void add_revive_core(IVP_Core c)
 	{
-		if (c.is_in_wakeup_vec == IVP_TRUE)
+		if (c.is_in_wakeup_vec)
 		{
 			return;
 		}
 
 		core_revive_list.add(c);
-		c.is_in_wakeup_vec = IVP_TRUE;
+		c.is_in_wakeup_vec = true;
 	}
 
 	internal void revive_cores_PSI()
@@ -264,7 +264,7 @@ public partial class IVP_Environment
 		{
 			IVP_Core my_core = core_revive_list.element_at(i);
 			my_core.ensure_core_to_be_in_simulation();
-			my_core.is_in_wakeup_vec = IVP_FALSE;
+			my_core.is_in_wakeup_vec = false;
 		}
 		core_revive_list.clear();
 	}

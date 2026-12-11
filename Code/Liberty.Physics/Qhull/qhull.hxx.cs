@@ -38,14 +38,14 @@ public struct facetT_f
 	public facetT? newcycle { readonly get => facet; set => facet = value; }
 }
 
-public sealed unsafe class facetT
+public sealed class facetT
 {
 	public coordT furthestdist;
 	public coordT maxoutside;
 	public coordT offset;
-	public coordT* normal;
+	public coordT[] normal;
 	public facetT_f f;
-	public coordT* center;
+	public coordT[] center;
 	public facetT? previous;
 	public facetT? next;
 	public setT? vertices;
@@ -56,26 +56,26 @@ public sealed unsafe class facetT
 	public uint visitid;
 	public uint id;
 	public uint nummerge;
-	public flagT newfacet;
-	public flagT visible;
-	public flagT toporient;
-	public flagT simplicial;
-	public flagT seen;
-	public flagT flipped;
-	public flagT upperdelaunay;
-	public flagT notfurthest;
+	public bool newfacet;
+	public bool visible;
+	public bool toporient;
+	public bool simplicial;
+	public bool seen;
+	public bool flipped;
+	public bool upperdelaunay;
+	public bool notfurthest;
 
-	public flagT dupridge;
-	public flagT mergeridge;
-	public flagT mergeridge2;
-	public flagT coplanar;
-	public flagT mergehorizon;
-	public flagT cycledone;
-	public flagT tested;
-	public flagT keepcentrum;
-	public flagT newmerge;
-	public flagT degenerate;
-	public flagT redundant;
+	public bool dupridge;
+	public bool mergeridge;
+	public bool mergeridge2;
+	public bool coplanar;
+	public bool mergehorizon;
+	public bool cycledone;
+	public bool tested;
+	public bool keepcentrum;
+	public bool newmerge;
+	public bool degenerate;
+	public bool redundant;
 }
 
 public sealed class ridgeT
@@ -85,44 +85,36 @@ public sealed class ridgeT
 	public facetT? bottom;
 	private uint id_bits;
 	public uint id { get => id_bits; set => id_bits = value & 0xFFFFFF; }
-	public flagT seen;
-	public flagT tested;
-	public flagT nonconvex;
+	public bool seen;
+	public bool tested;
+	public bool nonconvex;
 }
 
-public sealed unsafe class vertexT
+public sealed class vertexT
 {
 	public vertexT? next;
 	public vertexT? previous;
-	public pointT* point;
+	public pointT[] point;
 	public setT? neighbors;
 	public uint visitid;
 	private uint id_bits;
 	public uint id { get => id_bits; set => id_bits = value & 0xFFFFFF; }
-	public flagT seen;
-	public flagT delridge;
-	public flagT deleted;
-	public flagT newlist;
+	public bool seen;
+	public bool delridge;
+	public bool deleted;
+	public bool newlist;
 }
 
-public sealed unsafe class qhT
+public sealed class qhT
 {
 	public realT MINoutside;
 	public realT MAXcoplanar;
 	public realT premerge_centrum;
 	public realT MINvisible;
-	public byte* feasible_string;
-	public coordT* feasible_point;
 	public int num_points;
-	public pointT* first_point;
-	public boolT POINTSmalloc;
-	public pointT* input_points;
-	public boolT input_malloc;
-	public boolT VERTEXneighbors;
-	public realT* upper_threshold;
-	public realT* lower_threshold;
-	public realT* upper_bound;
-	public realT* lower_bound;
+	public pointT[][] first_point;
+	public pointT[][] input_points;
+	public bool VERTEXneighbors;
 	public realT centrum_radius;
 	public realT cos_max;
 	public realT DISTround;
@@ -133,16 +125,15 @@ public sealed unsafe class qhT
 	public realT MINdenom;
 	public realT MINdenom_1_2;
 	public realT MINdenom_2;
-	public boolT NARROWhull;
-	public realT* NEARzero;
+	public bool NARROWhull;
+	public realT[] NEARzero;
 	public realT NEARinside;
 	public realT ONEmerge;
 	public realT WIDEfacet;
 	public jmp_buf errexit = new();
 	public FILE? ferr;
-	public pointT* interior_point;
+	public pointT[] interior_point;
 	public int normal_size;
-	public int center_size;
 	public int TEMPsize;
 	public facetT? facet_list;
 	public facetT? facet_tail;
@@ -166,36 +157,31 @@ public sealed unsafe class qhT
 	public qh_CENTER CENTERtype;
 	public facetT? GOODclosest;
 	public realT JOGGLEmax;
-	public boolT maxoutdone;
+	public bool maxoutdone;
 	public realT max_outside;
 	public realT max_vertex;
 	public realT min_vertex;
-	public boolT NEWfacets;
-	public boolT findbestnew;
-	public boolT findbest_notsharp;
+	public bool NEWfacets;
+	public bool findbestnew;
+	public bool findbest_notsharp;
 	public uint visit_id;
 	public uint vertex_visit;
-	public boolT ZEROall_ok;
-	public boolT WAScoplanar;
+	public bool ZEROall_ok;
+	public bool WAScoplanar;
 	public setT? facet_mergeset;
 	public setT? degen_mergeset;
 	public setT? hash_table;
 	public setT? other_points;
 	public setT? del_vertices;
-	public coordT* gm_matrix;
-	public coordT** gm_row;
-	public byte* line;
-	public coordT* half_space;
-	public coordT* temp_malloc;
+	public coordT[][] gm_matrix;
+	public coordT[][] gm_row;
 	public setT? searchset;
 }
 
-public static unsafe partial class qhull
+public static partial class qhull
 {
-	public const boolT False = 0;
-	public const boolT True = 1;
 
-	public const boolT qh_ALL = True;
+	public const bool qh_ALL = true;
 
 	public const int qh_ERRinput = 1;
 	public const int qh_ERRsingular = 2;

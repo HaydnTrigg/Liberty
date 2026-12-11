@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -30,13 +31,13 @@ public static partial class Archetype
         public int process;
         public float lifetimeMin;
         public float lifetimeMax;
-        public StdList<Archetype.Explosion.Effect> effects = new(() => new Archetype.Explosion.Effect());
+        public List<Archetype.Explosion.Effect> effects = [];
         public int numChildPieces;
         public float debrisImpulse;
         public float innardsDebrisStartTime;
         public float innardsDebrisNum;
         public float innardsDebrisRadius;
-        public StdVector<ID_String> innardsDebrisObjects = new();
-        public StdVector<Archetype.Explosion.Debris> debris = new(() => new Archetype.Explosion.Debris());
+        public List<ID_String> innardsDebrisObjects = [];
+        public List<Archetype.Explosion.Debris> debris = [];
     }
 }

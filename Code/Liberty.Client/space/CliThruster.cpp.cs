@@ -20,8 +20,7 @@ public partial class CliThruster
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Thruster hardpoint not found: %s\n",
-                    "Lancer/space/CliThruster.cpp", 51, cli.hpParticles.value);
+                GameLog.Warning($"Lancer/space/CliThruster.cpp(51) : *** WARNING: Thruster hardpoint not found: {cli.hpParticles.value}\n");
             }
         }
     }
@@ -70,7 +69,7 @@ public partial class CliThruster
 public partial class CliThrusterSound
 {
 
-    public CliThrusterSound(Ship? ship) : base(1)
+    public CliThrusterSound(Ship? ship) : base(true)
     {
         this.ship = ship;
         position = new Vector(0.0f, 0.0f, 0.0f);
@@ -93,7 +92,7 @@ public partial class CliThrusterSound
             }
         }
 
-        looping = 1;
+        looping = true;
     }
 
     protected override void Destruct()
@@ -122,12 +121,12 @@ public partial class CliThrusterSound
         foreach (ClientEquip? equip in ship!.equipment)
         {
             CEquip? equipment = equip!.equip;
-            if (equipment!.GetType() == CEquip.THRUSTER_TYPE && equipment.IsFunctioning() && ((CEThruster)equipment).CouldThrust())
+            if (equipment!.GetType() == EquipType.THRUSTER && equipment.IsFunctioning() && ((CEThruster)equipment).CouldThrust())
             {
                 CEThruster thruster = (CEThruster)equipment;
                 float thrust = thruster.GetThrust();
                 Vector point = default;
-                thruster.GetConnectionPosition(ref point, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Matrix3>());
+                thruster.GetConnectionPosition(ref point);
                 count++;
                 sum += point;
                 force += thrust;

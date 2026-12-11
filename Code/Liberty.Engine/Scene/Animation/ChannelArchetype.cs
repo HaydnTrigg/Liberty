@@ -96,7 +96,7 @@ public sealed class ChannelArchetype
             return;
         }
 
-        Span<byte> header = stackalloc byte[HeaderSize];
+        Span<byte> header = new byte[HeaderSize];
         bool read = files.Read(handle, header, out uint count);
 
         files.CloseHandle(handle);

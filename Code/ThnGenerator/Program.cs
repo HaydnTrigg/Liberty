@@ -13,6 +13,7 @@ internal static class Program
 {
     private static int Main(string[] arguments)
     {
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (arguments.Length != 2)
         {
             Console.Error.WriteLine("usage: ThnGenerator <data folder> <output .cs>");

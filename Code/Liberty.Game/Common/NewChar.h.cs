@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -7,9 +8,9 @@ public static partial class NewChar
     {
         public uint id;
         public string nickname = "";
-        public StdSet<uint> bases = new();
-        public StdSet<uint> packages = new();
-        public StdSet<uint> pilots = new();
+        public SortedSet<uint> bases = [];
+        public SortedSet<uint> packages = [];
+        public SortedSet<uint> pilots = [];
     }
 
     public partial class Package
@@ -25,9 +26,9 @@ public static partial class NewChar
     {
         public uint id;
         public string baseCostume = "";
-        public StdVector<string> bodyAnims = new();
+        public List<string> bodyAnims = [];
         public string commCostume = "";
-        public StdVector<string> commAnims = new();
+        public List<string> commAnims = [];
         public string voice = "";
     }
 

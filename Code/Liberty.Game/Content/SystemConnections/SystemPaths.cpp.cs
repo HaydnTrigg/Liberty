@@ -1,19 +1,21 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
 using static Liberty.Game.Content.SystemPaths_cpp;
 
 public static partial class Globals
 {
-    public static StdMap<uint, StdMap<uint, StdList<uint>>>? GetSystemPathTable(int type)
+    public static SortedDictionary<uint, SortedDictionary<uint, List<uint>>>? GetSystemPathTable(int type)
     {
         switch (type)
         {
             case (int)CONNECTION_ANY:
-                return s_shortest_paths;
+                return ContentModule.Current.s_shortest_paths;
             case (int)CONNECTION_JUMP_GATE:
-                return s_legal_paths;
+                return ContentModule.Current.s_legal_paths;
             case (int)CONNECTION_JUMP_HOLE:
-                return s_illegal_paths;
+                return ContentModule.Current.s_illegal_paths;
             default:
                 return null;
         }
@@ -25,19 +27,18 @@ public static partial class Globals
         string file = "";
 
         global::Liberty.Files.FileSystems.FileSystem? table_file = Pub.GetDataPath();
-        file = CRuntime._makepath(null, "Universe", SYSTEM_PATH_FILES[(int)CONNECTION_ANY], null);
+        file = Path.Combine("Universe", SYSTEM_PATH_FILES[(int)CONNECTION_ANY]);
         if (table_file!.GetAttributes(file) != global::Liberty.Files.FileSystems.FileSystem.InvalidValue)
         {
-            string directory = Text.Fit(table_file.GetFileName(), CRuntime.MAX_PATH - 1);
-            folder = CRuntime._makepath(null, directory, "Universe", null);
+            folder = Path.Combine(table_file.GetFileName(), "Universe");
             LoadSystemPaths(folder);
             return;
         }
 
         if (GetUserLocalDataPath(ref folder))
         {
-            file = CRuntime._makepath(null, folder, SYSTEM_PATH_FILES[(int)CONNECTION_ANY], null);
-            if (global::System.IO.Path.Exists(file))
+            file = Path.Combine(folder, SYSTEM_PATH_FILES[(int)CONNECTION_ANY]);
+            if (Path.Exists(file))
             {
                 LoadSystemPaths(folder);
                 return;
@@ -49,26 +50,19 @@ public static partial class Globals
 
     public static int GetPathLength(uint from, uint to, int type)
     {
-        StdList<uint>? path = FindSystemPath(from, to, type);
-        return path != null ? path.size() : -1;
+        return FindSystemPath(from, to, type)?.Count ?? -1;
     }
 
-    public static StdList<uint> GetSystemPath(uint from, uint to, int type)
+    public static List<uint> GetSystemPath(uint from, uint to, int type)
     {
-        StdList<uint>? path = FindSystemPath(from, to, type);
-        return path != null ? path.Clone() : new StdList<uint>();
+        List<uint>? path = FindSystemPath(from, to, type);
+        return path != null ? new List<uint>(path) : new List<uint>();
     }
 
     public static uint GetNextJump(uint from, uint to, int type)
     {
-        StdList<uint> path = GetSystemPath(from, to, type);
-        uint next = 0;
-        if (path.size() > 1)
-        {
-            StdList<uint>.Iterator second = path.begin();
-            ++second;
-            next = second.Value;
-        }
+        List<uint>? path = FindSystemPath(from, to, type);
+        uint next = path != null && path.Count > 1 ? path[1] : 0;
         return FindJump(from, next, type);
     }
 
@@ -83,36 +77,28 @@ public static partial class Globals
         position = connections.position[index];
     }
 
-    public static int GetJumpDestination(uint system, uint jump, ref uint destination)
+    public static bool GetJumpDestination(uint system, uint jump, ref uint destination)
     {
         Pub.System.ConnectionEnumerator connections = new();
         int index = FindConnection(system, jump, connections);
         if (index < 0)
         {
-            return -2;
+            return false;
         }
         destination = connections.system[index];
-        return 0;
+        return true;
     }
 }
 
 internal static partial class SystemPaths_cpp
 {
-    internal static StdMap<uint, StdMap<uint, StdList<uint>>> s_shortest_paths = new(NewSystemPaths);
-    internal static StdMap<uint, StdMap<uint, StdList<uint>>> s_legal_paths = new(NewSystemPaths);
-    internal static StdMap<uint, StdMap<uint, StdList<uint>>> s_illegal_paths = new(NewSystemPaths);
 
-    internal static StdMap<uint, StdList<uint>> NewSystemPaths()
-    {
-        return new StdMap<uint, StdList<uint>>(() => new StdList<uint>());
-    }
-
-    internal static void ReadSystemPaths(INI_Reader ini, StdMap<uint, StdMap<uint, StdList<uint>>> table)
+    internal static void ReadSystemPaths(INI_Reader ini, SortedDictionary<uint, SortedDictionary<uint, List<uint>>> table)
     {
         uint from = 0;
         uint to = 0;
-        StdList<uint> path = new();
-        StdMap<uint, StdList<uint>> paths = NewSystemPaths();
+        List<uint> path = new();
+        SortedDictionary<uint, List<uint>> paths = new();
         while (ini.read_value())
         {
             if (ini.is_value("Path"))
@@ -123,25 +109,25 @@ internal static partial class SystemPaths_cpp
                 {
                     uint system = 0;
                     Pub.GetSystemID(ref system, ini.get_value_string(i));
-                    path.push_back(system);
+                    path.Add(system);
                 }
             }
 
-            paths.insert(new StdPair<uint, StdList<uint>>(to, path.Clone()));
-            path.clear();
+            paths.TryAdd(to, path);
+            path = new List<uint>();
         }
 
         if (!IsNullID(from))
         {
-            table.insert(new StdPair<uint, StdMap<uint, StdList<uint>>>(from, paths));
+            table.TryAdd(from, paths);
         }
     }
 
-    internal static void ReadSystemPathFile(string? folder, string? file, StdMap<uint, StdMap<uint, StdList<uint>>> table)
+    internal static void ReadSystemPathFile(string? folder, string? file, SortedDictionary<uint, SortedDictionary<uint, List<uint>>> table)
     {
-        string path = CRuntime._makepath(null, folder, file, null);
+        string path = Path.Combine(folder!, file!);
         INI_Reader ini = new();
-        ini.open(path, false);
+        ini.open(path);
         while (ini.read_header())
         {
             if (ini.is_header("SystemConnections"))
@@ -154,31 +140,24 @@ internal static partial class SystemPaths_cpp
 
     internal static void LoadSystemPaths(string? folder)
     {
-        s_shortest_paths.clear();
-        s_legal_paths.clear();
-        s_illegal_paths.clear();
+        ContentModule module = ContentModule.Current;
+        module.s_shortest_paths.Clear();
+        module.s_legal_paths.Clear();
+        module.s_illegal_paths.Clear();
 
-        ReadSystemPathFile(folder, SYSTEM_PATH_FILES[(int)CONNECTION_ANY], s_shortest_paths);
-        ReadSystemPathFile(folder, SYSTEM_PATH_FILES[(int)CONNECTION_JUMP_GATE], s_legal_paths);
-        ReadSystemPathFile(folder, SYSTEM_PATH_FILES[(int)CONNECTION_JUMP_HOLE], s_illegal_paths);
+        ReadSystemPathFile(folder, SYSTEM_PATH_FILES[(int)CONNECTION_ANY], module.s_shortest_paths);
+        ReadSystemPathFile(folder, SYSTEM_PATH_FILES[(int)CONNECTION_JUMP_GATE], module.s_legal_paths);
+        ReadSystemPathFile(folder, SYSTEM_PATH_FILES[(int)CONNECTION_JUMP_HOLE], module.s_illegal_paths);
     }
 
-    internal static StdList<uint>? FindSystemPath(uint from, uint to, int type)
+    internal static List<uint>? FindSystemPath(uint from, uint to, int type)
     {
-        StdMap<uint, StdMap<uint, StdList<uint>>>? table = GetSystemPathTable(type);
-        if (table == null)
+        if (GetSystemPathTable(type) is { } table && table.TryGetValue(from, out SortedDictionary<uint, List<uint>>? paths) &&
+            paths.TryGetValue(to, out List<uint>? path))
         {
-            return null;
+            return path;
         }
-
-        StdMap<uint, StdMap<uint, StdList<uint>>>.Iterator start = table.find(from);
-        if (start == table.end())
-        {
-            return null;
-        }
-
-        StdMap<uint, StdList<uint>>.Iterator path = start.Value.second.find(to);
-        return path != start.Value.second.end() ? path.Value.second : null;
+        return null;
     }
 
     internal static uint FindJump(uint system, uint next, int type)
@@ -189,7 +168,7 @@ internal static partial class SystemPaths_cpp
         }
 
         Pub.System.ConnectionEnumerator connections = new();
-        if (Pub.System.EnumerateConnections(system, connections, (ConnectionType)type) == 0)
+        if (Pub.System.EnumerateConnections(system, connections, (ConnectionType)type))
         {
             for (uint i = 0; i < connections.count; i++)
             {
@@ -204,7 +183,7 @@ internal static partial class SystemPaths_cpp
 
     internal static int FindConnection(uint system, uint jump, Pub.System.ConnectionEnumerator connections)
     {
-        if (Pub.System.EnumerateConnections(system, connections, CONNECTION_ANY) == 0)
+        if (Pub.System.EnumerateConnections(system, connections, CONNECTION_ANY))
         {
             for (uint i = 0; i < connections.count; i++)
             {
@@ -216,4 +195,11 @@ internal static partial class SystemPaths_cpp
         }
         return -1;
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly SortedDictionary<uint, SortedDictionary<uint, List<uint>>> s_shortest_paths = new();
+    internal readonly SortedDictionary<uint, SortedDictionary<uint, List<uint>>> s_legal_paths = new();
+    internal readonly SortedDictionary<uint, SortedDictionary<uint, List<uint>>> s_illegal_paths = new();
 }

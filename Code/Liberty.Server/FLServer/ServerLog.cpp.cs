@@ -4,14 +4,16 @@ using static Liberty.Server.ServerLog_cpp;
 
 public static partial class Globals
 {
+    internal const int GENERAL_LOG_KIND = 65536;
+
     internal static readonly object s_logMutex = new();
 
     public static void InstallServerLog()
     {
         lock (s_logMutex)
         {
-            s_previousHandler = Fdump.FDUMP;
-            Fdump.FDUMP = ServerLogf;
+            s_previousHandler = GameLog.Sink;
+            GameLog.Sink = ServerLogf;
         }
     }
 
@@ -19,58 +21,39 @@ public static partial class Globals
     {
         lock (s_logMutex)
         {
-            if (Fdump.FDUMP == (Fdump.Handler)ServerLogf)
+            if (GameLog.Sink == (GameLog.Handler)ServerLogf)
             {
-                Fdump.FDUMP = s_previousHandler;
+                GameLog.Sink = s_previousHandler!;
             }
         }
     }
 
     public static void OpenServerErrorLog()
     {
-        string? path = global::Liberty.Platform.UserFolders.Get(global::Liberty.Platform.UserFolder.Logs);
-        int length = path != null && path.Length < CRuntime.MAX_PATH ? path.Length : 0;
-        string name = CFormat.Swprintf("\\%s", ERROR_LOG_FILE);
-        if (length == 0 || name.Length > CRuntime.MAX_PATH - length)
+        string? folder = global::Liberty.Platform.UserFolders.Get(global::Liberty.Platform.UserFolder.Logs);
+        if (string.IsNullOrEmpty(folder))
         {
             return;
         }
-        path = Text.Fit(path + name, CRuntime.MAX_PATH - 1);
-
-        int build = VersionBuild();
-        int minor = VersionMinor();
-        int major = VersionMajor();
-        string header = Text.Fit(CFormat.Swprintf("****** New Log (Version %d.%d Build %d) ******", major, minor, build), 127);
+        string path = global::System.IO.Path.Join(folder, ERROR_LOG_FILE);
+        string header = $"****** New Log (Version {VersionMajor()}.{VersionMinor()} Build {VersionBuild()}) ******";
         global::Liberty.Platform.Log.OpenFile(path, global::Liberty.Platform.LogSeverity.Error, true, header);
     }
 
-    public static void ServerLogf(uint code, string? format, params object?[] args)
+    public static void ServerLogf(global::Liberty.Platform.LogSeverity severity, string message)
     {
         lock (s_logMutex)
         {
-            int severity = (int)(code << (32 - Fdump.ERR_SEV_BITS)) >> (32 - Fdump.ERR_SEV_BITS);
-            int kind = (int)code >> Fdump.ERR_SEV_BITS;
-
-            bool show = g_app != null && severity <= g_app.m_settings.m_logLevel;
-            if (show && severity != Fdump.SEV_FATAL)
+            bool show = g_app != null && (int)severity <= g_app.m_settings.m_logLevel;
+            if (show && severity != global::Liberty.Platform.LogSeverity.Fatal)
             {
-                show = false;
-                foreach (int listened in g_app!.m_settings.m_logKinds)
-                {
-                    if (listened == kind)
-                    {
-                        show = true;
-                        break;
-                    }
-                }
+                show = g_app!.m_settings.m_logKinds.Contains(GENERAL_LOG_KIND);
             }
 
             if (show)
             {
-                string message = Text.Fit(CFormat.Sprintf(format!, args), 0x400 - 1);
-
                 int style = message.Length > 5 && message[5] == '>' ? (int)global::Liberty.Platform.LogStyle.Chat : (int)global::Liberty.Platform.LogStyle.Normal;
-                global::Liberty.Platform.Log.Write((global::Liberty.Platform.LogSeverity)(int)(code & ((1u << Fdump.ERR_SEV_BITS) - 1)),
+                global::Liberty.Platform.Log.Write(severity,
                     message.TrimEnd(' ', '\t', '\n', '\v', '\f', '\r'), (global::Liberty.Platform.LogStyle)style);
             }
         }
@@ -80,5 +63,5 @@ public static partial class Globals
 internal static partial class ServerLog_cpp
 {
     internal const string ERROR_LOG_FILE = "LibertyServer-errors.log";
-    internal static Fdump.Handler? s_previousHandler = null;
+    internal static GameLog.Handler? s_previousHandler = null;
 }

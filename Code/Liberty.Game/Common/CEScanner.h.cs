@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -12,6 +13,6 @@ public partial class CEScanner : CInternalEquip, ScanList.Filter
     }
 
     public ScanList scanList = new();
-    public StdVector<EquipDesc> scannedCargo = new(() => new EquipDesc());
-    public uint scannedTypes;
+    public List<EquipDesc> scannedCargo = [];
+    public ObjectType scannedTypes;
 }

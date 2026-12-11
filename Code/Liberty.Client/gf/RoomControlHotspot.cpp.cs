@@ -20,7 +20,7 @@ public partial class RoomObject
         {
             if (button_count == buttons.Length)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: too many room hotspots", "Lancer/gf/RoomControlHotspot.cpp", 37);
+                GameLog.Warning("Lancer/gf/RoomControlHotspot.cpp(37) : *** WARNING: too many room hotspots");
                 break;
             }
 
@@ -48,7 +48,7 @@ public partial class RoomObject
                 default:
                     if (type < 7 || type > 12)
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Unknown button behavior type [%d]", "Lancer/gf/RoomControlHotspot.cpp", 65, type);
+                        GameLog.Warning($"Lancer/gf/RoomControlHotspot.cpp(65) : *** WARNING: Unknown button behavior type [{type}]");
                     }
                     continue;
             }

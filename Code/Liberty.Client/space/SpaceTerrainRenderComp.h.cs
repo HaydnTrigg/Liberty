@@ -146,7 +146,7 @@ public partial class RingClouds
     public float fadeFull;
     public float fadeCount;
     public float fadeSpawn;
-    public int disableLightningFlash;
+    public bool disableLightningFlash;
 }
 
 public partial class LightningBolt

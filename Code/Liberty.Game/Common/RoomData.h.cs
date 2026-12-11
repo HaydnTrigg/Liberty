@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -5,22 +6,22 @@ public partial class OwnerVector<T> where T : class, new()
 {
     public OwnerVector()
     {
-        items.clear();
+        items.Clear();
     }
 
     public void clear()
     {
-        items.clear();
+        items.Clear();
     }
 
     public int count()
     {
-        return items.size();
+        return items.Count;
     }
 
     public T? this[int i] { get => items[i]; }
 
-    public StdVector<T?> items = new();
+    public List<T?> items = [];
 }
 
 public partial class RoomData
@@ -67,7 +68,7 @@ public partial class OwnerVector<T>
 {
     public void destroy()
     {
-        for (uint i = 0; i < (uint)items.size(); i++)
+        for (uint i = 0; i < (uint)items.Count; i++)
         {
             switch (items[(int)i])
             {
@@ -98,13 +99,13 @@ public partial class OwnerVector<T>
             }
             items[(int)i] = null;
         }
-        items.clear();
+        items.Clear();
     }
 
     public T? add()
     {
         T item = new T();
-        items.push_back(item);
+        items.Add(item);
         return item;
     }
 }

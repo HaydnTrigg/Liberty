@@ -6,17 +6,17 @@ public partial class LoginList
 {
     public void Load()
     {
-        logins.clear();
+        logins.Clear();
 
         RegKeyStack keys = new RegKeyStack();
         keys.set_root(global::Microsoft.Win32.Registry.CurrentUser);
         if (keys.open(registryKey, 0x20019) != null)
         {
             int id = 0;
-            for (int i = 1; keys.open(CFormat.Sprintf("MP\\Logins\\Login%d", i), 0x20019) != null; i++)
+            for (int i = 1; keys.open($"MP\\Logins\\Login{i}", 0x20019) != null; i++)
             {
                 keys.get_int("id", ref id);
-                LoginInfo login = logins[(uint)id];
+                LoginInfo login = Login((uint)id);
                 ReadHexString(keys, ref login.account, "account");
                 ReadHexString(keys, ref login.password, "password");
 
@@ -44,11 +44,9 @@ public partial class LoginList
         if (keys.create(registryKey) != null && keys.create("MP\\Logins") != null)
         {
             int i = 1;
-            foreach (ref var entry in logins)
+            foreach ((uint id, LoginInfo login) in logins)
             {
-                uint id = entry.first;
-                LoginInfo login = entry.second;
-                if (keys.create(CFormat.Sprintf("Login%d", i)) != null)
+                if (keys.create($"Login{i}") != null)
                 {
                     keys.set_int("id", (int)id);
                     WriteHexString(keys, login.account, "account");
@@ -59,7 +57,7 @@ public partial class LoginList
                 i++;
             }
 
-            while (keys.remove(CFormat.Sprintf("Login%d", i)))
+            while (keys.remove($"Login{i}"))
             {
                 i++;
             }
@@ -70,18 +68,27 @@ public partial class LoginList
 
     public bool Has(uint id)
     {
-        return logins.find(id) != logins.end();
+        return logins.ContainsKey(id);
     }
 
     public void SetTime(int time)
     {
-        logins[current].time = time;
+        Login(current).time = time;
     }
 
     public int GetTime(uint id)
     {
-        var it = logins.find(id);
-        return it != logins.end() ? it.Value.second.time : 0;
+        return logins.TryGetValue(id, out LoginInfo? login) ? login.time : 0;
+    }
+
+    private LoginInfo Login(uint id)
+    {
+        if (!logins.TryGetValue(id, out LoginInfo? login))
+        {
+            login = new LoginInfo();
+            logins.Add(id, login);
+        }
+        return login;
     }
 }
 
@@ -103,7 +110,7 @@ internal static partial class LoginList_cpp
 
         string wide = "";
         HexToWide(text, ref wide);
-        value = Text.FromWide(wide);
+        value = Text.BeforeNul(wide);
     }
 
     internal static void WriteHexString(RegKeyStack keys, string value, string? name)

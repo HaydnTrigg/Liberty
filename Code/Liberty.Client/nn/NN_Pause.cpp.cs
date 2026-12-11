@@ -16,7 +16,7 @@ public partial class NN_Pause
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         NeuroNet_CloseWindow();
         NavBar_ResumePendingEntry(true);
@@ -72,14 +72,14 @@ public partial class NN_Pause
         for (int i = 0; i < count; i++)
         {
             Vector position = start - new Vector(0.0f, i * spacing, 0.0f);
-            name = Text.Fit(CFormat.Sprintf("PauseButtonBox%d", i), 255);
+            name = $"PauseButtonBox{i}";
             buttons[i] = create_button(name, null, new Vector(0.0f, position.Y, -1.0f), new Vector(0.175f, 0.028f, 0.0f), false,
                 0, 0, 0);
             if (i == count - 1)
             {
                 buttons[i]!.flush = true;
             }
-            name = Text.Fit(CFormat.Sprintf("PauseButtonText%d", i), 255);
+            name = $"PauseButtonText{i}";
             buttonTexts[i] = create_text(name, "ButtonText", new Vector(1.0244548e-8f, position.Y + 0.005f, -1.0f), null,
                 0.27f, 0.03f, 0, 1, 0, false);
         }
@@ -89,7 +89,7 @@ public partial class NN_Pause
             buttonTexts[i] = null;
         }
 
-        title!.set_text_resource((uint)(global::Liberty.Game.Common.Globals.SinglePlayer() ? 0x71C : 0x724));
+        title!.replace_text_ids((uint)(global::Liberty.Game.Common.Globals.SinglePlayer() ? 0x71C : 0x724));
 
         for (int i = 0; i < count; i++)
         {
@@ -128,8 +128,8 @@ public partial class NN_Pause
                 default:
                     continue;
             }
-            buttonTexts[i]!.handle_message(TEXT_SET_IDS, text, 0);
-            buttons[i]!.handle_message(WIN_SET_TOOLTIP, toolTip, 0);
+            buttonTexts[i]!.replace_text_ids(text);
+            buttons[i]!.set_tool_tip((int)toolTip);
         }
 
         zOrder = 100;
@@ -155,11 +155,11 @@ public partial class NN_Pause
         return false;
     }
 
-    public override bool handle_command(int message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int message, WinControl? sender, int value)
     {
         if (message == CONFIRM_ANSWERED)
         {
-            handle_message(CONFIRM_ANSWERED, wParam, lParam);
+            handle_message(CONFIRM_ANSWERED, sender, value);
         }
         return false;
     }
@@ -183,12 +183,18 @@ public partial class NN_Pause
         base.draw();
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void show_at(Vector offset)
+    {
+        set_offset(offset);
+        move_to(transform.Translation);
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
             case CONFIRM_ANSWERED:
-                if (wParam == 1)
+                if (value == 1)
                 {
                     KeyMap_SendEvent(USER_EXIT_GAME, false);
                     Pause_Resume(mouseShown);
@@ -196,13 +202,9 @@ public partial class NN_Pause
                     closing = true;
                 }
                 break;
-            case WIN_VENDOR_SHOW_AT:
-                set_offset((Vector)wParam.Ref!);
-                move_to(transform.Translation);
-                return 0;
             case WIN_CLICKED:
             {
-                int button = find_button(wParam);
+                int button = find_button(sender);
                 if (button != -1)
                 {
                     action(actions[button]);
@@ -210,7 +212,7 @@ public partial class NN_Pause
                 break;
             }
         }
-        return 0;
+        return false;
     }
 
     public void action(int action)
@@ -288,11 +290,11 @@ public static partial class Globals
             return;
         }
 
-        NN_Pause? window = (NN_Pause?)Win3D_CreateWindow("NN_Pause", "NN_Pause", null, 0);
+        NN_Pause? window = (NN_Pause?)Win3D_CreateWindow("NN_Pause", "NN_Pause", null, null);
         if (window != null)
         {
             Vector position = new Vector(0.0f, 0.0f, 0.0f);
-            window.handle_message(WIN_VENDOR_SHOW_AT, MsgArg.Of(position), 0);
+            window.show_at(position);
             window.capture_mouse();
         }
     }

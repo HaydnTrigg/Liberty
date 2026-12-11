@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using static Liberty.Game.Common.RtcSlider_cpp;
 
 namespace Liberty.Game.Common;
@@ -7,9 +8,9 @@ public static partial class RtcSlider
     public static void load(string? file_name)
     {
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file_name, false))
+        if (!ini.open(file_name))
         {
-            COMMON_ERROR("Common/RtcSlider.cpp", 45, "Cannot open rtc performance slider ini file %s\n", file_name);
+            COMMON_ERROR("Common/RtcSlider.cpp", 45, $"Cannot open rtc performance slider ini file {file_name}\n");
             return;
         }
 
@@ -17,7 +18,7 @@ public static partial class RtcSlider
         {
             if (!ini.is_header("RtcSlider"))
             {
-                COMMON_WARNING("Common/RtcSlider.cpp", 53, "Invalid header %s in rtc performance slider ini file %s\n", ini.get_header_ptr(), file_name);
+                COMMON_WARNING("Common/RtcSlider.cpp", 53, $"Invalid header {ini.get_header_ptr()} in rtc performance slider ini file {file_name}\n");
                 continue;
             }
             while (ini.read_value())
@@ -25,16 +26,16 @@ public static partial class RtcSlider
                 bool set = ini.is_value("set");
                 if (!set && !ini.is_value("set_less"))
                 {
-                    COMMON_WARNING("Common/RtcSlider.cpp", 61, "Invalid value %s in rtc performance slider ini file %s\n", ini.get_value_string(), file_name);
+                    COMMON_WARNING("Common/RtcSlider.cpp", 61, $"Invalid value {ini.get_value_string()} in rtc performance slider ini file {file_name}\n");
                     continue;
                 }
                 if (ini.is_value_empty(0) || ini.is_value_empty(1))
                 {
-                    COMMON_WARNING("Common/RtcSlider.cpp", 66, "Invalid syntax %s in rtc performance slider ini file %s\n", ini.get_line_ptr(), file_name);
+                    COMMON_WARNING("Common/RtcSlider.cpp", 66, $"Invalid syntax {ini.get_line_ptr()} in rtc performance slider ini file {file_name}\n");
                     continue;
                 }
                 uint name_crc = CreateID(ini.get_value_string(0));
-                settings.try_emplace(name_crc, new SliderSetting { threshold = ini.get_value_float(1), less = !set });
+                settings.TryAdd(name_crc, new SliderSetting { threshold = ini.get_value_float(1), less = !set });
             }
         }
     }
@@ -44,7 +45,7 @@ public static partial class RtcSlider
         SliderSetting? setting = find(CreateID(name));
         if (setting == null)
         {
-            COMMON_WARNING("Common/RtcSlider.cpp", 81, "Cannot find performance slider setting for name %s\n", name);
+            COMMON_WARNING("Common/RtcSlider.cpp", 81, $"Cannot find performance slider setting for name {name}\n");
             return true;
         }
         return setting.is_enabled(slider);
@@ -59,7 +60,7 @@ public static partial class RtcSlider
         SliderSetting? setting = find(name_crc);
         if (setting == null)
         {
-            COMMON_WARNING("Common/RtcSlider.cpp", 97, "Cannot find performance slider setting for name_crc %u\n", name_crc);
+            COMMON_WARNING("Common/RtcSlider.cpp", 97, $"Cannot find performance slider setting for name_crc {name_crc}\n");
             return true;
         }
         return setting.is_enabled(slider);
@@ -103,11 +104,10 @@ internal static partial class RtcSlider_cpp
     }
 
     internal static float slider = 0.0f;
-    internal static StdMap<uint, SliderSetting> settings = new();
+    internal static Dictionary<uint, SliderSetting> settings = [];
 
     internal static SliderSetting? find(uint name_crc)
     {
-        var it = settings.find(name_crc);
-        return it != settings.end() ? it.Value.second : null;
+        return settings.GetValueOrDefault(name_crc);
     }
 }

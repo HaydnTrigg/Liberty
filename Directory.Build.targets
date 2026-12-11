@@ -22,18 +22,4 @@
       <LibertySortedCompile Remove="@(LibertySortedCompile)" />
     </ItemGroup>
   </Target>
-
-  <PropertyGroup Condition="'$(LibertyStaticsNamespace)' != ''">
-    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
-    <LibertyStaticsFile>$(BaseIntermediateOutputPath)$(MSBuildProjectName).Statics.g.cs</LibertyStaticsFile>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(LibertyStaticsNamespace)' != ''">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)Code\StaticsGenerator\StaticsGenerator.csproj" ReferenceOutputAssembly="false" />
-    <Compile Include="$(LibertyStaticsFile)" />
-  </ItemGroup>
-  <Target Name="LibertyModuleStatics" Condition="'$(LibertyStaticsNamespace)' != ''" BeforeTargets="CoreCompile"
-          Inputs="@(Compile);$(LibertyExeDirectory)StaticsGenerator.dll" Outputs="$(LibertyStaticsFile).stamp">
-    <Exec Command="&quot;$(LibertyExeDirectory)StaticsGenerator.exe&quot; &quot;$(LibertyStaticsFile)&quot; $(LibertyStaticsNamespace) &quot;$(MSBuildProjectDirectory)&quot; @(LibertyModuleStatics, ' ')" />
-    <Touch Files="$(LibertyStaticsFile).stamp" AlwaysCreate="true" />
-  </Target>
 </Project>

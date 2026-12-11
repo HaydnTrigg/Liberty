@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class EquipDesc : IClone<EquipDesc>
+public partial class EquipDesc
 {
     public uint get_arch_id()
     {

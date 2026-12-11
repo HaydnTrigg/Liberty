@@ -6,61 +6,61 @@ public static partial class Pub
 {
     public static partial class Player
     {
-        public static int MarkObj(uint client, uint @object, int mark)
+        public static bool MarkObj(uint client, uint @object, int mark)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
-                return -2;
+                return false;
             }
 
             GameObject? found = null;
             StarSystem? system = null;
             if (!FindObject(@object, ref found, ref system) || found == null)
             {
-                return -3;
+                return false;
             }
             found.set_flag(client, mark);
-            pClient.Send_FLPACKET_SERVER_MARKOBJ(client, @object, (uint)mark);
-            return 0;
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_MARKOBJ(client, @object, (uint)mark);
+            return true;
         }
 
         public static void GetShip(uint client, ref uint ship)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            ship = Players[client].ship;
+            ship = ServerModule.Current.Players[client].ship;
         }
 
         public static void GetShipID(uint client, ref uint arch_id)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            arch_id = Players[client].shipArchetype;
+            arch_id = ServerModule.Current.Players[client].shipArchetype;
         }
 
-        public static int GetRep(uint client, ref int vibe)
+        public static bool GetRep(uint client, ref int vibe)
         {
             vibe = -1;
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
-                return -2;
+                return false;
             }
-            vibe = Players[client].reputation;
-            return 0;
+            vibe = ServerModule.Current.Players[client].reputation;
+            return true;
         }
 
         public static void EnumerateCargo(uint client, Pub.CargoEnumerator enumerator)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
 
-            foreach (EquipDesc item in Players[client].get_equip_desc_list().equip)
+            foreach (EquipDesc item in ServerModule.Current.Players[client].get_equip_desc_list().equip)
             {
                 if (!item.is_equipped())
                 {
@@ -85,7 +85,7 @@ public static partial class Pub
             }
 
             value = SHIP_VALUE * shipGood.price;
-            foreach (EquipDesc item in Players[client].get_equip_desc_list().equip)
+            foreach (EquipDesc item in ServerModule.Current.Players[client].get_equip_desc_list().equip)
             {
                 if ((item.get_arch_id() & ID_MASK) == 0)
                 {
@@ -110,68 +110,68 @@ public static partial class Pub
         public static void InspectCash(uint client, ref int cash)
         {
             cash = 0;
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            cash = Players[client].get_money();
+            cash = ServerModule.Current.Players[client].get_money();
         }
 
         public static void AdjustCash(uint client, int amount)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            Players[client].adjust_cash(amount, true);
+            ServerModule.Current.Players[client].adjust_cash(amount, true);
         }
 
         public static void GetRank(uint client, ref int rank)
         {
             rank = 0;
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            rank = Players[client].get_rank();
+            rank = ServerModule.Current.Players[client].get_rank();
         }
 
         public static void SetRank(uint client, int rank)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            Players[client].rank = rank;
-            pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(client, client, (uint)rank);
+            ServerModule.Current.Players[client].rank = rank;
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_PLAYER_RANK(client, client, (uint)rank);
         }
 
         public static void GetMoneyNeededToNextRank(uint client, ref int money)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            money = Players[client].moneyNeededToNextRank;
+            money = ServerModule.Current.Players[client].moneyNeededToNextRank;
         }
 
         public static void SetMoneyNeededToNextRank(uint client, int money)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            Players[client].moneyNeededToNextRank = money;
+            ServerModule.Current.Players[client].moneyNeededToNextRank = money;
         }
 
         public static void RemoveCargo(uint client, ushort id, uint count)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
 
-            PlayerData player = Players[client];
+            PlayerData player = ServerModule.Current.Players[client];
             if (player.ship != 0)
             {
                 GameObject? @object = null;
@@ -188,49 +188,49 @@ public static partial class Pub
 
         public static void SetShipAndLoadout(uint client, uint ship, EquipDescVector equipment)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
 
-            PlayerData player = Players[client];
+            PlayerData player = ServerModule.Current.Players[client];
             player.set_ship_archetype(ship);
             EquipDescList list = new EquipDescList();
             foreach (EquipDesc item in equipment.equip)
             {
-                list.equip.push_back(item.Clone());
-                list.equip.back().set_id(SUBOBJ_ID_NONE);
+                list.equip.Add(item.Clone());
+                list.equip[^1].set_id(SUBOBJ_ID_NONE);
             }
             player.set_equipment(list);
         }
 
-        public static int SetInitialPos(uint client, in Vector position)
+        public static bool SetInitialPos(uint client, in Vector position)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
-                return -2;
+                return false;
             }
-            Players[client].position = position;
-            return 0;
+            ServerModule.Current.Players[client].position = position;
+            return true;
         }
 
         public static void SetInitialOrnt(uint client, in Matrix3 orientation)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            Players[client].orientation = orientation;
+            ServerModule.Current.Players[client].orientation = orientation;
         }
 
         public static void ForceLand(uint client, uint @base)
         {
-            Globals.Server.Dock(@base, client);
+            ServerModule.Current.Server.Dock(@base, client);
         }
 
         public static void DisplayMissionMessage(uint client, FmtStr text, MissionMessageType type, bool toGroup)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
@@ -239,7 +239,7 @@ public static partial class Pub
             message.text.CopyFrom(text);
             message.type = (uint)type;
 
-            PlayerData player = Players[client];
+            PlayerData player = ServerModule.Current.Players[client];
             if ((int)type == 0)
             {
                 player.set_skip_autosave();
@@ -251,13 +251,13 @@ public static partial class Pub
             }
             else
             {
-                pClient.Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(client, message);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_SET_MISSION_MESSAGE(client, message);
             }
         }
 
         public static void SetMissionObjectives(uint client, uint missionId, global::System.ReadOnlySpan<Pub.Player.MissionObjective> objectives, uint count, FmtStr title, byte missionType, FmtStr text)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
@@ -272,10 +272,10 @@ public static partial class Pub
             for (uint i = 0; i < count; i++)
             {
                 packet.objectives[i].text.CopyFrom(objectives[(int)i].text);
-                packet.objectives[i].state = objectives[(int)i].state;
+                packet.objectives[i].state = objectives[(int)i].State;
             }
 
-            pClient.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVES(client, packet);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVES(client, packet);
             if (packet.objectives != null)
             {
                 foreach (FLPACKET_MISSIONOBJECTIVE objective in packet.objectives)
@@ -287,7 +287,7 @@ public static partial class Pub
 
         public static void SetMissionObjectiveState(uint client, uint missionId, int objective, uint state)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
@@ -296,110 +296,110 @@ public static partial class Pub
             packet.missionId = missionId;
             packet.objective = (byte)objective;
             packet.state = state;
-            pClient.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVESTATE(client, packet);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_SETMISSIONOBJECTIVESTATE(client, packet);
         }
 
         public static void SetMsnID(uint client, uint mission, uint set_by, bool notifySave, uint saveStringId)
         {
-            if (Players.is_valid(client))
+            if (ServerModule.Current.Players.is_valid(client))
             {
-                PlayerData player = Players[client];
+                PlayerData player = ServerModule.Current.Players[client];
                 player.missionID = mission;
                 player.missionSetBy = set_by;
                 if (notifySave)
                 {
-                    pClient.Send_FLPACKET_SERVER_MISSIONSAVEA(player.client, saveStringId);
+                    ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISSIONSAVEA(player.client, saveStringId);
                 }
-                pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(client, mission, set_by);
+                ServerModule.Current.pClient.Send_FLPACKET_SERVER_MISCOBJUPDATE_GROUP_MISSION(client, mission, set_by);
             }
         }
 
         public static void SendNNMessage(uint client, uint message)
         {
-            if (message == 0 || !Players.is_valid(client))
+            if (message == 0 || !ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            pClient.Send_FLPACKET_SERVER_SENDNNMESSAGE(client, message);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_SENDNNMESSAGE(client, message);
         }
 
         public static void PopUpDialog(uint client, FmtStr title, FmtStr text, uint buttons)
         {
-            pClient.Send_FLPACKET_COMMON_POP_UP_DIALOG(client, title, text, buttons);
+            ServerModule.Current.pClient.Send_FLPACKET_COMMON_POP_UP_DIALOG(client, title, text, buttons);
         }
 
         public static void ReturnBestPath(uint client, BestPath path)
         {
-            pClient.Send_FLPACKET_COMMON_REQUEST_BEST_PATH(client, path);
+            ServerModule.Current.pClient.Send_FLPACKET_COMMON_REQUEST_BEST_PATH(client, path);
         }
 
         public static void ReturnPlayerStats(uint client, PlayerStats stats)
         {
-            pClient.Send_FLPACKET_COMMON_REQUEST_PLAYER_STATS(client, stats);
+            ServerModule.Current.pClient.Send_FLPACKET_COMMON_REQUEST_PLAYER_STATS(client, stats);
         }
 
-        public static int SetCamera(uint client, in Transform transform)
+        public static bool SetCamera(uint client, in Transform transform)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
-                return -2;
+                return false;
             }
 
             FLPACKET_SETCAMERA packet = new FLPACKET_SETCAMERA();
             packet.position = transform.Translation;
             packet.orientation = new Quaternion(transform.Orientation);
-            pClient.Send_FLPACKET_SERVER_SET_CAMERA(client, packet);
-            return 0;
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_SET_CAMERA(client, packet);
+            return true;
         }
 
-        public static int RevertCamera(uint client)
+        public static bool RevertCamera(uint client)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
-                return -2;
+                return false;
             }
-            pClient.Send_FLPACKET_SERVER_REVERT_CAMERA(client);
-            return 0;
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_REVERT_CAMERA(client);
+            return true;
         }
 
         public static void LoadHint(uint client, CostumeHint hint)
         {
-            pClient.Send_FLPACKET_SERVER_LOADHINT(client, hint);
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_LOADHINT(client, hint);
         }
 
         public static void GetName(uint client, ref string name)
         {
-            if (Players.is_valid(client))
+            if (ServerModule.Current.Players.is_valid(client))
             {
-                string? text = Players.GetActiveCharacterName(client);
+                string? text = ServerModule.Current.Players.GetActiveCharacterName(client);
                 name = text != null ? text : "<bad name>";
             }
         }
 
-        public static void GetGroupMembers(uint client, StdVector<uint> members)
+        public static void GetGroupMembers(uint client, global::System.Collections.Generic.List<uint> members)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            CPlayerGroup? group = Players[client].group;
+            CPlayerGroup? group = ServerModule.Current.Players[client].group;
             if (group != null)
             {
                 group.StoreMemberList(members);
             }
             else
             {
-                members.push_back(client);
+                members.Add(client);
             }
         }
 
         public static void GetGroupSize(uint client, ref uint size)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            CPlayerGroup? group = Players[client].group;
+            CPlayerGroup? group = ServerModule.Current.Players[client].group;
             size = group != null ? group.GetMemberCount() : 1;
         }
 
@@ -410,21 +410,21 @@ public static partial class Pub
                 member = true;
                 return;
             }
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            CPlayerGroup? group = Players[client].group;
+            CPlayerGroup? group = ServerModule.Current.Players[client].group;
             member = group != null && group.IsMember(other);
         }
 
         public static void RemoveFromGroup(uint client)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            CPlayerGroup? group = Players[client].group;
+            CPlayerGroup? group = ServerModule.Current.Players[client].group;
             if (group == null)
             {
                 return;
@@ -434,11 +434,11 @@ public static partial class Pub
 
         public static void RewardGroup(uint client, int money)
         {
-            if (!Players.is_valid(client))
+            if (!ServerModule.Current.Players.is_valid(client))
             {
                 return;
             }
-            CPlayerGroup? group = Players[client].group;
+            CPlayerGroup? group = ServerModule.Current.Players[client].group;
             if (group != null)
             {
                 group.RewardMembers(money);

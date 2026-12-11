@@ -11,7 +11,7 @@ internal sealed class SphereMeshPatch
 
     private int vertexCount;
 
-    public VertexBufferDescription Vertices { get; } = new() { Format = VertexFormat.Xyz | VertexFormat.Normal | (1u << VertexFormat.TextureCountShift) };
+    public VertexBufferDescription Vertices { get; } = new() { Format = VertexFormat.Xyz | VertexFormat.Normal | VertexFormat.Texture1 };
 
     public ushort[] Indices { get; private set; } = [];
 

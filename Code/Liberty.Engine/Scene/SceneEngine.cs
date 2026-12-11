@@ -463,7 +463,7 @@ public sealed class SceneEngine : IEngineServices
 
     private static Matrix3 ReadMatrix(ReadOnlySpan<byte> bytes, int offset)
     {
-        Span<float> floats = stackalloc float[9];
+        Span<float> floats = new float[9];
         for (int index = 0; index < 9; index++)
         {
             floats[index] = ReadFloat(bytes, offset + index * 4);

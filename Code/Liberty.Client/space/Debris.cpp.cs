@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.Debris_cpp;
 
@@ -20,7 +22,7 @@ public partial class Debris : GameObject
         base.Destruct();
     }
 
-    public override int get_type(ref uint type)
+    public override int get_type(ref ObjectType type)
     {
         type = OBJ_DEBRIS;
         return 0;
@@ -47,16 +49,16 @@ public partial class Debris : GameObject
         return lod;
     }
 
-    public override void explode(in Vector position)
+    public override void explode(Vector? position)
     {
         if (debrisExplosion != null)
         {
-            Vector pos = !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in position) ? position : get_position();
+            Vector pos = position ?? get_position();
             actions.add(Explosion_CreateAction(debrisExplosion, this, pos));
         }
         else
         {
-            base.explode(in position);
+            base.explode(position);
         }
     }
 
@@ -106,12 +108,12 @@ public partial class Debris
                 type.angularDrag.Z / inertia.Z));
         }
 
-        zone = StarSys_FindZone(get_position(), ref zoneImmersion, null);
+        zone = StarSys_FindZone(get_position(), out zoneImmersion, null);
     }
 
     public override void update(float dt)
     {
-        CBase_state.cobj.update(dt, CObject.UPDATE_DEFAULT);
+        CBase_state.cobj.update(dt, UpdateFlags.DEFAULT);
         base.update(dt);
 
         if (lifetime > 0.0f)
@@ -125,7 +127,7 @@ public partial class Debris
             {
                 if (deathMethod == DebrisArch.EXPLODING)
                 {
-                    explode(in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                    explode(null);
                 }
                 else if (deathMethod == DebrisArch.VANISHING)
                 {
@@ -170,8 +172,7 @@ public static partial class Globals
 
     public static DebrisArch? Debris_FindArch(uint id)
     {
-        StdMap<uint, DebrisArch>.Iterator it = debrisArchs.find(id);
-        return it != debrisArchs.end() ? it.Value.second : null;
+        return debrisArchs.GetValueOrDefault(id);
     }
 
     public static DebrisArch? Debris_DefaultArch()
@@ -182,7 +183,7 @@ public static partial class Globals
     public static void Debris_Load(string? file, bool quiet)
     {
         INI_Reader ini = new INI_Reader();
-        if (ini.open(file, false))
+        if (ini.open(file))
         {
             while (ini.read_header())
             {
@@ -194,25 +195,22 @@ public static partial class Globals
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to open debris file[%s].",
-                "Lancer/space/Debris.cpp", 318, file);
+            GameLog.Warning($"Lancer/space/Debris.cpp(318) : *** WARNING: Failed to open debris file[{file}].");
         }
 
     }
 
     public static void Debris_Shutdown()
     {
-        debrisArchs.clear();
+        debrisArchs.Clear();
     }
 
     public static void CensusDebris(CensusWriter census)
     {
         census.section("client.debris");
-        foreach (ref var e in debrisArchs)
+        foreach ((uint id, DebrisArch arch) in debrisArchs)
         {
-            var id = e.first;
-            var arch = e.second;
-            using CensusScope scope = new CensusScope(census, "debris 0x%08x", id);
+            using CensusScope scope = new CensusScope(census, $"debris 0x{id:x8}");
             census.real("lifetime_min", arch.lifetimeMin);
             census.real("lifetime_max", arch.lifetimeMax);
             census.integer("death_method", arch.deathMethod);
@@ -222,13 +220,13 @@ public static partial class Globals
             census.vector("angular_drag", arch.angularDrag);
         }
         using CensusScope scope2 = new CensusScope(census, "debris");
-        census.integer("count", (long)debrisArchs.size());
+        census.integer("count", debrisArchs.Count);
     }
 }
 
 internal static partial class Debris_cpp
 {
-    internal static StdMap<uint, DebrisArch> debrisArchs = new(() => new DebrisArch());
+    internal static SortedDictionary<uint, DebrisArch> debrisArchs = [];
     internal static DebrisArch defaultArch = new();
 
     internal static void ReadArch(INI_Reader ini, bool quiet)
@@ -265,12 +263,12 @@ internal static partial class Debris_cpp
             }
             else if (ini.is_value("death_method"))
             {
-                string method = Text.Fit(ini.get_value_string() ?? "", 15);
-                if (CRuntime.StrICmp(method, "exploding") == 0)
+                string method = ini.get_value_string() ?? "";
+                if (string.Equals(method, "exploding", StringComparison.OrdinalIgnoreCase))
                 {
                     arch.deathMethod = DebrisArch.EXPLODING;
                 }
-                else if (CRuntime.StrICmp(method, "vanishing") == 0)
+                else if (string.Equals(method, "vanishing", StringComparison.OrdinalIgnoreCase))
                 {
                     arch.deathMethod = DebrisArch.VANISHING;
                 }
@@ -293,12 +291,11 @@ internal static partial class Debris_cpp
             return;
         }
 
-        if (!debrisArchs.emplace(nickname.id, arch).second)
+        if (!debrisArchs.TryAdd(nickname.id, arch))
         {
             if (!quiet)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Duplicate [Debris] name(%s).  First kept, second ignored!",
-                    "Lancer/space/Debris.cpp", 294, nickname.get_string());
+                GameLog.Warning($"Lancer/space/Debris.cpp(294) : *** WARNING: Duplicate [Debris] name({nickname.get_string()}).  First kept, second ignored!");
             }
         }
     }

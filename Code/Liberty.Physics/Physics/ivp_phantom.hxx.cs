@@ -2,9 +2,9 @@ namespace Liberty.Physics;
 
 public partial class IVP_Template_Phantom
 {
-	public IVP_BOOL manage_intruding_objects;
+	public bool manage_intruding_objects;
 	public IVP_FLOAT exit_policy_extra_radius;
-	public IVP_BOOL full_collision;
+	public bool full_collision;
 }
 
 public interface IVP_Listener_Phantom
@@ -27,5 +27,5 @@ public partial class IVP_Controller_Phantom
 	public IVP_U_Set_Active<IVP_Mindist_Base> get_intruding_mindists() { return set_of_mindists; }
 	public IVP_Real_Object get_object() { return @object; }
 
-	public IVP_BOOL full_collision;
+	public bool full_collision;
 }

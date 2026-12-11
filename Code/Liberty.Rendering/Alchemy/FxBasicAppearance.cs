@@ -17,7 +17,7 @@ internal sealed class FxBasicAppearanceProperties() : FxTexturedProperties(FxRam
 
     public readonly FxRampSingleRamp Aspect = FxRampSingleRamp.Constant(1.0f);
 
-    protected override uint FlagOf(uint key) => key switch
+    protected override FxAppearanceFlags FlagOf(uint key) => key switch
     {
         FxPropertyKeys.BasicAppTriTexture => FxAppearanceFlags.TriTexture,
         FxPropertyKeys.BasicAppQuadTexture => FxAppearanceFlags.QuadTexture,
@@ -131,7 +131,7 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
         {
             return;
         }
-        uint propertyFlags = properties.Flags;
+        FxAppearanceFlags propertyFlags = properties.Flags;
         FxTextureInfo texture = Texture;
         bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTexFrame) == 0;
         bool motionBlur = (propertyFlags & FxAppearanceFlags.MotionBlur) != 0;
@@ -215,7 +215,7 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
     {
         FxBasicAppearanceProperties properties = BasicProperties;
         FxDrawBatch batch = renderer.BasicBatch;
-        uint propertyFlags = properties.Flags;
+        FxAppearanceFlags propertyFlags = properties.Flags;
         FxTextureInfo texture = Texture;
         bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTexFrame) == 0;
         bool halfFrame = (propertyFlags & FxAppearanceFlags.TriTexture) != 0;

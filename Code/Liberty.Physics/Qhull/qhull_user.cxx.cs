@@ -2,21 +2,21 @@ using System;
 
 namespace Liberty.Physics;
 
-public static unsafe partial class qhull
+public static partial class qhull
 {
-	private static boolT qh_new_qhull_firstcall = True;
+	private static bool qh_new_qhull_firstcall = true;
 
 	public static realT qh_joggle(double eps) =>
 		double.Parse(qh_printf_g(eps, 0, -1, true), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
 
-	public static int qh_new_qhull(int numpoints, coordT* points, realT joggle)
+	public static int qh_new_qhull(int numpoints, pointT[][] points, realT joggle)
 	{
 		int exitcode;
 
-		if (qh_new_qhull_firstcall != 0)
+		if (qh_new_qhull_firstcall)
 		{
 			qh_meminit();
-			qh_new_qhull_firstcall = False;
+			qh_new_qhull_firstcall = false;
 		}
 		qh_initqhull_start(joggle);
 		exitcode = 0;

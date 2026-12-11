@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.SystemNicknames_cpp;
 
 public partial class Dialog
@@ -18,7 +19,12 @@ public partial class Dialog
                 line.comm.id = previous;
                 line.comm.voice = Pub.GetNicknameId(ini.get_value_string(2));
                 line.first = IsNullID(previous);
-                lines[line.speaker].push_back(line);
+                if (!lines.TryGetValue(line.speaker, out List<DialogLine>? speaker_lines))
+                {
+                    speaker_lines = new List<DialogLine>();
+                    lines.Add(line.speaker, speaker_lines);
+                }
+                speaker_lines.Add(line);
 
                 previous = line.comm.voice;
             }
@@ -54,11 +60,11 @@ public partial class Dialog
         uint receiver = 0;
         uint voice = 0;
 
-        foreach (ref StdPair<string, StdVector<DialogLine>> entry in lines)
+        foreach ((string name, List<DialogLine> speaker_lines) in lines)
         {
-            StdVector<ObjDistance.Comm> comms = new(() => new ObjDistance.Comm());
+            List<ObjDistance.Comm> comms = new();
 
-            foreach (DialogLine line in entry.second)
+            foreach (DialogLine line in speaker_lines)
             {
                 ObjDistance? listener = null;
                 uint listener_id = 0;
@@ -83,12 +89,12 @@ public partial class Dialog
                     }
                 }
 
-                comms.push_back(line.comm.Clone());
+                comms.Add(line.comm.Clone());
             }
 
             ObjDistance? owner = null;
             uint owner_id = 0;
-            FindDialogObject(system, entry.first, client, player, ref owner, ref owner_id);
+            FindDialogObject(system, name, client, player, ref owner, ref owner_id);
             if (owner != null)
             {
                 owner.set_comms(comms);
@@ -102,16 +108,16 @@ public partial class Dialog
         if (speaker != null)
         {
             float delay = 0.5f;
-            foreach (ref StdPair<uint, MPlayer?> entry in g_players)
+            foreach (KeyValuePair<uint, MPlayer?> entry in ContentModule.Current.g_players)
             {
-                if (receiver == entry.second!.get_ship_id())
+                if (receiver == entry.Value!.get_ship_id())
                 {
                     delay = 1.0f;
                     break;
                 }
             }
 
-            system.send_comm(speaker.get_id(), receiver, voice, 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), delay);
+            system.send_comm(speaker.get_id(), receiver, voice, 0, 0, null, delay);
         }
     }
 }
@@ -120,10 +126,9 @@ public static partial class Globals
 {
     public static void StartDialog(uint dialog, uint player)
     {
-        StdMap<uint, Dialog>.Iterator it = g_dialogs.find(dialog);
-        if (it != g_dialogs.end())
+        if (ContentModule.Current.g_dialogs.TryGetValue(dialog, out Dialog? found))
         {
-            it.Value.second.start(player);
+            found.start(player);
         }
     }
 }

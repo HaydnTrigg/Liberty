@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.IO;
+using static System.FormattableString;
 
 public partial class Mission01b
 {
@@ -31,13 +33,13 @@ public partial class Mission01b
                 ID_String npc = new();
                 owner_player.start_mission(id, 0, in npc, false, 0);
                 story!.mission_event(MISSION_EVENT_STATE, story_state, id);
-                g_att_clamp = true;
+                ContentModule.Current.g_att_clamp = true;
                 started = true;
 
                 MissionRtc rtc = new();
                 rtc.file = "missions\\m01a\\M001a_s006x_Li01_02_nrml.ini";
                 start_rtc(rtc);
-                rtcs.push_back(rtc);
+                rtcs.Add(rtc);
             }
             break;
         }
@@ -48,8 +50,10 @@ public partial class Mission01b
             if (save.client == owner_player!.client && Pub.SinglePlayer())
             {
                 base.on_message(message, data);
-                CFile.fprintf(save.file!, "\n[Mission01bSave]\n");
-                CFile.fprintf(save.file!, "MissionStateNum = %d\n\n", state_num);
+                save.file!.WriteLine();
+                save.file!.WriteLine("[Mission01bSave]");
+                save.file!.WriteLine(Invariant($"MissionStateNum = {state_num}"));
+                save.file!.WriteLine();
             }
             break;
         }
@@ -85,7 +89,7 @@ public partial class Mission01b
         ID_String npc = new();
         owner_player!.start_mission(id, 0, in npc, false, 0);
         story!.mission_event(MISSION_EVENT_STATE, story_state, id);
-        g_att_clamp = true;
+        ContentModule.Current.g_att_clamp = true;
 
         end_rtc("missions\\m01a\\rtc_success.ini");
 

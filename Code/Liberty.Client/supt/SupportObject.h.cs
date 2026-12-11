@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public abstract partial class SupportObject
@@ -111,5 +112,5 @@ public abstract partial class SupportObject
     public sbyte sort_group = 0;
     public uint render_type = 0;
     public float floor_height = 0.0f;
-    public StdVector<MaterialLibEntry?> materials = new();
+    public List<MaterialLibEntry?> materials = [];
 }

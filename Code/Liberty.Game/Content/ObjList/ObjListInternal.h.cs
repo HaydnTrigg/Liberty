@@ -32,7 +32,7 @@ public static partial class Globals
             NpcShip ship = (NpcShip)npc;
             if (!ship.is_space_pop() && !ship.is_quiet())
             {
-                NpcShipEvents.instance.delay(ship, DIRECTIVE_EVENT_DELAY);
+                ContentModule.Current.npc_ship_events.delay(ship, DIRECTIVE_EVENT_DELAY);
             }
         }
     }

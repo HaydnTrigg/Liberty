@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 
 using static Liberty.Physics.qhull_geom2_cxx;
 
@@ -15,16 +14,16 @@ internal static class qhull_geom2_cxx
 	internal const int qh_rand_r = 2836;
 }
 
-public static unsafe partial class qhull_geom
+public static partial class qhull_geom
 {
 
-	public static realT qh_determinant(realT** rows, int dim, ref boolT nearzero)
+	public static realT qh_determinant(realT[][] rows, int dim, ref bool nearzero)
 	{
 		realT det = 0;
 		int i;
-		boolT sign = False;
+		bool sign = false;
 
-		nearzero = False;
+		nearzero = false;
 		if (dim < 2)
 		{
 			ivp_message("qhull internal error (qh_determinate): only implemented for dimension >= 2\n");
@@ -35,7 +34,7 @@ public static unsafe partial class qhull_geom
 			det = det2_(rows[0][0], rows[0][1],
 				rows[1][0], rows[1][1]);
 			if (fabs_(det) < qh.NEARzero[1])
-				nearzero = True;
+				nearzero = true;
 		}
 		else if (dim == 3)
 		{
@@ -43,7 +42,7 @@ public static unsafe partial class qhull_geom
 				rows[1][0], rows[1][1], rows[1][2],
 				rows[2][0], rows[2][1], rows[2][2]);
 			if (fabs_(det) < qh.NEARzero[2])
-				nearzero = True;
+				nearzero = true;
 		}
 		else
 		{
@@ -51,7 +50,7 @@ public static unsafe partial class qhull_geom
 			det = 1.0;
 			for (i = dim; i-- != 0;)
 				det *= (rows[i])[i];
-			if (sign != 0)
+			if (sign)
 				det = -det;
 		}
 		return det;
@@ -96,25 +95,23 @@ public static unsafe partial class qhull_geom
 		qh.min_vertex = -qh.DISTround;
 	}
 
-	public static realT qh_detsimplex(pointT* apex, setT? points, int dim, ref boolT nearzero)
+	public static realT qh_detsimplex(pointT[] apex, setT? points, int dim, ref bool nearzero)
 	{
-		pointT* coorda, coordp, gmcoord, point;
+		pointT[] point;
 		int pointp;
-		coordT** rows;
+		coordT[][] rows;
 		int k, i = 0;
 		realT det;
 
-		gmcoord = qh.gm_matrix;
 		rows = qh.gm_row;
 		point = null; if (points != null) for (pointp = 0; (point = qh_elempoint(points.e[pointp++].p)) != null;)
 		{
 			if (i == dim)
 				break;
-			rows[i++] = gmcoord;
-			coordp = point;
-			coorda = apex;
-			for (k = dim; k-- != 0;)
-				*(gmcoord++) = *coordp++ - *coorda++;
+			coordT[] gmcoord = rows[i] = qh.gm_matrix[i];
+			i++;
+			for (k = 0; k < dim; k++)
+				gmcoord[k] = point[k] - apex[k];
 		}
 		if (i < dim)
 		{
@@ -125,7 +122,7 @@ public static unsafe partial class qhull_geom
 		return det;
 	}
 
-	public static realT qh_divzero(realT numer, realT denom, realT mindenom1, ref boolT zerodiv)
+	public static realT qh_divzero(realT numer, realT denom, realT mindenom1, ref bool zerodiv)
 	{
 		realT temp, numerx, denomx;
 
@@ -135,37 +132,37 @@ public static unsafe partial class qhull_geom
 			denomx = fabs_(denom);
 			if (numerx < denomx)
 			{
-				zerodiv = False;
+				zerodiv = false;
 				return numer / denom;
 			}
 			else
 			{
-				zerodiv = True;
+				zerodiv = true;
 				return 0.0;
 			}
 		}
 		temp = denom / numer;
 		if (temp > mindenom1 || temp < -mindenom1)
 		{
-			zerodiv = False;
+			zerodiv = false;
 			return numer / denom;
 		}
 		else
 		{
-			zerodiv = True;
+			zerodiv = true;
 			return 0.0;
 		}
 	}
 
-	public static boolT qh_findbestsharp(pointT* point, ref facetT? bestfacet, ref realT bestdist)
+	public static bool qh_findbestsharp(pointT[] point, ref facetT? bestfacet, ref realT bestdist)
 	{
 		facetT? facet;
 		realT dist = 0;
-		boolT issharp = False;
-		int* quadrant;
+		bool issharp = false;
+		int[] quadrant;
 		int k;
 
-		quadrant = (int*)qh_memalloc(qh_DIM * sizeof(int));
+		quadrant = new int[qh_DIM];
 		if (qh.newfacet_list != null) for (facet = qh.newfacet_list; facet != null && facet.next != null; facet = facet.next)
 		{
 			if (facet == qh.newfacet_list)
@@ -173,13 +170,13 @@ public static unsafe partial class qhull_geom
 				for (k = qh_DIM; k-- != 0;)
 					quadrant[k] = (facet.normal[k] > 0) ? 1 : 0;
 			}
-			else if (issharp == 0)
+			else if (!issharp)
 			{
 				for (k = qh_DIM; k-- != 0;)
 				{
 					if (quadrant[k] != ((facet.normal[k] > 0) ? 1 : 0))
 					{
-						issharp = True;
+						issharp = true;
 						break;
 					}
 				}
@@ -189,7 +186,7 @@ public static unsafe partial class qhull_geom
 				qh_distplane(point, facet, ref dist);
 				if (dist > bestdist)
 				{
-					if (facet.upperdelaunay == 0 || dist > qh.MINoutside)
+					if (!facet.upperdelaunay || dist > qh.MINoutside)
 					{
 						bestdist = dist;
 						bestfacet = facet;
@@ -197,46 +194,40 @@ public static unsafe partial class qhull_geom
 				}
 			}
 		}
-		qh_memfree(quadrant, qh_DIM * sizeof(int));
 		return issharp;
 	}
 
 	public static void qh_joggleinput()
 	{
-		int size, i;
-		coordT* coordp, inputp;
+		int i, k;
 		realT randr, randa, randb;
 
 		qh.input_points = qh.first_point;
-		size = qh.num_points * qh_DIM * sizeof(coordT);
-		if ((qh.first_point = (coordT*)p_malloc((uint)size)) == null)
-		{
-			qh_errexit(qh_ERRmem);
-		}
-		qh.POINTSmalloc = True;
+		qh.first_point = new pointT[qh.num_points][];
 		_ = qh_RANDOMint;
-		inputp = qh.input_points;
-		coordp = qh.first_point;
 		randa = 2.0 * qh.JOGGLEmax / qh_RANDOMmax;
 		randb = -qh.JOGGLEmax;
-		size = qh.num_points * qh_DIM;
-		for (i = size; i-- != 0;)
+		for (i = 0; i < qh.num_points; i++)
 		{
-			randr = qh_RANDOMint;
-			*(coordp++) = *(inputp++) + (randr * randa + randb);
+			qh.first_point[i] = new pointT[qh_DIM];
+			for (k = 0; k < qh_DIM; k++)
+			{
+				randr = qh_RANDOMint;
+				qh.first_point[i][k] = qh.input_points[i][k] + (randr * randa + randb);
+			}
 		}
 	}
 
-	public static realT* qh_maxabsval(realT* normal, int dim)
+	public static int qh_maxabsval(realT[] normal, int dim)
 	{
 		realT maxval = -REALmax;
-		realT* maxp = null, colp;
+		int maxp = -1, colp;
 		realT absval;
 		int k;
 
-		for (k = dim, colp = normal; k-- != 0; colp++)
+		for (k = dim, colp = 0; k-- != 0; colp++)
 		{
-			absval = fabs_(*colp);
+			absval = fabs_(normal[colp]);
 			if (absval > maxval)
 			{
 				maxval = absval;
@@ -246,11 +237,11 @@ public static unsafe partial class qhull_geom
 		return maxp;
 	}
 
-	public static setT? qh_maxmin(pointT* points, int numpoints, int dimension)
+	public static setT? qh_maxmin(pointT[][] points, int numpoints, int dimension)
 	{
-		int k;
+		int k, i;
 		realT maxcoord, temp;
-		pointT* minimum, maximum, point, pointtemp;
+		pointT[] minimum, maximum, point;
 		setT? set;
 
 		qh.max_outside = 0.0;
@@ -258,19 +249,15 @@ public static unsafe partial class qhull_geom
 		qh.MAXwidth = -REALmax;
 		qh.MAXsumcoord = 0.0;
 		qh.min_vertex = 0.0;
-		qh.WAScoplanar = False;
-		qh.ZEROall_ok = True;
+		qh.WAScoplanar = false;
+		qh.ZEROall_ok = true;
 		set = qh_settemp(2 * dimension);
 		for (k = 0; k < dimension; k++)
 		{
-			if (points == null)
-				minimum = maximum = points + dimension;
-			else
-				minimum = maximum = points;
-			for (point = points, pointtemp = points + qh_DIM * numpoints; point < pointtemp; point += qh_DIM)
+			minimum = maximum = points[0];
+			for (i = 0; i < numpoints; i++)
 			{
-				if (point == null)
-					continue;
+				point = points[i];
 				if (maximum[k] < point[k])
 					maximum = point;
 				else if (minimum[k] > point[k])
@@ -288,11 +275,11 @@ public static unsafe partial class qhull_geom
 		return set;
 	}
 
-	public static void qh_maxsimplex(int dim, setT? maxpoints, pointT* points, int numpoints, ref setT? simplex)
+	public static void qh_maxsimplex(int dim, setT? maxpoints, pointT[][] points, int numpoints, ref setT? simplex)
 	{
-		pointT* point, pointtemp, maxpoint, minx = null, maxx = null;
-		int pointp;
-		boolT nearzero = False, maxnearzero = False;
+		pointT[] point, maxpoint, minx = null, maxx = null;
+		int pointp, i;
+		bool nearzero = false, maxnearzero = false;
 		int k, sizinit;
 		realT maxdet = -REALmax, det, mincoord = REALmax, maxcoord = -REALmax;
 
@@ -317,10 +304,9 @@ public static unsafe partial class qhull_geom
 			}
 			else
 			{
-				for (point = points, pointtemp = points + qh_DIM * numpoints; point < pointtemp; point += qh_DIM)
+				for (i = 0; i < numpoints; i++)
 				{
-					if (point == null)
-						continue;
+					point = points[i];
 					if (maxcoord < point[0])
 					{
 						maxcoord = point[0];
@@ -355,7 +341,7 @@ public static unsafe partial class qhull_geom
 			maxdet = -REALmax;
 			point = null; if (maxpoints != null) for (pointp = 0; (point = qh_elempoint(maxpoints.e[pointp++].p)) != null;)
 			{
-				if (qh_setin(simplex, qh_pointelem(point)) == 0)
+				if (!qh_setin(simplex, qh_pointelem(point)))
 				{
 					det = qh_detsimplex(point, simplex, k, ref nearzero);
 					if ((det = fabs_(det)) > maxdet)
@@ -366,13 +352,12 @@ public static unsafe partial class qhull_geom
 					}
 				}
 			}
-			if (maxpoint == null || maxnearzero != 0)
+			if (maxpoint == null || maxnearzero)
 			{
-				for (point = points, pointtemp = points + qh_DIM * numpoints; point < pointtemp; point += qh_DIM)
+				for (i = 0; i < numpoints; i++)
 				{
-					if (point == null)
-						continue;
-					if (qh_setin(simplex, qh_pointelem(point)) == 0)
+					point = points[i];
+					if (!qh_setin(simplex, qh_pointelem(point)))
 					{
 						det = qh_detsimplex(point, simplex, k, ref nearzero);
 						if ((det = fabs_(det)) > maxdet)
@@ -393,7 +378,7 @@ public static unsafe partial class qhull_geom
 		}
 	}
 
-	public static boolT qh_orientoutside(facetT? facet)
+	public static bool qh_orientoutside(facetT? facet)
 	{
 		int k;
 		realT dist = 0;
@@ -404,9 +389,9 @@ public static unsafe partial class qhull_geom
 			for (k = qh_DIM; k-- != 0;)
 				facet!.normal[k] = -facet.normal[k];
 			facet!.offset = -facet.offset;
-			return True;
+			return true;
 		}
-		return False;
+		return false;
 	}
 
 	public static int qh_rand()
@@ -436,6 +421,6 @@ public static unsafe partial class qhull_geom
 	}
 }
 
-public static unsafe partial class qhull
+public static partial class qhull
 {
 }

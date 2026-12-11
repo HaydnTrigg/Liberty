@@ -62,13 +62,18 @@ public static partial class Globals
         loadingScreen.show();
     }
 
-    public static int GetConfigOption(int index)
+    public static int GetConfigOption(ConfigOption option)
     {
-        if (index < (int)CONFIG_OPTION_COUNT)
+        if (option < CONFIG_OPTION_COUNT)
         {
-            return clientConfig.options[index];
+            return clientConfig.options[(int)option];
         }
         return 0;
+    }
+
+    public static bool ConfigOptionOn(ConfigOption option)
+    {
+        return GetConfigOption(option) != 0;
     }
 }
 
@@ -109,14 +114,14 @@ internal static partial class LoadingScreen_cpp
             if (text != null)
             {
                 RGBA color = colorLightBlue;
-                text.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
+                text.set_custom_color(color, true);
                 text.draw();
             }
         }
 
         public float dt;
         public TextControl? text;
-        public string label { get; set => field = Text.Fit(value, 31); } = "";
+        public string label = "";
         public StaticControl? model;
     }
 
@@ -134,7 +139,7 @@ internal static partial class LoadingScreen_cpp
 
     public partial class LoadingProgressBar
     {
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             text = create_text("LoadingProgressText", "PageHeader", new Vector(-0.095f, 0.0192f, 0.0f), null, 0.2f, 0.04f,
                 0, TextBox.ALIGN_CENTER, 0, true);
@@ -146,7 +151,7 @@ internal static partial class LoadingScreen_cpp
             label = buffer;
             if (text != null)
             {
-                text.handle_message(TEXT_SET_TEXT, MsgArg.Of(label), 0);
+                text.replace_text(label);
             }
             return base.setup(parent, param);
         }
@@ -244,7 +249,7 @@ internal static partial class LoadingScreen_cpp
             else if (clear)
             {
                 glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                glClear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
             }
 
             if (bar != null && showProgress)

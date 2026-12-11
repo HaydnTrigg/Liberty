@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class NewsBroadcastProperties : IClone<NewsBroadcastProperties>
+public partial class NewsBroadcastProperties
 {
     public uint get_key()
     {

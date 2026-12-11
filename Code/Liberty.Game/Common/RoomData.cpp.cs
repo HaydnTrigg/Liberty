@@ -1,3 +1,4 @@
+using System;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.RoomData_cpp;
@@ -140,7 +141,7 @@ public partial class CharPlaceInfo
 
     public bool is_named(string? placement_name)
     {
-        return name != null && CRuntime.StrICmp(name, placement_name) == 0;
+        return name != null && string.Equals(name, placement_name, StringComparison.OrdinalIgnoreCase);
     }
 }
 
@@ -284,11 +285,11 @@ public partial class FlashLightSetInfo
                 if (info != null)
                 {
                     int instance = summary.find_name_instance(hardpoints[i]);
-                    points[i].set_transform(DALib.Engine.GetTransform(instance) * new Transform(info.Value.Orientation, info.Value.Point));
+                    points[i].set_transform(EngineHost.Engine.GetTransform(instance) * new Transform(info.Value.Orientation, info.Value.Point));
                 }
                 else
                 {
-                    COMMON_ERROR("Common/RoomData.cpp", 329, "Cannot find hardpoint %s in the ONE room object\n", hardpoints[i]);
+                    COMMON_ERROR("Common/RoomData.cpp", 329, $"Cannot find hardpoint {hardpoints[i]} in the ONE room object\n");
                 }
             }
             if (setpoints[i] != null)
@@ -300,7 +301,7 @@ public partial class FlashLightSetInfo
                 }
                 else
                 {
-                    COMMON_ERROR("Common/RoomData.cpp", 341, "Cannot find setpoint %s\n", setpoints[i]);
+                    COMMON_ERROR("Common/RoomData.cpp", 341, $"Cannot find setpoint {setpoints[i]}\n");
                 }
             }
         }
@@ -496,8 +497,7 @@ public partial class RoomData
                         string? categoryName = ThornGetUserString(engine, i, "category");
                         if (categoryName == null)
                         {
-                            COMMON_ERROR("Common/RoomData.cpp", 552, "Entity %s in hardpoint script %s does not have a category.\nIt might be incorrectly marked as a reference.",
-                                name, script);
+                            COMMON_ERROR("Common/RoomData.cpp", 552, $"Entity {name} in hardpoint script {script} does not have a category.\nIt might be incorrectly marked as a reference.");
                             break;
                         }
 
@@ -514,8 +514,8 @@ public partial class RoomData
                             priority = CreateID(priorityName);
                         }
                         bool runningLights = ThornGetUserString(engine, i, "running_lights") != null;
-                        add_set_script_Prop(entity.TemplateName, name, category, csys, (entity.Flags & 2) != 0,
-                            (entity.Flags & 4) != 0, fog, hardpoint || category == 0, entity.LightGroup, entity.SortGroup,
+                        add_set_script_Prop(entity.TemplateName, name, category, csys, (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.LitAmbient) != 0,
+                            (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.LitDynamic) != 0, fog, hardpoint || category == 0, entity.LightGroup, entity.SortGroup,
                             ThornGetRenderType(entity), loadout, priority, runningLights);
                     }
                     break;
@@ -531,11 +531,11 @@ public partial class RoomData
                 case global::Liberty.Engine.Thorn.ThornEntityType.Light:
                     {
                         global::Liberty.Engine.Thorn.ThornLightProperties properties = ((global::Liberty.Engine.Thorn.ThornLightEntity)entity).Props;
-                        if (CRuntime.StrICmp(entity.Label, "LtShadowSource") == 0)
+                        if (string.Equals(entity.Label, "LtShadowSource", StringComparison.OrdinalIgnoreCase))
                         {
                             hasShadowSource = true;
                         }
-                        else if (CRuntime.StrICmp(entity.Label, "LtGlareSource") == 0)
+                        else if (string.Equals(entity.Label, "LtGlareSource", StringComparison.OrdinalIgnoreCase))
                         {
                             hasGlareSource = true;
                             if (properties.D3DLight.Type == global::Liberty.Engine.Thorn.D3DLightType.Directional)
@@ -555,7 +555,7 @@ public partial class RoomData
                                 glareSourcePosition = csys.pos;
                             }
                         }
-                        else if (properties.On != 0)
+                        else if (properties.On)
                         {
                             add_set_script_light(csys, in properties, entity.LightGroup);
                         }
@@ -601,15 +601,14 @@ public partial class RoomData
         int count = 0;
         for (; count < 4 && !ini.is_value_empty((uint)count); count++)
         {
-            values[count] = Text.Fit(ini.get_value_string((uint)count), 256 - 1);
+            values[count] = ini.get_value_string((uint)count)!;
         }
 
-        int first = count >= 1 && CRuntime.StrICmp(values[0], "all") == 0 ? 1 : 0;
+        int first = count >= 1 && string.Equals(values[0], "all", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         count -= first;
         if (count != 2 && count != 3)
         {
-            COMMON_ERROR("Common/RoomData.cpp", 682, "Invalid scene = specification in [Room] block in file %s\nExpecting: scene = ambient|traffic|once, script.thn, [priority]\n",
-                ini.get_file_name());
+            COMMON_ERROR("Common/RoomData.cpp", 682, $"Invalid scene = specification in [Room] block in file {ini.get_file_name()}\nExpecting: scene = ambient|traffic|once, script.thn, [priority]\n");
             return;
         }
 
@@ -618,23 +617,22 @@ public partial class RoomData
         string? priorityName = count == 3 ? values[first + 2] : null;
 
         uint type;
-        if (CRuntime.StrICmp(kind, "ambient") == 0)
+        if (string.Equals(kind, "ambient", StringComparison.OrdinalIgnoreCase))
         {
             type = AMBIENT_SCRIPT_AMBIENT;
         }
-        else if (CRuntime.StrICmp(kind, "traffic") == 0)
+        else if (string.Equals(kind, "traffic", StringComparison.OrdinalIgnoreCase))
         {
             type = AMBIENT_SCRIPT_TRAFFIC;
-            COMMON_WARNING("Common/RoomData.cpp", 698, "traffic ambient is obsolete in room .ini %s\n", ini.get_file_name());
+            COMMON_WARNING("Common/RoomData.cpp", 698, $"traffic ambient is obsolete in room .ini {ini.get_file_name()}\n");
         }
-        else if (CRuntime.StrICmp(kind, "once") == 0)
+        else if (string.Equals(kind, "once", StringComparison.OrdinalIgnoreCase))
         {
             type = AMBIENT_SCRIPT_ONCE;
         }
         else
         {
-            COMMON_ERROR("Common/RoomData.cpp", 707, "Invalid scene = specification in [Room] block in file %s\nExpecting: scene = ambient|traffic|once, script.thn\n",
-                ini.get_file_name());
+            COMMON_ERROR("Common/RoomData.cpp", 707, $"Invalid scene = specification in [Room] block in file {ini.get_file_name()}\nExpecting: scene = ambient|traffic|once, script.thn\n");
             return;
         }
 
@@ -660,7 +658,7 @@ public partial class RoomData
             }
             else if (ini.is_value("mesh"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 734, "mesh is obsolete in %s, use the setscript to specify the room mesh\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 734, $"mesh is obsolete in {ini.get_file_name()}, use the setscript to specify the room mesh\n");
             }
             else if (ini.is_value("animation") || ini.is_value("animation_oneshot"))
             {
@@ -672,20 +670,20 @@ public partial class RoomData
                 }
                 else
                 {
-                    COMMON_WARNING("Common/RoomData.cpp", 746, "more than 32 animations in %s\n", ini.get_file_name());
+                    COMMON_WARNING("Common/RoomData.cpp", 746, $"more than 32 animations in {ini.get_file_name()}\n");
                 }
             }
             else if (ini.is_value("background_script"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 751, "background_script is obsolete in %s, use scene\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 751, $"background_script is obsolete in {ini.get_file_name()}, use scene\n");
             }
             else if (ini.is_value("background_script_oneshot"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 755, "background_script_oneshot is obsolete in %s, use scene\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 755, $"background_script_oneshot is obsolete in {ini.get_file_name()}, use scene\n");
             }
             else if (ini.is_value("mission_vendor_type"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 759, "mission_vendor_type is obsolete in %s\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 759, $"mission_vendor_type is obsolete in {ini.get_file_name()}\n");
             }
             else if (ini.is_value("goodscart_script"))
             {
@@ -699,23 +697,23 @@ public partial class RoomData
             }
             else if (ini.is_value("goodscart_script_fighter"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 774, "goodscart_script_fighter is obsolete in %s, use goodscart_script\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 774, $"goodscart_script_fighter is obsolete in {ini.get_file_name()}, use goodscart_script\n");
             }
             else if (ini.is_value("goodscart_script_elite"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 778, "goodscart_script_elite is obsolete in %s, use goodscart_script\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 778, $"goodscart_script_elite is obsolete in {ini.get_file_name()}, use goodscart_script\n");
             }
             else if (ini.is_value("goodscart_script_freighter"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 782, "goodscart_script_freighter is obsolete in %s, use goodscart_script\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 782, $"goodscart_script_freighter is obsolete in {ini.get_file_name()}, use goodscart_script\n");
             }
             else if (ini.is_value("news_material"))
             {
-                COMMON_ERROR("Common/RoomData.cpp", 795, "news_material is obsolete in %s\n", ini.get_file_name());
+                COMMON_ERROR("Common/RoomData.cpp", 795, $"news_material is obsolete in {ini.get_file_name()}\n");
             }
             else if (ini.is_value("is_outside"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 799, "is_outside is obsolete in %s\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 799, $"is_outside is obsolete in {ini.get_file_name()}\n");
             }
             else if (ini.is_value("scene"))
             {
@@ -731,12 +729,12 @@ public partial class RoomData
             if (ini.is_value("music"))
             {
                 music.CopyFrom(ini.get_value_string(0));
-                musicLooped = ini.is_value_empty(1) || CRuntime.StrICmp(ini.get_value_string(1), "oneshot") != 0;
+                musicLooped = ini.is_value_empty(1) || !string.Equals(ini.get_value_string(1), "oneshot", StringComparison.OrdinalIgnoreCase);
             }
             else if (ini.is_value("ambient"))
             {
                 ambientSound.CopyFrom(ini.get_value_string(0));
-                ambientSoundLooped = ini.is_value_empty(1) || CRuntime.StrICmp(ini.get_value_string(1), "oneshot") != 0;
+                ambientSoundLooped = ini.is_value_empty(1) || !string.Equals(ini.get_value_string(1), "oneshot", StringComparison.OrdinalIgnoreCase);
             }
         }
     }
@@ -746,7 +744,7 @@ public partial class RoomData
         RoomLightInfo? light = lights.add();
         light.csys.CopyFrom(csys);
         light.dir = properties.Direction;
-        global::System.Runtime.InteropServices.MemoryMarshal.Write(light.d3dLight, in properties.D3DLight);
+        light.d3dLight = properties.D3DLight;
         light.lightGroup = lightGroup;
     }
 
@@ -797,15 +795,15 @@ public partial class RoomData
             }
             else if (ini.is_value("index"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 895, "index is obsolete in %s, use a camera name\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 895, $"index is obsolete in {ini.get_file_name()}, use a camera name\n");
             }
             else if (ini.is_value("near_plane"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 899, "near_plane is obsolete in %s, use a camera name\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 899, $"near_plane is obsolete in {ini.get_file_name()}, use a camera name\n");
             }
             else if (ini.is_value("far_plane"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 903, "far_plane is obsolete in %s, use a camera name\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 903, $"far_plane is obsolete in {ini.get_file_name()}, use a camera name\n");
             }
         }
     }
@@ -818,7 +816,7 @@ public partial class RoomData
             return;
         }
 
-        if (CRuntime.StrICmp(cameraName, "debug_detailtest") == 0)
+        if (string.Equals(cameraName, "debug_detailtest", StringComparison.OrdinalIgnoreCase))
         {
             camera.csys.pos = new Vector(-1.002f, 1.418f, 2.807f);
             camera.csys.orient = default;
@@ -826,7 +824,7 @@ public partial class RoomData
             camera.csys.orient.SetJ(new Vector(-0.0308f, 0.9826f, -0.1828f));
             camera.csys.orient.SetK(new Vector(0.1696f, 0.1853f, 0.9679f));
         }
-        else if (CRuntime.StrICmp(cameraName, "debug_straight_up") == 0)
+        else if (string.Equals(cameraName, "debug_straight_up", StringComparison.OrdinalIgnoreCase))
         {
             camera.csys.pos = new Vector(0.0f, 0.0f, 0.0f);
             camera.csys.orient = default;
@@ -834,7 +832,7 @@ public partial class RoomData
             camera.csys.orient.SetJ(new Vector(0.0f, 0.0f, 1.0f));
             camera.csys.orient.SetK(new Vector(0.0f, -1.0f, 0.0f));
         }
-        else if (CRuntime.StrICmp(cameraName, "debug_anim") == 0)
+        else if (string.Equals(cameraName, "debug_anim", StringComparison.OrdinalIgnoreCase))
         {
             camera.csys.pos = new Vector(-2.816f, 1.19f, 4.999f);
             camera.csys.orient = default;
@@ -846,7 +844,7 @@ public partial class RoomData
         {
             for (int i = 0; i < cameras.count(); i++)
             {
-                if (CRuntime.StrICmp(cameraName, cameras[i].name) == 0)
+                if (string.Equals(cameraName, cameras[i].name, StringComparison.OrdinalIgnoreCase))
                 {
                     camera.CopyFrom(cameras[i]);
                     break;
@@ -865,14 +863,14 @@ public partial class RoomData
         RoomCameraInfo? found = null;
         for (int i = 0; i < cameras.count(); i++)
         {
-            if (CRuntime.StrICmp(name, cameras[i].name) == 0)
+            if (string.Equals(name, cameras[i].name, StringComparison.OrdinalIgnoreCase))
             {
                 found = cameras[i];
             }
         }
         if (found == null)
         {
-            COMMON_WARNING("Common/RoomData.cpp", 971, "script %s calls for camera %s which does not exist in room .ini = %s\n", script, name, iniFile);
+            COMMON_WARNING("Common/RoomData.cpp", 971, $"script {script} calls for camera {name} which does not exist in room .ini = {iniFile}\n");
         }
         return found;
     }
@@ -887,15 +885,14 @@ public partial class RoomData
         {
             string cameraGeneric = "";
             make_setpoint_name_generic(cameras[i].name, ref cameraGeneric);
-            if (CRuntime.StrICmp(generic, cameraGeneric) == 0)
+            if (string.Equals(generic, cameraGeneric, StringComparison.OrdinalIgnoreCase))
             {
                 found = cameras[i];
             }
         }
         if (found == null)
         {
-            COMMON_ERROR("Common/RoomData.cpp", 996, "script %s calls for a camera name matching */%s/*, but none exist in room .ini = %s\n", script, generic,
-                iniFile);
+            COMMON_ERROR("Common/RoomData.cpp", 996, $"script {script} calls for a camera name matching */{generic}/*, but none exist in room .ini = {iniFile}\n");
         }
         return found;
     }
@@ -905,14 +902,14 @@ public partial class RoomData
         SetpointInfo? found = null;
         for (int i = 0; i < setpoints.count(); i++)
         {
-            if (CRuntime.StrICmp(name, setpoints[i].name) == 0)
+            if (string.Equals(name, setpoints[i].name, StringComparison.OrdinalIgnoreCase))
             {
                 found = setpoints[i];
             }
         }
         if (found == null)
         {
-            COMMON_ERROR("Common/RoomData.cpp", 1014, "script %s calls for setpoint %s which does not exist in room .ini = %s\n", script, name, iniFile);
+            COMMON_ERROR("Common/RoomData.cpp", 1014, $"script {script} calls for setpoint {name} which does not exist in room .ini = {iniFile}\n");
         }
         return found;
     }
@@ -927,14 +924,14 @@ public partial class RoomData
         {
             string setpointGeneric = "";
             make_setpoint_name_generic(setpoints[i].name, ref setpointGeneric);
-            if (CRuntime.StrICmp(generic, setpointGeneric) == 0)
+            if (string.Equals(generic, setpointGeneric, StringComparison.OrdinalIgnoreCase))
             {
                 found = setpoints[i];
             }
         }
         if (found == null)
         {
-            COMMON_ERROR("Common/RoomData.cpp", 1037, "script %s calls for setpoint %s which does not exist in room .ini = %s\n", script, name, iniFile);
+            COMMON_ERROR("Common/RoomData.cpp", 1037, $"script {script} calls for setpoint {name} which does not exist in room .ini = {iniFile}\n");
         }
         return found;
     }
@@ -944,7 +941,7 @@ public partial class RoomData
         CharPlaceInfo? found = null;
         for (int i = 0; i < placements.count(); i++)
         {
-            if (CRuntime.StrICmp(name, placements[i].name) == 0)
+            if (string.Equals(name, placements[i].name, StringComparison.OrdinalIgnoreCase))
             {
                 found = placements[i];
             }
@@ -971,7 +968,7 @@ public partial class RoomData
         int first = name.IndexOf('/');
         if (first != -1)
         {
-            generic = Text.Fit(name.Substring(first + 1), 1024 - 1);
+            generic = name.Substring(first + 1);
             int last = generic.LastIndexOf('/');
             if (last != -1)
             {
@@ -998,17 +995,17 @@ public partial class RoomData
             }
             else if (ini.is_value("zoom_in"))
             {
-                COMMON_ERROR("Common/RoomData.cpp", 1108, "zoom_in in file %s is obsolete\n", ini.get_file_name());
+                COMMON_ERROR("Common/RoomData.cpp", 1108, $"zoom_in in file {ini.get_file_name()} is obsolete\n");
             }
             else if (ini.is_value("zoom_out"))
             {
-                COMMON_ERROR("Common/RoomData.cpp", 1112, "zoom_out in file %s is obsolete\n", ini.get_file_name());
+                COMMON_ERROR("Common/RoomData.cpp", 1112, $"zoom_out in file {ini.get_file_name()} is obsolete\n");
             }
         }
 
         if (name == null)
         {
-            COMMON_ERROR("Common/RoomData.cpp", 1122, "[CharacterPlacement] in file %s did not supply name\n", ini.get_file_name());
+            COMMON_ERROR("Common/RoomData.cpp", 1122, $"[CharacterPlacement] in file {ini.get_file_name()} did not supply name\n");
             malloc_strfree(ref startScript);
             return;
         }
@@ -1020,7 +1017,7 @@ public partial class RoomData
         }
         else
         {
-            COMMON_ERROR("Common/RoomData.cpp", 1134, "[CharacterPlacement] in file %s refers to setpoint %s which does not exist\n", ini.get_file_name(), name);
+            COMMON_ERROR("Common/RoomData.cpp", 1134, $"[CharacterPlacement] in file {ini.get_file_name()} refers to setpoint {name} which does not exist\n");
         }
         malloc_strfree(ref name);
         malloc_strfree(ref startScript);
@@ -1073,19 +1070,15 @@ public partial class RoomData
             }
             else if (ini.is_value("behavior"))
             {
-                string? behavior = null;
-                malloc_strcpy(ref behavior, ini.get_value_string());
-                hotspot.behavior = (int)select_option_from_string(ref behavior, HotspotBehaviors,
-                    HotspotBehaviors.Length);
-                malloc_strfree(ref behavior);
+                hotspot.behavior = (int)select_option_from_string(ini.get_value_string()!, HotspotBehaviors);
             }
             else if (ini.is_value("zoom_in"))
             {
-                COMMON_ERROR("Common/RoomData.cpp", 1205, "zoom_in is obsolete in ini file %s\n", ini.get_name());
+                COMMON_ERROR("Common/RoomData.cpp", 1205, $"zoom_in is obsolete in ini file {ini.get_name()}\n");
             }
             else if (ini.is_value("zoom_out"))
             {
-                COMMON_ERROR("Common/RoomData.cpp", 1209, "zoom_out is obsolete in ini file %s\n", ini.get_name());
+                COMMON_ERROR("Common/RoomData.cpp", 1209, $"zoom_out is obsolete in ini file {ini.get_name()}\n");
             }
             else if (ini.is_value("room_switch"))
             {
@@ -1150,7 +1143,7 @@ public partial class RoomData
             }
             else if ((ini.is_value("hardpoint") || ini.is_value("setpoint")) && set.pointCount == 64)
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1284, "more than 64 points in a [FlashlightSet] in %s\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 1284, $"more than 64 points in a [FlashlightSet] in {ini.get_file_name()}\n");
             }
             else if (ini.is_value("hardpoint"))
             {
@@ -1197,7 +1190,7 @@ public partial class RoomData
             }
             else if ((ini.is_value("hardpoint") || ini.is_value("setpoint")) && set.pointCount == 64)
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1335, "more than 64 points in a [FlashlightLine] in %s\n", ini.get_file_name());
+                COMMON_WARNING("Common/RoomData.cpp", 1335, $"more than 64 points in a [FlashlightLine] in {ini.get_file_name()}\n");
             }
             else if (ini.is_value("hardpoint"))
             {
@@ -1217,12 +1210,12 @@ public partial class RoomData
 
         if (set.pointCount < 2 || set.lineLights < 2)
         {
-            COMMON_WARNING("Common/RoomData.cpp", 1360, "a [FlashlightLine] in %s needs two points and numlights of 2 or more\n", ini.get_file_name());
+            COMMON_WARNING("Common/RoomData.cpp", 1360, $"a [FlashlightLine] in {ini.get_file_name()} needs two points and numlights of 2 or more\n");
             set.lineLights = 0;
         }
         else if (set.lineLights > 64)
         {
-            COMMON_WARNING("Common/RoomData.cpp", 1365, "more than 64 lights in a [FlashlightLine] in %s\n", ini.get_file_name());
+            COMMON_WARNING("Common/RoomData.cpp", 1365, $"more than 64 lights in a [FlashlightLine] in {ini.get_file_name()}\n");
             set.lineLights = 64;
         }
     }
@@ -1246,10 +1239,10 @@ public partial class RoomData
     private void read_from_ini(string? file)
     {
         string path = "";
-        GetFileSysPath(ref path, file, DALib.Data);
+        GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
 
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -1262,7 +1255,7 @@ public partial class RoomData
             }
             else if (ini.is_header("Cloud"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1410, "[Cloud] is obsolete in %s", path);
+                COMMON_WARNING("Common/RoomData.cpp", 1410, $"[Cloud] is obsolete in {path}");
             }
             else if (ini.is_header("Room_Sound") || ini.is_header("Sound"))
             {
@@ -1270,7 +1263,7 @@ public partial class RoomData
             }
             else if (ini.is_header("Fog"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1418, "[Fog] is obsolete in %s, fog settings should be in scripts", path);
+                COMMON_WARNING("Common/RoomData.cpp", 1418, $"[Fog] is obsolete in {path}, fog settings should be in scripts");
             }
             else if (ini.is_header("Camera"))
             {
@@ -1282,19 +1275,19 @@ public partial class RoomData
             }
             else if (ini.is_header("GoodsCartPlacement"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1430, "[GoodsCartPlacement] is obsolete in %s", path);
+                COMMON_WARNING("Common/RoomData.cpp", 1430, $"[GoodsCartPlacement] is obsolete in {path}");
             }
             else if (ini.is_header("RepairRobotPlacement"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1434, "[RepairRobotPlacement] is obsolete in %s", path);
+                COMMON_WARNING("Common/RoomData.cpp", 1434, $"[RepairRobotPlacement] is obsolete in {path}");
             }
             else if (ini.is_header("GoodsPilePlacement"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1438, "[GoodsPilePlacement] is obsolete in %s", path);
+                COMMON_WARNING("Common/RoomData.cpp", 1438, $"[GoodsPilePlacement] is obsolete in {path}");
             }
             else if (ini.is_header("ShipPlacement"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1442, "%s", "[ShipPlacement] is obsolete");
+                COMMON_WARNING("Common/RoomData.cpp", 1442, "[ShipPlacement] is obsolete");
             }
             else if (ini.is_header("PlayerShipPlacement"))
             {
@@ -1306,15 +1299,15 @@ public partial class RoomData
             }
             else if (ini.is_header("MonitorPlacement"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1454, "%s", "[MonitorPlacement] is obsolete");
+                COMMON_WARNING("Common/RoomData.cpp", 1454, "[MonitorPlacement] is obsolete");
             }
             else if (ini.is_header("Effect"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1458, "%s", "[Effect] is obsolete");
+                COMMON_WARNING("Common/RoomData.cpp", 1458, "[Effect] is obsolete");
             }
             else if (ini.is_header("AvailableShip"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1462, "%s", "[AvailableShip] is obsolete");
+                COMMON_WARNING("Common/RoomData.cpp", 1462, "[AvailableShip] is obsolete");
             }
             else if (ini.is_header("Hotspot"))
             {
@@ -1330,15 +1323,15 @@ public partial class RoomData
             }
             else if (ini.is_header("Billboard"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1478, "%s", "[Billboard] is obsolete");
+                COMMON_WARNING("Common/RoomData.cpp", 1478, "[Billboard] is obsolete");
             }
             else if (ini.is_header("Light"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1482, "%s", "[Light] is obsolete");
+                COMMON_WARNING("Common/RoomData.cpp", 1482, "[Light] is obsolete");
             }
             else if (ini.is_header("Lighting"))
             {
-                COMMON_WARNING("Common/RoomData.cpp", 1486, "%s", "[Lighting] is obsolete");
+                COMMON_WARNING("Common/RoomData.cpp", 1486, "[Lighting] is obsolete");
             }
         }
         ini.close();

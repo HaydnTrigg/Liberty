@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.TradelaneAttack_cpp;
 
 public partial class TLParams
@@ -15,70 +18,70 @@ public partial class TLParams
         zone = null;
     }
 
-    public override void dump(CFile? file)
+    public override void dump(TextWriter? file)
     {
-        CFile.fprintf(file!, "encounter_type = %s\n", "TL_Attack");
-        CFile.fprintf(file!, "tl_attack_chance = %d\n", attack_chance);
-        CFile.fprintf(file!, "tl_attack_chance_read_in = %d\n", attack_chance_read_in);
+        file!.WriteLine("encounter_type = TL_Attack");
+        file!.WriteLine(Invariant($"tl_attack_chance = {attack_chance}"));
+        file!.WriteLine(Invariant($"tl_attack_chance_read_in = {attack_chance_read_in}"));
 
-        foreach (ref StdPair<RandomEncounterParams.ShipGroup, float> group in groups)
+        foreach ((RandomEncounterParams.ShipGroup group, float _) in groups)
         {
-            CFile.fprintf(file!, "saved_formation = %u, %f, %d, %d", group.first.name.id, group.first.weight,
-                group.first.min_ships, group.first.max_ships);
-            foreach (ref StdPair<VectorSet<uint>, float> choice in group.first.choices)
+            file!.Write(Invariant($"saved_formation = {group.name.id}, {group.weight:F6}, {group.min_ships}, {group.max_ships}"));
+            foreach ((VectorSet<uint> classes, float weight) in group.choices)
             {
                 ID_String ship_class = new();
-                PickShipClass(ref ship_class, choice.first);
-                CFile.fprintf(file!, ", %u, %f", ship_class.id, choice.second);
+                PickShipClass(ref ship_class, classes);
+                file!.Write(Invariant($", {ship_class.id}, {weight:F6}"));
             }
-            CFile.fprintf(file!, "\n");
+            file!.WriteLine();
         }
 
         if (min_forms != 0)
         {
             if (max_forms == 0)
             {
-                max_forms = groups.size();
+                max_forms = groups.Count;
             }
-            CFile.fprintf(file!, "num_forms = %d, %d\n", min_forms, max_forms);
+            file!.WriteLine(Invariant($"num_forms = {min_forms}, {max_forms}"));
         }
 
         if (target_lane != 0)
         {
-            CFile.fprintf(file!, "target_tradelane = %u\n", target_lane);
+            file!.WriteLine(Invariant($"target_tradelane = {target_lane}"));
         }
 
         if (target_name.Length != 0)
         {
-            CFile.fprintf(file!, "target_ship_name = %s\n", target_name);
+            file!.WriteLine(Invariant($"target_ship_name = {target_name}"));
         }
 
         if (faction != -1)
         {
-            CFile.fprintf(file!, "attacker_rep = %d\n", faction);
+            file!.WriteLine(Invariant($"attacker_rep = {faction}"));
         }
 
         if (pilot.id != 0)
         {
-            CFile.fprintf(file!, "pilot_id = %u\n", pilot.id);
+            file!.WriteLine(Invariant($"pilot_id = {pilot.id}"));
         }
     }
 
-    public void create_ships(in Transform spawn, int count, DirectiveList directives, StdList<VectorSet<uint>>? classes, StdList<string>? names)
+    public void create_ships(in Transform spawn, int count, DirectiveList directives, List<VectorSet<uint>>? classes, List<string>? names)
     {
-        StdList<StdPair<RandomEncounterParams.ShipGroup, float>>.Iterator group = groups.Pick();
-        if (group == groups.end())
+        int picked = groups.Pick();
+        if (picked == -1)
         {
             return;
         }
+        RandomEncounterParams.ShipGroup group = groups[picked].Value;
         if (count == -1)
         {
-            count = (int)RandomRange(group.Value.first.min_ships, group.Value.first.max_ships);
+            count = (int)RandomRange(group.min_ships, group.max_ships);
         }
-        group.Value.first.num_ships = count;
+        group.num_ships = count;
 
-        StdList<NpcShipInfo> ships = new();
-        for (int i = 0; i < group.Value.first.num_ships; i++)
+        List<NpcShipInfo> ships = new();
+        for (int i = 0; i < group.num_ships; i++)
         {
             NpcShipInfo info = new();
             string nickname = info.nickname;
@@ -90,25 +93,23 @@ public partial class TLParams
             info.despawn_time = NPC_IN_WING;
             foreach (uint id in ids)
             {
-                info.labels.push_back(id);
+                info.labels.Add(id);
             }
 
             VectorSet<uint> choice;
             if (classes == null)
             {
-                StdList<StdPair<VectorSet<uint>, float>>.Iterator pick = group.Value.first.choices.Pick();
-                if (pick == group.Value.first.choices.end())
+                int pick = group.choices.Pick();
+                if (pick == -1)
                 {
                     info.Delete();
                     continue;
                 }
-                choice = pick.Value.first;
+                choice = group.choices[pick].Value;
             }
             else
             {
-                StdList<VectorSet<uint>>.Iterator it = classes.begin();
-                Std.advance(ref it, i);
-                choice = it.Value;
+                choice = classes[i];
             }
 
             NpcShipArch? ship_arch = PickNpcShipArch((uint)faction, choice, -1);
@@ -123,9 +124,10 @@ public partial class TLParams
             if (CreateNpcName((uint)faction, new NpcNameInfo(), rep, true))
             {
                 PickNpcLooks((uint)faction, rep.gender, info);
-                ApplyNpcShipArch(info, ship_arch, in pilot, in global::System.Runtime.CompilerServices.Unsafe.NullRef<ID_String>());
+                ApplyNpcShipArch(info, ship_arch, pilot, null);
                 info.personality.job.scan_chance = 1.0f;
-                CreateNpcRep(rep, ref info.rep.Out());
+                info.rep.release();
+                CreateNpcRep(rep, ref info.rep.@object);
             }
             info.level = ship_arch.level;
 
@@ -133,11 +135,11 @@ public partial class TLParams
             {
                 info.directives.CopyFrom(directives);
             }
-            ships.push_back(info);
+            ships.Add(info);
         }
 
         SystemPatrolPath? path = zone!.get_path();
-        if (ships.empty() || path == null)
+        if (ships.Count == 0 || path == null)
         {
             foreach (NpcShipInfo ship in ships)
             {
@@ -145,9 +147,9 @@ public partial class TLParams
             }
             return;
         }
-        StdVector<StdPair<uint, uint>> segments = new();
+        List<(uint start, uint end)> segments = new();
         path.get_zone_segments(zone.zone, segments);
-        if (segments.empty())
+        if (segments.Count == 0)
         {
             foreach (NpcShipInfo ship in ships)
             {
@@ -155,22 +157,21 @@ public partial class TLParams
             }
             return;
         }
-        ref StdPair<uint, uint> segment = ref segments[RandomIndex(segments.size())];
+        (uint start, uint end) segment = segments[RandomIndex(segments.Count)];
 
         MetaBehaviorRoute route = new();
         route.patrol.path = path;
         route.patrol.path_direction = RandomIndex(2) != 0 ? 1 : -1;
-        route.patrol.path_start = route.patrol.path_direction == 1 ? (int)segment.second : (int)segment.first;
+        route.patrol.path_start = route.patrol.path_direction == 1 ? (int)segment.end : (int)segment.start;
 
-        NpcShipInfo leader = ships.front();
+        NpcShipInfo leader = ships[0];
         MetaBehaviorParams behavior = new MetaBehaviorParams(MB_PATROL_PATH, null);
-        leader.behavior.Assign(behavior);
-        ((IRefCounted)behavior).Release();
+        leader.behavior = behavior;
         behavior.route.CopyFrom(route);
         behavior.zone = new uint[] { zone.zone };
         SetNpcRoute(system, behavior.route, leader);
 
-        FormUpShips(ships, group.Value.first.formation, spawn);
+        FormUpShips(ships, group.formation, spawn);
         system!.create_ships(ships, 0, null);
         foreach (NpcShipInfo ship in ships)
         {
@@ -194,38 +195,32 @@ public partial class TLParams
         Pub.SpaceObj.GetLocation(target_ship, ref position, ref orientation);
 
         weighted_list<Vector> choices = new();
-        choices.CopyFrom(spawns);
+        choices.AddRange(spawns);
         Matrix3 turn = new Matrix3();
         turn.SetYRotation(MathConstants.Pi);
 
         DirectiveList directives = new();
-        ComPtr<NpcDelayDirective> directive = new();
-        ref NpcDelayDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(NPC_DIRECTIVE_DELAY, ref created);
-        slot = (NpcDelayDirective?)created;
-        directive.ptr!.set_delay(25.0f);
-        directive.ptr.op.fireWeapons = 1;
-        directives.add(directive.ptr);
+        NpcDelayDirective? directive = (NpcDelayDirective?)CreateDirective(NPC_DIRECTIVE_DELAY);
+        directive.set_delay(25.0f);
+        directive.op.fireWeapons = 1;
+        directives.Add(directive);
 
         Transform spawn_at = Transform.Identity;
         for (int i = 0; i < encounters; i++)
         {
-            StdList<StdPair<Vector, float>>.Iterator it = choices.Pick();
-            if (it == choices.end())
+            int it = choices.Pick();
+            if (it == -1)
             {
                 break;
             }
-            spawn_at.Translation = position + orientation * it.Value.first;
-            choices.erase(it);
+            spawn_at.Translation = position + orientation * choices[it].Value;
+            choices.RemoveAt(it);
             spawn_at.Orientation = turn * orientation;
             create_ships(spawn_at, -1, directives, null, null);
         }
 
         encounters = 0;
 
-        directive.Dispose();
-        directives.Delete();
     }
 }
 
@@ -253,7 +248,7 @@ public partial class TLPzr
             ref uint lane = ref tl.target_lane;
             if (lane == 0)
             {
-                int roll = CRuntime.rand() * 101 / 0x8000;
+                int roll = GameRandom.Next(101);
                 if (roll > tl.attack_chance)
                 {
                     tl.attack_chance += 15;
@@ -265,12 +260,12 @@ public partial class TLPzr
                 @params.system = GetSystemInfo(message.system);
                 @params.system!.get_trade_lane(tl.ring, rings);
                 FindApproach(tl, rings);
-                if (rings.empty())
+                if (rings.Count == 0)
                 {
                     return false;
                 }
 
-                lane = RandomElement(ref rings).Value.ring;
+                lane = rings[RandomElementIndex(rings)].ring;
                 @params.target_ship = lane;
             }
             else
@@ -283,15 +278,15 @@ public partial class TLPzr
                 FindApproach(tl, rings);
             }
 
-            if (@params.spawns.empty())
+            if (@params.spawns.Count == 0)
             {
                 int direction = tl.direction;
-                @params.spawns.push_back(new StdPair<Vector, float>(new Vector(0.0f, 0.0f, (float)(3000 * direction)), 80.0f));
-                @params.spawns.push_back(new StdPair<Vector, float>(new Vector(1250.0f, 0.0f, (float)(4000 * direction)), 2.5f));
-                @params.spawns.push_back(new StdPair<Vector, float>(new Vector(-1250.0f, 0.0f, (float)(4000 * direction)), 2.5f));
-                @params.spawns.push_back(new StdPair<Vector, float>(new Vector(2000.0f, 0.0f, (float)(5000 * direction)), 5.0f));
-                @params.spawns.push_back(new StdPair<Vector, float>(new Vector(-2000.0f, 0.0f, (float)(5000 * direction)), 5.0f));
-                @params.spawns.push_back(new StdPair<Vector, float>(new Vector(0.0f, 0.0f, (float)(6750 * direction)), 5.0f));
+                @params.spawns.Add((new Vector(0.0f, 0.0f, (float)(3000 * direction)), 80.0f));
+                @params.spawns.Add((new Vector(1250.0f, 0.0f, (float)(4000 * direction)), 2.5f));
+                @params.spawns.Add((new Vector(-1250.0f, 0.0f, (float)(4000 * direction)), 2.5f));
+                @params.spawns.Add((new Vector(2000.0f, 0.0f, (float)(5000 * direction)), 5.0f));
+                @params.spawns.Add((new Vector(-2000.0f, 0.0f, (float)(5000 * direction)), 5.0f));
+                @params.spawns.Add((new Vector(0.0f, 0.0f, (float)(6750 * direction)), 5.0f));
             }
 
             if (@params.pilot.IsEmpty())
@@ -332,45 +327,33 @@ public partial class TLPzr
                 VectorSet<uint> factions = new();
                 for (int i = 0; i < @params.encounters; i++)
                 {
-                    StdList<StdPair<RandomEncounterParams.ShipGroup, float>>.Iterator group = @params.groups.Pick();
-                    if (group == @params.groups.end())
+                    int group = @params.groups.Pick();
+                    if (group == -1)
                     {
                         continue;
                     }
-                    foreach (ref StdPair<VectorSet<uint>, float> choice in group.Value.first.choices)
+                    foreach ((VectorSet<uint> classes, float _) in @params.groups[group].Value.choices)
                     {
                         VectorSet<uint> fliers = new();
-                        GetFactionsWithClass(choice.first, fliers);
-                        factions.insert(fliers.begin(), fliers.end());
+                        GetFactionsWithClass(classes, fliers);
+                        factions.AddUnique(fliers);
                     }
                 }
 
-                StdList<StdPair<uint, float>> candidates = new();
-                StdList<StdPair<uint, float>> hostile = new();
+                List<(uint faction, float weight)> candidates = new();
+                List<(uint faction, float weight)> hostile = new();
                 FindZoneFactions(population, factions, candidates);
                 FindHostileFactions(candidates, @params.player.get_rep(), hostile);
-                if (hostile.empty())
+                if (hostile.Count == 0)
                 {
                     lane = 0;
                     return false;
                 }
 
-                @params.faction = (int)RandomElement(ref hostile).Value.first;
-                foreach (ref StdPair<RandomEncounterParams.ShipGroup, float> group in @params.groups)
+                @params.faction = (int)hostile[RandomElementIndex(hostile)].faction;
+                foreach ((RandomEncounterParams.ShipGroup group, float _) in @params.groups)
                 {
-                    weighted_list<VectorSet<uint>> choices = group.first.choices;
-                    StdList<StdPair<VectorSet<uint>, float>>.Iterator choice = choices.begin();
-                    while (choice != choices.end())
-                    {
-                        if (!HasShipClass((uint)@params.faction, choice.Value.first))
-                        {
-                            choice = choices.erase(choice);
-                        }
-                        else
-                        {
-                            ++choice;
-                        }
-                    }
+                    group.choices.RemoveAll(choice => !HasShipClass((uint)@params.faction, choice.Value));
                 }
             }
 
@@ -482,16 +465,14 @@ public partial class TLPzr
                     for (uint i = 4; !ini.is_value_empty(i); i += 2)
                     {
                         VectorSet<uint>? ship_class = FindShipClass(CreateID(ini.get_value_string(i)));
-                        if (ship_class != null && !ship_class.empty() && !ini.is_value_empty(i + 1))
+                        if (ship_class != null && ship_class.Count != 0 && !ini.is_value_empty(i + 1))
                         {
                             float weight = ini.get_value_float(i + 1);
-                            VectorSet<uint> classes = new();
-                            classes.CopyFrom(ship_class);
-                            group.choices.push_back(new StdPair<VectorSet<uint>, float>(classes, weight));
+                            group.choices.Add((new VectorSet<uint>(ship_class), weight));
                         }
                     }
 
-                    @params.groups.push_back(new StdPair<RandomEncounterParams.ShipGroup, float>(group, group.weight));
+                    @params.groups.Add((group, group.weight));
                 }
                 else if (ini.is_value("orientation"))
                 {
@@ -507,7 +488,7 @@ public partial class TLPzr
                 }
                 else if (ini.is_value("label"))
                 {
-                    @params.ids.push_back(CreateID(ini.get_value_string(0)));
+                    @params.ids.Add(CreateID(ini.get_value_string(0)));
                 }
                 else if (ini.is_value("num_forms"))
                 {
@@ -535,32 +516,32 @@ internal static partial class TradelaneAttack_cpp
 {
     internal static void FindApproach(TLParams? tl, TradeLaneRings rings)
     {
-        for (StdVector<TradeLaneRing>.Iterator it = rings.begin(); it != rings.end(); ++it)
+        for (int index = 0; index < rings.Count; index++)
         {
-            if (it.Value.ring != tl!.next_ring)
+            if (rings[index].ring != tl!.next_ring)
             {
                 continue;
             }
 
             uint next = 0;
             uint prev = 0;
-            Pub.SpaceObj.GetTradelaneNextAndPrev(it.Value.ring, ref next, ref prev);
+            Pub.SpaceObj.GetTradelaneNextAndPrev(rings[index].ring, ref next, ref prev);
             if (next == tl.ring)
             {
                 tl.direction = -1;
-                rings.erase(it, rings.end());
-                if (!rings.empty())
+                rings.RemoveRange(index, rings.Count - index);
+                if (rings.Count > 0)
                 {
-                    rings.erase(rings.begin());
+                    rings.RemoveAt(0);
                 }
             }
             else
             {
                 tl.direction = 1;
-                rings.erase(rings.begin(), it);
-                if (!rings.empty())
+                rings.RemoveRange(0, index);
+                if (rings.Count > 0)
                 {
-                    rings.pop_back();
+                    rings.RemoveAt(rings.Count - 1);
                 }
             }
             return;

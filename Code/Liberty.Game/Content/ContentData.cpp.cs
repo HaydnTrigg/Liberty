@@ -80,7 +80,7 @@ internal static partial class ContentData_cpp
 
     internal static void ReadNpcShipArchs(INI_Reader ini)
     {
-        LoadNpcShipArchs(ini, g_npc_ship_archs);
+        LoadNpcShipArchs(ini, ContentModule.Current.g_npc_ship_archs);
     }
 
     internal static void ReadLoot(INI_Reader ini)

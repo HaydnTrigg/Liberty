@@ -119,14 +119,14 @@ public partial class ScriptCamera
         object_control!.@object.clear();
     }
 
-    public void set_script(string? script, IObjRW? @object, in Transform script_frame)
+    public void set_script(string? script, IObjRW? @object, Transform? script_frame)
     {
         release_script();
         object_control!.@object.CopyFrom(@object);
-        name = Text.Fit(script ?? "", 259);
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in script_frame))
+        name = script ?? "";
+        if (script_frame is Transform given)
         {
-            frame = script_frame;
+            frame = given;
         }
     }
 
@@ -138,7 +138,7 @@ public partial class ScriptCamera
         string? file = GetFullFilename(name);
         if (engine.LoadScript(file) != global::Liberty.Files.FileSystems.GenResult.Ok)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: ScriptCamera load failed: %s\n", "Lancer/space/scriptcam.cpp", 171, file);
+            GameLog.Warning($"Lancer/space/scriptcam.cpp(171) : *** WARNING: ScriptCamera load failed: {file}\n");
             return false;
         }
 

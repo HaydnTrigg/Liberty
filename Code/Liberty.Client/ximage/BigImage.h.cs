@@ -13,10 +13,10 @@ public partial class BigImage : IBigImage2
         public bool full_height;
     }
 
-    protected global::Liberty.Game.Runtime.ComPtr<global::Liberty.Graphics.RenderPipeline> render_pipeline = new();
-    protected global::Liberty.Game.Runtime.ComPtr<global::Liberty.Graphics.Textures.TextureLibrary> texture_library = new();
-    protected StdVector<uint> textures = new();
-    protected StdVector<BIGIMAGEUV> uvs = new();
+    protected global::Liberty.Graphics.RenderPipeline? render_pipeline;
+    protected global::Liberty.Graphics.Textures.TextureLibrary? texture_library;
+    protected uint[] textures = [];
+    protected BIGIMAGEUV[] uvs = [];
     protected uint num_columns;
     protected uint num_rows;
     protected int width;

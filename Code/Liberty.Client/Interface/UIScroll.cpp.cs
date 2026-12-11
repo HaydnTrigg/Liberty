@@ -27,10 +27,7 @@ public partial class UIScroll
         set_colors(colorLightBlue, colorLightBlue);
         set_hot_colors(colorLightBlue, colorLightBlue);
 
-        parts.reserve(5);
-        parts.push_back(up);
-        parts.push_back(down);
-        parts.push_back(thumb);
+        parts = [up, down, thumb];
     }
 
     protected override void Destruct()
@@ -163,9 +160,9 @@ public partial class UIScroll
         layout();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        UIPage.ScrollParams? desc = param.AsObject<UIPage.ScrollParams>();
+        UIPage.ScrollParams? desc = (UIPage.ScrollParams?)param;
 
         bool result = base.setup(parent, 0);
         if (desc != null)
@@ -292,7 +289,7 @@ public partial class UIScroll
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_DRAW_SCROLL_BAR_CONTROLS) == 0)
+        if (!ConfigOptionOn(CONFIG_DRAW_SCROLL_BAR_CONTROLS))
             return;
 
         if (useColor)
@@ -579,44 +576,35 @@ public partial class UIScroll
         base.move_to(transform.Translation - old + origin);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void set_model_offset(Vector offset)
     {
-        switch (message)
+        set_origin(offset);
+        inverse = transform.GeneralInverse();
+    }
+
+    public override void set_scroll_range(int first, int last)
+    {
+        page = savedPage;
+        if (last - first < page)
         {
-            case WIN_SET_OFFSET:
-            {
-                set_origin((Vector)wParam.Ref!);
-
-                inverse = transform.GeneralInverse();
-                return 1;
-            }
-
-            case SCROLL_SET_RANGE:
-            {
-                int first = wParam.AsInt();
-                int last = lParam.AsInt();
-                page = savedPage;
-                if (last - first < page)
-                {
-                    hide();
-                }
-                else
-                {
-                    show();
-                    last = FloatToInt(last + 1.0f);
-                }
-                set_range((float)first, (float)last);
-                return 1;
-            }
-
-            case SCROLL_SET_POS:
-                set_pos((float)wParam.AsInt());
-                return 1;
-
-            case SCROLL_GET_POS:
-                return FloatToInt(get_pos());
+            hide();
         }
-        return base.handle_message(message, wParam, lParam);
+        else
+        {
+            show();
+            last = FloatToInt(last + 1.0f);
+        }
+        set_range((float)first, (float)last);
+    }
+
+    public override void set_scroll_pos(int position)
+    {
+        set_pos((float)position);
+    }
+
+    public override int get_scroll_pos()
+    {
+        return FloatToInt(get_pos());
     }
 
     public void set_horizontal(bool value)
@@ -738,7 +726,7 @@ internal static partial class UIScroll_cpp
             if (loaded)
                 return;
             loaded = true;
-            load("Interface\\UI\\UITextures.ini", DALib.Data);
+            load("Interface\\UI\\UITextures.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
             arrow = find_shape("HUD_sliderarrow");
             ends = find_shape("HUD_slidertextopbottom");
             middle = find_shape("HUD_slidertexmid");

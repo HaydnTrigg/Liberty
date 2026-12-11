@@ -82,9 +82,9 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
         return true;
     }
 
-    public void RenderInstance(IRenderCamera camera, nint instance, uint flags, Transform? modifier, IMaterial? material)
+    public void RenderInstance(IRenderCamera camera, nint instance, RenderFlags flags, Transform? modifier, IMaterial? material)
     {
-        uint renderFlags = 0;
+        MaterialRenderFlags renderFlags = MaterialRenderFlags.None;
         if ((flags & RenderFlags.DontSort) == 0)
         {
             renderFlags = MaterialRenderFlags.Sorted;
@@ -109,8 +109,6 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
 
 public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
 {
-    public const uint KeepTransforms = 0x0200;
-
     private readonly VMeshRenderer owner;
     private VertexBufferDescription vertices = new();
 
@@ -128,7 +126,7 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
 
     internal int InstanceCount { get; set; }
 
-    public bool Render(IRenderCamera camera, nint instance, uint flags, Transform? modifier, IMaterial? material)
+    public bool Render(IRenderCamera camera, nint instance, MaterialRenderFlags flags, Transform? modifier, IMaterial? material)
     {
         if (Mesh is not VMeshEntry mesh)
         {
@@ -138,20 +136,20 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
         RenderPipeline pipeline = owner.Pipeline;
         Transform worldToView = camera.InverseTransform;
         Transform objectToWorld = owner.Engine.GetTransform(instance);
-        if ((flags & KeepTransforms) == 0)
+        if ((flags & MaterialRenderFlags.KeepTransforms) == 0)
         {
             if (MaterialStates.ViewSpaceLights(pipeline))
             {
-                PipelineAccess.SetModelView(pipeline, modifier is Transform tr ? worldToView * (tr * objectToWorld) : worldToView * objectToWorld);
+                pipeline.SetModelView(modifier is Transform tr ? worldToView * (tr * objectToWorld) : worldToView * objectToWorld);
             }
             else if (modifier != null)
             {
-                PipelineAccess.SetWorld(pipeline, objectToWorld);
+                pipeline.SetWorld(objectToWorld);
             }
             else
             {
-                PipelineAccess.SetWorld(pipeline, objectToWorld);
-                PipelineAccess.SetView(pipeline, worldToView);
+                pipeline.SetWorld(objectToWorld);
+                pipeline.SetView(worldToView);
             }
         }
 
@@ -359,7 +357,7 @@ public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
 
     public int IndexCount => Ref.IndexCount;
 
-    public void CopyVertices(Span<byte> destination, uint vertexFormat, int start, int count)
+    public void CopyVertices(Span<byte> destination, VertexFormat vertexFormat, int start, int count)
     {
         if (Mesh == null)
         {

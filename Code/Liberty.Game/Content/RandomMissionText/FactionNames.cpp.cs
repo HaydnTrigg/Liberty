@@ -101,7 +101,17 @@ public partial class FactionNames
         return rank_desigs[2];
     }
 
-    public void pick_name(ref uint first, ref uint last, int gender, bool use)
+    public void pick_name(out uint first, out uint last, int gender, bool use)
+    {
+        (first, last) = pick_names(true, gender, use);
+    }
+
+    public uint pick_last_name(int gender, bool use)
+    {
+        return pick_names(false, gender, use).last;
+    }
+
+    private (uint first, uint last) pick_names(bool with_first, int gender, bool use)
     {
         NameRange firsts = gender == 1 ? male_names : female_names;
         int first_count = firsts.count;
@@ -112,13 +122,12 @@ public partial class FactionNames
 
         global::System.Func<uint, uint, bool> is_free = (first_id, last_id) =>
         {
-            return !names_used.contains(new CountedKey<StdPair<uint, uint>>(new StdPair<uint, uint>(first_id, last_id)));
+            return !names_used.Contains((first_id, last_id));
         };
 
-        if ((uint)names_used.size() < pairs)
+        if ((uint)names_used.Count < pairs)
         {
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref first) &&
-                !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref last))
+            if (with_first)
             {
                 int start = RandomIndex(first_count);
                 for (int i = 0; i < first_count; i++)
@@ -134,7 +143,7 @@ public partial class FactionNames
                     }
                 }
             }
-            else if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref last))
+            else
             {
                 first_name = 1;
                 SearchFree(last_count, index =>
@@ -143,37 +152,19 @@ public partial class FactionNames
                     return is_free(first_name, last_name);
                 });
             }
-            else
-            {
-                last_name = 1;
-                SearchFree(first_count, index =>
-                {
-                    first_name = firsts.get((uint)index);
-                    return is_free(first_name, last_name);
-                });
-            }
         }
         else
         {
-            first_name = !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref first) ?
-                firsts.get((uint)RandomIndex(first_count)) : 1;
-            last_name = !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref last) ?
-                last_names.get((uint)RandomIndex(last_count)) : 1;
+            first_name = with_first ? firsts.get((uint)RandomIndex(first_count)) : 1;
+            last_name = last_names.get((uint)RandomIndex(last_count));
         }
 
         if (use)
         {
-            names_used.use(new StdPair<uint, uint>(first_name, last_name));
+            names_used.Use((first_name, last_name));
         }
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref first))
-        {
-            first = first_name;
-        }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref last))
-        {
-            last = last_name;
-        }
+        return (first_name, last_name);
     }
 
     public void pick_formation(ref uint designation, ref int number, bool use)
@@ -181,7 +172,7 @@ public partial class FactionNames
         int count = formation_desigs.count;
         uint pairs = (uint)(FORMATION_NUMBERS * count);
 
-        if ((uint)formations_used.size() < pairs)
+        if ((uint)formations_used.Count < pairs)
         {
             uint designation2 = designation;
             int number2 = number;
@@ -194,8 +185,7 @@ public partial class FactionNames
                 if (SearchFree(FORMATION_NUMBERS, index =>
                 {
                     number2 = index;
-                    return !formations_used.contains(
-                        new CountedKey<StdPair<uint, uint>>(new StdPair<uint, uint>(designation2, (uint)number2)));
+                    return !formations_used.Contains((designation2, (uint)number2));
                 }))
                 {
                     break;
@@ -206,7 +196,7 @@ public partial class FactionNames
 
             if (use)
             {
-                formations_used.use(new StdPair<uint, uint>(designation, (uint)number));
+                formations_used.Use((designation, (uint)number));
             }
             return;
         }
@@ -223,7 +213,7 @@ public partial class FactionNames
     {
         int count = large_ship_names.count;
 
-        if ((uint)large_ships_used.size() < (uint)count)
+        if ((uint)large_ships_used.Count < (uint)count)
         {
             int i = RandomIndex(count);
             uint pick;
@@ -231,11 +221,11 @@ public partial class FactionNames
             {
                 pick = large_ship_names.get((uint)(i % count));
                 i++;
-            } while (large_ships_used.contains(new CountedKey<uint>(pick)));
+            } while (large_ships_used.Contains(pick));
 
             if (use)
             {
-                large_ships_used.use(pick);
+                large_ships_used.Use(pick);
             }
             name = pick;
             return;
@@ -244,26 +234,25 @@ public partial class FactionNames
         uint pick2 = large_ship_names.get((uint)RandomIndex(count));
         if (use)
         {
-            large_ships_used.use(pick2);
+            large_ships_used.Use(pick2);
         }
         name = pick2;
     }
 
     public void use_formation(uint designation, int number)
     {
-        formations_used.use(new StdPair<uint, uint>(designation, (uint)number));
+        formations_used.Use((designation, (uint)number));
     }
 
     public void release_name(int first, int last, bool now)
     {
         if (now)
         {
-            names_used.release(new StdPair<uint, uint>((uint)first, (uint)last),
-                ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+            names_used.Release(((uint)first, (uint)last));
         }
         else
         {
-            names_released.push_back(new StdPair<int, int>(first, last));
+            names_released.Enqueue((first, last));
             StartReleaseTimer(s_name_timer, group);
         }
     }
@@ -272,11 +261,11 @@ public partial class FactionNames
     {
         if (now)
         {
-            large_ships_used.release(name, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+            large_ships_used.Release(name);
         }
         else
         {
-            large_ships_released.push_back(name);
+            large_ships_released.Enqueue(name);
             StartReleaseTimer(s_large_ship_timer, group);
         }
     }
@@ -285,12 +274,11 @@ public partial class FactionNames
     {
         if (now)
         {
-            formations_used.release(new StdPair<uint, uint>((uint)designation, (uint)number),
-                ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+            formations_used.Release(((uint)designation, (uint)number));
         }
         else
         {
-            formations_released.push_back(new StdPair<int, int>(designation, number));
+            formations_released.Enqueue((designation, number));
             StartReleaseTimer(s_formation_timer, group);
         }
     }
@@ -305,32 +293,32 @@ public static partial class Globals
         if (timer.id == s_name_timer)
         {
             FactionNames? names = FindFactionNames(group);
-            StdPair<int, int> name = names!.names_released.front();
-            names.release_name(name.first, name.second, true);
-            names.names_released.pop_front();
+            (int first, int last) = names!.names_released.Peek();
+            names.release_name(first, last, true);
+            names.names_released.Dequeue();
         }
         else if (timer.id == s_large_ship_timer)
         {
             FactionNames? names = FindFactionNames(group);
-            uint name = names!.large_ships_released.front();
+            uint name = names!.large_ships_released.Peek();
             names.release_large_ship_name(name, true);
-            names.large_ships_released.pop_front();
+            names.large_ships_released.Dequeue();
         }
         else if (timer.id == s_formation_timer)
         {
             FactionNames? names = FindFactionNames(group);
-            StdPair<int, int> formation = names!.formations_released.front();
-            names.release_formation(formation.first, formation.second, true);
-            names.formations_released.pop_front();
+            (int designation, int number) = names!.formations_released.Peek();
+            names.release_formation(designation, number, true);
+            names.formations_released.Dequeue();
         }
     }
 }
 
 internal static partial class FactionNames_cpp
 {
-    internal static uint s_name_timer;
-    internal static uint s_large_ship_timer;
-    internal static uint s_formation_timer;
+    internal const uint s_name_timer = 2;
+    internal const uint s_large_ship_timer = 3;
+    internal const uint s_formation_timer = 4;
     internal const float RELEASE_DELAY = 30.0f;
     internal const int FORMATION_NUMBERS = 20;
 
@@ -351,6 +339,6 @@ internal static partial class FactionNames_cpp
     {
         Pub.Controller.TimerExpired timer = new(timer_id);
         timer.data = group;
-        Pub.SetTimer(g_space_support_id, timer, RELEASE_DELAY);
+        Pub.SetTimer(ContentModule.Current.g_space_support_id, timer, RELEASE_DELAY);
     }
 }

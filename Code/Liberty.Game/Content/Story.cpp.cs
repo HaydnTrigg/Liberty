@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.Story_cpp;
 
 public partial class Story
@@ -11,7 +14,7 @@ public partial class Story
         set_state(0, false);
         next_worth = NO_WORTH;
         ship_bought = false;
-        mission = NO_MISSION!;
+        mission = NO_MISSION;
         Pub.Player.SetMoneyNeededToNextRank(client, 0);
         Pub.Controller.SetHeartbeatInterval(this.id, 5.0f);
     }
@@ -141,8 +144,8 @@ public partial class Story
                         MissionCreateParms parms = new();
                         parms.owner = this;
                         parms.client = client;
-                        s_mission = CreateMission(this.mission, parms, Pub.Controller.PRIORITY.PRIORITY_ABOVE_NORMAL);
-                        SendContentMessage(s_mission, CONTENT_MSG_MISSION_START, null);
+                        ContentModule.Current.s_mission = CreateMission(this.mission, parms, Pub.Controller.PRIORITY.PRIORITY_ABOVE_NORMAL);
+                        SendContentMessage(ContentModule.Current.s_mission, CONTENT_MSG_MISSION_START, null);
                         break;
                     }
                     case 4:
@@ -194,16 +197,16 @@ public partial class Story
         }
     }
 
-    public void save(CFile? file)
+    public void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "[%s]\n", KEY_STORYINFO);
-        CFile.fprintf(file!, "%s = %s\n", KEY_SHIP_BOUGHT, ship_bought ? "true" : "false");
+        file!.WriteLine(Invariant($"[{KEY_STORYINFO}]"));
+        file!.WriteLine(Invariant($"{KEY_SHIP_BOUGHT} = {(ship_bought ? "true" : "false")}"));
 
-        if (state != 0 || CRuntime.StrICmp(mission, NO_MISSION) != 0)
+        if (state != 0 || !string.Equals(mission, NO_MISSION, StringComparison.OrdinalIgnoreCase))
         {
-            CFile.fprintf(file!, "%s = %s\n", KEY_MISSION, mission);
-            CFile.fprintf(file!, "%s = %d\n", KEY_MISSIONNUM, state);
-            CFile.fprintf(file!, "%s = %f\n", KEY_DELTA_WORTH, next_worth);
+            file!.WriteLine(Invariant($"{KEY_MISSION} = {mission}"));
+            file!.WriteLine(Invariant($"{KEY_MISSIONNUM} = {state}"));
+            file!.WriteLine(Invariant($"{KEY_DELTA_WORTH} = {next_worth:F6}"));
         }
     }
 
@@ -226,30 +229,30 @@ public partial class Story
             {
                 if (ini.is_value(KEY_MISSION))
                 {
-                    mission = Text.Fit(ini.get_value_string(0), 31);
-                    if (CRuntime.StrICmp(mission, NO_MISSION) != 0)
+                    mission = ini.get_value_string(0);
+                    if (!string.Equals(mission, NO_MISSION, StringComparison.OrdinalIgnoreCase))
                     {
                         GenericMissionCreateParms parms = new();
-                        if (CRuntime.StrICmp(mission, GenericMission.NAME) == 0)
+                        if (string.Equals(mission, GenericMission.NAME, StringComparison.OrdinalIgnoreCase))
                         {
-                            parms.file = Text.Fit(ini.get_value_string(1), 63);
+                            parms.file = ini.get_value_string(1);
                         }
                         parms.owner = this;
                         parms.client = client;
-                        s_mission = CreateMission(mission, parms, Pub.Controller.PRIORITY.PRIORITY_NORMAL);
+                        ContentModule.Current.s_mission = CreateMission(mission, parms, Pub.Controller.PRIORITY.PRIORITY_NORMAL);
                     }
                 }
                 else if (ini.is_value(KEY_MISSIONNUM))
                 {
                     set_state(ini.get_value_int(0), false);
 
-                    if (!IsNullID(s_mission))
+                    if (!IsNullID(ContentModule.Current.s_mission))
                     {
                         ContentLoadData message = new();
                         message.client = client;
                         message.ini = ini;
-                        Pub.Controller._SendMessage(s_mission, (int)CONTROLLER_MSG_CHARACTER_LOADED, message);
-                        SendContentMessage(s_mission, CONTENT_MSG_MISSION_START, null);
+                        Pub.Controller._SendMessage(ContentModule.Current.s_mission, (int)CONTROLLER_MSG_CHARACTER_LOADED, message);
+                        SendContentMessage(ContentModule.Current.s_mission, CONTENT_MSG_MISSION_START, null);
                     }
                 }
                 else if (ini.is_value(KEY_DELTA_WORTH))
@@ -269,7 +272,7 @@ public partial class Story
 
     public void start_mission(int state, string? name)
     {
-        mission = Text.Fit(name, 31);
+        mission = name;
         next_worth = NO_WORTH;
         Pub.Player.SetMoneyNeededToNextRank(client, 0);
         set_state(state, true);
@@ -277,13 +280,13 @@ public partial class Story
         MissionCreateParms parms = new();
         parms.owner = this;
         parms.client = client;
-        s_mission = CreateMission(mission, parms, Pub.Controller.PRIORITY.PRIORITY_ABOVE_NORMAL);
-        SendContentMessage(s_mission, CONTENT_MSG_MISSION_START, null);
+        ContentModule.Current.s_mission = CreateMission(mission, parms, Pub.Controller.PRIORITY.PRIORITY_ABOVE_NORMAL);
+        SendContentMessage(ContentModule.Current.s_mission, CONTENT_MSG_MISSION_START, null);
     }
 
     public void end_mission(uint mission, int state)
     {
-        this.mission = NO_MISSION!;
+        this.mission = NO_MISSION;
         Pub.Controller.Destroy(mission);
         set_state(state, true);
 
@@ -334,10 +337,9 @@ internal static partial class Story_cpp
     internal const string KEY_MISSION = "Mission";
     internal const string KEY_MISSIONNUM = "MissionNum";
     internal const string KEY_DELTA_WORTH = "delta_worth";
-    internal static readonly string? NO_MISSION = "No_Mission";
+    internal const string NO_MISSION = "No_Mission";
     internal const float NO_WORTH = -1.0f;
     internal const float BOUNTY_HUNTER_PENALTY = -0.2f;
-    internal static uint s_mission = 0;
 
     internal static float GetWorthDelta(int state)
     {
@@ -366,4 +368,9 @@ internal static partial class Story_cpp
     {
         return Pub.Controller.Create("Content.dll", name, parms, priority);
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal uint s_mission = 0;
 }

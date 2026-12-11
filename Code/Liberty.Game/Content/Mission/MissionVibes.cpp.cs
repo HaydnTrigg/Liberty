@@ -1,12 +1,14 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.MissionVibes_cpp;
 
 public partial class Mission
 {
     public void make_vibes()
     {
-        vibes.clear();
+        vibes.Clear();
 
         if (FindPlayer(owner_client) == null)
         {
@@ -19,30 +21,30 @@ public partial class Mission
             return;
         }
 
-        for (StdMap<uint, NpcShip?>.Iterator it = npc_ships.begin(); it != npc_ships.end(); ++it)
+        foreach (KeyValuePair<uint, NpcShip?> it in npc_ships)
         {
-            if (!HasVibes(it.Value.second))
+            if (!HasVibes(it.Value))
             {
                 continue;
             }
 
             if (FindPlayer(owner_client) != null)
             {
-                vibes.push_back(new MissionVibe(it.Value.second!.get_nickname(), PLAYER_NICKNAME,
-                    GetPlayerAttitude(it.Value.first, owner_client)));
+                vibes.Add(new MissionVibe(it.Value!.get_nickname(), PLAYER_NICKNAME,
+                    GetPlayerAttitude(it.Key, owner_client)));
             }
 
-            for (StdMap<uint, NpcShip?>.Iterator other = npc_ships.begin(); other != npc_ships.end(); ++other)
+            foreach (KeyValuePair<uint, NpcShip?> other in npc_ships)
             {
-                if (!HasVibes(other.Value.second))
+                if (!HasVibes(other.Value))
                 {
                     continue;
                 }
 
                 float attitude = 0.0f;
-                if (GetShipAttitude(it.Value.first, other.Value.first, ref attitude))
+                if (GetShipAttitude(it.Key, other.Key, ref attitude))
                 {
-                    vibes.push_back(new MissionVibe(it.Value.second!.get_nickname(), other.Value.second!.get_nickname(), attitude));
+                    vibes.Add(new MissionVibe(it.Value!.get_nickname(), other.Value!.get_nickname(), attitude));
                 }
             }
 
@@ -51,14 +53,14 @@ public partial class Mission
                 if (system.get_id() == solar.system && solar.state == 1)
                 {
                     float attitude = 0.0f;
-                    if (GetShipAttitude(it.Value.first, solar.id, ref attitude))
+                    if (GetShipAttitude(it.Key, solar.id, ref attitude))
                     {
-                        vibes.push_back(new MissionVibe(it.Value.second!.get_nickname(), solar.name, attitude));
+                        vibes.Add(new MissionVibe(it.Value!.get_nickname(), solar.name, attitude));
                     }
                 }
             }
 
-            AddGroupVibes(vibes, vibe_groups, it.Value.first, it.Value.second!.nickname);
+            AddGroupVibes(vibes, vibe_groups, it.Key, it.Value!.nickname);
         }
 
         foreach (MissionSolar solar in solars)
@@ -70,20 +72,20 @@ public partial class Mission
 
             if (FindPlayer(owner_client) != null)
             {
-                vibes.push_back(new MissionVibe(solar.name, PLAYER_NICKNAME, GetPlayerAttitude(solar.id, owner_client)));
+                vibes.Add(new MissionVibe(solar.name, PLAYER_NICKNAME, GetPlayerAttitude(solar.id, owner_client)));
             }
 
-            for (StdMap<uint, NpcShip?>.Iterator it = npc_ships.begin(); it != npc_ships.end(); ++it)
+            foreach (KeyValuePair<uint, NpcShip?> it in npc_ships)
             {
-                if (!HasVibes(it.Value.second))
+                if (!HasVibes(it.Value))
                 {
                     continue;
                 }
 
                 float attitude = 0.0f;
-                if (GetShipAttitude(solar.id, it.Value.first, ref attitude))
+                if (GetShipAttitude(solar.id, it.Key, ref attitude))
                 {
-                    vibes.push_back(new MissionVibe(solar.name, it.Value.second!.get_nickname(), attitude));
+                    vibes.Add(new MissionVibe(solar.name, it.Value!.get_nickname(), attitude));
                 }
             }
 
@@ -94,7 +96,7 @@ public partial class Mission
                     float attitude = 0.0f;
                     if (GetShipAttitude(solar.id, other.id, ref attitude))
                     {
-                        vibes.push_back(new MissionVibe(solar.name, other.name, attitude));
+                        vibes.Add(new MissionVibe(solar.name, other.name, attitude));
                     }
                 }
             }
@@ -110,7 +112,7 @@ public partial class Mission
             vibe.from_rep = group;
             vibe.to = PLAYER_NICKNAME;
             Pub.Reputation.GetAttitude(group, player_rep, ref vibe.attitude);
-            vibes.push_back(vibe);
+            vibes.Add(vibe);
         }
     }
 
@@ -154,28 +156,28 @@ public partial class Mission
 
             MissionVibe vibe = new();
 
-            if (CRuntime.StrICmp(ini.get_value_string(0), "empty") != 0)
+            if (!string.Equals(ini.get_value_string(0), "empty", StringComparison.OrdinalIgnoreCase))
             {
                 vibe.from = ini.get_value_string(0);
             }
             else
             {
-                vibe_groups.insert(ini.get_value_int(2));
+                vibe_groups.AddUnique(ini.get_value_int(2));
             }
 
-            if (CRuntime.StrICmp(ini.get_value_string(1), "empty") != 0)
+            if (!string.Equals(ini.get_value_string(1), "empty", StringComparison.OrdinalIgnoreCase))
             {
                 vibe.to = ini.get_value_string(1);
             }
             else
             {
-                vibe_groups.insert(ini.get_value_int(3));
+                vibe_groups.AddUnique(ini.get_value_int(3));
             }
 
             vibe.from_rep = ini.get_value_int(2);
             vibe.to_rep = ini.get_value_int(3);
             vibe.attitude = ini.get_value_float(4);
-            vibes.push_back(vibe);
+            vibes.Add(vibe);
         }
     }
 }
@@ -198,7 +200,7 @@ internal static partial class MissionVibes_cpp
         return attitude;
     }
 
-    internal static void AddGroupVibes(StdVector<MissionVibe> vibes, VectorSet<int> groups, uint @object, string name)
+    internal static void AddGroupVibes(List<MissionVibe> vibes, VectorSet<int> groups, uint @object, string name)
     {
         int rep = -1;
         Pub.SpaceObj.GetRep(@object, ref rep);
@@ -208,13 +210,13 @@ internal static partial class MissionVibes_cpp
             vibe.from_rep = group;
             vibe.to = name;
             Pub.Reputation.GetAttitude(group, rep, ref vibe.attitude);
-            vibes.push_back(vibe);
+            vibes.Add(vibe);
 
             MissionVibe back = new();
             back.from = name;
             back.to_rep = group;
             Pub.Reputation.GetAttitude(rep, group, ref back.attitude);
-            vibes.push_back(back);
+            vibes.Add(back);
         }
     }
 }

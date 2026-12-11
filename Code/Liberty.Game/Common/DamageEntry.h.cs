@@ -1,7 +1,6 @@
 
 namespace Liberty.Game.Common;
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 12)]
 public partial struct DamageEntry
 {
     public enum SubObjFate
@@ -28,7 +27,7 @@ public partial struct DamageEntry
         fate = sub_obj_fate;
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort subObj;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public float health;
-    [global::System.Runtime.InteropServices.FieldOffset(8)] public DamageEntry.SubObjFate fate;
+    public ushort subObj;
+    public float health;
+    public DamageEntry.SubObjFate fate;
 }

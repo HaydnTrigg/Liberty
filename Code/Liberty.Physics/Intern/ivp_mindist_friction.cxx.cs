@@ -1,10 +1,10 @@
 
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Contact_Point
+public partial class IVP_Contact_Point
 {
 	private void p_calc_friction_qr_PF(in IVP_U_Point pp,
-		IVP_Compact_Edge* F,
+		IVP_Compact_Edge F,
 		IVP_Cache_Ledge_Point m_cache_F,
 		IVP_Impact_Solver_Long_Term info,
 		ref IVP_U_Float_Point diff_contact_vec)
@@ -19,9 +19,9 @@ public unsafe partial class IVP_Contact_Point
 			this.cp_status = IVP_CPBS_NORMAL;
 			IVP_Unscaled_QR_Result qr = default;
 			IVP_Compact_Ledge_Solver.calc_unscaled_qr_vals_F_space(m_cache_F.get_compact_ledge(), F, in pp_Fos, ref qr);
-			if (qr.is_outside() != IVP_FALSE)
+			if (qr.is_outside())
 			{
-				info.friction_is_broken = IVP_TRUE;
+				info.friction_is_broken = true;
 			}
 		}
 		{
@@ -32,13 +32,13 @@ public unsafe partial class IVP_Contact_Point
 			IVP_U_Point hesse_vec_ws = default;
 			m_cache_F.get_object_cache().transform_vector_to_world_coords(in wHesse_vecF_Fos, ref hesse_vec_ws);
 
-			IVP_U_Float_Point* F_O_Fos = IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_F);
-			IVP_U_Float_Point* F_1_Fos = IVP_Compact_Ledge_Solver.give_object_coords(F->get_next(), m_cache_F);
-			last_gap_len = wHesse_vecF_Fos.dot_product(in pp_Fos) - wHesse_vecF_Fos.dot_product(in *F_O_Fos);
+			ref readonly IVP_U_Float_Point F_O_Fos = ref IVP_Compact_Ledge_Solver.give_object_coords(F, m_cache_F);
+			ref readonly IVP_U_Float_Point F_1_Fos = ref IVP_Compact_Ledge_Solver.give_object_coords(F.get_next(), m_cache_F);
+			last_gap_len = wHesse_vecF_Fos.dot_product(in pp_Fos) - wHesse_vecF_Fos.dot_product(in F_O_Fos);
 			info.surf_normal.set_multiple(in hesse_vec_ws, -1.0f);
 
 			IVP_U_Float_Point qvec_Fos = default;
-			qvec_Fos.subtract(in *F_1_Fos, in *F_O_Fos);
+			qvec_Fos.subtract(in F_1_Fos, in F_O_Fos);
 			m_cache_F.get_object_cache().transform_vector_to_world_coords(in qvec_Fos, ref info.span_friction_v[0]);
 		}
 	}
@@ -64,11 +64,11 @@ public unsafe partial class IVP_Contact_Point
 		info.contact_point_ws.set(in pp0);
 	}
 
-	private void p_calc_friction_s_PK(in IVP_U_Point pp, IVP_Compact_Edge* K,
+	private void p_calc_friction_s_PK(in IVP_U_Point pp, IVP_Compact_Edge K,
 		IVP_Cache_Ledge_Point m_cache_K, IVP_Impact_Solver_Long_Term info, ref IVP_U_Float_Point diff_contact_vec)
 	{
 		IVP_U_Point tp = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(K, m_cache_K, ref tp);
-		IVP_U_Point tp_next = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(K->get_next(), m_cache_K, ref tp_next);
+		IVP_U_Point tp_next = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(K.get_next(), m_cache_K, ref tp_next);
 
 		IVP_U_Float_Point vec1 = default, vec2 = default;
 		vec1.subtract(in tp_next, in tp);
@@ -100,12 +100,12 @@ public unsafe partial class IVP_Contact_Point
 			IVP_DOUBLE s = vec1.dot_product(in vec2) * iqlen;
 			if (s < 0.0f || s > 1.0f)
 			{
-				info.friction_is_broken = IVP_TRUE;
+				info.friction_is_broken = true;
 			}
 		}
 	}
 
-	private void p_calc_friction_ss_KK(IVP_Compact_Edge* K, IVP_Compact_Edge* L,
+	private void p_calc_friction_ss_KK(IVP_Compact_Edge K, IVP_Compact_Edge L,
 		IVP_Cache_Ledge_Point m_cache_K,
 		IVP_Cache_Ledge_Point m_cache_L, IVP_Impact_Solver_Long_Term info, ref IVP_U_Float_Point diff_contact_vec)
 	{
@@ -113,9 +113,9 @@ public unsafe partial class IVP_Contact_Point
 
 		IVP_U_Point norm = default, Kvec = default, Lvec = default;
 		IVP_U_Point Kp = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(K, m_cache_K, ref Kp);
-		IVP_U_Point Kp_next = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(K->get_next(), m_cache_K, ref Kp_next);
+		IVP_U_Point Kp_next = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(K.get_next(), m_cache_K, ref Kp_next);
 		IVP_U_Point Lp = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(L, m_cache_L, ref Lp);
-		IVP_U_Point Lp_next = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(L->get_next(), m_cache_L, ref Lp_next);
+		IVP_U_Point Lp_next = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(L.get_next(), m_cache_L, ref Lp_next);
 
 		Lvec.subtract(in Lp_next, in Lp);
 		Lvec.fast_normize();
@@ -178,13 +178,13 @@ public unsafe partial class IVP_Contact_Point
 				this.cp_status = IVP_CPBS_NORMAL;
 				if (sl < 0.0f || sl > 1.0f || sk < 0.0f || sk > 1.0f)
 				{
-					info.friction_is_broken = IVP_TRUE;
+					info.friction_is_broken = true;
 				}
 			}
 		}
 		else
 		{
-			info.friction_is_broken = IVP_TRUE;
+			info.friction_is_broken = true;
 			diff_contact_vec.set_to_zero();
 			last_gap_len = ivp_mindist_settings.keeper_dist;
 			info.contact_point_ws.set(in Kp);
@@ -213,11 +213,11 @@ public unsafe partial class IVP_Contact_Point
 			IVP_Cache_Ledge_Point m_cache_0 = new IVP_Cache_Ledge_Point();
 			IVP_Cache_Ledge_Point m_cache_1 = new IVP_Cache_Ledge_Point();
 
-			IVP_Compact_Edge* e1 = syn1.edge;
-			m_cache_1.init_cache_ledge_point(syn1.l_obj, e1->get_compact_ledge());
+			IVP_Compact_Edge e1 = syn1.edge;
+			m_cache_1.init_cache_ledge_point(syn1.l_obj, e1.get_compact_ledge());
 
-			IVP_Compact_Edge* e0 = syn0.edge;
-			m_cache_0.init_cache_ledge_point(syn0.l_obj, e0->get_compact_ledge());
+			IVP_Compact_Edge e0 = syn0.edge;
+			m_cache_0.init_cache_ledge_point(syn0.l_obj, e0.get_compact_ledge());
 
 			IVP_U_Point point0_position_ws = default;
 
@@ -227,13 +227,13 @@ public unsafe partial class IVP_Contact_Point
 				{
 					point0_position_ws.set(in m_cache_0.get_object_cache().m_world_f_object.get_position());
 					this.cp_status = IVP_CPBS_NEEDS_RECHECK;
-					goto ball_same_as_point;
+					break;
 				}
 
 				case IVP_ST_POINT:
 				{
 					IVP_Compact_Ledge_Solver.give_world_coords_AT(e0, m_cache_0, ref point0_position_ws);
-					goto ball_same_as_point;
+					break;
 				}
 				case IVP_ST_EDGE:
 				{
@@ -243,39 +243,38 @@ public unsafe partial class IVP_Contact_Point
 				default:
 					throw ivp_fatal_error();
 			}
-			goto stat0_done;
-
-		ball_same_as_point:
-			switch (stat1)
+			if (stat0 != IVP_ST_EDGE)
 			{
-				case IVP_ST_BALL:
+				switch (stat1)
 				{
-					ref readonly IVP_U_Point tp2 = ref m_cache_1.get_object_cache().m_world_f_object.get_position();
-					p_calc_friction_s_PP(in point0_position_ws, in tp2, info, ref diff_vec_contact);
-					break;
-				}
+					case IVP_ST_BALL:
+					{
+						ref readonly IVP_U_Point tp2 = ref m_cache_1.get_object_cache().m_world_f_object.get_position();
+						p_calc_friction_s_PP(in point0_position_ws, in tp2, info, ref diff_vec_contact);
+						break;
+					}
 
-				case IVP_ST_POINT:
-				{
-					IVP_U_Point tp2 = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(e1, m_cache_1, ref tp2);
-					p_calc_friction_s_PP(in point0_position_ws, in tp2, info, ref diff_vec_contact);
-					break;
+					case IVP_ST_POINT:
+					{
+						IVP_U_Point tp2 = default; IVP_Compact_Ledge_Solver.give_world_coords_AT(e1, m_cache_1, ref tp2);
+						p_calc_friction_s_PP(in point0_position_ws, in tp2, info, ref diff_vec_contact);
+						break;
+					}
+					case IVP_ST_EDGE:
+					{
+						p_calc_friction_s_PK(in point0_position_ws, e1, m_cache_1, info, ref diff_vec_contact);
+						break;
+					}
+					case IVP_ST_TRIANGLE:
+					{
+						p_calc_friction_qr_PF(in point0_position_ws, e1, m_cache_1, info, ref diff_vec_contact);
+						break;
+					}
+					default:
+						throw ivp_fatal_error();
 				}
-				case IVP_ST_EDGE:
-				{
-					p_calc_friction_s_PK(in point0_position_ws, e1, m_cache_1, info, ref diff_vec_contact);
-					break;
-				}
-				case IVP_ST_TRIANGLE:
-				{
-					p_calc_friction_qr_PF(in point0_position_ws, e1, m_cache_1, info, ref diff_vec_contact);
-					break;
-				}
-				default:
-					throw ivp_fatal_error();
 			}
 
-		stat0_done:
 			{
 				IVP_FLOAT first_radius = syn0.l_obj.get_extra_radius();
 				info.contact_point_ws.add_multiple(in info.surf_normal, first_radius);
@@ -297,7 +296,7 @@ public unsafe partial class IVP_Contact_Point
 
 			IVP_Core core0 = syn0.get_object().get_core();
 
-			if (core0.physical_unmoveable == IVP_FALSE)
+			if (!core0.physical_unmoveable)
 			{
 				IVP_U_Float_Point surface_normal_cs = default;
 
@@ -323,7 +322,7 @@ public unsafe partial class IVP_Contact_Point
 		}
 		{
 			IVP_Core core1 = syn1.get_object().get_core();
-			if (core1.physical_unmoveable == IVP_FALSE)
+			if (!core1.physical_unmoveable)
 			{
 				IVP_U_Float_Point surface_normal_cs = default;
 
@@ -373,7 +372,7 @@ public partial class IVP_Friction_Manager
 				IVP_Contact_Point md = syn0.get_contact_point();
 				if (md.get_synapse(0).get_object() == obj1 || md.get_synapse(1).get_object() == obj1)
 				{
-					if (md.is_same_as(mindist) != IVP_FALSE)
+					if (md.is_same_as(mindist))
 					{
 						return md;
 					}
@@ -383,24 +382,24 @@ public partial class IVP_Friction_Manager
 		return null;
 	}
 
-	public static IVP_Contact_Point generate_contact_point(IVP_Mindist mindist, ref IVP_BOOL successful)
+	public static IVP_Contact_Point generate_contact_point(IVP_Mindist mindist, ref bool successful)
 	{
 		if (mindist.mindist_status != IVP_MD_EXACT)
 		{
-			successful = IVP_FALSE;
+			successful = false;
 			return null;
 		}
 
 		IVP_Contact_Point already_exists_fmd = get_associated_contact_point(mindist);
 		if (already_exists_fmd != null)
 		{
-			successful = IVP_FALSE;
+			successful = false;
 			return already_exists_fmd;
 		}
 
 		IVP_Contact_Point friction = new IVP_Contact_Point(mindist);
 
-		successful = IVP_TRUE;
+		successful = true;
 		return friction;
 	}
 }

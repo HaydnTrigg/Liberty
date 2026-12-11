@@ -1,5 +1,6 @@
 global using static Liberty.Client.PropObject_h;
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class PropDesc
@@ -40,7 +41,7 @@ public partial class PropObject : SupportObject
     public bool room_set = false;
     public ModelAnimations animations = new();
     public HardpointSummary? hardpoints;
-    public StdList<int> parts = new();
+    public List<int> parts = [];
     public HardpointLights lights = new();
 }
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -18,7 +19,7 @@ public partial class CEEngine : CInternalEquip, CPhysControllerEquip
         return cruiseChargeTimeElapsed;
     }
 
-    public StdVector<ExhaustNozzleInfo> nozzles = new(() => new ExhaustNozzleInfo());
+    public List<ExhaustNozzleInfo> nozzles = [];
     public float lastThrottle;
     public float cruiseAccelTimeElapsed;
     public float cruiseChargeTimeElapsed;

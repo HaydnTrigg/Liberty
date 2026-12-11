@@ -6,29 +6,35 @@ public static partial class SysDB
 {
     public static void Startup()
     {
+        global::System.Collections.Generic.SortedDictionary<uint, StarSystem> systems = ServerModule.Current.SysMap;
         for (Universe.ISystem? system = Universe.GetFirstSystem(); system != null; system = Universe.GetNextSystem())
         {
-            StdPair<StdMap<uint, StarSystem>.Iterator, bool> result = SysMap.insert(new StdPair<uint, StarSystem>(system.get_id(), CopyOfNewSystem()));
-            result.first.Value.second.set_system(system.get_id());
+            if (!systems.TryGetValue(system.get_id(), out StarSystem? starSystem))
+            {
+                starSystem = CopyOfNewSystem();
+                systems.Add(system.get_id(), starSystem);
+            }
+            starSystem.set_system(system.get_id());
         }
     }
 
     public static void Shutdown()
     {
-        foreach (ref var entry in SysMap)
+        ServerModule module = ServerModule.Current;
+        foreach (StarSystem system in module.SysMap.Values)
         {
-            if (entry.second.started)
+            if (system.started)
             {
-                entry.second.shutdown();
+                system.shutdown();
             }
         }
-        for (var it = SysMap.rbegin(); it != SysMap.rend(); ++it)
+        foreach (StarSystem system in global::System.Linq.Enumerable.Reverse(module.SysMap.Values))
         {
-            it.Value.second.Delete();
+            system.Delete();
         }
-        SysMap.clear();
-        globalSolarMap.Clear();
-        globalNonSolarMap.Clear();
+        module.SysMap.Clear();
+        module.globalSolarMap.Clear();
+        module.globalNonSolarMap.Clear();
     }
 
     public static void Update(float delta)
@@ -38,20 +44,18 @@ public static partial class SysDB
             AnimDB.Update(delta);
         }
 
-        StdVector<uint> updated = new();
-        for (PlayerData? player = Players.traverse_active(null); player != null; player = Players.traverse_active(player))
+        global::System.Collections.Generic.HashSet<uint> updated = new();
+        for (PlayerData? player = ServerModule.Current.Players.traverse_active(null); player != null; player = ServerModule.Current.Players.traverse_active(player))
         {
-            if (Std.find(updated.begin(), updated.end(), player.system) != updated.end())
+            if (!updated.Add(player.system))
             {
                 continue;
             }
 
-            StdMap<uint, StarSystem>.Iterator it = SysMap.find(player.system);
-            if (it != SysMap.end())
+            if (ServerModule.Current.SysMap.TryGetValue(player.system, out StarSystem? system))
             {
-                it.Value.second.update(delta);
+                system.update(delta);
             }
-            updated.push_back(player.system);
         }
     }
 }

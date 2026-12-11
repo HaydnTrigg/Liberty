@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.RichDisplayList_cpp;
@@ -42,7 +43,7 @@ public partial class TextRenderContext
 
     public TextRenderAttributes get_default_attributes()
     {
-        return defaultStack.empty() ? defaultAttributes : defaultStack.front();
+        return defaultStack.Count == 0 ? defaultAttributes : defaultStack.Peek();
     }
 
     public void set_current_attributes(TextRenderAttributes attributes)
@@ -52,20 +53,17 @@ public partial class TextRenderContext
 
     public void push_default_attributes()
     {
-        defaultStack.push_front(currentAttributes.Clone());
+        defaultStack.Push(currentAttributes.Clone());
     }
 
     public void pop_default_attributes()
     {
-        if (!defaultStack.empty())
-        {
-            defaultStack.pop_front();
-        }
+        defaultStack.TryPop(out _);
     }
 
     public void clear_default_attributes()
     {
-        defaultStack.clear();
+        defaultStack.Clear();
     }
 
     public int get_pos_v()
@@ -100,9 +98,9 @@ public partial class TextRenderContext
 
     public void reset_to_default()
     {
-        if (!defaultStack.empty())
+        if (defaultStack.Count != 0)
         {
-            global::System.Diagnostics.Debug.Write(CFormat.Sprintf("size %d\n", defaultStack.size()));
+            global::System.Diagnostics.Debug.Write($"size {defaultStack.Count}\n");
         }
         clear_default_attributes();
         currentAttributes.CopyFrom(get_default_attributes());
@@ -112,13 +110,12 @@ public partial class TextRenderContext
     {
         TextRenderContext.State state = new();
         get_state(state);
-        states.push_front(state);
+        states.Push(state);
     }
 
     public void pop_state()
     {
-        set_state(states.front());
-        states.pop_front();
+        set_state(states.Pop());
     }
 }
 
@@ -143,7 +140,7 @@ public partial class DeviceTRC
             logfont.lfClipPrecision = 0;
             logfont.lfQuality = 4;
             logfont.lfPitchAndFamily = 0 | 0;
-            logfont.lfFaceName = Text.Fit(desc.name!, 31);
+            logfont.lfFaceName = desc.name!;
             logfont.lfItalic = (byte)(desc.italic ? 1 : 0);
             logfont.lfUnderline = (byte)(desc.underline ? 1 : 0);
             logfont.lfStrikeOut = 0;
@@ -166,7 +163,7 @@ public partial class DeviceTRC
 
             string path;
             string file = name;
-            if (!(CRuntime.CharAt(name, 0) == '\\' && CRuntime.CharAt(name, 1) == '\\') && CRuntime.CharAt(name, 1) != ':')
+            if (!name.StartsWith("\\\\", global::System.StringComparison.Ordinal) && !(name.Length > 1 && name[1] == ':'))
             {
                 path = mImageRoot + name;
                 file = path;
@@ -175,8 +172,7 @@ public partial class DeviceTRC
             bitmap = global::Liberty.Platform.Gdi.LoadImage(0, file, 0, 0, 0, 0x0010 | 0x2000);
             if (bitmap == 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Common/RichDisplayList.cpp", 702,
-                    CFormat.Sprintf("Failed to load image from \"%s\"\n", file));
+                GameLog.Notice($"Common/RichDisplayList.cpp(702) : NOTICE:General:Failed to load image from \"{file}\"\n");
                 return;
             }
 
@@ -255,8 +251,7 @@ public partial class DeviceTRC
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Common/RichDisplayList.cpp", 787,
-                    "Failed to create font.\n");
+                GameLog.Notice("Common/RichDisplayList.cpp(787) : NOTICE:General:Failed to create font.\n");
             }
         }
     }
@@ -425,8 +420,7 @@ public partial class DeviceTRC
                 {
                     if (global::Liberty.Platform.Gdi.SelectClipRgn(dc, region) == 0)
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Common/RichDisplayList.cpp", 950,
-                            "Failed to select clipping region into DC\n");
+                        GameLog.Notice("Common/RichDisplayList.cpp(950) : NOTICE:General:Failed to select clipping region into DC\n");
                     }
                     global::Liberty.Platform.Gdi.DeleteObject(region);
                 }
@@ -1049,9 +1043,9 @@ public partial struct StyleCollection
     {
         public void set(TextRenderAttributes attributes)
         {
-            nodes.clear();
+            nodes.Clear();
             TRANode node = new(attributes, 0xFFFFFFFF, 0);
-            nodes.push_back(new RDLNodePtr(node));
+            nodes.Add(new RDLNodePtr(node));
         }
     }
 }
@@ -1060,24 +1054,29 @@ public partial struct StyleCollection
 {
     public static void set_style(ushort id, RenderDisplayList style)
     {
-        mStyles[id].nodes.CopyFromDeep(style.nodes);
+        GetOrAddStyle(id).CopyNodes(style.nodes);
     }
 
     public static void set_style(ushort id, TextRenderAttributes attributes)
     {
-        mStyles[id].set(attributes);
+        GetOrAddStyle(id).set(attributes);
+    }
+
+    private static Style GetOrAddStyle(ushort id)
+    {
+        if (!mStyles.TryGetValue(id, out Style? style))
+        {
+            style = new Style();
+            mStyles.Add(id, style);
+        }
+        return style;
     }
 
     private static RenderDisplayList get_style_empty = new();
 
     public static RenderDisplayList get_style(ushort id)
     {
-        StdMap<ushort, StyleCollection.Style>.Iterator it = mStyles.find(id);
-        if (it != mStyles.end())
-        {
-            return it.Value.second;
-        }
-        return get_style_empty;
+        return mStyles.TryGetValue(id, out Style? style) ? style : get_style_empty;
     }
 }
 
@@ -1085,12 +1084,12 @@ public partial class BinaryRDLReader
 {
     public override bool read_buffer(RenderDisplayList list, global::System.ReadOnlySpan<byte> buffer, uint size)
     {
-        const uint ChunkSize = 8;
+        const uint ChunkSize = RDLChunk.CHUNK_SIZE;
         bool result = true;
         int chunk = 0;
         while (size >= ChunkSize)
         {
-            RDLChunk header = read_unaligned<RDLChunk>(buffer, chunk);
+            RDLChunk header = RDLChunk.read(buffer, chunk);
             int data = chunk + (int)ChunkSize;
             if (header.length > size - ChunkSize)
             {
@@ -1109,23 +1108,17 @@ public partial class BinaryRDLReader
                         }
                         {
                             TextRenderAttributes attributes = new();
-                            attributes.value = read_unaligned<uint>(buffer, data);
-                            TRANode node = new(attributes, read_unaligned<uint>(buffer, data + 4), 0);
-                            list.nodes.push_back(new RDLNodePtr(node));
+                            attributes.value = read_uint(buffer, data);
+                            TRANode node = new(attributes, read_uint(buffer, data + 4), 0);
+                            list.nodes.Add(new RDLNodePtr(node));
                         }
                         break;
 
                     case (uint)RDLChunkType.CHUNK_TEXT:
                         {
-                            global::System.ReadOnlySpan<char> source = global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(
-                                buffer.Slice(data, (int)(header.length / 2) * 2));
-                            int count = global::System.MemoryExtensions.IndexOf(source, '\0');
-                            if (count < 0)
-                            {
-                                count = source.Length;
-                            }
-                            TextNode node = new(new string(source.Slice(0, count)), count);
-                            list.nodes.push_back(new RDLNodePtr(node));
+                            string source = read_text(buffer, data, (int)(header.length / 2));
+                            TextNode node = new(source, source.Length);
+                            list.nodes.Add(new RDLNodePtr(node));
                         }
                         break;
 
@@ -1138,17 +1131,17 @@ public partial class BinaryRDLReader
                         {
                             byte flags = buffer[data];
                             PositionNode node = new();
-                            node.set_pos(read_unaligned<float>(buffer, data + 5), read_unaligned<float>(buffer, data + 1));
+                            node.set_pos(read_float(buffer, data + 5), read_float(buffer, data + 1));
                             node.set_rel_h((flags & 1) != 0);
                             node.set_rel_v((flags & 2) != 0);
-                            list.nodes.push_back(new RDLNodePtr(node));
+                            list.nodes.Add(new RDLNodePtr(node));
                         }
                         break;
 
                     case (uint)RDLChunkType.CHUNK_PARAGRAPH:
                         {
                             ParagraphNode node = new();
-                            list.nodes.push_back(new RDLNodePtr(node));
+                            list.nodes.Add(new RDLNodePtr(node));
                         }
                         break;
 
@@ -1159,8 +1152,8 @@ public partial class BinaryRDLReader
                             break;
                         }
                         {
-                            StyleNode node = new(read_unaligned<ushort>(buffer, data));
-                            list.nodes.push_back(new RDLNodePtr(node));
+                            StyleNode node = new(read_ushort(buffer, data));
+                            list.nodes.Add(new RDLNodePtr(node));
                         }
                         break;
 
@@ -1179,13 +1172,13 @@ public partial class BinaryRDLReader
 
     public override void extract_text_from_buffer(ref string text, uint max_length, global::System.ReadOnlySpan<byte> buffer, uint size)
     {
-        const uint ChunkSize = 8;
+        const uint ChunkSize = RDLChunk.CHUNK_SIZE;
         uint count = 0;
         char[] output = new char[max_length];
         int chunk = 0;
         while (size >= ChunkSize && count < max_length)
         {
-            RDLChunk header = read_unaligned<RDLChunk>(buffer, chunk);
+            RDLChunk header = RDLChunk.read(buffer, chunk);
             if (header.length > size - ChunkSize)
             {
                 break;
@@ -1202,15 +1195,13 @@ public partial class BinaryRDLReader
 
                     case (uint)RDLChunkType.CHUNK_TEXT:
                         {
-                            global::System.ReadOnlySpan<char> source = global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(
-                                buffer.Slice(chunk + (int)ChunkSize, (int)(header.length / 2) * 2));
-                            int end = global::System.MemoryExtensions.IndexOf(source, '\0');
-                            uint length = end < 0 ? (uint)source.Length : (uint)end;
+                            string source = read_text(buffer, chunk + (int)ChunkSize, (int)(header.length / 2));
+                            uint length = (uint)source.Length;
                             if (length > max_length - count - 1)
                             {
                                 length = max_length - count - 1;
                             }
-                            source.Slice(0, (int)length).CopyTo(global::System.MemoryExtensions.AsSpan(output, (int)count));
+                            global::System.MemoryExtensions.AsSpan(source, 0, (int)length).CopyTo(global::System.MemoryExtensions.AsSpan(output, (int)count));
                             count += length;
                         }
                         break;
@@ -1231,7 +1222,7 @@ public partial class BinaryRDLWriter
 {
     public override bool write_buffer(RenderDisplayList list, global::System.Span<byte> buffer, uint size, ref uint written)
     {
-        const uint ChunkSize = 8;
+        const uint ChunkSize = RDLChunk.CHUNK_SIZE;
         uint offset = 0;
         foreach (RDLNodePtr entry in list.nodes)
         {
@@ -1292,33 +1283,32 @@ public partial class BinaryRDLWriter
                 written = offset;
                 return false;
             }
-            write_unaligned(buffer.Slice(chunk), header);
+            header.write(buffer.Slice(chunk));
             switch (header.type)
             {
                 case (uint)RDLChunkType.CHUNK_ATTRIBUTES:
-                    write_unaligned(buffer.Slice(data), tra!.attributes.value);
-                    write_unaligned(buffer.Slice(data + 4), tra.mask);
+                    global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer.Slice(data), tra!.attributes.value);
+                    global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer.Slice(data + 4), tra.mask);
                     break;
                 case (uint)RDLChunkType.CHUNK_POSITION:
                     buffer[data] = (byte)((position!.is_rel_v() ? 2 : 0) | (position.is_rel_h() ? 1 : 0));
-                    write_unaligned(buffer.Slice(data + 1), position.get_pos_v());
-                    write_unaligned(buffer.Slice(data + 5), position.get_pos_h());
+                    global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(buffer.Slice(data + 1), position.get_pos_v());
+                    global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(buffer.Slice(data + 5), position.get_pos_h());
                     break;
                 case (uint)RDLChunkType.CHUNK_TEXT:
                     if (text_ptr != null)
                     {
-                        global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(text_ptr.get_text(), 0, (int)(header.length - 2) / 2))
-                            .CopyTo(buffer.Slice(data));
-                        write_unaligned<ushort>(buffer.Slice(data + (int)header.length - 2), 0);
+                        write_text(buffer.Slice(data), global::System.MemoryExtensions.AsSpan(text_ptr.get_text(), 0, (int)(header.length - 2) / 2));
+                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data + (int)header.length - 2), 0);
                     }
                     else
                     {
-                        global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(text!.text)).CopyTo(buffer.Slice(data));
-                        write_unaligned<ushort>(buffer.Slice(data + (int)header.length - 2), 0);
+                        write_text(buffer.Slice(data), text!.text);
+                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data + (int)header.length - 2), 0);
                     }
                     break;
                 case (uint)RDLChunkType.CHUNK_STYLE:
-                    write_unaligned(buffer.Slice(data), style!.get_style_id());
+                    global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data), style!.get_style_id());
                     break;
             }
             offset += ChunkSize + header.length;
@@ -1373,9 +1363,9 @@ public static partial class Globals
         initialized = false;
     }
 
-    public static void LayoutRichText(TextRenderContext context, RenderDisplayList source, int width, RenderDisplayList dest, int x, int y, bool single_line, ref int height, bool wrap)
+    public static void LayoutRichText(TextRenderContext context, RenderDisplayList source, int width, RenderDisplayList dest, int x, int y, bool single_line, out int height, bool wrap)
     {
-        StdVector<RDLNode?> pieces = new();
+        List<RDLNode> pieces = [];
         context.push_state();
 
         int max_width = width;
@@ -1398,38 +1388,37 @@ public static partial class Globals
 
         RDLNode? node = null;
         TextJustify justify = JUSTIFY_LEFT;
-        StdVector<LineItem> line = new();
+        List<LineItem> line = [];
         int remaining = width;
         int line_y = y;
-        StdVector<NodeRange> ranges = new();
-        ranges.push_back(new NodeRange(source));
+        Stack<NodeRange> ranges = [];
+        ranges.Push(new NodeRange(source));
 
-        while (!ranges.empty() || node != null || !line.empty())
+        while (ranges.Count != 0 || node != null || line.Count != 0)
         {
             bool line_full = false;
 
-            if (node == null && !ranges.empty())
+            if (node == null && ranges.Count != 0)
             {
-                NodeRange range = ranges.back();
-                if (range.next == range.end)
+                NodeRange range = ranges.Peek();
+                if (range.next == range.nodes.Count)
                 {
-                    ranges.pop_back();
+                    ranges.Pop();
                     continue;
                 }
-                node = range.next.Value.node!;
-                ++range.next;
+                node = range.nodes[range.next++].node!;
 
                 RDLRefNode? reference = node.ToRDLRefNode();
                 if (reference != null)
                 {
-                    ranges.push_back(new NodeRange(reference.get_list()));
+                    ranges.Push(new NodeRange(reference.get_list()));
                     node = null;
                     continue;
                 }
                 StyleNode? style = node.ToStyleNode();
                 if (style != null)
                 {
-                    ranges.push_back(new NodeRange(StyleCollection.get_style(style.get_style_id())));
+                    ranges.Push(new NodeRange(StyleCollection.get_style(style.get_style_id())));
                     node = null;
                     continue;
                 }
@@ -1444,7 +1433,7 @@ public static partial class Globals
                     node.Execute(context, false);
                     VisualSize size = new();
                     node.GetVisualSize(context, size);
-                    line.push_back(new LineItem { size = size, node = node, paragraph = true });
+                    line.Add(new LineItem { size = size, node = node, paragraph = true });
                     node = null;
                 }
                 else if (justify_node != null)
@@ -1461,7 +1450,7 @@ public static partial class Globals
                     if (size.width <= remaining)
                     {
                         node.Execute(context, false);
-                        line.push_back(new LineItem { size = size, node = node, paragraph = false });
+                        line.Add(new LineItem { size = size, node = node, paragraph = false });
                         remaining -= size.width;
                         node = null;
                         continue;
@@ -1471,10 +1460,10 @@ public static partial class Globals
                     RDLNode? second = null;
                     if (!single_line && wrap && node.SplitAtSize(context, remaining, 0, ref first, ref second))
                     {
-                        pieces.push_back(first);
-                        pieces.push_back(second);
+                        pieces.Add(first);
+                        pieces.Add(second);
                         first!.GetVisualSize(context, size);
-                        line.push_back(new LineItem { size = size, node = first, paragraph = false });
+                        line.Add(new LineItem { size = size, node = first, paragraph = false });
                         node = second;
                     }
                     else if (!single_line && remaining != width && wrap)
@@ -1482,17 +1471,17 @@ public static partial class Globals
                     }
                     else if (node.SplitAtSize(context, remaining, 1, ref first, ref second))
                     {
-                        pieces.push_back(first);
-                        pieces.push_back(second);
+                        pieces.Add(first);
+                        pieces.Add(second);
                         first!.GetVisualSize(context, size);
-                        line.push_back(new LineItem { size = size, node = first, paragraph = false });
+                        line.Add(new LineItem { size = size, node = first, paragraph = false });
                         node = second;
                     }
                     else
                     {
                         if (!single_line)
                         {
-                            line.push_back(new LineItem { size = size, node = node, paragraph = false });
+                            line.Add(new LineItem { size = size, node = node, paragraph = false });
                         }
                         node = null;
                     }
@@ -1504,10 +1493,10 @@ public static partial class Globals
             {
                 if (ellipsis_size.width >= max_width)
                 {
-                    line.clear();
+                    line.Clear();
                 }
-                line.push_back(new LineItem { size = new VisualSize(), node = ellipsis_attributes, paragraph = false });
-                line.push_back(new LineItem { size = ellipsis_size, node = ellipsis, paragraph = false });
+                line.Add(new LineItem { size = new VisualSize(), node = ellipsis_attributes, paragraph = false });
+                line.Add(new LineItem { size = ellipsis_size, node = ellipsis, paragraph = false });
             }
 
             int above = 0;
@@ -1551,15 +1540,15 @@ public static partial class Globals
                         position.set_rel_v(false);
                         position.set_pos_h((float)pos_x);
                         position.set_rel_h(false);
-                        dest.nodes.push_back(new RDLNodePtr(position));
+                        dest.nodes.Add(new RDLNodePtr(position));
                     }
-                    dest.nodes.push_back(new RDLNodePtr(item.node!));
+                    dest.nodes.Add(new RDLNodePtr(item.node!));
                 }
                 pos_x += item.size.width;
             }
 
             line_y += above + below;
-            line.clear();
+            line.Clear();
             remaining = width;
             if (single_line)
             {
@@ -1567,22 +1556,19 @@ public static partial class Globals
             }
         }
 
-        foreach (RDLNode? piece in pieces)
+        foreach (RDLNode piece in pieces)
         {
-            piece?.Delete();
+            piece.Delete();
         }
         context.pop_state();
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref height))
-        {
-            height = line_y - y;
-        }
+        height = line_y - y;
     }
 
     public static int lex_compare(RenderDisplayList first, RenderDisplayList second, bool case_sensitive)
     {
-        StdList<RDLNodePtr>.Iterator it_first = first.nodes.begin();
-        StdList<RDLNodePtr>.Iterator it_second = second.nodes.begin();
+        int it_first = 0;
+        int it_second = 0;
         string? text_first = null;
         int at_first = 0;
         int length_first = 0;
@@ -1592,9 +1578,9 @@ public static partial class Globals
 
         for (;;)
         {
-            for (; text_first == null && it_first != first.nodes.end(); ++it_first)
+            for (; text_first == null && it_first < first.nodes.Count; ++it_first)
             {
-                RDLNode node = it_first.Value.node!;
+                RDLNode node = first.nodes[it_first].node!;
                 TextNode? text_node = node.ToTextNode();
                 TextPtrNode? text_ptr_node = node.ToTextPtrNode();
                 if (text_node != null)
@@ -1613,9 +1599,9 @@ public static partial class Globals
                     length_first = text_ptr_node.get_text_length();
                 }
             }
-            while (text_second == null && it_second != second.nodes.end())
+            while (text_second == null && it_second < second.nodes.Count)
             {
-                RDLNode node = it_second.Value.node!;
+                RDLNode node = second.nodes[it_second].node!;
                 TextNode? text_node = node.ToTextNode();
                 TextPtrNode? text_ptr_node = node.ToTextPtrNode();
                 if (text_node != null)
@@ -1649,7 +1635,7 @@ public static partial class Globals
             while (length_first > 0 && length_second > 0)
             {
                 int difference = case_sensitive ? text_first[at_first] - text_second[at_second]
-                    : CRuntime.tolower(text_first[at_first]) - CRuntime.tolower(text_second[at_second]);
+                    : AsciiLower(text_first[at_first]) - AsciiLower(text_second[at_second]);
                 if (difference != 0)
                 {
                     return difference;
@@ -1675,6 +1661,8 @@ public static partial class Globals
 
 internal static partial class RichDisplayList_cpp
 {
+    internal static int AsciiLower(char c) => char.IsAsciiLetterUpper(c) ? c + 32 : c;
+
     internal const string UNICODE_FACE = "Arial Unicode MS";
     internal const string DISPLAY_FACE = "Vibrocentric";
 
@@ -1691,7 +1679,7 @@ internal static partial class RichDisplayList_cpp
         }
 
         public TextRenderContext.FontDesc desc = new();
-        public string name { get; set => field = Text.Fit(value, 127); } = "";
+        public string name = "";
     }
 
     internal const int STANDARD_FONT_COUNT = 32;
@@ -1752,7 +1740,7 @@ internal static partial class RichDisplayList_cpp
         {
             if ((flags & 1) == 0)
             {
-                while (fit > 0 && !CRuntime.iswspace(text![fit - 1]))
+                while (fit > 0 && !char.IsWhiteSpace(text![fit - 1]))
                 {
                     fit--;
                 }
@@ -1780,19 +1768,30 @@ internal static partial class RichDisplayList_cpp
     {
         public NodeRange(RenderDisplayList list)
         {
-            next = list.nodes.begin();
-            end = list.nodes.end();
+            nodes = list.nodes;
         }
 
-        public StdList<RDLNodePtr>.Iterator next = new();
-        public StdList<RDLNodePtr>.Iterator end = new();
+        public List<RDLNodePtr> nodes;
+        public int next;
     }
 
-    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
     public partial struct RDLChunk
     {
+        public const int CHUNK_SIZE = 8;
+
         public uint type;
         public uint length;
+
+        public static RDLChunk read(global::System.ReadOnlySpan<byte> buffer, int offset)
+        {
+            return new RDLChunk { type = read_uint(buffer, offset), length = read_uint(buffer, offset + 4) };
+        }
+
+        public readonly void write(global::System.Span<byte> buffer)
+        {
+            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer, type);
+            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer.Slice(4), length);
+        }
     }
 
     public enum RDLChunkType : uint
@@ -1804,19 +1803,57 @@ internal static partial class RichDisplayList_cpp
         CHUNK_STYLE = 6,
     }
 
-    internal static T read_unaligned<T>(global::System.ReadOnlySpan<byte> buffer, int data) where T : unmanaged
+    private static global::System.ReadOnlySpan<byte> read_bytes(global::System.ReadOnlySpan<byte> buffer, int offset, int size)
     {
-        global::System.Span<byte> value = stackalloc byte[global::System.Runtime.CompilerServices.Unsafe.SizeOf<T>()];
-        int available = global::System.Math.Min(value.Length, buffer.Length - data);
+        if (offset + size <= buffer.Length)
+        {
+            return buffer.Slice(offset, size);
+        }
+        byte[] value = new byte[size];
+        int available = global::System.Math.Min(size, buffer.Length - offset);
         if (available > 0)
         {
-            buffer.Slice(data, available).CopyTo(value);
+            buffer.Slice(offset, available).CopyTo(value);
         }
-        return global::System.Runtime.InteropServices.MemoryMarshal.Read<T>(value);
+        return value;
     }
 
-    internal static void write_unaligned<T>(global::System.Span<byte> data, T value) where T : unmanaged
+    internal static uint read_uint(global::System.ReadOnlySpan<byte> buffer, int offset)
     {
-        global::System.Runtime.InteropServices.MemoryMarshal.Write(data, in value);
+        return global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(read_bytes(buffer, offset, 4));
+    }
+
+    internal static ushort read_ushort(global::System.ReadOnlySpan<byte> buffer, int offset)
+    {
+        return global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(read_bytes(buffer, offset, 2));
+    }
+
+    internal static float read_float(global::System.ReadOnlySpan<byte> buffer, int offset)
+    {
+        return global::System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(read_bytes(buffer, offset, 4));
+    }
+
+    internal static string read_text(global::System.ReadOnlySpan<byte> buffer, int offset, int units)
+    {
+        char[] text = new char[units];
+        int count = 0;
+        while (count < units)
+        {
+            char unit = (char)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(buffer.Slice(offset + count * 2, 2));
+            if (unit == '\0')
+            {
+                break;
+            }
+            text[count++] = unit;
+        }
+        return new string(text, 0, count);
+    }
+
+    internal static void write_text(global::System.Span<byte> buffer, global::System.ReadOnlySpan<char> text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(i * 2, 2), text[i]);
+        }
     }
 }

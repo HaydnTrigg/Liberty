@@ -1,7 +1,6 @@
 
 namespace Liberty.Client.RPCLocal;
 using Liberty.Game.Network.Client;
-using static Liberty.Game.Network.Client.Globals;
 using static Liberty.Client.RPCLocal.Globals;
 using static Liberty.Client.RPCLocal.RPCClient_cpp;
 
@@ -9,33 +8,23 @@ public partial class LocalClient
 {
     public override bool Startup(uint max_players, uint port)
     {
-        client = null;
-        IChatClient? chatClient = null;
-
-        module = Modules.Load(clientDll);
-        if (module != null)
-        {
-            GetClientInterfaceProc? getClient = Modules.GetProcAddress<GetClientInterfaceProc>(module, "GetClientInterface");
-            GetChatClientInterfaceProc? getChatClient = Modules.GetProcAddress<GetChatClientInterfaceProc>(module, "GetChatClientInterface");
-
-            client = getClient != null ? getClient() : null;
-            chatClient = getChatClient != null ? getChatClient() : null;
-        }
+        client = gameStartupClient;
+        IChatClient? chatClient = gameStartupChatClient;
 
         if (client == null)
         {
             return false;
         }
 
-        g_pClient = client;
-        g_pChatClient = chatClient;
+        RpcLocalModule.Current.Server.gameClient = client;
+        RpcLocalModule.Current.Server.gameChatClient = chatClient;
 
         if (!client.Startup(max_players, port))
         {
             return false;
         }
 
-        factory = GetPacketFactory();
+        factory = GetPacketFactory(ref RpcLocalModule.Current.packetFactory);
         RegisterServerPackets(factory);
         RegisterCommonPackets(factory);
         return true;
@@ -47,12 +36,6 @@ public partial class LocalClient
         {
             client.Shutdown();
             client = null;
-        }
-
-        if (module != null)
-        {
-            Modules.Free(module);
-            module = null;
         }
     }
 
@@ -123,20 +106,6 @@ public partial class LocalClient
         factory = null;
         started = false;
         connected = false;
-    }
-}
-
-public static partial class Globals
-{
-
-    public static IClient? GetClientInterface()
-    {
-        return Client;
-    }
-
-    public static IChatClient? GetChatClientInterface()
-    {
-        return Client;
     }
 }
 

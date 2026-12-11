@@ -9,6 +9,8 @@ public static class FloatConversion
 
     public static int DoubleToInt(double value) => Sse2.ConvertToInt32WithTruncation(Vector128.CreateScalarUnsafe(value));
 
+    public static int FloatToIntRounded(float value) => Sse.ConvertToInt32(Vector128.CreateScalarUnsafe(value));
+
     public static long FloatToLong(float value) => DoubleToLong(value);
 
     public static long DoubleToLong(double value) =>

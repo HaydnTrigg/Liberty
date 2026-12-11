@@ -1,64 +1,49 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
-public partial class weighted_vector<T> : StdVector<StdPair<T, float>>
+public partial class weighted_vector<T> : List<(T value, float weight)>
 {
-    public weighted_vector()
-    {
-    }
-
-    protected virtual void Destruct()
-    {
-    }
-
-    public void Delete() => Destruct();
-
     public float GetSumOfWeights()
     {
         float sum = 0.0f;
-        for (StdVector<StdPair<T, float>>.Iterator it = this.begin(); it != this.end(); ++it)
+        foreach ((T _, float weight) in this)
         {
-            sum += it.Value.second;
+            sum += weight;
         }
         return sum;
     }
 
-    public StdVector<StdPair<T, float>>.Iterator Pick()
+    public int Pick()
     {
-        StdVector<StdPair<T, float>>.Iterator last = this.end();
         float sum = GetSumOfWeights();
         if (sum == 0.0f)
         {
-            return last;
+            return -1;
         }
 
-        float pick = CRuntime.rand() * (1.0f / 32768.0f) * sum;
+        float pick = GameRandom.NextSingle() * sum;
         float total = 0.0f;
-        for (StdVector<StdPair<T, float>>.Iterator it = this.begin(); it != last; ++it)
+        for (int index = 0; index < Count; index++)
         {
-            total += it.Value.second;
+            total += this[index].weight;
             if (pick <= total)
             {
-                return it;
+                return index;
             }
         }
-        return last;
+        return -1;
     }
 
-    public new weighted_vector<T> Clone()
+    public weighted_vector<T> Clone()
     {
-        weighted_vector<T> copy = new weighted_vector<T>();
-        copy.assign(this.data());
+        weighted_vector<T> copy = [.. this];
         return copy;
     }
 
     public void CopyFrom(weighted_vector<T> other)
     {
-        this.clear();
-        this.reserve(other.size());
-        for (StdVector<StdPair<T, float>>.Iterator it = other.begin(); it != other.end(); ++it)
-        {
-            this.push_back(it.Value);
-        }
+        Clear();
+        AddRange(other);
     }
 }

@@ -1,4 +1,7 @@
 
+using System;
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 using static Liberty.Client.ButtonControl_cpp;
 
@@ -59,9 +62,9 @@ public partial class ButtonControl
         icon = FindIcon(modelFile);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        INI_Reader? ini = param.AsObject<INI_Reader>();
+        INI_Reader? ini = (INI_Reader?)param;
 
         setup_Own(parent);
 
@@ -196,8 +199,8 @@ public partial class ButtonControl
     public override void draw()
     {
         wireColor = 0;
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_NEURONET) == 0 ||
-            GetConfigOption((int)CONFIG_DRAW_BUTTON_CONTROLS) == 0)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_NEURONET) ||
+            !ConfigOptionOn(CONFIG_DRAW_BUTTON_CONTROLS))
         {
             return;
         }
@@ -244,8 +247,8 @@ public partial class ButtonControl
                 angle += 360.0f;
             }
 
-            DALib.Engine.SetOrientation(@object.get_instance(), RotateMatrix(new Vector(0.0f, angle, 0.0f)));
-            DALib.Engine.UpdateInstance(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetOrientation(@object.get_instance(), RotateMatrix(new Vector(0.0f, angle, 0.0f)));
+            EngineHost.Engine.UpdateInstance(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
 
         RGBA color;
@@ -311,8 +314,8 @@ public partial class ButtonControl
         base.move_to(position + get_hardpoint_position());
         if (@object.get_instance() != -1)
         {
-            DALib.Engine.SetPosition(@object.get_instance(), offset + transform.Translation);
-            DALib.Engine.UpdateInstance(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetPosition(@object.get_instance(), offset + transform.Translation);
+            EngineHost.Engine.UpdateInstance(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -322,8 +325,8 @@ public partial class ButtonControl
         transform.Orientation = orientation * get_hardpoint_orientation();
         if (@object.get_instance() != -1)
         {
-            DALib.Engine.SetOrientation(@object.get_instance(), transform.Orientation);
-            DALib.Engine.UpdateInstance(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetOrientation(@object.get_instance(), transform.Orientation);
+            EngineHost.Engine.UpdateInstance(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -408,8 +411,7 @@ public partial class ButtonControl
                 }
                 else if (sound.Length != 0)
                 {
-                    Sound_PlayOnce(SoundArch_Find(new ID_String(sound)), null,
-                        ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>());
+                    Sound_PlayOnce(SoundArch_Find(new ID_String(sound)), null);
                 }
 
                 if (doubleClick)
@@ -441,39 +443,51 @@ public partial class ButtonControl
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void set_rotate(bool rotate)
+    {
+        this.rotate = rotate;
+    }
+
+    public override void set_draw_wire(bool drawWire)
+    {
+        this.drawWire = drawWire;
+    }
+
+    public override void set_draw_disabled(bool drawDisabled)
+    {
+        this.drawDisabled = drawDisabled;
+    }
+
+    public void set_no_mesh_render(bool noMeshRender)
+    {
+        this.noMeshRender = noMeshRender;
+    }
+
+    public override void set_custom_color(RGBA color, bool use)
+    {
+        customColor = color;
+        useCustomColor = use;
+    }
+
+    public override void set_selected(bool selected)
+    {
+        this.selected = selected;
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
-            case BUTTON_SET_ROTATE:
-                rotate = wParam == 1;
-                break;
-            case BUTTON_SET_DRAW_WIRE:
-                drawWire = wParam != 0;
-                break;
-            case WIN_SET_DRAW_DISABLED:
-                drawDisabled = wParam != 0;
-                break;
-            case WIN_SET_COLOR:
-                customColor = (RGBA)wParam.Ref!;
-                useCustomColor = lParam == 1;
-                break;
-            case WIN_SET_SELECTED:
-                selected = wParam != 0;
-                break;
             case WIN_MOUSE_ENTER:
                 flash = true;
                 break;
             case WIN_MOUSE_LEAVE:
                 flash = false;
                 break;
-            case BUTTON_SET_NO_MESH_RENDER:
-                noMeshRender = wParam != 0;
-                break;
             default:
-                return base.handle_message(message, wParam, lParam);
+                return base.handle_message(message, sender, value);
         }
-        return 0;
+        return false;
     }
 
     public override void show_tool_tip()
@@ -483,7 +497,7 @@ public partial class ButtonControl
         tip.command = @event;
         if (@object.get_instance() != -1)
         {
-            tip.pos = DALib.Engine.GetTransform(@object.get_instance()).Translation;
+            tip.pos = EngineHost.Engine.GetTransform(@object.get_instance()).Translation;
         }
         else
         {
@@ -497,18 +511,18 @@ public partial class ButtonControl
 
 public partial class ToggleButtonControl
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         bool result = base.setup(parent, param);
 
         if (mesh2.Length != 0)
         {
             object2.load(mesh2, null, false);
-            DALib.Engine.SetUserObject(object2.get_instance(), @object.color);
+            EngineHost.Engine.SetUserObject(object2.get_instance(), @object.color);
             PlaceSecondModel(this);
         }
 
-        state = 0;
+        state = false;
         return result;
     }
 
@@ -519,17 +533,17 @@ public partial class ToggleButtonControl
         if (mesh2 != null)
         {
             object2.load(mesh2, null, false);
-            DALib.Engine.SetUserObject(object2.get_instance(), @object.color);
+            EngineHost.Engine.SetUserObject(object2.get_instance(), @object.color);
             PlaceSecondModel(this);
         }
 
-        state = 0;
+        state = false;
     }
 
     public override void draw()
     {
         int instance;
-        if (state == 1)
+        if (state)
         {
             instance = object2.get_instance();
             int saved = @object.get_instance();
@@ -546,14 +560,14 @@ public partial class ToggleButtonControl
 
         if (wireColor != 0 && instance != -1)
         {
-            Matrix3 saved = DALib.Engine.GetOrientation(instance);
+            Matrix3 saved = EngineHost.Engine.GetOrientation(instance);
             Matrix3 turned = default;
             turned.ComposeRotation(1, 180.0f);
-            DALib.Engine.SetOrientation(instance, turned);
-            DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetOrientation(instance, turned);
+            EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
             RGBA wire = ColorToRGBA(wireColor);
             Wireframe_Draw(interfaceCamera, instance, true, wire, true, 1.0f, 0);
-            DALib.Engine.SetOrientation(instance, saved);
+            EngineHost.Engine.SetOrientation(instance, saved);
         }
         glDisable(GL_DEPTH_TEST);
     }
@@ -563,8 +577,8 @@ public partial class ToggleButtonControl
         base.move_to(position);
         if (object2.get_instance() != -1 && @object.get_instance() != -1)
         {
-            DALib.Engine.SetTransform(object2.get_instance(), DALib.Engine.GetTransform(@object.get_instance()));
-            DALib.Engine.UpdateInstance(object2.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetTransform(object2.get_instance(), EngineHost.Engine.GetTransform(@object.get_instance()));
+            EngineHost.Engine.UpdateInstance(object2.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -573,9 +587,9 @@ public partial class ToggleButtonControl
         base.turn_to(orientation);
         if (object2.get_instance() != -1 && @object.get_instance() != -1)
         {
-            DALib.Engine.SetOrientation(object2.get_instance(),
-                DALib.Engine.GetTransform(@object.get_instance()).Orientation);
-            DALib.Engine.UpdateInstance(object2.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetOrientation(object2.get_instance(),
+                EngineHost.Engine.GetTransform(@object.get_instance()).Orientation);
+            EngineHost.Engine.UpdateInstance(object2.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -591,7 +605,7 @@ public partial class ToggleButtonControl
 
         if (hit_test(Win3D_GetMousePosition()))
         {
-            if (state == 1)
+            if (state)
             {
                 if (toolTip2 != 0)
                 {
@@ -625,34 +639,24 @@ public partial class ToggleButtonControl
     public override void click()
     {
         base.click();
-        state = state == 0 ? 1 : 0;
-        notify_parent(TOGGLE_CHANGED, state);
+        state = !state;
+        notify_parent(TOGGLE_CHANGED, state ? 1 : 0);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void set_model_offset(Vector offset)
     {
-        switch (message)
+        this.offset = offset;
+        if (@object.get_instance() != -1)
         {
-            case WIN_SET_OFFSET:
-                offset = (Vector)wParam.Ref!;
-                if (@object.get_instance() != -1)
-                {
-                    DALib.Engine.SetPosition(object2.get_instance(), offset + transform.Translation);
-                    DALib.Engine.UpdateInstance(object2.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
-                }
-                return base.handle_message(message, wParam, lParam);
-
-            case TOGGLE_GET_STATE:
-                wParam.AsObject<global::System.Runtime.CompilerServices.StrongBox<int>>()!.Value = state;
-                return 0;
-
-            case TOGGLE_SET_STATE:
-                state = wParam == 0 ? 1 : 0;
-                return 0;
-
-            default:
-                return base.handle_message(message, wParam, lParam);
+            EngineHost.Engine.SetPosition(object2.get_instance(), offset + transform.Translation);
+            EngineHost.Engine.UpdateInstance(object2.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
+        base.set_model_offset(offset);
+    }
+
+    public void set_state(bool state)
+    {
+        this.state = state;
     }
 }
 
@@ -665,7 +669,7 @@ public static partial class Globals
             return false;
         }
 
-        ClientDALib.TextureLib!.GetFrame(icon.shape.texture, 0, out global::Liberty.Graphics.Textures.TextureFrame frame);
+        RenderHost.Textures!.GetFrame(icon.shape.texture, 0, out global::Liberty.Graphics.Textures.TextureFrame frame);
         QuadImage image = ToQuadImage(frame);
 
         float left = icon.u + ICON_EDGE;
@@ -704,15 +708,15 @@ public static partial class Globals
 
     public static void ButtonControl_Flush()
     {
-        using ScopedRenderState zfunc = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction,
+        using ScopedRenderState zfunc = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction,
             global::Liberty.Graphics.D3D8Values.CompareAlways);
-        using ScopedRenderState zwrite = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-        QuadCache.Flush(ClientDALib.Pipeline, buttonsGroup);
+        using ScopedRenderState zwrite = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+        QuadCache.Flush(RenderHost.Pipeline, buttonsGroup);
     }
 
     public static void ButtonControl_Unload()
     {
-        icons.clear();
+        icons.Clear();
         buttonShapes.unload();
     }
 
@@ -726,34 +730,34 @@ public static partial class Globals
         ButtonControl_Load();
         census.section("client.button");
         CensusShapeMap(census, "button.shape", buttonShapes);
-        for (int i = 0; i < icons.size(); i++)
+        for (int i = 0; i < icons.Count; i++)
         {
             ButtonIcon icon = icons[i];
-            using CensusScope scope = new(census, "button.icon[%u]", (uint)i);
+            using CensusScope scope = new(census, $"button.icon[{(uint)i}]");
             census.text("name", icon.name);
             census.real("u", icon.u);
             census.real("v", icon.v);
             census.real("size", icon.size);
 
             string? shape = null;
-            foreach (ref var entry in buttonShapes)
+            foreach ((string name, Shape candidate) in buttonShapes)
             {
-                if (entry.second == icon.shape)
+                if (candidate == icon.shape)
                 {
-                    shape = entry.first;
+                    shape = name;
                 }
             }
             census.text("shape", shape);
             census.real("scale", icon.scale);
         }
         using CensusScope scope2 = new(census, "button.icon");
-        census.integer("count", (long)icons.size());
+        census.integer("count", icons.Count);
     }
 }
 
 internal static partial class ButtonControl_cpp
 {
-    internal static StdVector<ButtonIcon> icons = new();
+    internal static List<ButtonIcon> icons = [];
     internal static ShapeMap buttonShapes = new();
     internal static QuadGroup buttonsGroup = new("buttons");
     internal static bool iconsLoaded = false;
@@ -767,7 +771,7 @@ internal static partial class ButtonControl_cpp
             radius = button.icon.scale;
             if (radius == 0.0f)
             {
-                DALib.Engine.GetInstanceBoundingSphere(button.@object.get_instance(),
+                EngineHost.Engine.GetInstanceBoundingSphere(button.@object.get_instance(),
                     global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out _);
             }
         }
@@ -787,17 +791,17 @@ internal static partial class ButtonControl_cpp
     {
         iconsLoaded = true;
 
-        buttonShapes.load("Interface\\ButtonTextures.ini", DALib.Data);
+        buttonShapes.load("Interface\\ButtonTextures.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
         Shape? montage32 = buttonShapes.find_shape("Montage32");
         Shape? montage64 = buttonShapes.find_shape("Montage64");
         Shape? targetingElements = buttonShapes.find_shape("HUD_targetingelement");
         Shape? talkElements = buttonShapes.find_shape("HUD_talkelement");
 
         string path = "";
-        GetFileSysPath(ref path, "interface\\ButtonMontage.ini", DALib.Data);
+        GetFileSysPath(ref path, "interface\\ButtonMontage.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
 
         INI_Reader ini = new();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -857,7 +861,7 @@ internal static partial class ButtonControl_cpp
                     {
                         scale = (float)ini.value_num(1);
                     }
-                    icons.push_back(new ButtonIcon(ini.get_name_ptr(), u, v, step, shape, scale));
+                    icons.Add(new ButtonIcon(ini.get_name_ptr(), u, v, step, shape, scale));
 
                     u += step;
                     if (u > 0.99f)
@@ -879,7 +883,7 @@ internal static partial class ButtonControl_cpp
         ButtonControl_Load();
         foreach (ButtonIcon icon in icons)
         {
-            if (CRuntime.StrICmp(icon.name, name) == 0)
+            if (string.Equals(icon.name, name, StringComparison.OrdinalIgnoreCase))
             {
                 return icon;
             }
@@ -891,27 +895,27 @@ internal static partial class ButtonControl_cpp
     {
         @event = 0;
         toolTip = 0;
-        if (CRuntime.StrICmp(name, "tractor") == 0)
+        if (string.Equals(name, "tractor", StringComparison.OrdinalIgnoreCase))
         {
             @event = USER_TRACTOR_BEAM;
             toolTip = 3010;
         }
-        else if (CRuntime.StrICmp(name, "next") == 0)
+        else if (string.Equals(name, "next", StringComparison.OrdinalIgnoreCase))
         {
             @event = USER_NEXT_TARGET;
             toolTip = 3001;
         }
-        else if (CRuntime.StrICmp(name, "prev") == 0)
+        else if (string.Equals(name, "prev", StringComparison.OrdinalIgnoreCase))
         {
             @event = USER_PREV_TARGET;
             toolTip = 3002;
         }
-        else if (CRuntime.StrICmp(name, "next_subtarget") == 0)
+        else if (string.Equals(name, "next_subtarget", StringComparison.OrdinalIgnoreCase))
         {
             @event = USER_NEXT_SUBTARGET;
             toolTip = 1055;
         }
-        else if (CRuntime.StrICmp(name, "prev_subtarget") == 0)
+        else if (string.Equals(name, "prev_subtarget", StringComparison.OrdinalIgnoreCase))
         {
             @event = USER_PREV_SUBTARGET;
             toolTip = 1056;
@@ -922,8 +926,8 @@ internal static partial class ButtonControl_cpp
     {
         if (control!.@object.get_instance() != -1)
         {
-            DALib.Engine.SetPosition(control.@object.get_instance(), control.offset + control.transform.Translation);
-            DALib.Engine.UpdateInstance(control.@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetPosition(control.@object.get_instance(), control.offset + control.transform.Translation);
+            EngineHost.Engine.UpdateInstance(control.@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -932,13 +936,13 @@ internal static partial class ButtonControl_cpp
         int instance = button!.object2.get_instance();
         if (instance != -1)
         {
-            DALib.Engine.SetPosition(instance, button.offset + button.transform.Translation);
-            DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetPosition(instance, button.offset + button.transform.Translation);
+            EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
             if (button.@object.get_instance() != -1)
             {
-                DALib.Engine.SetOrientation(instance,
-                    DALib.Engine.GetTransform(button.@object.get_instance()).Orientation);
-                DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                EngineHost.Engine.SetOrientation(instance,
+                    EngineHost.Engine.GetTransform(button.@object.get_instance()).Orientation);
+                EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
             }
         }
         button.update_hardpoint();
@@ -948,7 +952,7 @@ internal static partial class ButtonControl_cpp
     {
         using ToolTipInfo tip = new();
         tip.ids = (uint)(tip.id = toolTip);
-        tip.pos = DALib.Engine.GetTransform(button!.@object.instance).Translation;
+        tip.pos = EngineHost.Engine.GetTransform(button!.@object.instance).Translation;
         tip.offset = button.size;
         tip.hasPos = true;
         ToolTip_Request(tip);

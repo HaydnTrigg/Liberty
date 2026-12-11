@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.SolarFormations_cpp;
 
 public partial class SolarFormation
@@ -10,7 +13,7 @@ public partial class SolarFormation
         {
             if (!entry.required)
             {
-                kinds.insert(entry.kind);
+                kinds.AddUnique(entry.kind);
             }
         }
     }
@@ -21,27 +24,27 @@ public partial class SolarFormation
         {
             if (entry.required)
             {
-                kinds.insert(entry.kind);
+                kinds.AddUnique(entry.kind);
             }
         }
     }
 
     public int get_count()
     {
-        return entries.size();
+        return entries.Count;
     }
 
     public SolarFormationEntry? get_entry(uint index)
     {
-        return index < (uint)entries.size() ? entries[(int)index] : null;
+        return index < (uint)entries.Count ? entries[(int)index] : null;
     }
 }
 
 public static partial class Globals
 {
-    public static StdMap<uint, SolarFormation> GetSolarFormations()
+    public static SortedDictionary<uint, SolarFormation> GetSolarFormations()
     {
-        return solar_formations;
+        return ContentModule.Current.solar_formations;
     }
 
     public static void ReadSolarFormations(INI_Reader ini)
@@ -67,7 +70,7 @@ public static partial class Globals
                 else if (ini.is_value("pos"))
                 {
                     bool required = false;
-                    if (CRuntime.StrICmp(ini.get_value_string(0), "mandatory") == 0)
+                    if (string.Equals(ini.get_value_string(0), "mandatory", StringComparison.OrdinalIgnoreCase))
                     {
                         required = true;
                     }
@@ -91,23 +94,27 @@ public static partial class Globals
                         xform.Orientation = new Matrix3(rotation);
                     }
 
-                    formation.entries.push_back(new SolarFormationEntry(required, xform, kind));
+                    formation.entries.Add(new SolarFormationEntry(required, xform, kind));
                 }
             }
 
-            solar_formations.insert(new StdPair<uint, SolarFormation>(formation.nickname.get_id(), formation));
+            ContentModule.Current.solar_formations.TryAdd(formation.nickname.get_id(), formation);
         }
     }
 }
 
 internal static partial class SolarFormations_cpp
 {
-    internal static readonly NamedValue[] FORMATION_TYPES =
+    internal static readonly ImmutableArray<NamedValue> FORMATION_TYPES =
     [
         new NamedValue { name = "big_solar_formation", value = 0 },
         new NamedValue { name = "battle_background_formation", value = 1 },
         new NamedValue { name = "defensive_outpost_formation", value = 2 },
         new NamedValue { name = "loot_group_formation", value = 3 },
     ];
-    internal static StdMap<uint, SolarFormation> solar_formations = new(() => new SolarFormation());
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly SortedDictionary<uint, SolarFormation> solar_formations = new();
 }

@@ -1,8 +1,6 @@
 global using static Liberty.Physics.IvpMath;
 
 using System;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Liberty.Platform;
 
 namespace Liberty.Physics;
@@ -19,14 +17,11 @@ public static partial class IvpMath
 	public static float atanf(float x) => MathF.Atan(x);
 	public static float expf(float x) => MathF.Exp(x);
 	public static float floorf(float x) => IntPtr.Size == 8 ? crt_floorf(x) : MathF.Floor(x);
+
+	private static float crt_floorf(float x) => float.IsNaN(x) ? x + x : MathF.Floor(x);
 	public static float ceilf(float x) => MathF.Ceiling(x);
 	public static float fabsf(float x) => MathF.Abs(x);
 
 	public static double sqrt(double x) => Math.Sqrt(x);
 	public static double log(double x) => Math.Log(x);
-
-	[LibraryImport("ucrtbase.dll", EntryPoint = "floorf")]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	[SuppressGCTransition]
-	private static partial float crt_floorf(float x);
 }

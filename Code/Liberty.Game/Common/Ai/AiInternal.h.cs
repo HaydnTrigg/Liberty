@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -118,7 +119,7 @@ public partial class ShipInfo
         }
     }
 
-    public uint get_type()
+    public ObjectType get_type()
     {
         if (!type_valid)
         {
@@ -144,7 +145,7 @@ public partial class ShipInfo
 
     public float attitude;
     public float their_attitude;
-    public uint type;
+    public ObjectType type;
     public Vector center;
     public float radius;
     public Vector[] box = new Vector[8];
@@ -183,7 +184,7 @@ public partial class Surroundings
     public IObjDB? db;
     public PilotState? state;
     public ushort scanner;
-    public StdVector<ShipInfo> ships = new(() => new ShipInfo());
+    public List<ShipInfo> ships = [];
     public bool ships_valid;
     public bool scanlist_held;
     public float max_hit_points;
@@ -200,7 +201,7 @@ public partial class Surroundings
     public DamageTrigger break_formation = new();
     public DamageTrigger break_apart_formation = new();
     public float damage_fade;
-    public StdList<Watcher<IObjRW>> missiles = new(() => new Watcher<IObjRW>());
+    public List<Watcher<IObjRW>> missiles = [];
     public Watcher<IObjRW> missile = new();
     public float missile_time;
 
@@ -227,7 +228,7 @@ public partial struct RandomTimer
     public void start(float p)
     {
         period = p;
-        time = period * (CRuntime.rand() * (1.0f / 32768.0f));
+        time = period * GameRandom.NextSingle();
     }
 
     public bool update(float dt)
@@ -333,7 +334,7 @@ public partial class Maneuvers
 {
     public PilotState? state;
     public Watcher<IObjRW> target = new();
-    public uint target_type;
+    public ObjectType target_type;
     public Vector aim_offset;
     public float aim_time;
     public float cruise_time;
@@ -358,7 +359,7 @@ public partial class Maneuvers
     public float mine_launch_cone_angle;
     public float gun_fire_accuracy_cone_angle;
     public float gun_range;
-    public int fire_multiple;
+    public bool fire_multiple;
     public float unguided_cone_angle;
     public bool enabled;
     public FireSlot[] slots = Arrays.New<FireSlot>(16);
@@ -899,7 +900,7 @@ public partial class DockBehavior : Behavior, IObjAffect.RequestCB
     public Pub.AI.DirectiveDockOp op = new();
     public int dock_state;
     public Watcher<IObjRW> target = new();
-    public uint dock_flags;
+    public ObjectType dock_flags;
     public bool port_fixed;
     public float approach_distance;
     public float wait_time;
@@ -1499,7 +1500,7 @@ public static partial class Globals
 {
     public static float random_range(float lo, float hi)
     {
-        return (hi - lo) * (CRuntime.rand() * (1.0f / 32768.0f)) + lo;
+        return GameRandom.NextSingle(lo, hi);
     }
 
     public static PilotState? GetPilotState(IBehaviorManager? mgr)
@@ -1507,7 +1508,7 @@ public static partial class Globals
         return (PilotState?)mgr.sys;
     }
 
-    public const uint DOCKABLE_TYPES = 6295008;
+    public const ObjectType DOCKABLE_TYPES = OBJ_DOCKING_RING | OBJ_JUMP_GATE | OBJ_TRADELANE_RING | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_CAPITAL | OBJ_MINING;
 
     public static void clamp(ref float value, float lo, float hi)
     {

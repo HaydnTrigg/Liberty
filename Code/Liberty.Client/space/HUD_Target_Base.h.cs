@@ -15,7 +15,7 @@ public abstract partial class HUD_Target_Base : WinControl, HUDItem, ButtonMover
 
     public static void set_control_offset(WinControl? control, in Vector offset)
     {
-        control!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+        control!.set_model_offset(offset);
     }
 
     public void frame_ship()

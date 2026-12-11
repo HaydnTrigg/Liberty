@@ -1,21 +1,22 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 
-public partial class CharacterData : IClone<CharacterData>
+public partial class CharacterData
 {
-    public string fileName { get; set => field = Text.Fit(value, 511); } = "";
+    public string fileName = "";
     public string name = "";
     public string description = "";
     public uint descripStrID;
-    public FILETIME timeStamp;
+    public ulong timeStamp;
     public uint shipArchetype;
     public int money;
     public float hullStatus;
     public EquipDescList equipment = new();
-    public StdList<CollisionGroupDesc> collisionGroups = new();
+    public List<CollisionGroupDesc> collisionGroups = new();
     public float baseHullStatus;
     public EquipDescList baseEquipment = new();
-    public StdList<CollisionGroupDesc> baseCollisionGroups = new();
+    public List<CollisionGroupDesc> baseCollisionGroups = new();
     public uint @base;
     public uint lastBase;
     public uint room;
@@ -24,23 +25,16 @@ public partial class CharacterData : IClone<CharacterData>
     public Matrix3 orientation;
     public ID_String startingRing = new();
     public int rank;
-    public StdVector<Reputation.Relation> relations = new(() => new Reputation.Relation());
+    public List<Reputation.Relation> relations = new();
     public uint affiliation;
     public Costume commCostume = new();
-    public string voice { get; set => field = Text.Fit(value, 32 - 1); } = "";
+    public string voice = "";
     public Costume baseCostume = new();
     public SubObjectID.EquipIdMaker equipIdMaker = new();
     public string weaponGroups = "";
-    public StdList<FmtStr> missionLog = new(() => new FmtStr());
+    public List<FmtStr> missionLog = new();
     public int interfaceState;
-    public StdMap<uint, sbyte> visits = new();
-
-    public CharacterData Clone()
-    {
-        CharacterData copy = new CharacterData();
-        copy.CopyFrom(this);
-        return copy;
-    }
+    public SortedDictionary<uint, VisitFlags> visits = new();
 
     public void CopyFrom(CharacterData other)
     {
@@ -53,10 +47,12 @@ public partial class CharacterData : IClone<CharacterData>
         money = other.money;
         hullStatus = other.hullStatus;
         equipment.CopyFrom(other.equipment);
-        collisionGroups.CopyFrom(other.collisionGroups);
+        collisionGroups.Clear();
+        collisionGroups.AddRange(other.collisionGroups);
         baseHullStatus = other.baseHullStatus;
         baseEquipment.CopyFrom(other.baseEquipment);
-        baseCollisionGroups.CopyFrom(other.baseCollisionGroups);
+        baseCollisionGroups.Clear();
+        baseCollisionGroups.AddRange(other.baseCollisionGroups);
         @base = other.@base;
         lastBase = other.lastBase;
         room = other.room;
@@ -65,7 +61,8 @@ public partial class CharacterData : IClone<CharacterData>
         orientation = other.orientation;
         startingRing = other.startingRing;
         rank = other.rank;
-        relations.CopyFrom(other.relations);
+        relations.Clear();
+        relations.AddRange(other.relations);
         affiliation = other.affiliation;
         commCostume = other.commCostume;
         voice = other.voice;
@@ -74,7 +71,7 @@ public partial class CharacterData : IClone<CharacterData>
         weaponGroups = other.weaponGroups;
         PlayerData_cpp.CopyFmtStrList(missionLog, other.missionLog);
         interfaceState = other.interfaceState;
-        visits.CopyFrom(other.visits);
+        PlayerData_cpp.CopyVisits(visits, other.visits);
     }
 }
 
@@ -109,17 +106,17 @@ public partial class PlayerData
         return damageScale;
     }
 
-    public string accountName { get; set => field = Text.Fit(value, 40 - 1); } = "";
-    public StdMap<CHARACTER_ID, CharacterData> characters = new(() => new CharacterData());
+    public string accountName = "";
+    public SortedDictionary<CHARACTER_ID, CharacterData> characters = new();
     public CHARACTER_ID charFile = new();
     public uint shipArchetype;
     public float relativeHealth;
-    public StdList<CollisionGroupDesc> collisionGroups = new();
+    public List<CollisionGroupDesc> collisionGroups = new();
     public EquipDescList equipDescList = new();
     public int rank;
     public int moneyNeededToNextRank;
     public Costume commCostume = new();
-    public string voice { get; set => field = Text.Fit(value, 32 - 1); } = "";
+    public string voice = "";
     public Costume baseCostume = new();
     public int reputation;
     public int money;
@@ -133,15 +130,15 @@ public partial class PlayerData
     public Vector position;
     public Matrix3 orientation;
     public string weaponGroups = "";
-    public StdList<FmtStr> missionLog = new(() => new FmtStr());
+    public List<FmtStr> missionLog = new();
     public int interfaceState;
-    public StdMap<uint, sbyte> visits = new();
-    public StdVector<VisitEntry> newVisits = new();
+    public SortedDictionary<uint, VisitFlags> visits = new();
+    public List<VisitEntry> newVisits = new();
     public float damageScale;
     public SubObjectID.EquipIdMaker equipIdMaker = new();
     public CPlayerTradeOffer? tradeOffer;
     public uint tradePartner;
-    public StdList<uint> tradeRequests = new();
+    public List<uint> tradeRequests = new();
     public uint system;
     public uint ship;
     public uint createdShip;

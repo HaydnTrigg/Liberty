@@ -18,14 +18,14 @@ public static class PipelineExtensions
 
     public static void SetProjection(this RenderPipeline pipeline, in Matrix4 projection)
     {
-        Span<float> values = stackalloc float[16];
+        Span<float> values = new float[16];
         projection.CopyTo(values);
         pipeline.SetProjection(values);
     }
 
     public static void GetProjection(this RenderPipeline pipeline, out Matrix4 projection)
     {
-        Span<float> values = stackalloc float[16];
+        Span<float> values = new float[16];
         pipeline.GetProjection(values);
         projection = Matrix4.From(values);
     }
@@ -58,6 +58,29 @@ public static class PipelineExtensions
             pipeline.SetLight(key, light);
         }
     }
+
+    public static GraphicsResult AcquireVertices(this RenderPipeline pipeline, VertexBufferDescription vertices, int start, int count,
+        out VertexAcquire acquired)
+    {
+        GraphicsResult result = pipeline.AcquireVertexBuffer(vertices.Format, (uint)count, out acquired);
+        if (result == GraphicsResult.Ok)
+        {
+            CopyVertices(acquired, vertices, start, count);
+            pipeline.ReleaseVertexBuffer(acquired.VertexBuffer);
+        }
+        return result;
+    }
+
+    public static Span<byte> CopyVertices(in VertexAcquire acquired, VertexBufferDescription vertices, int start, int count)
+    {
+        Span<byte> memory = acquired.Data.Span[..(count * acquired.VertexFormat.Size())];
+        vertices.CopyTo(memory, acquired.VertexFormat, start, count);
+        return memory;
+    }
+
+    public static GraphicsResult DrawIndexedVertices(this RenderPipeline pipeline, uint type, uint buffer, uint baseVertex, uint vertexCount,
+        ReadOnlySpan<ushort> indices) =>
+        pipeline.DrawIndexedVertexBuffer(type, buffer, baseVertex, vertexCount, indices, (uint)indices.Length);
 
     private static void SetTransform(RenderPipeline pipeline, RenderPipeline.TransformKind kind, in Transform transform)
     {

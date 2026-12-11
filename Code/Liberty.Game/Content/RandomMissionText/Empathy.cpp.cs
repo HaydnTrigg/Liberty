@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.Empathy_cpp;
 
 public static partial class Globals
@@ -12,9 +14,6 @@ public static partial class Globals
             return;
         }
 
-        GroupCounter counter = new();
-        Pub.Reputation.EnumerateGroups(counter);
-
         while (ini.read_header())
         {
             if (!ini.is_header("RepChangeEffects"))
@@ -23,7 +22,6 @@ public static partial class Globals
             }
 
             FactionEmpathy entry = new();
-            entry.rates.reserve(counter.count);
             uint group = unchecked((uint)-1);
             while (ini.read_value())
             {
@@ -32,7 +30,7 @@ public static partial class Globals
                     EmpathyRate rate = new();
                     Pub.Reputation.GetReputationGroup(ref rate.group, ini.get_value_string(0));
                     rate.rate = ini.get_value_float(1);
-                    entry.rates.push_back(rate);
+                    entry.rates.Add(rate);
                 }
                 else if (ini.is_value("group"))
                 {
@@ -48,14 +46,14 @@ public static partial class Globals
                 }
             }
 
-            Std.sort(entry.rates.begin(), entry.rates.end(), (left, right) => left.CompareTo(right));
-            s_empathy.insert(new StdPair<uint, FactionEmpathy>(group, entry));
+            entry.rates.SortAsVisualCpp((left, right) => left.CompareTo(right));
+            ContentModule.Current.s_empathy.TryAdd(group, entry);
         }
     }
 
     public static void ClearEmpathy()
     {
-        s_empathy.clear();
+        ContentModule.Current.s_empathy.Clear();
     }
 
     public static void ApplyBribe(int rep, float amount, uint group, bool empathy)
@@ -74,13 +72,12 @@ public static partial class Globals
             return;
         }
 
-        StdMap<uint, FactionEmpathy>.Iterator it = s_empathy.find(group);
-        if (it == s_empathy.end())
+        if (!ContentModule.Current.s_empathy.TryGetValue(group, out FactionEmpathy? entry))
         {
             return;
         }
 
-        foreach (EmpathyRate rate in it.Value.second.rates)
+        foreach (EmpathyRate rate in entry.rates)
         {
             Pub.Reputation.GetReputation(rep, rate.group, ref current);
             Pub.Reputation.SetReputation(rep, rate.group, ClampReputation(amount * rate.rate + current));
@@ -89,23 +86,22 @@ public static partial class Globals
 
     public static void GetFactionNames(uint group, global::System.Span<uint> names, uint count)
     {
-        StdMap<uint, FactionEmpathy>.Iterator it = s_empathy.find(group);
-        if (it == s_empathy.end())
+        if (!ContentModule.Current.s_empathy.TryGetValue(group, out FactionEmpathy? entry))
         {
             return;
         }
 
-        StdVector<EmpathyRate>.Iterator rate = it.Value.second.rates.begin();
+        int rate = 0;
         for (uint i = 0; i < count; i++)
         {
-            if (rate == it.Value.second.rates.end() || !(rate.Value.rate < 0.0f))
+            if (rate == entry.rates.Count || !(entry.rates[rate].rate < 0.0f))
             {
                 names[(int)i] = unchecked((uint)-1);
             }
             else
             {
-                names[(int)i] = rate.Value.group;
-                ++rate;
+                names[(int)i] = entry.rates[rate].group;
+                rate++;
             }
         }
     }
@@ -119,31 +115,31 @@ public static partial class Globals
 
     public static float GetEmpathyEvent(uint group, int @event)
     {
-        StdMap<uint, FactionEmpathy>.Iterator it = s_empathy.find(group);
-        return it != s_empathy.end() ? it.Value.second.events[@event] : 0.0f;
+        return ContentModule.Current.s_empathy.TryGetValue(group, out FactionEmpathy? entry) ? entry.events[@event] : 0.0f;
     }
 
     public static void CensusEmpathy(CensusWriter census)
     {
-        foreach (ref StdPair<uint, FactionEmpathy> entry in s_empathy)
+        SortedDictionary<uint, FactionEmpathy> empathy = ContentModule.Current.s_empathy;
+        foreach ((uint group, FactionEmpathy entry) in empathy)
         {
-            using CensusScope scope = new(census, "empathy 0x%08x", entry.first);
+            using CensusScope scope = new(census, $"empathy 0x{group:x8}");
             for (int i = 0; i < 4; i++)
             {
-                string key = Text.Fit(CFormat.Sprintf("event[%d]", i), 15);
-                census.real(key, entry.second.events[i]);
+                string key = $"event[{i}]";
+                census.real(key, entry.events[i]);
             }
             using CensusScope rates = new(census, "rate");
-            census.integer("count", (long)entry.second.rates.size());
-            for (int i = 0; i < entry.second.rates.size(); i++)
+            census.integer("count", (long)entry.rates.Count);
+            for (int i = 0; i < entry.rates.Count; i++)
             {
-                using CensusScope element = new(census, "[%u]", (uint)i);
-                census.hex("group", entry.second.rates[i].group);
-                census.real("rate", entry.second.rates[i].rate);
+                using CensusScope element = new(census, $"[{(uint)i}]");
+                census.hex("group", entry.rates[i].group);
+                census.real("rate", entry.rates[i].rate);
             }
         }
         using CensusScope scope2 = new(census, "empathy");
-        census.integer("count", (long)s_empathy.size());
+        census.integer("count", (long)empathy.Count);
     }
 }
 
@@ -166,29 +162,17 @@ internal static partial class Empathy_cpp
         {
         }
 
-        public StdVector<EmpathyRate> rates = new(() => new EmpathyRate());
+        public List<EmpathyRate> rates = new();
         public float[] events = new float[4];
     }
 
-    internal static StdMap<uint, FactionEmpathy> s_empathy = new(() => new FactionEmpathy());
-    internal static NamedValue[] EMPATHY_EVENTS =
+    internal static readonly ImmutableArray<NamedValue> EMPATHY_EVENTS =
     [
         new() { name = "object_destruction", value = EMPATHY_OBJECT_DESTRUCTION },
         new() { name = "random_mission_success", value = EMPATHY_SUCCESS },
         new() { name = "random_mission_failure", value = EMPATHY_FAILURE },
         new() { name = "random_mission_abortion", value = EMPATHY_ABORTION },
     ];
-
-    public partial class GroupCounter : Pub.Reputation.Enumerator
-    {
-        public override bool process(uint group)
-        {
-            count++;
-            return true;
-        }
-
-        public int count = 0;
-    }
 
     internal static float ClampReputation(float reputation)
     {
@@ -197,4 +181,9 @@ internal static partial class Empathy_cpp
         double value = high < reputation ? high : reputation;
         return (float)(value > low ? value : low);
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly SortedDictionary<uint, FactionEmpathy> s_empathy = new();
 }

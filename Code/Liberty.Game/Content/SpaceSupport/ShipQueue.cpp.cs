@@ -1,56 +1,56 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.ShipQueue_cpp;
 
 public static partial class Globals
 {
-    public static StdList<DockReservation>.Iterator FindDockEntry(StdList<DockReservation> list, uint ship)
+    public static LinkedListNode<DockReservation>? FindDockEntry(LinkedList<DockReservation> list, uint ship)
     {
-        for (StdList<DockReservation>.Iterator it = list.begin(); it != list.end(); ++it)
+        for (LinkedListNode<DockReservation>? node = list.First; node != null; node = node.Next)
         {
-            if (it.Value.ship == ship)
+            if (node.Value.ship == ship)
             {
-                return it;
+                return node;
             }
         }
-        return list.end();
+        return null;
     }
 
-    public static int QueueNpcShip(NpcShipInfo info, uint queue, ref NpcShip? ship)
+    public static bool QueueNpcShip(NpcShipInfo info, uint queue, out NpcShip? ship)
     {
-        NpcShipQueue.ships[queue].push_back(info.Clone());
-
-        NpcShip? created = CreateQueuedShips();
-
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref ship))
+        if (!ContentModule.Current.queued_npc_ships.TryGetValue(queue, out LinkedList<NpcShipInfo>? waiting))
         {
-            ship = created;
+            waiting = new LinkedList<NpcShipInfo>();
+            ContentModule.Current.queued_npc_ships.Add(queue, waiting);
         }
-        return !NpcShipQueue.ships[queue].empty() ? 1 : 0;
+        waiting.AddLast(info.Clone());
+
+        ship = CreateQueuedShips();
+        return ContentModule.Current.queued_npc_ships.TryGetValue(queue, out LinkedList<NpcShipInfo>? left) && left.Count != 0;
     }
 
     public static NpcShip? CreateQueuedShips()
     {
         NpcShip? result = null;
-        StdMap<uint, StdList<NpcShipInfo>>.Iterator queue = NpcShipQueue.ships.begin();
+        uint? queue = NpcShipQueue.NextQueue(null);
 
-        while (queue != NpcShipQueue.ships.end())
+        while (queue is uint @object)
         {
-            uint @object = queue.Value.first;
-            StdList<NpcShipInfo> waiting = queue.Value.second;
-            StdList<NpcShipInfo>.Iterator it = waiting.begin();
+            LinkedList<NpcShipInfo> waiting = ContentModule.Current.queued_npc_ships[@object];
+            LinkedListNode<NpcShipInfo>? it = waiting.First;
 
-            while (it != waiting.end())
+            while (it != null)
             {
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
 
-                if (Pub.SpaceObj.GetType(@object, ref type) != 0)
+                if (!Pub.SpaceObj.GetType(@object, ref type))
                 {
                     foreach (NpcShipInfo dropped in waiting)
                     {
                         dropped.Delete();
                     }
-                    waiting.clear();
+                    waiting.Clear();
                     break;
                 }
 
@@ -64,9 +64,7 @@ public static partial class Globals
                 {
                     if (info.formation_position == 0 || info.leader == -1)
                     {
-                        global::Liberty.Game.Runtime.ComPtr<NpcDelayDirective> delay = AddFirstDirective<NpcDelayDirective>(info, 1);
-                        delay.ptr.set_delay(2.0f);
-                        delay.Dispose();
+                        AddFirstDirective<NpcDelayDirective>(info, 1).set_delay(2.0f);
                     }
                 }
                 else if ((type & DOCK_OBJECT_TYPES) != 0)
@@ -76,13 +74,13 @@ public static partial class Globals
                         index = 1;
                     }
 
-                    int rep = info.rep.ptr.get_rep();
-                    int dock = CheckDock(info.members, rep, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), @object, ref index);
+                    int rep = info.rep.@object.get_rep();
+                    int dock = CheckDock(info.members, rep, 0, null, @object, ref index);
 
                     if (dock == 0 || dock == 2)
                     {
                         info.Delete();
-                        it = waiting.erase(it);
+                        it = RemoveQueued(waiting, it);
                         continue;
                     }
                     if (dock == 5 || (dock == 3 && info.despawn_time >= 0.0f))
@@ -91,12 +89,12 @@ public static partial class Globals
                         {
                             dropped.Delete();
                         }
-                        waiting.clear();
+                        waiting.Clear();
                         break;
                     }
                     if (dock == 3)
                     {
-                        ++it;
+                        it = it.Next;
                         continue;
                     }
 
@@ -111,9 +109,7 @@ public static partial class Globals
 
                     if (info.despawn_time != -1.0f || moor)
                     {
-                        global::Liberty.Game.Runtime.ComPtr<NpcLaunchDirective> launch = AddFirstDirective<NpcLaunchDirective>(info, 21);
-                        launch.ptr.set_target(@object, index, (uint)terminal.type);
-                        launch.Dispose();
+                        AddFirstDirective<NpcLaunchDirective>(info, 21).set_target(@object, index, (uint)terminal.type);
                     }
                 }
 
@@ -144,7 +140,7 @@ public static partial class Globals
                     reservation.index = index;
                     reservation.ship = ship.id;
                     reservation.at_point = true;
-                    SpaceSupport.dock_requests.push_back(reservation.Clone());
+                    ContentModule.Current.dock_requests.AddLast(reservation.Clone());
                     if ((type & LAUNCH_HAIL_TYPES) != 0)
                     {
                         ((GcsPhantomHandler)GetGcsHandler(0)).add(ship.get_id(), ANY_PHANTOM, LAUNCH_HAIL_DELAY);
@@ -156,7 +152,7 @@ public static partial class Globals
                     @event.dock_type = terminal.type;
                     @event.sender = reservation.target;
                     @event.receiver = ship.id;
-                    GcsManager.instance.handle(@event);
+                    ContentModule.Current.gcs_manager.handle(@event);
 
                     if ((type & OBJ_STATION) == 0)
                     {
@@ -165,35 +161,38 @@ public static partial class Globals
                 }
 
                 info.Delete();
-                it = waiting.erase(it);
-                it = it != waiting.end() ? Std.next(it) : waiting.begin();
+                it = RemoveQueued(waiting, it);
+                it = it != null ? it.Next : waiting.First;
             }
 
-            if (waiting.empty())
+            if (waiting.Count == 0)
             {
-                queue = NpcShipQueue.ships.erase(queue);
+                ContentModule.Current.queued_npc_ships.Remove(@object);
             }
-            else
-            {
-                ++queue;
-            }
+            queue = NpcShipQueue.NextQueue(@object);
         }
         return result;
     }
 
+    private static LinkedListNode<NpcShipInfo>? RemoveQueued(LinkedList<NpcShipInfo> waiting, LinkedListNode<NpcShipInfo> queued)
+    {
+        LinkedListNode<NpcShipInfo>? next = queued.Next;
+        waiting.Remove(queued);
+        return next;
+    }
+
     public static void AddGuidedShip(NpcShip? ship)
     {
-        SpaceSupport.behavior_ships.push_back(ship);
+        ContentModule.Current.behavior_ships.AddLast(ship);
     }
 
     public static void RemoveGuidedShip(NpcShip? ship)
     {
-        for (StdList<NpcShip?>.Iterator it = SpaceSupport.behavior_ships.begin();
-            it != SpaceSupport.behavior_ships.end(); ++it)
+        for (LinkedListNode<NpcShip?>? node = ContentModule.Current.behavior_ships.First; node != null; node = node.Next)
         {
-            if (it.Value == ship)
+            if (node.Value == ship)
             {
-                it.Value = null;
+                node.Value = null;
                 return;
             }
         }
@@ -202,11 +201,11 @@ public static partial class Globals
 
 internal static partial class ShipQueue_cpp
 {
-    internal static void PlaceLaunchedShip(NpcShipInfo? info, uint type, int dock_type, in Vector position, in Matrix3 orientation)
+    internal static void PlaceLaunchedShip(NpcShipInfo? info, ObjectType type, int dock_type, in Vector position, in Matrix3 orientation)
     {
         if ((type & OBJ_DOCKING_RING) != 0)
         {
-            float height = (float)(CRuntime.rand() * (1.0f / 32768.0f) * 10000.0);
+            float height = GameRandom.NextSingle(0.0f, 10000.0f);
 
             info.position = position + new Vector(0.0f, height + 10000.0f, 0.0f);
             return;
@@ -232,15 +231,10 @@ internal static partial class ShipQueue_cpp
         info.position = info.orientation * delta + position;
     }
 
-    internal static global::Liberty.Game.Runtime.ComPtr<T> AddFirstDirective<T>(NpcShipInfo info, int type) where T : class
+    internal static T AddFirstDirective<T>(NpcShipInfo info, int type) where T : NpcDirective
     {
-        global::Liberty.Game.Runtime.ComPtr<T> directive = new();
-
-        ref T? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(type, ref created);
-        slot = (T?)created;
-        info.directives.add_front((NpcDirective?)(object?)directive.ptr);
+        T directive = (T)CreateDirective(type)!;
+        info.directives.Insert(0, directive);
         return directive;
     }
 }

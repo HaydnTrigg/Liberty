@@ -1,5 +1,7 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
+using static System.FormattableString;
 using static Liberty.Client.Nebula_cpp;
 
 public static partial class Nebulae
@@ -21,7 +23,7 @@ public static partial class Nebulae
         public Universe.IZone? zone;
         internal ZoneShell zoneShell = new();
         public Exclusion.NebulaExclusionZoneMgr? exclusions;
-        internal StdMap<uint, NebulaModel?> models = new();
+        internal Dictionary<uint, NebulaModel> models = [];
         public float age;
         public float sortTimer;
         public float turnTimer;
@@ -40,11 +42,11 @@ public static partial class Nebulae
         public float radiusMax;
         public float equatorBias;
         public float moveBitPercent;
-        public int edgeFade;
+        public bool edgeFade;
         public int puffCount;
         internal NebulaPuff[]? puffs;
         public EffectInstance effect = new();
-        public StdList<RingClouds?> clouds = new();
+        public List<RingClouds> clouds = [];
         public NebulaLightning lightning = new();
         public float lightningGap;
         public float lightningDuration;
@@ -93,7 +95,7 @@ public static partial class Nebulae
             radiusMin = 1.0f;
             radiusMax = 1.0f;
             moveBitPercent = 0.75f;
-            edgeFade = 1;
+            edgeFade = true;
             fogAmount = 0.0f;
             fogDrawnFull = false;
             sunBurnthroughIntensity = 0.5f;
@@ -138,8 +140,7 @@ public static partial class Nebulae
             zone = Universe.get_zone(zoneName);
             if (zone == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Nebula linked to missing Zone (%s)", "Lancer/space/Nebula.cpp", 337,
-                    zoneName);
+                GameLog.Error($"Lancer/space/Nebula.cpp(337) : *** ERROR: Nebula linked to missing Zone ({zoneName})");
                 return;
             }
             zone.get_shape();
@@ -159,8 +160,8 @@ public static partial class Nebulae
 
             INI_Reader ini = new();
             string path = "";
-            GetFileSysPath(ref path, file, DALib.Data);
-            if (ini.open(path, false))
+            GetFileSysPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+            if (ini.open(path))
             {
                 while (ini.read_header())
                 {
@@ -241,7 +242,7 @@ public static partial class Nebulae
                         cloud.apply_intensity(nebulaDetail);
                         cloud.load(ini, shapes);
                         cloud.owner = zone;
-                        clouds.push_back(cloud);
+                        clouds.Add(cloud);
                     }
                     else if (ini.is_header("ObjectFog"))
                     {
@@ -366,8 +367,7 @@ public static partial class Nebulae
                                 Universe.IZone? excluded = Universe.get_zone(name);
                                 if (excluded == null)
                                 {
-                                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: AsteroidField linked to missing Exclusion Zone (%s)",
-                                        "Lancer/space/Nebula.cpp", 571, name);
+                                    GameLog.Error($"Lancer/space/Nebula.cpp(571) : *** ERROR: AsteroidField linked to missing Exclusion Zone ({name})");
                                 }
                                 else
                                 {
@@ -390,10 +390,9 @@ public static partial class Nebulae
                                     Exclusion.NebulaExclusionZone? last = exclusions.back();
                                     string? shell = ini.get_value_string();
                                     last!.set_zone_shell_name(shell);
-                                    StdMap<uint, NebulaModel?>.Iterator found = models.find(CreateID(shell));
-                                    if (found != models.end())
+                                    if (models.TryGetValue(CreateID(shell), out NebulaModel? found))
                                     {
-                                        model = found.Value.second;
+                                        model = found;
                                     }
                                     else
                                     {
@@ -405,9 +404,9 @@ public static partial class Nebulae
                                         }
                                         else
                                         {
-                                            DALib.Engine.SetUserObject(model.handle.instance, model);
+                                            EngineHost.Engine.SetUserObject(model.handle.instance, model);
                                             model.color = new Vector(1.0f, 1.0f, 1.0f);
-                                            models.insert(new StdPair<uint, NebulaModel?>(last.get_zone_shell_name().id, model));
+                                            models.TryAdd(last.get_zone_shell_name().id, model);
                                         }
                                     }
                                 }
@@ -443,7 +442,7 @@ public static partial class Nebulae
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: unable to open nebula file %s", "Lancer/space/Nebula.cpp", 648, path);
+                GameLog.Error($"Lancer/space/Nebula.cpp(648) : *** ERROR: unable to open nebula file {path}");
             }
 
             make_puffs();
@@ -460,8 +459,7 @@ public static partial class Nebulae
                 {
                     lightningLight.release();
                     lightningLight = null;
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Could not create nebula light of range %g", "Lancer/space/Nebula.cpp",
-                        666, (double)range);
+                    GameLog.Warning(Invariant($"Lancer/space/Nebula.cpp(666) : *** WARNING: Could not create nebula light of range {(double)range:G6}"));
                 }
                 else
                 {
@@ -598,16 +596,16 @@ public static partial class Nebulae
             {
                 cloud?.Delete();
             }
-            clouds.clear();
+            clouds.Clear();
 
             exclusions?.Delete();
             exclusions = null;
 
-            foreach (ref var model in models)
+            foreach (NebulaModel model in models.Values)
             {
-                model.second?.Delete();
+                model.Delete();
             }
-            models.clear();
+            models.Clear();
 
             lightning.stop();
             effect.stop();
@@ -676,11 +674,10 @@ public static partial class Nebulae
                     exclusions.is_in_exclusion_zone(position, ref zoneShell.zone, ref zoneShell.fade, true);
                     if (zoneShell.zone != null)
                     {
-                        StdMap<uint, NebulaModel?>.Iterator found = models.find(zoneShell.zone.get_zone_shell_name().id);
-                        if (found != models.end())
+                        if (models.TryGetValue(zoneShell.zone.get_zone_shell_name().id, out NebulaModel? found))
                         {
                             zoneShell.active = true;
-                            zoneShell.model = found.Value.second;
+                            zoneShell.model = found;
                         }
                     }
                 }
@@ -888,8 +885,8 @@ public static partial class Nebulae
                 glBlendFunc(GL_ONE, GL_ONE);
             }
             uint alphaRef = 0;
-            ClientDALib.Pipeline!.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaRef);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, 4u);
+            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaRef);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, 4u);
 
             float puffAlpha = alpha;
             if (fogAmount > 0.5f)
@@ -921,12 +918,12 @@ public static partial class Nebulae
                 {
                     continue;
                 }
-                if (edgeFade != 0 || fade < 1.0f)
+                if (edgeFade || fade < 1.0f)
                 {
                     Vector direction = puff.position;
                     direction.Normalize();
                     float cosine = Vector.Dot(direction, look);
-                    if (edgeFade != 0)
+                    if (edgeFade)
                     {
                         if (cosine < 0.0f)
                         {
@@ -975,7 +972,7 @@ public static partial class Nebulae
                 glVertex3fv(position - side + up);
             }
             glEnd();
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaRef);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaRef);
             glRestoreDepth();
             effect.set_strength(1.0f - fogAmount);
         }
@@ -1031,17 +1028,17 @@ public static partial class Nebulae
         {
             if (loaded && fogAmount < 1.0f)
             {
-                ClientDALib.MaterialBatcher!.SetBinPriority(1, -1);
-                ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
+                RenderHost.Batcher.SetBinPriority(1, -1);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
                 glDepthMask(0);
                 glDisable(GL_DEPTH_TEST);
                 EngineLight.disable_all();
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
                 Transform view = new Transform(camera!.Orientation, camera.Position);
                 glCamera(camera);
                 draw_billboards(view.Translation);
-                ClientDALib.MaterialBatcher.SetBinPriority(1, 1);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 1u);
+                RenderHost.Batcher.SetBinPriority(1, 1);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 1u);
                 glDepthMask(1);
                 glEnable(GL_DEPTH_TEST);
             }
@@ -1057,15 +1054,15 @@ public static partial class Nebulae
                     depth = 0.0f;
                 }
                 glFog([color.X, color.Y, color.Z], fogStart, (depth + 1.0f) * fogDistance + fogStart);
-                ClientDALib.MaterialBatcher!.SetBinPriority(1, -1);
-                ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
+                RenderHost.Batcher.SetBinPriority(1, -1);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
                 glDepthMask(0);
                 glDisable(GL_DEPTH_TEST);
                 EngineLight.disable_all();
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
                 draw_puffs(camera);
-                ClientDALib.MaterialBatcher.SetBinPriority(1, 1);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 1u);
+                RenderHost.Batcher.SetBinPriority(1, 1);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 1u);
                 glDepthMask(1);
                 glEnable(GL_DEPTH_TEST);
                 glDisable(GL_FOG);
@@ -1079,12 +1076,12 @@ public static partial class Nebulae
                 return;
             }
 
-            ClientDALib.MaterialBatcher!.SetBinPriority(1, -1);
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
+            RenderHost.Batcher.SetBinPriority(1, -1);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
             EngineLight.disable_all();
             uint oldAmbient = 0;
-            ClientDALib.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out oldAmbient);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
+            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out oldAmbient);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
             glDepthMask(0);
             glDisable(GL_FOG);
 
@@ -1106,17 +1103,17 @@ public static partial class Nebulae
             float scale = shellZone.get_radius() * model.scale * 0.001f;
             transform.Orientation.M00 = transform.Orientation.M11 = transform.Orientation.M22 = scale;
             transform = shellZone.get_transform() * transform;
-            DALib.Engine.SetTransform(model.handle.instance, transform);
+            EngineHost.Engine.SetTransform(model.handle.instance, transform);
             if (model.handle.instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
-                ClientDALib.Renderer!.RenderInstance(camera!, model.handle.instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum | global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod, null,
+                RenderHost.Renderer.RenderInstance(camera!, model.handle.instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum | global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod, null,
                     null);
             }
 
-            ClientDALib.MaterialBatcher.SetBinPriority(1, 1);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 1u);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, oldAmbient);
+            RenderHost.Batcher.SetBinPriority(1, 1);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 1u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, oldAmbient);
             glDepthMask(1);
         }
 
@@ -1127,25 +1124,25 @@ public static partial class Nebulae
                 return;
             }
 
-            ClientDALib.MaterialBatcher!.SetBinPriority(1, -1);
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
+            RenderHost.Batcher.SetBinPriority(1, -1);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
             EngineLight.disable_all();
             uint oldAmbient = 0;
-            ClientDALib.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out oldAmbient);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
+            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out oldAmbient);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
             glDepthMask(0);
             glFog([color.X, color.Y, color.Z], fogStart, fadeDistance);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
 
             foreach (RingClouds? cloud in clouds)
             {
                 cloud!.draw(camera, exclusions);
             }
 
-            ClientDALib.MaterialBatcher.SetBinPriority(1, 1);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 1u);
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, oldAmbient);
+            RenderHost.Batcher.SetBinPriority(1, 1);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 1u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, oldAmbient);
             glDepthMask(1);
             glDisable(GL_FOG);
         }
@@ -1218,8 +1215,8 @@ public static partial class Nebulae
                 return color;
             }
 
-            float random = CRuntime.rand() * (1.0f / 32768.0f);
-            Vector flash = lightningTint * (CRuntime.rand() * lightningIntensity * random * (1.0f / 32768.0f)) + color;
+            float random = GameRandom.NextSingle();
+            Vector flash = lightningTint * (GameRandom.NextSingle() * lightningIntensity * random) + color;
             ClipColor(ref flash);
             return flash;
         }
@@ -1317,8 +1314,8 @@ public static partial class Nebulae
             {
                 intensity += lightFlashBonus;
             }
-            float random = CRuntime.rand() * (1.0f / 32768.0f);
-            Vector flash = lightColor * (CRuntime.rand() * random * intensity * (1.0f / 32768.0f));
+            float random = GameRandom.NextSingle();
+            Vector flash = lightColor * (GameRandom.NextSingle() * random * intensity);
             ClipColor(ref flash);
             lightningLight.set_color(new RGBA(flash * 255.0f));
             if (!lightningLight.on)
@@ -1366,7 +1363,7 @@ public static partial class Globals
 
 internal static partial class Nebula_cpp
 {
-    public partial class NebulaPuff : IClone<NebulaPuff>
+    public partial class NebulaPuff
     {
         public Vector position;
         public float radius;

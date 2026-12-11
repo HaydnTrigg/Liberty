@@ -6,7 +6,7 @@ namespace Liberty.Server;
 
 public class DPServer : IDisposable
 {
-    public static byte[] ApplicationId => DALib.ApplicationGuid.ToByteArray();
+    public static byte[] ApplicationId => NetworkApplication.Guid.ToByteArray();
 
     private readonly HostSession session = new(ApplicationId);
     private readonly Dictionary<uint, DPClientProxy> connections = [];

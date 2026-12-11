@@ -7,10 +7,13 @@ public static partial class Globals
     public static ushort MakeId(string? name)
     {
         ushort id = 0xFFFF;
-        for (int p = 0; CRuntime.CharAt(name, p) != 0; p++)
+        foreach (byte c in global::System.Text.Encoding.Latin1.GetBytes(name!))
         {
-            id = (ushort)(CRC16_TABLE.entry[(id & 0xFF) ^ (byte)CRuntime.tolower(CRuntime.AnsiByte(CRuntime.CharAt(name, p)))] ^
-                (id >> 8));
+            if (c == 0)
+            {
+                break;
+            }
+            id = (ushort)(CRC16_TABLE.entry[(id & 0xFF) ^ (c is >= (byte)'A' and <= (byte)'Z' ? c + 32 : c)] ^ (id >> 8));
         }
         return id;
     }
@@ -20,12 +23,6 @@ public partial class Heap
 {
     public void Shrink()
     {
-        object? block = free_list;
-        while (block != null)
-        {
-            object? next = ((StdPair<object?, object?>)block).second;
-            block = next;
-        }
         free_list = null;
     }
 }

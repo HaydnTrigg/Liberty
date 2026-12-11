@@ -31,7 +31,7 @@ public partial class ObjectList
         }
     }
 
-    public uint find(global::System.Span<uint> ids, uint max_ids, in Vector position, float radius, uint types)
+    public uint find(global::System.Span<uint> ids, uint max_ids, in Vector position, float radius, ObjectType types)
     {
         float radiusSq = radius * radius;
         uint count = 0;
@@ -58,7 +58,7 @@ public partial class ObjectList
         return count;
     }
 
-    public uint count(uint types)
+    public uint count(ObjectType types)
     {
         uint n = 0;
         MetaNode<GameObject>? node = null;
@@ -81,11 +81,11 @@ public partial class ObjectList
         {
             if ((id & SysDB.solarHashConst) != 0)
             {
-                SysDB.globalSolarMap[id] = @object;
+                ServerModule.Current.globalSolarMap[id] = @object;
             }
             else
             {
-                SysDB.globalNonSolarMap[id] = @object;
+                ServerModule.Current.globalNonSolarMap[id] = @object;
             }
         }
         append(@object);

@@ -29,5 +29,5 @@ public interface IDeformableGraphics
 
     void DrawRigidPart();
 
-    Visibility RenderInstance(IRenderCamera camera, int instance, float lodFraction, uint flags, IMaterial? material);
+    Visibility RenderInstance(IRenderCamera camera, int instance, float lodFraction, Meshes.RenderFlags flags, IMaterial? material);
 }

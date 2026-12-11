@@ -2,7 +2,10 @@ using System;
 using Liberty.Engine.Components;
 using Liberty.Engine.Scene;
 using Liberty.Graphics;
+using Liberty.Files.Profile;
 using Liberty.Graphics.Textures;
+using Liberty.Rendering.Alchemy;
+using Liberty.Rendering.Characters;
 using Liberty.Rendering.Materials;
 using Liberty.Rendering.Materials.Appearance;
 using Liberty.Rendering.Meshes;
@@ -12,21 +15,31 @@ namespace Liberty.Rendering.Interop;
 public static class RenderHost
 {
     private static RenderPipeline? pipeline;
-    private static Func<TextureLibrary?>? textures;
     private static MaterialBatcher? batcher;
     private static MaterialAnimation? animations;
     private static VMeshLibrary? meshes;
     private static RenderManager? renderer;
     private static VMeshWire? wires;
     private static FLAppearance? appearance;
+    private static DeformableComponent? deformables;
 
-    public static void Start(RenderPipeline renderPipeline, Func<TextureLibrary?> textureLibrary)
+    public static void Start(RenderPipeline renderPipeline)
     {
         pipeline ??= renderPipeline;
-        textures ??= textureLibrary;
     }
 
+    public static void Stop()
+    {
+        pipeline = null;
+    }
+
+    public static bool Started => pipeline != null;
+
     public static RenderPipeline Pipeline => pipeline ?? throw new InvalidOperationException("The render host has not started.");
+
+    public static TextureLibrary? Textures { get; set; }
+
+    public static AlchemyRenderer? Alchemy { get; set; }
 
     public static IEngineServices Engine => EngineHost.Engine ?? throw new InvalidOperationException("The engine has not been made.");
 
@@ -36,7 +49,7 @@ public static class RenderHost
         {
             if (batcher == null)
             {
-                batcher = new MaterialBatcher(() => Pipeline, textures ?? (() => null));
+                batcher = new MaterialBatcher(() => Pipeline, () => Textures);
                 batcher.Initialize();
                 batcher.Services.Animations = Animations;
             }
@@ -65,4 +78,6 @@ public static class RenderHost
             return appearance;
         }
     }
+
+    public static DeformableComponent Deformables => deformables ??= new DeformableComponent(ProfileFile.Dacom?.Section("Deformable")) { Graphics = new DeformableGraphics() };
 }

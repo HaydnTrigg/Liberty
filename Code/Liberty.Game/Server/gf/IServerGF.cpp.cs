@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.IServerGF_cpp;
@@ -8,29 +9,29 @@ public partial class IServerImpl
     {
         if (MayOutfit(client))
         {
-            Players[client].set_ship_archetype(arch_id);
+            ServerModule.Current.Players[client].set_ship_archetype(arch_id);
         }
     }
 
     public override void ReqHullStatus(float status, uint client)
     {
-        if (!Players.is_valid(client) || !MayOutfit(client))
+        if (!ServerModule.Current.Players.is_valid(client) || !MayOutfit(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         if ((player.@base & 0x3FFFFFFF) != 0)
         {
             player.set_hull_status(status < 0.0f ? 0.0f : status, true);
         }
     }
 
-    public override void ReqCollisionGroups(StdList<CollisionGroupDesc> groups, uint client)
+    public override void ReqCollisionGroups(List<CollisionGroupDesc> groups, uint client)
     {
         if (MayOutfit(client))
         {
-            Players[client].set_collision_groups(groups);
+            ServerModule.Current.Players[client].set_collision_groups(groups);
         }
     }
 
@@ -38,7 +39,7 @@ public partial class IServerImpl
     {
         if (MayOutfit(client))
         {
-            Players[client].set_equipment(equipment);
+            ServerModule.Current.Players[client].set_equipment(equipment);
         }
     }
 
@@ -46,7 +47,7 @@ public partial class IServerImpl
     {
         if (MayOutfit(client))
         {
-            Players[client].add_item(good_id, new CacheString(hardpoint), count, status, mounted, false, true);
+            ServerModule.Current.Players[client].add_item(good_id, new CacheString(hardpoint), count, status, mounted, false, true);
         }
     }
 
@@ -54,7 +55,7 @@ public partial class IServerImpl
     {
         if (MayOutfit(client))
         {
-            Players[client].remove_item(slot_id, count, false);
+            ServerModule.Current.Players[client].remove_item(slot_id, count, false);
         }
     }
 
@@ -62,7 +63,7 @@ public partial class IServerImpl
     {
         if (MayOutfit(client))
         {
-            Players[client].modify_item(slot_id, new CacheString(hardpoint), count, status, mounted);
+            ServerModule.Current.Players[client].modify_item(slot_id, new CacheString(hardpoint), count, status, mounted);
         }
     }
 
@@ -70,7 +71,7 @@ public partial class IServerImpl
     {
         if (MayOutfit(client))
         {
-            Players[client].set_money(cash);
+            ServerModule.Current.Players[client].set_money(cash);
         }
     }
 
@@ -78,18 +79,18 @@ public partial class IServerImpl
     {
         if (MayOutfit(client))
         {
-            Players[client].adjust_cash(delta, false);
+            ServerModule.Current.Players[client].adjust_cash(delta, false);
         }
     }
 
     public override void BaseEnter(uint base_id, uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         if ((player.enteredBase & 0x3FFFFFFF) != 0)
         {
             return;
@@ -134,12 +135,12 @@ public partial class IServerImpl
 
     public override void BaseExit(uint base_id, uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         uint @base = player.enteredBase;
         if ((@base & 0x3FFFFFFF) == 0 || base_id != @base)
         {
@@ -149,8 +150,8 @@ public partial class IServerImpl
 
         if ((player.location & 0x3FFFFFFF) != 0)
         {
-            Globals.Server.LocationInfoRequest(player.location, client, false);
-            Globals.Server.LocationExit(player.location, client);
+            ServerModule.Current.Server.LocationInfoRequest(player.location, client, false);
+            ServerModule.Current.Server.LocationExit(player.location, client);
         }
 
         SendPlaceMessage(CONTROLLER_MSG_BASE_EXIT, base_id, client);
@@ -163,12 +164,12 @@ public partial class IServerImpl
 
     public override void LocationEnter(uint location_id, uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         if ((player.location & 0x3FFFFFFF) != 0 || (player.@base & 0x3FFFFFFF) == 0)
         {
             return;
@@ -184,12 +185,12 @@ public partial class IServerImpl
 
     public override void LocationExit(uint location_id, uint client)
     {
-        if (!Players.is_valid(client))
+        if (!ServerModule.Current.Players.is_valid(client))
         {
             return;
         }
 
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         if ((player.@base & 0x3FFFFFFF) == 0 || (player.location & 0x3FFFFFFF) == 0 || player.location != location_id)
         {
             player.send_null_packet();
@@ -203,7 +204,7 @@ public partial class IServerImpl
 
     public override void BaseInfoRequest(uint base_id, uint client, bool enter)
     {
-        if (Players.is_valid(client) && (!enter || base_id == Players[client].@base))
+        if (ServerModule.Current.Players.is_valid(client) && (!enter || base_id == ServerModule.Current.Players[client].@base))
         {
             BaseDB.get().base_info_request(client, base_id, enter);
         }
@@ -211,7 +212,7 @@ public partial class IServerImpl
 
     public override void LocationInfoRequest(uint location_id, uint client, bool enter)
     {
-        if (Players.is_valid(client) && (!enter || location_id == Players[client].location))
+        if (ServerModule.Current.Players.is_valid(client) && (!enter || location_id == ServerModule.Current.Players[client].location))
         {
             BaseDB.get().location_info_request(client, location_id, enter);
         }
@@ -229,6 +230,6 @@ internal static partial class IServerGF_cpp
 
     internal static bool MayOutfit(uint client)
     {
-        return SinglePlayer() || Players[client].enteredBase != 0;
+        return SinglePlayer() || ServerModule.Current.Players[client].enteredBase != 0;
     }
 }

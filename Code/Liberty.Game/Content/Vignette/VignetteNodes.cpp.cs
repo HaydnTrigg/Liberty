@@ -1,5 +1,9 @@
 
 namespace Liberty.Game.Content;
+using Liberty.Files.Ini;
+using System;
+using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.VignetteNodes_cpp;
 
 public partial struct VignetteRange
@@ -20,21 +24,25 @@ public partial class VignetteRangeList
 {
     public void add(in VignetteRange range)
     {
-        if (Std.find(ranges.begin(), ranges.end(), range) == ranges.end())
+        foreach (VignetteRange existing in ranges)
         {
-            ranges.push_back(range);
+            if (existing == range)
+            {
+                return;
+            }
         }
+        ranges.Add(range);
     }
 
     public void shift(in VignetteRange range)
     {
-        if (ranges.empty())
+        if (ranges.Count == 0)
         {
             add(in range);
             return;
         }
 
-        foreach (ref VignetteRange it in ranges)
+        foreach (ref VignetteRange it in CollectionsMarshal.AsSpan(ranges))
         {
             it.AddAssign(in range);
         }
@@ -60,10 +68,10 @@ public partial class VignetteCommLine
         uint i = 5;
         while (!ini.is_value_empty(i))
         {
-            lines.push_back(new SceneString(COMM_BASE));
-            SceneString line = lines.back();
+            SceneString line = new(COMM_BASE);
+            lines.Add(line);
             FindNamedValue(g_comm_receivers, 12, ini.get_value_string(i++), ref line.id);
-            line.text = Text.Fit(ini.get_value_string(i++), 64 - 1);
+            line.text = ini.get_value_string(i++)!;
         }
     }
 }
@@ -73,11 +81,11 @@ public partial class VignetteOfferText
     public void read(INI_Reader ini)
     {
         string? mode = ini.get_value_string(0);
-        if (CRuntime.StrICmp(mode, "append") == 0)
+        if (string.Equals(mode, "append", StringComparison.OrdinalIgnoreCase))
         {
             append_mode = true;
         }
-        else if (CRuntime.StrICmp(mode, "replace") == 0)
+        else if (string.Equals(mode, "replace", StringComparison.OrdinalIgnoreCase))
         {
             append_mode = false;
         }
@@ -90,30 +98,30 @@ public partial class VignetteOfferText
             if (new_line)
             {
                 new_line = false;
-                lines.push_back(new VignetteOfferLine());
-                line = lines.back();
+                line = new VignetteOfferLine();
+                lines.Add(line);
             }
 
             string? value = ini.get_value_string(i);
-            if (CRuntime.LegacyAtoi(value!) != 0)
+            if (LeadingNumber.WrappingInteger(value) != 0)
             {
                 line!.strid = (uint)ini.get_value_int(i++);
 
                 int param = 0;
                 while (!ini.is_value_empty(i) && FindNamedValue(g_text_params, 15, ini.get_value_string(i), ref param))
                 {
-                    line.@params.push_back(param);
+                    line.@params.Add(param);
                     i++;
                 }
                 new_line = true;
             }
             else
             {
-                if (CRuntime.StrICmp(value, "singular") == 0)
+                if (string.Equals(value, "singular", StringComparison.OrdinalIgnoreCase))
                 {
                     line!.number = 1;
                 }
-                else if (CRuntime.StrICmp(value, "plural") == 0)
+                else if (string.Equals(value, "plural", StringComparison.OrdinalIgnoreCase))
                 {
                     line!.number = 2;
                 }
@@ -162,8 +170,8 @@ public partial class VignetteObjectiveTexts
         int type = 0;
         FindNamedValue(OBJECTIVE_NAMES, (uint)OBJECTIVE_NAMES.Length, ini.get_value_string(first++), ref type);
 
-        EncounterText text = this[type];
-        text.@params.clear();
+        EncounterText text = at(type);
+        text.@params.Clear();
         text.read(ini, first);
     }
 }
@@ -178,8 +186,9 @@ public partial class VignetteNodeData
         }
         else if (ini.is_value("offer_text"))
         {
-            offer_texts.push_back(new VignetteOfferText());
-            offer_texts.back().read(ini);
+            VignetteOfferText text = new();
+            offer_texts.Add(text);
+            text.read(ini);
         }
         else if (ini.is_value("objective_text"))
         {
@@ -207,8 +216,9 @@ public partial class VignetteNodeData
         }
         else if (ini.is_value("comm_sequence"))
         {
-            comm_sequence.push_back(new VignetteCommLine());
-            comm_sequence.back().read(ini);
+            VignetteCommLine line = new();
+            comm_sequence.Add(line);
+            line.read(ini);
         }
         else if (ini.is_value("allowable_zone_types"))
         {
@@ -216,15 +226,15 @@ public partial class VignetteNodeData
             for (uint i = 0; !ini.is_value_empty(i); i++)
             {
                 string? type = ini.get_value_string(i);
-                if (CRuntime.StrICmp(type, "open") == 0)
+                if (string.Equals(type, "open", StringComparison.OrdinalIgnoreCase))
                 {
                     zone_types |= 1;
                 }
-                else if (CRuntime.StrICmp(type, "field") == 0)
+                else if (string.Equals(type, "field", StringComparison.OrdinalIgnoreCase))
                 {
                     zone_types |= 2;
                 }
-                else if (CRuntime.StrICmp(type, "exclusion") == 0)
+                else if (string.Equals(type, "exclusion", StringComparison.OrdinalIgnoreCase))
                 {
                     zone_types |= 4;
                 }
@@ -247,7 +257,7 @@ public partial class VignetteNode
         }
         else if (ini.is_value("child_node"))
         {
-            children.push_back((uint)ini.get_value_int(0));
+            children.Add((uint)ini.get_value_int(0));
         }
         else if (ini.is_value("implemented"))
         {
@@ -291,33 +301,30 @@ internal static partial class VignetteNodes_cpp
     {
         public override bool process(uint group)
         {
-            groups.insert(group);
+            groups.AddUnique(group);
             return true;
         }
 
         public VectorSet<uint> groups = new();
     }
 
-    internal static RepGroups GetAllRepGroups_all;
-
-    internal static bool GetAllRepGroups_enumerated = false;
-
     internal static VectorSet<uint> GetAllRepGroups()
     {
-        GetAllRepGroups_all ??= new RepGroups();
-        if (!GetAllRepGroups_enumerated)
+        ContentModule module = ContentModule.Current;
+        if (!module.GetAllRepGroups_enumerated)
         {
-            Pub.Reputation.EnumerateGroups(GetAllRepGroups_all);
-            GetAllRepGroups_enumerated = true;
+            Pub.Reputation.EnumerateGroups(module.GetAllRepGroups_all);
+            module.GetAllRepGroups_enumerated = true;
         }
-        return GetAllRepGroups_all.groups;
+        return module.GetAllRepGroups_all.groups;
     }
 
     internal static void ReadVignetteGroups(INI_Reader ini, VectorSet<uint> groups)
     {
-        if (CRuntime.StrICmp(ini.get_value_string(0), "all") == 0)
+        if (string.Equals(ini.get_value_string(0), "all", StringComparison.OrdinalIgnoreCase))
         {
-            groups.CopyFrom(GetAllRepGroups());
+            groups.Clear();
+            groups.AddRange(GetAllRepGroups());
             return;
         }
 
@@ -325,11 +332,11 @@ internal static partial class VignetteNodes_cpp
         {
             uint group = 0;
             Pub.Reputation.GetReputationGroup(ref group, ini.get_value_string(i));
-            groups.insert(group);
+            groups.AddUnique(group);
         }
     }
 
-    internal static readonly NamedValue[] OBJECTIVE_NAMES =
+    internal static readonly ImmutableArray<NamedValue> OBJECTIVE_NAMES =
     [
         new NamedValue { name = "guide_to_main_battle", value = OBJECTIVE_GUIDE_TO_MAIN_BATTLE },
         new NamedValue { name = "guide_to_pre_battle", value = OBJECTIVE_GUIDE_TO_PRE_BATTLE },
@@ -348,4 +355,10 @@ internal static partial class VignetteNodes_cpp
         new NamedValue { name = "return_loot", value = OBJECTIVE_RETURN_LOOT },
         new NamedValue { name = "jettison_loot", value = OBJECTIVE_JETTISON_LOOT },
     ];
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly RepGroups GetAllRepGroups_all = new();
+    internal bool GetAllRepGroups_enumerated = false;
 }

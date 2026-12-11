@@ -1,4 +1,5 @@
 global using static Liberty.Game.Common.FireResult;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -32,5 +33,5 @@ public partial class CELauncher : CAttachedEquip
 
     public Archetype.Projectile? projectileArch;
     public float timeSinceFire;
-    public StdVector<CELauncher.Barrel> barrels = new(() => new CELauncher.Barrel());
+    public List<CELauncher.Barrel> barrels = [];
 }

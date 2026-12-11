@@ -1,4 +1,7 @@
 
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_PlayerInfo_cpp;
 
@@ -16,7 +19,7 @@ public partial class NN_PlayerInfo : WinControl
     public RichTextWin? infocard;
     public WireButtonControl? closeInfocardButton;
     public TextControl? closeInfocardText;
-    internal StdVector<PlayerInfoFaction> factions = new(() => new PlayerInfoFaction());
+    internal List<PlayerInfoFaction> factions = [];
     public int count;
     public int first;
     public float timer;
@@ -28,7 +31,7 @@ public partial class NN_PlayerInfo
     {
         first = 0;
         uint police = Reputation.get_id("li_p_grp");
-        Player_SetVisitedState(police, (byte)(VISITED_SEEN | VISITED_FACTION), true);
+        Player_SetVisitedState(police, VisitFlags.SEEN | VisitFlags.FACTION, true);
         playerInfo = this;
     }
 
@@ -38,7 +41,7 @@ public partial class NN_PlayerInfo
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         string name;
 
@@ -63,23 +66,23 @@ public partial class NN_PlayerInfo
         for (int i = 0; i < FACTION_ROWS; i++)
         {
             float row = -0.01f - i * 0.068f;
-            name = CFormat.Sprintf("PlayerInfoFactionFrame%d", i);
+            name = $"PlayerInfoFactionFrame{i}";
             frames[i] = create_button(name, "ui_item_select", new Vector(-0.231f, 0.149f + row, 0.0f),
                 new Vector(0.173f, 0.034f, 0.0f), false, 0, 0, 0);
-            name = CFormat.Sprintf("PlayerInfoFactionName%d", i);
+            name = $"PlayerInfoFactionName{i}";
             names[i] = create_text(name, "ItemName", new Vector(-0.22500001f, 0.16f + row, 0.0f), null, 0.358f, 0.04f, 0, TextBox.ALIGN_CENTER, 0, false);
 
             float barY = 0.134f + row;
-            name = CFormat.Sprintf("PlayerInfoUnfriendlyBar%d", i);
+            name = $"PlayerInfoUnfriendlyBar{i}";
             unfriendlyBars[i] = create_static(name, "Interface\\NeuroNet\\Inventory\\PSTAT_grandienthate.3db",
                 new Vector(-0.292f, barY, 0.0f), null, new Vector(0.061f, 0.014f, 0.0f), false, false, true, false, false, false,
                 0);
-            unfriendlyBars[i]!.handle_message(STATIC_SET_COLORS, MsgArg.Of(barColor), MsgArg.Of(barColor));
-            name = CFormat.Sprintf("PlayerInfofriendlyBar%d", i);
+            unfriendlyBars[i]!.set_colors(barColor, barColor);
+            name = $"PlayerInfofriendlyBar{i}";
             friendlyBars[i] = create_static(name, "Interface\\NeuroNet\\Inventory\\PSTAT_grandientlove.3db",
                 new Vector(-0.17040001f, barY, 0.0f), null, new Vector(0.061f, 0.014f, 0.0f), false, false, true, false, false,
                 false, 0);
-            friendlyBars[i]!.handle_message(STATIC_SET_COLORS, MsgArg.Of(barColor), MsgArg.Of(barColor));
+            friendlyBars[i]!.set_colors(barColor, barColor);
         }
 
         scrollBar = create_scroll("PlayerInfoScroll", new Vector(-0.045f, 0.176f, 0.0f), 0.019f, 0.412f, 0, 5, 6, false);
@@ -95,10 +98,10 @@ public partial class NN_PlayerInfo
             }
 
             float top = 0.19f - y - 0.03f;
-            name = CFormat.Sprintf("PlayerInfoHeading%d", line);
+            name = $"PlayerInfoHeading{line}";
             TextControl? heading = create_text(name, "ItemName", new Vector(0.19f, top, 0.0f), null, 0.358f, 0.04f, (int)STAT_HEADINGS[j], TextBox.ALIGN_NEAR, 0, false);
             headings[line] = heading;
-            name = CFormat.Sprintf("PlayerInfoStat%d", line);
+            name = $"PlayerInfoStat{line}";
             values[line] = create_text(name, "ItemName", new Vector(0.38f, top, 0.0f), null, 0.188f, 0.04f, 0,
                 TextBox.ALIGN_NEAR, 0, false);
             if (!global::Liberty.Game.Common.Globals.SinglePlayer() && (line == STAT_1 || line == STAT_2))
@@ -114,14 +117,14 @@ public partial class NN_PlayerInfo
         }
 
         count = 0;
-        scrollBar!.handle_message(SCROLL_SET_RANGE, 0, unchecked((uint)-1));
+        scrollBar!.set_scroll_range(0, -1);
         set_offset(new Vector(0.0f, 0.0f, 0.0f));
         move_to(transform.Translation);
         timer = 1.0f;
         return base.setup(parent, param);
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == WIN_COMMAND_HIDE)
         {
@@ -129,28 +132,28 @@ public partial class NN_PlayerInfo
             Win3D_Destroy(this);
             return true;
         }
-        return base.handle_command(command, wParam, lParam);
+        return base.handle_command(command, sender, value);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
             case SCROLL_CHANGED:
-                if (wParam == MsgArg.Of(scrollBar))
+                if (sender == scrollBar)
                 {
-                    first = lParam.AsInt();
-                    return 1;
+                    first = value;
+                    return true;
                 }
                 break;
 
             case WIN_CLICKED:
-                if (wParam == MsgArg.Of(closeButton))
+                if (sender == closeButton)
                 {
                     NeuroNet_CloseWindow();
-                    return 1;
+                    return true;
                 }
-                if (wParam == MsgArg.Of(closeInfocardButton))
+                if (sender == closeInfocardButton)
                 {
                     infocard!.visible = false;
                     closeInfocardButton!.hide();
@@ -163,25 +166,25 @@ public partial class NN_PlayerInfo
                             headings[i]!.show();
                         }
                     }
-                    title!.set_text_resource(IDS_STATS_TITLE);
-                    return 1;
+                    title!.replace_text_ids(IDS_STATS_TITLE);
+                    return true;
                 }
                 for (int i = 0; i < FACTION_ROWS; i++)
                 {
-                    if (wParam == MsgArg.Of(frames[i]))
+                    if (sender == frames[i])
                     {
                         show_infocard(first + i);
-                        return 1;
+                        return true;
                     }
                 }
                 break;
         }
-        return 0;
+        return false;
     }
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_HUD) == 0)
+        if (!ConfigOptionOn(CONFIG_HUD))
         {
             return;
         }
@@ -203,13 +206,13 @@ public partial class NN_PlayerInfo
             unfriendlyBars[i]!.show();
             friendlyBars[i]!.show();
             PlayerInfoFaction faction = factions[first + i];
-            names[i]!.set_text_resource(Reputation.get_name(faction.faction));
+            names[i]!.replace_text_ids(Reputation.get_name(faction.faction));
             RGBA color = NeuroNet_GetReputationColor(faction.reputation);
             if (affiliation == faction.faction)
             {
                 color = BlinkColor(color);
             }
-            names[i]!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
+            names[i]!.set_custom_color(color, true);
 
             int level = NeuroNet_GetReputationLevel(faction.reputation);
             uint ids = IDS_NEUTRAL;
@@ -221,7 +224,7 @@ public partial class NN_PlayerInfo
             {
                 ids = IDS_HOSTILE;
             }
-            frames[i]!.handle_message(WIN_SET_TOOLTIP, ids, 0);
+            frames[i]!.set_tool_tip((int)ids);
         }
 
         WireControls_ShareSides(frames, FACTION_ROWS);
@@ -255,12 +258,7 @@ public partial class NN_PlayerInfo
     public void sort()
     {
         uint affiliation = GetAffiliation();
-        global::System.Func<PlayerInfoFaction, float> key = (PlayerInfoFaction faction) =>
-        {
-            return faction.faction == affiliation ? faction.reputation + 10.0f : faction.reputation;
-        };
-        Std.stable_sort(factions.begin(), factions.end(),
-            (PlayerInfoFaction a, PlayerInfoFaction b) => key(a) < key(b));
+        factions = [.. factions.OrderBy(faction => faction.faction == affiliation ? faction.reputation + 10.0f : faction.reputation)];
     }
 
     public void set_stats(PlayerStats stats)
@@ -270,14 +268,14 @@ public partial class NN_PlayerInfo
         SetNumber(values[STAT_8], stats.holesVisited);
         int time = FloatToInt(stats.timePlayed);
         NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize,
-            CFormat.Swprintf("%.02d:%.02d:%.02d", time / 60 / 60, time / 60 % 60, time % 60));
-        values[STAT_TIME]!.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+            $"{(time / 60 / 60):D2}:{(time / 60 % 60):D2}:{(time % 60):D2}");
+        values[STAT_TIME]!.replace_text(NeuroNet_Text());
 
         int others = 0;
         int freighters = 0;
         int transports = 0;
         int capitals = 0;
-        foreach (ref ShipTypeKills kill in stats.kills)
+        foreach (ShipTypeKills kill in stats.kills)
         {
             Archetype.Ship? ship = Archetype.GetShip(kill.type);
             if (ship == null)
@@ -311,7 +309,7 @@ public partial class NN_PlayerInfo
         string text = NeuroNet_Text() ?? "";
         FormatNumber(ref text, stats.worth, -1);
         NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, text);
-        values[STAT_1]!.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+        values[STAT_1]!.replace_text(NeuroNet_Text());
         if (stats.moneyToNextRank == 0x7FFFFFFF)
         {
             LoadResourceString(IDS_UNLIMITED, ref text, neuroNetBufferSize);
@@ -325,27 +323,27 @@ public partial class NN_PlayerInfo
             LoadResourceString(IDS_NONE, ref text, neuroNetBufferSize);
         }
         NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, text);
-        values[STAT_2]!.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+        values[STAT_2]!.replace_text(NeuroNet_Text());
 
-        factions.clear();
+        factions.Clear();
         count = 0;
-        foreach (ref FLPACKET_REPRELATION feeling in stats.feelings)
+        foreach (FLPACKET_REPRELATION feeling in stats.feelings)
         {
-            byte state = 0;
-            if (Player_GetVisitedState(feeling.group, ref state) && (state & VISITED_SEEN) != 0 &&
+            VisitFlags state = VisitFlags.NONE;
+            if (Player_GetVisitedState(feeling.group, ref state) && (state & VisitFlags.SEEN) != 0 &&
                 !Reputation.IsStoryFaction(feeling.group))
             {
-                factions.push_back(new PlayerInfoFaction { faction = feeling.group, reputation = feeling.feeling });
+                factions.Add(new PlayerInfoFaction { faction = feeling.group, reputation = feeling.feeling });
                 count++;
             }
         }
         sort();
-        scrollBar!.handle_message(SCROLL_SET_RANGE, 0, count - 1);
+        scrollBar!.set_scroll_range(0, count - 1);
     }
 
     public void show_infocard(int index)
     {
-        if (factions.empty())
+        if (factions.Count == 0)
         {
             return;
         }
@@ -356,7 +354,7 @@ public partial class NN_PlayerInfo
             return;
         }
 
-        title!.set_text_resource(Reputation.get_name(faction.faction));
+        title!.replace_text_ids(Reputation.get_name(faction.faction));
         for (int i = 0; i < STAT_LINES; i++)
         {
             values[i]!.hide();
@@ -367,7 +365,7 @@ public partial class NN_PlayerInfo
         closeInfocardText!.show();
 
         RenderDisplayList list = new RenderDisplayList();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         RichText_ReadInfocard(ids, list);
         infocard.clear();
         infocard.append(list);
@@ -445,9 +443,9 @@ internal static partial class NN_PlayerInfo_cpp
     internal static void DimBar(StaticControl? bar, float edge, float end)
     {
         Vector size = bar!.size;
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
 
         Transform world = new Transform(bar.transform.Orientation, bar.transform.Translation + bar.offset);
         glWorldTransform(null, world);
@@ -462,13 +460,13 @@ internal static partial class NN_PlayerInfo_cpp
         glVertex3f(end, size.Y, 0.001f);
         glEnd();
 
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        ClientDALib.Renderer!.RenderInstance(interfaceCamera, bar.@object.get_instance(), 1.0f, 0, null, null);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+        RenderHost.Renderer.RenderInstance(interfaceCamera, bar.@object.get_instance(), 1.0f, 0, null, null);
     }
 
     internal static void SetNumber(TextControl? control, int value)
     {
-        NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, CFormat.Swprintf("%d", value));
-        control!.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+        NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, $"{value}");
+        control!.replace_text(NeuroNet_Text());
     }
 }

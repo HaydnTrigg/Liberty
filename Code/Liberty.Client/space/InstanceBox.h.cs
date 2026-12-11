@@ -15,8 +15,8 @@ public partial class InstanceBox
     public float get_instance_sphere(int instance, ref Vector center)
     {
         float radius = 0.0f;
-        DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
-        center = DALib.Engine.GetTransform(instance).RotateTranslate(center);
+        EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+        center = EngineHost.Engine.GetTransform(instance).RotateTranslate(center);
         return radius;
     }
 

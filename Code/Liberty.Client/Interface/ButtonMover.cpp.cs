@@ -14,7 +14,7 @@ public partial interface ButtonMover
 {
     void Add(WinControl? window, in Vector from, in Vector to)
     {
-        moves.push_back(new Move(window, from, to));
+        moves.Add(new Move(window, from, to));
     }
 
     void Begin(float duration)
@@ -22,7 +22,7 @@ public partial interface ButtonMover
         this.duration = duration;
         moving = true;
         elapsed = 0.0f;
-        moves.clear();
+        moves.Clear();
     }
 
     void Update()
@@ -43,7 +43,7 @@ public partial interface ButtonMover
         foreach (Move move in moves)
         {
             Vector offset = move.from + (move.to - move.from) * t;
-            move.window!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+            move.window!.set_model_offset(offset);
         }
 
         if (!moving)
@@ -68,7 +68,7 @@ public partial interface ButtonMover
         foreach (Move move in moves)
         {
             Vector offset = move.to;
-            move.window!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+            move.window!.set_model_offset(offset);
         }
         MoveDone();
     }
@@ -86,7 +86,7 @@ public partial interface ButtonScaler
 {
     void Add(WinControl? window, float from, float to)
     {
-        scales.push_back(new Scale(window, from, to));
+        scales.Add(new Scale(window, from, to));
     }
 
     void Begin(float duration)
@@ -94,7 +94,7 @@ public partial interface ButtonScaler
         this.duration = duration;
         scaling = true;
         elapsed = 0.0f;
-        scales.clear();
+        scales.Clear();
     }
 
     void Update()
@@ -119,10 +119,10 @@ public partial interface ButtonScaler
             {
                 int instance = scale.window.@object.instance;
                 Transform transform = Transform.Identity;
-                transform.Translation = DALib.Engine.GetTransform(instance).Translation;
+                transform.Translation = EngineHost.Engine.GetTransform(instance).Translation;
                 transform.Orientation.Scale(value);
-                DALib.Engine.SetTransform(instance, transform);
-                DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                EngineHost.Engine.SetTransform(instance, transform);
+                EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
             }
         }
 

@@ -14,24 +14,25 @@ public static partial class Exclusion
 
         protected virtual void Destruct()
         {
-            foreach (Exclusion.AsteroidExclusionZone? zone in zones)
+            foreach (Exclusion.AsteroidExclusionZone zone in zones)
             {
-                zone?.Delete();
+                zone.Delete();
             }
-            zones.clear();
+            zones.Clear();
         }
 
         public void Delete() => Destruct();
 
         public override void push_back(Universe.IZone? zone, Universe.IZone? field_zone)
         {
-            zones.push_back(new Exclusion.AsteroidExclusionZone());
-            zones.back()!.set_zone(zone);
+            Exclusion.AsteroidExclusionZone exclusion = new();
+            zones.Add(exclusion);
+            exclusion.set_zone(zone);
         }
 
         public Exclusion.AsteroidExclusionZone? back()
         {
-            return zones.back();
+            return zones[^1];
         }
 
         public override bool is_excluded(in Vector position, Exclusion.ExcludeObjectType type, ref float density)
@@ -56,7 +57,7 @@ public static partial class Exclusion
             {
                 zone!.update_dist(viewpoint);
             }
-            Std.sort<Exclusion.AsteroidExclusionZone?>(zones.begin(), zones.end(), nearer);
+            zones.SortAsVisualCpp(nearer);
         }
 
         private bool is_cliasteroid_excluded(in Vector position, ref float density)
@@ -64,16 +65,17 @@ public static partial class Exclusion
             density = -1.0f;
 
             bool excluded = false;
-            for (StdVector<Exclusion.AsteroidExclusionZone?>.Iterator it = zones.begin(); !excluded && it != zones.end(); ++it)
+            for (int index = 0; !excluded && index < zones.Count; index++)
             {
-                if (it.Value!.distance > maxCliAsteroidDistanceSquared)
+                Exclusion.AsteroidExclusionZone zone = zones[index];
+                if (zone.distance > maxCliAsteroidDistanceSquared)
                 {
                     break;
                 }
-                excluded = it.Value.zone!.get_immersion(position) != 0.0f;
-                if (excluded && it.Value.emptyCubeFrequency >= 0.0f)
+                excluded = zone.zone!.get_immersion(position) != 0.0f;
+                if (excluded && zone.emptyCubeFrequency >= 0.0f)
                 {
-                    density = it.Value.emptyCubeFrequency;
+                    density = zone.emptyCubeFrequency;
                     excluded = false;
                 }
             }
@@ -128,10 +130,10 @@ public static partial class Exclusion
         {
             bool excluded = false;
 
-            for (StdVector<Exclusion.AsteroidExclusionZone?>.Iterator it = zones.begin(); !excluded && it != zones.end(); ++it)
+            for (int index = 0; !excluded && index < zones.Count; index++)
             {
-                Exclusion.AsteroidExclusionZone? zone = it.Value;
-                if (zone!.distance > maxDynamicAsteroidDistanceSquared)
+                Exclusion.AsteroidExclusionZone zone = zones[index];
+                if (zone.distance > maxDynamicAsteroidDistanceSquared)
                 {
                     break;
                 }
@@ -250,32 +252,32 @@ public static partial class Exclusion
 
         protected virtual void Destruct()
         {
-            foreach (Exclusion.NebulaExclusionZone? zone in zones)
+            foreach (Exclusion.NebulaExclusionZone zone in zones)
             {
-                zone?.Delete();
+                zone.Delete();
             }
-            zones.clear();
+            zones.Clear();
         }
 
         public void Delete() => Destruct();
 
         public Exclusion.NebulaExclusionZone? back()
         {
-            return zones.back();
+            return zones[^1];
         }
 
         public override void push_back(Universe.IZone? zone, Universe.IZone? nebula_zone)
         {
-            zones.push_back(new Exclusion.NebulaExclusionZone());
+            zones.Add(new Exclusion.NebulaExclusionZone());
 
             bool inside = back()!.set_zone(zone, nebula_zone);
             if (zone!.get_edge_fraction() <= 0.0f)
             {
-                COMMON_ERROR("Common/ExclusionZoneMgr.cpp", 307, "DATA ERROR: edge fraction must be added to exclusion zone %u inorder for transitions to work", zone.get_id());
+                COMMON_ERROR("Common/ExclusionZoneMgr.cpp", 307, $"DATA ERROR: edge fraction must be added to exclusion zone {zone.get_id()} inorder for transitions to work");
             }
             if (!inside)
             {
-                COMMON_ERROR("Common/ExclusionZoneMgr.cpp", 311, "DATA ERROR: exclusion zone %u not inside nebula", zone.get_id());
+                COMMON_ERROR("Common/ExclusionZoneMgr.cpp", 311, $"DATA ERROR: exclusion zone {zone.get_id()} not inside nebula");
             }
         }
 
@@ -302,7 +304,7 @@ public static partial class Exclusion
             {
                 zone!.update_dist(viewpoint);
             }
-            Std.sort<Exclusion.NebulaExclusionZone?>(zones.begin(), zones.end(), nearer);
+            zones.SortAsVisualCpp(nearer);
         }
 
         public bool is_in_exclusion_zone(in Vector position, ref Exclusion.NebulaExclusionZone? found, ref float immersion, bool check_distance)
@@ -369,14 +371,13 @@ public static partial class Exclusion
 
             if ((int)new_zone!.get_shape() != ZONE_SPHERE)
             {
-                COMMON_ERROR("Common/ExclusionZoneMgr.cpp", 419, "DATA ERROR: nebula exclusion zones may only be SPHERE shaped\n %u is not a sphere zone", new_zone.get_id());
+                COMMON_ERROR("Common/ExclusionZoneMgr.cpp", 419, $"DATA ERROR: nebula exclusion zones may only be SPHERE shaped\n {new_zone.get_id()} is not a sphere zone");
             }
 
             float immersion = nebula_zone!.get_immersion(zone!.get_position());
             if (!(immersion >= 1.0f))
             {
-                COMMON_ERROR("Common/ExclusionZoneMgr.cpp", 427, "DATA ERROR: nebula exclusion zone (%u) is not fully inside nebula zone (%u)\n", new_zone.get_id(),
-                    nebula_zone.get_id());
+                COMMON_ERROR("Common/ExclusionZoneMgr.cpp", 427, $"DATA ERROR: nebula exclusion zone ({new_zone.get_id()}) is not fully inside nebula zone ({nebula_zone.get_id()})\n");
             }
             return immersion > 0.0f;
         }
@@ -393,13 +394,13 @@ internal static partial class ExclusionZoneMgr_cpp
     internal const int ZONE_SPHERE = 1;
     internal const int ZONE_ELLIPSOID = 2;
 
-    internal static bool nearer(Exclusion.AsteroidExclusionZone? a, Exclusion.AsteroidExclusionZone? b)
+    internal static bool nearer(Exclusion.AsteroidExclusionZone a, Exclusion.AsteroidExclusionZone b)
     {
-        return a!.distance < b!.distance;
+        return a.distance < b.distance;
     }
 
-    internal static bool nearer(Exclusion.NebulaExclusionZone? a, Exclusion.NebulaExclusionZone? b)
+    internal static bool nearer(Exclusion.NebulaExclusionZone a, Exclusion.NebulaExclusionZone b)
     {
-        return a!.distance < b!.distance;
+        return a.distance < b.distance;
     }
 }

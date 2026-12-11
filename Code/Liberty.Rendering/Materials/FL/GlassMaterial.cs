@@ -10,7 +10,7 @@ public sealed class GlassMaterial : StandardMaterial
 
     public override string TypeName => Type;
 
-    public override uint Flags => MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
 
     public override bool Apply(MaterialContext? context)
     {
@@ -27,7 +27,7 @@ public sealed class GlassMaterial : StandardMaterial
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         pipeline.SetRenderState(RenderState.CullMode, D3D8Values.CullCounterClockwise);
         GraphicsResult result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);

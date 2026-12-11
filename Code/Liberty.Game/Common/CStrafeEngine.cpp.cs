@@ -58,7 +58,7 @@ public partial class CStrafeEngine
                 force = -owner!.get_orientation().GetJ();
                 break;
             default:
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Common/CStrafeEngine.cpp", 71, "No strafe direction!");
+                GameLog.Error("Common/CStrafeEngine.cpp(71) : *** ERROR: No strafe direction!");
                 return;
         }
         force *= owner!.shiparch()!.strafeForce;

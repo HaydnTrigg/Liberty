@@ -19,7 +19,7 @@ public interface IMaterial
 
     bool Unapply(MaterialContext? context);
 
-    bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags);
+    bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags);
 
     string Name { get; }
 
@@ -29,7 +29,7 @@ public interface IMaterial
 
     uint PassCount { get; }
 
-    uint Flags { get; }
+    MaterialFlags Flags { get; }
 
     int OptionCount { get; }
 
@@ -40,36 +40,44 @@ public interface IMaterial
     bool SetOptionValue(int index, in MaterialOptionValue value);
 }
 
-public static class MaterialFlags
+[Flags]
+public enum MaterialFlags : uint
 {
-    public const uint TwoSided = 0x01;
+    None = 0,
 
-    public const uint Translucent = 0x02;
+    TwoSided = 0x01,
 
-    public const uint OpacityPass = 0x08;
+    Translucent = 0x02,
 
-    public const uint Batched = 0x10;
+    OpacityPass = 0x08,
 
-    public const uint ApplyPerPrimitive = 0x20;
+    Batched = 0x10,
+
+    ApplyPerPrimitive = 0x20,
 }
 
-public static class MaterialRenderFlags
+[Flags]
+public enum MaterialRenderFlags : uint
 {
-    public const uint DontClip = 0x0002;
+    None = 0,
 
-    public const uint PersistentVertices = 0x0004;
+    DontClip = 0x0002,
 
-    public const uint PersistentIndices = 0x0008;
+    PersistentVertices = 0x0004,
 
-    public const uint HasDepth = 0x0020;
+    PersistentIndices = 0x0008,
 
-    public const uint Sorted = 0x0040;
+    HasDepth = 0x0020,
 
-    public const uint NoVertexBuffer = 0x0080;
+    Sorted = 0x0040,
 
-    public const uint Prebound = 0x0100;
+    NoVertexBuffer = 0x0080,
 
-    public const uint NoAlphaTest = 0x0400;
+    Prebound = 0x0100,
+
+    KeepTransforms = 0x0200,
+
+    NoAlphaTest = 0x0400,
 }
 
 public readonly record struct MaterialVertexBuffer(uint Handle, uint BaseVertex);

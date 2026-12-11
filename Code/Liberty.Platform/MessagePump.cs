@@ -2,7 +2,7 @@ using Liberty.Platform.Interop;
 
 namespace Liberty.Platform;
 
-public static unsafe class MessagePump
+public static class MessagePump
 {
     private static bool quit;
     private static int quitCode;
@@ -15,10 +15,9 @@ public static unsafe class MessagePump
             return false;
         }
         GameWindow.BeforePump();
-        Message message;
-        while (User32.PeekMessageW(&message, 0, 0, 0, User32.PeekNoRemove) != 0)
+        while (User32.PeekMessageW(out Message message, 0, 0, 0, User32.PeekNoRemove))
         {
-            if (User32.GetMessageW(&message, 0, 0, 0) == 0)
+            if (User32.GetMessageW(out message, 0, 0, 0) == 0)
             {
                 quit = true;
                 quitCode = (int)message.WParam;
@@ -29,8 +28,8 @@ public static unsafe class MessagePump
             {
                 continue;
             }
-            User32.TranslateMessage(&message);
-            User32.DispatchMessageW(&message);
+            User32.TranslateMessage(message);
+            User32.DispatchMessageW(message);
         }
         exitCode = 0;
         return true;
@@ -43,7 +42,7 @@ public static unsafe class MessagePump
         try
         {
             nint native = handle.SafeWaitHandle.DangerousGetHandle();
-            return User32.MsgWaitForMultipleObjects(1, &native, 0, milliseconds, User32.QueueAllInput);
+            return User32.MsgWaitForMultipleObjects(1, native, 0, milliseconds, User32.QueueAllInput);
         }
         finally
         {

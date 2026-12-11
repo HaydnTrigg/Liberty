@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -5,9 +6,9 @@ public partial interface StateMachineGroup : StateMachineMessageHandler
 {
     StateMachineGroup_State StateMachineGroup_state { get; }
 
-    ref StdList<StateMachineMessageHandler?> machines => ref StateMachineGroup_state.machines;
+    LinkedList<StateMachineMessageHandler?> machines => StateMachineGroup_state.machines;
 
-    ref StdList<StdList<StateMachineMessageHandler?>.Iterator> dying => ref StateMachineGroup_state.dying;
+    List<LinkedListNode<StateMachineMessageHandler?>> dying => StateMachineGroup_state.dying;
 
     void remove_state_machine(StateMachineMessageHandler? machine);
 
@@ -16,6 +17,6 @@ public partial interface StateMachineGroup : StateMachineMessageHandler
 
 public partial class StateMachineGroup_State
 {
-    internal StdList<StateMachineMessageHandler?> machines = new();
-    internal StdList<StdList<StateMachineMessageHandler?>.Iterator> dying = new();
+    internal LinkedList<StateMachineMessageHandler?> machines = [];
+    internal List<LinkedListNode<StateMachineMessageHandler?>> dying = [];
 }

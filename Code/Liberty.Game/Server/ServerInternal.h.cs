@@ -24,11 +24,6 @@ public static partial class Globals
 
     public const uint ID_MASK = 0x3FFFFFFF;
 
-    public static void CopyTruncated(ref string dest, int size, string? source)
-    {
-        dest = Text.Fit(source, size - 1);
-    }
-
     public static T? CObjectCast<T>(CObject? @object) where T : CObject
     {
         uint bits = (uint)CObjectClassOf<T>.value;
@@ -40,13 +35,7 @@ public static partial class Globals
         return @base != null ? CObjectCast<T>(@base.cobj) : null;
     }
 
-    public static IClient? pClient;
-    public static IChatClient? pChatClient;
-    public static string initialWorld { get; set => field = Text.Fit(value, 259); } = "";
-
     public const ushort CHAT_STYLE_UNIVERSE = 0xD681;
-
-    public static bool allowPvP = true;
 
     public static GameObject? FindGameObject(uint id)
     {
@@ -60,15 +49,25 @@ public static partial class Globals
     }
 }
 
+public sealed partial class ServerModule
+{
+
+    internal IClient? pClient;
+    internal IChatClient? pChatClient;
+    internal string initialWorld = "";
+
+    internal bool allowPvP = true;
+}
+
 public static partial class ServerInternal_h
 {
 
-    public static void SERVER_ERROR(string file, int line, string format, params object?[] args) =>
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: " + format, [file, line, .. args]);
+    public static void SERVER_ERROR(string file, int line, string message) =>
+        GameLog.Error($"{file}({line}) : *** ERROR: {message}");
 
-    public static void SERVER_WARNING(string file, int line, string format, params object?[] args) =>
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: " + format, [file, line, .. args]);
+    public static void SERVER_WARNING(string file, int line, string message) =>
+        GameLog.Warning($"{file}({line}) : *** WARNING: {message}");
 
-    public static void SERVER_LOG(string format, params object?[] args) =>
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "LOG: " + format, args);
+    public static void SERVER_LOG(string message) =>
+        GameLog.Notice("LOG: " + message);
 }

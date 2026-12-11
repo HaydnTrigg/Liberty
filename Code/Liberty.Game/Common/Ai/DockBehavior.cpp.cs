@@ -172,7 +172,7 @@ public partial class DockBehavior
             formation_offset = default;
             directed = false;
             Vector mount = default;
-            if (owner.get_hardpoint("hpmount", ref mount, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Matrix3>()) == 0)
+            if (owner.get_hardpoint("hpmount", ref mount) == 0)
             {
                 ref readonly Matrix3 orientation = ref state.info.get_orientation();
                 Vector relative = mount - state.info.get_center();
@@ -236,7 +236,7 @@ public partial class DockBehavior
 
     protected bool can_dock_with(IObjRW? obj)
     {
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         obj.get_type(ref type);
         if ((type & DOCKABLE_TYPES) != 0)
         {
@@ -706,7 +706,7 @@ public partial class DockBehavior
                         {
                             set_dock_state(4);
                             requested = true;
-                            owner.request_event((uint)type, target.get().get_id(), param, 0, this);
+                            owner.request_event((uint)type, target.get().get_id(), param, false, this);
                             break;
                         }
                         set_dock_state(6);

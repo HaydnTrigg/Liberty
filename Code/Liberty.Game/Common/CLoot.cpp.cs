@@ -13,7 +13,7 @@ public partial class CLoot
         ownerSafeTime = 0.0f;
         canAiTractor = true;
         temporary = false;
-        type = 0x10000000;
+        type = OBJ_LOOT;
     }
 
     public virtual void init(CLoot.CreateParms parms)
@@ -38,7 +38,7 @@ public partial class CLoot
         parms.unmoveable = false;
         parms.mass = archetype.mass;
         parms.system = get_object_database().get_system().get_id();
-        parms.collisionGroup = CRuntime._itoa((int)(owner != 0 ? owner : id), 24);
+        parms.collisionGroup = PhySys.CollisionGroupOf(owner != 0 ? owner : id);
         parms.animTechnique = 2;
         PhySys.BuildIVP_Real(this, parms);
         if (physical != null)
@@ -48,12 +48,11 @@ public partial class CLoot
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: CLoot::init_physics() failed for %s (containing %s). Verify 'DA_archeytpe' data! NOT ignorable.",
-                "Common/CLoot.cpp", 62, get_archetype().archID.get_string(), contentsArch.archID.get_string());
+            GameLog.Error($"Common/CLoot.cpp(62) : *** ERROR: CLoot::init_physics() failed for {get_archetype().archID.get_string()} (containing {contentsArch.archID.get_string()}). Verify 'DA_archeytpe' data! NOT ignorable.");
         }
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
         update_zones();
         if (ownerSafeTime > 0.0f)
@@ -61,7 +60,7 @@ public partial class CLoot
             ownerSafeTime -= delta;
             if (ownerSafeTime <= 0.0f)
             {
-                string group = Text.Fit(CRuntime._itoa((int)id, 24), 8 - 1);
+                string group = PhySys.CollisionGroupOf(id);
                 PhySys.SetCollisionGroup(this, group);
             }
         }

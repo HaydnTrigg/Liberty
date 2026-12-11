@@ -1,17 +1,21 @@
+using System.Linq;
+using System.Collections.Generic;
+using System.IO;
+using System;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.Archetype_cpp;
 
 public static partial class Globals
 {
-    public static uint DecodeType(string? name)
+    public static ObjectType DecodeType(string? name)
     {
-        uint type = default;
+        ObjectType type = OBJ_NONE;
         if (FindName(OBJECT_TYPES, name, ref type))
         {
             return type;
         }
-        COMMON_WARNING("Common/Archetype.cpp", 768, "unknown OBJECT_TYPE = '%s'\n", name);
+        COMMON_WARNING("Common/Archetype.cpp", 768, $"unknown OBJECT_TYPE = '{name}'\n");
         return 0;
     }
 }
@@ -20,13 +24,12 @@ public static partial class Archetype
 {
     public static ushort LargeIDToSmallID(uint id)
     {
-        StdMap<uint, ushort>.Iterator it = largeToSmall.find(id);
-        return it != largeToSmall.end() ? it.Value.second : (ushort)0;
+        return largeToSmall.GetValueOrDefault(id);
     }
 
     public static uint SmallIDToLargeID(ushort id)
     {
-        if (id != 0 && id <= smallToLarge.size())
+        if (id != 0 && id <= smallToLarge.Count)
         {
             return smallToLarge[id - 1];
         }
@@ -53,43 +56,65 @@ public static partial class Archetype
 
     public static bool Load(global::Liberty.Files.FileSystems.FileSystem? file_system, ref int archetype, ref Liberty.Engine.Scene.Animation.ScriptSet? script)
     {
-        if (DALib.Anim != null && !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref script) && script == null)
+        if (EngineHost.Anim != null && script == null)
         {
-            script = DALib.Anim.CreateScriptSetArchetype(file_system!);
+            script = EngineHost.Anim.CreateScriptSetArchetype(file_system!);
         }
+        return Load(file_system, ref archetype);
+    }
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref archetype))
+    public static bool Load(global::Liberty.Files.FileSystems.FileSystem? file_system, ref int archetype)
+    {
+        string name = file_system!.GetFileName();
+        archetype = EngineHost.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(name));
+        if (archetype == -1)
         {
-            string name;
-            name = Text.Fit(file_system!.GetFileName(), 256 - 1);
-            archetype = DALib.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(name));
-            if (archetype == -1)
-            {
-                archetype = DALib.Engine.CreateArchetype(global::Liberty.Engine.Scene.PartName.Of(name), file_system);
-            }
+            archetype = EngineHost.Engine.CreateArchetype(global::Liberty.Engine.Scene.PartName.Of(name), file_system);
         }
         return true;
     }
 
     public static bool Load(string? file, ref int archetype, ref Liberty.Engine.Scene.Animation.ScriptSet? script)
     {
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref archetype) && global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref script))
+        global::Liberty.Files.FileSystems.FileSystem? file_system = null;
+        try
         {
-            archetype = DALib.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
-            if (archetype != -1)
-            {
-                return true;
-            }
+            return open_file_system(file, out file_system) && Load(file_system, ref archetype, ref script);
+        }
+        finally
+        {
+            file_system?.Release();
+        }
+    }
+
+    public static bool Load(string? file, ref int archetype)
+    {
+        archetype = EngineHost.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
+        if (archetype != -1)
+        {
+            return true;
         }
 
-        using ComPtr<global::Liberty.Files.FileSystems.FileSystem> file_system = new();
-        var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
-        if (DALib.Data!.CreateInstance(desc, out file_system.Out()) != global::Liberty.Files.FileSystems.GenResult.Ok)
+        global::Liberty.Files.FileSystems.FileSystem? file_system = null;
+        try
         {
-            COMMON_WARNING("Common/Archetype.cpp", 894, "failed to open archetype (%s) file system\n", file);
+            return open_file_system(file, out file_system) && Load(file_system, ref archetype);
+        }
+        finally
+        {
+            file_system?.Release();
+        }
+    }
+
+    private static bool open_file_system(string? file, out global::Liberty.Files.FileSystems.FileSystem? file_system)
+    {
+        var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
+        if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out file_system) != global::Liberty.Files.FileSystems.GenResult.Ok)
+        {
+            COMMON_WARNING("Common/Archetype.cpp", 894, $"failed to open archetype ({file}) file system\n");
             return false;
         }
-        return Load(file_system.ptr, ref archetype, ref script);
+        return true;
     }
 }
 
@@ -120,9 +145,9 @@ public static partial class Archetype
             {
                 cliObj.Release();
             }
-            foreach (ref StdPair<uint, PhyArch.Part> entry in phyParts)
+            foreach (PhyArch.Part part in phyParts.Values)
             {
-                entry.second.Delete();
+                part.Delete();
             }
         }
 
@@ -134,15 +159,15 @@ public static partial class Archetype
             {
                 if (archName.value.Length == 0)
                 {
-                    COMMON_ERROR("Common/Archetype.cpp", 963, "Cannot create_instance(). Archetype (%s) has no file assigned. NOT IGNORABLE!\n", archID.get_string());
+                    COMMON_ERROR("Common/Archetype.cpp", 963, $"Cannot create_instance(). Archetype ({archID.get_string()}) has no file assigned. NOT IGNORABLE!\n");
                 }
                 else
                 {
-                    COMMON_ERROR("Common/Archetype.cpp", 967, "Cannot create_instance(). Archetype (%s) file isn't loaded/valid: %s.  NOT IGNORABLE!\n", archID.get_string(), archName.value);
+                    COMMON_ERROR("Common/Archetype.cpp", 967, $"Cannot create_instance(). Archetype ({archID.get_string()}) file isn't loaded/valid: {archName.value}.  NOT IGNORABLE!\n");
                 }
                 return -1;
             }
-            return DALib.Engine.CreateInstance(engineIndex, handler);
+            return EngineHost.Engine.CreateInstance(engineIndex, handler);
         }
 
         public virtual bool read(INI_Reader ini)
@@ -235,7 +260,7 @@ public static partial class Archetype
                 }
                 else
                 {
-                    COMMON_WARNING("Common/Archetype.cpp", 1073, "missing Archetype file %s\n", archName.value);
+                    COMMON_WARNING("Common/Archetype.cpp", 1073, $"missing Archetype file {archName.value}\n");
                 }
             }
             AddRef();
@@ -247,7 +272,7 @@ public static partial class Archetype
             scriptIndex = null;
             if (engineIndex != -1)
             {
-                DALib.Engine.ReleaseArchetype(engineIndex);
+                EngineHost.Engine.ReleaseArchetype(engineIndex);
             }
             free_physical_representation();
             engineIndex = -1;
@@ -265,33 +290,21 @@ public static partial class Archetype
                 return;
             }
 
-            string drive;
-            string dir;
-            string fname;
-            string ext;
-            CRuntime._splitpath(archName.value, out drive, out dir, out fname, out ext);
-            drive = Text.Fit(drive, 4 - 1);
-            dir = Text.Fit(dir, CRuntime.MAX_PATH - 1);
-            fname = Text.Fit(fname, 256 - 1);
-            ext = Text.Fit(ext, 256 - 1);
-            if (CRuntime.StrICmp(ext, ".sph") == 0)
+            if (string.Equals(Path.GetExtension(archName.value), ".sph", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
 
-            string path;
-            path = CRuntime._makepath(drive, dir, fname, "sur");
-
-            PhyArch.LoadSurfaces(path, phyParts);
+            PhyArch.LoadSurfaces(Path.ChangeExtension(archName.value, ".sur"), phyParts);
         }
 
         protected void free_physical_representation()
         {
-            foreach (ref StdPair<uint, PhyArch.Part> entry in phyParts)
+            foreach (PhyArch.Part part in phyParts.Values)
             {
-                entry.second.Delete();
+                part.Delete();
             }
-            phyParts.clear();
+            phyParts.Clear();
         }
 
         public void AddRef()
@@ -310,8 +323,7 @@ public static partial class Archetype
 
         public PhyArch.Part? get_phy_part(uint part)
         {
-            StdMap<uint, PhyArch.Part>.Iterator it = phyParts.find(part);
-            return it != phyParts.end() ? it.Value.second : null;
+            return phyParts.GetValueOrDefault(part);
         }
     }
 }
@@ -323,7 +335,7 @@ public static partial class Archetype
         uint count = simples.Count();
 
         INI_Reader ini = new();
-        if (ini.open(file_name, false))
+        if (ini.open(file_name))
         {
             while (ini.read_header())
             {
@@ -398,15 +410,13 @@ public static partial class Archetype
                 Archetype.DockHardpointInfo dock = new();
                 int type = default;
                 dock.type = FindName(DOCK_TYPES, ini.get_value_string(0), ref type) ? type : 0;
-                string hardpoint;
-                hardpoint = Text.Fit(ini.get_value_string(1), 256 - 1);
-                dock.hardpoint = new CacheString(CRuntime._strlwr(hardpoint));
+                dock.hardpoint = new CacheString(ini.get_value_string(1)!.ToLowerInvariant());
                 dock.radius = ini.get_value_float(2);
                 if (!ini.is_value_empty(3))
                 {
                     dock.animation = new CacheString(ini.get_value_string(3));
                 }
-                dockInfo.push_back(dock);
+                dockInfo.Add(dock);
             }
             else if (ini.is_value("fuse"))
             {
@@ -414,18 +424,18 @@ public static partial class Archetype
                 fuse.fuse = new ID_String(ini.get_value_string(0));
                 fuse.fuseT = ini.get_value_float(1);
                 fuse.hitPts = ini.get_value_float(2);
-                fuseIgnitions.push_back(fuse);
+                fuseIgnitions.Add(fuse);
             }
             else if (ini.is_value("shield_link"))
             {
-                shieldLinks.push_back(new Archetype.ShieldLink());
-                Archetype.ShieldLink link = shieldLinks.back();
+                Archetype.ShieldLink link = new();
+                shieldLinks.Add(link);
                 link.shieldArch = new ID_String(ini.get_value_string(0));
                 link.shieldID = shieldIDMaker.CreateShieldID();
                 link.hardpoint = new CacheString(ini.get_value_string(1));
                 for (uint i = 2; !ini.is_value_empty(i); i++)
                 {
-                    link.linkedHardpoints.push_back(new CacheString(ini.get_value_string(i)));
+                    link.linkedHardpoints.Add(new CacheString(ini.get_value_string(i)));
                 }
             }
             else if (ini.is_value("nomad"))
@@ -476,9 +486,9 @@ public static partial class Archetype
             return null;
         }
 
-        public void get_undamaged_collision_group_list(StdList<CollisionGroupDesc> groups)
+        public void get_undamaged_collision_group_list(List<CollisionGroupDesc> groups)
         {
-            groups.clear();
+            groups.Clear();
 
             Archetype.CollisionGroup? group = null;
             while (traverse_groups(ref group))
@@ -486,7 +496,7 @@ public static partial class Archetype
                 CollisionGroupDesc desc = default;
                 desc.id = group!.id;
                 desc.health = 1.0f;
-                groups.push_back(desc);
+                groups.Add(desc);
             }
         }
     }
@@ -606,12 +616,12 @@ public static partial class Archetype
                 HpAttachmentType type = DecodeHpType(ini.get_value_string(0));
                 if (type != HP_NONE)
                 {
-                    hpTypes.push_back(new HpType());
-                    HpType hp = hpTypes.back();
+                    HpType hp = new();
+                    hpTypes.Add(hp);
                     hp.type = type;
                     for (uint i = 1; !ini.is_value_empty(i); i++)
                     {
-                        hp.hardpoints.push_back(new CacheString(ini.get_value_string(i)));
+                        hp.hardpoints.Add(new CacheString(ini.get_value_string(i)));
                     }
                 }
             }
@@ -639,7 +649,7 @@ public static partial class Archetype
             maxBankAngle = other.maxBankAngle;
         }
 
-        public StdVector<CacheString>? get_legal_hps(HpAttachmentType type)
+        public List<CacheString>? get_legal_hps(HpAttachmentType type)
         {
             foreach (HpType hp in hpTypes)
             {
@@ -654,10 +664,10 @@ public static partial class Archetype
 
     public static int LoadShips(string? file_name, bool redefine, Archetype.ICliObjFactory? factory)
     {
-        int count = ships.map.size();
+        int count = ships.map.Count;
 
         INI_Reader ini = new();
-        if (ini.open(file_name, false))
+        if (ini.open(file_name))
         {
             Archetype.Ship? arch = null;
             SubObjectID.CollGroupIdMaker groupIDs = new();
@@ -705,7 +715,7 @@ public static partial class Archetype
                             }
                             else
                             {
-                                COMMON_WARNING("Common/Archetype.cpp", 1579, "'inherit' failed. couldn't find %s", id.get_string());
+                                COMMON_WARNING("Common/Archetype.cpp", 1579, $"'inherit' failed. couldn't find {id.get_string()}");
                             }
                         }
                         else
@@ -725,7 +735,7 @@ public static partial class Archetype
                         }
                         else
                         {
-                            COMMON_WARNING("Common/Archetype.cpp", 1600, "[Ship] nickname = %s value is not unique. Aborted second version.", arch.archID.get_string());
+                            COMMON_WARNING("Common/Archetype.cpp", 1600, $"[Ship] nickname = {arch.archID.get_string()} value is not unique. Aborted second version.");
                         }
                         arch.Delete();
                         arch = null;
@@ -742,7 +752,7 @@ public static partial class Archetype
                         }
                         else
                         {
-                            COMMON_WARNING("Common/Archetype.cpp", 1617, "[Ship] nickname = %s: Exceeds maximum collision group", arch.archID.get_string());
+                            COMMON_WARNING("Common/Archetype.cpp", 1617, $"[Ship] nickname = {arch.archID.get_string()}: Exceeds maximum collision group");
                         }
                     }
                 }
@@ -763,7 +773,7 @@ public static partial class Archetype
                 }
             }
         }
-        return ships.map.size() - count;
+        return ships.map.Count - count;
     }
 
     public static Archetype.Ship? GetShip(uint id)
@@ -843,10 +853,10 @@ public static partial class Archetype
 
     public static int LoadSolar(string? file_name, bool redefine, Archetype.ICliObjFactory? factory)
     {
-        int count = solars.map.size();
+        int count = solars.map.Count;
 
         INI_Reader ini = new();
-        if (ini.open(file_name, false))
+        if (ini.open(file_name))
         {
             Archetype.Solar? arch = null;
             SubObjectID.CollGroupIdMaker groupIDs = new();
@@ -923,12 +933,12 @@ public static partial class Archetype
                         }
                         else
                         {
-                            COMMON_WARNING("Common/Archetype.cpp", 1799, "[Solar] nickname = %s: Exceeds maximum collision group", arch.archID.get_string());
+                            COMMON_WARNING("Common/Archetype.cpp", 1799, $"[Solar] nickname = {arch.archID.get_string()}: Exceeds maximum collision group");
                         }
                     }
                     else
                     {
-                        COMMON_ERROR("Common/Archetype.cpp", 1804, "%s", "Attempt to load a solar group into a solar that wasn't loaded.\n");
+                        COMMON_ERROR("Common/Archetype.cpp", 1804, "Attempt to load a solar group into a solar that wasn't loaded.\n");
                     }
                 }
                 else if (ini.is_header("Explosion"))
@@ -944,7 +954,7 @@ public static partial class Archetype
                 }
             }
         }
-        return solars.map.size() - count;
+        return solars.map.Count - count;
     }
 
     public static Archetype.Solar? GetSolar(uint id)
@@ -994,7 +1004,7 @@ public static partial class Archetype
                 }
                 else
                 {
-                    COMMON_WARNING("Common/Archetype.cpp", 1865, "'inherit' failed. couldn't find %s", ini.get_value_string());
+                    COMMON_WARNING("Common/Archetype.cpp", 1865, $"'inherit' failed. couldn't find {ini.get_value_string()}");
                 }
             }
             else if (ini.is_value("use_count"))
@@ -1040,10 +1050,10 @@ public static partial class Archetype
 
     public static int LoadEquipment(string? file_name, bool redefine, Archetype.ICliObjFactory? factory)
     {
-        int count = equipment.map.size() + motors.map.size();
+        int count = equipment.map.Count + motors.map.Count;
 
         INI_Reader ini = new();
-        if (ini.open(file_name, false))
+        if (ini.open(file_name))
         {
             Archetype.Equipment? current = null;
 
@@ -1122,7 +1132,7 @@ public static partial class Archetype
         }
 
         Munition.LoadBeamArchIdx();
-        return equipment.map.size() + motors.map.size() - count;
+        return equipment.map.Count + motors.map.Count - count;
     }
 
     public static Archetype.Equipment? GetEquipment(uint id)
@@ -1157,7 +1167,7 @@ public static partial class Archetype
     {
         public LootCrate(Archetype.ICliObj? cli = null) : base(cli)
         {
-            type = (uint)ObjectTypeBits.OBJECT_LOOT;
+            type = OBJ_LOOT;
         }
     }
 }
@@ -1171,7 +1181,7 @@ public static partial class Archetype
             decayPerSecond = 0.0f;
             lootAppearance = null;
             podAppearance = null;
-            type = (uint)ObjectTypeBits.OBJECT_LOOT;
+            type = OBJ_LOOT;
         }
 
         public override bool read(INI_Reader ini)
@@ -1834,7 +1844,7 @@ public static partial class Archetype
                     HpAttachmentType type = DecodeHpType(ini.get_value_string(i));
                     if (type != HP_NONE)
                     {
-                        hpShieldTypes.push_back(type);
+                        hpShieldTypes.Add(type);
                     }
                 }
             }
@@ -1860,13 +1870,13 @@ public static partial class Archetype
 
         public int get_number_of_hp_types()
         {
-            int count = hpShieldTypes.size();
+            int count = hpShieldTypes.Count;
             return count != 0 ? count : NUM_SHIELD_HP_TYPES;
         }
 
         public HpAttachmentType get_hp_type_by_index(int index)
         {
-            int count = hpShieldTypes.size();
+            int count = hpShieldTypes.Count;
             if (count == 0)
             {
                 if (index >= 0 && index < NUM_SHIELD_HP_TYPES)
@@ -2034,7 +2044,7 @@ public static partial class Archetype
                     HpAttachmentType type = DecodeHpType(ini.get_value_string(i));
                     if (type != HP_NONE)
                     {
-                        hpGunTypes.push_back(type);
+                        hpGunTypes.Add(type);
                     }
                 }
             }
@@ -2073,13 +2083,13 @@ public static partial class Archetype
 
         public int get_number_of_hp_types()
         {
-            int count = hpGunTypes.size();
+            int count = hpGunTypes.Count;
             return count != 0 ? count : NUM_GUN_HP_TYPES;
         }
 
         public HpAttachmentType get_hp_type_by_index(int index)
         {
-            int count = hpGunTypes.size();
+            int count = hpGunTypes.Count;
             if (count == 0)
             {
                 if (index >= 0 && index < NUM_GUN_HP_TYPES)
@@ -2106,7 +2116,7 @@ public static partial class Archetype
             Archetype.Equipment? projectile = equipment.Get(projectileArchID.id);
             if (projectile == null || projectile.get_class_type() != AClassType.MUNITION)
             {
-                COMMON_ERROR("Common/Archetype.cpp", 2861, "Gun::get_munition_range() failed: Couldn't find [Munition] %s for [Gun] %s", projectileArchID.get_string(), archID.get_string());
+                COMMON_ERROR("Common/Archetype.cpp", 2861, $"Gun::get_munition_range() failed: Couldn't find [Munition] {projectileArchID.get_string()} for [Gun] {archID.get_string()}");
                 return munitionRange;
             }
 
@@ -2121,8 +2131,7 @@ public static partial class Archetype
             Archetype.MotorData? motor = motors.Get(munition.motorID.id);
             if (motor == null)
             {
-                COMMON_ERROR("Common/Archetype.cpp", 2877, "Gun::get_munition_range() failed: Couldn't find [Motor] %s for [Munition] %s for [Gun] %s",
-                    munition.motorID.get_string(), projectileArchID.get_string(), archID.get_string());
+                COMMON_ERROR("Common/Archetype.cpp", 2877, $"Gun::get_munition_range() failed: Couldn't find [Motor] {munition.motorID.get_string()} for [Munition] {projectileArchID.get_string()} for [Gun] {archID.get_string()}");
                 return munitionRange;
             }
 
@@ -2259,7 +2268,7 @@ public static partial class Archetype
             detonationDist = 0.0f;
             hpType = HP_GUN;
             cruiseDisruptor = false;
-            type = (uint)ObjectTypeBits.OBJECT_BULLET;
+            type = OBJ_BULLET;
         }
 
         public override bool read(INI_Reader ini)
@@ -2286,11 +2295,11 @@ public static partial class Archetype
             else if (ini.is_value("seeker"))
             {
                 string? value = ini.get_value_string();
-                if (CRuntime.StrICmp("dumb", value) == 0)
+                if (string.Equals("dumb", value, StringComparison.OrdinalIgnoreCase))
                 {
                     seeker = SeekerType.Dumb;
                 }
-                else if (CRuntime.StrICmp("lock", value) == 0)
+                else if (string.Equals("lock", value, StringComparison.OrdinalIgnoreCase))
                 {
                     seeker = SeekerType.Lock;
                 }
@@ -2298,7 +2307,7 @@ public static partial class Archetype
                 {
                     seeker = SeekerType.None;
                 }
-                type = seeker != SeekerType.None ? (uint)ObjectTypeBits.OBJECT_GUIDED : (uint)ObjectTypeBits.OBJECT_BULLET;
+                type = seeker != SeekerType.None ? OBJ_GUIDED : OBJ_BULLET;
             }
             else if (ini.is_value("time_to_lock"))
             {
@@ -2360,7 +2369,7 @@ public static partial class Archetype
             if (archName.value.Length == 0)
             {
                 engineIndex = BEAM_ARCH_INDEX;
-                DALib.Engine.HoldArchetype(engineIndex);
+                EngineHost.Engine.HoldArchetype(engineIndex);
                 refCount++;
                 return true;
             }
@@ -2377,7 +2386,7 @@ public static partial class Archetype
 
             if (engineIndex != -1)
             {
-                DALib.Engine.ReleaseArchetype(engineIndex);
+                EngineHost.Engine.ReleaseArchetype(engineIndex);
                 engineIndex = -1;
             }
             if (cliObj != null)
@@ -2390,7 +2399,7 @@ public static partial class Archetype
         {
             if (BEAM_ARCH_INDEX == -1)
             {
-                BEAM_ARCH_INDEX = DALib.Engine.AllocateArchetype(global::Liberty.Engine.Scene.PartName.Of("BEAM_ARCH"));
+                BEAM_ARCH_INDEX = EngineHost.Engine.AllocateArchetype(global::Liberty.Engine.Scene.PartName.Of("BEAM_ARCH"));
             }
         }
 
@@ -2398,7 +2407,7 @@ public static partial class Archetype
         {
             if (BEAM_ARCH_INDEX != -1)
             {
-                DALib.Engine.ReleaseArchetype(BEAM_ARCH_INDEX);
+                EngineHost.Engine.ReleaseArchetype(BEAM_ARCH_INDEX);
                 BEAM_ARCH_INDEX = -1;
             }
         }
@@ -2416,7 +2425,7 @@ public static partial class Archetype
             seekDist = 0.0f;
             acceleration = -1.0f;
             topSpeed = 40.0f;
-            type = (uint)ObjectTypeBits.OBJECT_MINE;
+            type = OBJ_MINE;
             requiresAmmo = true;
         }
 
@@ -2593,7 +2602,7 @@ public static partial class Archetype
             detectRadius = 25.0f;
             offsetDist = 0.0f;
             rechargeTime = 1000.0f;
-            type = (uint)ObjectTypeBits.OBJECT_ASTEROID;
+            type = OBJ_ASTEROID;
         }
 
         public override bool read(INI_Reader ini)
@@ -2643,7 +2652,7 @@ public static partial class Archetype
     {
         public DynamicAsteroid(Archetype.ICliObj? cli = null) : base(cli)
         {
-            type = (uint)ObjectTypeBits.OBJECT_DYNAMIC_ASTEROID;
+            type = OBJ_DYNAMIC_ASTEROID;
         }
 
         public override bool read(INI_Reader ini)
@@ -2654,11 +2663,11 @@ public static partial class Archetype
 
     public static int LoadAsteroids(string? file_name, Archetype.ICliObjFactory? factory)
     {
-        int asteroidCount = asteroids.map.size();
-        int dynamicCount = dynamicAsteroids.map.size();
+        int asteroidCount = asteroids.map.Count;
+        int dynamicCount = dynamicAsteroids.map.Count;
 
         INI_Reader ini = new();
-        if (ini.open(file_name, false))
+        if (ini.open(file_name))
         {
             while (ini.read_header())
             {
@@ -2697,7 +2706,7 @@ public static partial class Archetype
                             }
                             else
                             {
-                                COMMON_WARNING("Common/Archetype.cpp", 3377, "'inherit' failed. couldn't find %s", id.get_string());
+                                COMMON_WARNING("Common/Archetype.cpp", 3377, $"'inherit' failed. couldn't find {id.get_string()}");
                             }
                         }
                         else
@@ -2730,7 +2739,7 @@ public static partial class Archetype
                 }
             }
         }
-        return asteroids.map.size() - asteroidCount + dynamicAsteroids.map.size() - dynamicCount;
+        return asteroids.map.Count - asteroidCount + dynamicAsteroids.map.Count - dynamicCount;
     }
 
     public static Archetype.Asteroid? GetAsteroid(uint id)
@@ -2775,71 +2784,38 @@ public static partial class Archetype
     {
         FreeArchetypes(solars, (arch, count) =>
         {
-            COMMON_WARNING("Common/Archetype.cpp", 3464, "Archetype::Solar %s has %d dangling references.\n", arch.archID.get_string(), count);
+            COMMON_WARNING("Common/Archetype.cpp", 3464, $"Archetype::Solar {arch.archID.get_string()} has {count} dangling references.\n");
         });
         FreeArchetypes(ships, (arch, count) =>
         {
-            COMMON_WARNING("Common/Archetype.cpp", 3468, "Archetype::Ship %s has %d dangling references.", arch.archID.get_string(), count);
+            COMMON_WARNING("Common/Archetype.cpp", 3468, $"Archetype::Ship {arch.archID.get_string()} has {count} dangling references.");
         });
         FreeArchetypes(equipment, (arch, count) =>
         {
-            COMMON_WARNING("Common/Archetype.cpp", 3472, "Archetype::Equipment %s has %d dangling references.\n", arch.archID.get_string(), count);
+            COMMON_WARNING("Common/Archetype.cpp", 3472, $"Archetype::Equipment {arch.archID.get_string()} has {count} dangling references.\n");
         });
 
-        motors.map.clear();
+        motors.map.Clear();
 
         Munition.FreeBeamArchIdx();
 
         FreeArchetypes(simples, (arch, count) =>
         {
-            COMMON_WARNING("Common/Archetype.cpp", 3485, "Archetype::SimpleDB %s has %d dangling references.\n", arch.archID.get_string(), count);
+            COMMON_WARNING("Common/Archetype.cpp", 3485, $"Archetype::SimpleDB {arch.archID.get_string()} has {count} dangling references.\n");
         });
         FreeArchetypes(asteroids, (arch, count) =>
         {
-            COMMON_WARNING("Common/Archetype.cpp", 3489, "Archetype::Asteroid %s has %d dangling references.", arch.archID.get_string(), count);
+            COMMON_WARNING("Common/Archetype.cpp", 3489, $"Archetype::Asteroid {arch.archID.get_string()} has {count} dangling references.");
         });
         FreeArchetypes(dynamicAsteroids, (arch, count) =>
         {
-            COMMON_WARNING("Common/Archetype.cpp", 3493, "Archetype::DynamicAsteroid %s has %d dangling references.", arch.archID.get_string(), count);
+            COMMON_WARNING("Common/Archetype.cpp", 3493, $"Archetype::DynamicAsteroid {arch.archID.get_string()} has {count} dangling references.");
         });
     }
 }
 
 internal static partial class Archetype_cpp
 {
-    public enum ObjectTypeBits : uint
-    {
-        OBJECT_MOON = 0x1,
-        OBJECT_PLANET = 0x2,
-        OBJECT_SUN = 0x4,
-        OBJECT_BLACKHOLE = 0x8,
-        OBJECT_SATELLITE = 0x10,
-        OBJECT_DOCKING_RING = 0x20,
-        OBJECT_JUMP_GATE = 0x40,
-        OBJECT_TRADELANE_RING = 0x80,
-        OBJECT_STATION = 0x100,
-        OBJECT_WAYPOINT = 0x200,
-        OBJECT_AIRLOCK_GATE = 0x400,
-        OBJECT_JUMP_HOLE = 0x800,
-        OBJECT_WEAPONS_PLATFORM = 0x1000,
-        OBJECT_DESTROYABLE_DEPOT = 0x2000,
-        OBJECT_NON_TARGETABLE = 0x4000,
-        OBJECT_MISSION_SATELLITE = 0x8000,
-        OBJECT_FIGHTER = 0x10000,
-        OBJECT_FREIGHTER = 0x20000,
-        OBJECT_GUNBOAT = 0x40000,
-        OBJECT_CRUISER = 0x80000,
-        OBJECT_TRANSPORT = 0x100000,
-        OBJECT_CAPITAL = 0x200000,
-        OBJECT_MINING = 0x400000,
-        OBJECT_GUIDED = 0x1000000,
-        OBJECT_BULLET = 0x2000000,
-        OBJECT_MINE = 0x4000000,
-        OBJECT_LOOT = 0x10000000,
-        OBJECT_ASTEROID = 0x20000000,
-        OBJECT_DYNAMIC_ASTEROID = 0x40000000,
-    }
-
     public partial class NameValue<T>
     {
         public string? name;
@@ -2850,7 +2826,7 @@ internal static partial class Archetype_cpp
     {
         foreach (NameValue<T> entry in table)
         {
-            if (entry.name != null && CRuntime.StrICmp(name, entry.name) == 0)
+            if (entry.name != null && string.Equals(name, entry.name, StringComparison.OrdinalIgnoreCase))
             {
                 value = entry.value;
                 return true;
@@ -2859,37 +2835,37 @@ internal static partial class Archetype_cpp
         return false;
     }
 
-    internal static readonly NameValue<uint>[] OBJECT_TYPES =
+    internal static readonly NameValue<ObjectType>[] OBJECT_TYPES =
     [
-        new() { name = "NONE", value = 0 },
-        new() { name = "MOON", value = (uint)ObjectTypeBits.OBJECT_MOON },
-        new() { name = "PLANET", value = (uint)ObjectTypeBits.OBJECT_PLANET },
-        new() { name = "SUN", value = (uint)ObjectTypeBits.OBJECT_SUN },
-        new() { name = "ASTEROID", value = (uint)ObjectTypeBits.OBJECT_ASTEROID },
-        new() { name = "BLACKHOLE", value = (uint)ObjectTypeBits.OBJECT_BLACKHOLE },
-        new() { name = "SATELLITE", value = (uint)ObjectTypeBits.OBJECT_SATELLITE },
-        new() { name = "DOCKING_RING", value = (uint)ObjectTypeBits.OBJECT_DOCKING_RING },
-        new() { name = "JUMP_GATE", value = (uint)ObjectTypeBits.OBJECT_JUMP_GATE },
-        new() { name = "JUMP_HOLE", value = (uint)ObjectTypeBits.OBJECT_JUMP_HOLE },
-        new() { name = "WEAPONS_PLATFORM", value = (uint)ObjectTypeBits.OBJECT_WEAPONS_PLATFORM },
-        new() { name = "DESTROYABLE_DEPOT", value = (uint)ObjectTypeBits.OBJECT_DESTROYABLE_DEPOT },
-        new() { name = "NON_TARGETABLE", value = (uint)ObjectTypeBits.OBJECT_NON_TARGETABLE },
-        new() { name = "MISSION_SATELLITE", value = (uint)ObjectTypeBits.OBJECT_MISSION_SATELLITE },
-        new() { name = "AIRLOCK_GATE", value = (uint)ObjectTypeBits.OBJECT_AIRLOCK_GATE },
-        new() { name = "TRADELANE_RING", value = (uint)ObjectTypeBits.OBJECT_TRADELANE_RING },
-        new() { name = "STATION", value = (uint)ObjectTypeBits.OBJECT_STATION },
-        new() { name = "WAYPOINT", value = (uint)ObjectTypeBits.OBJECT_WAYPOINT },
-        new() { name = "FIGHTER", value = (uint)ObjectTypeBits.OBJECT_FIGHTER },
-        new() { name = "FREIGHTER", value = (uint)ObjectTypeBits.OBJECT_FREIGHTER },
-        new() { name = "GUNBOAT", value = (uint)ObjectTypeBits.OBJECT_GUNBOAT },
-        new() { name = "CRUISER", value = (uint)ObjectTypeBits.OBJECT_CRUISER },
-        new() { name = "TRANSPORT", value = (uint)ObjectTypeBits.OBJECT_TRANSPORT },
-        new() { name = "CAPITAL", value = (uint)ObjectTypeBits.OBJECT_CAPITAL },
-        new() { name = "MINING", value = (uint)ObjectTypeBits.OBJECT_MINING },
-        new() { name = "GUIDED", value = (uint)ObjectTypeBits.OBJECT_GUIDED },
-        new() { name = "MINE", value = (uint)ObjectTypeBits.OBJECT_MINE },
-        new() { name = "LOOT", value = (uint)ObjectTypeBits.OBJECT_LOOT },
-        new() { name = "BULLET", value = (uint)ObjectTypeBits.OBJECT_BULLET },
+        new() { name = "NONE", value = OBJ_NONE },
+        new() { name = "MOON", value = OBJ_MOON },
+        new() { name = "PLANET", value = OBJ_PLANET },
+        new() { name = "SUN", value = OBJ_SUN },
+        new() { name = "ASTEROID", value = OBJ_ASTEROID },
+        new() { name = "BLACKHOLE", value = OBJ_BLACKHOLE },
+        new() { name = "SATELLITE", value = OBJ_SATELLITE },
+        new() { name = "DOCKING_RING", value = OBJ_DOCKING_RING },
+        new() { name = "JUMP_GATE", value = OBJ_JUMP_GATE },
+        new() { name = "JUMP_HOLE", value = OBJ_JUMP_HOLE },
+        new() { name = "WEAPONS_PLATFORM", value = OBJ_WEAPONS_PLATFORM },
+        new() { name = "DESTROYABLE_DEPOT", value = OBJ_DESTROYABLE_DEPOT },
+        new() { name = "NON_TARGETABLE", value = OBJ_NON_TARGETABLE },
+        new() { name = "MISSION_SATELLITE", value = OBJ_MISSION_SATELLITE },
+        new() { name = "AIRLOCK_GATE", value = OBJ_AIRLOCK_GATE },
+        new() { name = "TRADELANE_RING", value = OBJ_TRADELANE_RING },
+        new() { name = "STATION", value = OBJ_STATION },
+        new() { name = "WAYPOINT", value = OBJ_WAYPOINT },
+        new() { name = "FIGHTER", value = OBJ_FIGHTER },
+        new() { name = "FREIGHTER", value = OBJ_FREIGHTER },
+        new() { name = "GUNBOAT", value = OBJ_GUNBOAT },
+        new() { name = "CRUISER", value = OBJ_CRUISER },
+        new() { name = "TRANSPORT", value = OBJ_TRANSPORT },
+        new() { name = "CAPITAL", value = OBJ_CAPITAL },
+        new() { name = "MINING", value = OBJ_MINING },
+        new() { name = "GUIDED", value = OBJ_GUIDED },
+        new() { name = "MINE", value = OBJ_MINE },
+        new() { name = "LOOT", value = OBJ_LOOT },
+        new() { name = "BULLET", value = OBJ_BULLET },
     ];
     internal static readonly NameValue<uint>[] EQUIPMENT_TYPES =
     [
@@ -3044,40 +3020,38 @@ internal static partial class Archetype_cpp
     internal const float SHIP_LINEAR_DRAG = 100.0f;
     internal const float SHIP_ANGULAR_DRAG = 0.75f;
     internal const float SHIP_STEERING_TORQUE = 2000.0f;
-    internal static StdMap<uint, ushort> largeToSmall = new();
-    internal static StdVector<uint> smallToLarge = new();
+    internal static Dictionary<uint, ushort> largeToSmall = [];
+    internal static List<uint> smallToLarge = [];
 
     public partial class ArchDB<T>
     {
         public T? Get(uint id, bool report = true)
         {
-            StdMap<uint, T?>.Iterator it = map.find(id);
-            if (it == map.end())
+            if (!map.TryGetValue(id, out T? arch))
             {
                 if (report)
                 {
-                    COMMON_ERROR("Common/Archetype.cpp", 325, "ArchDB::Get(%u) failed", id);
+                    COMMON_ERROR("Common/Archetype.cpp", 325, $"ArchDB::Get({id}) failed");
                 }
                 return default;
             }
-            return it.Value.second;
+            return arch;
         }
 
         public T? Get(in ID_String name)
         {
             uint id = name.get_id();
-            StdMap<uint, T?>.Iterator it = map.find(id);
-            if (it == map.end())
+            if (!map.TryGetValue(id, out T? arch))
             {
-                COMMON_ERROR("Common/Archetype.cpp", 339, "ArchDB::Get(%s) failed. ID=%d", name.get_string(), id);
+                COMMON_ERROR("Common/Archetype.cpp", 339, $"ArchDB::Get({name.get_string()}) failed. ID={id}");
                 return default;
             }
-            return it.Value.second;
+            return arch;
         }
 
         public uint Count()
         {
-            return (uint)map.size();
+            return (uint)map.Count;
         }
 
         public bool Add(T? arch, in ID_String name, string? kind)
@@ -3085,33 +3059,33 @@ internal static partial class Archetype_cpp
             uint id = name.id;
             if (id == 0)
             {
-                COMMON_ERROR("Common/Archetype.cpp", 369, "Loaded '%s' has no nickname .. not adding to database.\n", kind);
+                COMMON_ERROR("Common/Archetype.cpp", 369, $"Loaded '{kind}' has no nickname .. not adding to database.\n");
                 return false;
             }
-            if (!map.insert(new StdPair<uint, T?>(id, arch)).second)
+            if (!map.TryAdd(id, arch))
             {
                 return false;
             }
-            if (largeToSmall.find(id) == largeToSmall.end())
+            if (!largeToSmall.ContainsKey(id))
             {
-                smallToLarge.push_back(id);
-                largeToSmall.insert(new StdPair<uint, ushort>(id, (ushort)smallToLarge.size()));
+                smallToLarge.Add(id);
+                largeToSmall.Add(id, (ushort)smallToLarge.Count);
             }
             return true;
         }
 
         public void Enum(Archetype.ArchEnumerator? enumerator)
         {
-            foreach (ref StdPair<uint, T?> entry in map)
+            foreach (T? arch in map.Values)
             {
-                if (!enumerator!.enumerate((Archetype.Root?)(object?)entry.second))
+                if (!enumerator!.enumerate((Archetype.Root?)(object?)arch))
                 {
                     break;
                 }
             }
         }
 
-        public StdMap<uint, T?> map = new();
+        public SortedDictionary<uint, T?> map = [];
     }
 
     internal static ArchDB<Archetype.Root> simples = new();
@@ -3137,9 +3111,8 @@ internal static partial class Archetype_cpp
 
     internal static void FreeArchetypes<T>(ArchDB<T> db, global::System.Action<T, int> warn) where T : Archetype.Root
     {
-        foreach (ref StdPair<uint, T?> entry in db.map)
+        foreach (T? arch in db.map.Values)
         {
-            T? arch = entry.second;
             if (arch == null)
             {
                 continue;
@@ -3156,7 +3129,7 @@ internal static partial class Archetype_cpp
             }
             arch.Delete();
         }
-        db.map.clear();
+        db.map.Clear();
     }
 
     internal static void LoadSimple(INI_Reader ini, bool redefine, Archetype.ICliObjFactory? factory)
@@ -3186,36 +3159,36 @@ internal static partial class Archetype_cpp
         }
         else
         {
-            COMMON_WARNING("Common/Archetype.cpp", 481, "[Simple] nickname = %s value is not unique. Aborted second version.", arch.archID.get_string());
+            COMMON_WARNING("Common/Archetype.cpp", 481, $"[Simple] nickname = {arch.archID.get_string()} value is not unique. Aborted second version.");
         }
         arch.Delete();
     }
 
     internal static void AddDamageHp(Archetype.DamageObjInfoList list, string? hardpoint)
     {
-        if (!list.empty() && list.back().dmgHp.value.Length == 0)
+        if (list.Count != 0 && list[^1].dmgHp.value.Length == 0)
         {
-            list.back().dmgHp = hardpoint;
+            list[^1].dmgHp = hardpoint;
         }
         else
         {
             Archetype.DamageObjInfo info = new();
             info.dmgHp = hardpoint;
-            list.push_back(info);
+            list.Add(info);
         }
     }
 
     internal static void AddDamageObj(Archetype.DamageObjInfoList list, string? arch)
     {
-        if (!list.empty() && list.back().dmgObj.IsEmpty())
+        if (list.Count != 0 && list[^1].dmgObj.IsEmpty())
         {
-            list.back().dmgObj = arch;
+            list[^1].dmgObj = arch;
         }
         else
         {
             Archetype.DamageObjInfo info = new();
             info.dmgObj = arch;
-            list.push_back(info);
+            list.Add(info);
         }
     }
 
@@ -3257,7 +3230,7 @@ internal static partial class Archetype_cpp
             }
             else if (ini.is_value("type"))
             {
-                uint type = default;
+                uint type = 0;
                 group.type = FindName(PART_TYPES, ini.get_value_string(), ref type) ? type : 1;
             }
             else if (ini.is_value("hit_pts"))
@@ -3314,11 +3287,11 @@ internal static partial class Archetype_cpp
                 fuse.fuse = ini.get_value_string(0);
                 fuse.fuseT = ini.get_value_float(1);
                 fuse.hitPts = ini.get_value_float(2);
-                group.fuses.push_back(fuse);
+                group.fuses.Add(fuse);
             }
             else if (ini.is_value("linked_equip"))
             {
-                uint type = default;
+                uint type = 0;
                 group.linkedEquipType = FindName(EQUIPMENT_TYPES, ini.get_value_string(0), ref type) ? type : 0;
                 group.linkedEquipDamage = ini.get_value_float(1);
             }
@@ -3326,13 +3299,13 @@ internal static partial class Archetype_cpp
 
         if (!group.parentDmgObjs.IsValid())
         {
-            COMMON_WARNING("Common/Archetype.cpp", 629, "Unmatched dmg_obj or dmg_hp values for Group[%s].  No damage objects will be attached.", group.obj.get_string());
-            group.parentDmgObjs.clear();
+            COMMON_WARNING("Common/Archetype.cpp", 629, $"Unmatched dmg_obj or dmg_hp values for Group[{group.obj.get_string()}].  No damage objects will be attached.");
+            group.parentDmgObjs.Clear();
         }
         if (!group.groupDmgObjs.IsValid())
         {
-            COMMON_WARNING("Common/Archetype.cpp", 634, "Unmatched group_dmg_obj or group_dmg_hp values for Group[%s].  No damage objects will be attached.", group.obj.get_string());
-            group.groupDmgObjs.clear();
+            COMMON_WARNING("Common/Archetype.cpp", 634, $"Unmatched group_dmg_obj or group_dmg_hp values for Group[{group.obj.get_string()}].  No damage objects will be attached.");
+            group.groupDmgObjs.Clear();
         }
 
         Archetype.CollisionGroup? link = arch!.collisionGroups;

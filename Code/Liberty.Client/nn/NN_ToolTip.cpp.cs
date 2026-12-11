@@ -26,7 +26,7 @@ public partial class ToolTip
         text.set_wrap(true);
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         base.setup(parent, param);
         visible = false;
@@ -214,7 +214,7 @@ public partial class ToolTip
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_DRAW_TEXT_CONTROLS) == 0 ||
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_DRAW_TEXT_CONTROLS) ||
             !visible || Letterbox_IsOn())
         {
             return;

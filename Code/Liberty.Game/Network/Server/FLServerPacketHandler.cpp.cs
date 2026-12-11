@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
 using static Liberty.Game.Network.FLServerPacketHandler_cpp;
@@ -25,8 +26,8 @@ internal static partial class FLServerPacketHandler_cpp
     {
         foreach (PacketEquipItem? item in packet.equipment.GetItems())
         {
-            list.equip.push_back(new EquipDesc());
-            GetEquipDesc(list.equip.back(), item);
+            list.equip.Add(new EquipDesc());
+            GetEquipDesc(list.equip[^1], item);
         }
     }
 
@@ -43,46 +44,49 @@ internal static partial class FLServerPacketHandler_cpp
         item.set_id(p.id);
         return item;
     }
+}
 
-    internal static void HandlePlayerTrade(CDAPPlayerTrade? p, uint client)
+public partial class IClientImpl
+{
+    private void HandlePlayerTrade(CDAPPlayerTrade? p, uint client)
     {
         switch (p.kind)
         {
-        case PLAYERTRADE_INITIATE:
-            g_pServer.InitiateTrade(client, p.target);
+        case PlayerTradeEvent.Initiate:
+            gameServer.InitiateTrade(client, p.target);
             break;
 
-        case PLAYERTRADE_TERMINATE:
-            g_pServer.TerminateTrade(client, (int)p.reason);
+        case PlayerTradeEvent.Terminate:
+            gameServer.TerminateTrade(client, (TradeResult)p.reason);
             break;
 
-        case PLAYERTRADE_ACCEPT:
-            g_pServer.AcceptTrade(client, p.accept);
+        case PlayerTradeEvent.Accept:
+            gameServer.AcceptTrade(client, p.accept);
             break;
 
-        case PLAYERTRADE_SET_MONEY:
-            g_pServer.SetTradeMoney(client, p.money);
+        case PlayerTradeEvent.SetMoney:
+            gameServer.SetTradeMoney(client, p.money);
             break;
 
-        case PLAYERTRADE_ADD_EQUIP:
-            g_pServer.AddTradeEquip(client, GetTradeItem(p, true));
+        case PlayerTradeEvent.AddEquip:
+            gameServer.AddTradeEquip(client, GetTradeItem(p, true));
             break;
 
-        case PLAYERTRADE_DEL_EQUIP:
-            g_pServer.DelTradeEquip(client, GetTradeItem(p, false));
+        case PlayerTradeEvent.DelEquip:
+            gameServer.DelTradeEquip(client, GetTradeItem(p, false));
             break;
 
-        case PLAYERTRADE_REQUEST:
-            g_pServer.RequestTrade(client, p.target);
+        case PlayerTradeEvent.Request:
+            gameServer.RequestTrade(client, p.target);
             break;
 
-        case PLAYERTRADE_STOP_REQUEST:
-            g_pServer.StopTradeRequest(p.target);
+        case PlayerTradeEvent.StopRequest:
+            gameServer.StopTradeRequest(p.target);
             break;
         }
     }
 
-    internal static void HandleCommonPacket(CDAPacket? packet, uint client)
+    private void HandleCommonPacket(CDAPacket? packet, uint client)
     {
         switch (packet.type)
         {
@@ -93,8 +97,8 @@ internal static partial class FLServerPacketHandler_cpp
 
                 info.ship = p.ship;
                 info.tractor = p.tractor;
-                info.objects.CopyFrom(p.objects);
-                g_pServer.TractorObjects(client, info);
+                info.objects = p.objects;
+                gameServer.TractorObjects(client, info);
             }
             break;
 
@@ -105,45 +109,45 @@ internal static partial class FLServerPacketHandler_cpp
 
                 info.@object = p.@object;
                 info.target = new Vector(p.target.x, p.target.y, p.target.z);
-                info.hpIds.CopyFrom(p.hpIds);
-                g_pServer.FireWeapon(client, info);
+                info.hpIds = p.hpIds;
+                gameServer.FireWeapon(client, info);
             }
             break;
 
         case FLPACKET_COMMON_SET_WEAPON_GROUP:
-            g_pServer.SetWeaponGroup(client, ((CDAPSetWeaponGroup)packet).groups);
+            gameServer.SetWeaponGroup(client, ((CDAPSetWeaponGroup)packet).groups);
             break;
 
         case FLPACKET_COMMON_SET_VISITED_STATE:
-            g_pServer.SetVisitedState(client, ((CDAPSetVisitedState)packet).visits);
+            gameServer.SetVisitedState(client, ((CDAPSetVisitedState)packet).visits);
             break;
 
         case FLPACKET_COMMON_REQUEST_BEST_PATH:
-            g_pServer.RequestBestPath(client, ((CDAPRequestBestPath)packet).path);
+            gameServer.RequestBestPath(client, ((CDAPRequestBestPath)packet).path);
             break;
 
         case FLPACKET_COMMON_REQUEST_PLAYER_STATS:
-            g_pServer.RequestPlayerStats(client);
+            gameServer.RequestPlayerStats(client);
             break;
 
         case FLPACKET_COMMON_POP_UP_DIALOG:
-            g_pServer.PopUpDialog(client, ((CDAPPopUpDialog)packet).button);
+            gameServer.PopUpDialog(client, ((CDAPPopUpDialog)packet).button);
             break;
 
         case FLPACKET_COMMON_REQUEST_GROUP_POSITIONS:
-            g_pServer.RequestGroupPositions(client);
+            gameServer.RequestGroupPositions(client);
             break;
 
         case FLPACKET_COMMON_SET_MISSION_LOG:
-            g_pServer.SetMissionLog(client, ((CDAPSetMissionLog)packet).log);
+            gameServer.SetMissionLog(client, ((CDAPSetMissionLog)packet).log);
             break;
 
         case FLPACKET_COMMON_SET_INTERFACE_STATE:
-            g_pServer.SetInterfaceState(client, ((CDAPSetInterfaceState)packet).state);
+            gameServer.SetInterfaceState(client, ((CDAPSetInterfaceState)packet).state);
             break;
 
         case FLPACKET_COMMON_REQUEST_RANK_LEVEL:
-            g_pServer.RequestRankLevel(client);
+            gameServer.RequestRankLevel(client);
             break;
 
         case FLPACKET_COMMON_PLAYER_TRADE:
@@ -159,14 +163,14 @@ internal static partial class FLServerPacketHandler_cpp
                 info.target = p.target;
                 info.slot = p.slot;
                 info.subObjID = p.subObjID;
-                g_pServer.SetTarget(client, info);
+                gameServer.SetTarget(client, info);
             }
             break;
 
         case FLPACKET_COMMON_CHATMSG:
             {
                 CDAPChatMsg p = (CDAPChatMsg)packet;
-                g_pChatServer.SubmitChat(new CHAT_ID(client), p.dataSize, p.data, p.to, -1);
+                gameChatServer.SubmitChat(new CHAT_ID(client), p.dataSize, p.data, p.to, -1);
             }
             break;
 
@@ -178,7 +182,7 @@ internal static partial class FLServerPacketHandler_cpp
                 info.ship = p.ship;
                 info.activate = p.activate;
                 info.id = p.id;
-                g_pServer.ActivateEquip(client, info);
+                gameServer.ActivateEquip(client, info);
             }
             break;
 
@@ -190,7 +194,7 @@ internal static partial class FLServerPacketHandler_cpp
                 info.ship = p.ship;
                 info.activate = p.activate;
                 info.disrupted = p.disrupted;
-                g_pServer.ActivateCruise(client, info);
+                gameServer.ActivateCruise(client, info);
             }
             break;
 
@@ -201,7 +205,7 @@ internal static partial class FLServerPacketHandler_cpp
 
                 info.ship = p.ship;
                 info.activate = p.activate;
-                g_pServer.ActivateThrusters(client, info);
+                gameServer.ActivateThrusters(client, info);
             }
             break;
 
@@ -214,14 +218,14 @@ internal static partial class FLServerPacketHandler_cpp
                 info.ring1 = p.ring1;
                 info.ring2 = p.ring2;
                 info.instant = p.instant;
-                g_pServer.GoTradelane(client, info);
+                gameServer.GoTradelane(client, info);
             }
             break;
 
         case FLPACKET_COMMON_STOPTRADELANE:
             {
                 CDAPStopTradelane p = (CDAPStopTradelane)packet;
-                g_pServer.StopTradelane(client, p.ship, p.ring1, p.ring2);
+                gameServer.StopTradelane(client, p.ship, p.ring1, p.ring2);
             }
             break;
 
@@ -233,7 +237,7 @@ internal static partial class FLServerPacketHandler_cpp
                 info.ship = p.ship;
                 info.slot = p.slot;
                 info.count = p.count;
-                g_pServer.JettisonCargo(client, info);
+                gameServer.JettisonCargo(client, info);
             }
             break;
 
@@ -251,31 +255,31 @@ internal static partial class FLServerPacketHandler_cpp
                 info.state = data.state;
                 info.timestamp = data.timestamp;
                 info.throttle = data.throttle;
-                g_pServer.SPObjUpdate(info, client);
+                gameServer.SPObjUpdate(info, client);
             }
             break;
         }
     }
 
-    internal static void HandleClientPacket(CDAPacket? packet, uint client)
+    private void HandleClientPacket(CDAPacket? packet, uint client)
     {
         switch (packet.type)
         {
         case FLPACKET_CLIENT_COMMCOMPLETE:
             {
                 CDAPCommComplete p = (CDAPCommComplete)packet;
-                g_pServer.CommComplete(p.sender, p.receiver, p.line, (CommResult)p.result);
+                gameServer.CommComplete(p.sender, p.receiver, p.line, (CommResult)p.result);
             }
             break;
 
         case FLPACKET_CLIENT_DOCK:
-            g_pServer.Dock(((CDAPDock)packet).value, client);
+            gameServer.Dock(((CDAPDock)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_MINEASTEROID:
             {
                 CDAPMineAsteroid p = (CDAPMineAsteroid)packet;
-                g_pServer.MineAsteroid(p.systemID, new Vector(p.pos.x, p.pos.y, p.pos.z), p.crateID, p.lootID, p.count);
+                gameServer.MineAsteroid(p.systemID, new Vector(p.pos.x, p.pos.y, p.pos.z), p.crateID, p.lootID, p.count);
             }
             break;
 
@@ -287,12 +291,12 @@ internal static partial class FLServerPacketHandler_cpp
                 info.target = p.first;
                 info.ship = p.second;
                 info.maneuver = p.third;
-                g_pServer.SetManeuver(client, info);
+                gameServer.SetManeuver(client, info);
             }
             break;
 
         case FLPACKET_CLIENT_REQSHIPARCH:
-            g_pServer.ReqShipArch(((CDAPReqShipArch)packet).value, client);
+            gameServer.ReqShipArch(((CDAPReqShipArch)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQEQUIPMENT:
@@ -300,89 +304,79 @@ internal static partial class FLServerPacketHandler_cpp
                 EquipDescList equipment = new EquipDescList();
 
                 GetEquipment(equipment, (CDAPReqEquipment)packet);
-                g_pServer.ReqEquipment(equipment, client);
+                gameServer.ReqEquipment(equipment, client);
             }
             break;
 
         case FLPACKET_CLIENT_REQADDITEM:
             {
                 CDAPReqAddItem p = (CDAPReqAddItem)packet;
-                g_pServer.ReqAddItem(p.goodID, HardpointText(p.hardpoint), p.count, p.status, p.mounted, client);
+                gameServer.ReqAddItem(p.goodID, p.hardpoint, p.count, p.status, p.mounted, client);
             }
             break;
 
         case FLPACKET_CLIENT_REQREMOVEITEM:
             {
                 CDAPReqRemoveItem p = (CDAPReqRemoveItem)packet;
-                g_pServer.ReqRemoveItem((ushort)p.first, (int)p.second, client);
+                gameServer.ReqRemoveItem((ushort)p.first, (int)p.second, client);
             }
             break;
 
         case FLPACKET_CLIENT_REQMODIFYITEM:
             {
                 CDAPReqModifyItem p = (CDAPReqModifyItem)packet;
-                g_pServer.ReqModifyItem((ushort)p.slotID, HardpointText(p.hardpoint), p.count, p.status, p.mounted, client);
+                gameServer.ReqModifyItem((ushort)p.slotID, p.hardpoint, p.count, p.status, p.mounted, client);
             }
             break;
 
         case FLPACKET_CLIENT_REQSETCASH:
-            g_pServer.ReqSetCash((int)((CDAPReqSetCash)packet).value, client);
+            gameServer.ReqSetCash((int)((CDAPReqSetCash)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_SAVEGAME:
             {
                 CDAPSaveGame p = (CDAPSaveGame)packet;
-                string? description = null;
-                if (p.description != null)
-                {
-                    description = Text.FromWide(p.description);
-                }
-                g_pServer.SaveGame(p.id, description, client);
+                gameServer.SaveGame(p.id, p.description, client);
             }
             break;
 
         case FLPACKET_CLIENT_MISSIONSAVEB:
-            g_pServer.MissionSaveB(client, ((CDAPMissionSaveB)packet).value);
+            gameServer.MissionSaveB(client, ((CDAPMissionSaveB)packet).value);
             break;
 
         case FLPACKET_CLIENT_REQCHANGECASH:
-            g_pServer.ReqChangeCash((int)((CDAPReqChangeCash)packet).value, client);
+            gameServer.ReqChangeCash((int)((CDAPReqChangeCash)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_LOGIN:
             {
-                ref readonly SLoginData data = ref ((CDAPLogin)packet).data;
-                SLoginInfo info = new SLoginInfo();
-
-                wcsncpy(info.account, data.account, 40);
-                info.newAccount = data.newAccount;
-                info.account[39] = 0;
-                g_pServer.Login(info, client);
+                SLoginInfo data = ((CDAPLogin)packet).data;
+                gameServer.Login(new SLoginInfo { account = FieldText(data.account, SLoginInfo.ACCOUNT_CHARS), newAccount = data.newAccount }, client);
             }
             break;
 
         case FLPACKET_CLIENT_REQUESTCHARINFO:
-            g_pServer.CharacterInfoReq(client, false);
+            gameServer.CharacterInfoReq(client, false);
             break;
 
         case FLPACKET_CLIENT_SKIP_AUTOSAVE:
-            g_pServer.CharacterSkipAutosave(client);
+            gameServer.CharacterSkipAutosave(client);
             break;
 
         case FLPACKET_CLIENT_SELECTCHARACTER:
-            g_pServer.CharacterSelect(((CDAPSelectCharacter)packet).id, client);
+            gameServer.CharacterSelect(((CDAPSelectCharacter)packet).id, client);
             break;
 
         case FLPACKET_CLIENT_CREATENEWCHAR:
-            g_pServer.CreateNewCharacter(((CDAPCreateNewChar)packet).data, client);
+            gameServer.CreateNewCharacter(((CDAPCreateNewChar)packet).data, client);
             break;
 
         case FLPACKET_CLIENT_DESTROYCHAR:
-            g_pServer.DestroyCharacter(((CDAPDestroyChar)packet).id, client);
+            gameServer.DestroyCharacter(((CDAPDestroyChar)packet).id, client);
             break;
 
         case FLPACKET_CLIENT_ENTERBASE:
-            g_pServer.BaseEnter(((CDAPEnterBase)packet).value, client);
+            gameServer.BaseEnter(((CDAPEnterBase)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_MUNCOLLISION:
@@ -394,19 +388,19 @@ internal static partial class FLServerPacketHandler_cpp
                 info.attacker = p.attacker;
                 info.target = p.target;
                 info.targetSubObj = p.subObj;
-                g_pServer.SPMunitionCollision(info, client);
+                gameServer.SPMunitionCollision(info, client);
             }
             break;
 
         case FLPACKET_CLIENT_MISSIONRESPONSE:
             {
                 CDAPMissionResponse p = (CDAPMissionResponse)packet;
-                g_pServer.MissionResponse(p.id, p.kind, p.accepted, client);
+                gameServer.MissionResponse(p.id, p.kind, p.accepted, client);
             }
             break;
 
         case FLPACKET_CLIENT_GFSELECTOBJECT:
-            g_pServer.GFObjSelect(((CDAPGFSelectObject)packet).value, client);
+            gameServer.GFObjSelect(((CDAPGFSelectObject)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_BADLANDSOBJCOLLISION:
@@ -416,7 +410,7 @@ internal static partial class FLServerPacketHandler_cpp
 
                 info.mine = p.killer;
                 info.@object = p.@object;
-                g_pServer.SPBadLandsObjCollision(info);
+                gameServer.SPBadLandsObjCollision(info);
             }
             break;
 
@@ -429,47 +423,47 @@ internal static partial class FLServerPacketHandler_cpp
                 info.target = p.target;
                 info.targetSubObj = p.subObj;
                 info.damage = p.damage;
-                g_pServer.SPObjCollision(info);
+                gameServer.SPObjCollision(info);
             }
             break;
 
         case FLPACKET_CLIENT_EXITBASE:
-            g_pServer.BaseExit(((CDAPExitBase)packet).value, client);
+            gameServer.BaseExit(((CDAPExitBase)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_ENTERLOCATION:
-            g_pServer.LocationEnter(((CDAPEnterLocation)packet).value, client);
+            gameServer.LocationEnter(((CDAPEnterLocation)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_EXITLOCATION:
-            g_pServer.LocationExit(((CDAPExitLocation)packet).value, client);
+            gameServer.LocationExit(((CDAPExitLocation)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQUESTBASEINFO:
             {
                 CDAPRequestBaseInfo p = (CDAPRequestBaseInfo)packet;
-                g_pServer.BaseInfoRequest(p.id, client, p.enter);
+                gameServer.BaseInfoRequest(p.id, client, p.enter);
             }
             break;
 
         case FLPACKET_CLIENT_REQUESTLOCATIONINFO:
             {
                 CDAPRequestLocationInfo p = (CDAPRequestLocationInfo)packet;
-                g_pServer.LocationInfoRequest(p.id, client, p.enter);
+                gameServer.LocationInfoRequest(p.id, client, p.enter);
             }
             break;
 
         case FLPACKET_CLIENT_REQUEST_EVENT:
             {
                 CDAPRequestEvent p = (CDAPRequestEvent)packet;
-                g_pServer.RequestEvent(p.requestType, p.ship, p.target, p.param, (uint)p.noTimeout);
+                gameServer.RequestEvent(p.requestType, p.ship, p.target, p.param, p.noTimeout);
             }
             break;
 
         case FLPACKET_CLIENT_REQUEST_CANCEL:
             {
                 CDAPRequestCancel p = (CDAPRequestCancel)packet;
-                g_pServer.RequestCancel(p.requestType, p.ship, p.target, (uint)p.param);
+                gameServer.RequestCancel(p.requestType, p.ship, p.target, (uint)p.param);
             }
             break;
 
@@ -481,92 +475,76 @@ internal static partial class FLServerPacketHandler_cpp
                 info.ship = p.ship;
                 info.id = p.id;
                 info.count = p.count;
-                g_pServer.SPRequestUseItem(info, client);
+                gameServer.SPRequestUseItem(info, client);
             }
             break;
 
         case FLPACKET_CLIENT_REQINVINCIBILITY:
             {
                 CDAPReqInvincibility p = (CDAPReqInvincibility)packet;
-                g_pServer.SPRequestInvincibility(p.ship, p.enable, (InvincibilityReason)p.reason, client);
+                gameServer.SPRequestInvincibility(p.ship, p.enable, (InvincibilityReason)p.reason, client);
             }
             break;
 
         case FLPACKET_CLIENT_CARGOSCAN:
             {
                 CDAPCargoScan p = (CDAPCargoScan)packet;
-                g_pServer.SPScanCargo(p.first, p.second);
+                gameServer.SPScanCargo(p.first, p.second);
             }
             break;
 
         case FLPACKET_CLIENT_SYSTEM_SWITCH_OUT_COMPLETE:
-            g_pServer.SystemSwitchOutComplete(((CDAPSystemSwitchOutComplete)packet).value, client);
+            gameServer.SystemSwitchOutComplete(((CDAPSystemSwitchOutComplete)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQUESTLAUNCH:
-            g_pServer.PlayerLaunch(((CDAPRequestLaunch)packet).value, client);
+            gameServer.PlayerLaunch(((CDAPRequestLaunch)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQUESTCREATESHIP:
-            g_pServer.RequestCreateShip(client);
+            gameServer.RequestCreateShip(client);
             break;
 
         case FLPACKET_CLIENT_RTCDONE:
-            g_pServer.RTCDone(((CDAPRTCDone)packet).value);
+            gameServer.RTCDone(((CDAPRTCDone)packet).value);
             break;
 
         case FLPACKET_CLIENT_ABORT_MISSION:
-            g_pServer.AbortMission(client);
+            gameServer.AbortMission(client);
             break;
 
         case FLPACKET_CLIENT_LAUNCHCOMPLETE:
             {
                 CDAPLaunchComplete p = (CDAPLaunchComplete)packet;
-                g_pServer.LaunchComplete(p.first, p.second);
+                gameServer.LaunchComplete(p.first, p.second);
             }
             break;
 
         case FLPACKET_CLIENT_JUMPINCOMPLETE:
             {
                 CDAPJumpInComplete p = (CDAPJumpInComplete)packet;
-                g_pServer.JumpInComplete(p.first, p.second);
+                gameServer.JumpInComplete(p.first, p.second);
             }
             break;
 
         case FLPACKET_CLIENT_HAIL:
             {
                 CDAPHail p = (CDAPHail)packet;
-                g_pServer.Hail(p.first, p.second, p.third);
+                gameServer.Hail(p.first, p.second, p.third);
             }
             break;
 
         case FLPACKET_CLIENT_REQCOLLISIONGROUPS:
-            g_pServer.ReqCollisionGroups(((CDAPReqCollisionGroups)packet).GetGroups(), client);
+            gameServer.ReqCollisionGroups(((CDAPReqCollisionGroups)packet).groups, client);
             break;
 
         case FLPACKET_CLIENT_REQHULLSTATUS:
-            g_pServer.ReqHullStatus(((CDAPReqHullStatus)packet).value, client);
+            gameServer.ReqHullStatus(((CDAPReqHullStatus)packet).value, client);
             break;
 
         case FLPACKET_CLIENT_REQDIFFICULTYSCALE:
-            g_pServer.ReqDifficultyScale(((CDAPReqDifficultyScale)packet).value, client);
+            gameServer.ReqDifficultyScale(((CDAPReqDifficultyScale)packet).value, client);
             break;
         }
-    }
-
-    private static void wcsncpy(global::System.Span<ushort> destination, global::System.ReadOnlySpan<ushort> source, int count)
-    {
-        int copied = 0;
-        while (copied < count && source[copied] != 0)
-        {
-            destination[copied] = source[copied];
-            copied++;
-        }
-        destination.Slice(copied, count - copied).Clear();
-    }
-
-    private static string? HardpointText(byte[]? hardpoint)
-    {
-        return hardpoint != null ? CRuntime.FromAnsi(hardpoint) : null;
     }
 }

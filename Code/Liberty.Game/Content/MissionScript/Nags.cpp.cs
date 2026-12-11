@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Nags_cpp;
 
 public partial class MissionBaseObjects
@@ -9,11 +11,11 @@ public partial class MissionBaseObjects
         if (message == (int)CONTROLLER_MSG_SYSTEM_ENTER)
         {
             SystemEnterMessage enter = (SystemEnterMessage)data!;
-            for (StdMap<uint, MissionBaseObject?>.Iterator it = objects.begin(); it != objects.end(); ++it)
+            foreach (KeyValuePair<uint, MissionBaseObject?> it in objects)
             {
-                if (it.Value.second!.client == enter.client)
+                if (it.Value!.client == enter.client)
                 {
-                    it.Value.second.system = enter.system;
+                    it.Value.system = enter.system;
                 }
             }
         }
@@ -23,34 +25,48 @@ public partial class MissionBaseObjects
             return;
         }
 
-        StdMap<uint, MissionBaseObject?>.Iterator it2 = objects.begin();
-        while (it2 != objects.end())
+        uint? current = null;
+        while (true)
         {
-            MissionBaseObject? @object = it2.Value.second;
+            uint? next = null;
+            foreach (uint id in objects.Keys)
+            {
+                if (current == null || id > current)
+                {
+                    next = id;
+                    break;
+                }
+            }
+            if (next == null)
+            {
+                break;
+            }
+            current = next;
+
+            MissionBaseObject? @object = objects[next.Value];
             if (@object!.wants(message))
             {
                 @object.handle_event(message, data);
                 if (@object.done)
                 {
                     @object.Delete();
-                    it2 = objects.erase(it2);
-                    continue;
+                    objects.Remove(next.Value);
                 }
             }
-            ++it2;
         }
     }
 
     public void add(uint id, MissionBaseObject? @object)
     {
-        StdMap<uint, MissionBaseObject?>.Iterator it = objects.find(id);
-        if (it != objects.end())
+        uint itKey = id;
+        bool itFound = objects.TryGetValue(itKey, out MissionBaseObject? itValue);
+        if (itFound)
         {
-            it.Value.second?.Delete();
-            objects.erase(it);
+            itValue?.Delete();
+            objects.Remove(itKey);
         }
 
-        if (!objects.insert(new StdPair<uint, MissionBaseObject?>(id, @object)).second)
+        if (!objects.TryAdd(id, @object))
         {
             @object?.Delete();
         }
@@ -75,14 +91,13 @@ public partial class MissionBaseObject
 
         if (IsNullID(@object))
         {
-            string nickname = Text.Fit(CFormat.Sprintf("%s_0%d-", line_name, 1), 63);
+            string nickname = line_name + "_01-";
             line = Pub.GetNicknameId(nickname);
             Pub.Player.SendNNMessage(client, line);
             return;
         }
 
-        string variant = "";
-        if (GetLineVariant(line_name, "-", voice, ref variant) != 0)
+        if (!GetLineVariant(line_name, "-", voice, out string variant))
         {
             return;
         }
@@ -99,13 +114,11 @@ public partial class MissionBaseObject
         Pub.SpaceObj.GetSystem(@object, ref object_system);
         if (!IsNullID(object_system) && object_system == receiver.get_system_id())
         {
-            info.send_comm(@object, receiver.get_ship_id(), line, 0, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), 0.5f);
+            info.send_comm(@object, receiver.get_ship_id(), line, 0, 0, null, 0.5f);
         }
         else
         {
-            Costume value = costume.GetValueOrDefault();
-            info.send_comm(0, receiver.get_ship_id(), line, voice, (uint)name,
-                in costume.HasValue ? ref value : ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Costume>(), 0.5f);
+            info.send_comm(0, receiver.get_ship_id(), line, voice, (uint)name, costume, 0.5f);
         }
     }
 }
@@ -155,12 +168,12 @@ public partial class MissionDistNag
         timing = false;
         count = NAG_COUNT;
 
-        events.push_back((uint)CONTROLLER_MSG_HEARTBEAT);
-        events.push_back((uint)CONTROLLER_MSG_COMM_COMPLETE);
-        events.push_back((uint)CONTROLLER_MSG_TIMER_EXPIRED);
-        events.push_back((uint)CONTROLLER_MSG_TRADELANE_ENTER);
-        events.push_back((uint)CONTROLLER_MSG_JUMP_OUT);
-        events.push_back((uint)CONTROLLER_MSG_DOCKED);
+        events.Add((uint)CONTROLLER_MSG_HEARTBEAT);
+        events.Add((uint)CONTROLLER_MSG_COMM_COMPLETE);
+        events.Add((uint)CONTROLLER_MSG_TIMER_EXPIRED);
+        events.Add((uint)CONTROLLER_MSG_TRADELANE_ENTER);
+        events.Add((uint)CONTROLLER_MSG_JUMP_OUT);
+        events.Add((uint)CONTROLLER_MSG_DOCKED);
     }
 
     public override void say(string? line_name)
@@ -269,8 +282,8 @@ public partial class MissionDistNag
 
             if (!IsNullID(target))
             {
-                uint type = 0;
-                if (Pub.SpaceObj.GetType(target, ref type) == 0)
+                ObjectType type = OBJ_NONE;
+                if (Pub.SpaceObj.GetType(target, ref type))
                 {
                     if ((type & OBJ_SHIPS) != 0)
                     {
@@ -327,8 +340,8 @@ public partial class MissionDistNag
         case (int)CONTROLLER_MSG_JUMP_OUT:
         {
             JumpOutMessage jump = (JumpOutMessage)data!;
-            uint type = 0;
-            if (Pub.SpaceObj.GetType(target, ref type) == 0 && (type & OBJ_GATES) != 0 && target == jump.gate &&
+            ObjectType type = OBJ_NONE;
+            if (Pub.SpaceObj.GetType(target, ref type) && (type & OBJ_GATES) != 0 && target == jump.gate &&
                 player.get_ship_id() == jump.ship)
             {
                 done = true;
@@ -349,8 +362,8 @@ public partial class MissionDistNag
         case (int)CONTROLLER_MSG_DOCKED:
         {
             DockedMessage dock = (DockedMessage)data!;
-            uint type = 0;
-            if (dock.ship == player.get_ship_id() && !IsNullID(dock.ship) && Pub.SpaceObj.GetType(target, ref type) == 0)
+            ObjectType type = OBJ_NONE;
+            if (dock.ship == player.get_ship_id() && !IsNullID(dock.ship) && Pub.SpaceObj.GetType(target, ref type))
             {
                 uint docking_target = 0;
                 Pub.SpaceObj.GetDockingTarget(target, ref docking_target);
@@ -380,9 +393,9 @@ public partial class Act_NagClamp
 
     public override void execute()
     {
-        for (StdMap<uint, NpcShip?>.Iterator it = mission!.npc_ships.begin(); it != mission.npc_ships.end(); ++it)
+        foreach (NpcShip? ship in mission!.npc_ships.Values)
         {
-            it.Value.second!.set_quiet(clamp);
+            ship!.set_quiet(clamp);
         }
         mission.nags.quiet = clamp;
     }
@@ -407,7 +420,7 @@ public partial class Act_NagDistLeaving
         target = ini.get_value_string(2);
 
         uint index = 3;
-        if (CRuntime.StrICmp(target, "position") == 0)
+        if (string.Equals(target, "position", StringComparison.OrdinalIgnoreCase))
         {
             float z = ini.get_value_float(5);
             float y = ini.get_value_float(4);
@@ -444,11 +457,11 @@ public partial class Act_NagDistLeaving
         SpaceNpc? npc = FindNagNpc(mission, @object);
 
         MissionDistNag nag_object = new MissionDistNag();
-        nag_object.@object = CRuntime.StrICmp(@object, "none") != 0 ? mission.find_object_id(@object) : 0;
+        nag_object.@object = !string.Equals(@object, "none", StringComparison.OrdinalIgnoreCase) ? mission.find_object_id(@object) : 0;
         SetNagSpeaker(nag_object, mission, npc);
         nag_object.mission = mission;
 
-        if (target.Length == 0 || CRuntime.StrICmp(target, "position") == 0)
+        if (target.Length == 0 || string.Equals(target, "position", StringComparison.OrdinalIgnoreCase))
         {
             nag_object.@object = 0;
             nag_object.at_position = true;
@@ -486,7 +499,7 @@ public partial class Act_NagDistTowards
 
     public override void read(INI_Reader ini)
     {
-        bool to_object = CRuntime.StrICmp(ini.get_value_string(0), "OBJ") == 0;
+        bool to_object = string.Equals(ini.get_value_string(0), "OBJ", StringComparison.OrdinalIgnoreCase);
 
         nag.id = CreateID(ini.get_value_string(1));
         @object = ini.get_value_string(2);
@@ -546,7 +559,7 @@ public partial class Act_NagDistTowards
         SpaceNpc? npc = FindNagNpc(mission, @object);
 
         MissionDistNag nag_object = new MissionDistNag();
-        nag_object.@object = CRuntime.StrICmp(@object, "none") != 0 ? mission.find_object_id(@object) : 0;
+        nag_object.@object = !string.Equals(@object, "none", StringComparison.OrdinalIgnoreCase) ? mission.find_object_id(@object) : 0;
         SetNagSpeaker(nag_object, mission, npc);
         nag_object.mission = mission;
         nag_object.in_combat = in_combat;
@@ -596,7 +609,7 @@ public partial class Act_NagGreet
         greet.@object = mission.find_object_id(@object);
         SetNagSpeaker(greet, mission, npc);
 
-        if (!mission.nags.objects.insert(new StdPair<uint, MissionBaseObject?>(nag.id, greet)).second)
+        if (!mission.nags.objects.TryAdd(nag.id, greet))
         {
             greet.Delete();
         }
@@ -616,11 +629,10 @@ public partial class Act_NagOff
 
     public override void execute()
     {
-        StdMap<uint, MissionBaseObject?>.Iterator it = mission!.nags.objects.find(nag.id);
-        if (it != mission.nags.objects.end())
+        if (mission!.nags.objects.TryGetValue(nag.id, out MissionBaseObject? found))
         {
-            it.Value.second?.Delete();
-            mission.nags.objects.erase(it);
+            found?.Delete();
+            mission.nags.objects.Remove(nag.id);
         }
     }
 }
@@ -633,7 +645,7 @@ internal static partial class Nags_cpp
 
     internal static SpaceNpc? FindNagNpc(MissionBase? mission, string @object)
     {
-        if (CRuntime.StrICmp(@object, "none") == 0)
+        if (string.Equals(@object, "none", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -644,12 +656,12 @@ internal static partial class Nags_cpp
             return null;
         }
 
-        StdMap<uint, SpaceNpc>.Iterator it = mission.npcs.find(ship.npc_nickname.id);
-        if (it == mission.npcs.end())
+        bool itFound = mission.npcs.TryGetValue(ship.npc_nickname.id, out SpaceNpc? itValue);
+        if (!itFound)
         {
             return null;
         }
-        return it.Value.second;
+        return itValue;
     }
 
     internal static void SetNagSpeaker(MissionBaseObject? nag, MissionBase? mission, SpaceNpc? npc)
@@ -669,17 +681,17 @@ internal static partial class Nags_cpp
         }
 
         string? value = ini.get_value_string(index);
-        if (CRuntime.StrICmp(value, "NAG_IN_COMBAT") == 0)
+        if (string.Equals(value, "NAG_IN_COMBAT", StringComparison.OrdinalIgnoreCase))
         {
             in_combat = true;
             out_of_combat = false;
         }
-        else if (CRuntime.StrICmp(value, "NAG_OUT_OF_COMBAT") == 0)
+        else if (string.Equals(value, "NAG_OUT_OF_COMBAT", StringComparison.OrdinalIgnoreCase))
         {
             in_combat = false;
             out_of_combat = true;
         }
-        else if (CRuntime.StrICmp(value, "NAG_ALWAYS") == 0)
+        else if (string.Equals(value, "NAG_ALWAYS", StringComparison.OrdinalIgnoreCase))
         {
             in_combat = true;
             out_of_combat = true;

@@ -8,7 +8,7 @@ public class ThornEntity
 
     public ThornEntityType EntityType;
 
-    public uint Flags;
+    public ThornEntityFlags Flags;
 
     public Vector Position;
 

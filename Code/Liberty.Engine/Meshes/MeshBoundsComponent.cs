@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
 using Liberty.Files.Utf;
@@ -84,7 +83,7 @@ public sealed class MeshBoundsComponent(IEngineServices engine)
             return null;
         }
         int count = MeshFile.Read(multiLevel, "Switch2") is byte[] distances && distances.Length >= sizeof(float)
-            ? MemoryMarshal.Cast<byte, float>(distances).Length - 1 : 1;
+            ? distances.Length / sizeof(float) - 1 : 1;
         object[] levels = new object[count];
         for (int level = 0; level < count; level++)
         {

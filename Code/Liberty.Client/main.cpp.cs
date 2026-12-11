@@ -1,3 +1,9 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client;
 using static Liberty.Client.main_cpp;
@@ -8,11 +14,14 @@ public partial class CommandLine
     {
         count = 0;
         char[] text = new char[512];
-        Text.Fit(line, 511).CopyTo(text);
+        line!.AsSpan(0, Math.Min(line.Length, 511)).CopyTo(text);
         int p = 0;
         for (;;)
         {
-            p += CRuntime.strspn(global::System.MemoryExtensions.AsSpan(text, p), " \t");
+            while (text[p] is ' ' or '\t')
+            {
+                p++;
+            }
             int word = p;
             int length = 0;
             char c = text[p];
@@ -58,16 +67,6 @@ public partial class CommandLine
 
 public static partial class Globals
 {
-    public static IClient? GetClientInterface()
-    {
-        return Client;
-    }
-
-    public static IChatClient? GetChatClientInterface()
-    {
-        return Client;
-    }
-
     public static int WinMain(nint instance, string cmdLine)
     {
         int result = 1;
@@ -184,9 +183,9 @@ internal static partial class main_cpp
         }
     }
 
-    internal static int Main_KeyMessage(nint window, uint message, long wParam, long lParam)
+    internal static bool Main_KeyMessage(nint window, uint message, long wParam, long lParam)
     {
-        return KeyMap_KeyMessage(message, wParam, lParam) ? 1 : 0;
+        return KeyMap_KeyMessage(message, wParam, lParam);
     }
 
     internal static void Main_BeforePump()
@@ -219,7 +218,7 @@ internal static partial class main_cpp
         if (!clientConfig.skipMachineWarnings)
         {
             uint level = 0;
-            ClientDALib.Pipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceSupportLevel, out level);
+            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceSupportLevel, out level);
             if (level != 0)
             {
                 uint[] ids = [0, 0xCD, 0xCE, 0xCF];
@@ -267,7 +266,7 @@ internal static partial class main_cpp
                 global::Liberty.Platform.Interop.User32.SetWindowTextW(item, text);
                 global::Liberty.Platform.Interop.User32.SendMessageW(item, 0x00F1 ,
                     (nuint)(!clientConfig.skipMachineWarnings ? 1 : 0), 0);
-                global::Liberty.Platform.Interop.User32.EnableWindow(item, !clientConfig.skipMachineWarnings ? 1 : 0);
+                global::Liberty.Platform.Interop.User32.EnableWindow(item, !clientConfig.skipMachineWarnings);
 
                 LoadText(IDS_SHOW_WARNINGS_NOTE, ref text, 256);
                 global::Liberty.Platform.Interop.User32.SetWindowTextW(
@@ -309,7 +308,7 @@ internal static partial class main_cpp
         {
             message += "\n\n";
             int length = message.Length;
-            message += Text.Fit(text, size - length - 1);
+            message += text[..Math.Clamp(size - length - 1, 0, text.Length)];
         }
     }
 
@@ -353,7 +352,7 @@ internal static partial class main_cpp
     internal static void Main_LoadData(string? file)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -367,11 +366,11 @@ internal static partial class main_cpp
                 {
                     if (ini.is_value("fonts"))
                     {
-                        Font_ReadFile(ini.get_value_string(), DALib.Data);
+                        Font_ReadFile(ini.get_value_string(), global::Liberty.Files.FileSystems.DataFolder.Files);
                     }
                     else if (ini.is_value("rich_fonts"))
                     {
-                        RichDisplay_LoadFonts(ini.get_value_string(), DALib.Data);
+                        RichDisplay_LoadFonts(ini.get_value_string(), global::Liberty.Files.FileSystems.DataFolder.Files);
                     }
                     else if (ini.is_value("sounds"))
                     {
@@ -401,7 +400,7 @@ internal static partial class main_cpp
                     else if (ini.is_value("intro"))
                     {
                         string intro = "";
-                        GetFileSysPath(ref intro, ini.get_value_string(), DALib.Data);
+                        GetFileSysPath(ref intro, ini.get_value_string(), global::Liberty.Files.FileSystems.DataFolder.Files);
                         Intro_LoadIni(intro);
                     }
                     else if (ini.is_value("HUD"))
@@ -442,8 +441,7 @@ internal static partial class main_cpp
 
     internal static bool MissingComponent(string? name)
     {
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: missing DA component (%s)\n",
-            "Lancer/main.cpp", 506, name);
+        GameLog.Error($"Lancer/main.cpp(506) : *** ERROR: missing DA component ({name})\n");
         return false;
     }
 
@@ -458,7 +456,7 @@ internal static partial class main_cpp
             {
                 if (RenderMgr_BeginScene())
                 {
-                    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                    glClear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
                     image.draw();
                     RenderMgr_EndScene();
                     RenderMgr_SwapBuffers();
@@ -495,52 +493,170 @@ internal static partial class main_cpp
         return running;
     }
 
+    private const uint DALIB_WARNING_SOUND_INIT_FAILED = 211;
+
+    private static bool DALib_SetConfiguration()
+    {
+        if (File.Exists("DACOM.INI"))
+        {
+            return global::Liberty.Files.Profile.ProfileFile.OpenDacom("DACOM.INI");
+        }
+
+        string path = Path.Combine(AppContext.BaseDirectory, "DACOM.INI");
+
+        return global::Liberty.Files.Profile.ProfileFile.OpenDacom(path);
+    }
+
+    private static string DALib_ProfileLines(string name)
+    {
+        global::Liberty.Files.Profile.ProfileSection? section = global::Liberty.Files.Profile.ProfileFile.Dacom?.Section(name);
+        return section != null ? string.Join("\n", section.Lines) : "";
+    }
+
+    private static bool DALib_StartSound()
+    {
+        bool started = true;
+
+        if (ClientSoundManager.Current != null)
+        {
+            if (!ClientSoundManager.Current.Startup(ClientSoundManager.SM_USE_2D_HARDWARE | ClientSoundManager.SM_USE_3D_HARDWARE |
+                ClientSoundManager.SM_USE_RIGHT_HANDED_SYSTEM | ClientSoundManager.SM_USE_3D_SOFTWARE_LIGHT))
+            {
+                started = false;
+                ClientSoundManager.Current.Shutdown();
+                ClientSoundManager.Current = null;
+            }
+        }
+
+        ClientStreamer.Started = global::Liberty.Audio.Streamer.Init(0.0f);
+        if (!ClientStreamer.Started)
+        {
+            started = false;
+        }
+
+        return started;
+    }
+
+    private static bool DALib_Startup()
+    {
+        if (!DALib_SetConfiguration())
+        {
+            Debug.Write("ERROR: creating DACOM with INI file\n");
+            return false;
+        }
+
+        EngineHost.Start(server: false);
+
+        bool result = true;
+
+        RenderHost.Start(new global::Liberty.Graphics.RenderPipeline());
+        _ = RenderHost.Meshes;
+        ClientSoundManager.Current = new ClientSoundManager();
+        RenderHost.Textures = new global::Liberty.Graphics.Textures.TextureLibrary(DALib_ProfileLines("TextureLibrary"), DALib_ProfileLines("TextureFormatMaps"), RenderHost.Pipeline);
+        _ = RenderHost.Animations;
+        _ = RenderHost.Batcher;
+        RenderHost.Alchemy = AlchemyEntryPoints.Create(() => RenderHost.Textures);
+
+        if (!DALib_StartSound())
+        {
+            result = Main_CriticalWarning(DALIB_WARNING_SOUND_INIT_FAILED, null);
+        }
+
+        global::Liberty.Engine.Scene.SceneEngine engine = new();
+        EngineHost.Engine = engine;
+        engine.AddComponent("Animation", new global::Liberty.Engine.Scene.Animation.AnimationComponent());
+        engine.AddComponent("Hardpoint", new global::Liberty.Engine.Scene.Hardpoints());
+        engine.AddComponent("Deformable", RenderHost.Deformables);
+        engine.AddComponent("RenderManager", new global::Liberty.Rendering.RenderManagerComponent(RenderHost.Renderer));
+        engine.AddComponent("FLAppearance", new global::Liberty.Rendering.FLAppearanceComponent(RenderHost.Appearance));
+        engine.AddComponent("VMeshWire", new global::Liberty.Rendering.VMeshWireComponent(RenderHost.Wires));
+
+        EngineHost.FindComponents();
+
+        return result;
+    }
+
+    private static void DALib_Shutdown()
+    {
+        Debug.Write("DALib::Shutdown () ENTER\n");
+
+        if (RenderHost.Alchemy?.Runtime.EffectLibrary != null)
+        {
+            RenderHost.Alchemy.Runtime.EffectLibrary.Shutdown();
+        }
+
+        EngineHost.Release();
+
+        RenderHost.Textures = null;
+
+        if (RenderHost.Alchemy != null)
+        {
+            RenderHost.Alchemy.Nodes.ClearNodes();
+            RenderHost.Alchemy.ReleaseVertexBuffer();
+            RenderHost.Alchemy = null;
+        }
+
+        if (RenderHost.Started)
+        {
+            RenderHost.Pipeline.CleanupVertexBuffers();
+        }
+
+        if (ClientStreamer.Started)
+        {
+            global::Liberty.Audio.Streamer.Shutdown();
+            ClientStreamer.Started = false;
+        }
+
+        if (ClientSoundManager.Current != null)
+        {
+            ClientSoundManager.Current.Shutdown();
+            ClientSoundManager.Current = null;
+        }
+
+        if (RenderHost.Started)
+        {
+            RenderHost.Pipeline.Shutdown();
+            RenderHost.Stop();
+        }
+
+        EngineHost.Stop();
+
+        Debug.Write("DALib::Shutdown () EXIT\n");
+    }
+
     internal static bool Main_Startup(CommandLine commandLine)
     {
         int exitCode = 0;
-        if (!ClientDALib.Startup(mainWindow, null))
+        if (!DALib_Startup())
         {
             return false;
         }
-        DALib.OpenData(clientConfig.data_path);
+        global::Liberty.Files.FileSystems.DataFolder.Open(clientConfig.data_path);
         if (!Main_PumpMessages(ref exitCode))
         {
             return false;
         }
 
-        if (DALib.Data == null)
+        if (global::Liberty.Files.FileSystems.DataFolder.Files == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: could not find DATA directory (%s)\n",
-                "Lancer/main.cpp", 588, clientConfig.data_path);
+            GameLog.Error($"Lancer/main.cpp(588) : *** ERROR: could not find DATA directory ({clientConfig.data_path})\n");
             return false;
         }
-        if (DALib.Hardpoint == null)
+        if (EngineHost.Hardpoint == null)
         {
             return MissingComponent("IHardpoint");
         }
-        if (ClientDALib.Renderer == null)
-        {
-            return MissingComponent("IRenderer");
-        }
-        if (ClientDALib.TextureLib == null)
+        if (RenderHost.Textures == null)
         {
             return MissingComponent("ITextureLibrary");
         }
-        if (ClientDALib.MaterialLib == null)
-        {
-            return MissingComponent("IMaterialLibrary");
-        }
-        if (ClientDALib.Pipeline == null)
+        if (!RenderHost.Started)
         {
             return MissingComponent("IVertexBufferManager");
         }
-        if (ClientDALib.Alchemy == null)
+        if (RenderHost.Alchemy == null)
         {
             MissingComponent("IAlchemy");
-        }
-        if (ClientDALib.MaterialBatcher == null)
-        {
-            return MissingComponent("1.11_IMaterialBatcher2");
         }
         if (!Main_PumpMessages(ref exitCode))
         {
@@ -571,9 +687,9 @@ internal static partial class main_cpp
             PerfOptions.ApplyAll();
         }
         PerfOptions.Save("PerfOptions.ini");
-        if (ClientDALib.Alchemy != null)
+        if (RenderHost.Alchemy != null)
         {
-            ClientDALib.Alchemy.CreateVertexBuffer();
+            RenderHost.Alchemy.CreateVertexBuffer();
         }
 
         foreach (string movie in clientConfig.movie_files)
@@ -582,7 +698,7 @@ internal static partial class main_cpp
             {
                 continue;
             }
-            if (!PlayMovie(CFormat.Sprintf("%s\\%s", clientConfig.data_path, movie)))
+            if (!PlayMovie($"{clientConfig.data_path}\\{movie}"))
             {
                 return false;
             }
@@ -610,11 +726,10 @@ internal static partial class main_cpp
         }
 
         RefreshLoadingProgress();
-        CRuntime.srand(CRuntime.GetTickCount());
+        GameRandom.Seed(Environment.TickCount);
         if (CreateID(PRODUCT_NAME) == 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/main.cpp", 691,
-                "Failed to initialize global ID maker instance.\n");
+            GameLog.Error("Lancer/main.cpp(691) : *** ERROR: Failed to initialize global ID maker instance.\n");
             return false;
         }
         RefreshLoadingProgress();
@@ -627,8 +742,7 @@ internal static partial class main_cpp
         }
         if (result != 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/main.cpp", 705,
-                "Config::startup() failed.\n");
+            GameLog.Error("Lancer/main.cpp(705) : *** ERROR: Config::startup() failed.\n");
             return false;
         }
         RefreshLoadingProgress();
@@ -647,7 +761,7 @@ internal static partial class main_cpp
         RefreshLoadingProgress();
         Win3D_Init((int)clientConfig.display.width, (int)clientConfig.display.height);
         InterfaceSound_Startup();
-        rootWindow = Win3D_CreateWindow("WinDebug", "WinDebug", null, 0);
+        rootWindow = Win3D_CreateWindow("WinDebug", "WinDebug", null, null);
         if (!Main_PumpMessages(ref exitCode))
         {
             return false;
@@ -668,8 +782,8 @@ internal static partial class main_cpp
         ReinitializeRichTextFonts();
         DeviceTRC.set_image_root(clientConfig.data_path);
         Chat_Startup();
-        Win3D_CreateWindow("ToolTip", "ToolTip", null, 0);
-        Win3D_CreateWindow("Rollover", "Rollover", null, 0);
+        Win3D_CreateWindow("ToolTip", "ToolTip", null, null);
+        Win3D_CreateWindow("Rollover", "Rollover", null, null);
         RefreshLoadingProgress();
         Effect_LoadShapes();
         RefreshLoadingProgress();
@@ -680,7 +794,7 @@ internal static partial class main_cpp
 
     internal static int Main_GetInitialState()
     {
-        bool named = loginMgr.GetAccountName().Length != 0 && CRuntime.CharAt(loginMgr.characterName, 0) != '\0';
+        bool named = loginMgr.GetAccountName().Length != 0 && loginMgr.characterName.Length != 0;
         if (!named || !(SinglePlayer() || IsServerValid(loginMgr.server)))
         {
             return STATE_INTRO;
@@ -692,8 +806,7 @@ internal static partial class main_cpp
             return Player_InBase() ? STATE_BASE : STATE_SPACE;
         }
 
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/main.cpp", 776,
-            PRODUCT_ENVIRONMENT_ERROR);
+        GameLog.Error($"Lancer/main.cpp(776) : *** ERROR: {PRODUCT_ENVIRONMENT_ERROR}");
         return STATE_QUIT;
     }
 
@@ -744,32 +857,31 @@ internal static partial class main_cpp
         PerfOptions.Shutdown();
         if (Reputation.Vibe.Count() != 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %d REP_INSTANCE(s) orphaned\n",
-                "Lancer/main.cpp", 838, Reputation.Vibe.Count());
+            GameLog.Warning($"Lancer/main.cpp(838) : *** WARNING: {Reputation.Vibe.Count()} REP_INSTANCE(s) orphaned\n");
         }
         MaterialLib_ReleaseAll();
         ALELib.Shutdown();
-        DALib.CloseData();
-        ClientDALib.Shutdown();
+        global::Liberty.Files.FileSystems.DataFolder.Close();
+        DALib_Shutdown();
         loginMgr.Cleanup();
         CFLIDMaker.Shutdown();
         StringShutdown();
     }
 
-    internal static int Main_WindowMessage(nint hwnd, uint message, long wParam, long lParam, ref long result)
+    internal static bool Main_WindowMessage(nint hwnd, uint message, long wParam, long lParam, ref long result)
     {
         switch (message)
         {
             case WM_IME_CHAR:
                 KeyMap_KeyMessage(WM_CHAR, wParam, lParam);
                 result = 0;
-                return 1;
+                return true;
 
             case WM_ERASEBKGND:
                 if (RenderMgr_IsDeviceReady())
                 {
                     result = 1;
-                    return 1;
+                    return true;
                 }
                 break;
 
@@ -779,19 +891,19 @@ internal static partial class main_cpp
                 RenderMgr_Activate(appActive);
                 if (!appActive && clientConfig.display.fullscreen)
                 {
-                    ClientDALib.Pipeline!.DestroyBuffers();
+                    RenderHost.Pipeline.DestroyBuffers();
                 }
                 break;
 
             case WM_SYSKEYUP:
                 result = 0;
-                return 1;
+                return true;
 
             case WM_NCHITTEST:
                 if (clientConfig.display.fullscreen)
                 {
                     result = 1 ;
-                    return 1;
+                    return true;
                 }
                 break;
 
@@ -800,7 +912,7 @@ internal static partial class main_cpp
                 {
                     case 0xF140:
                         result = 0;
-                        return 1;
+                        return true;
 
                     case 0xF060:
                         if (RenderMgr_IsInScene())
@@ -817,14 +929,14 @@ internal static partial class main_cpp
                                 }
                             }
                             result = 0;
-                            return 1;
+                            return true;
                         }
                         break;
                 }
                 break;
 
         }
-        return 0;
+        return false;
     }
 
     internal static IEnvironment? Main_SwitchEnvironment(int state, IEnvironment? current)
@@ -845,10 +957,7 @@ internal static partial class main_cpp
                 {
                     if (!loginMgr.SelectCharacter(characterID))
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Selection of character id %s failed\n",
-                            "Lancer/main.cpp", 956,
-                            CRuntime.FromAnsi(global::System.Runtime.InteropServices.MemoryMarshal.Cast<sbyte, byte>(
-                                (global::System.ReadOnlySpan<sbyte>)characterID.charFilename)));
+                        GameLog.Warning($"Lancer/main.cpp(956) : *** WARNING: Selection of character id {characterID.file_name} failed\n");
                         returnToIntro = true;
                     }
                     else if (Player_InBase())
@@ -1024,20 +1133,22 @@ internal static partial class main_cpp
         for (uint i = 0; i < commandLine.count; i++)
         {
             string word = commandLine.words[i]!;
-            if (CRuntime.CharAt(word, 0) != '+' && CRuntime.CharAt(word, 0) != '-')
+            if (!word.StartsWith('+') && !word.StartsWith('-'))
             {
                 continue;
             }
 
             string value = word.Length >= 2 ? word.Substring(2) : "";
-            switch (CRuntime.toupper(CRuntime.CharAt(word, 1)))
+            switch (word.Length >= 2 ? word[1] : '\0')
             {
                 case 'G':
+                case 'g':
                     commandLineG = true;
                     break;
                 case 'P':
+                case 'p':
                 {
-                    int port = CRuntime.atoi(value);
+                    int port = LeadingNumber.Integer(value);
                     if (port != 0)
                     {
                         DPClient.SetSourcePort((uint)port);
@@ -1045,6 +1156,7 @@ internal static partial class main_cpp
                     break;
                 }
                 case 'S':
+                case 's':
                     loginMgr.AddServerAddress(value);
                     break;
             }
@@ -1062,32 +1174,30 @@ internal static partial class main_cpp
     internal static int Main_Run(nint instance, string? cmdLine)
     {
         int result = 1;
-        string exePath = Text.Fit(global::System.Environment.ProcessPath, CRuntime.MAX_PATH - 1);
-        CRuntime._splitpath(exePath, out string drive, out string dir, out _, out _);
-        string folder = CRuntime._makepath(drive, dir, null, null);
-        global::System.IO.Directory.SetCurrentDirectory(folder);
+        string exePath = Environment.ProcessPath!;
+        Directory.SetCurrentDirectory(Path.GetDirectoryName(exePath)!);
 
-        if (CRuntime._access("..\\DATA\\CHARACTERS\\ANIMATIONS\\FACIALMALE.ANM", 0) != 0)
+        if (!Path.Exists("..\\DATA\\CHARACTERS\\ANIMATIONS\\FACIALMALE.ANM"))
         {
-            CRuntime.CreateProcess("FLServer.exe");
+            try
+            {
+                Process.Start(new ProcessStartInfo("FLServer.exe") { UseShellExecute = false })?.Dispose();
+            }
+            catch (Win32Exception)
+            {
+            }
             return 1;
         }
 
-        DALib.FatalErrorFn = Main_FatalError;
-        ClientDALib.CriticalWarningFn = Main_CriticalWarning;
         exeModule = instance;
         RichDisplay_AddTextModule("Text\\Resources.txt");
 
-        uint major = 0;
-        uint minor = 0;
-        uint build = 0;
-        if (!CRuntime.DACOM_GetDllVersion(exePath, ref major, ref minor, ref build))
-        {
-            major = 1;
-            minor = 0;
-            build = 11;
-        }
-        clientVersion = Main_MakeVersion(major, minor, build);
+        FileVersionInfo version = FileVersionInfo.GetVersionInfo(exePath);
+        bool versioned = version.FileVersion != null || version.ProductVersion != null || version.ProductMajorPart != 0 ||
+            version.ProductMinorPart != 0 || version.ProductBuildPart != 0 || version.ProductPrivatePart != 0;
+        clientVersion = versioned
+            ? Main_MakeVersion((uint)version.ProductMajorPart, (uint)version.ProductMinorPart, (uint)version.ProductPrivatePart)
+            : Main_MakeVersion(1, 0, 11);
 
         CommandLine commandLine = new();
         commandLine.parse(cmdLine);

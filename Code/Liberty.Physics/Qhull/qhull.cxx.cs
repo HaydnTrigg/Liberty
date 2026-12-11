@@ -1,9 +1,8 @@
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Liberty.Physics;
 
-public static unsafe partial class qhull
+public static partial class qhull
 {
 
 	public static void qh_qhull()
@@ -16,11 +15,11 @@ public static unsafe partial class qhull
 			qh_initbuild();
 			qh_buildhull();
 		}
-		if (!(qh.ZEROall_ok != 0 && qh.WAScoplanar == 0))
+		if (!(qh.ZEROall_ok && !qh.WAScoplanar))
 		{
 			qh_check_maxout();
 		}
-		if (qh.maxoutdone == 0)
+		if (!qh.maxoutdone)
 			qh_nearcoplanar();
 		if (qh_setsize(qhmem.tempstack) != 0)
 		{
@@ -30,11 +29,11 @@ public static unsafe partial class qhull
 		qh.hulltime = (uint)qh_CPUclock - qh.hulltime;
 	}
 
-	public static void qh_addpoint(pointT* furthest, facetT? facet)
+	public static void qh_addpoint(pointT[] furthest, facetT? facet)
 	{
 		facetT? newfacet;
 
-		qh.maxoutdone = False;
+		qh.maxoutdone = false;
 		if (qh_pointid(furthest) == -1)
 			qh_setappend(ref qh.other_points, qh_pointelem(furthest));
 		if (facet == null)
@@ -50,32 +49,32 @@ public static unsafe partial class qhull
 		qh_updatevertices();
 		qh_premerge(qh.premerge_centrum, REALmax);
 		if (qh.totmerge > qh_USEfindbestnew)
-			qh.findbestnew = True;
+			qh.findbestnew = true;
 		else
 		{
 			for (newfacet = qh.newfacet_list; newfacet != null && newfacet.next != null; newfacet = newfacet.next)
 			{
-				if (newfacet.simplicial == 0)
+				if (!newfacet.simplicial)
 				{
-					qh.findbestnew = True;
+					qh.findbestnew = true;
 					break;
 				}
 			}
 		}
 		qh_partitionvisible();
-		qh.findbestnew = False;
-		qh.findbest_notsharp = False;
+		qh.findbestnew = false;
+		qh.findbest_notsharp = false;
 		qh_deletevisible( );
-		qh.NEWfacets = False;
+		qh.NEWfacets = false;
 		qh_resetlists();
 	}
 }
 
-public static unsafe partial class qhull_a
+public static partial class qhull_a
 {
 	public static void qh_build_withrestart()
 	{
-		qh_freebuild(True);
+		qh_freebuild(true);
 		qh_joggleinput();
 		qh_initbuild();
 		qh_buildhull();
@@ -84,12 +83,12 @@ public static unsafe partial class qhull_a
 	public static void qh_buildhull()
 	{
 		facetT? facet = null;
-		pointT* furthest;
+		pointT[] furthest;
 		vertexT? vertex;
 
 		for (facet = qh.facet_list; facet != null && facet.next != null; facet = facet.next)
 		{
-			if (facet.visible != 0 || facet.newfacet != 0)
+			if (facet.visible || facet.newfacet)
 			{
 				ivp_message($"qhull internal error (qh_buildhull): visible or new facet f{facet.id} in facet list\n");
 				qh_errexit(qh_ERRqhull);
@@ -97,7 +96,7 @@ public static unsafe partial class qhull_a
 		}
 		for (vertex = qh.vertex_list; vertex != null && vertex.next != null; vertex = vertex.next)
 		{
-			if (vertex.newlist != 0)
+			if (vertex.newlist)
 			{
 				ivp_message($"qhull internal error (qh_buildhull): new vertex f{vertex.id} in vertex list\n");
 				qh_errexit(qh_ERRqhull);
@@ -109,7 +108,7 @@ public static unsafe partial class qhull_a
 			qh.num_outside--;
 			qh_addpoint(furthest, facet);
 		}
-		if (qh.NARROWhull != 0)
+		if (qh.NARROWhull)
 			qh_outcoplanar(  );
 		if (qh.num_outside != 0 && furthest == null)
 		{
@@ -142,7 +141,7 @@ public static unsafe partial class qhull_a
 		qh_errexit(exitcode);
 	}
 
-	public static void qh_findhorizon(pointT* point, facetT? facet)
+	public static void qh_findhorizon(pointT[] point, facetT? facet)
 	{
 		facetT? neighbor, visible;
 		int neighborp;
@@ -153,10 +152,10 @@ public static unsafe partial class qhull_a
 		qh_appendfacet(facet);
 		qh.num_visible = 1;
 		qh.visible_list = facet;
-		facet.visible = True;
+		facet.visible = true;
 		facet.f.replace = null;
 		qh.visit_id++;
-		for (visible = qh.visible_list; visible != null && visible.visible != 0; visible = visible.next)
+		for (visible = qh.visible_list; visible != null && visible.visible; visible = visible.next)
 		{
 			visible.visitid = qh.visit_id;
 			neighbor = null; if (visible.neighbors != null) for (neighborp = 0; (neighbor = (facetT?)visible.neighbors.e[neighborp++].p) != null;)
@@ -169,7 +168,7 @@ public static unsafe partial class qhull_a
 				{
 					qh_removefacet(neighbor);
 					qh_appendfacet(neighbor);
-					neighbor.visible = True;
+					neighbor.visible = true;
 					neighbor.f.replace = null;
 					qh.num_visible++;
 				}
@@ -177,7 +176,7 @@ public static unsafe partial class qhull_a
 				{
 					if (dist > -qh.MAXcoplanar)
 					{
-						neighbor.coplanar = True;
+						neighbor.coplanar = true;
 						if (dist > 0)
 						{
 							if (qh.max_outside < dist) qh.max_outside = dist;
@@ -188,7 +187,7 @@ public static unsafe partial class qhull_a
 							if (qh.min_vertex > dist) qh.min_vertex = dist;
 					}
 					else
-						neighbor.coplanar = False;
+						neighbor.coplanar = false;
 					numhorizon++;
 				}
 			}
@@ -199,7 +198,7 @@ public static unsafe partial class qhull_a
 		}
 	}
 
-	public static pointT* qh_nextfurthest(ref facetT? visible)
+	public static pointT[] qh_nextfurthest(ref facetT? visible)
 	{
 		facetT? facet;
 		int size;
@@ -219,9 +218,9 @@ public static unsafe partial class qhull_a
 				qh.facet_next = facet.next;
 				continue;
 			}
-			if (qh.NARROWhull != 0)
+			if (qh.NARROWhull)
 			{
-				if (facet.notfurthest != 0)
+				if (facet.notfurthest)
 					qh_furthestout(facet);
 				dist = facet.furthestdist;
 				if (dist < qh.MINoutside)
@@ -236,12 +235,12 @@ public static unsafe partial class qhull_a
 		return null;
 	}
 
-	public static void qh_partitionall(setT? vertices, pointT* points, int numpoints)
+	public static void qh_partitionall(setT? vertices, pointT[][] points, int numpoints)
 	{
 		setT? pointset;
 		vertexT? vertex;
 		int vertexp;
-		pointT* point, bestpoint;
+		pointT[] point, bestpoint;
 		int pointp;
 		int size, point_i, point_n, point_end, remaining, i, id;
 		facetT? facet;
@@ -250,8 +249,8 @@ public static unsafe partial class qhull_a
 		pointset = qh_settemp(numpoints);
 		qh.num_outside = 0;
 		pointp = 0;
-		for (i = numpoints, point = points; i-- != 0; point += qh_DIM)
-			pointset.e[pointp++].p = qh_pointelem(point);
+		for (i = 0; i < numpoints; i++)
+			pointset.e[pointp++].p = qh_pointelem(points[i]);
 		qh_settruncate(pointset, numpoints);
 		vertex = null; if (vertices != null) for (vertexp = 0; (vertex = (vertexT?)vertices.e[vertexp++].p) != null;)
 		{
@@ -302,32 +301,32 @@ public static unsafe partial class qhull_a
 				qh_setfree(ref facet.outsideset);
 			qh_settruncate(pointset, point_end);
 		}
-		qh.findbestnew = True;
+		qh.findbestnew = true;
 		point = null; if (pointset != null) for (point_i = 0, point = qh_elempoint(pointset.e[0].p), point_n = qh_setsize(pointset); point_i < point_n; point = qh_elempoint(pointset.e[++point_i].p))
 		{
 			if (point != null)
 				qh_partitionpoint(point, qh.facet_list);
 		}
-		qh.findbestnew = False;
+		qh.findbestnew = false;
 		qh_settempfree(ref pointset);
 	}
 
-	public static void qh_partitioncoplanar(pointT* point, facetT? facet, ref realT dist)
+	public static void qh_partitioncoplanar(pointT[] point, facetT? facet, realT? dist)
 	{
 		facetT? bestfacet;
-		pointT* oldfurthest;
+		pointT[] oldfurthest;
 		realT bestdist = 0, dist2 = 0;
-		boolT isoutside = False;
+		bool isoutside = false;
 
-		qh.WAScoplanar = True;
-		if (Unsafe.IsNullRef(ref dist))
+		qh.WAScoplanar = true;
+		if (dist == null)
 		{
-			if (qh.findbestnew != 0)
+			if (qh.findbestnew)
 				bestfacet = qh_findbestnew(point, facet,
-						  ref bestdist, ref Unsafe.NullRef<boolT>());
+						  ref bestdist, false, ref isoutside);
 			else
-				bestfacet = qh_findbest(point, facet, qh_ALL, False, False ,
-						  ref bestdist, ref isoutside);
+				bestfacet = qh_findbest(point, facet, qh_ALL, false, false ,
+						  ref bestdist, true, ref isoutside);
 			if (bestdist < -qh.NEARinside)
 			{
 				return;
@@ -336,7 +335,7 @@ public static unsafe partial class qhull_a
 		else
 		{
 			bestfacet = facet;
-			bestdist = dist;
+			bestdist = dist.Value;
 		}
 		oldfurthest = qh_elempoint(qh_setlast(bestfacet!.coplanarset));
 		if (oldfurthest != null)
@@ -353,31 +352,31 @@ public static unsafe partial class qhull_a
 			qh_setappend2ndlast(ref bestfacet.coplanarset, qh_pointelem(point));
 	}
 
-	public static void qh_partitionpoint(pointT* point, facetT? facet)
+	public static void qh_partitionpoint(pointT[] point, facetT? facet)
 	{
 		realT bestdist = 0;
-		boolT isoutside = False;
+		bool isoutside = false;
 		facetT? bestfacet;
 
-		if (qh.findbestnew != 0)
+		if (qh.findbestnew)
 			bestfacet = qh_findbestnew(point, facet,
-					  ref bestdist, ref isoutside);
+					  ref bestdist, true, ref isoutside);
 		else
-			bestfacet = qh_findbest(point, facet, 0, True, False ,
-					  ref bestdist, ref isoutside);
-		if (qh.NARROWhull != 0)
+			bestfacet = qh_findbest(point, facet, false, true, false ,
+					  ref bestdist, true, ref isoutside);
+		if (qh.NARROWhull)
 		{
 			if (bestdist >= -qh.NEARinside)
-				isoutside = True;
+				isoutside = true;
 		}
 
-		if (isoutside != 0)
+		if (isoutside)
 		{
 			if (bestfacet!.outsideset == null
 			|| qh_setlast(bestfacet.outsideset) == null)
 			{
 				qh_setappend(ref bestfacet.outsideset, qh_pointelem(point));
-				if (bestfacet.newfacet == 0)
+				if (!bestfacet.newfacet)
 				{
 					qh_removefacet(bestfacet);
 					qh_appendfacet(bestfacet);
@@ -398,11 +397,11 @@ public static unsafe partial class qhull_a
 		}
 		else if (bestdist >= -qh.MAXcoplanar)
 		{
-			qh_partitioncoplanar(point, bestfacet, ref bestdist);
+			qh_partitioncoplanar(point, bestfacet, bestdist);
 		}
 		else if (bestdist > -qh.NEARinside)
 		{
-			qh_partitioncoplanar(point, bestfacet, ref bestdist);
+			qh_partitioncoplanar(point, bestfacet, bestdist);
 		}
 		else
 		{
@@ -412,20 +411,20 @@ public static unsafe partial class qhull_a
 	public static void qh_partitionvisible()
 	{
 		facetT? visible, newfacet;
-		pointT* point;
+		pointT[] point;
 		int pointp;
 		int size;
 		uint count;
 		vertexT? vertex;
 		int vertexp;
 
-		for (visible = qh.visible_list; visible != null && visible.visible != 0; visible = visible.next)
+		for (visible = qh.visible_list; visible != null && visible.visible; visible = visible.next)
 		{
 			if (visible.outsideset == null && visible.coplanarset == null)
 				continue;
 			newfacet = visible.f.replace;
 			count = 0;
-			while (newfacet != null && newfacet.visible != 0)
+			while (newfacet != null && newfacet.visible)
 			{
 				newfacet = newfacet.f.replace;
 				if (count++ > qh.facet_id)
@@ -443,13 +442,13 @@ public static unsafe partial class qhull_a
 			if (visible.coplanarset != null)
 			{
 				point = null; if (visible.coplanarset != null) for (pointp = 0; (point = qh_elempoint(visible.coplanarset.e[pointp++].p)) != null;)
-					qh_partitioncoplanar(point, newfacet, ref Unsafe.NullRef<realT>());
+					qh_partitioncoplanar(point, newfacet, null);
 			}
 		}
 		vertex = null; if (qh.del_vertices != null) for (vertexp = 0; (vertex = (vertexT?)qh.del_vertices.e[vertexp++].p) != null;)
 		{
 			if (vertex.point != null)
-				qh_partitioncoplanar(vertex.point, qh.newfacet_list, ref Unsafe.NullRef<realT>());
+				qh_partitioncoplanar(vertex.point, qh.newfacet_list, null);
 		}
 	}
 }

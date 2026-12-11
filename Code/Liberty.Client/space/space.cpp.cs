@@ -128,10 +128,10 @@ public static partial class Globals
         }
     }
 
-    public static void Space_SetScriptCamera(IObjRW? @object, in Transform transform, string? script)
+    public static void Space_SetScriptCamera(IObjRW? @object, Transform? transform, string? script)
     {
         SpaceApp app = App();
-        app.script.set_script(script, @object, in transform);
+        app.script.set_script(script, @object, transform);
         if (app.active)
         {
             app.set_camera("script", null);
@@ -169,8 +169,7 @@ public static partial class Globals
         SpaceApp app = App();
         if (app.camera != app.docking)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/space.cpp", 1400,
-                "static docking camera must be the active camera before setting the fade out timer");
+            GameLog.Error("Lancer/space/space.cpp(1400) : ERROR:General:static docking camera must be the active camera before setting the fade out timer");
         }
         app.docking.fade_out(time);
     }
@@ -216,8 +215,7 @@ internal static partial class space_cpp
         INSIDE_THIRD_PERSON = 1,
     }
 
-    internal const uint EXCLUDE_DEATH = 3;
-    internal const int HUD_STATE_COCKPIT = 8;
+    internal const ControlExclusion EXCLUDE_DEATH = ControlExclusion.BEHAVIOR | ControlExclusion.RESERVED;
     internal const float CUT_COSINE = 0.95f;
     internal const float DEATH_NEAR_RANGE = 50.0f;
     internal const float DEATH_SHAKE_TIME = 2.0f;
@@ -392,7 +390,7 @@ internal static partial class space_cpp
         {
             string? file = GetFullFilename("cameras.ini");
             INI_Reader ini = new();
-            if (!ini.open(file, false))
+            if (!ini.open(file))
             {
                 return;
             }
@@ -426,8 +424,7 @@ internal static partial class space_cpp
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Unknown camera type? (%s)", "Lancer/space/space.cpp",
-                        382, ini.get_header_ptr());
+                    GameLog.Warning($"Lancer/space/space.cpp(382) : *** WARNING: Unknown camera type? ({ini.get_header_ptr()})");
                     continue;
                 }
 
@@ -437,8 +434,7 @@ internal static partial class space_cpp
                     string? value = ini.get_value_string();
                     if (!view.set_parameter(name, value))
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: [%s] unknown property '%s = %s'",
-                            "Lancer/space/space.cpp", 393, ini.get_header_ptr(), name, value);
+                        GameLog.Warning($"Lancer/space/space.cpp(393) : *** WARNING: [{ini.get_header_ptr()}] unknown property '{name} = {value}'");
                     }
                 }
             }
@@ -495,7 +491,7 @@ internal static partial class space_cpp
         public void set_camera(string? name, IObjRW? @object)
         {
             bool scripted = false;
-            string view = Text.Fit(name, 31);
+            string view = name;
             GameCamera? next = null;
             if (string.CompareOrdinal(view, "player") == 0)
             {
@@ -581,7 +577,7 @@ internal static partial class space_cpp
                 {
                     return true;
                 }
-                if (camera.handle_key_event(new global::System.ReadOnlySpan<int>(ref command.@event)) != 0)
+                if (camera.handle_key_event(new global::System.ReadOnlySpan<int>(ref command.@event)))
                 {
                     return true;
                 }
@@ -629,13 +625,13 @@ internal static partial class space_cpp
                     {
                         insideView = (int)InsideView.INSIDE_THIRD_PERSON;
                         Space_SetCamera("third_person");
-                        HUD_SetInterfaceStateBits(HUD_STATE_COCKPIT, false);
+                        HUD_SetInterfaceStateBits(InterfaceState.Cockpit, false);
                     }
                     else if (insideView == (int)InsideView.INSIDE_THIRD_PERSON)
                     {
                         insideView = (int)InsideView.INSIDE_FIRST_PERSON;
                         Space_SetCamera("first_person");
-                        HUD_SetInterfaceStateBits(HUD_STATE_COCKPIT, true);
+                        HUD_SetInterfaceStateBits(InterfaceState.Cockpit, true);
                     }
                     return true;
 
@@ -797,7 +793,7 @@ internal static partial class space_cpp
             ClientFuseDB.Load();
             GetFileSysPath(ref path, clientConfig.gate_tunnels, null);
             GateTunnel_Load(path);
-            SoundArch_LoadClasses(1);
+            SoundArch_LoadClasses(SoundClasses.Space);
             RefreshLoadingProgress();
 
             StarSys_Load(Player_GetSystem());
@@ -811,8 +807,7 @@ internal static partial class space_cpp
             Archetype_Client.CliShip? cli = (Archetype_Client.CliShip?)((Ship?)(GameObject?)player.get())!.get_shiparch()!.cliObj;
             if (cli!.cockpit.value.Length == 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/space.cpp", 897,
-                    "ship has no cockpit definition");
+                GameLog.Warning("Lancer/space/space.cpp(897) : WARNING:General:ship has no cockpit definition");
                 GetFileSysPath(ref file, "cockpits\\cockpit.ini", null);
             }
             else
@@ -845,7 +840,7 @@ internal static partial class space_cpp
             ArrivalText_ShowSystemDelayed();
 
             launchHold = true;
-            if (HUD_HasInterfaceState(HUD_STATE_COCKPIT))
+            if (HUD_HasInterfaceState(InterfaceState.Cockpit))
             {
                 insideView = (int)InsideView.INSIDE_FIRST_PERSON;
             }
@@ -891,9 +886,9 @@ internal static partial class space_cpp
             shipDockingStarted = false;
 
             CShip? ship = CShip.cast((GameObject?)player.get());
-            if (ship != null && ship.is_control_excluded(CEqObj.EXCLUDE_ALL))
+            if (ship != null && ship.is_control_excluded(ControlExclusion.ALL))
             {
-                ship.set_control_exclusion(0);
+                ship.set_control_exclusion(ControlExclusion.NONE);
             }
             active = false;
 
@@ -910,7 +905,7 @@ internal static partial class space_cpp
             GameLight_ReleaseAll();
             Light.FreeAnimations();
             Sound_Shutdown();
-            SoundArch_ReleaseClasses(1);
+            SoundArch_ReleaseClasses(SoundClasses.Space);
             NeuroNet_Destroy();
         }
 
@@ -930,7 +925,7 @@ internal static partial class space_cpp
                 ObjDB_MoveBeams(dt);
                 Collide_Update();
                 Tradelane_Update(dt);
-                if (GetConfigOption((int)CONFIG_LIGHTING) != 0)
+                if (ConfigOptionOn(CONFIG_LIGHTING))
                 {
                     GameLight_UpdateAll(dt);
                     GameLight_BuildTree();
@@ -957,7 +952,7 @@ internal static partial class space_cpp
                 if (camera != null)
                 {
                     camera.setup();
-                    camera.render(0xFFFF);
+                    camera.render(SceneParts.All);
                 }
                 WireControls_Flush();
                 ButtonControl_Flush();
@@ -1014,7 +1009,7 @@ internal static partial class space_cpp
             if (launchHold)
             {
                 CShip? ship = CShip.cast((GameObject?)player.get());
-                if (ship != null && !ship.is_control_excluded(CEqObj.EXCLUDE_PLAYER))
+                if (ship != null && !ship.is_control_excluded(ControlExclusion.PLAYER))
                 {
                     launchHold = false;
                     if (!scriptCameraSet)
@@ -1036,7 +1031,7 @@ internal static partial class space_cpp
                     if (shipDocking)
                     {
                         Globals.g_pServer!.SPRequestInvincibility(ship.id, true, INVINCIBILITY_DOCKING, clientID);
-                        uint type = 0;
+                        ObjectType type = OBJ_NONE;
                         if (port != null)
                         {
                             port.get_type(ref type);
@@ -1055,7 +1050,7 @@ internal static partial class space_cpp
                             Letterbox_Set(1.0f, 3.0f);
                             Mouse_SetEnabled(false);
                         }
-                        ship.set_control_exclusion(CEqObj.EXCLUDE_PLAYER);
+                        ship.set_control_exclusion(ControlExclusion.PLAYER);
                     }
                 }
             }
@@ -1099,15 +1094,11 @@ internal static partial class space_cpp
             parms.voiceID = Player_GetVoice();
             parms.hitPts = Player_GetHullStatus() * arch.hitPoints;
             parms.equipment.CopyFrom(new EquipDescVector(Player_GetEquipment()!));
-            parms.collisionGroups.CopyFrom(Player_GetCollisionGroups()!);
+            parms.collisionGroups.Clear();
+            parms.collisionGroups.AddRange(Player_GetCollisionGroups()!);
             uint rank = 0;
             Reputation.Vibe.GetRank(Player_GetReputation(), ref rank);
             parms.rank = rank;
-            int length = 0;
-            while (playerName[length] != 0)
-            {
-                length++;
-            }
             cship!.init(parms);
 
             cship.get_archetype()!.cliObj!.load();

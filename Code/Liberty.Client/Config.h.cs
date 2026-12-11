@@ -2,7 +2,7 @@ global using static Liberty.Client.ConfigOption;
 
 namespace Liberty.Client;
 
-public partial class DisplayMode : IClone<DisplayMode>
+public partial class DisplayMode
 {
     public DisplayMode()
     {
@@ -130,11 +130,11 @@ public partial class ClientConfig
 {
     public DisplayMode display = new();
     public int[] options = new int[70];
-    public string ini_file { get; set => field = Text.Fit(value, 259); } = "";
-    public string data_path { get; set => field = Text.Fit(value, 259); } = "";
+    public string ini_file = "";
+    public string data_path = "";
     public string[] movie_files = Arrays.Text(3);
-    public string gate_tunnels { get; set => field = Text.Fit(value, 259); } = "";
-    public string jump_effect { get; set => field = Text.Fit(value, 259); } = "";
+    public string gate_tunnels = "";
+    public string jump_effect = "";
     public bool runInactive;
     public bool skipMachineWarnings;
 }

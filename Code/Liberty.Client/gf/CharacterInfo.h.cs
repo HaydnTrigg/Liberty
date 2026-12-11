@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class CharacterScript
@@ -11,9 +12,9 @@ public partial class CharacterScript
 
 public partial class CharacterInfoManager
 {
-    public StdList<string> paths = new();
-    public StdMap<uint, CharacterScript> scripts = new(() => new CharacterScript());
-    public StdList<CharacterScript?> requests = new();
+    public List<string> paths = [];
+    public Dictionary<uint, CharacterScript> scripts = [];
+    public List<CharacterScript> requests = [];
     public Liberty.Engine.Scene.Animation.ScriptSet? handle;
 }
 
@@ -27,8 +28,8 @@ public partial class CharacterPlacements
 {
     public int count()
     {
-        return placements.size();
+        return placements.Count;
     }
 
-    public StdVector<CharacterPlacement> placements = new(() => new CharacterPlacement());
+    public List<CharacterPlacement> placements = [];
 }

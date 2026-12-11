@@ -64,10 +64,17 @@ public static partial class Globals
         WireControls_Startup();
 
         var desc = new global::Liberty.Files.FileSystems.OpenDescription("interface\\interface.generic.vms");
-        using ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
-        if (DALib.Data!.CreateInstance(desc, out fs.Out()) >= global::Liberty.Files.FileSystems.GenResult.Ok)
+        global::Liberty.Files.FileSystems.FileSystem? fs = null;
+        try
         {
-            interfaceMaterials = MaterialLib_LoadFrom(fs.ptr, desc.FileName, true, -1);
+            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out fs) >= global::Liberty.Files.FileSystems.GenResult.Ok)
+            {
+                interfaceMaterials = MaterialLib_LoadFrom(fs, desc.FileName, true, -1);
+            }
+        }
+        finally
+        {
+            fs?.Release();
         }
     }
 
@@ -148,7 +155,7 @@ public static partial class Globals
         for (WindowNode? node = openHead; node != null; node = node.next)
         {
             Win3D? window = node.window;
-            if (window != null && window.type != null && CRuntime.StrICmp(window.type, type) == 0)
+            if (window != null && window.type != null && string.Equals(window.type, type, global::System.StringComparison.OrdinalIgnoreCase))
             {
                 return window;
             }
@@ -160,7 +167,7 @@ public static partial class Globals
     {
         for (WindowNode? node = openHead; node != null; node = node.next)
         {
-            if (node.window != null && CRuntime.StrICmp(node.window.name, name) == 0)
+            if (node.window != null && string.Equals(node.window.name, name, global::System.StringComparison.OrdinalIgnoreCase))
             {
                 return node.window;
             }
@@ -183,32 +190,22 @@ public static partial class Globals
         return mouseOverWindow;
     }
 
-    public static void Win3D_AddFactory(WinFactory? factory)
+    public static Win3D? Win3D_CreateWindow(string? name, string? type, Win3D? parent, object? param)
     {
-        factory!.next = factories;
-        factories = factory;
-    }
-
-    public static Win3D? Win3D_CreateWindow(string? name, string? type, Win3D? parent, MsgArg param)
-    {
-        if (type == null)
+        if (type == null || !windowFactories.TryGetValue(type, out global::System.Func<Win3D>? factory))
         {
             return null;
         }
 
-        for (WinFactory? factory = factories; factory != null; factory = factory.next)
+        Win3D window = factory();
+        window.type = type;
+        if (!window.setup(parent, param))
         {
-            if (string.CompareOrdinal(factory.name, type) == 0)
-            {
-                Win3D? window = factory.create(parent, param);
-                if (window != null)
-                {
-                    window.name = name!;
-                }
-                return window;
-            }
+            window.Delete();
+            return null;
         }
-        return null;
+        window.name = name!;
+        return window;
     }
 
     public static void Win3D_Open(Win3D? window)
@@ -275,11 +272,11 @@ public static partial class Globals
         }
     }
 
-    public static void Win3D_Broadcast(int command, MsgArg wParam, MsgArg lParam)
+    public static void Win3D_Broadcast(int command, WinControl? sender, int value)
     {
         for (WindowNode? node = openHead; node != null; node = node.next)
         {
-            if (node.window != null && node.window.handle_command(command, wParam, lParam))
+            if (node.window != null && node.window.handle_command(command, sender, value))
             {
                 return;
             }
@@ -402,15 +399,15 @@ public static partial class Globals
         glDisable(GL_FOG);
         glViewportCamera(interfaceCamera);
         glCamera(interfaceCamera);
-        ClientDALib.MaterialBatcher!.SetBinPriority(1, -1);
+        RenderHost.Batcher.SetBinPriority(1, -1);
         EngineLight.disable_all();
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.DitherEnable, 0u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DitherEnable, 0u);
     }
 
     public static void Win3D_EndDraw()
     {
-        ClientDALib.MaterialBatcher!.SetBinPriority(1, 1);
+        RenderHost.Batcher.SetBinPriority(1, 1);
     }
 
     public static bool Win3D_HasCapture()
@@ -450,10 +447,77 @@ internal static partial class Win3D_cpp
         internal WindowNode? nextClosed;
     }
 
+    internal static readonly global::System.Collections.Generic.Dictionary<string, global::System.Func<Win3D>> windowFactories = new(global::System.StringComparer.Ordinal)
+    {
+        { "ButtonControl", () => new ButtonControl() },
+        { "ToggleButtonControl", () => new ToggleButtonControl() },
+        { "RichTextButtonControl", () => new RichTextButtonControl() },
+        { "CargoBarControl", () => new CargoBarControl() },
+        { "RichTextWin", () => new RichTextWin() },
+        { "RichTextEditWin", () => new RichTextEditWin() },
+        { "ScrollControl", () => new ScrollControl() },
+        { ServerFilter_cpp.DIALOG_TYPE, () => new ServerFilter_cpp.ServerFilterDialog() },
+        { "ShipViewControl", () => new ShipViewControl() },
+        { "StaticControl", () => new StaticControl() },
+        { "TextControl", () => new TextControl() },
+        { "EditControl", () => new EditControl() },
+        { "UIFastTable", () => new UIFastTable() },
+        { "UIScrollTable", () => new UIScrollTable() },
+        { "UIScroll", () => new UIScroll() },
+        { "UICycle", () => new UICycle() },
+        { "UIStaticText", () => new UIStaticText() },
+        { "UITextMsgButton", () => new UITextMsgButton() },
+        { "UITextEdit", () => new UITextEdit() },
+        { "UIListBox", () => new UIListBox() },
+        { "UIWinObject", () => new UIWinObject() },
+        { "UIWinDeform", () => new UIWinDeform() },
+        { "UIRichTextWin", () => new UIRichTextWin() },
+        { "UIShipViewControl", () => new UIShipViewControl() },
+        { "WinControl", () => new WinControl() },
+        { "WireStaticControl", () => new WireStaticControl() },
+        { "WireButtonControl", () => new WireButtonControl() },
+        { "RichTextWireButtonControl", () => new RichTextWireButtonControl() },
+        { "NavBar", () => new NavBar_cpp.NavBar() },
+        { "NN_ArrivalText", () => new NN_ArrivalText() },
+        { "NN_MainButton", () => new NN_MainButton() },
+        { "ChatTextInputDisplay", () => new NN_Chat_cpp.ChatTextInputDisplay() },
+        { "NN_GroupControl", () => new NN_Chat_cpp.NN_GroupControl() },
+        { "MsgWin", () => new NN_Chat_cpp.MsgWin() },
+        { "ChatControl", () => new NN_Chat_cpp.ChatControl() },
+        { "NN_CommodityByBase", () => new NN_CommodityByBase() },
+        { "NN_Exit", () => new NN_Exit() },
+        { "NN_NetworkOperation", () => new NN_GeneralDialogs_cpp.NN_NetworkOperation() },
+        { "BlockingDialog", () => new NN_GeneralDialogs_cpp.BlockingDialog() },
+        { "NN_Error", () => new NN_GeneralDialogs_cpp.NN_Error() },
+        { "NN_Prompt", () => new NN_GeneralDialogs_cpp.NN_Prompt() },
+        { "NN_Help", () => new NN_Help() },
+        { "NN_Inventory", () => new NN_Inventory() },
+        { "NN_Dealer", () => new NN_Dealer() },
+        { "NN_LoadSave", () => new NN_LoadSave() },
+        { "NN_Confirm", () => new NN_Confirm() },
+        { "NeuroNetMissionMessage", () => new NN_MissionMessage_cpp.NeuroNetMissionMessage() },
+        { "NN_MissionVendor", () => new NN_MissionVendor() },
+        { "NeuroNetNavMap", () => new NeuroNetNavMap() },
+        { "NN_News", () => new NN_NewsVendor_cpp.NN_News() },
+        { "NN_OfferDialog", () => new NN_OfferDialog() },
+        { "NN_Pause", () => new NN_Pause() },
+        { "NN_PlayerInfo", () => new NN_PlayerInfo() },
+        { "NN_Preferences", () => new NN_Preferences() },
+        { "NN_Repair", () => new NN_Repair_cpp.NN_Repair() },
+        { "Rollover", () => new Rollover() },
+        { "NN_Scanner", () => new NN_Scanner() },
+        { "NN_ShipTrader", () => new NN_ShipTrader_cpp.NN_ShipTrader() },
+        { "NeuroNetStoryStar", () => new NeuroNetStoryStar() },
+        { "MissionObjectiveWindow", () => new MissionObjectiveWindow() },
+        { "MissionLogMoveToNNWindow", () => new MissionLogMoveToNNWindow() },
+        { "MissionLogMoveFromNNWindow", () => new MissionLogMoveFromNNWindow() },
+        { "ToolTip", () => new ToolTip() },
+        { "NN_Trade", () => new NN_Trade() },
+    };
+
     internal static WindowNode? openHead;
     internal static WindowNode? openTail;
     internal static WindowNode? closedHead;
-    internal static WinFactory? factories;
     internal static Win3D? mouseOverWindow;
     internal static Win3D? focusWindow;
     internal static Win3D? captureWindow;

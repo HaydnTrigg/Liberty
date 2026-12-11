@@ -1,3 +1,4 @@
+using System;
 
 namespace Liberty.Game.Common
 {
@@ -39,7 +40,7 @@ namespace Liberty.Game.Server
             {
                 for (int i = 0; i < state_graphs.count; i++)
                 {
-                    if (CRuntime.StrICmp(state_graphs.graphs![i].name, name) == 0 && state_graphs.graphs[i].escort == (int)type)
+                    if (string.Equals(state_graphs.graphs![i].name, name, StringComparison.OrdinalIgnoreCase) && state_graphs.graphs[i].escort == (int)type)
                     {
                         return state_graphs.graphs[i].id;
                     }
@@ -51,7 +52,7 @@ namespace Liberty.Game.Server
             {
                 for (int i = 0; i < state_graphs.count; i++)
                 {
-                    if (CRuntime.StrICmp(state_graphs.graphs![i].name, state_graphs.graphs[index].name) == 0 &&
+                    if (string.Equals(state_graphs.graphs![i].name, state_graphs.graphs[index].name, StringComparison.OrdinalIgnoreCase) &&
                         state_graphs.graphs[i].escort == (int)type)
                     {
                         return state_graphs.graphs[i].id;
@@ -81,33 +82,18 @@ namespace Liberty.Game.Server
                     return;
                 }
 
-                string text = content;
-                int end = text.IndexOf('\0');
-                if (end >= 0)
-                {
-                    text = text.Substring(0, end);
-                }
-                int used = 0;
-                int count = 0;
-                int scanned = CFormat.Sscanf(text, "%*s%d%n", out ScanValues values);
-                values.Assign(0, ref count);
-                values.Assign(1, ref used);
-                if (scanned == 1)
-                {
-                    text = text.Substring(used);
-                }
-                int behaviors = 0;
-                scanned = CFormat.Sscanf(text, "%*s%d%n", out values);
-                values.Assign(0, ref behaviors);
-                values.Assign(1, ref used);
-                if (scanned == 1)
-                {
-                    text = text.Substring(used);
-                }
+                int end = content.IndexOf('\0');
+                string[] words = (end < 0 ? content : content[..end]).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                int next = 0;
+                string Word() => next < words.Length ? words[next++] : "";
+
+                Word();
+                int count = LeadingNumber.Integer(Word());
+                Word();
+                int behaviors = LeadingNumber.Integer(Word());
                 if (behaviors != 21)
                 {
-                    COMMON_ERROR("Common/Ai/pubStateGraph.cpp", 121, "pub::StateGraph: state graph definitions don't sync with current behavior list, " +
-                        "need to re-save state_graph.ini");
+                    COMMON_ERROR("Common/Ai/pubStateGraph.cpp", 121, "pub::StateGraph: state graph definitions don't sync with current behavior list, need to re-save state_graph.ini");
                     return;
                 }
 
@@ -115,36 +101,13 @@ namespace Liberty.Game.Server
                 for (int i = 0; i < count; i++)
                 {
                     IStateGraph graph = state_graphs.graphs![i];
-                    string kind = "";
-                    scanned = CFormat.Sscanf(text, "%63s%n", out values);
-                    if (values.Has(0))
-                    {
-                        graph.name = values.String(0);
-                    }
-                    values.Assign(1, ref used);
-                    if (scanned == 1)
-                    {
-                        text = text.Substring(used);
-                    }
-                    scanned = CFormat.Sscanf(text, "%255s%n", out values);
-                    values.Assign(0, ref kind);
-                    values.Assign(1, ref used);
-                    if (scanned == 1)
-                    {
-                        text = text.Substring(used);
-                    }
-                    graph.escort = kind.IndexOf("ESCORT", global::System.StringComparison.Ordinal) >= 0 ? 1 : 0;
+                    graph.name = Word();
+                    graph.escort = Word().Contains("ESCORT", StringComparison.Ordinal) ? 1 : 0;
                     for (int from = 0; from < 21; from++)
                     {
                         for (int to = 0; to < 21; to++)
                         {
-                            scanned = CFormat.Sscanf(text, "%f%n", out values);
-                            values.Assign(0, ref graph.weights[from][to]);
-                            values.Assign(1, ref used);
-                            if (scanned == 1)
-                            {
-                                text = text.Substring(used);
-                            }
+                            graph.weights[from][to] = (float)LeadingNumber.Real(Word());
                         }
                     }
                     graph.id = i;

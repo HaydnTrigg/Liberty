@@ -109,7 +109,7 @@ public sealed class AlchemyRenderer
             Pipeline.DestroyVertexBuffer(VertexBuffer);
             VertexBuffer = 0;
         }
-        uint format = VertexFormat.Xyz | VertexFormat.Diffuse | (1u << VertexFormat.TextureCountShift);
+        VertexFormat format = VertexFormat.Xyz | VertexFormat.Diffuse | VertexFormat.Texture1;
         if (Pipeline.CreateVertexBuffer(format, (uint)MaxVertices, ReadFlag, out uint buffer) < 0)
         {
             Log.Error("Alchemy unable to create Vertex Buffer.  Effects will not work");

@@ -17,7 +17,7 @@ public partial class CProjectile
         ownerSafeTime = projarch().ownerSafeTime;
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
         base.update(delta, flags);
         lifetime -= delta;

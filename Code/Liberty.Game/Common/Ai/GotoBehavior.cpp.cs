@@ -97,7 +97,7 @@ public partial class GotoBehavior
             return 2;
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (t.get_type(ref type) == 0 && (type & OBJ_SHIPS) != 0)
         {
             int behavior = t.get_behavior_id();

@@ -3,16 +3,10 @@ namespace Liberty.Game.Common;
 
 public partial struct Rect
 {
-    public readonly void get_center(ref int center_x, ref int center_y)
+    public readonly void get_center(out int center_x, out int center_y)
     {
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref center_x))
-        {
-            center_x = (leftmost() + rightmost()) / 2;
-        }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref center_y))
-        {
-            center_y = (topmost() + bottommost()) / 2;
-        }
+        center_x = (leftmost() + rightmost()) / 2;
+        center_y = (topmost() + bottommost()) / 2;
     }
 
     public readonly bool point_is_inside(int point_x, int point_y)

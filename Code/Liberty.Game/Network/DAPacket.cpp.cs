@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Text;
 
 namespace Liberty.Game.Network;
 
@@ -18,7 +20,7 @@ public partial class CDAPacket
         return EndRead(ref read);
     }
 
-    private bool Claim(uint count, int code)
+    private bool Claim(ulong count, int code)
     {
         if (stream.error != PACKET_OK)
         {
@@ -29,7 +31,19 @@ public partial class CDAPacket
             stream.error = code;
             return false;
         }
-        stream.size += count;
+        stream.size += (uint)count;
+        return true;
+    }
+
+    private bool Take(ulong count, int code, out global::System.Span<byte> bytes)
+    {
+        if (!Claim(count, code))
+        {
+            bytes = default;
+            return false;
+        }
+        bytes = stream.buffer.Span.Slice(stream.pos, (int)count);
+        stream.pos += (int)count;
         return true;
     }
 
@@ -42,7 +56,7 @@ public partial class CDAPacket
 
         ushort message = (ushort)(type & 0xFFF);
         ushort direction = (ushort)((type >> 16) & 0xFF);
-        return Write<ushort>((ushort)(message | (direction << 8)));
+        return WriteUInt16((ushort)(message | (direction << 8)));
     }
 
     protected int EndWrite(ref uint written)
@@ -53,27 +67,23 @@ public partial class CDAPacket
 
     protected bool WriteBytes(global::System.ReadOnlySpan<byte> data, uint count)
     {
-        if (!Claim(count, PACKET_E_WRITE))
+        if (!Take(count, PACKET_E_WRITE, out global::System.Span<byte> bytes))
         {
             return false;
         }
-        if (count != 0)
-        {
-            data.Slice(0, (int)count).CopyTo(stream.buffer.Span.Slice(stream.pos));
-            stream.pos += (int)count;
-        }
+        data.Slice(0, (int)count).CopyTo(bytes);
         return true;
     }
 
-    protected bool WriteBytes<T>(global::System.ReadOnlySpan<T> data, uint count) where T : unmanaged
+    protected void WriteSizeAt(int at)
     {
-        return WriteBytes(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(data), count);
+        BinaryPrimitives.WriteUInt32LittleEndian(stream.buffer.Span.Slice(at), (uint)(stream.pos - at) - sizeof(uint));
     }
 
-    protected bool WriteString(ushort[]? @string)
+    protected bool WriteString(string text)
     {
-        ushort length = (ushort)TextLength<ushort>(@string);
-        return Write<ushort>(length) && WriteBytes<ushort>(@string, WideBytes(length));
+        ushort length = (ushort)text.Length;
+        return WriteUInt16(length) && WriteChars(text, length);
     }
 
     protected void BeginRead(global::System.Memory<byte> buffer, uint maxSize)
@@ -92,31 +102,17 @@ public partial class CDAPacket
 
     protected bool ReadBytes(global::System.Span<byte> data, uint count)
     {
-        if (!Claim(count, PACKET_E_READ))
+        if (!Take(count, PACKET_E_READ, out global::System.Span<byte> bytes))
         {
             return false;
         }
-        if (count != 0)
-        {
-            stream.buffer.Span.Slice(stream.pos, (int)count).CopyTo(data);
-            stream.pos += (int)count;
-        }
+        bytes.CopyTo(data);
         return true;
-    }
-
-    protected bool ReadBytes<T>(global::System.Span<T> data, uint count) where T : unmanaged
-    {
-        return ReadBytes(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(data), count);
     }
 
     protected bool Skip(uint count, int code)
     {
-        if (!Claim(count, code))
-        {
-            return false;
-        }
-        stream.pos += (int)count;
-        return true;
+        return Take(count, code, out _);
     }
 
     protected bool CanRead(ulong bytes)
@@ -133,12 +129,12 @@ public partial class CDAPacket
         return true;
     }
 
-    protected bool ReadString(ref ushort[]? @string)
+    protected bool ReadString(ref string? text)
     {
-        @string = null;
+        text = null;
 
         ushort length = 0;
-        if (!Read<ushort>(ref length))
+        if (!ReadUInt16(ref length))
         {
             return false;
         }
@@ -148,21 +144,27 @@ public partial class CDAPacket
             stream.pos -= sizeof(ushort);
             return true;
         }
-        return ReadArray(ref @string, length);
+        string read = "";
+        if (!ReadChars(ref read, length))
+        {
+            return false;
+        }
+        text = read;
+        return true;
     }
 
     protected bool SkipText(int depth = 0)
     {
         ushort count = 0;
         if (!Skip(sizeof(uint), PACKET_E_READ) ||
-            !Read<ushort>(ref count))
+            !ReadUInt16(ref count))
         {
             return false;
         }
         for (int i = 0; i < count; i++)
         {
             ushort type = 0;
-            if (!Read<ushort>(ref type) ||
+            if (!ReadUInt16(ref type) ||
                 !Skip(1, PACKET_E_READ))
             {
                 return false;
@@ -211,44 +213,45 @@ public partial class CDAPacket
         return true;
     }
 
-    protected static int TextLength<T>(global::System.ReadOnlySpan<T> text) where T : unmanaged, global::System.IEquatable<T>
+    public static string AnsiText(string text)
     {
-        int length = global::System.MemoryExtensions.IndexOf(text, default(T));
-        return length >= 0 ? length : text.Length;
+        return Text.BeforeNul(Encoding.Latin1.GetString(AnsiBytes(text)));
     }
 
-    protected static void CopyAnsi(string text, global::System.Span<byte> destination)
+    protected static byte[] TerminatedAnsi(string? text)
     {
-        byte[] bytes = CRuntime.Ansi(text);
-        int count = global::System.Math.Min(bytes.Length, destination.Length);
-        new global::System.ReadOnlySpan<byte>(bytes, 0, count).CopyTo(destination);
-    }
-
-    protected static global::System.ReadOnlySpan<byte> TextBytes<T>(string text) where T : unmanaged
-    {
-        if (typeof(T) == typeof(char))
+        if (text == null)
         {
-            return global::System.Runtime.InteropServices.MemoryMarshal.AsBytes((global::System.ReadOnlySpan<char>)text);
+            return [];
         }
-        byte[] bytes = new byte[text.Length];
-        for (int i = 0; i < text.Length; i++)
-        {
-            bytes[i] = CRuntime.AnsiByte(text[i]);
-        }
+        byte[] bytes = new byte[text.Length + 1];
+        AnsiBytes(text).CopyTo(bytes, 0);
         return bytes;
     }
 
-    protected static string TextOf<T>(global::System.ReadOnlySpan<byte> data) where T : unmanaged
+    protected bool ReadTerminatedAnsi(ref string? text, uint length)
     {
-        if (typeof(T) == typeof(char))
+        if (length == 0)
         {
-            return new string(global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(data));
+            text = null;
+            return true;
         }
-        char[] characters = new char[data.Length];
-        for (int i = 0; i < data.Length; i++)
+        if (!Take(length, PACKET_E_READ, out global::System.Span<byte> bytes))
         {
-            characters[i] = CRuntime.FromAnsiByte(data[i]);
+            return false;
         }
-        return new string(characters);
+        int end = global::System.MemoryExtensions.IndexOf(bytes, (byte)0);
+        text = Encoding.Latin1.GetString(end >= 0 ? bytes.Slice(0, end) : bytes);
+        return true;
+    }
+
+    protected static byte[] AnsiBytes(string text)
+    {
+        byte[] bytes = new byte[text.Length];
+        for (int i = 0; i < text.Length; i++)
+        {
+            bytes[i] = text[i] <= 0xFF ? (byte)text[i] : (byte)'?';
+        }
+        return bytes;
     }
 }

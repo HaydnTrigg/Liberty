@@ -1,4 +1,8 @@
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Liberty.Client;
 using static Liberty.Client.ShipViewControl_cpp;
 
@@ -52,7 +56,7 @@ public partial class ShipViewControl
                 icon.release();
             icon.Delete();
         }
-        icons.clear();
+        icons.Clear();
     }
 
     protected override void Destruct()
@@ -71,9 +75,9 @@ public partial class ShipViewControl
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
-        INI_Reader? ini = param.AsObject<INI_Reader>();
+        INI_Reader? ini = (INI_Reader?)param;
 
         base.setup(parent, param);
 
@@ -149,7 +153,7 @@ public partial class ShipViewControl
         color.b = ambient.b;
         EngineLight.set_ambient(color);
         global::Liberty.Engine.Cameras.IRenderCamera view = camera;
-        EngineLight.update_all(lights, (uint)LIGHT_COUNT, view, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+        EngineLight.update_all(lights, (uint)LIGHT_COUNT, view, null);
 
         camera.set_fovy(FOVY);
         camera.set_pane(rect);
@@ -163,18 +167,18 @@ public partial class ShipViewControl
         area.Top = 0;
         area.Right = pane.X1 - pane.X0 - 1;
         area.Bottom = pane.Y1 - pane.Y0 - 1;
-        ClientDALib.Pipeline!.Clear(global::Liberty.Graphics.ClearFlags.Depth,
+        RenderHost.Pipeline.Clear(global::Liberty.Graphics.ClearFlags.Depth,
             new global::Liberty.Graphics.PixelRectangle { Left = area.Left, Top = area.Top, Right = area.Right, Bottom = area.Bottom });
         glPerspectiveCamera(view);
 
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
-        ClientDALib.Renderer!.RenderInstance(view, instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum | global::Liberty.Rendering.Meshes.RenderFlags.DontCullFaces, null, null);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+        RenderHost.Renderer.RenderInstance(view, instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum | global::Liberty.Rendering.Meshes.RenderFlags.DontCullFaces, null, null);
         glDisable(GL_DEPTH_TEST);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 0u);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 0u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
         glDisable(GL_DEPTH_TEST);
 
         glCamera(interfaceCamera);
@@ -197,13 +201,13 @@ public partial class ShipViewControl
     {
         if (model.instance == -1 || models != null)
             return false;
-        int archetype = DALib.Engine.GetInstanceArchetype(model.instance);
+        int archetype = EngineHost.Engine.GetInstanceArchetype(model.instance);
         if (archetype == -1)
             return false;
 
         global::System.Span<float> box = [0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f];
-        ClientDALib.Renderer!.GetBoundingBox(archetype, 1.0f, box);
-        DALib.Engine.ReleaseArchetype(archetype);
+        RenderHost.Renderer.GetBoundingBox(archetype, 1.0f, box);
+        EngineHost.Engine.ReleaseArchetype(archetype);
         float dx = box[0] - box[1];
         float dy = box[2] - box[3];
         float dz = box[4] - box[5];
@@ -236,11 +240,11 @@ public partial class ShipViewControl
                 {
                     float r;
                     Vector c;
-                    DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out r, out c);
+                    EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out r, out c);
                     Vector turned = new Transform(m, c).RotateTranslate(axis * r);
                     Vector half = (turned - c) * 0.5f;
-                    DALib.Engine.SetTransform(model.instance, new Transform(m, half));
-                    DALib.Engine.UpdateInstance(model.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                    EngineHost.Engine.SetTransform(model.instance, new Transform(m, half));
+                    EngineHost.Engine.UpdateInstance(model.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
                 }
             }
             else
@@ -311,28 +315,21 @@ public partial class ShipViewControl
         if (list == null)
             return;
 
-        equipment.equip.clear();
+        equipment.equip.Clear();
         equipment.CopyFrom(list);
         models = new ShipEquipmentModels();
         models.load(instance);
 
         HardpointSummary? summary = models.hardpoints;
-        for (var it = equipment.equip.begin(); it != equipment.equip.end();)
-        {
-            if (it.Value.is_internal() || summary!.find_name(it.Value.get_hardpoint().get_string()) == -1)
-                it = equipment.equip.erase(it);
-            else
-                ++it;
-        }
+        equipment.equip.RemoveAll(item => item.is_internal() || summary!.find_name(item.get_hardpoint().get_string()) == -1);
         models.attach(equipment);
         release_icons();
 
-        icons.reserve(models.count);
         for (int i = 0; i < models.count; i++)
         {
             Object3D icon = new();
             icon.load(MOUNT_POINT_MODEL, null, true);
-            icons.push_back(icon);
+            icons.Add(icon);
         }
     }
 
@@ -348,13 +345,13 @@ public partial class ShipViewControl
 
         this.instance = instance;
         InstanceBox box = new();
-        box.set(instance, DALib.Engine.GetTransform(instance), true);
+        box.set(instance, EngineHost.Engine.GetTransform(instance), true);
         box.get_sphere(ref center);
         float width = box.get_max().X - box.get_min().X;
         float depth = box.get_max().Z - box.get_min().Z;
         radius = (width > depth ? width : depth) * 0.5f;
         Vector sphereCenter;
-        DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out sphereCenter);
+        EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out sphereCenter);
         radius += sphereCenter.Magnitude();
         if (@fixed)
             radius = 14.0f;
@@ -376,15 +373,15 @@ public partial class ShipViewControl
 
         if (mode == 1)
         {
-            Transform t = DALib.Engine.GetTransform(instance);
+            Transform t = EngineHost.Engine.GetTransform(instance);
             t.Orientation.XRotateRight(-MathConstants.Pi / 2);
-            Vector position = DALib.Engine.GetTransform(instance).RotateTranslate(center);
+            Vector position = EngineHost.Engine.GetTransform(instance).RotateTranslate(center);
             t.Translation = position + t.Orientation.GetK() * distance;
             camera.set_transform(t);
         }
         else if (mode == 0)
         {
-            Transform t = DALib.Engine.GetTransform(instance);
+            Transform t = EngineHost.Engine.GetTransform(instance);
             Vector position = t.RotateTranslate(center);
             t.Translation = position + t.Orientation.GetK() * distance;
             camera.set_transform(t);
@@ -402,13 +399,13 @@ public partial class ShipViewControl
 
             set_instance(model.instance, @fixed);
             Vector c;
-            DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out c);
-            Transform world = DALib.Engine.GetTransform(instance);
+            EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out c);
+            Transform world = EngineHost.Engine.GetTransform(instance);
             Matrix3 m = world.Orientation;
             Transform t = Transform.Identity;
             t.Translation = Matrix3.TransposeMultiply(m, c - world.Translation);
-            DALib.Engine.SetTransform(model.instance, t);
-            DALib.Engine.UpdateInstance(model.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.SetTransform(model.instance, t);
+            EngineHost.Engine.UpdateInstance(model.instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
         }
     }
 
@@ -444,7 +441,7 @@ public partial class ShipViewControl
             HardpointSummary? summary = models.hardpoints;
             for (int i = 0; summary != null && i < summary.get_count(); i++)
             {
-                if (CRuntime.StrICmp(summary.get_name(i), hardpoint) == 0)
+                if (string.Equals(summary.get_name(i), hardpoint, StringComparison.OrdinalIgnoreCase))
                     return models.get_instance(i);
             }
         }
@@ -463,7 +460,7 @@ public partial class ShipViewControl
         if (models == null || good == 0)
             return null;
 
-        StdVector<string?> found = new();
+        List<string?> found = [];
         Archetype.Gun? gun = null;
         Archetype.ShieldGenerator? shield = null;
         int type = GetGoodHardpointType(good, ref gun, ref shield);
@@ -477,12 +474,12 @@ public partial class ShipViewControl
             if ((int)hp.type != type && !gunFits && !shieldFits)
                 continue;
 
-            foreach (ref var name in hp.hardpoints)
+            foreach (CacheString name in hp.hardpoints)
             {
                 for (int h = 0; summary != null && h < summary.get_count(); h++)
                 {
                     string? hardpoint = summary.get_name(h);
-                    if (hardpoint != null && CRuntime.StrICmp(hardpoint, name.get_string()) == 0)
+                    if (hardpoint != null && string.Equals(hardpoint, name.get_string(), StringComparison.OrdinalIgnoreCase))
                     {
                         if (any)
                             return hardpoint;
@@ -490,7 +487,7 @@ public partial class ShipViewControl
                         {
                             if (!gunFits)
                                 return hardpoint;
-                            found.push_back(hardpoint);
+                            found.Add(hardpoint);
                         }
                     }
                 }
@@ -499,19 +496,19 @@ public partial class ShipViewControl
                 break;
         }
 
-        if (found.empty())
+        if (found.Count == 0)
             return null;
-        if (found.size() == 1)
+        if (found.Count == 1)
             return found[0];
 
         int best = 0;
         int bestIndex = 9999;
         int listed = get_hardpoint_count();
-        for (int i = 0; i < found.size(); i++)
+        for (int i = 0; i < found.Count; i++)
         {
             for (int j = 0; j < listed; j++)
             {
-                if (CRuntime.StrICmp(get_hardpoint(j)!.name, found[i]) == 0)
+                if (string.Equals(get_hardpoint(j)!.name, found[i], StringComparison.OrdinalIgnoreCase))
                 {
                     if (j < bestIndex)
                     {
@@ -548,30 +545,19 @@ public partial class ShipViewControl
         }
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
-    {
-        switch (message)
-        {
-            case WIN_SET_RENDER_FLAGS:
-                return 0;
-            default:
-                return base.handle_message(message, wParam, lParam);
-        }
-    }
-
     public void get_types(string? hardpoint)
     {
-        types.clear();
+        types.Clear();
         if (hardpoint == null || shipID.IsEmpty())
             return;
 
         Archetype.Ship? ship = Archetype.GetShipByName(shipID);
         foreach (var hp in ship!.hpTypes)
         {
-            foreach (ref var name in hp.hardpoints)
+            foreach (CacheString name in hp.hardpoints)
             {
-                if (CRuntime.StrICmp(hardpoint, name.get_string()) == 0)
-                    types.push_back(hp.type);
+                if (string.Equals(hardpoint, name.get_string(), StringComparison.OrdinalIgnoreCase))
+                    types.Add(hp.type);
             }
         }
     }
@@ -609,17 +595,17 @@ public partial class ShipViewControl
 
     public void list_hardpoints()
     {
-        hardpoints.clear();
+        hardpoints.Clear();
         if (models == null)
             return;
 
         HardpointSummary? summary = models.hardpoints;
-        StdVector<ShipViewHardpoint> list = new();
+        List<ShipViewHardpoint> list = [];
         for (int i = 0; summary != null && i < summary.get_count(); i++)
         {
             string? name = summary.get_name(i);
             get_types(name);
-            if (types.empty())
+            if (types.Count == 0)
                 continue;
 
             int best = -1;
@@ -638,27 +624,28 @@ public partial class ShipViewControl
             }
             if (best >= 0)
             {
-                list.push_back(new ShipViewHardpoint(hardpointTypes[best].ids, name!, GetHardpointKind(bestType),
+                list.Add(new ShipViewHardpoint(hardpointTypes[best].ids, name!, GetHardpointKind(bestType),
                     GetHardpointGroup(bestType), best));
             }
         }
 
-        Std.stable_sort<ShipViewHardpoint>(list.begin(), list.end(), (a, b) =>
+        List<ShipViewHardpoint> sorted = [.. list.OrderByDescending(entry => entry.order)
+            .ThenByDescending(entry => entry.name, global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance)];
+        for (int index = sorted.Count - 1; index >= 0; index--)
         {
-            return b.order < a.order || (b.order == a.order && CRuntime.StrICmp(b.name, a.name) < 0);
-        });
-        for (var it = list.rbegin(); it != list.rend(); ++it)
-            hardpoints.push_back(new ShipViewHardpoint(it.Value.ids, it.Value.name, it.Value.kind, it.Value.group));
+            ShipViewHardpoint entry = sorted[index];
+            hardpoints.Add(new ShipViewHardpoint(entry.ids, entry.name, entry.kind, entry.group));
+        }
     }
 
     public int get_hardpoint_count()
     {
-        return hardpoints.size();
+        return hardpoints.Count;
     }
 
     public ShipViewHardpoint? get_hardpoint(int index)
     {
-        if (index < 0 || index >= hardpoints.size())
+        if (index < 0 || index >= hardpoints.Count)
             return null;
         return hardpoints[index];
     }
@@ -858,7 +845,7 @@ internal static partial class ShipViewControl_cpp
         new() { type = (int)HP_FREIGHTER_SHIELD_GENERATOR, ids = 1519 },
         new() { type = (int)HP_THRUSTER, ids = 1520 }
     };
-    internal static string MOUNT_POINT_MODEL { get; set => field = Text.Fit(value, 43); } = "Interface\\NeuroNet\\Inventory\\mountpoint.3db";
+    internal const string MOUNT_POINT_MODEL = "Interface\\NeuroNet\\Inventory\\mountpoint.3db";
 
     internal static bool IsShieldGeneratorType(int type)
     {

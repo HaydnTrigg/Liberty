@@ -1,14 +1,14 @@
 
 namespace Liberty.Game.Server;
 
-public partial class DamageMessage : IClone<DamageMessage>
+public partial class DamageMessage
 {
     public DamageMessage()
     {
         @object = 0;
         system = 0;
         inflictor = 0;
-        equipType = 0;
+        equipType = EquipType.NONE;
         groupType = 0;
         cause = 0;
         damage = 0.0f;
@@ -19,7 +19,7 @@ public partial class DamageMessage : IClone<DamageMessage>
     public uint @object;
     public uint system;
     public uint inflictor;
-    public uint equipType;
+    public EquipType equipType;
     public uint groupType;
     public uint cause;
     public float damage;

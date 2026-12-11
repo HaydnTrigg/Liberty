@@ -27,13 +27,13 @@ public partial class StaticCamera
         Letterbox_Set(0.0f, 3.0f);
     }
 
-    public override int handle_key_event(global::System.ReadOnlySpan<int> @event)
+    public override bool handle_key_event(global::System.ReadOnlySpan<int> @event)
     {
         if (@event[0] == USER_CANCEL)
         {
             Space_SetCamera("player");
         }
-        return 0;
+        return false;
     }
 }
 

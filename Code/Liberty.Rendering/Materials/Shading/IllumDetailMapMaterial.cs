@@ -87,7 +87,7 @@ public abstract class TwoPassDetailMapMaterial : MaterialBase
 
     public override uint PassCount => passCount;
 
-    public override uint Flags => MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -177,7 +177,7 @@ public sealed class IllumDetailMapMaterial : TwoPassDetailMapMaterial
         return result >= GraphicsResult.Ok;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (passCount == 1)
         {
@@ -265,7 +265,7 @@ public sealed class Masked2DetailMapMaterial : TwoPassDetailMapMaterial
         return result >= GraphicsResult.Ok;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         if (passCount == 1)
         {

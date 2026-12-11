@@ -1,3 +1,11 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using Liberty.Files.Ini;
+using Liberty.Files.Text;
 
 namespace Liberty.Client;
 using static Liberty.Client.LoginMgr_cpp;
@@ -59,30 +67,21 @@ public partial class CLoginMgr
         string address;
         if (SinglePlayer())
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/LoginMgr.cpp", 266,
-                "Starting single player game.\n");
+            GameLog.Notice("Lancer/LoginMgr.cpp(266) : NOTICE:General:Starting single player game.\n");
             SetLocalServer();
             address = "localpass";
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_NOTICE), "%s(%d) : NOTICE:General:%s", "Lancer/LoginMgr.cpp", 272,
-                CFormat.Sprintf("MP Connect: Server %S, IP %S\n", server.name, server.address));
-            address = CFormat.Sprintf("tcpip, %S:", server.address);
+            GameLog.Notice($"Lancer/LoginMgr.cpp(272) : NOTICE:General:MP Connect: Server {server.name}, IP {server.address}\n");
+            address = $"tcpip, {server.address}:";
             if (server.port == 0)
             {
-                for (int i = 0; i < server.ports.size(); i++)
-                {
-                    if (i > 0)
-                    {
-                        address += ",";
-                    }
-                    address += CFormat.Sprintf("%u", (uint)server.ports[i]);
-                }
+                address += string.Join(",", server.ports);
             }
             else
             {
-                address += CFormat.Sprintf("%u", server.port);
+                address += server.port.ToString(CultureInfo.InvariantCulture);
             }
         }
 
@@ -91,7 +90,7 @@ public partial class CLoginMgr
         {
             passwordText = serverPassword;
         }
-        Globals.g_pServer!.Connect(address, ref passwordText);
+        Globals.g_pServer!.Connect(address, passwordText);
         return WaitForAnswer(ref connected, ANSWER_NOTICE_TIME, ANSWER_TIMEOUT);
     }
 
@@ -156,11 +155,7 @@ public partial class CLoginMgr
         SLoginInfo info = new SLoginInfo();
         loginAnswered = false;
         info.newAccount = newPlayer;
-        for (int i = 0; i < 40; i++)
-        {
-            info.account[i] = CRuntime.CharAt(accountName, i);
-        }
-        info.account[39] = 0;
+        info.account = FieldText(accountName, SLoginInfo.ACCOUNT_CHARS);
         Globals.g_pServer!.Login(info, clientID);
 
         int result = WaitForAnswer(ref loginAnswered, ANSWER_NOTICE_TIME, ANSWER_TIMEOUT);
@@ -210,7 +205,7 @@ public partial class CLoginMgr
         return WaitForAnswer(ref charactersAnswered, ANSWER_NOTICE_TIME, ANSWER_TIMEOUT);
     }
 
-    public int CreateNewCharacter(in SCreateCharacterInfo info)
+    public int CreateNewCharacter(SCreateCharacterInfo info)
     {
         if (Globals.g_pServer == null)
         {
@@ -292,7 +287,7 @@ public partial class CLoginMgr
         MetaNode<CCharacterSet.CharacterInfo>? node = null;
         while (characters.traverse(ref node))
         {
-            if (CRuntime.WcsCmp(node!.data!.name, name) == 0)
+            if (node!.data!.name == name)
             {
                 return node.data;
             }
@@ -328,11 +323,11 @@ public partial class CLoginMgr
 
     public void LoadNewCharacters()
     {
-        newCharacters.clear();
+        newCharacters.Clear();
         NewChar.TheDB!.enumerate_factions(AddFaction, newCharacters);
     }
 
-    public StdVector<NewChar.Faction> GetNewCharacters()
+    public List<NewChar.Faction> GetNewCharacters()
     {
         return newCharacters;
     }
@@ -347,13 +342,13 @@ public partial class CLoginMgr
             string name = character.name;
             if (!SinglePlayer())
             {
-                if (CRuntime.WcsICmp(name, characterName) == 0)
+                if (AsciiLowerCaseComparer.Instance.Equals(name, characterName))
                 {
                     found = character;
                     break;
                 }
             }
-            else if (CRuntime.WcsICmp(characterName, "AutoSave") == 0)
+            else if (string.Equals(characterName, "AutoSave", StringComparison.OrdinalIgnoreCase))
             {
                 if (character.isAutoSave)
                 {
@@ -361,7 +356,7 @@ public partial class CLoginMgr
                     break;
                 }
             }
-            else if (CRuntime.WcsICmp(name, characterName) == 0)
+            else if (AsciiLowerCaseComparer.Instance.Equals(name, characterName))
             {
                 if (found == null || (found.isAutoSave && !character.isAutoSave))
                 {
@@ -416,11 +411,7 @@ public partial class CLoginMgr
             Player_SetSystem(character.system);
         }
         Player_SetLocation(character.room);
-        for (int i = 0; i < 24; i++)
-        {
-            playerName[i] = CRuntime.CharAt(character.name, i);
-        }
-        playerName[23] = 0;
+        playerName = character.name.Length < 24 ? character.name : character.name[..23];
         return true;
     }
 
@@ -441,21 +432,21 @@ public partial class CLoginMgr
 
     public void SetCharacterName(string? name)
     {
-        characterName = Text.Fit(name, 23);
+        characterName = name is { Length: > 23 } ? name[..23] : name!;
     }
 
     public void ResetServerLists()
     {
         CancelEnums();
-        servers.clear();
-        enumerations.clear();
-        enumerationQueue.clear();
+        servers.Clear();
+        enumerations.Clear();
+        enumerationQueue.Clear();
         enumerationCount = 0;
 
         foreach (ServerInfo info in addressServers)
         {
             info.enumerating = false;
-            enumerations.push_back(info.Clone());
+            enumerations.Add(info.Clone());
         }
     }
 
@@ -501,32 +492,26 @@ public partial class CLoginMgr
                 return;
             }
         }
-        servers.push_back(info.Clone());
+        servers.Add(info.Clone());
         listsChanged = true;
     }
 
     private void DropQueuedEnumeration(ServerInfo? info)
     {
-        for (var it = enumerationQueue.begin(); it != enumerationQueue.end(); ++it)
+        int index = enumerationQueue.FindIndex(queued => SameServer(queued, info!));
+        if (index != -1)
         {
-            if (SameServer(it.Value, info!))
-            {
-                enumerationQueue.erase(it);
-                return;
-            }
+            enumerationQueue.RemoveAt(index);
         }
     }
 
     private void EndEnumeration(ServerInfo? info)
     {
-        for (var it = enumerations.begin(); it != enumerations.end(); ++it)
+        int index = enumerations.FindIndex(enumeration => enumeration.enumerating && SameServer(enumeration, info!));
+        if (index != -1)
         {
-            if (it.Value.enumerating && SameServer(it.Value, info!))
-            {
-                enumerations.erase(it);
-                enumerationCount--;
-                return;
-            }
+            enumerations.RemoveAt(index);
+            enumerationCount--;
         }
     }
 
@@ -537,61 +522,56 @@ public partial class CLoginMgr
             EnumerateHosts();
         }
 
-        uint now = CRuntime.GetTickCount();
+        long now = Environment.TickCount64;
 
-        for (var it = servers.begin(); it != servers.end();)
+        servers.RemoveAll(server =>
         {
-            uint elapsed = now - it.Value.enumTime;
-            if (it.Value.lan && elapsed > 5000)
+            long elapsed = now - server.enumTime;
+            if (!server.lan || elapsed <= 5000)
             {
-                it.Value.ping = ServerInfo.PING_NO_ANSWER;
-                listsChanged = true;
-                if (elapsed > 30000)
-                {
-                    it = servers.erase(it);
-                    continue;
-                }
+                return false;
             }
-            ++it;
-        }
+            server.ping = ServerInfo.PING_NO_ANSWER;
+            listsChanged = true;
+            return elapsed > 30000;
+        });
 
-        for (var it = enumerations.begin(); it != enumerations.end();)
+        enumerations.RemoveAll(enumeration =>
         {
-            if (!it.Value.enumerating || now - it.Value.enumTime < 1000)
+            if (!enumeration.enumerating || now - enumeration.enumTime < 1000)
             {
-                ++it;
-                continue;
+                return false;
             }
 
-            if (it.Value.enumCount < MAX_ENUMERATION_TRIES)
+            if (enumeration.enumCount < MAX_ENUMERATION_TRIES)
             {
-                it.Value.enumerating = false;
-                enumerationQueue.push_back(it.Value.Clone());
+                enumeration.enumerating = false;
+                enumerationQueue.Add(enumeration.Clone());
             }
             else
             {
-                ServerInfo? known = it.Value.key.Length != 0 ? FindServer(it.Value.key, it.Value.id) : null;
+                ServerInfo? known = enumeration.key.Length != 0 ? FindServer(enumeration.key, enumeration.id) : null;
                 if (known != null)
                 {
                     known.ping = ServerInfo.PING_NO_ANSWER;
                     listsChanged = true;
                 }
             }
-            it = enumerations.erase(it);
             enumerationCount--;
-        }
+            return true;
+        });
 
         if (enumerationCount >= MAX_ENUMERATIONS)
         {
             return;
         }
 
-        if (enumerations.empty() && !enumerationQueue.empty())
+        if (enumerations.Count == 0 && enumerationQueue.Count != 0)
         {
             foreach (ServerInfo queued in enumerationQueue)
             {
                 queued.enumerating = false;
-                enumerations.push_back(queued.Clone());
+                enumerations.Add(queued.Clone());
                 ServerInfo? known = queued.key.Length != 0 ? FindServer(queued.key, queued.id) : null;
                 if (known != null)
                 {
@@ -599,7 +579,7 @@ public partial class CLoginMgr
                     listsChanged = true;
                 }
             }
-            enumerationQueue.clear();
+            enumerationQueue.Clear();
         }
 
         foreach (ServerInfo next in enumerations)
@@ -622,7 +602,7 @@ public partial class CLoginMgr
                 enumerationCount++;
                 next.enumerating = true;
             }
-            next.enumTime = CRuntime.GetTickCount();
+            next.enumTime = Environment.TickCount64;
             next.enumCount++;
             if (enumerationCount >= MAX_ENUMERATIONS)
             {
@@ -642,16 +622,14 @@ public partial class CLoginMgr
         int colon = host.LastIndexOf(':');
         if (colon != -1)
         {
-            int port = CRuntime.atoi(host.Substring(colon + 1));
+            int port = LeadingNumber.Integer(host.Substring(colon + 1));
             host = host.Substring(0, colon);
 
-            string name = Text.Fit(host, 1023);
-
             ServerInfo info = new ServerInfo();
-            info.address = name;
-            info.ip = global::System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(CRuntime.inet_addr(host));
-            info.ports.push_back((uint)port);
-            addressServers.push_back(info);
+            info.address = host;
+            info.ip = AddressToIP(host);
+            info.ports.Add((uint)port);
+            addressServers.Add(info);
         }
     }
 
@@ -660,28 +638,27 @@ public partial class CLoginMgr
         DispatchMsgs();
         UpdateEnumerations();
 
-        if (listsChanged && CRuntime.GetTickCount() - lastListChange >= 1000)
+        if (listsChanged && Environment.TickCount64 - lastListChange >= 1000)
         {
             listsChanged = false;
-            lastListChange = CRuntime.GetTickCount();
+            lastListChange = Environment.TickCount64;
             return true;
         }
         return false;
     }
 
-    public void GetServerList(StdVector<ServerInfo?> list, global::System.Func<ServerInfo?, ServerInfo?, bool> compare, IServerFilter filter)
+    public void GetServerList(List<ServerInfo?> list, global::System.Func<ServerInfo?, ServerInfo?, bool> compare, IServerFilter filter)
     {
-        list.clear();
-        list.reserve(servers.size());
+        list.Clear();
         foreach (ServerInfo info in servers)
         {
             if (filter.matches(info))
             {
-                list.push_back(info);
+                list.Add(info);
             }
         }
 
-        Std.sort(list.begin(), list.end(), compare);
+        list.SortAsVisualCpp(compare);
     }
 
     public override void OnAddHost(global::Liberty.Network.HostAnswer host)
@@ -691,7 +668,7 @@ public partial class CLoginMgr
         info.ping = host.RoundTrip;
         info.players = host.Players;
         info.maxPlayers = host.MaxPlayers;
-        info.enumTime = CRuntime.GetTickCount();
+        info.enumTime = Environment.TickCount64;
         info.version = 0;
         info.lan = host.Lan;
         info.name = host.Name;
@@ -717,28 +694,28 @@ public partial class CLoginMgr
             {
                 return;
             }
-            info.allowPvp = CRuntime.atoi(pvpField) != 0;
+            info.allowPvp = LeadingNumber.Integer(pvpField) != 0;
 
             string? newPlayersField = NextField(ref answer);
             if (newPlayersField == null)
             {
                 return;
             }
-            info.allowNewPlayers = CRuntime.atoi(newPlayersField) != 0;
+            info.allowNewPlayers = LeadingNumber.Integer(newPlayersField) != 0;
 
             string? version = NextField(ref answer);
             if (version == null)
             {
                 return;
             }
-            info.version = (uint)CRuntime.atoi(version);
+            info.version = (uint)LeadingNumber.Integer(version);
 
             string? id = NextField(ref answer);
             if (id == null)
             {
                 return;
             }
-            info.id = (uint)CRuntime.LegacyAtoi(id);
+            info.id = (uint)CNumbers.LegacyAtoi(global::System.Text.Encoding.Latin1.GetBytes(id));
 
             string? key = NextField(ref answer);
             if (key == null)
@@ -746,8 +723,8 @@ public partial class CLoginMgr
                 return;
             }
             info.key = key;
-            info.description = Text.FromWide(global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(
-                global::System.Text.Encoding.Latin1.GetBytes(answer!)));
+            byte[] rest = global::System.Text.Encoding.Latin1.GetBytes(answer!);
+            info.description = Text.BeforeNul(Text.FromUtf16(rest));
         }
 
         if (info.id == 0xFFFFFFFF)
@@ -877,7 +854,7 @@ internal static partial class LoginMgr_cpp
 {
     internal const uint MAX_ENUMERATIONS = 5;
     internal const uint MAX_ENUMERATION_TRIES = 5;
-    internal static uint lastListChange = 0;
+    internal static long lastListChange = 0;
 
     internal static string? NextField(ref string? text)
     {
@@ -900,13 +877,14 @@ internal static partial class LoginMgr_cpp
 
     internal static uint AddressToIP(string address)
     {
-        string text = CFormat.Sprintf("%S", address);
-        return global::System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(CRuntime.inet_addr(text));
+        return IPAddress.TryParse(address, out IPAddress? ip) && ip.AddressFamily == AddressFamily.InterNetwork
+            ? BinaryPrimitives.ReadUInt32BigEndian(ip.GetAddressBytes())
+            : 0xFFFFFFFF;
     }
 
     internal static bool AddFaction(uint id, NewChar.Faction? faction, object? context)
     {
-        ((StdVector<NewChar.Faction>)context!).push_back(faction!);
+        ((List<NewChar.Faction>)context!).Add(faction!);
         return true;
     }
 }

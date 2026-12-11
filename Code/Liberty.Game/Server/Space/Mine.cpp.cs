@@ -28,7 +28,7 @@ public partial class Mine
         return (Archetype.Mine?)CBase_state.cobj.get_archetype();
     }
 
-    public override uint get_object_type()
+    public override ObjectType get_object_type()
     {
         return OBJ_MINE;
     }
@@ -37,7 +37,7 @@ public partial class Mine
     {
         CBase_state.cobj = CObject.Alloc(CObject.Class.CMINE_OBJECT);
         archetype.create_instance(CBase_state.cobj);
-        DALib.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(CBase_state.cobj.index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         CBase_state.cobj.open(archetype);
     }
 
@@ -82,7 +82,7 @@ public partial class Mine
         }
 
         CMine? mine = CObjectCast<CMine>(CBase_state.cobj);
-        mine.update(delta, CObject.UPDATE_DEFAULT);
+        mine.update(delta, UpdateFlags.DEFAULT);
         if (!mine.is_alive())
         {
             object_destroyed(VANISH, 0);
@@ -229,5 +229,5 @@ public partial class Mine
 
 internal static partial class Mine_cpp
 {
-    internal const uint MINE_TARGETS = 0x7FFDF8;
+    internal const ObjectType MINE_TARGETS = OBJ_SHIPS | OBJ_BLACKHOLE | OBJ_SATELLITE | OBJ_DOCKING_RING | OBJ_JUMP_GATE | OBJ_TRADELANE_RING | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_WEAPONS_PLATFORM | OBJ_DESTROYABLE_DEPOT | OBJ_NON_TARGETABLE | OBJ_MISSION_SATELLITE;
 }

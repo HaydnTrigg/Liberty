@@ -12,7 +12,7 @@ public partial class Ship : EqObj
     public float jumpTimer;
     public bool requestPending;
     public IObjAffect.RequestCB? requestCallback;
-    public StdList<EquipDesc> jettisoned = new(() => new EquipDesc());
+    public global::System.Collections.Generic.List<EquipDesc> jettisoned = new();
     public float jettisonTimer;
     public int openBays;
     public bool launchInvulnerable;

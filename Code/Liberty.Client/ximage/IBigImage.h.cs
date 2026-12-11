@@ -54,7 +54,7 @@ public abstract partial class IBigImage
 
 public abstract partial class IBigImage2 : IBigImage
 {
-    public abstract global::Liberty.Files.FileSystems.GenResult UpdateTextures(global::System.Span<byte> bits, ref global::Liberty.Graphics.PixelFormat format, uint width, uint height, int stride);
+    public abstract global::Liberty.Files.FileSystems.GenResult UpdateTextures(global::System.Span<byte> bits, global::Liberty.Graphics.PixelFormat format, uint width, uint height, int stride);
 
 }
 

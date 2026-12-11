@@ -99,6 +99,7 @@ public partial class IVP_U_Min_List
 
 		int f = lastj;
 		int j;
+		bool inserted = false;
 		for (j = elems[f].next; j != IVP_U_MINLIST_UNUSED; j = elems[f].next)
 		{
 			f = j;
@@ -114,13 +115,16 @@ public partial class IVP_U_Min_List
 			elems[j].prev = (ushort)return_index;
 			elems[e].prev = (ushort)lastj;
 			elems[l].next = (ushort)return_index;
-			goto end;
+			inserted = true;
+			break;
 		}
-		elems[e].next = (ushort)j;
-		elems[e].prev = (ushort)lastj;
-		elems[f].next = (ushort)return_index;
+		if (!inserted)
+		{
+			elems[e].next = (ushort)j;
+			elems[e].prev = (ushort)lastj;
+			elems[f].next = (ushort)return_index;
+		}
 
-	end:
 		if (count_cmp > max_cmp_len)
 		{
 			int new_long_pos = firstj_after;

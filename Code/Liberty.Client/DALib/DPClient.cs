@@ -18,7 +18,7 @@ public class DPClient
         last = this;
 
         m_bConnected = false;
-        m_guidApplication = DALib.ApplicationGuid;
+        m_guidApplication = global::Liberty.Network.NetworkApplication.Guid;
         m_hClient = new global::Liberty.Network.ClientSession(m_guidApplication.ToByteArray());
     }
 
@@ -72,14 +72,14 @@ public class DPClient
         m_bConnected = false;
     }
 
-    public void Connect(string host, ushort[] ports, int portCount, string? password)
+    public void Connect(string host, ushort[] ports, string? password)
     {
         if (m_bConnected || m_hClient == null)
         {
             return;
         }
 
-        m_hClient.Connect(host, portCount > 0 ? ports[..portCount] : [], password ?? "", (ushort)m_dwSourcePort);
+        m_hClient.Connect(host, ports, password ?? "", (ushort)m_dwSourcePort);
     }
 
     public void Send(global::System.ReadOnlySpan<byte> data)

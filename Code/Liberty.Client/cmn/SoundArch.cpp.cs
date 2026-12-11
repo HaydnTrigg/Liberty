@@ -1,10 +1,12 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.SoundArch_cpp;
 
 public static partial class Archetype_Client
 {
-    public partial class SoundImpl : Archetype_Client.ISound, IClone<SoundImpl>
+    public partial class SoundImpl : Archetype_Client.ISound
     {
         public override string? get_file()
         {
@@ -53,7 +55,7 @@ public static partial class Archetype_Client
         public int attenuation = 0;
         public int crv_pitch = 0;
         public uint type = 0;
-        public uint classes = 0;
+        public SoundClasses classes = SoundClasses.None;
         public bool pitch_bendable = false;
         public bool random_pitch = false;
         public bool streamer = false;
@@ -104,7 +106,7 @@ public static partial class Archetype_Client
         {
             if (get_lod_sound() == this)
             {
-                if (handle == -1 && ClientDALib.Sound != null)
+                if (handle == -1 && ClientSoundManager.Current != null)
                 {
                     handle = SoundArch_CreateArchetype(this, null);
                 }
@@ -133,7 +135,7 @@ public static partial class Archetype_Client
 
                 if (refs <= 0 && handle != -1)
                 {
-                    ClientDALib.Sound!.DestroyArchetype(handle);
+                    ClientSoundManager.Current!.DestroyArchetype(handle);
                     handle = -1;
                 }
 
@@ -190,7 +192,7 @@ public static partial class Archetype_Client
                 float pitch = 0.0f;
                 if (random_pitch && crv_pitch > 0)
                 {
-                    pitch = (float)(CRuntime.rand() % (crv_pitch * 2 + 1) - crv_pitch);
+                    pitch = GameRandom.Next(-crv_pitch, crv_pitch + 1);
                 }
 
                 return pitch;
@@ -234,7 +236,7 @@ public static partial class Archetype_Client
                     sound = SoundArch_Find(lods[level - 1]);
                     if (sound == null)
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: [Sound] %s. Specified 'lod%d = %s' not found.  Sound won't play.", "Lancer/cmn/SoundArch.cpp", 331, nickname.get_string(), level, lods[level - 1].get_string());
+                        GameLog.Error($"Lancer/cmn/SoundArch.cpp(331) : *** ERROR: [Sound] {nickname.get_string()}. Specified 'lod{level} = {lods[level - 1].get_string()}' not found.  Sound won't play.");
                     }
                 }
             }
@@ -291,17 +293,17 @@ public static partial class Archetype_Client
             if (ini.is_value("persistent"))
             {
                 string? value = ini.get_value_string();
-                if (CRuntime.StrICmp("space", value) == 0)
+                if (string.Equals("space", value, StringComparison.OrdinalIgnoreCase))
                 {
-                    classes = CLASS_SPACE;
+                    classes = SoundClasses.Space;
                 }
-                else if (CRuntime.StrICmp("gameflow", value) == 0)
+                else if (string.Equals("gameflow", value, StringComparison.OrdinalIgnoreCase))
                 {
-                    classes = CLASS_GAMEFLOW;
+                    classes = SoundClasses.Gameflow;
                 }
                 else
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown 'persistent' value %s.\n", "Lancer/cmn/SoundArch.cpp", 399, value);
+                    GameLog.Warning($"Lancer/cmn/SoundArch.cpp(399) : *** WARNING: unknown 'persistent' value {value}.\n");
                 }
 
                 return;
@@ -312,14 +314,14 @@ public static partial class Archetype_Client
                 string? value = ini.get_value_string();
                 foreach (var entry in SOUND_TYPES)
                 {
-                    if (CRuntime.StrICmp(value, entry.name) == 0)
+                    if (string.Equals(value, entry.name, StringComparison.OrdinalIgnoreCase))
                     {
                         type = entry.type;
                         return;
                     }
                 }
 
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown 'type' value %s.\n", "Lancer/cmn/SoundArch.cpp", 417, value);
+                GameLog.Warning($"Lancer/cmn/SoundArch.cpp(417) : *** WARNING: unknown 'type' value {value}.\n");
                 return;
             }
 
@@ -360,7 +362,7 @@ public static partial class Archetype_Client
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown [Sound] parameter %s.\n", "Lancer/cmn/SoundArch.cpp", 459, ini.get_name_ptr());
+                GameLog.Warning($"Lancer/cmn/SoundArch.cpp(459) : *** WARNING: unknown [Sound] parameter {ini.get_name_ptr()}.\n");
                 return;
             }
 
@@ -412,31 +414,29 @@ public static partial class Globals
         if (level != lodLevel)
         {
             lodLevel = level;
-            foreach (ref var entry in sounds)
+            foreach (Archetype_Client.SoundImpl sound in sounds.Values)
             {
-                entry.second.set_lod(lodLevel);
+                sound.set_lod(lodLevel);
             }
         }
     }
 
-    public static void SoundArch_LoadClasses(int mask)
+    public static void SoundArch_LoadClasses(SoundClasses mask)
     {
-        foreach (ref var entry in sounds)
+        foreach (Archetype_Client.SoundImpl sound in sounds.Values)
         {
-            Archetype_Client.SoundImpl sound = entry.second;
-            if ((sound.classes & (uint)mask) != 0)
+            if ((sound.classes & mask) != 0)
             {
                 sound.AddRef();
             }
         }
     }
 
-    public static void SoundArch_ReleaseClasses(int mask)
+    public static void SoundArch_ReleaseClasses(SoundClasses mask)
     {
-        foreach (ref var entry in sounds)
+        foreach (Archetype_Client.SoundImpl sound in sounds.Values)
         {
-            Archetype_Client.SoundImpl sound = entry.second;
-            if ((sound.classes & (uint)mask) != 0)
+            if ((sound.classes & mask) != 0)
             {
                 sound.Release();
             }
@@ -453,7 +453,7 @@ public static partial class Globals
 
         if (sound == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: unknown Sound archetype '%s'", "Lancer/cmn/SoundArch.cpp", 544, nickname.get_string());
+            GameLog.Warning($"Lancer/cmn/SoundArch.cpp(544) : *** WARNING: unknown Sound archetype '{nickname.get_string()}'");
         }
 
         return sound;
@@ -462,7 +462,7 @@ public static partial class Globals
     public static void SoundArch_Load(string? file, bool reload)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             return;
         }
@@ -490,7 +490,7 @@ public static partial class Globals
 
             if (sound.nickname.IsEmpty())
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Sound has no nickname.  Skipping. Filename(%s) IniFile(%s).", "Lancer/cmn/SoundArch.cpp", 583, sound.file.value, file);
+                GameLog.Error($"Lancer/cmn/SoundArch.cpp(583) : *** ERROR: Sound has no nickname.  Skipping. Filename({sound.file.value}) IniFile({file}).");
                 continue;
             }
 
@@ -498,7 +498,7 @@ public static partial class Globals
             float clamped = attenuation > 0.0f ? 0.0f : (attenuation < MIN_ATTENUATION ? MIN_ATTENUATION : attenuation);
             if (clamped != attenuation)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: sound \"%s\" has attenuation out of valid range (0, -96)\n", "Lancer/cmn/SoundArch.cpp", 592, sound.file.value);
+                GameLog.Warning($"Lancer/cmn/SoundArch.cpp(592) : *** WARNING: sound \"{sound.file.value}\" has attenuation out of valid range (0, -96)\n");
             }
 
             sound.attenuation = FloatToInt(clamped);
@@ -509,7 +509,7 @@ public static partial class Globals
             }
             else if (sound.min_distance >= sound.max_distance)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Sound archetype '%s' has invalid range.\n", "Lancer/cmn/SoundArch.cpp", 604, sound.nickname.get_string());
+                GameLog.Warning($"Lancer/cmn/SoundArch.cpp(604) : *** WARNING: Sound archetype '{sound.nickname.get_string()}' has invalid range.\n");
             }
 
             Add(sound.nickname, sound, reload);
@@ -519,80 +519,85 @@ public static partial class Globals
 
     public static void SoundArch_Shutdown()
     {
-        foreach (ref var entry in sounds)
+        foreach (Archetype_Client.SoundImpl sound in sounds.Values)
         {
-            while (entry.second.Release() != 0)
+            while (sound.Release() != 0)
             {
             }
         }
 
-        sounds.clear();
+        sounds.Clear();
     }
 
     public static int SoundArch_CreateArchetype(Archetype_Client.ISound? sound, global::Liberty.Files.FileSystems.FileSystem? parent)
     {
         int handle = -1;
-        if (ClientDALib.Sound == null || DALib.Data == null)
+        if (ClientSoundManager.Current == null || global::Liberty.Files.FileSystems.DataFolder.Files == null)
         {
             return handle;
         }
 
         string? file = sound!.get_file();
-        using ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
-        string implementation;
-        if (parent == null)
+        global::Liberty.Files.FileSystems.FileSystem? fs = null;
+        try
         {
-            implementation = "DOS";
-            parent = DALib.Data;
-        }
-        else
-        {
-            implementation = "UTF";
-        }
-
-        global::Liberty.Files.FileSystems.OpenDescription desc = new(file, implementation);
-        if (parent.CreateInstance(desc, out fs.Out()) == global::Liberty.Files.FileSystems.GenResult.Ok)
-        {
-            bool flat = PerfOptions.GetEnumOption(PerfOptions.EnumOptionType.USE_3D_SOUNDS) < 1.0f;
-            uint options;
-            if (sound.is_2d_sound() || flat)
+            string implementation;
+            if (parent == null)
             {
-                options = (uint)(global::Liberty.Audio.ArchetypeOptions.MuteAtMaxDistance | global::Liberty.Audio.ArchetypeOptions.Pan);
+                implementation = "DOS";
+                parent = global::Liberty.Files.FileSystems.DataFolder.Files;
             }
             else
             {
-                options = (uint)(global::Liberty.Audio.ArchetypeOptions.MuteAtMaxDistance | global::Liberty.Audio.ArchetypeOptions.ThreeD);
+                implementation = "UTF";
             }
 
-            bool bend = GetConfigOption((int)CONFIG_AUDIO) != 0 && GetConfigOption((int)CONFIG_PITCH_BEND_SOUNDS) != 0;
-            if (sound.is_pitch_bendable() && bend)
+            global::Liberty.Files.FileSystems.OpenDescription desc = new(file, implementation);
+            if (parent.CreateInstance(desc, out fs) == global::Liberty.Files.FileSystems.GenResult.Ok)
             {
-                options |= (uint)global::Liberty.Audio.ArchetypeOptions.FrequencyControl;
+                bool flat = PerfOptions.GetEnumOption(PerfOptions.EnumOptionType.USE_3D_SOUNDS) < 1.0f;
+                uint options;
+                if (sound.is_2d_sound() || flat)
+                {
+                    options = (uint)(global::Liberty.Audio.ArchetypeOptions.MuteAtMaxDistance | global::Liberty.Audio.ArchetypeOptions.Pan);
+                }
+                else
+                {
+                    options = (uint)(global::Liberty.Audio.ArchetypeOptions.MuteAtMaxDistance | global::Liberty.Audio.ArchetypeOptions.ThreeD);
+                }
+
+                bool bend = ConfigOptionOn(CONFIG_AUDIO) && ConfigOptionOn(CONFIG_PITCH_BEND_SOUNDS);
+                if (sound.is_pitch_bendable() && bend)
+                {
+                    options |= (uint)global::Liberty.Audio.ArchetypeOptions.FrequencyControl;
+                }
+
+                handle = ClientSoundManager.Current.CreateArchetype(fs, (global::Liberty.Audio.ArchetypeOptions)options);
+            }
+            else
+            {
+                GameLog.Warning($"Lancer/cmn/SoundArch.cpp(670) : *** WARNING: Sound filename \"{file}\" not found.\n");
             }
 
-            handle = ClientDALib.Sound.CreateArchetype(fs.ptr, (global::Liberty.Audio.ArchetypeOptions)options);
-        }
-        else
-        {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Sound filename \"%s\" not found.\n", "Lancer/cmn/SoundArch.cpp", 670, file);
-        }
+            if (handle == -1)
+            {
+                GameLog.Warning($"Lancer/cmn/SoundArch.cpp(675) : *** WARNING: Failed to create archetype for sound filename \"{file}\"\n");
+            }
 
-        if (handle == -1)
-        {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Failed to create archetype for sound filename \"%s\"\n", "Lancer/cmn/SoundArch.cpp", 675, file);
+            return handle;
         }
-
-        return handle;
+        finally
+        {
+            fs?.Release();
+        }
     }
 
     public static void CensusSounds(CensusWriter census)
     {
         census.section("client.sound");
-        foreach (ref var e in sounds)
+        foreach ((uint id, Archetype_Client.SoundImpl sound) in sounds)
         {
-            uint id = e.first;
-            Archetype_Client.SoundImpl sound = e.second;
-            using CensusScope scope = new(census, "sound 0x%08x", id);
+            using CensusScope scope = new(census, $"sound 0x{id:x8}");
             census.text("nickname", sound.nickname.get_string());
             census.text("file", sound.file.value);
             census.real("min_distance", sound.min_distance);
@@ -600,7 +605,7 @@ public static partial class Globals
             census.integer("attenuation", sound.attenuation);
             census.integer("crv_pitch", sound.crv_pitch);
             census.integer("type", sound.type);
-            census.hex("persistent", sound.classes);
+            census.hex("persistent", (uint)sound.classes);
             census.flag("pitch_bendable", sound.pitch_bendable);
             census.flag("random_pitch", sound.random_pitch);
             census.flag("streamer", sound.streamer);
@@ -609,7 +614,7 @@ public static partial class Globals
             census.hex("lod2", sound.lods[1].id);
         }
         using CensusScope scope2 = new(census, "sound");
-        census.integer("count", (long)sounds.size());
+        census.integer("count", sounds.Count);
     }
 }
 
@@ -625,21 +630,13 @@ internal static partial class SoundArch_cpp
         ("music", 3),
         ("ambience", 4),
     };
-    internal const uint CLASS_SPACE = 1;
-    internal const uint CLASS_GAMEFLOW = 2;
     internal static readonly uint noneID = CreateID("NONE");
     internal static int lodLevel = 0;
-    internal static StdMap<uint, Archetype_Client.SoundImpl> sounds = new(() => new Archetype_Client.SoundImpl());
+    internal static SortedDictionary<uint, Archetype_Client.SoundImpl> sounds = [];
 
     internal static Archetype_Client.SoundImpl? Lookup(in ID_String nickname)
     {
-        var it = sounds.find(nickname.id);
-        if (it != sounds.end())
-        {
-            return it.Value.second;
-        }
-
-        return null;
+        return sounds.GetValueOrDefault(nickname.id);
     }
 
     internal static void Add(in ID_String nickname, Archetype_Client.SoundImpl sound, bool reload)
@@ -652,17 +649,17 @@ internal static partial class SoundArch_cpp
 
         if (existing != null)
         {
-            if (CRuntime.StrICmp(existing.nickname.get_string(), nickname.get_string()) == 0)
+            if (string.Equals(existing.nickname.get_string(), nickname.get_string(), StringComparison.OrdinalIgnoreCase))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Redefining sound '%s'.\n", "Lancer/cmn/SoundArch.cpp", 182, nickname.get_string());
+                GameLog.Warning($"Lancer/cmn/SoundArch.cpp(182) : *** WARNING: Redefining sound '{nickname.get_string()}'.\n");
                 existing.assign(sound, reload);
                 return;
             }
 
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Sound nickname collision (%s) and (%s)\n", "Lancer/cmn/SoundArch.cpp", 187, existing.nickname.get_string(), nickname.get_string());
+            GameLog.Error($"Lancer/cmn/SoundArch.cpp(187) : *** ERROR: Sound nickname collision ({existing.nickname.get_string()}) and ({nickname.get_string()})\n");
             return;
         }
 
-        sounds.emplace(sound.nickname.id, sound.Clone());
+        sounds.TryAdd(sound.nickname.id, sound.Clone());
     }
 }

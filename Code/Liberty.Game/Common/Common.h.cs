@@ -41,6 +41,6 @@ public static partial class Globals
     public static ID_String DEATH_COMM_FUSE = new("death_comm");
     public static ID_String SpaceflightLocationID = new("Spaceflight");
 
-    public static uint SMM_TIMEOUT;
+    public const uint SMM_TIMEOUT = 2;
 
 }

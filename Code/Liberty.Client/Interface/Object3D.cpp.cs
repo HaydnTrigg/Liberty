@@ -10,50 +10,57 @@ public partial class ModelCache
         {
             if (entry.archetype != -1)
             {
-                DALib.Engine.ReleaseArchetype(entry.archetype);
+                EngineHost.Engine.ReleaseArchetype(entry.archetype);
                 entry.archetype = -1;
             }
             MaterialLib_Release(ref entry.model_materials);
         }
-        entries.clear();
+        entries.Clear();
     }
 
     public void load(string? file)
     {
-        int archetype = DALib.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
+        int archetype = EngineHost.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
         if (archetype != -1)
         {
             foreach (var entry in entries)
             {
                 if (entry.Equal(archetype))
                 {
-                    DALib.Engine.ReleaseArchetype(archetype);
+                    EngineHost.Engine.ReleaseArchetype(archetype);
                     return;
                 }
             }
-            entries.push_back(new ModelCacheEntry(archetype));
+            entries.Add(new ModelCacheEntry(archetype));
             return;
         }
 
-        using ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
-        var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
-        if (DALib.Data!.CreateInstance(desc, out fs.Out()) != global::Liberty.Files.FileSystems.GenResult.Ok)
-            return;
-
-        MaterialLibEntry? model_materials = MaterialLib_LoadFrom(fs.ptr, file, true, -1);
-        int loaded = -1;
-        global::Liberty.Engine.Scene.Animation.ScriptSet? scripts = null;
-        if (!Archetype.Load(fs.ptr, ref loaded, ref scripts))
-            return;
-        archetype = loaded;
-
-        add(archetype);
-        foreach (var entry in entries)
+        global::Liberty.Files.FileSystems.FileSystem? fs = null;
+        try
         {
-            if (entry.Equal(archetype))
+            var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
+            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out fs) != global::Liberty.Files.FileSystems.GenResult.Ok)
+                return;
+
+            MaterialLibEntry? model_materials = MaterialLib_LoadFrom(fs, file, true, -1);
+            int loaded = -1;
+            global::Liberty.Engine.Scene.Animation.ScriptSet? scripts = null;
+            if (!Archetype.Load(fs, ref loaded, ref scripts))
+                return;
+            archetype = loaded;
+
+            add(archetype);
+            foreach (var entry in entries)
             {
-                entry.model_materials = model_materials;
+                if (entry.Equal(archetype))
+                {
+                    entry.model_materials = model_materials;
+                }
             }
+        }
+        finally
+        {
+            fs?.Release();
         }
     }
 }
@@ -62,42 +69,49 @@ public partial class Object3D
 {
     public static void set_part_color(int part, object? color)
     {
-        DALib.Engine.SetUserObject(part, color);
+        EngineHost.Engine.SetUserObject(part, color);
     }
 
     public bool load(string? file, string? materials, bool cache)
     {
-        int archetype = DALib.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
+        int archetype = EngineHost.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.Of(file));
         if (archetype != -1)
         {
             create_colored(archetype);
-            DALib.Engine.ReleaseArchetype(archetype);
+            EngineHost.Engine.ReleaseArchetype(archetype);
             return is_valid();
         }
 
-        using ComPtr<global::Liberty.Files.FileSystems.FileSystem> fs = new();
-        var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
-        if (DALib.Data!.CreateInstance(desc, out fs.Out()) == global::Liberty.Files.FileSystems.GenResult.Ok)
+        global::Liberty.Files.FileSystems.FileSystem? fs = null;
+        try
         {
-            load_materials(file, materials);
-            int loaded = -1;
-            if (Archetype.Load(fs.ptr, ref loaded, ref anim))
+            var desc = new global::Liberty.Files.FileSystems.OpenDescription(file);
+            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out fs) == global::Liberty.Files.FileSystems.GenResult.Ok)
             {
-                archetype = loaded;
-                if (cache)
+                load_materials(file, materials);
+                int loaded = -1;
+                if (Archetype.Load(fs, ref loaded, ref anim))
                 {
-                    modelCache.add(archetype);
-                    create_colored(archetype);
-                }
-                else
-                {
-                    create_colored(archetype);
-                    DALib.Engine.ReleaseArchetype(archetype);
+                    archetype = loaded;
+                    if (cache)
+                    {
+                        modelCache.add(archetype);
+                        create_colored(archetype);
+                    }
+                    else
+                    {
+                        create_colored(archetype);
+                        EngineHost.Engine.ReleaseArchetype(archetype);
+                    }
                 }
             }
-        }
 
-        return is_valid();
+            return is_valid();
+        }
+        finally
+        {
+            fs?.Release();
+        }
     }
 
     public new void release()
@@ -113,29 +127,29 @@ public partial class Object3D
         base.Destruct();
     }
 
-    public void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, bool zTest, float scale, uint flags)
+    public void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, bool zTest, float scale, global::Liberty.Rendering.Meshes.RenderFlags flags)
     {
         if (zTest)
         {
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
         }
         else
         {
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-            ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
         }
 
         if (scale != 1.0f)
         {
             Transform modifier = Transform.Identity;
             modifier.Orientation.Scale(scale);
-            ClientDALib.Renderer!.RenderInstance(camera!, instance, 1.0f, flags | global::Liberty.Rendering.Meshes.RenderFlags.TranslateFirst | global::Liberty.Rendering.Meshes.RenderFlags.TransformLocal, modifier,
+            RenderHost.Renderer.RenderInstance(camera!, instance, 1.0f, flags | global::Liberty.Rendering.Meshes.RenderFlags.LocalScale, modifier,
                 null);
         }
         else
         {
-            ClientDALib.Renderer!.RenderInstance(camera!, instance, 1.0f, flags, null, null);
+            RenderHost.Renderer.RenderInstance(camera!, instance, 1.0f, flags, null, null);
         }
     }
 
@@ -144,9 +158,9 @@ public partial class Object3D
         if (instance == -1)
             return false;
 
-        int archetype = DALib.Engine.GetInstanceArchetype(instance);
-        ClientDALib.Renderer!.GetBoundingBox(archetype, 1.0f, box);
-        DALib.Engine.ReleaseArchetype(archetype);
+        int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
+        RenderHost.Renderer.GetBoundingBox(archetype, 1.0f, box);
+        EngineHost.Engine.ReleaseArchetype(archetype);
         return true;
     }
 }
@@ -159,8 +173,8 @@ public partial class WinObject
             return;
 
         base.draw();
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
         @object.draw(interfaceCamera, false, 1.0f, 0);
     }
 
@@ -222,7 +236,7 @@ public partial class WinButton
 
     public override void draw()
     {
-        if (GetConfigOption((int)CONFIG_INTERFACE) == 0 || GetConfigOption((int)CONFIG_NEURONET) == 0)
+        if (!ConfigOptionOn(CONFIG_INTERFACE) || !ConfigOptionOn(CONFIG_NEURONET))
             return;
 
         if (visible)
@@ -243,9 +257,9 @@ internal static partial class Object3D_cpp
 
         float radius;
         Vector center;
-        DALib.Engine.GetInstanceBoundingSphere(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
-        center += DALib.Engine.GetPosition(@object.get_instance());
+        EngineHost.Engine.GetInstanceBoundingSphere(@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+        center += EngineHost.Engine.GetPosition(@object.get_instance());
 
-        return get_projected_bounding_box(interfaceCamera, center, radius, ref rect) != 0;
+        return get_projected_bounding_box(interfaceCamera, center, radius, ref rect);
     }
 }

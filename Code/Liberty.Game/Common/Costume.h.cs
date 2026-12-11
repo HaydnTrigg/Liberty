@@ -1,7 +1,6 @@
 
 namespace Liberty.Game.Common;
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 52)]
 public partial struct Costume
 {
     public Costume()
@@ -10,8 +9,9 @@ public partial struct Costume
         body = 0;
         leftHand = 0;
         rightHand = 0;
-        accessories = 0;
     }
+
+    public const int MAX_ACCESSORIES = 8;
 
     public static bool operator ==(Costume left, Costume right)
     {
@@ -47,15 +47,30 @@ public partial struct Costume
 
     public void add_accessory(uint id)
     {
-        accessory[accessories] = id;
-        accessories++;
+        if (accessories >= MAX_ACCESSORIES)
+        {
+            throw new global::System.IndexOutOfRangeException();
+        }
+        uint[] added = new uint[accessories + 1];
+        accessory.CopyTo(added);
+        added[accessories] = id;
+        accessoryIds = added;
     }
 
-    [global::System.Runtime.InteropServices.FieldOffset(0)] public uint head;
-    [global::System.Runtime.InteropServices.FieldOffset(4)] public uint body;
-    [global::System.Runtime.InteropServices.FieldOffset(8)] public uint leftHand;
-    [global::System.Runtime.InteropServices.FieldOffset(12)] public uint rightHand;
-    [global::System.Runtime.InteropServices.FieldOffset(16)] public Array8<uint> accessory;
-    [global::System.Runtime.InteropServices.FieldOffset(48)] public int accessories;
+    public void set_accessories(global::System.ReadOnlySpan<uint> ids)
+    {
+        if (ids.Length > MAX_ACCESSORIES)
+        {
+            throw new global::System.IndexOutOfRangeException();
+        }
+        accessoryIds = ids.IsEmpty ? null : ids.ToArray();
+    }
 
+    public uint head;
+    public uint body;
+    public uint leftHand;
+    public uint rightHand;
+    private uint[]? accessoryIds;
+    public readonly global::System.ReadOnlySpan<uint> accessory => accessoryIds;
+    public readonly int accessories => accessoryIds?.Length ?? 0;
 }

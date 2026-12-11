@@ -7,7 +7,7 @@ public static partial class ThrusterEquipConsts
 
 public partial class CEThruster
 {
-    public CEThruster(CEqObj? owner, ushort id, Archetype.Thruster? archetype, bool temporary) : base(THRUSTER_TYPE, owner, id, archetype, temporary)
+    public CEThruster(CEqObj? owner, ushort id, Archetype.Thruster? archetype, bool temporary) : base(EquipType.THRUSTER, owner, id, archetype, temporary)
     {
         couldThrust = false;
         EnableController();
@@ -23,7 +23,7 @@ public partial class CEThruster
 
     public new static CEThruster? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == THRUSTER_TYPE)
+        if (equip != null && equip.GetType() == EquipType.THRUSTER)
         {
             return (CEThruster)equip;
         }

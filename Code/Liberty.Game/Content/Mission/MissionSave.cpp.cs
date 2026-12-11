@@ -1,11 +1,15 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.MissionSave_cpp;
 
 public partial class Mission
 {
 
-    public void save(CFile? file)
+    public void save(TextWriter? file)
     {
         foreach (MissionFormation wing in stored_formations)
         {
@@ -13,38 +17,39 @@ public partial class Mission
             {
                 WriteDirectives(file, ship.behavior.@object, ship.objectives);
 
-                CFile.fprintf(file!, "\n[MsnShipSave]\n");
-                CFile.fprintf(file!, "nickname = %s\n", ship.nickname);
-                CFile.fprintf(file!, "npc = %u\n", ship.npc_nickname.id);
-                CFile.fprintf(file!, "random_name = %d\n", ship.random_name ? 1 : 0);
-                CFile.fprintf(file!, "ol_priority = %d\n", ship.ol_priority);
-                CFile.fprintf(file!, "jumper = %d\n", ship.jumper ? 1 : 0);
-                CFile.fprintf(file!, "original_jump_flag = %d\n", ship.original_jump_flag ? 1 : 0);
-                CFile.fprintf(file!, "hit_pts = %d\n", ship.hit_points);
-                CFile.fprintf(file!, "radius = %f\n", ship.radius);
+                file!.WriteLine();
+                file!.WriteLine("[MsnShipSave]");
+                file!.WriteLine(Invariant($"nickname = {ship.nickname}"));
+                file!.WriteLine(Invariant($"npc = {ship.npc_nickname.id}"));
+                file!.WriteLine(Invariant($"random_name = {(ship.random_name ? 1 : 0)}"));
+                file!.WriteLine(Invariant($"ol_priority = {ship.ol_priority}"));
+                file!.WriteLine(Invariant($"jumper = {(ship.jumper ? 1 : 0)}"));
+                file!.WriteLine(Invariant($"original_jump_flag = {(ship.original_jump_flag ? 1 : 0)}"));
+                file!.WriteLine(Invariant($"hit_pts = {ship.hit_points}"));
+                file!.WriteLine(Invariant($"radius = {ship.radius:F6}"));
                 foreach (uint label in ship.labels)
                 {
-                    CFile.fprintf(file!, "label = %u\n", label);
+                    file!.WriteLine(Invariant($"label = {label}"));
                 }
             }
 
-            CFile.fprintf(file!, "\n[MsnWingSave]\n");
-            CFile.fprintf(file!, "nickname = %s\n", wing.nickname);
+            file!.WriteLine();
+            file!.WriteLine("[MsnWingSave]");
+            file!.WriteLine(Invariant($"nickname = {wing.nickname}"));
             if (IsNullID(wing.arrival_obj))
             {
-                CFile.fprintf(file!, "position = %f, %f, %f\n", wing.transform.Translation.X, wing.transform.Translation.Y,
-                    wing.transform.Translation.Z);
+                file!.WriteLine(Invariant($"position = {wing.transform.Translation.X:F6}, {wing.transform.Translation.Y:F6}, {wing.transform.Translation.Z:F6}"));
                 WriteOrientation(file, wing.transform);
             }
             else
             {
-                CFile.fprintf(file!, "arrival_obj = %u\n", wing.arrival_obj);
+                file!.WriteLine(Invariant($"arrival_obj = {wing.arrival_obj}"));
             }
-            CFile.fprintf(file!, "formation = %u\n", wing.formation.id);
+            file!.WriteLine(Invariant($"formation = {wing.formation.id}"));
 
             foreach (MissionShip ship in wing.ships)
             {
-                CFile.fprintf(file!, "ship = %s\n", ship.nickname);
+                file!.WriteLine(Invariant($"ship = {ship.nickname}"));
             }
         }
 
@@ -52,77 +57,81 @@ public partial class Mission
         {
             WriteDirectives(file, encounter.behavior, encounter.objectives);
 
-            CFile.fprintf(file!, "\n[MsnRandEncSave]\n");
-            CFile.fprintf(file!, "rand_enc_owner = %u\n", encounter.owner.id);
-            CFile.fprintf(file!, "position = %f, %f, %f\n", encounter.transform.Translation.X, encounter.transform.Translation.Y,
-                encounter.transform.Translation.Z);
+            file!.WriteLine();
+            file!.WriteLine("[MsnRandEncSave]");
+            file!.WriteLine(Invariant($"rand_enc_owner = {encounter.owner.id}"));
+            file!.WriteLine(Invariant($"position = {encounter.transform.Translation.X:F6}, {encounter.transform.Translation.Y:F6}, {encounter.transform.Translation.Z:F6}"));
             WriteOrientation(file, encounter.transform);
-            CFile.fprintf(file!, "num_ships = %d\n", encounter.num_ships);
-            CFile.fprintf(file!, "ol_priority = %d\n", encounter.ol_priority);
+            file!.WriteLine(Invariant($"num_ships = {encounter.num_ships}"));
+            file!.WriteLine(Invariant($"ol_priority = {encounter.ol_priority}"));
 
-            foreach (StdPair<VectorSet<uint>, float> type in encounter.ship_types)
+            foreach ((VectorSet<uint> classes, float _) in encounter.ship_types)
             {
-                CFile.fprintf(file!, "ship_type = ");
-                foreach (uint ship_class in type.first)
+                file!.Write("ship_type = ");
+                foreach (uint ship_class in classes)
                 {
-                    CFile.fprintf(file!, "%u, ", ship_class);
+                    file!.Write(Invariant($"{ship_class}, "));
                 }
-                CFile.fprintf(file!, "END\n");
+                file!.WriteLine("END");
             }
 
-            CFile.fprintf(file!, "names = ");
+            file!.Write("names = ");
             foreach (string name in encounter.names)
             {
-                CFile.fprintf(file!, "%s, ", name);
+                file!.Write(Invariant($"{name}, "));
             }
-            CFile.fprintf(file!, "END\n");
+            file!.WriteLine("END");
         }
 
-        if (!stored_solars.empty())
+        if (stored_solars.Count != 0)
         {
-            CFile.fprintf(file!, "\n[MsnSolarSave]\n");
+            file!.WriteLine();
+            file!.WriteLine("[MsnSolarSave]");
         }
         foreach (string solar in stored_solars)
         {
-            CFile.fprintf(file!, "solar_name = %s\n", solar);
+            file!.WriteLine(Invariant($"solar_name = {solar}"));
         }
 
-        if (!marked_objects.empty())
+        if (marked_objects.Count != 0)
         {
-            CFile.fprintf(file!, "\n[MarkObj]\n");
+            file!.WriteLine();
+            file!.WriteLine("[MarkObj]");
         }
         foreach (string mark in marked_objects)
         {
-            CFile.fprintf(file!, "name = %s\n", mark);
+            file!.WriteLine(Invariant($"name = {mark}"));
         }
 
-        if (!invulnerables.empty())
+        if (invulnerables.Count != 0)
         {
-            CFile.fprintf(file!, "\n[Invulnerables]\n");
+            file!.WriteLine();
+            file!.WriteLine("[Invulnerables]");
         }
         foreach (MissionInvulnerable invulnerable in invulnerables)
         {
-            CFile.fprintf(file!, "invulnerable = %s, %f, %d\n", invulnerable.name, invulnerable.max_hp_loss,
-                invulnerable.allow_player_damage ? 1 : 0);
+            file!.WriteLine(Invariant($"invulnerable = {invulnerable.name}, {invulnerable.max_hp_loss:F6}, {(invulnerable.allow_player_damage ? 1 : 0)}"));
         }
 
-        if (!decloaked_objects.empty())
+        if (decloaked_objects.Count != 0)
         {
-            CFile.fprintf(file!, "\n[Decloaked]\n");
+            file!.WriteLine();
+            file!.WriteLine("[Decloaked]");
         }
         foreach (string decloaked in decloaked_objects)
         {
-            CFile.fprintf(file!, "decloaked= %s\n", decloaked);
+            file!.WriteLine(Invariant($"decloaked= {decloaked}"));
         }
 
-        if (!vibes.empty())
+        if (vibes.Count != 0)
         {
-            CFile.fprintf(file!, "\n[MsnVibeInfo]\n");
+            file!.WriteLine();
+            file!.WriteLine("[MsnVibeInfo]");
             foreach (MissionVibe vibe in vibes)
             {
                 string to = vibe.to.Length != 0 ? vibe.to : "empty";
                 string from = vibe.from.Length != 0 ? vibe.from : "empty";
-                CFile.fprintf(file!, "vibe = %s, %s, %u, %u, %f\n", from, to, vibe.from_rep, vibe.to_rep, vibe.attitude);
+                file!.WriteLine(Invariant($"vibe = {from}, {to}, {(uint)vibe.from_rep}, {(uint)vibe.to_rep}, {vibe.attitude:F6}"));
             }
         }
 
@@ -133,9 +142,9 @@ public partial class Mission
     {
         ini.reset();
 
-        StdVector<MissionShip> ships = new(() => new MissionShip());
-        RefList objectives = new();
-        RefList behaviors = new();
+        List<MissionShip> ships = new();
+        DirectiveList objectives = new();
+        List<MetaBehaviorDef> behaviors = new();
 
         while (ini.read_header())
         {
@@ -181,7 +190,7 @@ public partial class Mission
                     }
                     else if (ini.is_value("label"))
                     {
-                        ship.labels.push_back((uint)ini.get_value_int(0));
+                        ship.labels.Add((uint)ini.get_value_int(0));
                     }
                     else if (ini.is_value("ol_priority"))
                     {
@@ -199,17 +208,17 @@ public partial class Mission
 
                 ship.init_objectives.id = ID_LOCAL_OBJECTIVE;
                 ship.objectives.CopyFrom(objectives);
-                if (!behaviors.items.empty())
+                if (behaviors.Count != 0)
                 {
-                    ship.objectives.release_all();
+                    ship.objectives.Clear();
                     ship.init_metabehavior.id = ID_LOCAL_OBJECTIVE;
 
-                    using global::Liberty.Game.Runtime.ComPtr<MetaBehavior> behavior = new();
-                    CreateMetaBehavior((MetaBehaviorInfo?)behaviors.items.front(), behavior);
-                    ship.behavior.CopyFrom(behavior.ptr);
+                    using RefPtr<MetaBehavior> behavior = new();
+                    CreateMetaBehavior(behaviors[0], behavior);
+                    ship.behavior.CopyFrom(behavior.@object);
                 }
-                ships.push_back(ship);
-                objectives.release_all();
+                ships.Add(ship);
+                objectives.Clear();
             }
             else if (ini.is_header("MsnRandEncSave"))
             {
@@ -245,22 +254,22 @@ public partial class Mission
                         VectorSet<uint> classes = new();
                         for (int i = 0; i < 32 && string.CompareOrdinal(ini.get_value_string((uint)i), "END") != 0; i++)
                         {
-                            classes.insert((uint)ini.get_value_int((uint)i));
+                            classes.AddUnique((uint)ini.get_value_int((uint)i));
                         }
-                        encounter.ship_types.push_back(new StdPair<VectorSet<uint>, float>(classes, 1.0f));
+                        encounter.ship_types.Add((classes, 1.0f));
                     }
                     else if (ini.is_value("names"))
                     {
                         for (int i = 0; i < 32 && string.CompareOrdinal(ini.get_value_string((uint)i), "END") != 0; i++)
                         {
-                            encounter.names.push_back(Text.Fit(ini.get_value_string((uint)i), 47));
+                            encounter.names.Add(CutText(ini.get_value_string((uint)i), MaxNicknameLength));
                         }
                     }
                 }
 
                 encounter.objectives.CopyFrom(objectives);
-                stored_encounters.push_back(encounter);
-                objectives.release_all();
+                stored_encounters.Add(encounter);
+                objectives.Clear();
             }
             else if (ini.is_header("MsnWingSave"))
             {
@@ -293,13 +302,17 @@ public partial class Mission
                     }
                 }
 
-                wing.ships.CopyFromDeep(ships);
+                wing.ships.Clear();
+                foreach (MissionShip ship in ships)
+                {
+                    wing.ships.Add(ship.Clone());
+                }
                 foreach (MissionShip ship in ships)
                 {
                     ship.Delete();
                 }
-                ships.clear();
-                stored_formations.push_back(wing);
+                ships.Clear();
+                stored_formations.Add(wing);
             }
             else if (ini.is_header("MsnSolarSave"))
             {
@@ -307,7 +320,7 @@ public partial class Mission
                 {
                     if (ini.is_value("solar_name"))
                     {
-                        stored_solars.push_back(Text.Fit(ini.get_value_string(0), 47));
+                        stored_solars.Add(CutText(ini.get_value_string(0), MaxNicknameLength));
                     }
                 }
             }
@@ -317,7 +330,7 @@ public partial class Mission
                 {
                     if (ini.is_value("name"))
                     {
-                        marked_objects.push_back(Text.Fit(ini.get_value_string(0), 47));
+                        marked_objects.Add(CutText(ini.get_value_string(0), MaxNicknameLength));
                     }
                 }
             }
@@ -329,7 +342,7 @@ public partial class Mission
                     {
                         bool allow_player_damage = ini.get_value_bool(2);
                         float value = (float)ini.value_num(1);
-                        invulnerables.push_back(new MissionInvulnerable(Text.Fit(ini.get_indexed_value(0), 47), value, allow_player_damage));
+                        invulnerables.Add(new MissionInvulnerable(CutText(ini.get_indexed_value(0), MaxNicknameLength), value, allow_player_damage));
                     }
                 }
             }
@@ -339,7 +352,7 @@ public partial class Mission
                 {
                     if (ini.is_value("decloaked"))
                     {
-                        decloaked_objects.push_back(Text.Fit(ini.get_value_string(0), 47));
+                        decloaked_objects.Add(CutText(ini.get_value_string(0), MaxNicknameLength));
                     }
                 }
             }
@@ -349,8 +362,8 @@ public partial class Mission
             }
         }
 
-        behaviors.Delete();
-        objectives.Delete();
+        behaviors.Clear();
+        objectives.Clear();
         foreach (MissionShip ship in ships)
         {
             ship.Delete();
@@ -365,18 +378,18 @@ public partial class Mission
         {
             if (ini.is_value("nickname"))
             {
-                nickname = Text.Fit(ini.get_value_string(0), 32 - 1);
+                nickname = ini.get_value_string(0)!;
             }
             else if (ini.is_value("enabled"))
             {
-                if (CRuntime.StrICmp(nickname, "RandomMission") == 0)
+                if (string.Equals(nickname, "RandomMission", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
                 foreach (MissionRandomEncounter encounter in random_encounters)
                 {
-                    if (CRuntime.StrICmp(encounter.name, nickname) == 0)
+                    if (string.Equals(encounter.name, nickname, StringComparison.OrdinalIgnoreCase))
                     {
                         encounter.enabled = ini.get_value_bool(0);
                         if (encounter.enabled)
@@ -390,7 +403,7 @@ public partial class Mission
                     }
                 }
             }
-            else if (ini.is_value("encounter_type") && CRuntime.StrICmp(nickname, "RandomMission") == 0)
+            else if (ini.is_value("encounter_type") && string.Equals(nickname, "RandomMission", StringComparison.OrdinalIgnoreCase))
             {
                 string? type = ini.get_value_string(0);
                 MissionRandomEncounter encounter = new();
@@ -399,40 +412,36 @@ public partial class Mission
 
                 if (string.CompareOrdinal(type, "TL_Attack") == 0)
                 {
-                    CreateEncounterParams("TLParams", ref encounter.@params.Out());
-                    CreateEncounterPzr("TLPzr", ref encounter.pzr.Out());
-                    encounter.pzr.ptr!.read(encounter.@params.ptr, ini);
+                    encounter.@params = CreateEncounterParams("TLParams");
+                    encounter.pzr = CreateEncounterPzr("TLPzr");
+                    encounter.pzr!.read(encounter.@params, ini);
                 }
                 else if (string.CompareOrdinal(type, "SP_Attack") == 0)
                 {
-                    CreateEncounterParams("SPParams", ref encounter.@params.Out());
-                    CreateEncounterPzr("SPPzr", ref encounter.pzr.Out());
-                    encounter.pzr.ptr!.read(encounter.@params.ptr, ini);
+                    encounter.@params = CreateEncounterParams("SPParams");
+                    encounter.pzr = CreateEncounterPzr("SPPzr");
+                    encounter.pzr!.read(encounter.@params, ini);
                 }
 
-                if (encounter.@params.ptr != null)
+                if (encounter.@params != null)
                 {
-                    encounter.@params.ptr.client = id;
-                    encounter.@params.ptr.player = owner_player;
-                    random_encounters.push_back(encounter);
-                }
-                else
-                {
-                    encounter.Delete();
+                    encounter.@params.client = id;
+                    encounter.@params.player = owner_player;
+                    random_encounters.Add(encounter);
                 }
             }
         }
     }
 
-    public void save_random_encounters(CFile? file)
+    public void save_random_encounters(TextWriter? file)
     {
         foreach (MissionRandomEncounter encounter in random_encounters)
         {
-            CFile.fprintf(file!, "[RandomEncounter]\n");
-            CFile.fprintf(file!, "nickname = %s\n", encounter.name);
-            CFile.fprintf(file!, "enabled = %d, %d\n", encounter.enabled ? 1 : 0, encounter.ships_joined);
-            encounter.@params.ptr!.dump(file);
-            CFile.fprintf(file!, "\n");
+            file!.WriteLine("[RandomEncounter]");
+            file!.WriteLine(Invariant($"nickname = {encounter.name}"));
+            file!.WriteLine(Invariant($"enabled = {(encounter.enabled ? 1 : 0)}, {encounter.ships_joined}"));
+            encounter.@params!.dump(file);
+            file!.WriteLine();
         }
     }
 
@@ -442,16 +451,16 @@ public partial class Mission
         {
             stored.Delete();
         }
-        stored_formations.clear();
+        stored_formations.Clear();
         foreach (MissionStoredEncounter stored in stored_encounters)
         {
             stored.Delete();
         }
-        stored_encounters.clear();
-        stored_solars.clear();
+        stored_encounters.Clear();
+        stored_solars.Clear();
 
-        StdMultiMap<int, NpcShip?> followers = new();
-        StdList<int> leaders = new();
+        Dictionary<int, List<NpcShip>> followers = new();
+        List<int> leaders = new();
 
         SystemInfo? system = null;
         if (FindPlayer(owner_client) != null)
@@ -459,9 +468,9 @@ public partial class Mission
             system = owner_player!.get_system();
         }
 
-        for (StdMap<uint, NpcShip?>.Iterator it = npc_ships.begin(); it != npc_ships.end(); ++it)
+        foreach (KeyValuePair<uint, NpcShip?> it in npc_ships)
         {
-            NpcShip npc = it.Value.second!;
+            NpcShip npc = it.Value!;
 
             if (npc.has_label(ID_MISSION_RANDOM_ENCOUNTER))
             {
@@ -472,54 +481,42 @@ public partial class Mission
                         continue;
                     }
 
-                    StdList<MissionStoredEncounter>.Iterator record = stored_encounters.begin();
-                    bool found = false;
-                    for (; record != stored_encounters.end(); ++record)
+                    MissionStoredEncounter? record = stored_encounters.Find(stored => stored.leader == npc.get_leader_id());
+                    bool found = record != null;
+                    if (record == null)
                     {
-                        if (record.Value.leader == npc.get_leader_id())
-                        {
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found)
-                    {
-                        stored_encounters.push_back(new MissionStoredEncounter());
-                        record = Std.prev(stored_encounters.end());
-                        record.Value.owner = wing.id;
-                        record.Value.leader = npc.get_leader_id();
-                        record.Value.ol_priority = (int)npc.get_priority();
-                        record.Value.num_ships = 1;
+                        record = new MissionStoredEncounter();
+                        stored_encounters.Add(record);
+                        record.owner = wing.id;
+                        record.leader = npc.get_leader_id();
+                        record.ol_priority = (int)npc.get_priority();
+                        record.num_ships = 1;
                     }
                     else
                     {
-                        record.Value.num_ships++;
+                        record.num_ships++;
                     }
 
-                    VectorSet<uint> classes = new();
-                    classes.assign(npc.members.data());
-                    record.Value.ship_types.push_back(new StdPair<VectorSet<uint>, float>(classes, 1.0f));
-                    record.Value.names.push_back(Text.Fit(npc.nickname, 47));
+                    record.ship_types.Add((new VectorSet<uint>(npc.members), 1.0f));
+                    record.names.Add(CutText(npc.nickname, MaxNicknameLength));
 
                     if (npc.formation_position == 0 || npc.leader == -1)
                     {
-                        record.Value.transform.Translation = npc.get_position();
-                        record.Value.transform.Orientation = npc.get_orientation();
+                        record.transform.Translation = npc.get_position();
+                        record.transform.Orientation = npc.get_orientation();
                         if (found)
                         {
-                            record.Value.ol_priority = (int)npc.get_priority();
+                            record.ol_priority = (int)npc.get_priority();
                         }
 
-                        if (npc.behavior.ptr != null)
+                        if (npc.behavior.@object != null)
                         {
-                            record.Value.behavior = npc.behavior.ptr;
-                            record.Value.behavior.set_owner(null);
+                            record.behavior = npc.behavior.@object;
+                            record.behavior.set_owner(null);
                         }
                         else
                         {
-                            DirectiveList directives = npc.get_directives();
-                            AssignDirectives(record.Value.objectives, directives);
-                            directives.Delete();
+                            record.objectives.CopyFrom(npc.get_directives());
                         }
                     }
                     break;
@@ -530,11 +527,13 @@ public partial class Mission
                 int leader = npc.leader;
                 if (leader != -1)
                 {
-                    followers.insert(new StdPair<int, NpcShip?>(leader, npc));
-                    if (Std.find(leaders.begin(), leaders.end(), leader) == leaders.end())
+                    if (!followers.TryGetValue(leader, out List<NpcShip>? group))
                     {
-                        leaders.push_back(leader);
+                        group = new List<NpcShip>();
+                        followers.Add(leader, group);
+                        leaders.Add(leader);
                     }
+                    group.Add(npc);
                     continue;
                 }
 
@@ -544,8 +543,8 @@ public partial class Mission
                     continue;
                 }
 
-                stored_formations.push_back(source.Clone());
-                MissionFormation formation = stored_formations.back();
+                stored_formations.Add(source.Clone());
+                MissionFormation formation = stored_formations[^1];
 
                 Formation? shape = npc.formation;
                 if (shape != null)
@@ -575,26 +574,23 @@ public partial class Mission
                 {
                     copied.Delete();
                 }
-                formation.ships.clear();
+                formation.ships.Clear();
                 record.hit_points = GetHitPoints(npc);
-                formation.ships.push_back(record.Clone());
-                StoreShip(formation.ships.front(), npc);
+                formation.ships.Add(record.Clone());
+                StoreShip(formation.ships[0], npc);
             }
         }
 
         foreach (int leader in leaders)
         {
-            stored_formations.push_back(new MissionFormation());
-            MissionFormation formation = stored_formations.back();
+            stored_formations.Add(new MissionFormation());
+            MissionFormation formation = stored_formations[^1];
 
             MissionFormation? source = null;
-            StdVector<MissionShip> ships = new(() => new MissionShip());
+            List<MissionShip> ships = new();
 
-            StdMultiMap<int, NpcShip?>.Iterator last = followers.upper_bound(leader);
-            for (StdMultiMap<int, NpcShip?>.Iterator follower = followers.lower_bound(leader); follower != last;
-                ++follower)
+            foreach (NpcShip npc in followers[leader])
             {
-                NpcShip npc = follower.Value.second!;
                 if (npc.has_label(ID_MISSION_RANDOM_ENCOUNTER))
                 {
                     break;
@@ -611,7 +607,7 @@ public partial class Mission
 
                 if (npc.formation_position != 0 && npc.leader != -1)
                 {
-                    ships.push_back(record.Clone());
+                    ships.Add(record.Clone());
                     continue;
                 }
 
@@ -642,8 +638,8 @@ public partial class Mission
                     formation.arrival_obj = jump_gate;
                 }
 
-                ships.insert(ships.begin(), record.Clone());
-                StoreShip(ships.front(), npc);
+                ships.Insert(0, record.Clone());
+                StoreShip(ships[0], npc);
             }
 
             if (source != null)
@@ -652,10 +648,14 @@ public partial class Mission
                 {
                     replaced.Delete();
                 }
-                formation.ships.CopyFromDeep(ships);
+                formation.ships.Clear();
+                foreach (MissionShip ship in ships)
+                {
+                    formation.ships.Add(ship.Clone());
+                }
             }
 
-            Std.sort(formation.ships.begin(), formation.ships.end(), new FormationPositionLess { mission = this }.Invoke);
+            formation.ships.SortAsVisualCpp(new FormationPositionLess { mission = this }.Invoke);
 
             foreach (MissionShip ship in ships)
             {
@@ -667,7 +667,7 @@ public partial class Mission
         {
             if (system != null && system.get_id() == solar.system && solar.state == 1)
             {
-                stored_solars.push_back(solar.name);
+                stored_solars.Add(solar.name);
             }
         }
 
@@ -694,11 +694,9 @@ public partial class Mission
             {
                 if (encounter.owner.id == wing.id.id)
                 {
-                    DirectiveList directives = ToDirectiveList(encounter.objectives);
-                    wing.@params.ptr!.create_ships(encounter.transform, encounter.num_ships,
-                        directives, encounter.ship_types, encounter.names,
+                    wing.@params!.create_ships(encounter.transform, encounter.num_ships,
+                        encounter.objectives.Clone(), encounter.ship_types, encounter.names,
                         (Pub.AI.DirectivePriority)encounter.ol_priority, 0);
-                    directives.Delete();
                     break;
                 }
             }
@@ -706,12 +704,12 @@ public partial class Mission
 
         foreach (MissionFormation wing in stored_formations)
         {
-            if (wing.ships.empty())
+            if (wing.ships.Count == 0)
             {
                 continue;
             }
 
-            MissionShip leader = wing.ships.front();
+            MissionShip leader = wing.ships[0];
             NpcShip? ship = find_ship(leader.nickname);
             if (ship == null)
             {
@@ -720,13 +718,11 @@ public partial class Mission
 
             if (leader.behavior.@object != null)
             {
-                ship.set_behavior((MetaBehavior?)leader.behavior.@object, true, true);
+                ship.set_behavior(leader.behavior.@object, true, true);
             }
             else
             {
-                DirectiveList directives = ToDirectiveList(leader.objectives);
-                ship.set_directives(directives, ship.get_priority());
-                directives.Delete();
+                ship.set_directives(leader.objectives, ship.get_priority());
             }
         }
 
@@ -734,24 +730,21 @@ public partial class Mission
         {
             stored.Delete();
         }
-        stored_formations.clear();
+        stored_formations.Clear();
         foreach (MissionStoredEncounter stored in stored_encounters)
         {
             stored.Delete();
         }
-        stored_encounters.clear();
+        stored_encounters.Clear();
     }
 }
 
 internal static partial class MissionSave_cpp
 {
-    internal static void WriteOrientation(CFile? file, in Transform transform)
+    internal static void WriteOrientation(TextWriter? file, in Transform transform)
     {
         Matrix3 orientation = transform.Orientation;
-        CFile.fprintf(file!, "orientation = %f,%f,%f, %f,%f,%f, %f,%f,%f\n",
-            orientation.M00, orientation.M01, orientation.M02,
-            orientation.M10, orientation.M11, orientation.M12,
-            orientation.M20, orientation.M21, orientation.M22);
+        file!.WriteLine(Invariant($"orientation = {orientation.M00:F6},{orientation.M01:F6},{orientation.M02:F6}, {orientation.M10:F6},{orientation.M11:F6},{orientation.M12:F6}, {orientation.M20:F6},{orientation.M21:F6},{orientation.M22:F6}"));
     }
 
     internal static Matrix3 ReadOrientation(INI_Reader ini)
@@ -767,36 +760,36 @@ internal static partial class MissionSave_cpp
         return orientation;
     }
 
-    internal static void WriteDirectives(CFile? file, RefCounted? behavior, RefList objectives)
+    internal static void WriteDirectives(TextWriter? file, MetaBehavior? behavior, DirectiveList objectives)
     {
         if (behavior != null)
         {
-            CFile.fprintf(file!, "\n[MetaBehavior]\n");
-            CFile.fputs(((GuideBehavior)behavior).line, file!);
+            file!.WriteLine();
+            file!.WriteLine("[MetaBehavior]");
+            file!.Write(((GuideBehavior)behavior).line);
         }
-        else if (!objectives.items.empty())
+        else if (objectives.Count != 0)
         {
-            CFile.fprintf(file!, "\n[MObjective]\n");
-            foreach (RefCounted? directive in objectives.items)
+            file!.WriteLine();
+            file!.WriteLine("[MObjective]");
+            foreach (NpcDirective? directive in objectives)
             {
-                ((NpcDirective)directive!).dump(file);
+                directive!.dump(file);
             }
         }
     }
 
     internal static void StoreShip(MissionShip record, NpcShip? npc)
     {
-        if (npc!.behavior.ptr != null)
+        if (npc!.behavior.@object != null)
         {
-            record.behavior.CopyFrom(npc.behavior.ptr);
-            npc.behavior.ptr.set_owner(null);
+            record.behavior.CopyFrom(npc.behavior.@object);
+            npc.behavior.@object.set_owner(null);
         }
         else
         {
             record.init_objectives.id = ID_LOCAL_OBJECTIVE;
-            DirectiveList directives = npc.get_directives();
-            AssignDirectives(record.objectives, directives);
-            directives.Delete();
+            record.objectives.CopyFrom(npc.get_directives());
         }
     }
 

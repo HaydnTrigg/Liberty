@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CArchGroup_cpp;
@@ -115,7 +116,7 @@ public partial class CArchGroup
         {
             return false;
         }
-        velocity = PhySys.GetVelocity((CObject?)DALib.Engine.GetUserObject(rootIndex));
+        velocity = PhySys.GetVelocity((CObject?)EngineHost.Engine.GetUserObject(rootIndex));
         return true;
     }
 
@@ -133,7 +134,7 @@ public partial class CArchGroup
             sphereCached = true;
             GetBoundingSphere(ref sphereRadius, ref sphereCenter);
         }
-        center = DALib.Engine.GetTransform(root).RotateTranslate(sphereCenter);
+        center = EngineHost.Engine.GetTransform(root).RotateTranslate(sphereCenter);
         return true;
     }
 
@@ -176,7 +177,7 @@ public partial class CArchGroup
                 }
                 parms.linearDamping = 0.0f;
                 parms.angularDamping = new Vector(0.0f, 0.0f, 0.0f);
-                parms.collisionGroup = CRuntime._itoa((int)owner!.id, 24);
+                parms.collisionGroup = PhySys.CollisionGroupOf(owner!.id);
 
                 destroyedObj = PhySys.DetachPart(rootIndex, parms);
                 if (destroyedObj != null)
@@ -259,8 +260,8 @@ public partial class CArchGroup
 
         float rootRadius;
         Vector rootCenter;
-        DALib.Engine.GetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out rootRadius, out rootCenter);
-        Transform rootTransform = DALib.Engine.GetTransform(root);
+        EngineHost.Engine.GetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out rootRadius, out rootCenter);
+        Transform rootTransform = EngineHost.Engine.GetTransform(root);
         rootCenter = rootTransform.RotateTranslate(rootCenter);
 
         float minX = rootCenter.X - rootRadius;
@@ -270,9 +271,9 @@ public partial class CArchGroup
         float minZ = rootCenter.Z - rootRadius;
         float maxZ = rootCenter.Z + rootRadius;
 
-        StdVector<Geometry.Sphere> spheres = new();
-        for (int child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, -1); child != -1;
-            child = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        List<Geometry.Sphere> spheres = [];
+        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, -1); child != -1;
+            child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
         {
             if (owner!.inst_to_subobj_id(child) != group!.id)
             {
@@ -281,12 +282,12 @@ public partial class CArchGroup
 
             float childRadius = 0.0f;
             Vector childCenter;
-            DALib.Engine.GetInstanceBoundingSphere(child, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out childRadius, out childCenter);
+            EngineHost.Engine.GetInstanceBoundingSphere(child, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out childRadius, out childCenter);
 
             Geometry.Sphere sphere = new();
-            sphere.center = DALib.Engine.GetTransform(child).RotateTranslate(childCenter);
+            sphere.center = EngineHost.Engine.GetTransform(child).RotateTranslate(childCenter);
             sphere.radius = childRadius;
-            spheres.push_back(sphere);
+            spheres.Add(sphere);
 
             minX = global::System.Math.Min(minX, sphere.center.X - sphere.radius);
             maxX = global::System.Math.Max(maxX, sphere.center.X + sphere.radius);
@@ -343,10 +344,10 @@ public partial class CArchGroup
             CObject? damageObj = CObject.Alloc(CObject.Class.COBJECT_MASK);
             archetype.create_instance(damageObj);
             damageObj!.open(archetype);
-            if (DALib.Hardpoint.Connect(parent, global::Liberty.Engine.Scene.PartName.Of(info.dmgHp.get_string()), damageObj.get_index(),
+            if (EngineHost.Hardpoint.Connect(parent, global::Liberty.Engine.Scene.PartName.Of(info.dmgHp.get_string()), damageObj.get_index(),
                 global::Liberty.Engine.Scene.PartName.Of("DpConnect")) == 0)
             {
-                DALib.Engine.UpdateInstance(damageObj.get_index(), global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+                EngineHost.Engine.UpdateInstance(damageObj.get_index(), global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
 
                 PhySys.CreateParms parms = new();
                 parms.unmoveable = false;

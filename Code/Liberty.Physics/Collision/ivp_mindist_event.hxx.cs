@@ -2,7 +2,7 @@ using System;
 
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Mindist_Event_Solver
+public partial class IVP_Mindist_Event_Solver
 {
 	public IVP_DOUBLE sum_max_surface_rot_speed;
 	public IVP_DOUBLE projected_center_speed;

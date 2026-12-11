@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class EffectLink
@@ -112,7 +113,7 @@ public partial class CameraParticles : Effect
     public global::Liberty.Engine.Cameras.IRenderCamera? camera;
 }
 
-public partial class EffectInstance : IClone<EffectInstance>
+public partial class EffectInstance
 {
     public EffectInstance()
     {
@@ -316,5 +317,5 @@ public partial class EffectList
 
     public void Delete() => Destruct();
 
-    public StdList<EffectInstance> list = new(() => new EffectInstance());
+    public List<EffectInstance> list = [];
 }

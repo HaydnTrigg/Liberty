@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Liberty.Files.Text;
 using static Liberty.Game.Common.StringCache_cpp;
 
 namespace Liberty.Game.Common;
@@ -22,15 +24,9 @@ public partial struct ID_String
         return id == 0;
     }
 
-    private static string[] get_string_buffers = Arrays.Text(4);
-
-    private static int get_string_next = 0;
-
-    public readonly string? get_string()
+    public readonly string get_string()
     {
-        int text = get_string_next++ & 3;
-        get_string_buffers[text] = "0x" + CRuntime._itoa((int)id, 16);
-        return get_string_buffers[text];
+        return $"0x{id:x}";
     }
 }
 
@@ -55,14 +51,10 @@ public static partial class Globals
             return copy;
         }
 
-        if (strings == null)
+        strings ??= new Dictionary<string, string>(AsciiLowerCaseComparer.Instance);
+        if (strings.TryGetValue(text, out string? found))
         {
-            strings = new StdMap<string?, string?>(CRuntime.StrICmpOrder);
-        }
-        var found = strings.find(text);
-        if (found != strings.end())
-        {
-            return found.Value.second;
+            return found;
         }
 
         if (!fits(length))
@@ -83,19 +75,19 @@ public static partial class Globals
 
 internal static partial class StringCache_cpp
 {
-    internal static string pool { get; set => field = Text.Fit(value, 1572863); } = "";
+    internal static string pool = "";
     internal const uint pool_size = 0x180000;
 
     internal static uint pool_bottom = 1;
     internal static uint pool_top = pool_size;
 
-    internal static StdMap<string?, string?>? strings;
+    internal static Dictionary<string, string>? strings;
 
     internal static bool fits(int length)
     {
         if ((uint)length + 1 > pool_top - pool_bottom)
         {
-            COMMON_ERROR("Common/StringCache.cpp", 52, "StringCache overflow! (%d KB)", (int)(pool_size / 1024));
+            COMMON_ERROR("Common/StringCache.cpp", 52, $"StringCache overflow! ({((int)(pool_size / 1024))} KB)");
             return false;
         }
         return true;

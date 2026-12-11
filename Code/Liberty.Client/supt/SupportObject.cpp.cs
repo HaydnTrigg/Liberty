@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace Liberty.Client;
 using static Liberty.Client.SupportObject_cpp;
@@ -6,10 +8,10 @@ public partial class SupportObject
 {
     public static void clear_all()
     {
-        Objects().clear();
+        Objects().Clear();
     }
 
-    public static StdList<SupportObject?>? all()
+    public static LinkedList<SupportObject?>? all()
     {
         return Objects();
     }
@@ -17,28 +19,24 @@ public partial class SupportObject
     public SupportObject(RoomObject? room)
     {
         this.room = room;
-        Objects().push_back(this);
+        Objects().AddLast(this);
     }
 
     protected virtual void Destruct()
     {
-        foreach (ref MaterialLibEntry? material in materials)
+        foreach (ref MaterialLibEntry? material in CollectionsMarshal.AsSpan(materials))
         {
             MaterialLib_Release(ref material);
         }
-        materials.clear();
-        Objects().remove(this);
+        materials.Clear();
+        Objects().Remove(this);
     }
 
     public void Delete() => Destruct();
 
-    public ref global::Liberty.Engine.Thorn.LightRgb get_ambient_color()
+    public global::Liberty.Engine.Thorn.LightRgb? get_ambient_color()
     {
-        if (scene != null)
-        {
-            return ref scene.ambient;
-        }
-        return ref global::System.Runtime.CompilerServices.Unsafe.NullRef<global::Liberty.Engine.Thorn.LightRgb>();
+        return scene?.ambient;
     }
 
     public static void apply_lods(Archetype_Client.CliRoot? root, int instance)
@@ -52,11 +50,11 @@ public partial class SupportObject
 
 internal static partial class SupportObject_cpp
 {
-    internal static StdList<SupportObject?>? Objects_objects;
+    internal static LinkedList<SupportObject?>? Objects_objects;
 
-    internal static StdList<SupportObject?> Objects()
+    internal static LinkedList<SupportObject?> Objects()
     {
-        Objects_objects ??= new StdList<SupportObject?>();
+        Objects_objects ??= new LinkedList<SupportObject?>();
         return Objects_objects;
     }
 }

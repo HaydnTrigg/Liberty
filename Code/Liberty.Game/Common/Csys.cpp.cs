@@ -58,7 +58,7 @@ public static partial class Globals
     public static Csys DALib_Engine_get_csys(int instance)
     {
         Csys csys = new Csys();
-        csys.set_transform(DALib.Engine.GetTransform(instance));
+        csys.set_transform(EngineHost.Engine.GetTransform(instance));
         return csys;
     }
 

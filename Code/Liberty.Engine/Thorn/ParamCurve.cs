@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Platform;
 
 namespace Liberty.Engine.Thorn;
 
@@ -193,7 +194,7 @@ public sealed class FreeFormCurve : ParamCurve
             return curve[last].Value;
         }
 
-        int key = Math.Clamp(CRuntime.Truncate(((double)t - firstTime) / ((double)lastTime - firstTime) * last), 0, last);
+        int key = Math.Clamp(FloatConversion.DoubleToInt(((double)t - firstTime) / ((double)lastTime - firstTime) * last), 0, last);
         int p0;
 
         if (curve[key].Time > t)

@@ -84,17 +84,17 @@ public partial class Thorn_Scene
 
     public override void SetReverb(uint environment, float volume, float decay, float damping)
     {
-        if (ClientDALib.Sound != null)
+        if (ClientSoundManager.Current != null)
         {
-            ClientDALib.Sound.SetMasterReverb(environment, volume, decay, damping);
+            ClientSoundManager.Current.SetMasterReverb(environment, volume, decay, damping);
         }
     }
 
     public override void GetReverb(ref uint environment, ref float volume, ref float decay, ref float damping)
     {
-        if (ClientDALib.Sound != null)
+        if (ClientSoundManager.Current != null)
         {
-            ClientDALib.Sound.GetMasterReverb(out environment, out volume, out decay, out damping);
+            ClientSoundManager.Current.GetMasterReverb(out environment, out volume, out decay, out damping);
         }
     }
 }
@@ -134,11 +134,11 @@ internal static partial class ScriptScene_cpp
 
         public bool is_active()
         {
-            bool active = on && GetConfigOption((int)CONFIG_EFFECTS) != 0 && GetConfigOption((int)CONFIG_NEBULA) != 0;
+            bool active = on && ConfigOptionOn(CONFIG_EFFECTS) && ConfigOptionOn(CONFIG_NEBULA);
             if (active && table_mode != 0)
             {
                 uint w = 0;
-                ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.FogW, out w);
+                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.FogW, out w);
                 active = w != 0;
             }
             return active;
@@ -149,13 +149,13 @@ internal static partial class ScriptScene_cpp
             uint active = is_active() ? 1u : 0u;
             if (active != 0)
             {
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, active);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, color);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, global::System.BitConverter.SingleToUInt32Bits(start));
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, global::System.BitConverter.SingleToUInt32Bits(end));
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogDensity, global::System.BitConverter.SingleToUInt32Bits(density));
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, table_mode);
-                ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, vertex_mode);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, active);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, color);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, global::System.BitConverter.SingleToUInt32Bits(start));
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, global::System.BitConverter.SingleToUInt32Bits(end));
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogDensity, global::System.BitConverter.SingleToUInt32Bits(density));
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, table_mode);
+                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, vertex_mode);
             }
             else
             {

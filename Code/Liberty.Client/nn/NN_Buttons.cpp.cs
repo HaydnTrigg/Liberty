@@ -30,7 +30,7 @@ public partial class NN_MainButton
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         if (global::Liberty.Game.Common.Globals.SinglePlayer())
@@ -54,7 +54,7 @@ public partial class NN_MainButton
             button.hide();
             ButtonControl? root = create_button_control(rootName, model, null, "ui_select_item", null, position, null, size,
                 false, false, toolTip, 0, @event);
-            root!.handle_message(BUTTON_SET_ROTATE, 1, 0);
+            root!.set_rotate(true);
             buttons[slot] = button;
             roots[slot] = root;
         }
@@ -278,8 +278,8 @@ public partial class NN_MainButton
         }
         if (tradeWindow != null)
         {
-            Globals.g_pServer!.TerminateTrade(clientID, 0);
-            tradeWindow.handle_message(WIN_COMMAND_HIDE, 0, 0);
+            Globals.g_pServer!.TerminateTrade(clientID, TradeResult.STOPPED);
+            tradeWindow.close_trade();
         }
         if (window == openWindow)
         {
@@ -337,7 +337,7 @@ public partial class NN_MainButton
         Win3D? window = Win3D_Find(name);
         if (window != null)
         {
-            window.handle_command(WIN_COMMAND_HIDE, 0, 0);
+            window.handle_command(WIN_COMMAND_HIDE, null, 0);
         }
         make_background(1.0f);
         ((ButtonScaler)this).Begin(BUTTON_TIME);
@@ -388,7 +388,7 @@ public partial class NN_MainButton
         Win3D? window = Win3D_Find(name);
         if (window == null)
         {
-            window = Win3D_CreateWindow(name, name, openWindow, 0);
+            window = Win3D_CreateWindow(name, name, openWindow, null);
         }
         else
         {
@@ -402,20 +402,20 @@ public partial class NN_MainButton
         }
 
         openWindow.move_to(windowPositions[ButtonSlot((uint)openId)]);
-        window.handle_command(WIN_COMMAND_SHOW, 0, 0);
+        window.handle_command(WIN_COMMAND_SHOW, null, 0);
         window.show();
         InterfaceSound_PlayOrRestart(INTERFACE_SOUND_WINDOW_OPEN);
         ((Event.Handler)this).add_cancel();
         select_roots();
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         if (message == WIN_HANDLES_TOOLTIP && (((ButtonScaler)this).IsActive() || ((ButtonMover)this).IsActive()))
         {
-            return 1;
+            return true;
         }
-        return base.handle_message(message, wParam, lParam);
+        return base.handle_message(message, sender, value);
     }
 
     public virtual void MoveDone()
@@ -466,10 +466,10 @@ public partial class NN_MainButton
 
         int instance = windowBackground!.@object.get_instance();
         Transform transform = Transform.Identity;
-        transform.Translation = DALib.Engine.GetTransform(instance).Translation;
+        transform.Translation = EngineHost.Engine.GetTransform(instance).Translation;
         transform.Orientation.Scale(scale);
-        DALib.Engine.SetTransform(instance, transform);
-        DALib.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.SetTransform(instance, transform);
+        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
     }
 
     public void destroy_background()
@@ -488,8 +488,8 @@ public partial class NN_MainButton
 
     public void set_group_red(bool red)
     {
-        buttons[GROUP_SLOT]!.handle_message(WIN_SET_COLOR, MsgArg.Of(colorRed), red);
-        roots[GROUP_SLOT]!.handle_message(WIN_SET_COLOR, MsgArg.Of(colorRed), red);
+        buttons[GROUP_SLOT]!.set_custom_color(colorRed, red);
+        roots[GROUP_SLOT]!.set_custom_color(colorRed, red);
     }
 
     public void set_group_request(int request)
@@ -580,15 +580,15 @@ internal static partial class NN_Buttons_cpp
     {
         if (control!.@object.get_instance() != -1)
         {
-            transform = DALib.Engine.GetTransform(control.@object.get_instance());
+            transform = EngineHost.Engine.GetTransform(control.@object.get_instance());
         }
         control.modelFile = model!;
         control.@object.release();
         control.@object.load(model, null, false);
         if (control.@object.get_instance() != -1)
         {
-            DALib.Engine.SetTransform(control.@object.get_instance(), transform);
-            DALib.Engine.UpdateInstance(control.@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+            EngineHost.Engine.SetTransform(control.@object.get_instance(), transform);
+            EngineHost.Engine.UpdateInstance(control.@object.get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
         }
     }
 }

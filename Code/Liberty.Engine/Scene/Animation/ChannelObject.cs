@@ -34,7 +34,7 @@ public class ChannelObject
 
     public int Id { get; internal set; }
 
-    internal uint Flags { get; private set; }
+    internal AnimationFlags Flags { get; private set; }
 
     internal ChannelArchetype? Archetype { get; }
 
@@ -570,7 +570,7 @@ public sealed class FullStream : ChannelObject
 
     internal override void InterpolateAndStore(ReadOnlySpan<float> baseValue, ReadOnlySpan<float> nextValue, float ratio)
     {
-        Span<float> u = stackalloc float[7];
+        Span<float> u = new float[7];
         InterpolateRelative(u, baseValue, nextValue, ratio);
 
         Vector p = Vector.From(u);
@@ -694,7 +694,7 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        Span<float> u = stackalloc float[7];
+        Span<float> u = new float[7];
         InterpolateRelative(u, baseValue, nextValue, ratio);
 
         offset = Vector.From(u);
@@ -742,7 +742,7 @@ public sealed class FullStream : ChannelObject
         }
         else
         {
-            Span<float> data = stackalloc float[7];
+            Span<float> data = new float[7];
             InterpolateRelative(data, baseValue, nextValue, ratio);
             Vector positionOffset = Vector.From(data) * (TranslationScale * Weight);
             Quaternion orientationOffset = Quaternion.From(data[3..]);
@@ -791,7 +791,7 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        Span<float> f = stackalloc float[7];
+        Span<float> f = new float[7];
         InterpolateRelative(f, baseValue, nextValue, ratio);
 
         Vector positionOffset = Vector.From(f);

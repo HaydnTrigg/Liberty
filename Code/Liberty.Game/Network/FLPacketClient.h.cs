@@ -3,7 +3,7 @@ namespace Liberty.Game.Network;
 
 public partial class CDAPLogin : CDAPacket
 {
-    public SLoginData data;
+    public SLoginInfo data = new();
 }
 
 public partial class CDAPRequestCharInfo : CDAPacket
@@ -25,14 +25,13 @@ public partial class CDAPDestroyChar : CDAPCharacterIdPacket
 
 public partial class CDAPCreateNewChar : CDAPacket
 {
-    public SCreateCharacterInfo data;
+    public SCreateCharacterInfo data = new();
 }
 
 public partial class CDAPSaveGame : CDAPacket
 {
     public CHARACTER_ID id;
-    public ushort[]? description;
-    public uint descriptionLength = 0;
+    public string? description;
 }
 
 public partial class CDAPSkipAutosave : CDAPacket
@@ -113,20 +112,18 @@ public partial class CDAPReqAddItem : CDAPacket
 {
     public uint goodID = 0;
     public int count = 0;
-    public uint hardpointLength = 0;
     public float status = 0.0f;
     public bool mounted = false;
-    public byte[]? hardpoint;
+    public string? hardpoint;
 }
 
 public partial class CDAPReqModifyItem : CDAPacket
 {
     public int count = 0;
-    public uint hardpointLength = 0;
     public uint slotID = 0;
     public float status = 0.0f;
     public bool mounted = false;
-    public byte[]? hardpoint;
+    public string? hardpoint;
 }
 
 public partial class CDAPReqRemoveItem : CDAPValuePairPacket
@@ -219,7 +216,7 @@ public partial class CDAPRequestEvent : CDAPacket
     public uint ship = 0;
     public uint target = 0;
     public uint param = 0;
-    public sbyte noTimeout = 0;
+    public bool noTimeout = false;
 }
 
 public partial class CDAPRequestCancel : CDAPacket

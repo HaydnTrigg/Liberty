@@ -189,7 +189,7 @@ internal static partial class FadeToBlack_cpp
     internal const float FADE_MAX_STEP = 0.1f;
     internal static readonly Vector fadeBlack = new(0.0f, 0.0f, 0.0f);
     internal static float fadeRate = 1.0f / fadeTime;
-    internal static Vector fadeColor;
+    internal static Vector fadeColor = fadeBlack;
     internal static float fadeAlpha = 1.0f;
     internal static bool fading = true;
     internal static float fadeTarget = 0.0f;

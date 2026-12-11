@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -32,7 +33,7 @@ public abstract partial class CSimple : CObject, Watchable
         return ref id;
     }
 
-    public uint get_type()
+    public ObjectType get_type()
     {
         return type;
     }
@@ -72,10 +73,10 @@ public abstract partial class CSimple : CObject, Watchable
     public uint id;
     public uint ownerPlayer;
     public float hitPoints;
-    public StdSet<string?> damagedObjs = new();
+    public HashSet<string?> damagedObjs = [];
     public Vector physicalCenter;
     public float physicalRadius;
-    public uint type;
+    public ObjectType type;
 
     public Watchable_State Watchable_state { get; } = new();
 }

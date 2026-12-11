@@ -131,13 +131,13 @@ public partial class DestroyGroupAction
     {
         if (!IsTriggered())
         {
-            if (CRuntime.StrICmp(groupName, RandomName()) == 0)
+            if (string.Equals(groupName, RANDOM_NAME, global::System.StringComparison.OrdinalIgnoreCase))
             {
                 CEqObj? eqobj = owner.ceqobj();
                 int living = eqobj.archGroupManager.NumLiving();
                 if (living > 0)
                 {
-                    int pick = CRuntime.rand() * living / (CRuntime.RAND_MAX + 1);
+                    int pick = GameRandom.Next(living);
                     int count = 0;
                     CArchGrpTraverser traverser = new CArchGrpTraverser();
                     for (CArchGroup? group = eqobj.archGroupManager.Traverse(traverser); group != null;
@@ -156,7 +156,7 @@ public partial class DestroyGroupAction
                 }
             }
 
-            if (CRuntime.CharAt(groupName.value, 0) != 0)
+            if (!string.IsNullOrEmpty(groupName.value))
             {
                 DamageList damage = FuseDamage(@object, GetInflictorPlayer(@object));
                 owner.destroy_group(groupName, fate, damage);
@@ -262,11 +262,11 @@ public partial class DestroyHardpointAttachmentAction
     {
         if (!IsTriggered())
         {
-            if (CRuntime.StrICmp(hardpoint, RandomName()) == 0)
+            if (string.Equals(hardpoint, RANDOM_NAME, global::System.StringComparison.OrdinalIgnoreCase))
             {
                 CEqObj? eqobj = owner.ceqobj();
                 int count = 0;
-                CEquipTraverser traverser = new CEquipTraverser((int)EQUIP_ATTACHED);
+                CEquipTraverser traverser = new CEquipTraverser(EquipType.ATTACHED);
                 for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null;
                     equip = eqobj.equipManager.Traverse(traverser))
                 {
@@ -278,7 +278,7 @@ public partial class DestroyHardpointAttachmentAction
 
                 if (count != 0)
                 {
-                    int pick = CRuntime.rand() * count / (CRuntime.RAND_MAX + 1);
+                    int pick = GameRandom.Next(count);
                     count = 0;
                     traverser.Restart();
                     for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null;
@@ -297,7 +297,7 @@ public partial class DestroyHardpointAttachmentAction
                 }
             }
 
-            if (CRuntime.CharAt(hardpoint.value, 0) != 0)
+            if (!string.IsNullOrEmpty(hardpoint.value))
             {
                 DamageList damage = FuseDamage(@object, GetInflictorPlayer(@object));
                 owner.destroy_hp_attachment(hardpoint, fate, damage);
@@ -581,7 +581,7 @@ public partial class TumbleAction
 
                     if (engineKill)
                     {
-                        CEquipTraverser traverser = new CEquipTraverser((int)EQUIP_ENGINE);
+                        CEquipTraverser traverser = new CEquipTraverser(EquipType.ENGINE);
                         CEquip? engine;
                         while ((engine = eqobj.equipManager.Traverse(traverser)) != null)
                         {
@@ -687,18 +687,7 @@ public partial class DumpCargoAction
 
 internal static partial class ServerFuseAction_cpp
 {
-    internal static CacheString RandomName_random;
-    internal static bool RandomName_random_guard;
-
-    internal static ref readonly CacheString RandomName()
-    {
-        if (!RandomName_random_guard)
-        {
-            RandomName_random = new("random");
-            RandomName_random_guard = true;
-        }
-        return ref RandomName_random;
-    }
+    internal static readonly CacheString RANDOM_NAME = new("random");
 
     internal static DamageList FuseDamage(uint inflictor, uint inflictor_player)
     {
@@ -711,13 +700,12 @@ internal static partial class ServerFuseAction_cpp
 
     internal static float RandomRange(float low, float high)
     {
-        int r = CRuntime.rand();
-        return low + (high - low) * (r / 32768.0f);
+        return GameRandom.NextSingle(low, high);
     }
 
     internal static bool IsRelative(string? value, bool ignore_case)
     {
-        return (ignore_case ? CRuntime.StrICmp(value, "absolute") : string.CompareOrdinal(value, "absolute")) != 0;
+        return !string.Equals(value, "absolute", ignore_case ? global::System.StringComparison.OrdinalIgnoreCase : global::System.StringComparison.Ordinal);
     }
 
     internal static void ReadFate(string? value, ref DamageEntry.SubObjFate fate, bool loot)

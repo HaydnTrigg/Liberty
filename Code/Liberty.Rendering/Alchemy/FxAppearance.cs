@@ -133,7 +133,7 @@ internal abstract class FxAppearance : FxNode
         fields.Clear();
     }
 
-    internal static void FlipFrame(ref TextureFrame frame, uint flags)
+    internal static void FlipFrame(ref TextureFrame frame, FxAppearanceFlags flags)
     {
         if ((flags & FxAppearanceFlags.FlipTexU) != 0)
         {
@@ -151,7 +151,7 @@ internal abstract class FxAppearance : FxNode
         pipeline.SetRenderState(RenderState.SourceBlend, blend.Source);
         pipeline.SetRenderState(RenderState.DestinationBlend, blend.Destination);
         pipeline.SetTexture(0, frame.Texture);
-        PipelineAccess.SetModelView(pipeline, modelView);
+        pipeline.SetModelView(modelView);
     }
 
     internal void DrawBatched(int queue)

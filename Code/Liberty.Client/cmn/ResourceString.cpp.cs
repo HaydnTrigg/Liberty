@@ -28,7 +28,7 @@ public static partial class Globals
                 {
                     n = available;
                 }
-                buffer = n == 0 ? "" : Text.FromWide(global::System.MemoryExtensions.AsSpan(text, 1, (int)n));
+                buffer = n == 0 ? "" : text!.Substring(1, (int)n);
                 return (int)n;
             }
         }
@@ -44,15 +44,8 @@ internal static partial class ResourceString_cpp
         uint length = 0;
         if (!RichDisplay_FindString(id, ref text, ref length))
         {
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref buffer))
-            {
-                buffer = "";
-            }
+            buffer = "";
             return 0;
-        }
-        if (global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref buffer))
-        {
-            return (int)length;
         }
 
         uint n = (uint)(count - 1);
@@ -60,7 +53,7 @@ internal static partial class ResourceString_cpp
         {
             n = length;
         }
-        buffer = Text.FromWide(global::System.MemoryExtensions.AsSpan(text, 0, (int)n));
+        buffer = text!.Substring(0, (int)n);
         return (int)n;
     }
 }

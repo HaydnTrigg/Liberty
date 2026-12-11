@@ -298,21 +298,20 @@ public sealed class DiskFileSystem : FileSystem
 
     public override string GetFileName() => rootIndex != 0 ? fileName[..rootIndex] : fileName;
 
-    public override nint MapView(nint handle, uint offset, uint count)
+    public override byte[]? MapView(nint handle, uint offset, uint count)
     {
         if (parent != null)
         {
-            nint view = parent.MapView(Translate(handle), offset, count);
-            return view;
+            return parent.MapView(Translate(handle), offset, count);
         }
         if (GetFile(handle) is not DiskFile diskFile)
         {
-            return 0;
+            return null;
         }
         long length = RandomAccess.GetLength(diskFile.Handle);
         if (offset > length || count != 0 && offset + (long)count > length)
         {
-            return 0;
+            return null;
         }
         return MapCopy(count != 0 ? count : (uint)(length - offset),
             buffer => RandomAccess.Read(diskFile.Handle, buffer, offset) == buffer.Length);

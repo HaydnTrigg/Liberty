@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.WeaponModDB_cpp;
@@ -7,9 +8,9 @@ public static partial class Globals
     public static void WeaponModDB_load(string? file_name)
     {
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file_name, false))
+        if (!ini.open(file_name))
         {
-            COMMON_ERROR("Common/WeaponModDB.cpp", 31, "Failed to open WeaponMod file %s.", file_name);
+            COMMON_ERROR("Common/WeaponModDB.cpp", 31, $"Failed to open WeaponMod file {file_name}.");
             return;
         }
 
@@ -19,17 +20,22 @@ public static partial class Globals
             {
                 continue;
             }
-            StdMap<uint, float>? mods = null;
+            SortedDictionary<uint, float>? mods = null;
             while (ini.read_value())
             {
                 if (ini.is_value("nickname"))
                 {
-                    mods = weapon_mods[CreateID(ini.get_value_string())];
+                    uint weapon = CreateID(ini.get_value_string());
+                    if (!weapon_mods.TryGetValue(weapon, out mods))
+                    {
+                        mods = [];
+                        weapon_mods.Add(weapon, mods);
+                    }
                 }
                 else if (ini.is_value("shield_mod") && mods != null)
                 {
                     uint shield = CreateID(ini.get_value_string(0));
-                    mods.try_emplace(shield, ini.get_value_float(1));
+                    mods.TryAdd(shield, ini.get_value_float(1));
                 }
             }
         }
@@ -37,24 +43,19 @@ public static partial class Globals
 
     public static void WeaponModDB_destroy()
     {
-        weapon_mods.clear();
+        weapon_mods.Clear();
     }
 
     public static float WeaponModDB_get_modifier(in ID_String weapon_type, in ID_String shield_type)
     {
-        StdMap<uint, StdMap<uint, float>>.Iterator weapon = weapon_mods.find(weapon_type.id);
-        if (weapon != weapon_mods.end())
+        if (weapon_mods.TryGetValue(weapon_type.id, out SortedDictionary<uint, float>? mods) && mods.TryGetValue(shield_type.id, out float modifier))
         {
-            StdMap<uint, float>.Iterator shield = weapon.Value.second.find(shield_type.id);
-            if (shield != weapon.Value.second.end())
-            {
-                return shield.Value.second;
-            }
+            return modifier;
         }
         return 1.0f;
     }
 
-    public static StdMap<uint, StdMap<uint, float>> CensusWeaponMods()
+    public static SortedDictionary<uint, SortedDictionary<uint, float>> CensusWeaponMods()
     {
         return weapon_mods;
     }
@@ -62,5 +63,5 @@ public static partial class Globals
 
 internal static partial class WeaponModDB_cpp
 {
-    internal static StdMap<uint, StdMap<uint, float>> weapon_mods = new(() => new StdMap<uint, float>());
+    internal static SortedDictionary<uint, SortedDictionary<uint, float>> weapon_mods = [];
 }

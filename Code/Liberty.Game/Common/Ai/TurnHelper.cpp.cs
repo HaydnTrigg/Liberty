@@ -71,7 +71,7 @@ public static partial class TurnHelper
         return global::System.MathF.Abs(global::System.MathF.Acos(clamped_dot(d, orient.GetK())));
     }
 
-    public static Matrix3 get_orientation(in Matrix3 orient, in Vector dir, in Vector up)
+    public static Matrix3 get_orientation(in Matrix3 orient, in Vector dir, Vector? up)
     {
         Vector k = -dir;
         Matrix3 result = default;
@@ -81,9 +81,8 @@ public static partial class TurnHelper
         }
         Vector i, j;
         k = normalized(k);
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in up))
+        if (up is Vector u)
         {
-            Vector u = up;
             if (global::System.MathF.Abs(clamped_dot(u, k)) < 0.999f)
             {
                 i = normalized(Vector.Cross(u, k));
@@ -141,7 +140,7 @@ public static partial class TurnHelper
         return result;
     }
 
-    public static Vector get_angular_throttle(in Matrix3 orientation, in Matrix3 target, ref float angle_out)
+    public static Vector get_angular_throttle(in Matrix3 orientation, in Matrix3 target, out float angle_out)
     {
         Matrix3 delta = target * orientation.Transpose();
         Quaternion q = new Quaternion(delta);
@@ -182,10 +181,7 @@ public static partial class TurnHelper
             angle += 2.0f * MathConstants.Pi;
         }
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref angle_out))
-        {
-            angle_out = angle;
-        }
+        angle_out = angle;
         return result;
     }
 
@@ -264,15 +260,15 @@ public static partial class TurnHelper
         return (x + y) * scale + z * roll_scale;
     }
 
-    public static bool is_aligned(in Vector dir, ref Matrix3 @out, float cosine, in Vector up)
+    public static bool is_aligned(in Vector dir, ref Matrix3 @out, float cosine, Vector? up)
     {
         if (dir.MagnitudeSquared() < 0.00001f)
         {
             return false;
         }
         Vector k = normalized(-dir);
-        Vector u = !global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in up) ? up : new Vector(0.0f, 1.0f, 0.0f);
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref @out) && global::System.MathF.Abs(clamped_dot(k, u)) < cosine)
+        Vector u = up ?? new Vector(0.0f, 1.0f, 0.0f);
+        if (global::System.MathF.Abs(clamped_dot(k, u)) < cosine)
         {
             Vector i = normalized(Vector.Cross(u, k));
             @out.SetI(i);
@@ -291,12 +287,12 @@ public static partial class TurnHelper
             Vector j = level.GetJ();
             return get_orientation(orient, dir, j);
         }
-        return get_orientation(orient, dir, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+        return get_orientation(orient, dir, null);
     }
 
     public static void add_roll(ShipInfo? info, in Vector up, ref Matrix3 target, ref Vector throttle, bool check)
     {
-        if ((info.get_type() & 0x30000) == 0)
+        if ((info.get_type() & (OBJ_FIGHTER | OBJ_FREIGHTER)) == 0)
         {
             return;
         }
@@ -403,7 +399,7 @@ public static partial class TurnHelper
     public static bool is_within(ShipInfo? info, ShipInfo? other, float distance)
     {
         float d;
-        if ((info.get_type() & 0x30000) != 0 && (other.get_type() & 0x30000) != 0)
+        if ((info.get_type() & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0 && (other.get_type() & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0)
         {
             float other_radius = other.get_radius();
             ref readonly Vector other_center = ref other.get_center();
@@ -438,8 +434,7 @@ public static partial class TurnHelper
         extents.y1 = hi.Y;
         extents.z1 = hi.Z;
         Vector hit = default;
-        bool inside = false;
-        if (intersect_box(from, dir, obj.get_transform(), extents, ref hit, ref inside) != 1)
+        if (!intersect_box(from, dir, obj.get_transform(), extents, ref hit, out bool inside))
         {
             float radius = 0.0f;
             Vector center = default;
@@ -467,9 +462,9 @@ public static partial class TurnHelper
 
     public static float get_distance(ShipInfo? info, IObjRW? obj)
     {
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         obj.get_type(ref type);
-        if (((info.get_type() & 0x30000) != 0 && (type & 0x30000) != 0) || (type & 0x207) != 0)
+        if (((info.get_type() & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0 && (type & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0) || (type & (OBJ_MOON | OBJ_PLANET | OBJ_SUN | OBJ_WAYPOINT)) != 0)
         {
             float radius = 0.0f;
             Vector center = default;
@@ -481,7 +476,7 @@ public static partial class TurnHelper
 
     public static float get_distance(ShipInfo? info, ShipInfo? other)
     {
-        if ((info.get_type() & 0x30000) != 0 && (other.get_type() & 0x30000) != 0)
+        if ((info.get_type() & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0 && (other.get_type() & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0)
         {
             float other_radius = other.get_radius();
             ref readonly Vector other_center = ref other.get_center();
@@ -787,9 +782,9 @@ public static partial class TurnHelper
         return ref obj.get_orientation();
     }
 
-    public static uint get_dock_flags(IObjRW? obj)
+    public static ObjectType get_dock_flags(IObjRW? obj)
     {
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (obj != null && obj.get_type(ref type) == 0)
         {
             return type;

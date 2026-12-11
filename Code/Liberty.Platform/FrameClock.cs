@@ -28,7 +28,7 @@ public static class FrameClock
         return length;
     }
 
-    private static unsafe void Wait(double seconds)
+    private static void Wait(double seconds)
     {
         if (Timer == 0)
         {
@@ -36,7 +36,7 @@ public static class FrameClock
             return;
         }
         long dueTime = -Math.Max(1, (long)(seconds * 10_000_000));
-        if (Kernel32.SetWaitableTimer(Timer, &dueTime, 0, 0, 0, 0) == 0)
+        if (!Kernel32.SetWaitableTimer(Timer, dueTime, 0, 0, 0, false))
         {
             Thread.Sleep(1);
             return;

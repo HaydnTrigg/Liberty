@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 
 public partial class CharacterInfo
 {
@@ -114,29 +116,30 @@ public partial class RoomInfo
         entry.client = client;
         entry.user = user;
         entry.count = 1;
-        users.push_back(entry);
+        users.Add(entry);
     }
 
     public void remove_user(uint client, uint user)
     {
-        for (StdList<RoomUser>.Iterator it = users.begin(); it != users.end(); ++it)
+        for (int index = 0; index < users.Count; index++)
         {
-            if (it.Value.client == client && it.Value.user == user)
+            RoomUser entry = users[index];
+            if (entry.client == client && entry.user == user)
             {
-                if (--it.Value.count == 0)
+                if (--entry.count == 0)
                 {
-                    users.erase(it);
+                    users.RemoveAt(index);
                 }
                 return;
             }
         }
     }
 
-    public bool find_character(string fixture, uint client, ref StdList<Character>.Iterator character)
+    public bool find_character(string fixture, uint client, ref Character? character)
     {
-        for (StdList<Character>.Iterator it = characters.begin(); it != characters.end(); ++it)
+        foreach (Character it in characters)
         {
-            if (CRuntime.StrICmp(fixture, it.Value.fixture) == 0 && it.Value.client == client)
+            if (string.Equals(fixture, it.fixture, StringComparison.OrdinalIgnoreCase) && it.client == client)
             {
                 character = it;
                 return true;
@@ -161,18 +164,18 @@ public partial class RoomInfo
 
 public partial class BaseInfo
 {
-    public StdList<Character>.Iterator add_character(CharacterInfo info)
+    public Character? add_character(CharacterInfo info)
     {
         Character character = new();
         character.create(info);
-        StdList<Character>.Iterator result = place_character(character, info.location);
+        Character? result = place_character(character, info.location);
         character.Delete();
         return result;
     }
 
-    public void release_character(StdList<Character>.Iterator character, StdVector<SceneActor>? keep)
+    public void release_character(Character? character, List<SceneActor>? keep)
     {
-        if (--character.Value.refs != 0)
+        if (--character.refs != 0)
         {
             return;
         }
@@ -181,33 +184,33 @@ public partial class BaseInfo
         {
             foreach (SceneActor actor in keep)
             {
-                if (actor.fixture == character.Value.fixture)
+                if (actor.fixture == character.fixture)
                 {
                     return;
                 }
             }
         }
 
-        StdMap<uint, RoomInfo>.Iterator room = find_room_entry(character.Value.location);
-        if (character.Value.offer.type != Offer.NONE)
+        RoomInfo room = rooms[character.location];
+        if (character.offer.type != Offer.NONE)
         {
-            character.Value.set_behavior(unchecked((uint)-1));
+            character.set_behavior(unchecked((uint)-1));
         }
 
-        uint handle = character.Value.handle;
+        uint handle = character.handle;
         Pub.GF.CharacterDestroy(ref handle);
-        character.Value.Delete();
-        room.Value.second.characters.erase(character);
+        character.Delete();
+        room.characters.Remove(character);
     }
 
-    public bool find_character(ref StdList<Character>.Iterator character, uint handle)
+    public bool find_character(ref Character? character, uint handle)
     {
-        foreach (ref StdPair<uint, RoomInfo> entry in rooms)
+        foreach (RoomInfo room in rooms.Values)
         {
-            StdList<Character> characters = entry.second.characters;
-            for (StdList<Character>.Iterator it = characters.begin(); it != characters.end(); ++it)
+            List<Character> characters = room.characters;
+            foreach (Character it in characters)
             {
-                if (it.Value.handle == handle)
+                if (it.handle == handle)
                 {
                     character = it;
                     return true;
@@ -221,9 +224,8 @@ public partial class BaseInfo
     {
         foreach (MRoom mroom in mrooms)
         {
-            for (StdList<RefCounted?>.Iterator it = mroom.fixtures.begin(); it != mroom.fixtures.end(); ++it)
+            foreach (Fixture fixture in mroom.fixtures)
             {
-                Fixture fixture = (Fixture)it.Value!;
 
                 RoomInfo? room = find_room(mroom.room);
                 if (room != null)
@@ -233,11 +235,11 @@ public partial class BaseInfo
                         continue;
                     }
 
-                    StdList<Character>.Iterator character = default;
+                    Character? character = default;
                     if (room.find_character(fixture.type, client, ref character))
                     {
-                        character.Value.refs++;
-                        room.client_characters.push_back(character);
+                        character.refs++;
+                        room.client_characters.Add(character);
                         continue;
                     }
                 }
@@ -254,12 +256,12 @@ public partial class BaseInfo
                 info.nickname = fixture.npc.nickname;
                 info.voice = fixture.npc.voice;
 
-                StdList<Character>.Iterator character2 = add_character(info);
-                find_room(mroom.room)!.client_characters.push_back(character2);
+                Character? character2 = add_character(info);
+                find_room(mroom.room)!.client_characters.Add(character2);
 
                 Offer offer = new();
                 fixture.npc.make_offer(offer, FindPlayer(client));
-                character2.Value.set_offer(offer);
+                character2.set_offer(offer);
                 StartCharacterScript(character2);
                 offer.Delete();
             }
@@ -268,19 +270,20 @@ public partial class BaseInfo
 
     public void remove_client(uint client)
     {
-        foreach (ref StdPair<uint, RoomInfo> entry in rooms)
+        foreach (RoomInfo room in rooms.Values)
         {
-            StdList<StdList<Character>.Iterator> characters = entry.second.client_characters;
-            for (StdList<StdList<Character>.Iterator>.Iterator it = characters.begin(); it != characters.end();)
+            List<Character> characters = room.client_characters;
+            for (int index = 0; index < characters.Count;)
             {
-                if (it.Value.Value.client == client)
+                Character character = characters[index];
+                if (character.client == client)
                 {
-                    release_character(it.Value, null);
-                    it = characters.erase(it);
+                    release_character(character, null);
+                    characters.RemoveAt(index);
                 }
                 else
                 {
-                    ++it;
+                    ++index;
                 }
             }
         }

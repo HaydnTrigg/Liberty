@@ -26,15 +26,13 @@ public sealed class setT
 	}
 }
 
-public static unsafe partial class qhull_qset
+public static partial class qhull_qset
 {
 	public static int SETelemsize => IntPtr.Size;
 
-	public static object? qh_pointelem(pointT* point) => point == null ? null : (object)(nint)point;
+	public static object? qh_pointelem(pointT[] point) => point;
 
-	public static pointT* qh_elempoint(object? elem) => elem == null ? null : (pointT*)(nint)elem;
-
-	public static bool qh_sameelem(object? a, object? b) => a == b || (a is nint x && b is nint y && x == y);
+	public static pointT[] qh_elempoint(object? elem) => (pointT[])elem;
 
 	public static object? SETelem_(setT set, int n) => set.e[n].p;
 

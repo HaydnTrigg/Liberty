@@ -24,7 +24,7 @@ public static partial class Globals
 
     public static void SpaceDust_Update(Universe.ISystem? system, global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption(25) == 0)
+        if (!ConfigOptionOn(CONFIG_BACKGROUND))
         {
             ReleaseZoneDust();
             ReleaseDust(ref systemEffect);
@@ -42,13 +42,12 @@ public static partial class Globals
             float strength = 1.0f;
             if (system != null)
             {
-                Universe.IZone? zone = system.find_zone_with_properties(world.Translation, ZONE_PROPERTY_DUST);
+                Universe.IZone? zone = system.find_zone_with_properties(world.Translation, ZoneProperties.SPACEDUST);
                 if (zone != null)
                 {
                     if (!zone.get_spacedust(ref dust, ref count))
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/SpaceDust.cpp", 127,
-                            "zone flagged as PROP_DUST_ZONE but has no dust");
+                        GameLog.Warning("Lancer/space/SpaceDust.cpp(127) : WARNING:General:zone flagged as PROP_DUST_ZONE but has no dust");
                     }
                     if (count == 0)
                     {
@@ -112,7 +111,6 @@ public static partial class Globals
 
 internal static partial class SpaceDust_cpp
 {
-    internal const uint ZONE_PROPERTY_DUST = 0x200000;
     internal static float detail = 1.0f;
     internal static int distance = -60;
     internal static CacheString systemDust = new();
@@ -135,8 +133,7 @@ internal static partial class SpaceDust_cpp
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/SpaceDust.cpp", 52,
-                CFormat.Sprintf("no archetype found for effect named \"%s\" in space dust", name.value));
+            GameLog.Error($"Lancer/space/SpaceDust.cpp(52) : ERROR:General:no archetype found for effect named \"{name.value}\" in space dust");
         }
     }
 

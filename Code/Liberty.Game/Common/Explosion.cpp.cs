@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.Explosion_cpp;
@@ -48,17 +50,18 @@ public static partial class Archetype
             }
             else if (ini.is_value("effect"))
             {
-                effects.push_back(new Effect());
-                Effect effect = effects.back();
-                effect.effect = new ID_String(ini.get_value_string(0));
-                effect.time = ini.is_value_empty(1) ? -1.0f : (float)ini.value_num(1);
+                effects.Add(new Effect
+                {
+                    effect = new ID_String(ini.get_value_string(0)),
+                    time = ini.is_value_empty(1) ? -1.0f : (float)ini.value_num(1),
+                });
             }
             else if (ini.is_value("process"))
             {
                 string? name = ini.get_value_string();
                 foreach (ProcessName entry in PROCESS_NAMES)
                 {
-                    if (CRuntime.StrICmp(name, entry.name) == 0)
+                    if (string.Equals(name, entry.name, StringComparison.OrdinalIgnoreCase))
                     {
                         process = entry.process;
                         break;
@@ -67,13 +70,12 @@ public static partial class Archetype
             }
             else if (ini.is_value("debris_type"))
             {
-                debris.push_back(new Debris());
-                Debris entry = debris.back();
-                entry.type = new ID_String(ini.get_value_string(0));
+                Debris entry = new Debris { type = new ID_String(ini.get_value_string(0)) };
                 if (!ini.is_value_empty(1))
                 {
                     entry.count = (float)ini.get_value_int(1);
                 }
+                debris.Add(entry);
             }
             else if (ini.is_value("num_child_pieces"))
             {
@@ -85,7 +87,7 @@ public static partial class Archetype
             }
             else if (ini.is_value("innards_debris_object"))
             {
-                innardsDebrisObjects.push_back(new ID_String(ini.get_value_string()));
+                innardsDebrisObjects.Add(new ID_String(ini.get_value_string()));
             }
             else if (ini.is_value("innards_debris_radius"))
             {
@@ -115,9 +117,9 @@ public static partial class Archetype
             innardsDebrisStartTime = -1.0f;
             innardsDebrisNum = 0;
             innardsDebrisRadius = 0;
-            effects.clear();
-            innardsDebrisObjects.clear();
-            debris.clear();
+            effects.Clear();
+            innardsDebrisObjects.Clear();
+            debris.Clear();
         }
     }
 }
@@ -126,8 +128,7 @@ public static partial class Archetype
 {
     public static Archetype.Explosion? GetExplosion(in ID_String id)
     {
-        StdMap<uint, Archetype.Explosion>.Iterator it = explosions.find(id.id);
-        return it != explosions.end() ? it.Value.second : null;
+        return explosions.GetValueOrDefault(id.id);
     }
 
     public static void LoadExplosion(INI_Reader ini, bool reset)
@@ -141,9 +142,12 @@ public static partial class Archetype
                 if (explosion == null)
                 {
                     ID_String id = new ID_String(ini.get_value_string());
-                    StdPair<StdMap<uint, Archetype.Explosion>.Iterator, bool> added = explosions.insert(new StdPair<uint, Archetype.Explosion>(id.id, new Explosion(id)));
-                    explosion = added.first.Value.second;
-                    if (!added.second && reset)
+                    if (!explosions.TryGetValue(id.id, out explosion))
+                    {
+                        explosion = new Explosion(id);
+                        explosions.Add(id.id, explosion);
+                    }
+                    else if (reset)
                     {
                         explosion.reset();
                         explosion.id = id;
@@ -159,13 +163,13 @@ public static partial class Archetype
 
     public static void FreeExplosions()
     {
-        explosions.clear();
+        explosions.Clear();
     }
 }
 
 public static partial class Globals
 {
-    public static StdMap<uint, Archetype.Explosion> CensusExplosions()
+    public static SortedDictionary<uint, Archetype.Explosion> CensusExplosions()
     {
         return explosions;
     }
@@ -185,5 +189,5 @@ internal static partial class Explosion_cpp
         new ProcessName { name = "shatter", process = 0 },
         new ProcessName { name = "disappear", process = 1 },
     ];
-    internal static StdMap<uint, Archetype.Explosion> explosions = new();
+    internal static SortedDictionary<uint, Archetype.Explosion> explosions = [];
 }

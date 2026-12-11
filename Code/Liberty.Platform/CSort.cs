@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Liberty.Platform;
 
@@ -7,9 +8,7 @@ public static class CSort
     public static void QuickSort<T>(Span<T> items, Func<T, T, int> compare)
     {
         const int CUTOFF = 8;
-        Span<int> lostk = stackalloc int[8 * IntPtr.Size - 2];
-        Span<int> histk = stackalloc int[8 * IntPtr.Size - 2];
-        int stkptr = 0;
+        Stack<(int Low, int High)> pending = new();
         int num = items.Length;
 
         if (num < 2)
@@ -97,9 +96,7 @@ public static class CSort
                 {
                     if (lo < higuy)
                     {
-                        lostk[stkptr] = lo;
-                        histk[stkptr] = higuy;
-                        ++stkptr;
+                        pending.Push((lo, higuy));
                     }
 
                     if (loguy < hi)
@@ -112,9 +109,7 @@ public static class CSort
                 {
                     if (loguy < hi)
                     {
-                        lostk[stkptr] = loguy;
-                        histk[stkptr] = hi;
-                        ++stkptr;
+                        pending.Push((loguy, hi));
                     }
 
                     if (lo < higuy)
@@ -125,17 +120,11 @@ public static class CSort
                 }
             }
 
-            --stkptr;
-            if (stkptr >= 0)
-            {
-                lo = lostk[stkptr];
-                hi = histk[stkptr];
-                continue;
-            }
-            else
+            if (!pending.TryPop(out (int Low, int High) partition))
             {
                 return;
             }
+            (lo, hi) = partition;
         }
     }
 

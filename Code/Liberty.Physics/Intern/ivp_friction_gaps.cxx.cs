@@ -1,17 +1,15 @@
 
 using System;
-using System.Runtime.InteropServices;
 
 namespace Liberty.Physics;
 
-public unsafe partial class IVP_Friction_Solver
+public partial class IVP_Friction_Solver
 {
-	public IVP_RETURN_TYPE test_gauss_solution_suggestion(IVP_DOUBLE* push_results, int* active_is_at_pos, int total_actives, IVP_U_Memory mem_friction)
+	public IVP_RETURN_TYPE test_gauss_solution_suggestion(IVP_DOUBLE[] push_results, int[] active_is_at_pos, int total_actives)
 	{
-		int* was_already_tested = (int*)mem_friction.get_mem((uint)(dist_change_mat.columns * sizeof(int)));
-		NativeMemory.Clear(was_already_tested, (nuint)(sizeof(int) * dist_change_mat.columns));
+		bool[] was_already_tested = new bool[dist_change_mat.columns];
 
-		int gauss_failed = 0;
+		bool gauss_failed = false;
 		{
 			for (int i = 0; i < total_actives; i++)
 			{
@@ -24,26 +22,26 @@ public unsafe partial class IVP_Friction_Solver
 
 				if (allowed_negative > push_val * correct_x_factor * get_inv_virtual_mass(info))
 				{
-					gauss_failed = 1;
+					gauss_failed = true;
 				}
-				was_already_tested[orig_index] = (int)IVP_TRUE;
+				was_already_tested[orig_index] = true;
 				dist_change_mat.result_vector[orig_index] = push_val;
 			}
 		}
 		{
 			for (int i = 0; i < dist_change_mat.columns; i++)
 			{
-				if (was_already_tested[i] == (int)IVP_FALSE)
+				if (!was_already_tested[i])
 				{
 					if (dist_change_mat.matrix_check_unequation_line(i) == IVP_FAULT)
 					{
-						gauss_failed = 1;
+						gauss_failed = true;
 						return IVP_FAULT;
 					}
 				}
 			}
 		}
-		if (gauss_failed != 0)
+		if (gauss_failed)
 		{
 			return IVP_FAULT;
 		}
@@ -109,10 +107,10 @@ public unsafe partial class IVP_Friction_Solver
 
 		for (i = 0; i < dist_change_mat.columns; i++)
 		{
-			IVP_DOUBLE* @base = &dist_change_mat.matrix_values[i * dist_change_mat.aligned_row_len];
+			int @base = i * dist_change_mat.aligned_row_len;
 			for (int j = 0; j < dist_change_mat.aligned_row_len; j++)
 			{
-				@base[j] *= a_norm;
+				dist_change_mat.matrix_values[@base + j] *= a_norm;
 			}
 		}
 
@@ -122,7 +120,7 @@ public unsafe partial class IVP_Friction_Solver
 		}
 	}
 
-	public void solve_linear_equation_and_push(IVP_Friction_System my_fs, int* active_is_at_pos, int total_actives, IVP_U_Memory mem_friction)
+	public void solve_linear_equation_and_push(IVP_Friction_System my_fs, int[] active_is_at_pos, int total_actives)
 	{
 		int supposed_actives;
 		IVP_Great_Matrix_Many_Zero actives_matrix = new IVP_Great_Matrix_Many_Zero();
@@ -130,12 +128,11 @@ public unsafe partial class IVP_Friction_Solver
 		actives_matrix.calc_aligned_row_len();
 
 		this.normize_constraint_equ();
-		actives_matrix.desired_vector = (IVP_DOUBLE*)mem_friction.get_mem((uint)(actives_matrix.aligned_row_len * sizeof(IVP_DOUBLE)));
-		actives_matrix.result_vector = (IVP_DOUBLE*)mem_friction.get_mem((uint)(actives_matrix.aligned_row_len * sizeof(IVP_DOUBLE)));
-		actives_matrix.matrix_values = (IVP_DOUBLE*)mem_friction.get_mem((uint)((total_actives * actives_matrix.aligned_row_len + IVP_VECFPU_SIZE - 1) * sizeof(IVP_DOUBLE)));
-		actives_matrix.align_matrix_values();
+		actives_matrix.desired_vector = new IVP_DOUBLE[actives_matrix.aligned_row_len];
+		actives_matrix.result_vector = new IVP_DOUBLE[actives_matrix.aligned_row_len];
+		actives_matrix.matrix_values = new IVP_DOUBLE[total_actives * actives_matrix.aligned_row_len];
 
-		NativeMemory.Clear(dist_change_mat.result_vector, (nuint)(dist_change_mat.aligned_row_len * sizeof(IVP_DOUBLE)));
+		Array.Clear(dist_change_mat.result_vector, 0, dist_change_mat.aligned_row_len);
 
 		actives_matrix.fill_from_bigger_matrix(dist_change_mat, active_is_at_pos, total_actives);
 
@@ -149,7 +146,7 @@ public unsafe partial class IVP_Friction_Solver
 		bool first_try = false;
 		if (actives_matrix.solve_great_matrix_many_zero() == IVP_OK)
 		{
-			if ((test_gauss_solution_suggestion(actives_matrix.result_vector, active_is_at_pos, total_actives, mem_friction) == IVP_OK))
+			if ((test_gauss_solution_suggestion(actives_matrix.result_vector, active_is_at_pos, total_actives) == IVP_OK))
 			{
 				first_try = true;
 			}
@@ -158,7 +155,7 @@ public unsafe partial class IVP_Friction_Solver
 		if (!first_try)
 		{
 			supposed_actives = my_fs.get_num_supposed_active_frdists();
-			if (constraint_unilateral.init_and_solve_lc(dist_change_mat.matrix_values, dist_change_mat.desired_vector, dist_change_mat.result_vector, dist_change_mat.columns, supposed_actives, mem_friction) == IVP_OK)
+			if (constraint_unilateral.init_and_solve_lc(dist_change_mat.matrix_values, dist_change_mat.desired_vector, dist_change_mat.result_vector, dist_change_mat.columns, supposed_actives) == IVP_OK)
 			{
 				first_try = true;
 			}
@@ -173,7 +170,6 @@ public unsafe partial class IVP_Friction_Solver
 			if (e_after <= e_before + e_max_grown)
 			{
 				my_fs.confirm_complex_pushes();
-				goto finish_slp;
 			}
 			else
 			{
@@ -181,13 +177,12 @@ public unsafe partial class IVP_Friction_Solver
 			}
 		}
 
-	finish_slp:
 		actives_matrix.desired_vector = null;
 		actives_matrix.result_vector = null;
 		actives_matrix.matrix_values = null;
 	}
 
-	public int do_resulting_pushes(IVP_Friction_System fs)
+	public void do_resulting_pushes(IVP_Friction_System fs)
 	{
 		int m_index = 0;
 		for (IVP_Contact_Point my_dist = fs.get_first_friction_dist();
@@ -199,59 +194,58 @@ public unsafe partial class IVP_Friction_Solver
 			if ((m_index < fs.complex_not_necessary_number) || false)
 			{
 				impulse_now = 0.0f;
-				goto no_complex_done;
-			}
-
-			impulse_now = dist_change_mat.result_vector[m_index];
-
-			if (impulse_now > 0.0f)
-			{
-				if (my_dist.has_negative_pull_since >= 0)
-				{
-					my_dist.has_negative_pull_since = -1;
-				}
-				else
-				{
-					my_dist.has_negative_pull_since--;
-				}
 			}
 			else
 			{
-				if (impulse_now == 0.0f)
+				impulse_now = dist_change_mat.result_vector[m_index];
+
+				bool inactive = false;
+				if (impulse_now > 0.0f)
 				{
-					my_dist.has_negative_pull_since = 0;
-					impulse_now = my_dist.now_friction_pressure * 0.0f * this.es.delta_time;
-					goto cont_for_next;
+					if (my_dist.has_negative_pull_since >= 0)
+					{
+						my_dist.has_negative_pull_since = -1;
+					}
+					else
+					{
+						my_dist.has_negative_pull_since--;
+					}
 				}
 				else
 				{
-					if (my_dist.has_negative_pull_since < 0)
+					if (impulse_now == 0.0f)
 					{
 						my_dist.has_negative_pull_since = 0;
+						impulse_now = my_dist.now_friction_pressure * 0.0f * this.es.delta_time;
+						inactive = true;
 					}
-					my_dist.has_negative_pull_since++;
-					if (my_dist.has_negative_pull_since > 9)
+					else
 					{
-						my_dist.has_negative_pull_since = 0;
+						if (my_dist.has_negative_pull_since < 0)
+						{
+							my_dist.has_negative_pull_since = 0;
+						}
+						my_dist.has_negative_pull_since++;
+						if (my_dist.has_negative_pull_since > 9)
+						{
+							my_dist.has_negative_pull_since = 0;
+						}
 					}
 				}
-			}
-			{
-				IVP_Impact_Solver_Long_Term info = my_dist.get_lt();
-				async_apply_impulse(info, impulse_now);
+				if (!inactive)
+				{
+					IVP_Impact_Solver_Long_Term info = my_dist.get_lt();
+					async_apply_impulse(info, impulse_now);
+				}
+
+				if (impulse_now < 0.0f)
+				{
+					impulse_now = 0.0f;
+				}
 			}
 
-		cont_for_next:
-			if (impulse_now < 0.0f)
-			{
-				impulse_now = 0.0f;
-			}
-
-		no_complex_done:
 			my_dist.now_friction_pressure = impulse_now * this.es.i_delta_time;
 		}
-
-		return 0;
 	}
 
 	public void setup_coords_mindists(IVP_Friction_System fs)
@@ -315,7 +309,7 @@ public unsafe partial class IVP_Friction_Solver
 		}
 	}
 
-	public int calc_solver_PSI(IVP_Friction_System fs, int* active_is_at_pos)
+	public int calc_solver_PSI(IVP_Friction_System fs, int[] active_is_at_pos)
 	{
 		{
 			int mat_width = (dist_change_mat.aligned_row_len * dist_change_mat.columns);
@@ -337,8 +331,7 @@ public unsafe partial class IVP_Friction_Solver
 			{
 				if (info.friction.has_negative_pull_since != 0)
 				{
-					*active_is_at_pos = i;
-					active_is_at_pos++;
+					active_is_at_pos[active_dists_so_far] = i;
 					active_dists_so_far++;
 				}
 			}
@@ -403,7 +396,7 @@ public partial class IVP_Friction_System
 			next_frdist = this.get_next_friction_dist(my_frdist);
 
 			if (true && ((my_frdist.get_gap_length() >= ivp_mindist_settings.max_distance_for_friction) ||
-				(my_frdist.get_lt().friction_is_broken == IVP_TRUE)))
+				(my_frdist.get_lt().friction_is_broken)))
 			{
 				this.delete_friction_distance(my_frdist);
 				my_frdist = next_frdist;
@@ -417,9 +410,9 @@ public partial class IVP_Friction_System
 				core0 = my_frdist.get_synapse(0).get_object().friction_core;
 				core1 = my_frdist.get_synapse(1).get_object().friction_core;
 
-				IVP_BOOL allow0 = core0.fast_piling_allowed();
-				IVP_BOOL allow1 = core1.fast_piling_allowed();
-				if ((((allow0) & (allow1)) | 0) != 0)
+				bool allow0 = core0.fast_piling_allowed();
+				bool allow1 = core1.fast_piling_allowed();
+				if (allow0 & allow1)
 				{
 					this.remove_dist_from_system(my_frdist);
 					this.add_dist_to_system(my_frdist);
@@ -485,7 +478,7 @@ public partial class IVP_Friction_System
 		}
 	}
 
-	public IVP_BOOL core_is_terminal_in_fs(IVP_Core test_core)
+	public bool core_is_terminal_in_fs(IVP_Core test_core)
 	{
 		int total_number_of_partners = 0;
 		for (int i = fr_pairs_of_objs.len() - 1; i >= 0; i--)
@@ -493,15 +486,15 @@ public partial class IVP_Friction_System
 			IVP_Friction_Core_Pair fcp = fr_pairs_of_objs.element_at(i);
 			if ((fcp.objs[0] == test_core) || (fcp.objs[1] == test_core))
 			{
-				int unmov = (int)(fcp.objs[0].physical_unmoveable | fcp.objs[1].physical_unmoveable);
-				if (unmov == 0)
+				bool unmov = fcp.objs[0].physical_unmoveable | fcp.objs[1].physical_unmoveable;
+				if (!unmov)
 				{
 					total_number_of_partners++;
 				}
 			}
 		}
-		if (total_number_of_partners > 1) return IVP_FALSE;
-		return IVP_TRUE;
+		if (total_number_of_partners > 1) return false;
+		return true;
 	}
 
 	public void static_fr_oversized_matrix_panic()
@@ -511,8 +504,8 @@ public partial class IVP_Friction_System
 		for (i = moveable_cores_of_friction_system.len() - 1; i >= 0; i--)
 		{
 			my_core = moveable_cores_of_friction_system.element_at(i);
-			my_core.fast_piling_allowed_flag = IVP_TRUE;
-			if (this.core_is_terminal_in_fs(my_core) == IVP_FALSE)
+			my_core.fast_piling_allowed_flag = true;
+			if (!this.core_is_terminal_in_fs(my_core))
 			{
 				my_core.speed.set_to_zero();
 				my_core.rot_speed.set_to_zero();
@@ -520,11 +513,8 @@ public partial class IVP_Friction_System
 		}
 	}
 
-	public unsafe void do_friction_system(IVP_Event_Sim es_in)
+	public void do_friction_system(IVP_Event_Sim es_in)
 	{
-		IVP_U_Memory my_mem = l_environment.short_term_mem;
-		my_mem.start_memory_transaction();
-
 
 		this.bubble_sort_dists_importance();
 		this.reorder_mindists_for_complex();
@@ -532,23 +522,21 @@ public partial class IVP_Friction_System
 		if ((this.friction_dist_number - this.complex_not_necessary_number) > IVP_MAX_FRICTION_MATRIX)
 		{
 			this.static_fr_oversized_matrix_panic();
-			my_mem.end_memory_transaction();
 			return;
 		}
 
 		IVP_Friction_Solver fr_solver = new IVP_Friction_Solver(this, es_in);
 
 		fr_solver.setup_coords_mindists(this);
-		int* original_pos_of_active = (int*)my_mem.get_mem((uint)(friction_dist_number * sizeof(int)));
+		int[] original_pos_of_active = new int[friction_dist_number];
 
 		while (true)
 		{
 			int num_actives = fr_solver.calc_solver_PSI(this, original_pos_of_active);
 
-			fr_solver.solve_linear_equation_and_push(this, original_pos_of_active, num_actives, my_mem);
+			fr_solver.solve_linear_equation_and_push(this, original_pos_of_active, num_actives);
 			break;
 		}
-		my_mem.end_memory_transaction();
 	}
 
 	public IVP_FLOAT kinetic_energy_of_hole_frs()
@@ -589,7 +577,7 @@ public partial class IVP_Friction_System
 		for (int k = cores_of_friction_system.len() - 1; k >= 0; k--)
 		{
 			IVP_Core my_core = cores_of_friction_system.element_at(k);
-			if (my_core.physical_unmoveable == IVP_FALSE)
+			if (!my_core.physical_unmoveable)
 			{
 				IVP_DOUBLE force_gravity = my_core.get_mass() * 9.81f;
 				sum_gain += force_gravity * 0.1f;

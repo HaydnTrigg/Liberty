@@ -55,7 +55,7 @@ public sealed class NomadMaterial : MaterialBase
 
     public override string TypeName => "NomadMaterial";
 
-    public override uint Flags => MaterialFlags.Translucent | MaterialFlags.ApplyPerPrimitive;
+    public override MaterialFlags Flags => MaterialFlags.Translucent | MaterialFlags.ApplyPerPrimitive;
 
     protected override MaterialOption[] Options => OptionTable;
 
@@ -113,18 +113,18 @@ public sealed class NomadMaterial : MaterialBase
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, uint flags)
+    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
         GetFade(context, out uint color, out float scroll);
 
-        uint format = VertexFormat.Xyz | VertexFormat.Diffuse;
+        VertexFormat format = VertexFormat.Xyz | VertexFormat.Diffuse;
         if (stageCount > 1)
         {
-            format |= 2u << VertexFormat.TextureCountShift;
+            format |= VertexFormat.Texture2;
         }
         else if (stageCount > 0)
         {
-            format |= 1u << VertexFormat.TextureCountShift;
+            format |= VertexFormat.Texture1;
         }
 
         if (context.Vertices is not VertexBufferDescription vertices ||
@@ -136,12 +136,12 @@ public sealed class NomadMaterial : MaterialBase
         int vertexSize = MaterialVertexFormat.SizeOf(acquire.VertexFormat);
         int colorOffset = MaterialVertexFormat.ColorOffset(acquire.VertexFormat);
         int mapOffset = MaterialVertexFormat.TexCoordOffset(acquire.VertexFormat);
-        Span<byte> destination = PipelineAccess.Locked<byte>(PipelineAccess.Memory(acquire), vertexCount * vertexSize);
+        Span<byte> destination = acquire.Data.Span[..(vertexCount * vertexSize)];
 
         Transform modelView = context.WorldToView * context.ObjectToWorld;
         Vector direction = Matrix3.TransposeMultiply(modelView.Orientation, new Vector(0.0f, 0.0f, -1.0f));
 
-        bool indexed = (vertices.Flags & VertexBufferDescription.Indexed) != 0;
+        bool indexed = (vertices.Flags & VertexDescriptionFlags.Indexed) != 0;
         int sourceSize = MaterialVertexFormat.SizeOf(vertices.Format);
         for (int i = 0; i < vertexCount; i++)
         {
@@ -172,7 +172,7 @@ public sealed class NomadMaterial : MaterialBase
 
         using ScopedRenderState zWriteEnable = new(pipeline, RenderState.ZWriteEnable, 0);
         using ScopedRenderState cullMode = new(pipeline, RenderState.CullMode, D3D8Values.CullNone);
-        PipelineAccess.DrawIndexed(pipeline, primitiveType, acquire.VertexBuffer, acquire.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
+        pipeline.DrawIndexedVertices(primitiveType, acquire.VertexBuffer, acquire.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
         return true;
     }
 

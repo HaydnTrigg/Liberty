@@ -1,23 +1,24 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Groups_cpp;
 
 public partial class SpaceSupport
 {
-    public NpcShip? pick_leader(StdList<NpcDirectives?> wing)
+    public NpcShip? pick_leader(List<NpcDirectives?> wing)
     {
         uint large_ships = CreateID("LARGE_SHIPS");
-        StdList<NpcDirectives?>.Iterator best_it = wing.end();
+        int best_index = -1;
         NpcShip? best = null;
 
-        for (StdList<NpcDirectives?>.Iterator it = wing.begin(); it != wing.end(); ++it)
+        for (int index = 0; index < wing.Count; index++)
         {
-            if (!it.Value!.is_npc_ship())
+            if (!wing[index]!.is_npc_ship())
             {
                 continue;
             }
 
-            NpcShip ship = (NpcShip)it.Value;
+            NpcShip ship = (NpcShip)wing[index]!;
 
             if (best != null)
             {
@@ -30,11 +31,11 @@ public partial class SpaceSupport
                 }
             }
             best = ship;
-            best_it = it;
+            best_index = index;
         }
 
-        wing.erase(best_it);
-        wing.push_front(best);
+        wing.RemoveAt(best_index);
+        wing.Insert(0, best);
         return best;
     }
 
@@ -45,27 +46,26 @@ public partial class SpaceSupport
             return false;
         }
 
-        VectorSet<NpcDirectives?> followers = new();
-        StdList<NpcDirectives?> npcs = new();
-        StdList<NpcDirectives?> players = new();
+        List<NpcDirectives?> followers = CollectFollowers(leader.get_leader_id());
+        List<NpcDirectives?> npcs = new();
+        List<NpcDirectives?> players = new();
 
-        CollectFollowers(followers, leader.get_leader_id());
         foreach (NpcDirectives? follower in followers)
         {
             if (IsFollower(follower))
             {
                 if (FindPlayerByShip(follower!.get_id()) == null)
                 {
-                    npcs.push_back(follower);
+                    npcs.Add(follower);
                 }
                 else
                 {
-                    players.push_back(follower);
+                    players.Add(follower);
                 }
             }
         }
 
-        if (npcs.empty())
+        if (npcs.Count == 0)
         {
             foreach (NpcDirectives? player in players)
             {
@@ -74,16 +74,13 @@ public partial class SpaceSupport
             return false;
         }
 
-        foreach (NpcDirectives? player in players)
-        {
-            npcs.push_back(player);
-        }
+        npcs.AddRange(players);
 
         NpcShip? new_leader = pick_leader(npcs);
 
         FormShips(npcs, leader.formation, false);
         new_leader!.copy_directives(leader);
-        new_leader.set_behavior(leader.behavior.ptr, true, false);
+        new_leader.set_behavior(leader.behavior.@object, true, false);
 
         NpcShip?[] ships = new NpcShip?[] { new_leader, leader };
 
@@ -94,59 +91,57 @@ public partial class SpaceSupport
 
 public static partial class Globals
 {
-    public static void CollectFollowers(StdVector<NpcDirectives?> followers, int leader)
+    public static List<NpcDirectives?> CollectFollowers(int leader)
     {
+        List<NpcDirectives?> followers = new();
         if (leader == -1)
         {
-            return;
+            return followers;
         }
 
-        StdMap<uint, SystemInfo> systems = GetSystemInfos();
-
-        for (StdMap<uint, SystemInfo>.Iterator system = systems.begin(); system != systems.end(); ++system)
+        foreach (SystemInfo system in GetSystemInfos().Values)
         {
-            foreach (NpcShip? ship in system.Value.second.ships)
+            foreach (NpcShip? ship in system.ships)
             {
                 if (ship!.leader == leader)
                 {
-                    followers.push_back(ship);
+                    followers.Add(ship);
                 }
             }
         }
-        for (StdMap<uint, MPlayer?>.Iterator player = g_players.begin(); player != g_players.end(); ++player)
+        foreach (KeyValuePair<uint, MPlayer?> player in ContentModule.Current.g_players)
         {
-            NpcDirectives? ship = player.Value.second!.ship;
+            NpcDirectives? ship = player.Value!.ship;
 
             if (ship != null && ship.leader == leader)
             {
-                followers.push_back(ship);
+                followers.Add(ship);
             }
         }
 
-        Std.sort(followers.begin(), followers.end(), FormationIndexLess);
+        return SortByFormationPosition(followers);
     }
 
-    public static void CollectWing(StdVector<NpcDirectives?> wing, int leader)
+    public static List<NpcDirectives?> CollectWing(int leader)
     {
+        List<NpcDirectives?> wing = new();
         if (leader == -1)
         {
-            return;
+            return wing;
         }
 
-        StdMap<uint, SystemInfo> systems = GetSystemInfos();
-
-        for (StdMap<uint, SystemInfo>.Iterator system = systems.begin(); system != systems.end(); ++system)
+        foreach (SystemInfo system in GetSystemInfos().Values)
         {
-            foreach (NpcShip? ship in system.Value.second.ships)
+            foreach (NpcShip? ship in system.ships)
             {
                 if (ship!.leader == leader)
                 {
-                    wing.push_back(ship);
+                    wing.Add(ship);
                 }
             }
         }
 
-        Std.sort(wing.begin(), wing.end(), FormationIndexLess);
+        return SortByFormationPosition(wing);
     }
 
     public static int JoinFormation(uint ship_id, uint leader_id, SystemInfo? system)
@@ -193,9 +188,7 @@ public static partial class Globals
                 return -1;
             }
 
-            StdVector<NpcDirectives?> members = new();
-
-            CollectFollowers(members, group);
+            List<NpcDirectives?> members = CollectFollowers(group);
 
             NpcDirectives? first = members[0];
 
@@ -207,10 +200,10 @@ public static partial class Globals
             uint target = 0;
             uint dock_index = 0;
 
-            FindDockReservation(first!.get_id(), ref target, ref dock_index, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<uint>());
+            FindDockReservation(first!.get_id(), ref target, ref dock_index);
             if (!IsNullID(target))
             {
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
 
                 Pub.SpaceObj.GetType(target, ref type);
                 if (player != null &&
@@ -221,7 +214,7 @@ public static partial class Globals
             }
 
             Formation? group_formation = first.formation;
-            int count = group_formation!.positions.size();
+            int count = group_formation!.positions.Count;
 
             for (int i = 0; i < count; i++)
             {
@@ -250,11 +243,11 @@ public static partial class Globals
             UpdateFormation(leader);
         }
 
-        StdVector<NpcDirectives?> joining = new();
+        List<NpcDirectives?> joining;
 
         if (ship_lead == ship && ship_group != -1)
         {
-            CollectFollowers(joining, ship_group);
+            joining = CollectFollowers(ship_group);
             foreach (NpcDirectives? member in joining)
             {
                 LeaveGroup(member);
@@ -262,14 +255,12 @@ public static partial class Globals
         }
         else
         {
-            joining.push_back(ship);
+            joining = [ship];
         }
 
-        StdVector<NpcDirectives?> members1 = new();
+        List<NpcDirectives?> members1 = CollectFollowers(group);
 
-        CollectFollowers(members1, group);
-
-        int position_count = mp_formation.positions.size();
+        int position_count = mp_formation.positions.Count;
 
         foreach (NpcDirectives? member in joining)
         {
@@ -286,12 +277,12 @@ public static partial class Globals
 
             member!.set_leader(group, (uint)i, mp_formation);
             UpdateFormation(member);
-            members1.push_back(member);
+            members1.Add(member);
         }
         return 0;
     }
 
-    public static void FormUpShips(StdList<NpcShipInfo> ships, Formation? formation, in Transform spawn)
+    public static void FormUpShips(List<NpcShipInfo> ships, Formation? formation, in Transform spawn)
     {
         int leader = (int)NextSerialNumber();
         int index = 0;
@@ -319,11 +310,9 @@ public static partial class Globals
         }
     }
 
-    public static void AddGroupPlayers(NpcDirectives? npc, StdList<NpcDirectives?> ships)
+    public static void AddGroupPlayers(NpcDirectives? npc, List<NpcDirectives?> ships)
     {
-        StdVector<NpcDirectives?> group = new();
-
-        CollectFollowers(group, npc!.leader);
+        List<NpcDirectives?> group = CollectFollowers(npc!.leader);
         foreach (NpcDirectives? member in group)
         {
             if (member!.get_id() == npc.get_id())
@@ -335,20 +324,20 @@ public static partial class Globals
 
             if (player != null && player.ship != null)
             {
-                ships.push_back(player.ship);
+                ships.Add(player.ship);
             }
             BreakFormation(member);
         }
     }
 
-    public static void FormShips(StdList<NpcDirectives?> ships, Formation? formation, bool join)
+    public static void FormShips(List<NpcDirectives?> ships, Formation? formation, bool join)
     {
-        if (ships.empty())
+        if (ships.Count == 0)
         {
             return;
         }
 
-        NpcDirectives? first = ships.front();
+        NpcDirectives? first = ships[0];
 
         if (first!.leader != -1 && first.is_npc_ship())
         {
@@ -356,12 +345,12 @@ public static partial class Globals
         }
 
         int leader = (int)NextSerialNumber();
-        int count = formation!.positions.size();
+        int count = formation!.positions.Count;
         int index = 0;
 
-        for (StdList<NpcDirectives?>.Iterator it = ships.begin(); it != ships.end(); ++it)
+        for (int ship_index = 0; ship_index < ships.Count; ship_index++)
         {
-            NpcDirectives? ship = it.Value;
+            NpcDirectives? ship = ships[ship_index];
 
             if (FindPlayerByShip(ship!.get_id()) == null && !IsPlayerPosition(formation, index))
             {
@@ -399,9 +388,7 @@ public static partial class Globals
 
         if (FindGroupLeader(leader) == npc)
         {
-            StdVector<NpcDirectives?> group = new();
-
-            CollectFollowers(group, leader);
+            List<NpcDirectives?> group = CollectFollowers(leader);
             foreach (NpcDirectives? member in group)
             {
                 LeaveGroup(member);
@@ -451,11 +438,9 @@ public static partial class Globals
 
     public static NpcDirectives? FindGroupLeader(int leader)
     {
-        StdMap<uint, SystemInfo> systems = GetSystemInfos();
-
-        for (StdMap<uint, SystemInfo>.Iterator system = systems.begin(); system != systems.end(); ++system)
+        foreach (SystemInfo system in GetSystemInfos().Values)
         {
-            foreach (NpcShip? ship in system.Value.second.ships)
+            foreach (NpcShip? ship in system.ships)
             {
                 if (ship!.get_leader_id() == leader && !IsFollower(ship))
                 {
@@ -464,11 +449,11 @@ public static partial class Globals
             }
         }
 
-        for (StdMap<uint, MPlayer?>.Iterator player = g_players.begin(); player != g_players.end(); ++player)
+        foreach (KeyValuePair<uint, MPlayer?> player in ContentModule.Current.g_players)
         {
-            if (player.Value.second!.has_ship())
+            if (player.Value!.has_ship())
             {
-                NpcDirectives? ship = player.Value.second.get_ship();
+                NpcDirectives? ship = player.Value.get_ship();
 
                 if (ship!.get_leader_id() == leader && !IsFollower(ship))
                 {
@@ -516,17 +501,18 @@ public static partial class Globals
 
 internal static partial class Groups_cpp
 {
-    internal static bool FormationIndexLess(NpcDirectives? a, NpcDirectives? b)
+    internal static List<NpcDirectives?> SortByFormationPosition(List<NpcDirectives?> group)
     {
-        return (int)a!.formation_position < (int)b!.formation_position;
+        group.SortAsVisualCpp((a, b) => (int)a!.formation_position < (int)b!.formation_position);
+        return group;
     }
 
     internal static bool IsPlayerPosition(Formation? formation, int index)
     {
-        return index < formation!.positions.size() && formation.is_player_position((uint)index);
+        return index < formation!.positions.Count && formation.is_player_position((uint)index);
     }
 
-    internal static bool IsPositionTaken(StdVector<NpcDirectives?> members, int index)
+    internal static bool IsPositionTaken(List<NpcDirectives?> members, int index)
     {
         foreach (NpcDirectives? member in members)
         {

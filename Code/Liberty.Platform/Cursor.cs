@@ -8,13 +8,13 @@ public static class Cursor
     {
         if (show)
         {
-            while (User32.ShowCursor(1) < 0)
+            while (User32.ShowCursor(true) < 0)
             {
             }
         }
         else
         {
-            while (User32.ShowCursor(0) >= 0)
+            while (User32.ShowCursor(false) >= 0)
             {
             }
         }

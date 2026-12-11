@@ -1,6 +1,9 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Difficulty_cpp;
+
+public readonly record struct RankDifficulty(int state, float difficulty);
 
 public static partial class Globals
 {
@@ -17,22 +20,19 @@ public static partial class Globals
             {
                 if (ini.is_value("rank_diff"))
                 {
-                    RankDifficulty entry = new();
-                    entry.state = 0;
-                    FindNamedValue(g_story_state_names, 43, ini.get_value_string(0), ref entry.state);
-                    entry.difficulty = ClampDifficulty(ini.get_value_float(1));
-                    s_rank_difficulties.push_back(entry);
+                    int state = 0;
+                    FindNamedValue(g_story_state_names, 43, ini.get_value_string(0), ref state);
+                    ContentModule.Current.s_rank_difficulties.Add(new RankDifficulty(state, ClampDifficulty(ini.get_value_float(1))));
                 }
             }
         }
 
-        Std.sort(s_rank_difficulties.begin(), s_rank_difficulties.end(),
-            (RankDifficulty a, RankDifficulty b) => a.state < b.state);
+        ContentModule.Current.s_rank_difficulties.SortAsVisualCpp((a, b) => a.state < b.state);
     }
 
     public static void ClearRankDiffs()
     {
-        s_rank_difficulties.clear();
+        ContentModule.Current.s_rank_difficulties.Clear();
     }
 
     public static float GetMissionDifficulty(MPlayer? player, float low, float high)
@@ -40,9 +40,9 @@ public static partial class Globals
         if (!Pub.SinglePlayer())
         {
             float difficulty = high;
-            if (CRuntime.rand() % 3 != 0)
+            if (GameRandom.Next(3) != 0)
             {
-                difficulty = (float)(global::System.Math.Pow(DIFFICULTY_STEP, 2.0 * (CRuntime.rand() % 3) + 2.0) * high);
+                difficulty = (float)(global::System.Math.Pow(DIFFICULTY_STEP, 2.0 * GameRandom.Next(3) + 2.0) * high);
             }
             difficulty = ClampDifficulty(difficulty);
             return (float)(difficulty - RandomCurve() * (difficulty - low));
@@ -86,71 +86,50 @@ public static partial class Globals
         return difficulty > DIFFICULTY_FACTOR * own ? 1 : 0;
     }
 
-    public static StdVector<StdPair<int, float>> CensusRankDifficulties()
+    public static List<RankDifficulty> CensusRankDifficulties()
     {
-        StdVector<StdPair<int, float>> table = new();
-        foreach (RankDifficulty entry in s_rank_difficulties)
-        {
-            table.push_back(new StdPair<int, float>(entry.state, entry.difficulty));
-        }
-        return table;
+        return new List<RankDifficulty>(ContentModule.Current.s_rank_difficulties);
     }
 }
 
 internal static partial class Difficulty_cpp
 {
-    public partial class RankDifficulty : IClone<RankDifficulty>
-    {
-        public int state;
-        public float difficulty;
-
-        public RankDifficulty Clone()
-        {
-            RankDifficulty copy = new();
-            copy.CopyFrom(this);
-            return copy;
-        }
-
-        public void CopyFrom(RankDifficulty other)
-        {
-            state = other.state;
-            difficulty = other.difficulty;
-        }
-    }
-
-    internal static StdVector<RankDifficulty> s_rank_difficulties = new(() => new RankDifficulty());
     internal const float DIFFICULTY_STEP = 1.3689f;
     internal const float DIFFICULTY_RANGE = 3.0f;
     internal const float DIFFICULTY_FACTOR = 1.1844499111175537f;
 
     internal static double RandomCurve()
     {
-        return global::System.Math.Cos(CRuntime.rand() / 32768.0f * (MathConstants.Pi / 2.0));
+        return global::System.Math.Cos(GameRandom.NextSingle() * (MathConstants.Pi / 2.0));
     }
 
     internal static float FindRankDifficulty(int state)
     {
-        if (s_rank_difficulties.empty())
+        List<RankDifficulty> rank_difficulties = ContentModule.Current.s_rank_difficulties;
+        if (rank_difficulties.Count == 0)
         {
             return DIFFICULTY_MIN;
         }
 
-        StdVector<RankDifficulty>.Iterator it = s_rank_difficulties.begin();
-        StdVector<RankDifficulty>.Iterator last = it;
-
-        for (; it != s_rank_difficulties.end(); ++it)
+        RankDifficulty last = rank_difficulties[0];
+        foreach (RankDifficulty entry in rank_difficulties)
         {
-            if (it.Value.state == state)
+            if (entry.state == state)
             {
-                return it.Value.difficulty;
+                return entry.difficulty;
             }
-            if (it.Value.state >= state)
+            if (entry.state >= state)
             {
-                return last.Value.difficulty;
+                return last.difficulty;
             }
-            last = it;
+            last = entry;
         }
 
-        return last.Value.difficulty;
+        return last.difficulty;
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly List<RankDifficulty> s_rank_difficulties = new();
 }

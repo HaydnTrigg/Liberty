@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.Hierarchy_cpp;
@@ -14,7 +16,7 @@ public static partial class Hierarchy
                 return depth;
             }
             depth++;
-            instance = DALib.Engine.GetInstanceParent(instance);
+            instance = EngineHost.Engine.GetInstanceParent(instance);
         }
         return -1;
     }
@@ -29,14 +31,14 @@ public static partial class Globals
         {
             return @object;
         }
-        return (CObject?)DALib.Engine.GetUserObject(GetRoot(instance));
+        return (CObject?)EngineHost.Engine.GetUserObject(GetRoot(instance));
     }
 
     public static int GetRoot(int instance)
     {
         for (;;)
         {
-            int parent = DALib.Engine.GetInstanceParent(instance);
+            int parent = EngineHost.Engine.GetInstanceParent(instance);
             if (parent == -1)
             {
                 return instance;
@@ -53,16 +55,16 @@ public static partial class Globals
     public static int FindChild(int parent, string? name)
     {
         int found = -1;
-        for (int child = DALib.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+        for (int child = EngineHost.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
             child != -1 && found == -1;
-            child = DALib.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+            child = EngineHost.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
-            string? partName = DALib.Engine.GetInstancePartName(child).Name;
+            string? partName = EngineHost.Engine.GetInstancePartName(child).Name;
             if (partName == null)
             {
                 partName = "";
             }
-            if (CRuntime.StrICmp(partName, name) == 0)
+            if (string.Equals(partName, name, StringComparison.OrdinalIgnoreCase))
             {
                 return child;
             }
@@ -75,7 +77,7 @@ public static partial class Globals
     {
         ArchetypeJoint record = new();
         record.child = child;
-        ((StdList<ArchetypeJoint>)context!).push_back(record);
+        ((List<ArchetypeJoint>)context!).Add(record);
         return true;
     }
 
@@ -106,24 +108,24 @@ public static partial class Globals
 
     public static void HardpointToWorld(int instance, ref global::Liberty.Engine.Scene.HardpointInfo info)
     {
-        Transform world = DALib.Engine.GetTransform(instance) * new Transform(info.Orientation, info.Point);
+        Transform world = EngineHost.Engine.GetTransform(instance) * new Transform(info.Orientation, info.Point);
         info.Point = world.Translation;
         info.Orientation = world.Orientation;
     }
 
     public static void HardpointToObject(int instance, ref global::Liberty.Engine.Scene.HardpointInfo info)
     {
-        Transform local = DALib.Engine.GetTransform(instance).Inverse() * new Transform(info.Orientation, info.Point);
+        Transform local = EngineHost.Engine.GetTransform(instance).Inverse() * new Transform(info.Orientation, info.Point);
         info.Point = local.Translation;
         info.Orientation = local.Orientation;
     }
 
     public static bool HardpointPositionA(int archetype, string? name, ref Vector position, ref Matrix3 orientation)
     {
-        if (DALib.Engine.IsArchetypeCompound(archetype))
+        if (EngineHost.Engine.IsArchetypeCompound(archetype))
         {
-            StdList<ArchetypeJoint> joints = new();
-            DALib.Engine.EnumerateArchetypeParts(archetype, (parent, child) => JointEnumCallback(child, joints));
+            List<ArchetypeJoint> joints = [];
+            EngineHost.Engine.EnumerateArchetypeParts(archetype, (parent, child) => JointEnumCallback(child, joints));
             foreach (ArchetypeJoint joint in joints)
             {
                 if (HardpointPositionA(joint.child, name, ref position, ref orientation))
@@ -135,19 +137,19 @@ public static partial class Globals
         }
 
         global::Liberty.Engine.Scene.HardpointInfo info;
-        if (!DALib.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.Of(name), out info))
+        if (!EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.Of(name), out info))
         {
             return false;
         }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref position))
-        {
-            position = info.Point;
-        }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref orientation))
-        {
-            orientation = info.Orientation;
-        }
+        position = info.Point;
+        orientation = info.Orientation;
         return true;
+    }
+
+    public static bool HardpointPositionA(int archetype, string? name, ref Vector position)
+    {
+        Matrix3 orientation = default;
+        return HardpointPositionA(archetype, name, ref position, ref orientation);
     }
 
     public static bool HardpointPosition(int instance, string? name, ref Vector position, ref Matrix3 orientation)
@@ -159,17 +161,17 @@ public static partial class Globals
             return false;
         }
 
-        Vector foundPosition = DALib.Engine.GetPosition(found);
-        Matrix3 foundOrientation = DALib.Engine.GetOrientation(found);
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref position))
-        {
-            position = foundOrientation * info.Point + foundPosition;
-        }
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref orientation))
-        {
-            orientation = foundOrientation * info.Orientation;
-        }
+        Vector foundPosition = EngineHost.Engine.GetPosition(found);
+        Matrix3 foundOrientation = EngineHost.Engine.GetOrientation(found);
+        position = foundOrientation * info.Point + foundPosition;
+        orientation = foundOrientation * info.Orientation;
         return true;
+    }
+
+    public static bool HardpointPosition(int instance, string? name, ref Vector position)
+    {
+        Matrix3 orientation = default;
+        return HardpointPosition(instance, name, ref position, ref orientation);
     }
 }
 
@@ -182,26 +184,26 @@ internal static partial class Hierarchy_cpp
 
     internal static bool FindHardpointBelow(int instance, string? name, ref int found, ref global::Liberty.Engine.Scene.HardpointInfo info)
     {
-        int archetype = DALib.Engine.GetInstanceArchetype(instance);
+        int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
         if (archetype == -1)
         {
             return false;
         }
         global::Liberty.Engine.Scene.HardpointInfo retrieved;
-        bool result = DALib.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.Of(name), out retrieved);
+        bool result = EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.Of(name), out retrieved);
         if (result)
         {
             info = retrieved;
         }
-        DALib.Engine.ReleaseArchetype(archetype);
+        EngineHost.Engine.ReleaseArchetype(archetype);
         if (result)
         {
             found = instance;
             return true;
         }
 
-        for (int child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = DALib.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
         {
             if (FindHardpointBelow(child, name, ref found, ref info))
             {

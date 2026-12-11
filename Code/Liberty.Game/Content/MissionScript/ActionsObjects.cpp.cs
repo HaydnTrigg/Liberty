@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.ActionsObjects_cpp;
 
 public partial class Act_AdjHealth
@@ -17,13 +20,12 @@ public partial class Act_AdjHealth
 
     public override void execute()
     {
-        StdMap<uint, float> healths = new();
+        SortedDictionary<uint, float> healths = new();
 
-        for (StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label.id);
-            it != mission.label_objects.upper_bound(label.id); ++it)
+        for (LinkedListNode<uint>? it = mission.label_objects.First(label.id); it != null; it = it.Next)
         {
             float health = 0.0f;
-            Pub.SpaceObj.GetRelativeHealth(it.Value.second, ref health);
+            Pub.SpaceObj.GetRelativeHealth(it.Value, ref health);
             health += amount;
             if (health < 0.0f)
             {
@@ -33,12 +35,12 @@ public partial class Act_AdjHealth
             {
                 health = 1.0f;
             }
-            healths.insert(new StdPair<uint, float>(it.Value.second, health));
+            healths.TryAdd(it.Value, health);
         }
 
-        foreach (ref StdPair<uint, float> health in healths)
+        foreach ((uint @object, float health) in healths)
         {
-            Pub.SpaceObj.SetRelativeHealth(health.first, health.second);
+            Pub.SpaceObj.SetRelativeHealth(@object, health);
         }
     }
 }
@@ -60,34 +62,29 @@ public partial class Act_Cloak
     {
         uint id = CreateID(label);
 
-        for (StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(id);
-            it != mission.label_objects.upper_bound(id); ++it)
+        for (LinkedListNode<uint>? it = mission.label_objects.First(id); it != null; it = it.Next)
         {
-            string name = Text.Fit(mission.get_object_name(it.Value.second), 47);
+            string name = CutText(mission.get_object_name(it.Value), MaxNicknameLength);
 
-            StdList<string>.Iterator decloaked = mission.decloaked_objects.begin();
-            while (decloaked != mission.decloaked_objects.end() && !(CRuntime.StrCmp(decloaked.Value, name) == 0))
-            {
-                ++decloaked;
-            }
-            bool found = decloaked != mission.decloaked_objects.end();
+            int decloaked = mission.decloaked_objects.IndexOf(name);
+            bool found = decloaked != -1;
 
             if (cloak)
             {
                 if (found)
                 {
-                    mission.decloaked_objects.erase(decloaked);
+                    mission.decloaked_objects.RemoveAt(decloaked);
                 }
             }
             else if (!found)
             {
-                mission.decloaked_objects.push_back(name);
+                mission.decloaked_objects.Add(name);
             }
 
             Pub.SpaceObj.EQInfo info = new();
             info.type = 2;
             info.activate = cloak;
-            Pub.SpaceObj.ActivateEquipment(it.Value.second, info);
+            Pub.SpaceObj.ActivateEquipment(it.Value, info);
         }
     }
 }
@@ -136,11 +133,11 @@ public partial class Act_Destroy
         @object = ini.get_value_string(0);
         if (!ini.is_value_empty(1))
         {
-            if (CRuntime.StrICmp(ini.get_value_string(1), "EXPLODE") == 0)
+            if (string.Equals(ini.get_value_string(1), "EXPLODE", StringComparison.OrdinalIgnoreCase))
             {
                 type = FUSE;
             }
-            else if (CRuntime.StrICmp(ini.get_value_string(1), "SILENT") == 0)
+            else if (string.Equals(ini.get_value_string(1), "SILENT", StringComparison.OrdinalIgnoreCase))
             {
                 type = VANISH;
             }
@@ -198,19 +195,12 @@ public partial class Act_Invulnerable
         }
     }
 
-    private static uint execute_ID_PLAYER;
-    private static bool execute_ID_PLAYER_guard;
+    private static readonly uint ID_PLAYER = CreateID(PLAYER_NICKNAME);
 
     public override void execute()
     {
-        if (!execute_ID_PLAYER_guard)
-        {
-            execute_ID_PLAYER = CreateID(PLAYER_NICKNAME);
-            execute_ID_PLAYER_guard = true;
-        }
-
         uint id = CreateID(@object);
-        if (id == execute_ID_PLAYER)
+        if (id == ID_PLAYER)
         {
             if (FindPlayer(mission.owner_client) != null)
             {
@@ -220,30 +210,26 @@ public partial class Act_Invulnerable
             return;
         }
 
-        StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(id);
-        if (it != mission.label_objects.upper_bound(id))
+        LinkedListNode<uint>? it = mission.label_objects.First(id);
+        if (it != null)
         {
-            for (; it != mission.label_objects.upper_bound(id); ++it)
+            for (; it != null; it = it.Next)
             {
-                Pub.SpaceObj.SetInvincible(it.Value.second, invulnerable, allow_player_damage, max_hp_loss);
+                Pub.SpaceObj.SetInvincible(it.Value, invulnerable, allow_player_damage, max_hp_loss);
 
-                string name = Text.Fit(mission.get_object_name(it.Value.second), 47);
-                StdList<MissionInvulnerable>.Iterator entry = mission.invulnerables.begin();
-                while (entry != mission.invulnerables.end() && !(CRuntime.StrCmp(entry.Value.name, name) == 0))
-                {
-                    ++entry;
-                }
+                string name = CutText(mission.get_object_name(it.Value), MaxNicknameLength);
+                int entry = mission.invulnerables.FindIndex(invulnerable_object => invulnerable_object.name == name);
 
                 if (invulnerable)
                 {
-                    if (entry == mission.invulnerables.end())
+                    if (entry == -1)
                     {
-                        mission.invulnerables.push_back(new MissionInvulnerable(name, max_hp_loss, allow_player_damage));
+                        mission.invulnerables.Add(new MissionInvulnerable(name, max_hp_loss, allow_player_damage));
                     }
                 }
-                else if (entry != mission.invulnerables.end())
+                else if (entry != -1)
                 {
-                    mission.invulnerables.erase(entry);
+                    mission.invulnerables.RemoveAt(entry);
                 }
             }
         }
@@ -277,9 +263,9 @@ public partial class Act_Jumper
 
     public override void execute()
     {
-        for (StdMap<uint, NpcShip?>.Iterator it = mission.npc_ships.begin(); it != mission.npc_ships.end(); ++it)
+        foreach (KeyValuePair<uint, NpcShip?> it in mission.npc_ships)
         {
-            NpcShip? npc = it.Value.second;
+            NpcShip? npc = it.Value;
             if (!npc.has_label(label.id))
             {
                 continue;
@@ -296,7 +282,7 @@ public partial class Act_Jumper
             {
                 if (mission.find_owned_ship(npc.nickname) == null)
                 {
-                    mission.jumpers.push_back(new MissionOwnedObject(npc));
+                    mission.jumpers.Add(new MissionOwnedObject(npc));
                 }
             }
             else
@@ -325,14 +311,14 @@ public partial class Act_MarkObj
     {
         uint label = CreateID(name);
 
-        StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label);
-        if (it != mission.label_objects.upper_bound(label))
+        LinkedListNode<uint>? it = mission.label_objects.First(label);
+        if (it != null)
         {
-            for (; it != mission.label_objects.upper_bound(label); ++it)
+            for (; it != null; it = it.Next)
             {
-                if (!IsNullID(it.Value.second))
+                if (!IsNullID(it.Value))
                 {
-                    mission.mark_obj(it.Value.second, mark, GetMissionObjectName(mission, it.Value.second));
+                    mission.mark_obj(it.Value, mark, GetMissionObjectName(mission, it.Value));
                 }
             }
         }
@@ -358,11 +344,11 @@ public partial class Act_SetPriority
     {
         label.id = CreateID(ini.get_value_string(0));
 
-        if (CRuntime.StrICmp(ini.get_value_string(1), "NORMAL") == 0)
+        if (string.Equals(ini.get_value_string(1), "NORMAL", StringComparison.OrdinalIgnoreCase))
         {
             priority = 1;
         }
-        else if (CRuntime.StrICmp(ini.get_value_string(1), "ALWAYS_EXECUTE") == 0)
+        else if (string.Equals(ini.get_value_string(1), "ALWAYS_EXECUTE", StringComparison.OrdinalIgnoreCase))
         {
             priority = 0;
         }
@@ -370,10 +356,9 @@ public partial class Act_SetPriority
 
     public override void execute()
     {
-        for (StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label.id);
-            it != mission.label_objects.upper_bound(label.id); ++it)
+        for (LinkedListNode<uint>? it = mission.label_objects.First(label.id); it != null; it = it.Next)
         {
-            NpcShip? npc = mission.find_ship(it.Value.second);
+            NpcShip? npc = mission.find_ship(it.Value);
             if (npc != null)
             {
                 npc.set_priority((Pub.AI.DirectivePriority)priority);
@@ -406,7 +391,7 @@ public partial class Act_SpawnShip
     {
         foreach (MissionFormation wing in mission.formations)
         {
-            if (!(CRuntime.StrCmp(name, wing.nickname) == 0))
+            if (name != wing.nickname)
             {
                 continue;
             }
@@ -421,7 +406,7 @@ public partial class Act_SpawnShip
             {
                 if (objectives.id != CreateID(NO_OBJECTIVES))
                 {
-                    copy.ships.front().init_objectives.id = objectives.id;
+                    copy.ships[0].init_objectives.id = objectives.id;
                 }
                 if (has_position)
                 {
@@ -455,15 +440,15 @@ public partial class Act_SpawnShipRel
         rel_object = ini.get_value_string(2);
 
         string? kind = ini.get_value_string(3);
-        if (CRuntime.StrICmp(kind, "DIRECTIONAL") == 0)
+        if (string.Equals(kind, "DIRECTIONAL", StringComparison.OrdinalIgnoreCase))
         {
             mode = 1;
         }
-        else if (CRuntime.StrICmp(kind, "POINT") == 0)
+        else if (string.Equals(kind, "POINT", StringComparison.OrdinalIgnoreCase))
         {
             mode = 0;
         }
-        else if (CRuntime.StrICmp(kind, "RELATIVE") == 0)
+        else if (string.Equals(kind, "RELATIVE", StringComparison.OrdinalIgnoreCase))
         {
             mode = 2;
         }
@@ -489,27 +474,27 @@ public partial class Act_SpawnShipRel
         {
             foreach (MissionShip ship in wing.ships)
             {
-                if (!(CRuntime.StrCmp(name, ship.nickname) == 0) && !(CRuntime.StrCmp(name, wing.nickname) == 0))
+                if (name != ship.nickname && name != wing.nickname)
                 {
                     continue;
                 }
 
                 MissionFormation copy = wing.Clone();
-                copy.ships.clear();
-                copy.ships.push_back(ship.Clone());
+                copy.ships.Clear();
+                copy.ships.Add(ship.Clone());
 
                 if (!objectives.IsEmpty())
                 {
                     if (objectives.id != CreateID(NO_OBJECTIVES))
                     {
-                        copy.ships.front().init_objectives.id = objectives.id;
+                        copy.ships[0].init_objectives.id = objectives.id;
                     }
 
                     uint @object = mission.find_object_id(rel_object);
                     PlaceRelative(mode, @object, transform, angle, ref copy.transform);
                     if (has_name)
                     {
-                        copy.ships.front().nickname = Text.Fit(ship_name, 47);
+                        copy.ships[0].nickname = ship_name;
                     }
                 }
                 mission.spawn_formation(copy);
@@ -538,7 +523,7 @@ public partial class Act_SpawnSolar
     {
         foreach (MissionSolar solar in mission.solars)
         {
-            if (!(CRuntime.StrCmp(solar.name, name) == 0))
+            if (solar.name != name)
             {
                 continue;
             }
@@ -549,11 +534,11 @@ public partial class Act_SpawnSolar
                 {
                     transform.Orientation = solar.transform.Orientation;
                 }
-                mission.spawn_solar(name, in transform);
+                mission.spawn_solar(name, transform);
             }
             else
             {
-                mission.spawn_solar(name, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Transform>());
+                mission.spawn_solar(name, null);
             }
             break;
         }
@@ -579,7 +564,7 @@ public partial class Act_SpawnFormation
     {
         foreach (MissionFormation wing in mission.formations)
         {
-            if (!(CRuntime.StrCmp(name, wing.nickname) == 0))
+            if (name != wing.nickname)
             {
                 continue;
             }
@@ -626,7 +611,7 @@ public partial class Act_SpawnLoot
     {
         foreach (MissionLoot loot in mission.loots)
         {
-            if (!(CRuntime.StrCmp(name, loot.name) == 0))
+            if (name != loot.name)
             {
                 continue;
             }
@@ -674,8 +659,7 @@ public partial class Act_RelocateForm
             return;
         }
 
-        VectorSet<NpcDirectives?> followers = new();
-        CollectFollowers(followers, leader.leader);
+        List<NpcDirectives?> followers = CollectFollowers(leader.leader);
 
         Formation? formation = leader.formation;
         foreach (NpcDirectives? follower in followers)
@@ -737,15 +721,15 @@ public partial class Act_SetFlee
     public override void read(INI_Reader ini)
     {
         string? kind = ini.get_value_string(0);
-        if (CRuntime.StrICmp(kind, "CLEAR") == 0)
+        if (string.Equals(kind, "CLEAR", StringComparison.OrdinalIgnoreCase))
         {
             mode = 2;
         }
-        else if (CRuntime.StrICmp(kind, "SET_POS") == 0)
+        else if (string.Equals(kind, "SET_POS", StringComparison.OrdinalIgnoreCase))
         {
             mode = 0;
         }
-        else if (CRuntime.StrICmp(kind, "SET_OBJ") == 0)
+        else if (string.Equals(kind, "SET_OBJ", StringComparison.OrdinalIgnoreCase))
         {
             mode = 1;
         }
@@ -828,12 +812,12 @@ public partial class Act_SetLifeTime
         }
 
         uint label = CreateID(ship);
-        for (StdMap<uint, NpcShip?>.Iterator it = mission.npc_ships.begin(); it != mission.npc_ships.end(); ++it)
+        foreach (KeyValuePair<uint, NpcShip?> it in mission.npc_ships)
         {
-            if (it.Value.second.has_label(label))
+            if (it.Value.has_label(label))
             {
-                it.Value.second.set_despawn_time(lifetime);
-                it.Value.second.set_despawn_timer(lifetime);
+                it.Value.set_despawn_time(lifetime);
+                it.Value.set_despawn_timer(lifetime);
             }
         }
     }
@@ -853,7 +837,7 @@ public partial class Act_PilotParams
         string? value = ini.get_value_string(1);
         foreach (PilotParamName entry in PILOT_PARAM_NAMES)
         {
-            if (CRuntime.StrICmp(value, entry.name) == 0)
+            if (string.Equals(value, entry.name, StringComparison.OrdinalIgnoreCase))
             {
                 mode = entry.mode;
                 break;
@@ -891,18 +875,17 @@ public partial class Act_GiveMB
             return;
         }
 
-        StdMap<uint, RefList>.Iterator it = mission.meta_behaviors.find(behavior.id);
-        if (it == mission.meta_behaviors.end())
+        bool itFound = mission.meta_behaviors.TryGetValue(behavior.id, out List<MetaBehaviorDef>? itValue);
+        if (!itFound)
         {
             return;
         }
 
         npc.cancel_directives();
 
-        StdList<RefCounted?>.Iterator first = it.Value.second.begin();
-        if (first != it.Value.second.end())
+        if (itValue.Count != 0)
         {
-            MetaBehaviorInfo? info = (MetaBehaviorInfo?)first.Value;
+            MetaBehaviorInfo? info = (MetaBehaviorInfo?)itValue[0];
             info.owner = npc;
             npc.set_behavior(info, true);
             info.owner = null;
@@ -931,7 +914,7 @@ public partial class Act_GiveObjList
         }
 
         NpcDirectives? npc = mission.find_ship(ship);
-        if (npc == null && CRuntime.StrICmp(PLAYER_NICKNAME, ship) == 0)
+        if (npc == null && string.Equals(PLAYER_NICKNAME, ship, StringComparison.OrdinalIgnoreCase))
         {
             npc = mission.owner_player.ship;
         }
@@ -940,8 +923,8 @@ public partial class Act_GiveObjList
             return;
         }
 
-        StdMap<uint, RefList>.Iterator it = mission.obj_lists.find(list.id);
-        if (it == mission.obj_lists.end())
+        bool itFound = mission.obj_lists.TryGetValue(list.id, out DirectiveList? itValue);
+        if (!itFound)
         {
             return;
         }
@@ -951,13 +934,7 @@ public partial class Act_GiveObjList
             ((NpcShip)npc).set_behavior(null, true, false);
         }
 
-        DirectiveList directives = new();
-        foreach (RefCounted? directive in it.Value.second.items)
-        {
-            directives.add((NpcDirective?)directive);
-        }
-        npc.set_directives(directives, (Pub.AI.DirectivePriority)0);
-        directives.Delete();
+        npc.set_directives(itValue, (Pub.AI.DirectivePriority)0);
     }
 }
 
@@ -1058,13 +1035,13 @@ public static partial class Globals
 
 internal static partial class ActionsObjects_cpp
 {
-    public partial class PilotParamName
+    public sealed partial class PilotParamName
     {
-        public string? name;
-        public int mode;
+        public string? name { get; init; }
+        public int mode { get; init; }
     }
 
-    internal static PilotParamName[] PILOT_PARAM_NAMES =
+    internal static readonly ImmutableArray<PilotParamName> PILOT_PARAM_NAMES =
     [
         new() { name = "no_flee", mode = 0 },
         new() { name = "normal_flee", mode = 1 },

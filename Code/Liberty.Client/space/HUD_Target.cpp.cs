@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_Target_cpp;
 
@@ -64,7 +65,7 @@ public partial class HUD_Target
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         frameWindow = create_static("TargetBackground", "Interface\\hud\\HUD_target.cmp", new Vector(-0.3405f, -0.243f, -0.91f),
             null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
@@ -75,15 +76,15 @@ public partial class HUD_Target
         mouseAreaOffset = new Vector(-0.402f, -0.371f, 0.0f);
         openButton = create_button_control("HudTargetOpen", "interface\\hud\\hud_ShipTarget.3db", null, "ui_window_open",
             null, openPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, false, 0x3FE, 0, 0);
-        openButton!.handle_message(BUTTON_SET_ROTATE, 1, 0);
+        openButton!.set_rotate(true);
 
         nameText = create_text("TargetShipName", "HudSmall", new Vector(-0.488f, -0.2f, 0.0f), null, 0.205f, 0.03f, 0,
             1, 0, true);
-        nameText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
+        nameText!.type_out(TYPE_SPEED);
         nameText.homePosition = new Vector(-0.488f, -0.2f, 0.0f);
         subTargetText = create_text("SubtargetName", "HudSmall", new Vector(-0.488f, -0.218f, 0.0f), null, 0.205f, 0.03f,
             0, 1, 0, true);
-        subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
+        subTargetText!.type_out(TYPE_SPEED);
         subTargetText.homePosition = new Vector(-0.488f, -0.218f, 0.0f);
 
         previousButton = create_button_control("TargetPreviousButton", "interface\\hud\\HUD_previoussub.3db", null,
@@ -112,17 +113,17 @@ public partial class HUD_Target
             "ui_select_item", null, new Vector(-0.479f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x3E2, 0, USER_CLOSEST_ENEMY);
         formationList = create_button_control("FormationList", "interface\\HUD\\HUD_formation.3db", null,
             "ui_select_item", null, new Vector(-0.278f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x60C, 0, USER_FORMATION_LIST);
-        formationList!.handle_message(WIN_HIDE, 1, 0);
+        formationList!.hide();
         rankText = create_text("TargetRankText", "HudSmall", new Vector(-0.49f, -0.361f, 0.0f), null, 0.228f, 0.03f, 0, 1, 0x574, true);
 
         set_buttons(true);
-        previousButton!.handle_message(WIN_HIDE, 1, 0);
-        nextButton!.handle_message(WIN_HIDE, 1, 0);
-        tradeButton!.handle_message(WIN_HIDE, 1, 0);
-        contactListButton!.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_CONTACT_LIST, 0);
-        targetButton!.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_TARGET, 0);
+        previousButton!.hide();
+        nextButton!.hide();
+        tradeButton!.hide();
+        contactListButton!.set_selected(mode == TARGET_MODE_CONTACT_LIST);
+        targetButton!.set_selected(mode == TARGET_MODE_TARGET);
 
-        title.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_NOTICE_STYLE)));
+        title.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_NOTICE_STYLE)));
         if (RichText_ReadInfocard(TITLE_INFOCARD, title))
         {
             RichText_RemoveLastParagraph(title);
@@ -134,69 +135,69 @@ public partial class HUD_Target
 
     public override void set_buttons(bool on)
     {
-        frameWindow!.handle_message(WIN_HIDE, on, 0);
-        nameText!.handle_message(WIN_HIDE, on, 0);
-        subTargetText!.handle_message(WIN_HIDE, on, 0);
-        closeButton!.handle_message(WIN_HIDE, on, 0);
-        rankText!.handle_message(WIN_HIDE, on, 0);
-        previousButton!.handle_message(WIN_HIDE, on, 0);
-        nextButton!.handle_message(WIN_HIDE, on, 0);
-        tradeButton!.handle_message(WIN_HIDE, on, 0);
+        frameWindow!.set_shown(!on);
+        nameText!.set_shown(!on);
+        subTargetText!.set_shown(!on);
+        closeButton!.set_shown(!on);
+        rankText!.set_shown(!on);
+        previousButton!.set_shown(!on);
+        nextButton!.set_shown(!on);
+        tradeButton!.set_shown(!on);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         if (message == WIN_CLICKED)
         {
-            if (wParam == MsgArg.Of(closeButton))
+            if (sender == closeButton)
             {
                 toggle();
-                return 1;
+                return true;
             }
             if (viewObject.get() != null)
             {
-                if (wParam == MsgArg.Of(nextButton))
+                if (sender == nextButton)
                 {
                     target_next_part();
                     show_names();
-                    subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
-                    return 1;
+                    subTargetText!.type_out(TYPE_SPEED);
+                    return true;
                 }
-                if (wParam == MsgArg.Of(previousButton))
+                if (sender == previousButton)
                 {
                     target_previous_part();
                     show_names();
-                    subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
-                    return 1;
+                    subTargetText!.type_out(TYPE_SPEED);
+                    return true;
                 }
-                if (wParam == MsgArg.Of(requestGroupButton))
+                if (sender == requestGroupButton)
                 {
                     if (Space_GetPlayer() != null && viewObject.get() != null)
                     {
                         CShip? ship = CShip.cast(view_object());
                         if (ship != null && ship.ownerPlayer != 0)
                         {
-                            return KeyMap_SendEvent(USER_GROUP_INVITE, false) ? 1 : 0;
+                            return KeyMap_SendEvent(USER_GROUP_INVITE, false);
                         }
                     }
-                    return 1;
+                    return true;
                 }
-                if (wParam == MsgArg.Of(commButton))
+                if (sender == commButton)
                 {
                     GameObject? player = Space_GetPlayer();
                     if (player != null && viewObject.get() != null)
                     {
                         Globals.g_pServer.Hail(player.get_id(), viewObject.get()!.get_id(), Player_GetSystem());
                     }
-                    return 1;
+                    return true;
                 }
-                if (wParam == MsgArg.Of(tradeButton))
+                if (sender == tradeButton)
                 {
-                    return KeyMap_SendEvent(USER_TRADE_REQUEST, false) ? 1 : 0;
+                    return KeyMap_SendEvent(USER_TRADE_REQUEST, false);
                 }
             }
         }
-        return base.handle_message(message, wParam, lParam);
+        return base.handle_message(message, sender, value);
     }
 
     public override void draw()
@@ -225,7 +226,7 @@ public partial class HUD_Target
         if (firstUpdate)
         {
             firstUpdate = false;
-            if (HUD_HasInterfaceState(INTERFACE_TARGET_OPEN) != shown)
+            if (HUD_HasInterfaceState(InterfaceState.TargetOpen) != shown)
             {
                 toggle();
             }
@@ -255,7 +256,7 @@ public partial class HUD_Target
 
         if (((ButtonMover)this).IsActive() || ((ButtonScaler)this).IsActive())
         {
-            openButton!.handle_message(WIN_HIDE, shown && !((ButtonMover)this).IsActive(), 0);
+            openButton!.set_shown(!(shown && !((ButtonMover)this).IsActive()));
             ((ButtonScaler)this).Update();
             update_trade_button();
             base.update();
@@ -276,7 +277,7 @@ public partial class HUD_Target
                 }
                 if (global::Liberty.Game.Common.Globals.SinglePlayer())
                 {
-                    if (!formation && own.formationFollowers.size() != 0)
+                    if (!formation && own.formationFollowers.Count != 0)
                     {
                         formation = true;
                     }
@@ -308,7 +309,7 @@ public partial class HUD_Target
                     }
                 }
             }
-            formationList!.handle_message(WIN_HIDE, !formation, 0);
+            formationList!.set_shown(formation);
             if (!formation && mode == TARGET_MODE_FORMATION)
             {
                 mode = TARGET_MODE_CONTACT_LIST;
@@ -330,9 +331,9 @@ public partial class HUD_Target
 
         if (mode != shownMode)
         {
-            contactListButton!.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_CONTACT_LIST, 0);
-            targetButton!.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_TARGET, 0);
-            formationList!.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_FORMATION, 0);
+            contactListButton!.set_selected(mode == TARGET_MODE_CONTACT_LIST);
+            targetButton!.set_selected(mode == TARGET_MODE_TARGET);
+            formationList!.set_selected(mode == TARGET_MODE_FORMATION);
         }
 
         if (viewObject.get() == null && hostile)
@@ -356,7 +357,7 @@ public partial class HUD_Target
                 contactListButton!.show();
                 nextEnemyButton!.show();
                 targetButton!.show();
-                formationList!.handle_message(WIN_HIDE, !formationShown, 0);
+                formationList!.set_shown(formationShown);
                 detailsTimer = REFRESH_TIME;
             }
             shownMode = mode;
@@ -387,14 +388,14 @@ public partial class HUD_Target
             if (shown && changed)
             {
                 show_names();
-                subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
+                subTargetText!.type_out(TYPE_SPEED);
             }
         }
         else
         {
-            nameText!.handle_message(WIN_HIDE, 1, 0);
-            subTargetText!.handle_message(WIN_HIDE, 1, 0);
-            rankText!.handle_message(WIN_HIDE, 1, 0);
+            nameText!.hide();
+            subTargetText!.hide();
+            rankText!.hide();
             previousButton!.hide();
             nextButton!.hide();
             tradeButton!.hide();
@@ -417,8 +418,8 @@ public partial class HUD_Target
                 subTargetText != null)
             {
                 RGBA color = NeuroNet_GetObjectColor(watched_object(), view_object());
-                nameText.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
-                subTargetText.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
+                nameText.set_custom_color(color, true);
+                subTargetText.set_custom_color(color, true);
             }
             show_names();
         }
@@ -431,11 +432,11 @@ public partial class HUD_Target
         }
         if (previousButton != null && full)
         {
-            previousButton.handle_message(WIN_HIDE, !(parts && shown), 0);
+            previousButton.set_shown(parts && shown);
         }
         if (nextButton != null && full)
         {
-            nextButton.handle_message(WIN_HIDE, !(parts && shown), 0);
+            nextButton.set_shown(parts && shown);
         }
 
         if (full)
@@ -455,9 +456,8 @@ public partial class HUD_Target
                         rankShown = rank;
                         string text = "";
                         LoadResourceString(0x619, ref text, neuroNetBufferSize);
-                        string buffer = Text.Fit(CFormat.Sprintf(" %d", FloatToInt(rank)), neuroNetBufferSize - 1);
-                        text = Text.Fit(text + buffer, neuroNetBufferSize - 1);
-                        rankText.handle_message(TEXT_SET_TEXT, text, 0);
+                        text += $" {FloatToInt(rank)}";
+                        rankText.replace_text(text);
                     }
                 }
             }
@@ -482,32 +482,32 @@ public partial class HUD_Target
                 CShip? own = CShip.cast(player);
                 if (own != null)
                 {
-                    CEScanner? scanner = CEScanner.cast(own.equipManager.FindFirst(CEquip.SCANNER_TYPE));
+                    CEScanner? scanner = CEScanner.cast(own.equipManager.FindFirst(EquipType.SCANNER));
                     if (scanner != null && distance <= scanner.ScannerArch()!.cargoScanRange)
                     {
                         hide = false;
                     }
                 }
             }
-            scanButton.handle_message(WIN_HIDE, hide, 0);
+            scanButton.set_shown(!hide);
             Win3D? window = Win3D_Find("NN_Scanner");
             scannerOpen = window != null;
-            scanButton.handle_message(WIN_SET_SELECTED, scannerOpen, 0);
+            scanButton.set_selected(scannerOpen);
             if (window != null && hide)
             {
-                window.handle_command(WIN_COMMAND_HIDE, 0, 0);
+                window.handle_command(WIN_COMMAND_HIDE, null, 0);
             }
         }
 
         if (tractorButton != null)
         {
-            tractorButton.handle_message(WIN_HIDE, loot == null, 0);
+            tractorButton.set_shown(loot != null);
         }
         if (commButton != null)
         {
             bool playerShip = ship != null && ship.player;
-            commButton.handle_message(WIN_HIDE, ship == null || playerShip, 0);
-            requestGroupButton!.handle_message(WIN_HIDE, !playerShip, 0);
+            commButton.set_shown(!(ship == null || playerShip));
+            requestGroupButton!.set_shown(playerShip);
         }
         update_trade_button();
     }
@@ -530,7 +530,7 @@ public partial class HUD_Target
         {
             bool show = tradeWindow == null && distance <= TRADE_RANGE && ship != null && ship.ownerPlayer != 0 &&
                 ship.ownerPlayer != clientID;
-            tradeButton.handle_message(WIN_HIDE, !show, 0);
+            tradeButton.set_shown(show);
         }
     }
 
@@ -555,7 +555,7 @@ public partial class HUD_Target
         switch (@event)
         {
             case USER_FIRE_FORWARD:
-                player!.fire_weapons(default, 0, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), (int)clientID);
+                player!.fire_weapons(default, 0, null, (int)clientID);
                 return true;
 
             case USER_PREV_ENEMY:
@@ -611,7 +611,7 @@ public partial class HUD_Target
                 }
                 else
                 {
-                    scanner.handle_command(WIN_COMMAND_HIDE, 0, 0);
+                    scanner.handle_command(WIN_COMMAND_HIDE, null, 0);
                 }
                 return true;
             }
@@ -631,12 +631,12 @@ public partial class HUD_Target
             case USER_NEXT_SUBTARGET:
                 target_next_part();
                 show_names();
-                subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
+                subTargetText!.type_out(TYPE_SPEED);
                 return true;
             case USER_PREV_SUBTARGET:
                 target_previous_part();
                 show_names();
-                subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
+                subTargetText!.type_out(TYPE_SPEED);
                 return true;
 
             case USER_CONTACT_LIST:
@@ -674,7 +674,7 @@ public partial class HUD_Target
                         uint owner = other.ownerPlayer;
                         if (owner != 0)
                         {
-                            Chat_SendGroupMessage(0, new CHAT_ID(owner));
+                            Chat_SendGroupMessage(GroupMessageType.INVITE, new CHAT_ID(owner));
                         }
                     }
                 }
@@ -695,11 +695,11 @@ public partial class HUD_Target
                             RenderDisplayList? line = Chat_NewLogLine();
                             foreach (RDLNodePtr node in title.nodes)
                             {
-                                line!.nodes.push_back(node.Clone());
+                                line!.nodes.Add(node.Clone());
                             }
                             foreach (RDLNodePtr node in name.nodes)
                             {
-                                line!.nodes.push_back(node.Clone());
+                                line!.nodes.Add(node.Clone());
                             }
                             Chat_RebuildLog();
                         }
@@ -737,8 +737,8 @@ public partial class HUD_Target
             ((ButtonMover)this).Add(targetButton, new Vector(-0.377f, -0.37f, 0.0f), new Vector(-0.377f, -0.4f, 0.0f));
             ((ButtonMover)this).Add(minimizedFrame, new Vector(-0.4105f, -0.37f, -1.0f), new Vector(-0.4105f, -0.4f, -1.0f));
             detailsTimer = REFRESH_TIME;
-            nameText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
-            subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
+            nameText!.type_out(TYPE_SPEED);
+            subTargetText!.type_out(TYPE_SPEED);
         }
         else
         {
@@ -763,10 +763,10 @@ public partial class HUD_Target
         else
         {
             shown = false;
-            HUD_SetInterfaceStateBits(INTERFACE_TARGET_OPEN, false);
-            contactListButton!.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_CONTACT_LIST, 0);
-            targetButton!.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_TARGET, 0);
-            formationList!.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_FORMATION, 0);
+            HUD_SetInterfaceStateBits(InterfaceState.TargetOpen, false);
+            contactListButton!.set_selected(mode == TARGET_MODE_CONTACT_LIST);
+            targetButton!.set_selected(mode == TARGET_MODE_TARGET);
+            formationList!.set_selected(mode == TARGET_MODE_FORMATION);
             size = new Vector(0.109f, 0.02f, 0.0f);
             mouseAreaOffset = new Vector(-0.402f, -0.371f, 0.0f);
             detailsTimer = REFRESH_TIME;
@@ -778,7 +778,7 @@ public partial class HUD_Target
         if (!shown)
         {
             shown = true;
-            HUD_SetInterfaceStateBits(INTERFACE_TARGET_OPEN, true);
+            HUD_SetInterfaceStateBits(InterfaceState.TargetOpen, true);
 
             set_control_offset(nextEnemyButton, new Vector(-0.465f, -0.171f, 0.0f));
             set_control_offset(scanButton, new Vector(-0.397f, -0.171f, 0.0f));
@@ -815,10 +815,10 @@ public partial class HUD_Target
             contactListButton!.show();
             targetButton!.show();
             nextEnemyButton!.show();
-            formationList!.handle_message(WIN_HIDE, !formationShown, 0);
-            contactListButton.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_CONTACT_LIST, 0);
-            targetButton.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_TARGET, 0);
-            formationList.handle_message(WIN_SET_SELECTED, mode == TARGET_MODE_FORMATION, 0);
+            formationList!.set_shown(formationShown);
+            contactListButton.set_selected(mode == TARGET_MODE_CONTACT_LIST);
+            targetButton.set_selected(mode == TARGET_MODE_TARGET);
+            formationList.set_selected(mode == TARGET_MODE_FORMATION);
             size = new Vector(0.131f, 0.117f, 0.0f);
             mouseAreaOffset = new Vector(-0.379f, -0.266f, 0.0f);
         }
@@ -833,7 +833,7 @@ public partial class HUD_Target
             set_control_offset(requestGroupButton, new Vector(-0.445f, -0.4f, 0.0f));
             set_control_offset(contactListButton, new Vector(-0.343f, -0.4f, 0.0f));
             set_control_offset(targetButton, new Vector(-0.377f, -0.4f, 0.0f));
-            minimizedFrame!.handle_message(WIN_HIDE, 0, 0);
+            minimizedFrame!.show();
             set_control_offset(minimizedFrame, new Vector(-0.4105f, -0.4f, -1.0f));
             ((ButtonMover)this).Add(nextEnemyButton, new Vector(-0.479f, -0.4f, 0.0f), new Vector(-0.479f, -0.37f, 0.0f));
             ((ButtonMover)this).Add(scanButton, new Vector(-0.411f, -0.4f, 0.0f), new Vector(-0.411f, -0.37f, 0.0f));
@@ -899,7 +899,7 @@ public partial class HUD_Target
 
     public override void draw_view()
     {
-        if (viewObject.get() == null || HUDItem_state.target.get() == null || GetConfigOption((int)CONFIG_SHIP_WIRES) == 0 ||
+        if (viewObject.get() == null || HUDItem_state.target.get() == null || !ConfigOptionOn(CONFIG_SHIP_WIRES) ||
             mode != TARGET_MODE_TARGET)
         {
             return;
@@ -907,7 +907,7 @@ public partial class HUD_Target
 
         global::System.Span<int> viewport = stackalloc int[4];
         glGetIntegerv(GL_VIEWPORT, viewport);
-        set_view(GetConfigOption((int)CONFIG_TARGET_WINDOW_LOCK) != 0, -0.0125f);
+        set_view(ConfigOptionOn(CONFIG_TARGET_WINDOW_LOCK), -0.0125f);
         CSimple? simple = CSimple.cast(view_object());
         if (simple != null)
         {
@@ -936,10 +936,10 @@ public partial class HUD_Target
         {
             return;
         }
-        nameText.handle_message(WIN_HIDE, 1, 0);
-        subTargetText.handle_message(WIN_HIDE, 1, 0);
-        nameText.handle_message(TEXT_SET_IDS, 1, 0);
-        subTargetText.handle_message(TEXT_SET_IDS, 1, 0);
+        nameText.hide();
+        subTargetText.hide();
+        nameText.replace_text_ids(1);
+        subTargetText.replace_text_ids(1);
         if (viewObject.get() == null)
         {
             return;
@@ -958,9 +958,9 @@ public partial class HUD_Target
             {
                 type = "";
             }
-            nameText.handle_message(TEXT_SET_TEXT, type, 0);
-            nameText.handle_message(WIN_HIDE, !visible, 0);
-            subTargetText.handle_message(WIN_HIDE, 1, 0);
+            nameText.replace_text(type);
+            nameText.set_shown(visible);
+            subTargetText.hide();
             return;
         }
 
@@ -985,23 +985,23 @@ public partial class HUD_Target
         WString label = new();
         if (HUD_Targetable_Objects_GetText(simple, label, 0, true))
         {
-            nameText.handle_message(TEXT_SET_TEXT, label.str, 0);
-            nameText.handle_message(WIN_HIDE, !visible, 0);
+            nameText.replace_text(label.str);
+            nameText.set_shown(visible);
             if (flash.subObj != SUBOBJ_ID_NONE)
             {
                 get_picked_name(ref picked);
                 if (picked.Length != 0)
                 {
-                    subTargetText.handle_message(TEXT_SET_TEXT, picked, 0);
-                    subTargetText.handle_message(WIN_HIDE, !visible, 0);
+                    subTargetText.replace_text(picked);
+                    subTargetText.set_shown(visible);
                     return;
                 }
             }
             if (HUD_Targetable_Objects_GetText(simple, label, 1, true))
             {
-                subTargetText.handle_message(TEXT_SET_TEXT, label.str, 0);
+                subTargetText.replace_text(label.str);
             }
-            subTargetText.handle_message(WIN_HIDE, !visible, 0);
+            subTargetText.set_shown(visible);
             return;
         }
 
@@ -1013,7 +1013,7 @@ public partial class HUD_Target
             {
                 type = "";
             }
-            name = Text.Fit(type, 255);
+            name = type;
         }
         else
         {
@@ -1022,7 +1022,7 @@ public partial class HUD_Target
             Ship_GetPilotName(simple, pilot);
             if (pilot.str != null && pilot.str.Length != 0)
             {
-                name = Text.Fit(pilot.str, 255);
+                name = pilot.str;
                 named = true;
             }
             if (flash.subObj != SUBOBJ_ID_NONE)
@@ -1030,7 +1030,7 @@ public partial class HUD_Target
                 get_picked_name(ref picked);
                 if (picked.Length != 0)
                 {
-                    group = Text.Fit(picked, 255);
+                    group = picked;
                 }
             }
             else if (ship != null)
@@ -1042,7 +1042,7 @@ public partial class HUD_Target
                     {
                         type = "";
                     }
-                    group = Text.Fit(type, 255);
+                    group = type;
                 }
             }
             if (!named)
@@ -1052,13 +1052,13 @@ public partial class HUD_Target
                 {
                     objectName = "";
                 }
-                name = Text.Fit(objectName, 255);
+                name = objectName;
             }
         }
-        nameText.handle_message(TEXT_SET_TEXT, name, 0);
-        nameText.handle_message(WIN_HIDE, !visible, 0);
-        subTargetText.handle_message(TEXT_SET_TEXT, group, 0);
-        subTargetText.handle_message(WIN_HIDE, !visible, 0);
+        nameText.replace_text(name);
+        nameText.set_shown(visible);
+        subTargetText.replace_text(group);
+        subTargetText.set_shown(visible);
     }
 
     public override void object_changed()
@@ -1067,7 +1067,7 @@ public partial class HUD_Target
         Win3D? scanner = Win3D_Find("NN_Scanner");
         if (scanner != null)
         {
-            scanner.handle_command(WIN_COMMAND_HIDE, 0, 0);
+            scanner.handle_command(WIN_COMMAND_HIDE, null, 0);
         }
 
         if (viewObject.get() != null)
@@ -1082,27 +1082,27 @@ public partial class HUD_Target
                 subTargetText != null)
             {
                 RGBA color = NeuroNet_GetObjectColor(watched_object(), view_object());
-                nameText.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
-                subTargetText.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
+                nameText.set_custom_color(color, true);
+                subTargetText.set_custom_color(color, true);
             }
-            nameText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
-            subTargetText!.handle_message(TEXT_TYPE, 1, TYPE_SPEED);
+            nameText!.type_out(TYPE_SPEED);
+            subTargetText!.type_out(TYPE_SPEED);
             partCount = list_parts(parts);
 
-            hardpoints.clear();
+            hardpoints.Clear();
             int instance = viewObject.get()!.get_index();
-            int arch = DALib.Engine.GetInstanceArchetype(instance);
-            DALib.Engine.ReleaseArchetype(arch);
-            DALib.Hardpoint.EnumerateHardpoints(name => AddHardpoint(name, this), arch);
+            int arch = EngineHost.Engine.GetInstanceArchetype(instance);
+            EngineHost.Engine.ReleaseArchetype(arch);
+            EngineHost.Hardpoint.EnumerateHardpoints(name => AddHardpoint(name, this), arch);
             int child = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            while ((child = DALib.Engine.GetInstanceChildNext(viewObject.get()!.get_index(), global::Liberty.Engine.Scene.EngineFlags.None, child)) !=
+            while ((child = EngineHost.Engine.GetInstanceChildNext(viewObject.get()!.get_index(), global::Liberty.Engine.Scene.EngineFlags.None, child)) !=
                 global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
-                arch = DALib.Engine.GetInstanceArchetype(child);
-                DALib.Engine.ReleaseArchetype(arch);
-                DALib.Hardpoint.EnumerateHardpoints(name => AddHardpoint(name, this), arch);
+                arch = EngineHost.Engine.GetInstanceArchetype(child);
+                EngineHost.Engine.ReleaseArchetype(arch);
+                EngineHost.Hardpoint.EnumerateHardpoints(name => AddHardpoint(name, this), arch);
             }
-            scanPoints = hardpoints.size();
+            scanPoints = hardpoints.Count;
             scanNext = 0;
 
             hostile = false;
@@ -1140,7 +1140,7 @@ public partial class HUD_Target
         CArchGroup? group = @object.archGroupManager.FindByID(flash.subObj);
         if (group != null)
         {
-            ids = NeuroNet_GetTypeName(group.GetCollisionGroupType());
+            ids = NeuroNet_GetTypeName((ObjectType)group.GetCollisionGroupType());
         }
         else
         {
@@ -1218,9 +1218,9 @@ public partial class HUD_Target
         }
     }
 
-    public int list_parts(StdMap<ushort, int> parts)
+    public int list_parts(SortedDictionary<ushort, int> parts)
     {
-        parts.clear();
+        parts.Clear();
         CEqObj? @object = CEqObj.cast(view_object());
         if (@object != null)
         {
@@ -1231,7 +1231,7 @@ public partial class HUD_Target
                 parts[group.GetID()] = group.GetRootIndex();
             }
 
-            CEquipTraverser equips = new((int)(CEquip.ATTACHED_TYPES & ~CEquip.SHIELD_TYPE));
+            CEquipTraverser equips = new((EquipType.ATTACHED & ~EquipType.SHIELD));
             for (CEquip? equip = @object.equipManager.Traverse(equips); equip != null;
                  equip = @object.equipManager.Traverse(equips))
             {
@@ -1242,7 +1242,7 @@ public partial class HUD_Target
                 }
             }
         }
-        return parts.size();
+        return parts.Count;
     }
 
     public void next_scan_point(ref Vector point)
@@ -1264,7 +1264,7 @@ public partial class HUD_Target
             return;
         }
 
-        Vector world = DALib.Engine.GetTransform(instance).RotateTranslate(info.Point);
+        Vector world = EngineHost.Engine.GetTransform(instance).RotateTranslate(info.Point);
         if (!camera.vector_to_screen(ref point, world))
         {
             point.X = camera.center_x;
@@ -1378,7 +1378,7 @@ public partial class HUD_Target
         {
             return;
         }
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (@object.get_type(ref type) != 0 || (type & OBJ_SHIPS) == 0)
         {
             return;
@@ -1413,12 +1413,12 @@ internal static partial class HUD_Target_cpp
     internal static void StopTrade()
     {
         Globals.g_pServer.StopTradeRequest(clientID);
-        Globals.g_pServer.TerminateTrade(clientID, 0);
+        Globals.g_pServer.TerminateTrade(clientID, TradeResult.STOPPED);
         tradeRequestSent = false;
     }
 
     internal static void AddHardpoint(string? name, object? context)
     {
-        ((HUD_Target)context!).hardpoints.push_back(name!);
+        ((HUD_Target)context!).hardpoints.Add(name!);
     }
 }

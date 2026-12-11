@@ -1,4 +1,8 @@
 
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
 namespace Liberty.Client;
 using static Liberty.Client.CharCreate_cpp;
 
@@ -50,7 +54,7 @@ public partial class PagePilotSelect
         base.on_close();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         base.setup(parent, 0);
         nextState = 0;
@@ -92,8 +96,8 @@ public partial class PagePilotSelect
         camera.set_fovx((pane.X1 - pane.X0) * interfaceCamera.FovX / width);
         camera.set_clip(1.0f, 100.0f);
 
-        back.Arrow()!.text.nodes.clear();
-        back.Arrow()!.text.nodes.push_back(new RDLNodePtr(new RDLRefNode(backText)));
+        back.Arrow()!.text.nodes.Clear();
+        back.Arrow()!.text.nodes.Add(new RDLNodePtr(new RDLRefNode(backText)));
         back.Arrow()!.rebuild();
 
         startingDesc.Arrow()!.set_auto_scroll_bar(true);
@@ -103,9 +107,9 @@ public partial class PagePilotSelect
         characterName.Arrow()!.set_max_length(24 - 1);
         characterName.Arrow()!.add_invalid_chars(invalidChars, invalidChars.Length + 1);
         characterName.Arrow()!.set_use_style(true);
-        characterName.Arrow()!.get_style().nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
-        characterName.Arrow()!.get_prefix().nodes.push_back(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
-        characterName.Arrow()!.get_prefix().nodes.push_back(new RDLNodePtr(new TextNode(" ", -1)));
+        characterName.Arrow()!.get_style().nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        characterName.Arrow()!.get_prefix().nodes.Add(new RDLNodePtr(new JustifyNode(JUSTIFY_CENTER)));
+        characterName.Arrow()!.get_prefix().nodes.Add(new RDLNodePtr(new TextNode(" ", -1)));
         characterName.Arrow()!.set_outline(true);
         characterName.Arrow()!.set_outline_color(colorLightBlueAlpha);
         characterName.Arrow()!.set_vertical_align(RICHTEXT_ALIGN_CENTER);
@@ -128,7 +132,7 @@ public partial class PagePilotSelect
 
     public void update_text()
     {
-        characterName.Arrow()!.reset_text(CharacterName(ref info));
+        characterName.Arrow()!.reset_text(info.name);
 
         startingDesc.Arrow()!.clear();
         startingDesc.Arrow()!.append(new StyleNode(RICHTEXT_CENTERED_HEADING_STYLE));
@@ -148,7 +152,7 @@ public partial class PagePilotSelect
             startingDesc.Arrow()!.append(new ParagraphNode());
             startingDesc.Arrow()!.append(new StyleNode(RICHTEXT_TEXT_STYLE));
             startingDesc.Arrow()!.append(new JustifyNode(JUSTIFY_CENTER));
-            string money = CFormat.Sprintf("%d", package.money);
+            string money = package.money.ToString(CultureInfo.InvariantCulture);
             startingDesc.Arrow()!.append(new TextNode(money, -1));
             startingDesc.Arrow()!.append(new ParagraphNode());
             startingDesc.Arrow()!.append(new ParagraphNode());
@@ -162,7 +166,7 @@ public partial class PagePilotSelect
             startingDesc.Arrow()!.append(new ParagraphNode());
             startingDesc.Arrow()!.append(new ParagraphNode());
 
-            packageText.nodes.clear();
+            packageText.nodes.Clear();
             if (RichText_ReadInfocard((uint)package.stridDesc, packageText))
             {
                 startingDesc.Arrow()!.append(new StyleNode(RICHTEXT_TEXT_STYLE));
@@ -179,15 +183,14 @@ public partial class PagePilotSelect
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s",
-                "Lancer/Interface/CharCreate.cpp", 288, "Failed to retrieve pilot information.\n");
+            GameLog.Warning("Lancer/Interface/CharCreate.cpp(288) : WARNING:General:Failed to retrieve pilot information.\n");
         }
     }
 
     public void create()
     {
-        ReadName(characterName.ToT(), ref info);
-        if (info.name[0] == 0)
+        ReadName(characterName.ToT(), info);
+        if (info.name.Length == 0)
         {
             return;
         }
@@ -212,13 +215,13 @@ public partial class PagePilotSelect
         }
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == TEXTMSGBUTTON_CLICKED)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_SELECT_ITEM);
-            ReadName(characterName.ToT(), ref info);
-            switch (wParam.Value)
+            ReadName(characterName.ToT(), info);
+            switch (value)
             {
                 case TEXTMSGBUTTON_BACK:
                     choice = -1;
@@ -287,15 +290,15 @@ public partial class PagePilotSelect
                 Vector left = new Vector((float)time, 0.0f, 0.0f);
                 Vector right = new Vector((float)(-time), 0.0f, 0.0f);
                 Vector down = new Vector(0.0f, (float)time, 0.0f);
-                back.Arrow()!.handle_message(WIN_SET_OFFSET, MsgArg.Of(left), 0);
-                selectShip.Arrow()!.handle_message(WIN_SET_OFFSET, MsgArg.Of(right), 0);
+                back.Arrow()!.set_model_offset(left);
+                selectShip.Arrow()!.set_model_offset(right);
                 dataFrame.Arrow()!.move_to(framePosition + down);
             }
             else
             {
                 Vector none = new Vector(0.0f, 0.0f, 0.0f);
-                back.Arrow()!.handle_message(WIN_SET_OFFSET, MsgArg.Of(none), 0);
-                selectShip.Arrow()!.handle_message(WIN_SET_OFFSET, MsgArg.Of(none), 0);
+                back.Arrow()!.set_model_offset(none);
+                selectShip.Arrow()!.set_model_offset(none);
                 dataFrame.Arrow()!.move_to(framePosition);
                 characterName.Arrow()!.show();
                 baseCostume.Arrow()!.show();
@@ -321,8 +324,8 @@ public partial class PagePilotSelect
             Vector left = new Vector((float)time, 0.0f, 0.0f);
             Vector right = new Vector((float)(-time), 0.0f, 0.0f);
             Vector down = new Vector(0.0f, (float)time, 0.0f);
-            back.Arrow()!.handle_message(WIN_SET_OFFSET, MsgArg.Of(left), 0);
-            selectShip.Arrow()!.handle_message(WIN_SET_OFFSET, MsgArg.Of(right), 0);
+            back.Arrow()!.set_model_offset(left);
+            selectShip.Arrow()!.set_model_offset(right);
             dataFrame.Arrow()!.move_to(framePosition + down);
             if (time <= -0.9)
             {
@@ -376,40 +379,30 @@ internal static partial class CharCreate_cpp
     internal const uint IDS_SHIP_HEADING = 0x6006E;
     internal const uint IDS_MONEY_HEADING = 0x60063;
     internal const uint IDS_TITLE = 0x60034;
-    internal static string invalidChars { get; set => field = Text.Fit(value, 4); } = " \t\r\n";
-    internal static string higeneko { get; set => field = Text.Fit(value, 4); } = "\x3072\x3052\x306D\x3053";
+    internal const string invalidChars = " \t\r\n";
+    internal const string higeneko = "\x3072\x3052\x306D\x3053";
 
-    internal static string? CharacterName(ref SCreateCharacterInfo info)
+    internal static void ReadName(UITextEdit? edit, SCreateCharacterInfo info)
     {
-        return Text.FromWide((global::System.ReadOnlySpan<ushort>)info.name);
-    }
-
-    internal static void ReadName(UITextEdit? edit, ref SCreateCharacterInfo info)
-    {
-        string name = CharacterName(ref info)!;
-        edit!.get_text(ref name, 24);
-        global::System.Span<ushort> buffer = info.name;
-        for (int i = 0; i < name.Length; i++)
-            buffer[i] = name[i];
-        buffer[name.Length] = 0;
+        string name = info.name;
+        edit!.get_text(ref name, SCreateCharacterInfo.NAME_CHARS + 1);
+        info.name = FieldText(name, SCreateCharacterInfo.NAME_CHARS);
         if (string.CompareOrdinal(name, "higeneko") == 0)
         {
             name = higeneko;
-            for (int i = 0; i < name.Length; i++)
-                buffer[i] = name[i];
-            buffer[name.Length] = 0;
+            info.name = name;
             edit.reset_text(name);
         }
     }
 
     internal static void ReadText(uint ids, RenderDisplayList list)
     {
-        list.nodes.clear();
+        list.nodes.Clear();
         RichText_ReadInfocard(ids, list);
         RichText_RemoveLastParagraph(list);
     }
 
-    internal static void PlayAnimations(EngineCharacter character, StdVector<string> names)
+    internal static void PlayAnimations(EngineCharacter character, IEnumerable<string> names)
     {
         foreach (string name in names)
         {
@@ -417,7 +410,7 @@ internal static partial class CharCreate_cpp
         }
     }
 
-    internal static void RestartAnimations(EngineCharacter character, StdVector<string> names)
+    internal static void RestartAnimations(EngineCharacter character, IEnumerable<string> names)
     {
         PlayAnimations(character, names);
         character.advance(0.1f);

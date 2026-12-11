@@ -1,4 +1,5 @@
 
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.Gamecam_cpp;
 
@@ -26,7 +27,7 @@ public partial class GameCamera
         {
             return false;
         }
-        if (CRuntime.StrICmp(name, "fovx") == 0 || CRuntime.StrICmp(name, "fovy") == 0)
+        if (string.Equals(name, "fovx", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "fovy", StringComparison.OrdinalIgnoreCase))
         {
             fov = FovX;
         }
@@ -66,7 +67,7 @@ public partial class GameCamera
 
     public void clear()
     {
-        uint mask = 0;
+        global::Liberty.Graphics.ClearFlags mask = 0;
         bool letterbox = false;
         float red = 0.0f;
         float green = 0.0f;
@@ -88,11 +89,11 @@ public partial class GameCamera
             {
                 glClearColor(red, green, blue, 1.0f);
             }
-            mask = GL_COLOR_BUFFER_BIT;
+            mask = global::Liberty.Graphics.ClearFlags.Color;
         }
         if (clearDepth)
         {
-            mask |= GL_DEPTH_BUFFER_BIT;
+            mask |= global::Liberty.Graphics.ClearFlags.Depth;
         }
         if (mask != 0)
         {
@@ -102,7 +103,7 @@ public partial class GameCamera
             {
                 glViewportCamera(this);
                 glClearColor(red, green, blue, 1.0f);
-                glClear(GL_COLOR_BUFFER_BIT);
+                glClear(global::Liberty.Graphics.ClearFlags.Color);
             }
         }
     }
@@ -128,7 +129,7 @@ public partial class GameCamera
         cameraNebula = null;
         cameraNebulaState = NEBULA_NONE;
         cameraNebulaFadeSq = 0.0f;
-        if (GetConfigOption((int)CONFIG_EFFECTS) == 0 || GetConfigOption((int)CONFIG_NEBULA) == 0)
+        if (!ConfigOptionOn(CONFIG_EFFECTS) || !ConfigOptionOn(CONFIG_NEBULA))
         {
             return;
         }
@@ -180,7 +181,7 @@ public partial class GameCamera
     {
         float fadeSq = cameraFadeDistance * cameraFadeDistance;
         float nearSq = (float)((cameraFadeDistance * 0.25) * (cameraFadeDistance * 0.25));
-        if (GetConfigOption((int)CONFIG_EFFECTS) == 0 || GetConfigOption((int)CONFIG_ASTEROID_EXT) == 0)
+        if (!ConfigOptionOn(CONFIG_EFFECTS) || !ConfigOptionOn(CONFIG_ASTEROID_EXT))
         {
             return;
         }
@@ -235,7 +236,7 @@ public partial class GameCamera
     public void find_planet_rings()
     {
         float fadeSq = (cameraFadeDistance - 5000.0f) * (cameraFadeDistance - 5000.0f);
-        if (GetConfigOption((int)CONFIG_EFFECTS) == 0)
+        if (!ConfigOptionOn(CONFIG_EFFECTS))
         {
             return;
         }
@@ -266,11 +267,9 @@ public partial class GameCamera
             for (int i = 0; i < count; i++)
             {
                 float radius = ring.get_piece_radius(i);
-                ref Vector position = ref ring.get_piece_position(i);
-                if (global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref position))
+                if (ring.get_piece_position(i) is not Vector position)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/Gamecam.cpp", 444,
-                        "ring piece returned null position pointer");
+                    GameLog.Error("Lancer/space/Gamecam.cpp(444) : ERROR:General:ring piece returned null position pointer");
                     continue;
                 }
                 if (ObjectVisibility(inverse.RotateTranslate(position), radius) < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible)
@@ -299,12 +298,12 @@ public partial class GameCamera
         }
     }
 
-    public virtual void render(uint flags)
+    public virtual void render(SceneParts flags)
     {
         render_Own(flags);
     }
 
-    public void render_Own(uint flags)
+    public void render_Own(SceneParts flags)
     {
         Ship? player = (Ship?)Space_GetPlayer();
         if (player != null && (player.jumpState == 2 || player.jumpState == 3))
@@ -316,8 +315,8 @@ public partial class GameCamera
                 set_fovx(fov);
             }
             player.jumpEffect!.draw(this);
-            player.draw(this, new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Undetermined, -1), in global::System.Runtime.CompilerServices.Unsafe.NullRef<Transform>(), null);
-            if (GetConfigOption((int)CONFIG_EFFECTS) != 0)
+            player.draw(this, new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Undetermined, -1), null);
+            if (ConfigOptionOn(CONFIG_EFFECTS))
             {
                 Effect_DrawList(this, (float)Timing_GetDelta(), EFT_JUMP_EFFECTS);
                 Effect_DrawList(this, (float)Timing_GetDelta(), EFT_ENGINE_FIRE);
@@ -357,7 +356,7 @@ public partial class GameCamera
         set_clip(ZNear, farClip);
         ZItem.zitemList.farDistance = farClip;
 
-        if (GetConfigOption((int)CONFIG_OBJECTS) != 0 && GetConfigOption((int)CONFIG_SOLAR) != 0)
+        if (ConfigOptionOn(CONFIG_OBJECTS) && ConfigOptionOn(CONFIG_SOLAR))
         {
             ISpatialPartition? spatial = clientObjDB!.get_spatial(OBJ_SOLARS);
             if (spatial != null)
@@ -381,53 +380,53 @@ public partial class GameCamera
                 ZItem.zitemList.add_object(HUD_GetObject(i), this);
             }
         }
-        if ((flags & (uint)RenderFlags.RENDER_LARGE_OBJECTS) != 0 && GetConfigOption((int)CONFIG_SOLAR) != 0 && GetConfigOption((int)CONFIG_OBJECTS) != 0)
+        if ((flags & SceneParts.LargeObjects) != 0 && ConfigOptionOn(CONFIG_SOLAR) && ConfigOptionOn(CONFIG_OBJECTS))
         {
             ObjDB_LargeObjects objects = new ObjDB_LargeObjects();
             for (GameObject? @object = objects.first(); @object != null; @object = objects.next())
             {
-                if (GetConfigOption((int)CONFIG_PLANETS) != 0 || !CSolar.cast(@object)!.is_planetary())
+                if (ConfigOptionOn(CONFIG_PLANETS) || !CSolar.cast(@object)!.is_planetary())
                 {
                     ZItem.zitemList.add_object(@object, this);
                 }
             }
         }
-        if (GetConfigOption((int)CONFIG_OBJECTS) != 0)
+        if (ConfigOptionOn(CONFIG_OBJECTS))
         {
-            if ((flags & (uint)RenderFlags.RENDER_SHIPS) != 0 && GetConfigOption((int)CONFIG_SHIPS) != 0)
+            if ((flags & SceneParts.Ships) != 0 && ConfigOptionOn(CONFIG_SHIPS))
             {
                 ZItem.zitemList.add_objects((int)OBJDB_SHIP, this);
             }
-            if ((flags & (uint)RenderFlags.RENDER_PROJECTILES) != 0 && GetConfigOption((int)CONFIG_PROJECTILES) != 0)
+            if ((flags & SceneParts.Projectiles) != 0 && ConfigOptionOn(CONFIG_PROJECTILES))
             {
                 ZItem.zitemList.add_objects((int)OBJDB_GUIDED, this);
                 ZItem.zitemList.add_objects((int)OBJDB_MINE, this);
                 ZItem.zitemList.add_objects((int)OBJDB_COUNTERMEASURE, this);
             }
-            if ((flags & (uint)RenderFlags.RENDER_LOOT) != 0 && GetConfigOption((int)CONFIG_DEBRIS) != 0)
+            if ((flags & SceneParts.Loot) != 0 && ConfigOptionOn(CONFIG_DEBRIS))
             {
                 ZItem.zitemList.add_objects((int)OBJDB_LOOT, this);
             }
-            if ((flags & (uint)RenderFlags.RENDER_OBJECTS) != 0 && GetConfigOption((int)CONFIG_DEBRIS) != 0)
+            if ((flags & SceneParts.Objects) != 0 && ConfigOptionOn(CONFIG_DEBRIS))
             {
                 ZItem.zitemList.add_objects((int)OBJDB_OBJECT, this);
             }
         }
         ZItem.zitemList.sort();
 
-        ClientDALib.Pipeline!.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
-        if (cameraNebulaState != NEBULA_INSIDE && GetConfigOption((int)CONFIG_BACKGROUND) != 0 && (flags & (uint)RenderFlags.RENDER_BACKGROUND) != 0)
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
+        if (cameraNebulaState != NEBULA_INSIDE && ConfigOptionOn(CONFIG_BACKGROUND) && (flags & SceneParts.Background) != 0)
         {
             StarSys_DrawBackground(this);
         }
         ZItem.zitemList.draw_far(this);
         ZItem.zitemList.draw(this);
 
-        if ((flags & (uint)RenderFlags.RENDER_EFFECTS) != 0)
+        if ((flags & SceneParts.Effects) != 0)
         {
             EngineLight.disable_all();
-            ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
-            if (GetConfigOption((int)CONFIG_EFFECTS) != 0)
+            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
+            if (ConfigOptionOn(CONFIG_EFFECTS))
             {
                 if (cameraNebulaState != NEBULA_NONE)
                 {
@@ -446,7 +445,7 @@ public partial class GameCamera
             }
             draw_stars();
         }
-        ClientDALib.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
+        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
 
         RGB color2 = StarSys_GetBackgroundColor();
         if (cameraNebula != null && cameraNebula.get_fog_amount() >= 1.0f)
@@ -505,17 +504,6 @@ public partial class GameCamera
 
 internal static partial class Gamecam_cpp
 {
-    public enum RenderFlags : uint
-    {
-        RENDER_BACKGROUND = 0x0001,
-        RENDER_SHIPS = 0x0020,
-        RENDER_LARGE_OBJECTS = 0x0040,
-        RENDER_PROJECTILES = 0x0080,
-        RENDER_EFFECTS = 0x0100,
-        RENDER_OBJECTS = 0x0400,
-        RENDER_LOOT = 0x0800,
-    }
-
     public partial class ZItemNebula : ZItem.Zitem
     {
         public ZItemNebula(INebula? nebula, float distance)
@@ -571,7 +559,7 @@ internal static partial class Gamecam_cpp
 
     internal static bool StarsShown()
     {
-        return GetConfigOption((int)CONFIG_EFFECTS) != 0 && GetConfigOption((int)CONFIG_SUN) != 0 && GetConfigOption((int)CONFIG_SUN_EFFECTS) != 0;
+        return ConfigOptionOn(CONFIG_EFFECTS) && ConfigOptionOn(CONFIG_SUN) && ConfigOptionOn(CONFIG_SUN_EFFECTS);
     }
 
     internal static float EdgeDistanceSquared(Universe.IZone? zone, in Vector from, float inside)

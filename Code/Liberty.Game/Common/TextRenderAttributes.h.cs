@@ -1,7 +1,7 @@
 
 namespace Liberty.Game.Common;
 
-public partial class TextRenderAttributes : IClone<TextRenderAttributes>
+public partial class TextRenderAttributes
 {
     public TextRenderAttributes()
     {

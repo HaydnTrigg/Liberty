@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
 
 namespace Liberty.Client;
 using static Liberty.Client.PerfOptions_cpp;
@@ -110,20 +115,11 @@ public static partial class PerfOptions
         return enumValues[(int)type];
     }
 
-    public static void AddCallback(PerfOptions.CallbackClass? callback, int ids_name = 0)
-    {
-        GetCallbacks().emplace_back(callback!);
-        if (ids_name != 0)
-        {
-            callback!.ids_name = ids_name;
-        }
-    }
-
     public static PerfOptions.CallbackClass? FindCallback(string? name)
     {
-        foreach (PerfOptions.CallbackClass callback in GetCallbacks())
+        foreach (PerfOptions.CallbackClass callback in callbacks)
         {
-            if (CRuntime.StrCmp(name, callback.name) == 0)
+            if (callback.name == name)
             {
                 return callback;
             }
@@ -133,7 +129,7 @@ public static partial class PerfOptions
 
     public static PerfOptions.CallbackClass? FindCallback(int ids_name)
     {
-        foreach (PerfOptions.CallbackClass callback in GetCallbacks())
+        foreach (PerfOptions.CallbackClass callback in callbacks)
         {
             if (ids_name == callback.ids_name)
             {
@@ -150,8 +146,7 @@ public static partial class PerfOptions
 
     public static bool Load(string? file, DisplayMode? display)
     {
-        string path = "";
-        GetPath(ref path, file);
+        string path = GetPath(file!);
 
         global::System.Array.Clear(enumValues);
 
@@ -159,7 +154,7 @@ public static partial class PerfOptions
         int count = 0;
         int read = 0;
         INI_Reader ini = new();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return false;
         }
@@ -248,46 +243,45 @@ public static partial class PerfOptions
 
     public static void Save(string? file)
     {
-        string path = "";
-        GetPath(ref path, file);
-        CFile? f = CFile.fopen(path, "w");
-        if (f == null)
-        {
-            return;
-        }
-
-        StdList<PerfOptions.CallbackClass> list = GetCallbacks();
-        CFile.fprintf(f, "[PerfVersion]\nversion=%g\n", (double)PERF_VERSION);
-        CFile.fprintf(f, "SkipMachineWarnings=%s\n\n", clientConfig.skipMachineWarnings ? "TRUE" : "FALSE");
-        CFile.fprintf(f, "[PerfCount]\ncount=%g\n\n", (double)list.size());
-        CFile.fprintf(f, "[PerfOptions]\n");
+        List<PerfOptions.CallbackClass> list = callbacks;
+        StringBuilder text = new();
+        text.Append(CultureInfo.InvariantCulture, $"[PerfVersion]\r\nversion={PERF_VERSION}\r\n");
+        text.Append(CultureInfo.InvariantCulture, $"SkipMachineWarnings={(clientConfig.skipMachineWarnings ? "TRUE" : "FALSE")}\r\n\r\n");
+        text.Append(CultureInfo.InvariantCulture, $"[PerfCount]\r\ncount={list.Count}\r\n\r\n");
+        text.Append("[PerfOptions]\r\n");
         foreach (PerfOptions.CallbackClass callback in list)
         {
             float value = callback.applied;
             if (value >= 0.0f)
             {
-                CFile.fprintf(f, "%s = %.2f\n", callback.name, (double)value);
+                text.Append(CultureInfo.InvariantCulture, $"{callback.name} = {(double)value:F2}\r\n");
             }
         }
-        CFile.fprintf(f, "\n[Display]\n");
-        CFile.fprintf(f, "size= %d, %d\n", clientConfig.display.width, clientConfig.display.height);
-        CFile.fprintf(f, "color_bpp= %d\n", clientConfig.display.color_bpp);
-        CFile.fprintf(f, "depth_bpp= %d\n", clientConfig.display.depth_bpp);
-        CFile.fclose(f);
+        text.Append("\r\n[Display]\r\n");
+        text.Append(CultureInfo.InvariantCulture, $"size= {clientConfig.display.width}, {clientConfig.display.height}\r\n");
+        text.Append(CultureInfo.InvariantCulture, $"color_bpp= {clientConfig.display.color_bpp}\r\n");
+        text.Append(CultureInfo.InvariantCulture, $"depth_bpp= {clientConfig.display.depth_bpp}\r\n");
+        try
+        {
+            File.WriteAllText(GetPath(file!), text.ToString(), Encoding.Latin1);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     public static void Shutdown()
     {
-        foreach (PerfOptions.CallbackClass callback in GetCallbacks())
+        foreach (PerfOptions.CallbackClass callback in callbacks)
         {
             callback.Delete();
         }
-        GetCallbacks().clear();
+        callbacks.Clear();
     }
 
     public static void ApplyAll()
     {
-        foreach (PerfOptions.CallbackClass callback in GetCallbacks())
+        foreach (PerfOptions.CallbackClass callback in callbacks)
         {
             callback.update();
         }
@@ -301,9 +295,9 @@ public static partial class Globals
     {
         census.section("client.perf_options");
         int index = 0;
-        foreach (PerfOptions.CallbackClass callback in GetCallbacks())
+        foreach (PerfOptions.CallbackClass callback in callbacks)
         {
-            using CensusScope scope = new(census, "perf_option[%d]", index++);
+            using CensusScope scope = new(census, $"perf_option[{index++}]");
             census.text("name", callback.name);
             census.integer("ids_name", callback.ids_name);
             census.real("value", callback.value);
@@ -315,7 +309,7 @@ public static partial class Globals
         }
         for (int i = 0; i < (int)PerfOptions.EnumOptionType.NUM_ENUM_OPTIONS; i++)
         {
-            using CensusScope scope = new(census, "enum_option[%d]", i);
+            using CensusScope scope = new(census, $"enum_option[{i}]");
             census.real("value", enumValues[i]);
         }
     }
@@ -327,19 +321,52 @@ internal static partial class PerfOptions_cpp
     internal static float[] enumValues = new float[7];
     internal static int maxSubmittedSounds = 32;
 
-    internal static StdList<PerfOptions.CallbackClass>? GetCallbacks_callbacks;
+    internal static readonly List<PerfOptions.CallbackClass> callbacks =
+    [
+        new MaterialCallback("AtmosphereMaterialConfig", global::Liberty.Rendering.Materials.MaterialLibrary.AtmosphereOption) { ids_name = 1481 },
+        new MaterialCallback("HUDAnimConfig", global::Liberty.Rendering.Materials.MaterialLibrary.HudAnimationOption) { ids_name = 1630 },
+        new LODPerf { ids_name = 1493 },
+        new EnvironmentMapCallback { ids_name = 1623 },
+        new TextureDetailCallback { ids_name = 1624 },
+        new PerfOptions.EnumOption_SOUND_MAX_DIST_SCALE("sound_max_dist_scale") { ids_name = 1914 },
+        new SoundLODLevel { ids_name = 1915 },
+        new PerfOptions.EnumOption_USE_3D_SOUNDS("USE_3D_SOUNDS") { ids_name = 1918 },
+        new PerfOptions.CallbackClass("audio_music", Sound_SetMusicVolume) { ids_name = 1337 },
+        new PerfOptions.CallbackClass("audio_ambient", Sound_SetAmbientVolume) { ids_name = 1412 },
+        new PerfOptions.CallbackClass("audio_sfx", Sound_SetSfxVolume) { ids_name = 1336 },
+        new PerfOptions.CallbackClass("audio_interface", Sound_SetInterfaceVolume) { ids_name = 1411 },
+        new PerfOptions.CallbackClass("audio_voice", Sound_SetVoiceVolume) { ids_name = 1409 },
+        new PerfOptions.CallbackClass("rtc_performance", RtcSlider.set_slider) { ids_name = 1622 },
+        new PerfOptions.CallbackClass("general_graphics", SetGeneralGraphics),
+        new PerfOptions.CallbackClass("advanced_graphics", SetAdvancedGraphics),
+        new PerfOptions.CallbackClass("default_graphics", SetDefaultGraphics),
+        new PerfOptions.CallbackClass("skip_transition_scripts", ScriptSequence_SetTransitions) { ids_name = 1495 },
+        new PerfOptions.CallbackClass("enable_tooltips", SetEnableTooltips) { ids_name = 1400 },
+        new PerfOptions.CallbackClass("enable_rollover", SetEnableRollover) { ids_name = 1401 },
+        new PerfOptions.CallbackClass("cockpit", SetCockpit) { ids_name = 1498 },
+        new PerfOptions.EnumOption_USE_DYNAMIC_COMM_HEAD("USE_DYNAMIC_COMM_HEAD") { ids_name = 1585 },
+        new PerfOptions.EnumOption_DIFFICULTY_SCALE("DIFFICULTY_SCALE") { ids_name = 1407 },
+        new PerfOptions.CallbackClass("autohide_maneuver_bar", SetAutohideManeuverBar) { ids_name = 1555 },
+        new PerfOptions.CallbackClass("max_submitted_sounds", SetMaxSubmittedSounds) { ids_name = 1671 },
+        new PerfOptions.CallbackClass("run_in_background", SetRunInBackground) { ids_name = PerfOptions.IDS_RUN_IN_BACKGROUND, value = 1.0f },
+        new RenderMgr_cpp.GammaCallback(),
+        new RenderMgr_cpp.DitherControlCallback(),
+        new RenderMgr_cpp.MipFilterControlCallback(),
+        new mouse_cpp.MouseSpeedOption(),
+        new PerfOptions.CallbackClass("Asteroids", CliAsteroid_cpp.CliAsteroid_SetDetail) { ids_name = 1404 },
+        new Effect_cpp.GenericEffectPerf { ids_name = 1483 },
+        new PerfOptions.CallbackClass("TurnSensitivity", HUD_cpp.SetTurnSensitivity) { ids_name = 1556 },
+        new PerfOptions.CallbackClass("Nebula", Nebula_SetDetail) { ids_name = 1405 },
+        new SpaceDust_cpp.SpaceDustPerf(),
+        new PerfOptions.CallbackClass("SunEffect", StarEffects_cpp.StarEffects_SetDetail) { ids_name = 1482 },
+        new PerfOptions.CallbackClass("star_sphere", StarSys_cpp.SetStarSphereDetail) { ids_name = StarSys_cpp.IDS_STAR_SPHERE },
+    ];
 
-    internal static StdList<PerfOptions.CallbackClass> GetCallbacks()
-    {
-        GetCallbacks_callbacks ??= new StdList<PerfOptions.CallbackClass>();
-        return GetCallbacks_callbacks;
-    }
-
-    internal static void GetPath(ref string path, string? file)
+    internal static string GetPath(string file)
     {
         string dir = "";
         GetUserDataPath(ref dir);
-        path = CRuntime._makepath(null, dir, file, null);
+        return Path.Combine(dir, file);
     }
 
     internal static void SetEnableTooltips(float value)
@@ -357,13 +384,6 @@ internal static partial class PerfOptions_cpp
     internal static void SetRunInBackground(float value)
     {
         clientConfig.runInactive = value > 0.5;
-    }
-
-    internal static PerfOptions.CallbackClass? MakeRunInBackgroundOption()
-    {
-        PerfOptions.CallbackClass option = new("run_in_background", SetRunInBackground);
-        option.value = 1.0f;
-        return option;
     }
 
     internal static void SetAutohideManeuverBar(float value)
@@ -396,11 +416,11 @@ internal static partial class PerfOptions_cpp
 
         public override void apply(float v)
         {
-            if (ClientDALib.MaterialLib != null)
+            if (RenderHost.Started)
             {
                 uint on = v > 0.999 ? 1u : 0u;
-                ClientDALib.MaterialLib.SetGlobalOption(option, on);
-                ClientDALib.MaterialLib.UpdateLibrary(0, 0.0f);
+                RenderHost.Batcher.SetGlobalOption(option, on);
+                RenderHost.Batcher.UpdateLibrary(0, 0.0f);
             }
         }
 
@@ -452,9 +472,9 @@ internal static partial class PerfOptions_cpp
         public override void apply(float v)
         {
             uint cubemaps = 0;
-            if (v > 0.0f && ClientDALib.Pipeline != null)
+            if (v > 0.0f && RenderHost.Started)
             {
-                ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out cubemaps);
+                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out cubemaps);
             }
             enumValues[(int)PerfOptions.EnumOptionType.USE_ENVIRONMENT_MAPS] = cubemaps != 0 ? v : 0.0f;
         }
@@ -470,7 +490,7 @@ internal static partial class PerfOptions_cpp
         {
             bool oldDevice = false;
             uint ability = 0;
-            if (ClientDALib.Pipeline != null && ClientDALib.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability) >= global::Liberty.Graphics.GraphicsResult.Ok)
+            if (RenderHost.Started && RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability) >= global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 oldDevice = (ability & 0xFFF00000) < 0x01100000;
             }
@@ -478,22 +498,22 @@ internal static partial class PerfOptions_cpp
             bool allow32Bit = v > 0.5;
             bool detailTextures = v > 0.4;
             bool emissiveTextures = v > 0.3;
-            if (ClientDALib.MaterialLib != null)
+            if (RenderHost.Started)
             {
                 uint value = detailTextures ? 1u : 0u;
-                ClientDALib.MaterialLib.SetGlobalOption(global::Liberty.Rendering.Materials.MaterialLibrary.DetailTextureOption, value);
+                RenderHost.Batcher.SetGlobalOption(global::Liberty.Rendering.Materials.MaterialLibrary.DetailTextureOption, value);
                 value = emissiveTextures ? 1u : 0u;
-                ClientDALib.MaterialLib.SetGlobalOption(global::Liberty.Rendering.Materials.MaterialLibrary.EmissiveTextureOption, value);
-                ClientDALib.MaterialLib.UpdateLibrary(0, 0.0f);
+                RenderHost.Batcher.SetGlobalOption(global::Liberty.Rendering.Materials.MaterialLibrary.EmissiveTextureOption, value);
+                RenderHost.Batcher.UpdateLibrary(0, 0.0f);
             }
-            if (ClientDALib.TextureLib != null)
+            if (RenderHost.Textures != null)
             {
-                ClientDALib.TextureLib.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, highDetail ? 0u : 0x80u);
+                RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, highDetail ? 0u : 0x80u);
             }
             base.apply(highDetail ? 1.0f : 0.0f);
-            if (ClientDALib.Pipeline != null)
+            if (RenderHost.Started)
             {
-                ClientDALib.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, allow32Bit ? 1u : 0u);
+                RenderHost.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, allow32Bit ? 1u : 0u);
             }
         }
     }

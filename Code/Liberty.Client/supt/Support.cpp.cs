@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 using static Liberty.Client.Support_cpp;
@@ -30,7 +31,7 @@ public static partial class Globals
         Player_SetLocation(location);
         MissionBriefing_SetBase(@base);
         LightsCamera_LoadBulbTextures();
-        SoundArch_LoadClasses(BASE_SOUND_CLASSES);
+        SoundArch_LoadClasses(SoundClasses.Gameflow);
         RefreshLoadingProgress();
         Sound_SetViewMode(BASE_VIEW_MODE);
         RefreshLoadingProgress();
@@ -90,7 +91,7 @@ public static partial class Globals
         ObjectDeformable_ReleaseSharedModel();
         CharacterInfo_ResetScripts();
         Sound_Shutdown();
-        SoundArch_ReleaseClasses(BASE_SOUND_CLASSES);
+        SoundArch_ReleaseClasses(SoundClasses.Gameflow);
         LightsCamera_ReleaseBulbTextures();
         archetypeCache.release();
         Player_SetBase(0);
@@ -129,9 +130,9 @@ public static partial class Globals
         {
             glViewportCamera(null);
             glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            glClear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
             locationController.draw_current_room();
-            glClear(GL_DEPTH_BUFFER_BIT);
+            glClear(global::Liberty.Graphics.ClearFlags.Depth);
             glDepthFunc(global::Liberty.Graphics.D3D8Values.CompareLessEqual);
             Win3D_Draw();
             if (!Timing_IsSuspended())
@@ -175,7 +176,6 @@ public static partial class Globals
 
 internal static partial class Support_cpp
 {
-    internal const int BASE_SOUND_CLASSES = 2;
     internal const int BASE_VIEW_MODE = 3;
     internal static bool scriptLaunch = false;
     internal static bool shipLaunch = false;
@@ -193,10 +193,9 @@ internal static partial class Support_cpp
         float seconds = (float)dt;
         locationController.update(seconds);
 
-        StdList<SupportObject?> objects = SupportObject.all()!;
-        for (var it = objects.begin(); it != objects.end(); ++it)
+        for (LinkedListNode<SupportObject?>? node = SupportObject.all()!.First; node != null; node = node.Next)
         {
-            SupportObject? @object = it.Value;
+            SupportObject? @object = node.Value;
             if (!@object!.skip_update)
             {
                 @object.update(dt);

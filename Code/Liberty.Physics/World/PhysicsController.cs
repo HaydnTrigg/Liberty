@@ -38,7 +38,7 @@ public sealed class PhysicsController : IVP_Controller_Dependent
 	{
 		if (cores.len() > 0)
 		{
-			IVP_Controller_Manager.remove_controller_from_environment(this, IVP_TRUE);
+			IVP_Controller_Manager.remove_controller_from_environment(this, true);
 			cores.clear();
 		}
 	}

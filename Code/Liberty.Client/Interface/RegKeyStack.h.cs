@@ -120,7 +120,16 @@ public partial class RegKeyStack : global::System.IDisposable
         {
             return false;
         }
-        return CRuntime.RegDeleteKey(parent, name ?? "");
+        try
+        {
+            parent.DeleteSubKey(name ?? "", throwOnMissingSubKey: true);
+            return true;
+        }
+        catch (global::System.Exception exception) when (exception is global::System.ArgumentException or global::System.InvalidOperationException or
+            global::System.UnauthorizedAccessException or global::System.IO.IOException or global::System.Security.SecurityException)
+        {
+            return false;
+        }
     }
 
     public int get_string_size(string? name)
@@ -181,7 +190,7 @@ public partial class RegKeyStack : global::System.IDisposable
             {
                 return false;
             }
-            value = CRuntime.atoi(text);
+            value = LeadingNumber.Integer(text);
         }
         else
         {

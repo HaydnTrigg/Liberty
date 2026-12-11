@@ -1,4 +1,7 @@
 
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_ShipTrader_cpp;
 
@@ -54,12 +57,12 @@ internal static partial class NN_ShipTrader_cpp
             NavBar_ShowInventoryItem(package);
         }
 
-        private int find_package(MsgArg control)
+        private int find_package(WinControl? control)
         {
             for (int i = 0; i < count; i++)
             {
-                if (control == MsgArg.Of(buttons[i])
-                    || control == MsgArg.Of(texts[i]))
+                if (control == buttons[i]
+                    || control == texts[i])
                     return i;
             }
             return -1;
@@ -107,14 +110,14 @@ internal static partial class NN_ShipTrader_cpp
 
     public partial class NN_ShipTrader
     {
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             string name;
             string buffer = "";
             Vector zero = new Vector(0.0f, 0.0f, 0.0f);
 
             LocationMarket? market = locationController.get_market(locationController.@base);
-            StdList<LocationMarketGood?> list = new();
+            List<LocationMarketGood> list = [];
             count = market!.find_goods(list, GoodInfo.SHIP);
             if (count == 0)
                 return false;
@@ -130,14 +133,13 @@ internal static partial class NN_ShipTrader_cpp
 
             if (count > PACKAGE_COUNT)
                 count = PACKAGE_COUNT;
-            StdList<LocationMarketGood?>.Iterator it = list.begin();
-            for (int i = 0; i < count; i++, ++it)
+            for (int i = 0; i < count; i++)
             {
                 Package package = packages[i];
                 int ids = 0;
                 int price = 0;
                 package.index = i;
-                package.good = it.Value!.info.goodID;
+                package.good = list[i].info.goodID;
                 package.info = GoodList.find_by_id(package.good);
                 package.shipClass = 0;
                 GoodInfo? hull = package.info != null ? GoodList.find_by_id(package.info.hullGoodID) : null;
@@ -165,7 +167,7 @@ internal static partial class NN_ShipTrader_cpp
                         GoodInfo? shipGood = goodList.find_by_ship_arch(hull.shipGoodID);
                         if (shipGood != null)
                         {
-                            name = Text.Fit(CFormat.Sprintf("ShipTraderShipMesh%d", i), 255);
+                            name = $"ShipTraderShipMesh{i}";
                             models[i] = create_static(name, shipGood.itemIcon, new Vector(0.277f, 0.13f - i * 0.068f, -1.288f),
                                 null, new Vector(0.036f, 0.041f, 0.0f), false, false, false, true, true, true, 80);
                             models[i]!.pickable = false;
@@ -175,23 +177,23 @@ internal static partial class NN_ShipTrader_cpp
                 }
 
                 float dy = i * 0.068f;
-                name = Text.Fit(CFormat.Sprintf("ShipTraderShipNameIconFrame%d", i), 255);
+                name = $"ShipTraderShipNameIconFrame{i}";
                 texts[i] = create_button(name, "ui_select_item", new Vector(0.916f, -0.2f - dy, 0.0f),
                     new Vector(0.035f, 0.0335f, 0.0f), false, 0, 0, 0);
-                name = Text.Fit(CFormat.Sprintf("ShipTraderShipNameFrame%d", i), 255);
+                name = $"ShipTraderShipNameFrame{i}";
                 buttons[i] = create_button(name, "ui_select_item", new Vector(1.098f, -0.2f - dy, 0.0f),
                     new Vector(0.138f, 0.034f, 0.0f), false, 0, 0, 0);
-                name = Text.Fit(CFormat.Sprintf("ShipTraderShipName%d", i), 255);
+                name = $"ShipTraderShipName{i}";
                 names[i] = create_text(name, "ItemName", new Vector(0.97f, -0.167f - dy, 0.0f), null, 0.264f, 0.03f, ids, 0, 0, true);
                 package.name = ids;
-                name = Text.Fit(CFormat.Sprintf("ShipTraderShipClass%d", i), 255);
+                name = $"ShipTraderShipClass{i}";
                 classTexts[i] = create_text(name, "ItemName", new Vector(0.97f, -0.195f - dy, 0.0f), null, 0.15f, 0.03f,
                     (int)SHIP_CLASS_NAMES[package.shipClass], 0, 0, true);
-                name = Text.Fit(CFormat.Sprintf("ShipTraderShipPrice%d", i), 255);
+                name = $"ShipTraderShipPrice{i}";
                 priceTexts[i] = create_text(name, "ItemName", new Vector(1.078f, -0.195f - dy, 0.0f), null, 0.153f, 0.03f,
                     ids, 2, 0, true);
                 FormatNumber(ref buffer, price, -1);
-                priceTexts[i]!.handle_message(TEXT_SET_TEXT, buffer, 0);
+                priceTexts[i]!.replace_text(buffer);
                 package.price = price;
             }
 
@@ -211,7 +213,7 @@ internal static partial class NN_ShipTrader_cpp
             cash = create_text("PlayerCash", "Normal", new Vector(0.23f, -0.137f, 0.0f), null, 0.413f, 0.03f, 0, 1,
                 0, false);
             FormatNumber(ref buffer, Player_GetCash(), (int)IDS_CREDITS_PREFIX);
-            cash!.handle_message(TEXT_SET_TEXT, buffer, 0);
+            cash!.replace_text(buffer);
             create_text("ShipTraderTitle", "PageHeader", new Vector(1.07f, -0.085f, 0.0f), null, 0.422f, 0.03f, (int)IDS_TITLE, 1, 0, false);
 
             ownShipButton = null;
@@ -251,14 +253,14 @@ internal static partial class NN_ShipTrader_cpp
                     TextControl? text = create_text("ShipTraderCurrentShipPrice", "ItemName", new Vector(0.258f, -0.198f, 0.0f),
                         null, 0.14f, 0.03f, 1, 2, 0, true);
                     FormatNumber(ref buffer, value, -1);
-                    text!.handle_message(TEXT_SET_TEXT, buffer, 0);
+                    text!.replace_text(buffer);
                 }
             }
-            view!.handle_message(WIN_HIDE, 1, 0);
-            buyButton!.handle_message(WIN_HIDE, 1, 0);
-            buyText!.handle_message(WIN_HIDE, 1, 0);
-            viewName!.handle_message(WIN_HIDE, 1, 0);
-            viewClass!.handle_message(WIN_HIDE, 1, 0);
+            view!.hide();
+            buyButton!.hide();
+            buyText!.hide();
+            viewName!.hide();
+            viewClass!.hide();
 
             welcome = create_text("WelcomeText", "SubHeader", new Vector(0.645f, -0.061f, 0.0f), null, 0.37f, 0.06f, 0, 1, 0, false);
             welcome!.block!.set_wrap(true);
@@ -277,15 +279,15 @@ internal static partial class NN_ShipTrader_cpp
                 if (LoadResourceString(baseName, ref @base, 64) == 0)
                     @base = "";
                 LoadResourceString(IDS_WELCOME, ref format, 63);
-                buffer = Text.Fit(CFormat.Swprintf(format, @base, dealer), 255);
+                buffer = ResourceFormat.FormatWide(format, @base, dealer);
                 buffer = buffer.ToUpperInvariant();
-                welcome.handle_message(TEXT_SET_TEXT, buffer, 0);
+                welcome.replace_text(buffer);
             }
             errorHelp = create_text("ErrorHelp", "Normal", new Vector(0.657f, -0.438f, 0.0f), null, 0.37f, 0.06f, (int)IDS_NOT_ENOUGH_MONEY, 0, 0, false);
-            errorHelp!.handle_message(WIN_HIDE, 1, 0);
+            errorHelp!.hide();
             errorHelp.block!.set_wrap(true);
             RGBA white = new RGBA(255, 255, 255, 255);
-            errorHelp.handle_message(WIN_SET_COLOR, MsgArg.Of(white), 1);
+            errorHelp.set_custom_color(white, true);
 
             money = Player_GetCash();
             money += Inventory_GetItemsValue(Player_GetEquipment()!, 0, null);
@@ -301,79 +303,80 @@ internal static partial class NN_ShipTrader_cpp
             return base.setup(parent, param);
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override void close_vendor()
+        {
+            close();
+        }
+
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             switch (message)
             {
                 case WIN_MOUSE_ENTER:
                 case WIN_MOUSE_LEAVE:
                 {
-                    if (wParam == MsgArg.Of(ownShipButton))
+                    if (sender == ownShipButton)
                     {
-                        ownShipFrame!.handle_message(message, 0, 0);
-                        return 0;
+                        ownShipFrame!.handle_message(message, null, 0);
+                        return false;
                     }
-                    if (wParam == MsgArg.Of(ownShipFrame))
+                    if (sender == ownShipFrame)
                     {
-                        ownShipButton!.handle_message(message, 0, 0);
-                        return 0;
+                        ownShipButton!.handle_message(message, null, 0);
+                        return false;
                     }
-                    int i = find_package(wParam);
+                    int i = find_package(sender);
                     if (i >= 0)
                     {
-                        if (wParam != MsgArg.Of(buttons[i]))
-                            buttons[i]!.handle_message(message, 0, 0);
-                        if (wParam != MsgArg.Of(texts[i]))
-                            texts[i]!.handle_message(message, 0, 0);
+                        if (sender != buttons[i])
+                            buttons[i]!.handle_message(message, null, 0);
+                        if (sender != texts[i])
+                            texts[i]!.handle_message(message, null, 0);
                         lit = message == WIN_MOUSE_ENTER ? i : -1;
                     }
-                    return 0;
+                    return false;
                 }
 
                 case WIN_DOUBLE_CLICKED:
                 {
-                    int i = find_package(wParam);
+                    int i = find_package(sender);
                     if (i < 0 || packages[i].price > money || packages[i].state != (int)PackageState.PACKAGE_FOR_SALE)
-                        return 0;
+                        return false;
                     int package = packages[i].index;
                     NavBar_ResumePendingEntry(false);
                     NavBar_RestoreEntries();
                     buy(package);
-                    return 1;
+                    return true;
                 }
-
-                case WIN_VENDOR_CLOSE:
-                    close();
-                    return 0;
 
                 case WIN_CLICKED:
                 {
-                    if (wParam == MsgArg.Of(closeButton))
+                    if (sender == closeButton)
                     {
                         close();
-                        return 1;
+                        return true;
                     }
-                    if (wParam == MsgArg.Of(buyButton))
+                    if (sender == buyButton)
                     {
                         buy(packages[chosen].index);
-                        return 1;
+                        return true;
                     }
-                    int i = find_package(wParam);
+                    int i = find_package(sender);
                     if (i >= 0)
                     {
                         choose(i);
-                        return 1;
+                        return true;
                     }
-                    if (wParam == MsgArg.Of(ownShipButton)
-                        || wParam == MsgArg.Of(ownShipFrame))
+                    if (sender == ownShipButton
+                        || sender == ownShipFrame)
                     {
                         choose(CHOSEN_OWN_SHIP);
-                        return 1;
+                        return true;
                     }
-                    return 0;
+                    return false;
                 }
             }
-            return 0;
+            return false;
         }
 
         public override bool on_key(int key, in WinKey state)
@@ -388,28 +391,28 @@ internal static partial class NN_ShipTrader_cpp
             chosen = index;
             for (int i = 0; i < count; i++)
             {
-                uint selected = i == index ? 1u : 0u;
-                buttons[i]!.handle_message(WIN_SET_SELECTED, selected, 0);
-                texts[i]!.handle_message(WIN_SET_SELECTED, selected, 0);
+                bool selected = i == index;
+                buttons[i]!.set_selected(selected);
+                texts[i]!.set_selected(selected);
             }
             if (chosen == CHOSEN_OWN_SHIP)
             {
-                ownShipButton!.handle_message(WIN_SET_SELECTED, 1, 0);
-                ownShipFrame!.handle_message(WIN_SET_SELECTED, 1, 0);
+                ownShipButton!.set_selected(true);
+                ownShipFrame!.set_selected(true);
             }
             else if (ownShipButton != null)
             {
-                ownShipButton.handle_message(WIN_SET_SELECTED, 0, 0);
-                ownShipFrame!.handle_message(WIN_SET_SELECTED, 0, 0);
+                ownShipButton.set_selected(false);
+                ownShipFrame!.set_selected(false);
             }
-            view!.handle_message(WIN_HIDE, 0, 0);
-            buyButton!.handle_message(WIN_HIDE, 0, 0);
-            buyText!.handle_message(WIN_HIDE, 0, 0);
-            viewName!.handle_message(WIN_HIDE, 0, 0);
-            viewClass!.handle_message(WIN_HIDE, 0, 0);
-            welcome!.handle_message(WIN_HIDE, 1, 0);
-            welcomeLine!.handle_message(WIN_HIDE, 1, 0);
-            welcomeHelp!.handle_message(WIN_HIDE, 1, 0);
+            view!.show();
+            buyButton!.show();
+            buyText!.show();
+            viewName!.show();
+            viewClass!.show();
+            welcome!.hide();
+            welcomeLine!.hide();
+            welcomeHelp!.hide();
 
             uint[] infocards = new uint[] { 0, 0, 0 };
             Archetype.Ship? ship = null;
@@ -422,8 +425,8 @@ internal static partial class NN_ShipTrader_cpp
                     ship = Archetype.GetShip(hull.shipGoodID);
                     view.set_ship(ship!.archID.id, true, false);
                     view.set_equipment(info!.loadout);
-                    viewName.handle_message(TEXT_SET_IDS, ship.idsName, 0);
-                    viewClass.handle_message(TEXT_SET_IDS, SHIP_CLASS_NAMES[packages[index].shipClass], 0);
+                    viewName.replace_text_ids(ship.idsName);
+                    viewClass.replace_text_ids(SHIP_CLASS_NAMES[packages[index].shipClass]);
                 }
             }
             else
@@ -431,8 +434,8 @@ internal static partial class NN_ShipTrader_cpp
                 ship = Archetype.GetShip(Player_GetShipArch());
                 view.set_ship(ship!.archID.id, true, false);
                 view.set_equipment(Player_GetEquipment());
-                viewName.handle_message(TEXT_SET_IDS, ship.idsName, 0);
-                viewClass.handle_message(TEXT_SET_IDS, SHIP_CLASS_NAMES[ownShipClass], 0);
+                viewName.replace_text_ids(ship.idsName);
+                viewClass.replace_text_ids(SHIP_CLASS_NAMES[ownShipClass]);
             }
             if (ship != null)
             {
@@ -445,7 +448,7 @@ internal static partial class NN_ShipTrader_cpp
             for (int i = 0; i < 3; i++)
             {
                 RenderDisplayList list = new();
-                list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+                list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
                 RichText_ReadInfocard(infocards[i], list);
                 parts[i]!.set_scroll(0, 0);
                 parts[i]!.clear();
@@ -459,38 +462,36 @@ internal static partial class NN_ShipTrader_cpp
 
             if (chosen == CHOSEN_OWN_SHIP)
             {
-                buyButton.handle_message(WIN_HIDE, 1, 0);
-                buyText.handle_message(WIN_HIDE, 1, 0);
-                errorHelp!.handle_message(WIN_HIDE, 1, 0);
+                buyButton.hide();
+                buyText.hide();
+                errorHelp!.hide();
                 return;
             }
             Package package = packages[chosen];
             if (package.state == (int)PackageState.PACKAGE_LEVEL_TOO_LOW)
             {
                 string format = "";
-                string text;
                 LoadResourceString(IDS_LEVEL_NEEDED, ref format, 4096);
-                text = Text.Fit(CFormat.Swprintf(format, package.level), 4095);
-                errorHelp!.handle_message(TEXT_SET_TEXT, text, 0);
+                errorHelp!.replace_text(ResourceFormat.FormatWide(format, package.level));
             }
             else if (package.state == (int)PackageState.PACKAGE_RANK_TOO_LOW)
             {
-                errorHelp!.handle_message(TEXT_SET_IDS, IDS_RANK_TOO_LOW, 0);
+                errorHelp!.replace_text_ids(IDS_RANK_TOO_LOW);
             }
             else if (package.price > money)
             {
-                errorHelp!.handle_message(TEXT_SET_IDS, IDS_NOT_ENOUGH_MONEY, 0);
+                errorHelp!.replace_text_ids(IDS_NOT_ENOUGH_MONEY);
             }
             else
             {
-                errorHelp!.handle_message(WIN_HIDE, 1, 0);
-                buyButton.handle_message(WIN_HIDE, 0, 0);
-                buyText.handle_message(WIN_HIDE, 0, 0);
+                errorHelp!.hide();
+                buyButton.show();
+                buyText.show();
                 return;
             }
-            errorHelp.handle_message(WIN_HIDE, 0, 0);
-            buyButton.handle_message(WIN_HIDE, 1, 0);
-            buyText.handle_message(WIN_HIDE, 1, 0);
+            errorHelp.show();
+            buyButton.hide();
+            buyText.hide();
         }
 
         public override void draw()
@@ -570,28 +571,28 @@ internal static partial class NN_ShipTrader_cpp
                 }
             }
 
-            Std.stable_sort(new global::System.Span<Package>(packages, 0, count),
-                (a, b) => a.state < b.state);
+            Package[] sorted = [.. packages.Take(count).OrderBy(package => package.state)];
+            sorted.CopyTo(packages, 0);
 
             for (int i = 0; i < count; i++)
             {
                 Package package = packages[i];
                 string buffer = "";
                 if (models[i] != null)
-                    models[i]!.handle_message(WIN_SET_MODEL, package.model, 0);
-                names[i]!.handle_message(TEXT_SET_IDS, package.name, 0);
-                classTexts[i]!.handle_message(TEXT_SET_IDS, SHIP_CLASS_NAMES[package.shipClass], 0);
+                    models[i]!.set_model(package.model, null);
+                names[i]!.replace_text_ids((uint)package.name);
+                classTexts[i]!.replace_text_ids(SHIP_CLASS_NAMES[package.shipClass]);
                 FormatNumber(ref buffer, package.price, -1);
-                priceTexts[i]!.handle_message(TEXT_SET_TEXT, buffer, 0);
+                priceTexts[i]!.replace_text(buffer);
 
-                uint grey = package.state != (int)PackageState.PACKAGE_FOR_SALE ? 1u : 0u;
+                bool grey = package.state != (int)PackageState.PACKAGE_FOR_SALE;
                 RGBA dark = new RGBA(0x80, 0x80, 0x80, 0xFF);
-                buttons[i]!.handle_message(WIN_SET_COLOR, MsgArg.Of(dark), grey);
-                texts[i]!.handle_message(WIN_SET_COLOR, MsgArg.Of(dark), grey);
+                buttons[i]!.set_custom_color(dark, grey);
+                texts[i]!.set_custom_color(dark, grey);
                 RGBA light = new RGBA(0xC0, 0xC0, 0xC0, 0xFF);
-                names[i]!.handle_message(WIN_SET_COLOR, MsgArg.Of(light), grey);
-                classTexts[i]!.handle_message(WIN_SET_COLOR, MsgArg.Of(light), grey);
-                priceTexts[i]!.handle_message(WIN_SET_COLOR, MsgArg.Of(light), grey);
+                names[i]!.set_custom_color(light, grey);
+                classTexts[i]!.set_custom_color(light, grey);
+                priceTexts[i]!.set_custom_color(light, grey);
             }
 
             for (int i = 0; i < count && chosenIndex >= 0; i++)

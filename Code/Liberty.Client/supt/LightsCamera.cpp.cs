@@ -22,7 +22,7 @@ public partial class AlchemyEffect
 
     public bool start(VisEffectArch? effect_arch)
     {
-        if (ClientDALib.Alchemy == null)
+        if (RenderHost.Alchemy == null)
         {
             return false;
         }
@@ -30,18 +30,17 @@ public partial class AlchemyEffect
         arch = effect_arch;
         arch!.AddRef();
 
-        global::Liberty.Rendering.Alchemy.FxNode node = ClientDALib.Alchemy.CreateNode();
-        if ((effect = ClientDALib.FxEffectLibrary!.Create(node, (uint)arch.effect_crc)) != null)
+        global::Liberty.Rendering.Alchemy.FxNode node = RenderHost.Alchemy.CreateNode();
+        if ((effect = RenderHost.Alchemy!.Runtime.EffectLibrary!.Create(node, (uint)arch.effect_crc)) != null)
         {
             global::Liberty.Rendering.Alchemy.FxNode @object;
-            @object = ClientDALib.Alchemy.Root;
-            ClientDALib.Alchemy.AddNode(@object, node);
+            @object = RenderHost.Alchemy.Root;
+            RenderHost.Alchemy.AddNode(@object, node);
             node.Release();
             return true;
         }
 
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: ParticleEffect could not create Alchemy effect (%s)\n",
-            "Lancer/supt/LightsCamera.cpp", 325, (string)arch.nickname);
+        GameLog.Error($"Lancer/supt/LightsCamera.cpp(325) : *** ERROR: ParticleEffect could not create Alchemy effect ({(string)arch.nickname})\n");
         arch.Release();
         arch = null;
         node.Release();
@@ -62,7 +61,7 @@ public partial class AlchemyEffect
 
     public void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (effect != null && GetConfigOption((int)CONFIG_EFFECTS) != 0 && GetConfigOption((int)CONFIG_PARTICLES) != 0)
+        if (effect != null && ConfigOptionOn(CONFIG_EFFECTS) && ConfigOptionOn(CONFIG_PARTICLES))
         {
             if (effect.GetBounds(out global::Liberty.Rendering.Alchemy.FxSphere bounds) && IsVisible(camera, bounds.Center, bounds.Radius))
             {
@@ -209,12 +208,12 @@ public partial class HardpointLights
 
     public void clear()
     {
-        lights.clear();
+        lights.Clear();
     }
 
     public void add(Archetype_Client.CliEQLight? light, int hardpoint)
     {
-        lights.push_back(new HardpointLight(light, hardpoint));
+        lights.Add(new HardpointLight(light, hardpoint));
     }
 
     public void update(HardpointSummary? hardpoints, float dt)
@@ -313,7 +312,7 @@ public static partial class Globals
     public static void LightsCamera_SetAmbient(float r, float g, float b)
     {
         RGB rgb = default;
-        if (GetConfigOption((int)CONFIG_LIGHTING) == 0)
+        if (!ConfigOptionOn(CONFIG_LIGHTING))
         {
             rgb.r = 0xFF;
             rgb.g = 0xFF;
@@ -361,9 +360,9 @@ public static partial class Globals
         EngineLight?[] found = new EngineLight?[MAX_FOUND_LIGHTS];
         global::System.Span<float> strengths = stackalloc float[MAX_FOUND_LIGHTS];
         int found_count = MAX_FOUND_LIGHTS;
-        Vector position = DALib.Engine.GetPosition(instance);
+        Vector position = EngineHost.Engine.GetPosition(instance);
         SelectLights(lights, count, position, group, LIGHTS_PER_INSTANCE, found, strengths, ref found_count);
-        EngineLight.update_all(found, (uint)found_count, camera, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+        EngineLight.update_all(found, (uint)found_count, camera, null);
     }
 
     public static void LightsCamera_LightsOff()
@@ -375,36 +374,36 @@ public static partial class Globals
     {
         int library = LoadTextureLibrary("fx\\efx.txm");
         uint name = 0;
-        name = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi("bulb"));
-        if (ClientDALib.TextureLib!.GetTextureIdByCrc(name, true, out uint bulbId) == global::Liberty.Graphics.GraphicsResult.Ok)
+        name = global::Liberty.Engine.Components.DacomCrc.Compute("bulb");
+        if (RenderHost.Textures!.GetTextureIdByCrc(name, true, out uint bulbId) == global::Liberty.Graphics.GraphicsResult.Ok)
         {
             bulbTexture = bulbId;
         }
-        name = global::Liberty.Engine.Components.DacomCrc.Compute(CRuntime.Ansi("shine"));
-        if (ClientDALib.TextureLib.GetTextureIdByCrc(name, true, out uint shineId) == global::Liberty.Graphics.GraphicsResult.Ok)
+        name = global::Liberty.Engine.Components.DacomCrc.Compute("shine");
+        if (RenderHost.Textures.GetTextureIdByCrc(name, true, out uint shineId) == global::Liberty.Graphics.GraphicsResult.Ok)
         {
             shineTexture = shineId;
         }
-        ClientDALib.TextureLib.FreeLibrary((uint)library);
+        RenderHost.Textures.FreeLibrary((uint)library);
     }
 
     public static void LightsCamera_ReleaseBulbTextures()
     {
         if (bulbTexture != 0)
         {
-            ClientDALib.TextureLib!.ReleaseTexture(bulbTexture);
+            RenderHost.Textures!.ReleaseTexture(bulbTexture);
             bulbTexture = 0;
         }
         if (shineTexture != 0)
         {
-            ClientDALib.TextureLib!.ReleaseTexture(shineTexture);
+            RenderHost.Textures!.ReleaseTexture(shineTexture);
             shineTexture = 0;
         }
     }
 
     public static void DrawLightBulbs(global::System.Span<LightBulb?> bulbs, int count, global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption((int)CONFIG_EFFECTS) == 0 || GetConfigOption((int)CONFIG_FLASHLIGHTS) == 0 || count == 0)
+        if (!ConfigOptionOn(CONFIG_EFFECTS) || !ConfigOptionOn(CONFIG_FLASHLIGHTS) || count == 0)
         {
             return;
         }
@@ -420,7 +419,7 @@ public static partial class Globals
         glDisable(GL_FOG);
 
         global::Liberty.Graphics.Textures.TextureFrame shine;
-        ClientDALib.TextureLib!.GetFrame(shineTexture, 0, out shine);
+        RenderHost.Textures!.GetFrame(shineTexture, 0, out shine);
         glBindTexture(shine.Texture);
         glBegin(GL_QUADS);
         for (int i = 0; i < count; i++)
@@ -430,7 +429,7 @@ public static partial class Globals
         glEnd();
 
         global::Liberty.Graphics.Textures.TextureFrame bulb;
-        ClientDALib.TextureLib.GetFrame(bulbTexture, 0, out bulb);
+        RenderHost.Textures.GetFrame(bulbTexture, 0, out bulb);
         glBindTexture(bulb.Texture);
         glBegin(GL_QUADS);
         for (int i = 0; i < count; i++)
@@ -507,7 +506,7 @@ internal static partial class LightsCamera_cpp
             float strength = 0;
             EngineLight engine_light = light.light;
             if (!LightStrength(engine_light.light, engine_light.transform.Translation,
-                engine_light.get_direction(in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>()), point, ref strength))
+                engine_light.get_direction(), point, ref strength))
             {
                 continue;
             }

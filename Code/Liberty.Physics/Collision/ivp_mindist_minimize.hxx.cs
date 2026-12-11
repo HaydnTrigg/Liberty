@@ -11,11 +11,13 @@ public static class ivp_mindist_minimize
 
 public struct IVP_MM_Loop_Hash_Struct
 {
-	public int a;
-	public int b;
+	public IVP_Compact_Edge edge_a;
+	public IVP_SYNAPSE_POLYGON_STATUS status_a;
+	public IVP_Compact_Edge edge_b;
+	public IVP_SYNAPSE_POLYGON_STATUS status_b;
 }
 
-public unsafe partial class IVP_Mindist_Minimize_Solver
+public partial class IVP_Mindist_Minimize_Solver
 {
 
 	protected void swap_synapses() { mindist.synapse_sort_flag ^= 1; }

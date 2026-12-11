@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using Liberty.Files.Ini;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.MissionBoard_cpp;
 
 public partial class RandomMissionInfo
@@ -19,15 +22,15 @@ public partial class RandomMissionInfo
         jump_pref = 0;
     }
 
-    public virtual void save(CFile? file)
+    public virtual void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "offer_group = %d\n", offer_group);
-        CFile.fprintf(file!, "offer_base = %u\n", offer_base);
-        CFile.fprintf(file!, "reward = %d\n", reward);
+        file!.WriteLine(Invariant($"offer_group = {(int)offer_group}"));
+        file!.WriteLine(Invariant($"offer_base = {offer_base}"));
+        file!.WriteLine(Invariant($"reward = {reward}"));
         WriteFloat(file, "rep_reward", rep_reward);
         WriteFloat(file, "rep_hit", rep_hit);
         WriteFloat(file, "difficulty", difficulty);
-        CFile.fprintf(file!, "jump_pref = %d\n", jump_pref);
+        file!.WriteLine(Invariant($"jump_pref = {jump_pref}"));
     }
 
     public virtual void read_value(INI_Reader ini)
@@ -73,7 +76,7 @@ public static partial class Globals
 
     public static void LoadPendingSystem(uint system)
     {
-        foreach (uint loaded in RandomMission.loaded_systems)
+        foreach (uint loaded in ContentModule.Current.loaded_systems)
         {
             if (loaded == system)
             {
@@ -81,17 +84,16 @@ public static partial class Globals
             }
         }
 
-        RandomMission.loaded_systems.push_back(system);
+        ContentModule.Current.loaded_systems.Add(system);
         GetSystemInfo(system)!.load(false);
     }
 
     public static void UnloadPendingSystems()
     {
-        StdList<uint>.Iterator it = RandomMission.loaded_systems.begin();
-        while (it != RandomMission.loaded_systems.end())
+        while (ContentModule.Current.loaded_systems.Count != 0)
         {
-            GetSystemInfo(it.Value)!.unload();
-            it = RandomMission.loaded_systems.erase(it);
+            GetSystemInfo(ContentModule.Current.loaded_systems[0])!.unload();
+            ContentModule.Current.loaded_systems.RemoveAt(0);
         }
     }
 }
@@ -100,8 +102,8 @@ internal static partial class MissionBoard_cpp
 {
     internal const float RANDOM_MISSION_TIME = 360.0f;
 
-    internal static void WriteFloat(CFile? file, string? name, float value)
+    internal static void WriteFloat(TextWriter? file, string? name, float value)
     {
-        CFile.fprintf(file!, "%s = %s\n", name, CRuntime.LegacyFormatG(value));
+        file!.WriteLine($"{name} = {CNumbers.FormatG(value)}");
     }
 }

@@ -395,6 +395,6 @@ internal static partial class ScriptCamera_cpp
 
     internal static void ReportInvalidReference(string? label)
     {
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Using invalid camera reference %s\n", "Lancer/gf/ScriptCamera.cpp", 188, label);
+        GameLog.Error($"Lancer/gf/ScriptCamera.cpp(188) : *** ERROR: Using invalid camera reference {label}\n");
     }
 }

@@ -1,17 +1,17 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
 public partial class CELauncher
 {
-    protected CELauncher(uint type, CEqObj? owner, ushort id, Archetype.Launcher? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
+    protected CELauncher(EquipType type, CEqObj? owner, ushort id, Archetype.Launcher? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
         projectileArch = null;
         timeSinceFire = 0.0f;
         projectileArch = (Archetype.Projectile?)Archetype.GetEquipment(LauncherArch()!.projectileArchID.id);
         if (projectileArch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to find projectile archetype for gun.  Archetype is \"%s\"",
-                "Common/CELauncher.cpp", 42, LauncherArch()!.projectileArchID.get_string());
+            GameLog.Error($"Common/CELauncher.cpp(42) : *** ERROR: Failed to find projectile archetype for gun.  Archetype is \"{LauncherArch()!.projectileArchID.get_string()}\"");
         }
         else
         {
@@ -36,15 +36,15 @@ public partial class CELauncher
 
     public new static CELauncher? cast(CEquip? equip)
     {
-        if (equip != null && (equip.GetType() == GUN_TYPE || equip.GetType() == MINE_DROPPER_TYPE ||
-            equip.GetType() == COUNTERMEASURE_DROPPER_TYPE))
+        if (equip != null && (equip.GetType() == EquipType.GUN || equip.GetType() == EquipType.MINE_DROPPER ||
+            equip.GetType() == EquipType.COUNTERMEASURE_DROPPER))
         {
             return (CELauncher)equip;
         }
         return null;
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         if (timeSinceFire < 10000.0f)
         {
@@ -60,17 +60,17 @@ public partial class CELauncher
         {
             if (GetAmmoCount() == 0)
             {
-                status.flags |= 4;
+                status.flags |= LauncherStatus.NO_AMMO;
             }
             else
             {
                 if (PowerNeedsMet())
                 {
-                    status.flags |= 8;
+                    status.flags |= LauncherStatus.POWERED;
                 }
                 if (RefireDelayElapsed())
                 {
-                    status.flags |= 2;
+                    status.flags |= LauncherStatus.REFIRE_READY;
                 }
             }
         }
@@ -97,19 +97,18 @@ public partial class CELauncher
             int fire_hardpoint = 0;
             global::Liberty.Engine.Scene.HardpointInfo info = default;
 
-            string barrelName = CFormat.Sprintf("HPFire%02u", i);
+            string barrelName = $"HPFire{i:00}";
             if (!FindHardpoint_OS(GetRootIndex(), barrelName, ref fire_hardpoint, ref info))
             {
                 if (i == 1)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s has no HpFire01 hardpoint.", "Common/CELauncher.cpp", 144,
-                        archetype!.archName.value);
+                    GameLog.Error($"Common/CELauncher.cpp(144) : *** ERROR: {archetype!.archName.value} has no HpFire01 hardpoint.");
                     return false;
                 }
                 break;
             }
 
-            barrels.emplace_back(new CELauncher.Barrel { hardpoint = fire_hardpoint, orientation = info.Orientation, position = info.Point });
+            barrels.Add(new CELauncher.Barrel { hardpoint = fire_hardpoint, orientation = info.Orientation, position = info.Point });
         }
 
         return true;
@@ -117,7 +116,7 @@ public partial class CELauncher
 
     protected override void Disconnect()
     {
-        barrels.clear();
+        barrels.Clear();
         base.Disconnect();
     }
 
@@ -143,14 +142,17 @@ public partial class CELauncher
         DrawPower((int)count);
     }
 
-    public virtual void ComputeLaunchInfo(StdVector<ProjLaunchInfo> launches, in Vector target)
+    public virtual List<ProjLaunchInfo> ComputeLaunchInfo(in Vector target)
     {
         uint count = GetProjectilesPerFire();
+        List<ProjLaunchInfo> launches = [];
         for (uint i = 0; i < count; i++)
         {
-            launches.push_back(new ProjLaunchInfo());
-            ComputeLaunchInfo_OneBarrel(launches.back(), (int)i, target);
+            ProjLaunchInfo launch = new ProjLaunchInfo();
+            launches.Add(launch);
+            ComputeLaunchInfo_OneBarrel(launch, (int)i, target);
         }
+        return launches;
     }
 
     protected virtual void ComputeLaunchInfo_OneBarrel(ProjLaunchInfo launch, int barrel, in Vector target)
@@ -181,7 +183,7 @@ public partial class CELauncher
         {
             return -1;
         }
-        CEquipTraverser traverser = new((int)CARGO_TYPE);
+        CEquipTraverser traverser = new(EquipType.CARGO);
         for (CEquip? equip = owner!.equipManager.Traverse(traverser); equip != null; equip = owner.equipManager.Traverse(traverser))
         {
             if (equip.EquipArch()!.archID.id == projectileArch.archID.id)
@@ -204,7 +206,7 @@ public partial class CELauncher
         {
             return;
         }
-        CEquipTraverser traverser = new((int)CARGO_TYPE);
+        CEquipTraverser traverser = new(EquipType.CARGO);
         for (CEquip? equip = owner!.equipManager.Traverse(traverser); equip != null; equip = owner.equipManager.Traverse(traverser))
         {
             if (equip.EquipArch()!.archID.id == projectileArch.archID.id)
@@ -213,8 +215,7 @@ public partial class CELauncher
                 return;
             }
         }
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: CELauncher::DrawAmmoFromCargo(%d).  Ammo pack not found!",
-            "Common/CELauncher.cpp", 266, count);
+        GameLog.Warning($"Common/CELauncher.cpp(266) : *** WARNING: CELauncher::DrawAmmoFromCargo({count}).  Ammo pack not found!");
     }
 
     protected virtual bool PowerNeedsMet()
@@ -243,23 +244,23 @@ public partial class CELauncher
 
     public Vector GetBarrelPosWS(uint barrel)
     {
-        if (IsDestroyed() || barrel >= (uint)barrels.size())
+        if (IsDestroyed() || barrel >= (uint)barrels.Count)
         {
             return new Vector(0.0f, 0.0f, 0.0f);
         }
 
-        Transform transform = DALib.Engine.GetTransform(barrels[(int)barrel].hardpoint);
+        Transform transform = EngineHost.Engine.GetTransform(barrels[(int)barrel].hardpoint);
         return transform.RotateTranslate(barrels[(int)barrel].position);
     }
 
     public Vector GetBarrelDirWS(uint barrel)
     {
-        if (IsDestroyed() || barrel >= (uint)barrels.size())
+        if (IsDestroyed() || barrel >= (uint)barrels.Count)
         {
             return new Vector(0.0f, 0.0f, 0.0f);
         }
 
-        Matrix3 orientation = DALib.Engine.GetOrientation(barrels[(int)barrel].hardpoint) * barrels[(int)barrel].orientation;
+        Matrix3 orientation = EngineHost.Engine.GetOrientation(barrels[(int)barrel].hardpoint) * barrels[(int)barrel].orientation;
         return -orientation.GetK();
     }
 
@@ -289,7 +290,7 @@ public partial class CELauncher
 
     public uint GetProjectilesPerFire()
     {
-        return (uint)barrels.size();
+        return (uint)barrels.Count;
     }
 
     protected virtual FireResult CanFire(in Vector target)
@@ -319,7 +320,7 @@ public partial class CELauncher
             return FIRE_AMMO_REQUIREMENTS;
         }
 
-        if (owner!.is_cloaked() != 0)
+        if (owner!.is_cloaked())
         {
             return FIRE_CLOAK_ACTIVE;
         }
@@ -336,7 +337,7 @@ public partial class CELauncher
 
 public partial class CEMineDropper
 {
-    public CEMineDropper(CEqObj? owner, ushort id, Archetype.MineDropper? archetype, bool temporary) : base(MINE_DROPPER_TYPE, owner, id, archetype, temporary)
+    public CEMineDropper(CEqObj? owner, ushort id, Archetype.MineDropper? archetype, bool temporary) : base(EquipType.MINE_DROPPER, owner, id, archetype, temporary)
     {
     }
 
@@ -363,7 +364,7 @@ public partial class CEMineDropper
 
 public partial class CECounterMeasureDropper
 {
-    public CECounterMeasureDropper(CEqObj? owner, ushort id, Archetype.CounterMeasureDropper? archetype, bool temporary) : base(COUNTERMEASURE_DROPPER_TYPE, owner, id, archetype, temporary)
+    public CECounterMeasureDropper(CEqObj? owner, ushort id, Archetype.CounterMeasureDropper? archetype, bool temporary) : base(EquipType.COUNTERMEASURE_DROPPER, owner, id, archetype, temporary)
     {
     }
 
@@ -377,11 +378,11 @@ public partial class CECounterMeasureDropper
         return (Archetype.CounterMeasureDropper?)archetype;
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
-        if (IsFunctioning() && (flags & CObject.NO_COUNTERMEASURE_AI) == 0 && CounterMeasureDropperArch()!.aiRangeSq > 0.0f)
+        if (IsFunctioning() && (flags & UpdateFlags.NO_COUNTERMEASURE_AI) == 0 && CounterMeasureDropperArch()!.aiRangeSq > 0.0f)
         {
-            CEScanner? scanner = (CEScanner?)owner!.equipManager.FindFirst(SCANNER_TYPE);
+            CEScanner? scanner = (CEScanner?)owner!.equipManager.FindFirst(EquipType.SCANNER);
             for (int i = 0; scanner != null && i < scanner.scanList.count; i++)
             {
                 IObjRW? @object = scanner.scanList.list[i].get();
@@ -389,7 +390,7 @@ public partial class CECounterMeasureDropper
                 {
                     continue;
                 }
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
                 @object.get_type(ref type);
                 if (type != OBJ_GUIDED)
                 {

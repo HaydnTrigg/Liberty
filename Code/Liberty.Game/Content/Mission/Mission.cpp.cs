@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Linq;
 using static Liberty.Game.Content.Mission_cpp;
 
 public partial class Mission
@@ -26,11 +28,7 @@ public partial class Mission
 
     protected override void Destruct()
     {
-        foreach (MissionRandomEncounter encounter in random_encounters)
-        {
-            encounter.Delete();
-        }
-        random_encounters.clear();
+        random_encounters.Clear();
 
         for (MissionPlayer? player = first_player(); player != null; player = first_player())
         {
@@ -51,13 +49,13 @@ public partial class Mission
         {
             formation.Delete();
         }
-        foreach (StdPair<uint, RefList> behaviors in meta_behaviors)
+        foreach (KeyValuePair<uint, List<MetaBehaviorDef>> behaviors in meta_behaviors)
         {
-            behaviors.second.Delete();
+            behaviors.Value.Clear();
         }
-        foreach (StdPair<uint, RefList> objects in obj_lists)
+        foreach (KeyValuePair<uint, DirectiveList> objects in obj_lists)
         {
-            objects.second.Delete();
+            objects.Value.Clear();
         }
         foreach (MissionSolar solar in solars)
         {
@@ -163,9 +161,9 @@ public partial class Mission
             {
                 foreach (string name in stored_solars)
                 {
-                    spawn_solar(name, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Transform>());
+                    spawn_solar(name, null);
                 }
-                stored_solars.clear();
+                stored_solars.Clear();
             }
             break;
 
@@ -189,7 +187,7 @@ public partial class Mission
             MPlayer? player = FindPlayerByShip(((DockedMessage)data!).ship);
             if (player != null)
             {
-                docked_clients.push_back(player.get_client());
+                docked_clients.Add(player.get_client());
             }
             break;
         }
@@ -268,7 +266,7 @@ public partial class Mission
         bool keep_hit_points = true;
         if (!IsNullID(message.dockObject))
         {
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             Pub.SpaceObj.GetType(message.dockObject, ref type);
             if ((type & OBJ_DOCKING_RING) != 0 || (type & OBJ_STATION) != 0)
             {
@@ -303,14 +301,15 @@ public partial class Mission
             }
         }
 
-        StdMap<uint, NpcShip?>.Iterator ship = npc_ships.find(message.@object);
-        if (ship != npc_ships.end())
+        uint shipKey = message.@object;
+        bool shipFound = npc_ships.TryGetValue(shipKey, out NpcShip? shipValue);
+        if (shipFound)
         {
-            if (IsNullID(message.system) && ship.Value.second != null)
+            if (IsNullID(message.system) && shipValue != null)
             {
-                ship.Value.second.Delete();
+                shipValue.Delete();
             }
-            npc_ships.erase(ship);
+            npc_ships.Remove(shipKey);
         }
         else if (find_solar(message.@object) is MissionSolar solar)
         {
@@ -322,17 +321,7 @@ public partial class Mission
             loot.id = 0;
         }
 
-        for (StdMultiMap<uint, uint>.Iterator label = label_objects.begin(); label != label_objects.end();)
-        {
-            if (label.Value.second == message.@object)
-            {
-                label = label_objects.erase(label);
-            }
-            else
-            {
-                ++label;
-            }
-        }
+        label_objects.Remove(message.@object);
 
         if (is_docked_client(message.ownerPlayer) || FindPlayer(owner_client) == null)
         {
@@ -354,7 +343,7 @@ public partial class Mission
             return;
         }
 
-        if (Std.find(marked_objects.begin(), marked_objects.end(), npc.nickname) != marked_objects.end())
+        if (marked_objects.Contains(npc.nickname))
         {
             Pub.Player.MarkObj(owner_client, npc.get_id(), 1);
         }
@@ -362,14 +351,14 @@ public partial class Mission
         MissionShip? record = find_msn_ship(npc.nickname);
         if (record != null && record.jumper)
         {
-            jumpers.push_back(new MissionOwnedObject(npc));
+            jumpers.Add(new MissionOwnedObject(npc));
         }
 
         add_to_wing(npc);
 
         foreach (uint label in npc.labels)
         {
-            label_objects.insert(new StdPair<uint, uint>(label, npc.get_id()));
+            label_objects.Add(label, npc.get_id());
         }
     }
 
@@ -380,9 +369,9 @@ public partial class Mission
             return;
         }
 
-        for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+        foreach (KeyValuePair<uint, MissionPlayer?> it in players)
         {
-            MissionPlayer? player = it.Value.second;
+            MissionPlayer? player = it.Value;
             if (player == null)
             {
                 continue;
@@ -410,19 +399,19 @@ public partial class Mission
         case (int)CONTROLLER_MSG_BASE_EXIT:
             if (((ControllerArgs)data!).client == owner_client && !IsNullID(owner_client))
             {
-                s_resend_objectives = false;
+                ContentModule.Current.s_resend_objectives = false;
             }
             break;
 
         case (int)CONTROLLER_MSG_HEARTBEAT:
-            if (s_resend_objectives)
+            if (ContentModule.Current.s_resend_objectives)
             {
                 resend_timer += (float)data!;
                 if (resend_timer >= OBJECTIVE_RESEND_TIME)
                 {
-                    for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+                    foreach (KeyValuePair<uint, MissionPlayer?> it in players)
                     {
-                        MissionPlayer? player = find_player(it.Value.first);
+                        MissionPlayer? player = find_player(it.Key);
                         if (player != null)
                         {
                             player.set_resending(true);
@@ -437,7 +426,7 @@ public partial class Mission
         case (int)CONTROLLER_MSG_PLAYER_LAUNCHED:
             if (((PlayerLaunchedMessage)data!).client == owner_client && !IsNullID(owner_client))
             {
-                s_resend_objectives = true;
+                ContentModule.Current.s_resend_objectives = true;
             }
             break;
         }
@@ -459,33 +448,29 @@ public partial class Mission
         mission_title.clear();
         mission_offer.clear();
 
-        npcs.clear();
-        npc_ships.clear();
+        npcs.Clear();
+        npc_ships.Clear();
         foreach (MissionFormation formation in formations)
         {
             formation.Delete();
         }
-        formations.clear();
-        foreach (StdPair<uint, RefList> objects in obj_lists)
+        formations.Clear();
+        foreach (KeyValuePair<uint, DirectiveList> objects in obj_lists)
         {
-            objects.second.Delete();
+            objects.Value.Clear();
         }
-        obj_lists.clear();
-        foreach (StdPair<uint, RefList> behaviors in meta_behaviors)
+        obj_lists.Clear();
+        foreach (KeyValuePair<uint, List<MetaBehaviorDef>> behaviors in meta_behaviors)
         {
-            behaviors.second.Delete();
+            behaviors.Value.Clear();
         }
-        meta_behaviors.clear();
+        meta_behaviors.Clear();
         foreach (MissionSolar solar in solars)
         {
             solar.Delete();
         }
-        solars.clear();
-        foreach (MissionRandomEncounter encounter in random_encounters)
-        {
-            encounter.Delete();
-        }
-        random_encounters.clear();
+        solars.Clear();
+        random_encounters.Clear();
 
         ended = true;
     }
@@ -501,10 +486,10 @@ public partial class Mission
 
         owner.reward_group((int)((uint)reward / owner.get_group_size()));
 
-        for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+        foreach (KeyValuePair<uint, MissionPlayer?> it in players)
         {
-            it.Value.second!.clear_objectives();
-            it.Value.second.send_objectives();
+            it.Value!.clear_objectives();
+            it.Value.send_objectives();
         }
 
         end_mission();
@@ -513,10 +498,10 @@ public partial class Mission
 
     public virtual void fail()
     {
-        for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+        foreach (KeyValuePair<uint, MissionPlayer?> it in players)
         {
-            it.Value.second!.clear_objectives();
-            it.Value.second.send_objectives();
+            it.Value!.clear_objectives();
+            it.Value.send_objectives();
         }
 
         MPlayer? owner = FindPlayer(owner_client);
@@ -533,10 +518,10 @@ public partial class Mission
 
     public virtual MissionPlayer? get_player(uint id)
     {
-        StdMap<uint, MissionPlayer?>.Iterator it = players.find(id);
-        if (it != players.end())
+        bool itFound = players.TryGetValue(id, out MissionPlayer? itValue);
+        if (itFound)
         {
-            return it.Value.second;
+            return itValue;
         }
 
         MPlayer? record = FindPlayer(id);
@@ -546,20 +531,19 @@ public partial class Mission
         }
 
         MissionPlayer player = new(id, this);
-        players.insert(new StdPair<uint, MissionPlayer?>(id, player));
+        players.TryAdd(id, player);
         return player;
     }
 
     public virtual MissionPlayer? find_player(uint id)
     {
-        StdMap<uint, MissionPlayer?>.Iterator it = players.find(id);
-        return it != players.end() ? it.Value.second : null;
+        bool itFound = players.TryGetValue(id, out MissionPlayer? itValue);
+        return itFound ? itValue : null;
     }
 
     public virtual MissionPlayer? first_player()
     {
-        StdMap<uint, MissionPlayer?>.Iterator it = players.begin();
-        return it != players.end() ? it.Value.second : null;
+        return players.Count != 0 ? players.Values.First() : null;
     }
 
     public virtual void remove_player_id(uint id)
@@ -576,15 +560,15 @@ public partial class Mission
 
         player.objectives.delete_all();
         player.send_objectives();
-        players.erase(player.id);
+        players.Remove(player.id);
         player.Delete();
     }
 
     public void show_objective(in ID_String objective, bool show)
     {
-        for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+        foreach (KeyValuePair<uint, MissionPlayer?> it in players)
         {
-            MissionPlayer? player = it.Value.second;
+            MissionPlayer? player = it.Value;
             if (player == null)
             {
                 continue;
@@ -603,9 +587,9 @@ public partial class Mission
 
     public void set_objective_state(in ID_String objective, int state)
     {
-        for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+        foreach (KeyValuePair<uint, MissionPlayer?> it in players)
         {
-            MissionPlayer? player = it.Value.second;
+            MissionPlayer? player = it.Value;
             if (player == null)
             {
                 continue;
@@ -615,7 +599,7 @@ public partial class Mission
             {
                 if (objective.id == shown!.id.id)
                 {
-                    shown.objective.state = (uint)state;
+                    shown.objective.State = (uint)state;
                     if (shown.index > -1)
                     {
                         Pub.Player.SetMissionObjectiveState(player.id, id, shown.index, (uint)state);
@@ -627,18 +611,18 @@ public partial class Mission
 
     public void clear_objectives()
     {
-        for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+        foreach (KeyValuePair<uint, MissionPlayer?> it in players)
         {
-            it.Value.second!.objectives.delete_all();
-            it.Value.second.send_objectives();
+            it.Value!.objectives.delete_all();
+            it.Value.send_objectives();
         }
     }
 
     public void hide_objectives()
     {
-        for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+        foreach (KeyValuePair<uint, MissionPlayer?> it in players)
         {
-            MissionPlayer? player = it.Value.second;
+            MissionPlayer? player = it.Value;
             if (player == null)
             {
                 continue;
@@ -653,9 +637,9 @@ public partial class Mission
 
     public void update_objectives()
     {
-        for (StdMap<uint, MissionPlayer?>.Iterator it = players.begin(); it != players.end(); ++it)
+        foreach (KeyValuePair<uint, MissionPlayer?> it in players)
         {
-            update_player_objectives(it.Value.first);
+            update_player_objectives(it.Key);
         }
     }
 
@@ -674,7 +658,7 @@ public partial class Mission
 
             if (index != 0)
             {
-                objective.objective.state = 10;
+                objective.objective.State = (uint)Pub.Player.ObjectiveKind.Step;
             }
             objective.index = index++;
         }
@@ -683,7 +667,7 @@ public partial class Mission
 
     public void mark_obj(uint @object, int mark, string name)
     {
-        name = Text.Fit(name, 47);
+        name = CutText(name, MaxNicknameLength);
 
         if (FindPlayer(owner_client) == null)
         {
@@ -692,19 +676,15 @@ public partial class Mission
 
         Pub.Player.MarkObj(owner_player!.get_client(), @object, mark);
 
-        StdList<string>.Iterator it = Std.find(marked_objects.begin(), marked_objects.end(), name);
         if (mark == 0)
         {
-            if (it != marked_objects.end())
-            {
-                marked_objects.erase(it);
-            }
+            marked_objects.Remove(name);
         }
         else if (mark == 1)
         {
-            if (it == marked_objects.end())
+            if (!marked_objects.Contains(name))
             {
-                marked_objects.push_back(name);
+                marked_objects.Add(name);
             }
         }
     }
@@ -731,7 +711,7 @@ public partial class MissionSolar
 {
     public bool has_label(uint label)
     {
-        return Std.find(labels.begin(), labels.end(), label) != labels.end();
+        return labels.Contains(label);
     }
 }
 
@@ -739,7 +719,7 @@ public partial class MissionLoot
 {
     public bool has_label(uint label)
     {
-        return Std.find(labels.begin(), labels.end(), label) != labels.end();
+        return labels.Contains(label);
     }
 }
 
@@ -747,14 +727,14 @@ internal static partial class Mission_cpp
 {
     internal const float HEARTBEAT_INTERVAL = (float)(1.0f / 30.0f);
     internal const float OBJECTIVE_RESEND_TIME = 180.0f;
-    internal static bool s_resend_objectives = true;
 
-    internal static void EraseClient(StdVector<uint> clients, uint client)
+    internal static void EraseClient(List<uint> clients, uint client)
     {
-        StdVector<uint>.Iterator it = Std.find(clients.begin(), clients.end(), client);
-        if (it != clients.end())
-        {
-            clients.erase(it);
-        }
+        clients.Remove(client);
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal bool s_resend_objectives = true;
 }

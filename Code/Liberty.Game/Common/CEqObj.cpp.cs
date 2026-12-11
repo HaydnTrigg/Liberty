@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.CEqObj_cpp;
@@ -16,7 +17,7 @@ public partial class CEqObj
         explosionSphereValid = false;
         explosionRadius = 0.0f;
         explosionCenter = new Vector(0.0f, 0.0f, 0.0f);
-        controlExclusion = 0;
+        controlExclusion = ControlExclusion.NONE;
         behaviorManager = null;
         power = 0.0f;
         maxPower = 0.0f;
@@ -71,13 +72,13 @@ public partial class CEqObj
         voiceID = parms.voiceID;
         load_arch_groups(parms.collisionGroups);
         load_equip_and_cargo(parms.equipment, true);
-        if (equipManager.FindFirst(CEquip.SHIELD_GENERATOR_TYPE) != null)
+        if (equipManager.FindFirst(EquipType.SHIELD_GENERATOR) != null)
         {
             link_shields();
         }
 
         maxPower = 0.0f;
-        CEquipTraverser traverser = new((int)CEquip.POWER_TYPE);
+        CEquipTraverser traverser = new(EquipType.POWER);
         CEPower? plant;
         while ((plant = (CEPower?)equipManager.Traverse(traverser)) != null)
         {
@@ -86,9 +87,9 @@ public partial class CEqObj
         power = maxPower;
     }
 
-    public void load_arch_groups(StdList<CollisionGroupDesc> groups)
+    public void load_arch_groups(List<CollisionGroupDesc> groups)
     {
-        foreach (ref var desc in groups)
+        foreach (ref var desc in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
         {
             Archetype.CollisionGroup? arch = eqobjarch().get_group_by_id(desc.id);
             CArchGroup group = new(arch, this);
@@ -102,7 +103,7 @@ public partial class CEqObj
         archGroupManager.DestroyDeadGroups();
     }
 
-    public void get_collision_group_description(StdList<CollisionGroupDesc> groups)
+    public void get_collision_group_description(List<CollisionGroupDesc> groups)
     {
         CArchGrpTraverser traverser = new();
         CArchGroup? group;
@@ -110,18 +111,18 @@ public partial class CEqObj
         {
             CollisionGroupDesc desc = default;
             group.GetCollisionGroupDesc(ref desc);
-            groups.push_back(desc);
+            groups.Add(desc);
         }
     }
 
     public bool is_damaged_obj_attached(in CacheString hardpoint)
     {
-        return damagedObjs.find(hardpoint.value) != damagedObjs.end();
+        return damagedObjs.Contains(hardpoint.value);
     }
 
     public void attaching_damaged_obj(in CacheString hardpoint)
     {
-        damagedObjs.insert(hardpoint.value);
+        damagedObjs.Add(hardpoint.value);
     }
 
     public virtual void load_equip_and_cargo(EquipDescVector equipment, bool clear)
@@ -155,8 +156,7 @@ public partial class CEqObj
         Archetype.Equipment? arch = Archetype.GetEquipment(item.get_arch_id());
         if (arch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Object(%s) missing equipment archetype(%X)\n",
-                "Common/CEqObj.cpp", 206, get_archetype().archID.get_string(), item.get_arch_id());
+            GameLog.Warning($"Common/CEqObj.cpp(206) : *** WARNING: Object({get_archetype().archID.get_string()}) missing equipment archetype({item.get_arch_id():X})\n");
             return false;
         }
         CEquip? equip = alloc_equip(item.get_id(), arch, item.get_temporary());
@@ -174,8 +174,7 @@ public partial class CEqObj
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Object(%s) tried to connect internal type(%s) to hardpoint(%s). Ignorable.",
-                    "Common/CEqObj.cpp", 225, get_archetype().archID.get_string(), arch.archID.get_string(), item.get_hardpoint().get_string());
+                GameLog.Warning($"Common/CEqObj.cpp(225) : *** WARNING: Object({get_archetype().archID.get_string()}) tried to connect internal type({arch.archID.get_string()}) to hardpoint({item.get_hardpoint().get_string()}). Ignorable.");
             }
         }
         equipManager.AddNewEquipment(equip);
@@ -187,8 +186,7 @@ public partial class CEqObj
         Archetype.Equipment? arch = Archetype.GetEquipment(item.get_arch_id());
         if (arch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: Object(%s) missing equipment archetype(%X)\n",
-                "Common/CEqObj.cpp", 239, get_archetype().archID.get_string(), item.get_arch_id());
+            GameLog.Warning($"Common/CEqObj.cpp(239) : *** WARNING: Object({get_archetype().archID.get_string()}) missing equipment archetype({item.get_arch_id():X})\n");
             return false;
         }
         CECargo cargo = new(this, item.get_id(), arch, item.get_temporary());
@@ -199,7 +197,7 @@ public partial class CEqObj
 
     public void sync_cargo(EquipDescList list)
     {
-        CEquipTraverser traverser = new((int)CEquip.CARGO_TYPE);
+        CEquipTraverser traverser = new(EquipType.CARGO);
         CECargo? cargo;
         while ((cargo = (CECargo?)equipManager.Traverse(traverser)) != null)
         {
@@ -254,8 +252,7 @@ public partial class CEqObj
             case Archetype.AClassType.ARMOR:
                 return new CEArmor(this, id, (Archetype.Armor?)arch, temporary);
             default:
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: alloc_equip: Archetype[%s] not supported/equippable!",
-                    "Common/CEqObj.cpp", 310, arch.archID.get_string());
+                GameLog.Warning($"Common/CEqObj.cpp(310) : *** WARNING: alloc_equip: Archetype[{arch.archID.get_string()}] not supported/equippable!");
                 return null;
         }
     }
@@ -263,14 +260,13 @@ public partial class CEqObj
     public virtual void get_equip_desc_list(EquipDescVector list)
     {
         EquipDesc desc = new();
-        list.equip.reserve(list.equip.size() + equipManager.Size());
         CEquipTraverser traverser = new();
         CEquip? equip;
         while ((equip = equipManager.Traverse(traverser)) != null)
         {
             if (equip.GetEquipDesc(desc))
             {
-                list.equip.push_back(desc.Clone());
+                list.equip.Add(desc.Clone());
             }
         }
     }
@@ -296,11 +292,11 @@ public partial class CEqObj
         }
         base.disconnect(database);
 
-        CEScanner? scanner = (CEScanner?)equipManager.FindFirst(CEquip.SCANNER_TYPE);
+        CEScanner? scanner = (CEScanner?)equipManager.FindFirst(EquipType.SCANNER);
         if (scanner != null)
         {
             scanner.scanList.reset();
-            scanner.scannedCargo.clear();
+            scanner.scannedCargo.Clear();
         }
     }
 
@@ -326,7 +322,7 @@ public partial class CEqObj
 
     public override void unmake_physical()
     {
-        CEquipTraverser traverser = new((int)CEquip.SHIELD_TYPE);
+        CEquipTraverser traverser = new(EquipType.SHIELD);
         CEShield? shield;
         while ((shield = CEShield.cast(equipManager.Traverse(traverser))) != null)
         {
@@ -338,7 +334,7 @@ public partial class CEqObj
     public override void remake_physical(PhySys.CreateParms parms, float mass)
     {
         base.remake_physical(parms, mass);
-        CEquipTraverser traverser = new((int)CEquip.SHIELD_TYPE);
+        CEquipTraverser traverser = new(EquipType.SHIELD);
         CEShield? shield;
         while ((shield = CEShield.cast(equipManager.Traverse(traverser))) != null)
         {
@@ -364,18 +360,18 @@ public partial class CEqObj
         return name.strid;
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
         base.update(delta, flags);
 
         bool dead = recovers && get_relative_health() <= 0.0;
-        CEquipTraverser traverser = new(unchecked((int)~CEquip.PASSIVE_TYPES));
+        CEquipTraverser traverser = new(~EquipType.PASSIVE);
         CEquip? equip;
         while ((equip = equipManager.Traverse(traverser)) != null)
         {
             equip.Update(delta, flags);
         }
-        if (behaviorManager != null && !dead && (flags & CObject.NO_BEHAVIOR) == 0 && (controlExclusion & 1) == 0)
+        if (behaviorManager != null && !dead && (flags & UpdateFlags.NO_BEHAVIOR) == 0 && (controlExclusion & ControlExclusion.BEHAVIOR) == 0)
         {
             behaviorManager.update(delta);
         }
@@ -404,7 +400,7 @@ public partial class CEqObj
 
     public void launch_pos(ref Vector position, ref Matrix3 orientation, int dock)
     {
-        if (dock != -1 && (uint)dock < (uint)eqobjarch().dockInfo.size())
+        if (dock != -1 && (uint)dock < (uint)eqobjarch().dockInfo.Count)
         {
             HardpointPosition(get_index(), eqobjarch().dockInfo[dock].hardpoint.get_string(), ref position, ref orientation);
             Matrix3 rotation = new(new Quaternion(orientation.GetJ(), MathConstants.Pi));
@@ -424,8 +420,8 @@ public partial class CEqObj
             {
                 continue;
             }
-            float time = DALib.Anim.GetCurrentTime(info.index);
-            float duration = DALib.Anim.GetDuration(info.index);
+            float time = EngineHost.Anim.GetCurrentTime(info.index);
+            float duration = EngineHost.Anim.GetDuration(info.index);
             if (info.active)
             {
                 if (time < duration)
@@ -434,13 +430,13 @@ public partial class CEqObj
                     {
                         bool opening = true;
                         notify(INotify.Event.DOCK_ANIMATION, opening);
-                        DALib.Anim.ScriptStart(info.index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward,
+                        EngineHost.Anim.ScriptStart(info.index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward,
                             global::Liberty.Engine.Scene.Animation.AnimationTime.Begin, 1.0f, 0.0f, 1.0f, 1.0f, null);
                         AnimDB.Add(info.index);
                     }
                     else if (time <= info.time)
                     {
-                        DALib.Anim.ScriptStart(info.index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward,
+                        EngineHost.Anim.ScriptStart(info.index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward,
                             global::Liberty.Engine.Scene.Animation.AnimationTime.Current, 1.0f, 0.0f, 1.0f, 1.0f, null);
                     }
                 }
@@ -451,13 +447,13 @@ public partial class CEqObj
                 {
                     bool opening = false;
                     notify(INotify.Event.DOCK_ANIMATION, opening);
-                    DALib.Anim.ScriptStart(info.index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards,
+                    EngineHost.Anim.ScriptStart(info.index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards,
                         global::Liberty.Engine.Scene.Animation.AnimationTime.End, 1.0f, 0.0f, 1.0f, 1.0f, null);
                     AnimDB.Add(info.index);
                 }
                 else if (time >= info.time)
                 {
-                    DALib.Anim.ScriptStart(info.index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards,
+                    EngineHost.Anim.ScriptStart(info.index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards,
                         global::Liberty.Engine.Scene.Animation.AnimationTime.Current, 1.0f, 0.0f, 1.0f, 1.0f, null);
                 }
             }
@@ -472,41 +468,38 @@ public partial class CEqObj
             if (info.index != -1)
             {
                 AnimDB.Rem(info.index);
-                DALib.Anim.ReleaseScriptInstance(info.index);
+                EngineHost.Anim.ReleaseScriptInstance(info.index);
             }
         }
-        dockAnimations.clear();
+        dockAnimations.Clear();
     }
 
     protected void init_docking_points(uint target)
     {
         dockTarget = target;
-        StdVector<Archetype.DockHardpointInfo> docks = eqobjarch().dockInfo;
-        dockAnimations.reserve(docks.size());
-
-        DockAnimInfo info = new();
+        List<Archetype.DockHardpointInfo> docks = eqobjarch().dockInfo;
         foreach (var dock in docks)
         {
+            DockAnimInfo info = new();
             if (dock.animation.get_string().Length != 0)
             {
-                info.index = DALib.Anim.CreateScriptInstance(eqobjarch().get_script_index(), get_index(), dock.animation.get_string());
+                info.index = EngineHost.Anim.CreateScriptInstance(eqobjarch().get_script_index(), get_index(), dock.animation.get_string());
                 if (info.index == -1)
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: failed to find animation (%s) in object (%s)\n",
-                        "Common/CEqObj.cpp", 600, dock.animation.get_string(), archetype.archID.get_string());
+                    GameLog.Error($"Common/CEqObj.cpp(600) : *** ERROR: failed to find animation ({dock.animation.get_string()}) in object ({archetype.archID.get_string()})\n");
                 }
             }
             else
             {
                 info.index = -1;
             }
-            dockAnimations.push_back(info.Clone());
+            dockAnimations.Add(info);
         }
     }
 
     public virtual ObjActivateResult activate(bool on, uint index)
     {
-        if (index == unchecked((uint)-1) || index >= (uint)dockAnimations.size())
+        if (index == unchecked((uint)-1) || index >= (uint)dockAnimations.Count)
         {
             return (ObjActivateResult)0;
         }
@@ -516,12 +509,12 @@ public partial class CEqObj
         return (ObjActivateResult)(changed ? 1 : 2);
     }
 
-    public virtual bool get_activate_state(StdVector<bool> states)
+    public virtual bool get_activate_state(List<bool> states)
     {
         bool any = false;
         foreach (var info in dockAnimations)
         {
-            states.push_back(info.active);
+            states.Add(info.active);
             if (info.active)
             {
                 any = true;
@@ -582,7 +575,7 @@ public partial class CEqObj
     public virtual float get_total_max_hit_pts()
     {
         float total = get_max_hit_pts();
-        CEquipTraverser equip_traverser = new((int)HEALTH_EQUIP_TYPES);
+        CEquipTraverser equip_traverser = new(HEALTH_EQUIP_TYPES);
         CEquip? equip;
         while ((equip = equipManager.Traverse(equip_traverser)) != null)
         {
@@ -728,8 +721,7 @@ public partial class CEqObj
             CAttachedEquip? attached = CAttachedEquip.cast(equip);
             if (attached == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Common/CEqObj.cpp", 904,
-                    "Tried to get inst for non-attached equipment.");
+                GameLog.Warning("Common/CEqObj.cpp(904) : *** WARNING: Tried to get inst for non-attached equipment.");
                 return -1;
             }
             return attached.GetRootIndex();
@@ -754,7 +746,7 @@ public partial class CEqObj
 
     private void destroy_equipment(DamageList damage, bool explode)
     {
-        foreach (ref var entry in damage.damageEntries)
+        foreach (DamageEntry entry in damage.damageEntries)
         {
             if (entry.fate == DamageEntry.SubObjFate.SOF_ALIVE)
             {
@@ -770,7 +762,7 @@ public partial class CEqObj
                 if (damage.get_cause() == DamageCause.DC_DECAY)
                 {
                     object id = (long)entry.subObj;
-                    notify(equip.GetType() == CEquip.CARGO_TYPE ? INotify.Event.CARGO_DECAYED : INotify.Event.EQUIP_DECAYED, id);
+                    notify(equip.GetType() == EquipType.CARGO ? INotify.Event.CARGO_DECAYED : INotify.Event.EQUIP_DECAYED, id);
                 }
                 CAttachedEquip? attached = CAttachedEquip.cast(equip);
                 if (attached != null)
@@ -803,7 +795,7 @@ public partial class CEqObj
         foreach (var link in eqobjarch().shieldLinks)
         {
             CEShield? shield = null;
-            foreach (ref var hardpoint in link.linkedHardpoints)
+            foreach (CacheString hardpoint in link.linkedHardpoints)
             {
                 CEShieldGenerator? generator = CEShieldGenerator.cast(equipManager.FindByHardpoint(hardpoint));
                 if (generator == null || generator.IsLinked())
@@ -816,8 +808,7 @@ public partial class CEqObj
                         (Archetype.Shield?)Archetype.GetEquipmentByName(link.shieldArch);
                     if (shield_arch == null)
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Failed to create shield(%s) on hardpoint(%s). (Ignorable)",
-                            "Common/CEqObj.cpp", 1004, link.shieldArch.get_string(), link.hardpoint.get_string());
+                        GameLog.Error($"Common/CEqObj.cpp(1004) : *** ERROR: Failed to create shield({link.shieldArch.get_string()}) on hardpoint({link.hardpoint.get_string()}). (Ignorable)");
                         return;
                     }
                     shield = new CEShield(this, link.shieldID, shield_arch, false);
@@ -843,7 +834,7 @@ public partial class CEqObj
     protected void compute_explosion_dmg_bounding_sphere(ref float radius, ref Vector center)
     {
         int root = get_index();
-        DALib.Engine.GetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out float root_radius, out Vector root_center);
+        EngineHost.Engine.GetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out float root_radius, out Vector root_center);
         root_center = get_transform() * root_center;
 
         float min_x = root_center.X - root_radius;
@@ -852,18 +843,18 @@ public partial class CEqObj
         float max_y = root_center.Y + root_radius;
         float min_z = root_center.Z - root_radius;
         float max_z = root_center.Z + root_radius;
-        StdVector<Geometry.Sphere> spheres = new();
+        List<Geometry.Sphere> spheres = [];
 
-        for (int instance = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, -1); instance != -1;
-            instance = DALib.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, instance))
+        for (int instance = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, -1); instance != -1;
+            instance = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, instance))
         {
             if (inst_to_subobj_id(instance) != SUBOBJ_ID_ROOT)
             {
                 continue;
             }
-            DALib.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out float part_radius, out Vector part_center);
-            Geometry.Sphere sphere = new(DALib.Engine.GetTransform(instance) * part_center, part_radius);
-            spheres.push_back(sphere);
+            EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out float part_radius, out Vector part_center);
+            Geometry.Sphere sphere = new(EngineHost.Engine.GetTransform(instance) * part_center, part_radius);
+            spheres.Add(sphere);
             min_x = global::System.Math.Min(min_x, sphere.center.X - sphere.radius);
             max_x = global::System.Math.Max(max_x, sphere.center.X + sphere.radius);
             min_y = global::System.Math.Min(min_y, sphere.center.Y - sphere.radius);
@@ -906,12 +897,12 @@ public partial class CEqObj
         return behaviorManager;
     }
 
-    public void set_control_exclusion(uint flags)
+    public void set_control_exclusion(ControlExclusion flags)
     {
         controlExclusion = flags;
     }
 
-    public bool is_control_excluded(uint flags)
+    public bool is_control_excluded(ControlExclusion flags)
     {
         return (controlExclusion & flags) != 0;
     }
@@ -921,19 +912,19 @@ public static partial class Globals
 {
     public static void ComputeExplosiveImpulses(int instance, ref Vector away, ref Vector axis, ref Vector point)
     {
-        int parent = DALib.Engine.GetInstanceParent(instance);
-        global::Liberty.Engine.Scene.JointInfo? joint = DALib.Engine.GetJointInfo(instance);
+        int parent = EngineHost.Engine.GetInstanceParent(instance);
+        global::Liberty.Engine.Scene.JointInfo? joint = EngineHost.Engine.GetJointInfo(instance);
         if (joint.Value.Type > global::Liberty.Engine.Scene.JointType.Fixed && joint.Value.Type <= global::Liberty.Engine.Scene.JointType.Spherical)
         {
-            point = DALib.Engine.GetOrientation(instance) * joint.Value.ChildPoint;
-            point = DALib.Engine.GetPosition(instance) + point;
-            axis = DALib.Engine.GetOrientation(parent) * joint.Value.ParentPoint;
+            point = EngineHost.Engine.GetOrientation(instance) * joint.Value.ChildPoint;
+            point = EngineHost.Engine.GetPosition(instance) + point;
+            axis = EngineHost.Engine.GetOrientation(parent) * joint.Value.ParentPoint;
             float length = axis.Magnitude();
             if (length != 0.0f)
             {
                 axis *= 1.0f / length;
             }
-            away = point - DALib.Engine.GetPosition(instance);
+            away = point - EngineHost.Engine.GetPosition(instance);
             length = away.Magnitude();
             if (length != 0.0f)
             {
@@ -942,8 +933,8 @@ public static partial class Globals
         }
         else
         {
-            point = DALib.Engine.GetPosition(instance);
-            axis = DALib.Engine.GetOrientation(parent) * joint.Value.ChildPoint;
+            point = EngineHost.Engine.GetPosition(instance);
+            axis = EngineHost.Engine.GetOrientation(parent) * joint.Value.ChildPoint;
             float length = axis.Magnitude();
             if (length != 0.0f)
             {
@@ -956,5 +947,5 @@ public static partial class Globals
 
 internal static partial class CEqObj_cpp
 {
-    internal const uint HEALTH_EQUIP_TYPES = 7904;
+    internal const EquipType HEALTH_EQUIP_TYPES = EquipType.ATTACHED & ~EquipType.SHIELD;
 }

@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.RepAttitudes_cpp;
 
 public partial class SpaceSupport
@@ -11,7 +12,7 @@ public partial class SpaceSupport
 
     public void on_kill(ObjDistance? npc, uint killer)
     {
-        if (g_att_clamp)
+        if (ContentModule.Current.g_att_clamp)
         {
             return;
         }
@@ -40,9 +41,8 @@ public static partial class Globals
     public static void UpdateRepAttitudes()
     {
         bool multiplayer = !Pub.SinglePlayer();
-        foreach (ref StdPair<uint, SystemInfo> entry in GetSystemInfos())
+        foreach (SystemInfo system in GetSystemInfos().Values)
         {
-            SystemInfo system = entry.second;
             foreach (MPlayer? player in system.get_players())
             {
                 if (player!.ship != null)
@@ -61,8 +61,8 @@ internal static partial class RepAttitudes_cpp
     internal const float ANGER_WARN = 25.0f;
     internal const float ANGER_HOSTILE = 50.0f;
     internal const double ATTITUDE_EPSILON = 0.01;
-    internal const uint ANGRY_TYPES = 8368400;
-    internal const uint ATTITUDE_TYPES = 8335840;
+    internal const ObjectType ANGRY_TYPES = OBJ_SHIPS | OBJ_SATELLITE | OBJ_STATION | OBJ_WEAPONS_PLATFORM | OBJ_DESTROYABLE_DEPOT | OBJ_MISSION_SATELLITE;
+    internal const ObjectType ATTITUDE_TYPES = OBJ_SHIPS | OBJ_DOCKING_RING | OBJ_JUMP_GATE | OBJ_TRADELANE_RING | OBJ_STATION | OBJ_WEAPONS_PLATFORM | OBJ_DESTROYABLE_DEPOT;
     internal const float ATTITUDE_RANGE = 5000.0f;
     internal const uint MAX_OBJECTS = 32;
     internal const float HOSTILE_ATTITUDE = -0.6000000238418579f;
@@ -80,12 +80,12 @@ internal static partial class RepAttitudes_cpp
         }
 
         uint parent = 0;
-        if (Pub.SpaceObj.GetSolarParent(hit.@object, ref parent) == 0)
+        if (Pub.SpaceObj.GetSolarParent(hit.@object, ref parent))
         {
             hit.@object = parent;
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (hit.@object != 0)
         {
             Pub.SpaceObj.GetType(hit.@object, ref type);
@@ -104,7 +104,7 @@ internal static partial class RepAttitudes_cpp
         uint victim_faction = unchecked((uint)(-1));
         Pub.Reputation.GetAffiliation(victim_rep, ref victim_faction);
 
-        if (type == OBJ_DESTROYABLE_DEPOT && hit.relativeHealth <= 0.0f && hit.equipType == CEquip.CARGO_POD_TYPE)
+        if (type == OBJ_DESTROYABLE_DEPOT && hit.relativeHealth <= 0.0f && hit.equipType == EquipType.CARGO_POD)
         {
             ApplyBribe(inflictor_rep, -0.1f, victim_faction, true);
         }
@@ -156,7 +156,7 @@ internal static partial class RepAttitudes_cpp
 
         if ((int)hit.cause == (int)DC_MISSILE || (int)hit.cause == (int)DC_CRUISE_DISRUPTOR)
         {
-            message.hostile = 1;
+            message.hostile = true;
             SendContentMessage(ALL_OBJECTS, CONTENT_MSG_FRIENDLY_FIRE, message);
             Pub.Reputation.SetAttitude(victim_rep, inflictor_rep, REP_HOSTILE_MAXIMUM);
             return;
@@ -185,7 +185,7 @@ internal static partial class RepAttitudes_cpp
         if (attacker.anger >= ANGER_HOSTILE && !attacker.hostile)
         {
             attacker.hostile = true;
-            message.hostile = 1;
+            message.hostile = true;
             SendContentMessage(ALL_OBJECTS, CONTENT_MSG_FRIENDLY_FIRE, message);
             Pub.Reputation.SetAttitude(victim_rep, inflictor_rep, REP_HOSTILE_MAXIMUM);
 
@@ -206,7 +206,7 @@ internal static partial class RepAttitudes_cpp
         else if (attacker.anger > ANGER_WARN && !attacker.warned)
         {
             attacker.warned = true;
-            message.hostile = 0;
+            message.hostile = false;
             SendContentMessage(ALL_OBJECTS, CONTENT_MSG_FRIENDLY_FIRE, message);
         }
     }
@@ -227,16 +227,14 @@ internal static partial class RepAttitudes_cpp
         public bool valid;
         public uint @object;
         public Vector position;
-        public uint type;
+        public ObjectType type;
         public uint affiliation;
         public int rep;
         public bool is_player;
         public float[] attitudes = new float[32];
     }
 
-    internal static RepObject[] s_objects = Arrays.New<RepObject>(32);
-
-    internal static void ReadRepObject(SystemInfo system, StdVector<MPlayer?> players, bool multiplayer, uint id, RepObject @object)
+    internal static void ReadRepObject(SystemInfo system, VectorSet<MPlayer?> players, bool multiplayer, uint id, RepObject @object)
     {
         @object.clear();
         @object.@object = id;
@@ -266,24 +264,24 @@ internal static partial class RepAttitudes_cpp
             }
         }
 
-        StdVector<uint> left_alone = system.get_solars();
-        if ((!multiplayer && Std.find(left_alone.begin(), left_alone.end(), id) != left_alone.end()) || skip)
+        List<uint> left_alone = system.get_solars();
+        if ((!multiplayer && left_alone.Contains(id)) || skip)
         {
             @object.valid = false;
             return;
         }
 
         Matrix3 orientation = default;
-        int located = Pub.SpaceObj.GetLocation(@object.@object, ref @object.position, ref orientation);
+        bool located = Pub.SpaceObj.GetLocation(@object.@object, ref @object.position, ref orientation);
         @object.type = 0;
         Pub.SpaceObj.GetType(@object.@object, ref @object.type);
-        int has_rep = 0;
-        if ((@object.type & OBJ_SOLARS) == 0 || (has_rep = Pub.SpaceObj.GetSolarRep(@object.@object, ref @object.rep)) != 0)
+        bool has_rep = true;
+        if ((@object.type & OBJ_SOLARS) == 0 || !(has_rep = Pub.SpaceObj.GetSolarRep(@object.@object, ref @object.rep)))
         {
             has_rep = Pub.SpaceObj.GetRep(@object.@object, ref @object.rep);
         }
-        int affiliated = Pub.Reputation.GetAffiliation(@object.rep, ref @object.affiliation);
-        if (located != 0 || has_rep != 0 || affiliated != 0)
+        bool affiliated = Pub.Reputation.GetAffiliation(@object.rep, ref @object.affiliation);
+        if (!located || !has_rep || !affiliated)
         {
             @object.@object = 0;
             @object.valid = false;
@@ -308,48 +306,49 @@ internal static partial class RepAttitudes_cpp
         message.system = system;
         message.ship = a.@object;
         message.@object = friend_object.@object;
-        SendContentMessage(g_space_support_id, CONTENT_MSG_HELP, message);
+        SendContentMessage(ContentModule.Current.g_space_support_id, CONTENT_MSG_HELP, message);
     }
 
     internal static void UpdatePlayerAttitudes(SystemInfo system, MPlayer? player, bool multiplayer)
     {
-        StdVector<MPlayer?> players = system.get_players();
+        VectorSet<MPlayer?> players = system.get_players();
         Vector position = player!.ship!.get_position();
         global::System.Span<uint> ids = stackalloc uint[(int)MAX_OBJECTS];
         uint count = 0;
         Pub.System.ScanObjects(system.get_id(), ids, MAX_OBJECTS, position, ATTITUDE_RANGE, ATTITUDE_TYPES, ref count);
+        RepObject[] objects = ContentModule.Current.s_objects;
 
         for (uint i = 0; i < count; i++)
         {
-            ReadRepObject(system, players, multiplayer, ids[(int)i], s_objects[i]);
+            ReadRepObject(system, players, multiplayer, ids[(int)i], objects[i]);
         }
 
         for (uint m = 0; m < count; m++)
         {
-            if (!IsUsable(s_objects[m]))
+            if (!IsUsable(objects[m]))
             {
                 continue;
             }
             for (uint j = 0; j < count; j++)
             {
-                if (!IsUsable(s_objects[j]))
+                if (!IsUsable(objects[j]))
                 {
                     continue;
                 }
                 if (m == j)
                 {
-                    s_objects[m].attitudes[j] = 0.0f;
+                    objects[m].attitudes[j] = 0.0f;
                 }
                 else
                 {
-                    Pub.Reputation.GetAttitude(s_objects[m].rep, s_objects[j].rep, ref s_objects[m].attitudes[j]);
+                    Pub.Reputation.GetAttitude(objects[m].rep, objects[j].rep, ref objects[m].attitudes[j]);
                 }
             }
         }
 
         for (uint n = 0; n < count; n++)
         {
-            RepObject a = s_objects[n];
+            RepObject a = objects[n];
             if (!IsUsable(a) || a.affiliation == unchecked((uint)(-1)))
             {
                 continue;
@@ -357,7 +356,7 @@ internal static partial class RepAttitudes_cpp
 
             for (uint j = 0; j < count; j++)
             {
-                RepObject b = s_objects[j];
+                RepObject b = objects[j];
                 if (n == j || !IsUsable(b) || !IsNear(a, b))
                 {
                     continue;
@@ -371,7 +370,7 @@ internal static partial class RepAttitudes_cpp
 
                 for (uint k = 0; k < count; k++)
                 {
-                    RepObject c = s_objects[k];
+                    RepObject c = objects[k];
                     if (j == k || !IsUsable(c))
                     {
                         continue;
@@ -435,4 +434,9 @@ internal static partial class RepAttitudes_cpp
             }
         }
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly RepAttitudes_cpp.RepObject[] s_objects = Arrays.New<RepAttitudes_cpp.RepObject>(32);
 }

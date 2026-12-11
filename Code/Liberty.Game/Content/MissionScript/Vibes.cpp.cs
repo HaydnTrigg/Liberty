@@ -1,36 +1,38 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Vibes_cpp;
 
 public partial class MissionBase
 {
     public float get_rep_value(string name)
     {
-        if (CRuntime.StrICmp(name, "REP_HOSTILE_MAXIMUM") == 0)
+        if (string.Equals(name, "REP_HOSTILE_MAXIMUM", StringComparison.OrdinalIgnoreCase))
         {
             return REP_HOSTILE_MAXIMUM;
         }
-        if (CRuntime.StrICmp(name, "REP_HOSTILE_THRESHOLD") == 0)
+        if (string.Equals(name, "REP_HOSTILE_THRESHOLD", StringComparison.OrdinalIgnoreCase))
         {
             return REP_HOSTILE;
         }
-        if (CRuntime.StrICmp(name, "REP_NEUTRAL_HOSTILE") == 0)
+        if (string.Equals(name, "REP_NEUTRAL_HOSTILE", StringComparison.OrdinalIgnoreCase))
         {
             return ATTITUDE_NEUTRAL_MIN;
         }
-        if (CRuntime.StrICmp(name, "REP_NEUTRAL") == 0)
+        if (string.Equals(name, "REP_NEUTRAL", StringComparison.OrdinalIgnoreCase))
         {
             return REP_NEUTRAL;
         }
-        if (CRuntime.StrICmp(name, "REP_NEUTRAL_FRIENDLY") == 0)
+        if (string.Equals(name, "REP_NEUTRAL_FRIENDLY", StringComparison.OrdinalIgnoreCase))
         {
             return ATTITUDE_NEUTRAL_MAX;
         }
-        if (CRuntime.StrICmp(name, "REP_FRIEND_THRESHOLD") == 0)
+        if (string.Equals(name, "REP_FRIEND_THRESHOLD", StringComparison.OrdinalIgnoreCase))
         {
             return REP_FRIENDLY;
         }
-        if (CRuntime.StrICmp(name, "REP_FRIEND_MAXIMUM") == 0)
+        if (string.Equals(name, "REP_FRIEND_MAXIMUM", StringComparison.OrdinalIgnoreCase))
         {
             return REP_FRIEND_MAXIMUM;
         }
@@ -44,8 +46,7 @@ public partial class MissionBase
         NpcShip? ship = find_ship(object1);
         if (ship != null && (ship.formation_position == 0 || ship.leader == -1))
         {
-            VectorSet<NpcDirectives?> followers = new();
-            CollectFollowers(followers, ship.get_leader_id());
+            List<NpcDirectives?> followers = CollectFollowers(ship.get_leader_id());
             foreach (NpcDirectives? follower in followers)
             {
                 SetRandomAttitude(follower!.get_id(), object2, attitude, attitude);
@@ -115,18 +116,15 @@ public partial class Act_SetVibeLbl
 
     public override void execute()
     {
-        for (StdMap<uint, NpcShip?>.Iterator it = mission!.npc_ships.begin(); it != mission.npc_ships.end(); ++it)
+        foreach (NpcShip? ship in mission!.npc_ships.Values)
         {
-            NpcShip? ship = it.Value.second;
             if (!ship!.has_label(label1.id))
             {
                 continue;
             }
 
-            for (StdMap<uint, NpcShip?>.Iterator other = mission.npc_ships.begin();
-                other != mission.npc_ships.end(); ++other)
+            foreach (NpcShip? target in mission.npc_ships.Values)
             {
-                NpcShip? target = other.Value.second;
                 if (target != null && target.has_label(label2.id) && !IsNullID(ship.get_id()) &&
                     !IsNullID(target.get_id()))
                 {
@@ -150,10 +148,8 @@ public partial class Act_SetVibeLbl
                 continue;
             }
 
-            for (StdMap<uint, NpcShip?>.Iterator it = mission.npc_ships.begin(); it != mission.npc_ships.end();
-                ++it)
+            foreach (NpcShip? target in mission.npc_ships.Values)
             {
-                NpcShip? target = it.Value.second;
                 if (target!.has_label(label2.id) && !IsNullID(solar.id) && !IsNullID(target.get_id()))
                 {
                     mission.set_vibe(solar.id, target.get_id(), min, max);
@@ -187,12 +183,11 @@ public partial class Act_SetVibeLblToShip
     {
         uint id = mission!.find_object_id(@object);
 
-        for (StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label.id);
-            it != mission.label_objects.upper_bound(label.id); ++it)
+        for (LinkedListNode<uint>? it = mission.label_objects.First(label.id); it != null; it = it.Next)
         {
-            if (!IsNullID(it.Value.second) && !IsNullID(id))
+            if (!IsNullID(it.Value) && !IsNullID(id))
             {
-                mission.set_vibe(it.Value.second, id, min, max);
+                mission.set_vibe(it.Value, id, min, max);
             }
         }
     }
@@ -222,12 +217,11 @@ public partial class Act_SetVibeShipToLbl
     {
         uint id = mission!.find_object_id(@object);
 
-        for (StdMultiMap<uint, uint>.Iterator it = mission.label_objects.lower_bound(label.id);
-            it != mission.label_objects.upper_bound(label.id); ++it)
+        for (LinkedListNode<uint>? it = mission.label_objects.First(label.id); it != null; it = it.Next)
         {
-            if (!IsNullID(id) && !IsNullID(it.Value.second))
+            if (!IsNullID(id) && !IsNullID(it.Value))
             {
-                mission.set_vibe(id, it.Value.second, min, max);
+                mission.set_vibe(id, it.Value, min, max);
             }
         }
     }
@@ -251,7 +245,7 @@ public partial class Act_SetVibeOfferBaseHack
         {
             int base_rep = -1;
             int player_rep = -1;
-            if (Pub.SpaceObj.GetSolarRep(@base, ref base_rep) == 0 && Pub.Player.GetRep(mission.owner_client, ref player_rep) == 0)
+            if (Pub.SpaceObj.GetSolarRep(@base, ref base_rep) && Pub.Player.GetRep(mission.owner_client, ref player_rep))
             {
                 Pub.Reputation.SetAttitude(base_rep, player_rep, REP_FRIEND_MAXIMUM);
             }
@@ -279,14 +273,14 @@ public partial class Act_SetRep
         }
         else
         {
-            value = mission!.get_rep_value(Text.Fit(ini.get_value_string(2), 63));
+            value = mission!.get_rep_value(CutText(ini.get_value_string(2), MaxLongNameLength));
         }
     }
 
     public override void execute()
     {
         uint id = mission!.find_object_id(@object);
-        bool player = CRuntime.StrCmp(@object, PLAYER_NICKNAME) == 0;
+        bool player = @object == PLAYER_NICKNAME;
 
         if (IsNullID(id) && !player)
         {
@@ -298,7 +292,7 @@ public partial class Act_SetRep
         }
 
         int rep = 0;
-        int result;
+        bool result;
         if (player && FindPlayer(mission.owner_client) != null)
         {
             result = Pub.Player.GetRep(mission.owner_client, ref rep);
@@ -308,7 +302,7 @@ public partial class Act_SetRep
             result = Pub.SpaceObj.GetRep(id, ref rep);
         }
 
-        if (result == 0)
+        if (result)
         {
             Pub.Reputation.SetReputation(rep, faction, value);
         }
@@ -323,7 +317,7 @@ public static partial class Globals
         {
             return ini.get_value_float(index);
         }
-        return mission!.get_rep_value(Text.Fit(ini.get_value_string(index), 63));
+        return mission!.get_rep_value(CutText(ini.get_value_string(index), MaxLongNameLength));
     }
 }
 
@@ -336,13 +330,13 @@ internal static partial class Vibes_cpp
             return;
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         Pub.SpaceObj.GetType(@object, ref type);
         if ((type & OBJ_SOLARS) != 0 && mission.find_solar(@object) == null)
         {
             int rep = -1;
             Pub.SpaceObj.GetSolarRep(@object, ref rep);
-            mission.vibe_groups.insert(rep);
+            mission.vibe_groups.AddUnique(rep);
         }
     }
 }

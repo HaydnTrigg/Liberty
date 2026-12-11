@@ -1,6 +1,4 @@
 
-using System.Runtime.CompilerServices;
-
 namespace Liberty.Physics;
 
 public partial class IVP_Hull_Manager_Base
@@ -20,7 +18,7 @@ public partial class IVP_Hull_Manager
 {
 	public void delete_hull_manager()
 	{
-		while (sorted_synapses.has_elements() != IVP_FALSE)
+		while (sorted_synapses.has_elements())
 		{
 			IVP_Listener_Hull syn = (IVP_Listener_Hull)sorted_synapses.find_min_elem();
 			syn.hull_manager_is_going_to_be_deleted_event();
@@ -33,10 +31,9 @@ public partial class IVP_Hull_Manager
 		IVP_FLOAT mc = -hull_center_value_last_vpsi;
 		IVP_U_Min_List_Enumerator mle = new IVP_U_Min_List_Enumerator(sorted_synapses);
 
-		for (; ; )
+		while (mle.has_next_element())
 		{
 			ref IVP_U_Min_List_Element el = ref mle.get_next_element_header();
-			if (Unsafe.IsNullRef(ref el)) break;
 			IVP_Listener_Hull lh = (IVP_Listener_Hull)el.element;
 			el.value += mt;
 			lh.hull_manager_is_reset(mt, mc);

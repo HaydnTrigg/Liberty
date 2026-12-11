@@ -1,3 +1,4 @@
+using System;
 
 namespace Liberty.Game.Common;
 
@@ -8,7 +9,7 @@ public partial class INI_Reader
         managed = null;
     }
 
-    public bool open(string? path, bool fatal)
+    public bool open(string? path)
     {
         RefreshLoadingProgress();
         global::Liberty.Files.Ini.IniReader? opened = global::Liberty.Files.Ini.IniReader.Open(path!);
@@ -16,10 +17,6 @@ public partial class INI_Reader
         {
             close();
             managed = opened;
-        }
-        else if (fatal)
-        {
-            DALib.FatalErrorFn!(200, path!);
         }
         return opened != null;
     }
@@ -80,12 +77,12 @@ public partial class INI_Reader
 
     public bool is_header(string? name)
     {
-        return CRuntime.StrICmp(get_header_ptr(), name) == 0;
+        return string.Equals(get_header_ptr(), name, StringComparison.OrdinalIgnoreCase);
     }
 
     public bool is_value(string? name)
     {
-        return CRuntime.StrICmp(get_name_ptr(), name) == 0;
+        return string.Equals(get_name_ptr(), name, StringComparison.OrdinalIgnoreCase);
     }
 
     public bool is_end()

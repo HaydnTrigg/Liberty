@@ -29,7 +29,7 @@ public partial class NN_MissionVendor
             }
         }
         release_video();
-        ClientDALib.MaterialLib!.FreeLibrary((uint)materials);
+        RenderHost.Batcher.FreeLibrary((uint)materials);
         materials = -1;
         text.Delete();
         video.Delete();
@@ -37,7 +37,7 @@ public partial class NN_MissionVendor
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         string name;
 
@@ -106,22 +106,22 @@ public partial class NN_MissionVendor
         for (int i = 0; i < ROW_COUNT; i++)
         {
             Vector row = top - new Vector(0.0f, i * 0.0615f, 0.0f);
-            name = CFormat.Sprintf("MissionVendorSummaryIcon%d", i);
+            name = $"MissionVendorSummaryIcon{i}";
             rowIcons[i] = create_static(name, "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
                 row + new Vector(-0.125f, 0.0f, 0.0f), null, zero, false, false, false, true, false, false, 0);
-            name = CFormat.Sprintf("MissionVendorIconFrame%d", i);
+            name = $"MissionVendorIconFrame{i}";
             rowIconFrames[i] = create_button(name, "ui_select_item", row + new Vector(-0.125f, 0.0f, 0.0f),
                 new Vector(0.03f, 0.03f, 0.0f), false, (int)IDS_ROW_TIP, 0, 0);
-            name = CFormat.Sprintf("MissionVendorSummaryBox%d", i);
+            name = $"MissionVendorSummaryBox{i}";
             rowBoxes[i] = create_button(name, null, row + new Vector(0.185f, 0.0f, 0.0f), new Vector(0.245f, 0.031f, 0.0f),
                 false, (int)IDS_ROW_TIP, 0, 0);
-            name = CFormat.Sprintf("MissionVendorSummaryDest%d", i);
+            name = $"MissionVendorSummaryDest{i}";
             rowDests[i] = create_text(name, "NewsMission", row + new Vector(0.19500001f, 0.017f, 0.0f), null, 0.49f, 0.03f,
                 0, 0, 0, false);
-            name = CFormat.Sprintf("MissionVendorSummaryTitle%d", i);
+            name = $"MissionVendorSummaryTitle{i}";
             rowTitles[i] = create_text(name, "NewsMission", row + new Vector(0.19500001f, -0.009f, 0.0f), null, 0.49f, 0.03f,
                 0, 0, 0, false);
-            name = CFormat.Sprintf("MissionVendorSummaryReward%d", i);
+            name = $"MissionVendorSummaryReward{i}";
             rowRewards[i] = create_text(name, "NewsMission", row + new Vector(0.293f, 0.004f, 0.0f), null, 0.27f, 0.03f,
                 0, 2, 0, false);
         }
@@ -144,7 +144,7 @@ public partial class NN_MissionVendor
             false, 0);
         zOrder = ORDER_CONTROLS;
 
-        icons.assign(MISSION_ICONS);
+        icons = [.. MISSION_ICONS];
 
         build_list();
         select_mission();
@@ -152,21 +152,22 @@ public partial class NN_MissionVendor
         return base.setup(parent, param);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override void close_vendor()
+    {
+        Win3D_Destroy(this);
+    }
+
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
-            case WIN_VENDOR_CLOSE:
-                Win3D_Destroy(this);
-                return 0;
-
             case SCROLL_CHANGED:
-                if (wParam == MsgArg.Of(scroll) && lParam.AsInt() != firstRow)
+                if (sender == scroll && value != firstRow)
                 {
-                    firstRow = lParam.AsInt();
+                    firstRow = value;
                     refresh();
                 }
-                return 0;
+                return false;
 
             case WIN_MOUSE_ENTER:
             case WIN_MOUSE_LEAVE:
@@ -180,43 +181,43 @@ public partial class NN_MissionVendor
                     {
                         hoverRow = -1;
                     }
-                    if (wParam == MsgArg.Of(rowIconFrames[i])
-                        || wParam == MsgArg.Of(rowBoxes[i]))
+                    if (sender == rowIconFrames[i]
+                        || sender == rowBoxes[i])
                     {
-                        if (wParam != MsgArg.Of(rowIconFrames[i]))
+                        if (sender != rowIconFrames[i])
                         {
-                            rowIconFrames[i]!.handle_message(message, 0, 0);
+                            rowIconFrames[i]!.handle_message(message, null, 0);
                         }
-                        if (wParam != MsgArg.Of(rowBoxes[i]))
+                        if (sender != rowBoxes[i])
                         {
-                            rowBoxes[i]!.handle_message(message, 0, 0);
+                            rowBoxes[i]!.handle_message(message, null, 0);
                         }
-                        return 0;
+                        return false;
                     }
                 }
-                return 0;
+                return false;
 
             case WIN_CLICKED:
-                if (wParam == MsgArg.Of(closeButton))
+                if (sender == closeButton)
                 {
                     close();
-                    return 0;
+                    return false;
                 }
-                if (wParam == MsgArg.Of(acceptButton))
+                if (sender == acceptButton)
                 {
                     if (selected >= 0)
                     {
                         MissionVendorProperties mission = missions![selected];
                         Globals.g_pServer!.MissionResponse(mission.offerID, mission.responseType, true, clientID);
                     }
-                    return 0;
+                    return false;
                 }
 
                 selectedRow = -1;
                 for (int i = 0; i < ROW_COUNT; i++)
                 {
-                    if (wParam == MsgArg.Of(rowIconFrames[i])
-                        || wParam == MsgArg.Of(rowBoxes[i]))
+                    if (sender == rowIconFrames[i]
+                        || sender == rowBoxes[i])
                     {
                         selectedRow = i;
                         break;
@@ -224,9 +225,9 @@ public partial class NN_MissionVendor
                 }
                 selected = firstRow + selectedRow;
                 select_mission();
-                return 0;
+                return false;
         }
-        return 0;
+        return false;
     }
 
     public void close()
@@ -247,7 +248,7 @@ public partial class NN_MissionVendor
         }
         firstRow = 0;
         selected = 0;
-        scroll!.handle_message(SCROLL_SET_RANGE, 0, missionCount - 1);
+        scroll!.set_scroll_range(0, missionCount - 1);
     }
 
     public void refresh()
@@ -258,40 +259,40 @@ public partial class NN_MissionVendor
         for (int index = firstRow; index < missionCount; index++)
         {
             MissionVendorProperties mission = missions![index];
-            rowIcons[row]!.handle_message(WIN_DISABLE, 0, 0);
-            rowIconFrames[row]!.handle_message(WIN_DISABLE, 0, 0);
-            rowBoxes[row]!.handle_message(WIN_DISABLE, 0, 0);
-            rowDests[row]!.handle_message(WIN_DISABLE, 0, 0);
-            rowTitles[row]!.handle_message(WIN_DISABLE, 0, 0);
-            rowRewards[row]!.handle_message(WIN_DISABLE, 0, 0);
-            rowIcons[row]!.handle_message(WIN_HIDE, 0, 0);
-            rowIconFrames[row]!.handle_message(WIN_HIDE, 0, 0);
-            rowBoxes[row]!.handle_message(WIN_HIDE, 0, 0);
-            rowDests[row]!.handle_message(WIN_HIDE, 0, 0);
-            rowTitles[row]!.handle_message(WIN_HIDE, 0, 0);
-            rowRewards[row]!.handle_message(WIN_HIDE, 0, 0);
+            rowIcons[row]!.active = true;
+            rowIconFrames[row]!.active = true;
+            rowBoxes[row]!.active = true;
+            rowDests[row]!.active = true;
+            rowTitles[row]!.active = true;
+            rowRewards[row]!.active = true;
+            rowIcons[row]!.show();
+            rowIconFrames[row]!.show();
+            rowBoxes[row]!.show();
+            rowDests[row]!.show();
+            rowTitles[row]!.show();
+            rowRewards[row]!.show();
 
             string? iconName = icons[0];
             uint tip = 0;
-            if ((uint)mission.type < (uint)icons.size())
+            if ((uint)mission.type < (uint)icons.Length)
             {
                 iconName = icons[mission.type];
                 tip = MISSION_TIPS[mission.type];
             }
-            rowIcons[row]!.handle_message(WIN_SET_MODEL, iconName, 0);
-            rowIconFrames[row]!.handle_message(WIN_SET_TOOLTIP, tip, 0);
-            rowBoxes[row]!.handle_message(WIN_SET_TOOLTIP, tip, 0);
+            rowIcons[row]!.set_model(iconName, null);
+            rowIconFrames[row]!.set_tool_tip((int)tip);
+            rowBoxes[row]!.set_tool_tip((int)tip);
 
             mission.text0.sprintf(ref buffer, 1024);
-            rowDests[row]!.handle_message(TEXT_SET_TEXT, buffer, 0);
+            rowDests[row]!.replace_text(buffer);
             mission.text1.sprintf(ref buffer, 1024);
-            rowTitles[row]!.handle_message(TEXT_SET_TEXT, buffer, 0);
+            rowTitles[row]!.replace_text(buffer);
             FormatReward(mission, ref buffer, 1024);
-            rowRewards[row]!.handle_message(TEXT_SET_TEXT, buffer, 0);
+            rowRewards[row]!.replace_text(buffer);
 
-            uint shown = index == selected ? 1u : 0u;
-            rowIconFrames[row]!.handle_message(WIN_SET_SELECTED, shown, 0);
-            rowBoxes[row]!.handle_message(WIN_SET_SELECTED, shown, 0);
+            bool shown = index == selected;
+            rowIconFrames[row]!.set_selected(shown);
+            rowBoxes[row]!.set_selected(shown);
 
             if (++row >= ROW_COUNT)
             {
@@ -301,23 +302,23 @@ public partial class NN_MissionVendor
 
         for (; row < ROW_COUNT; row++)
         {
-            rowIcons[row]!.handle_message(WIN_DISABLE, 1, 0);
-            rowIconFrames[row]!.handle_message(WIN_DISABLE, 1, 0);
-            rowBoxes[row]!.handle_message(WIN_DISABLE, 1, 0);
-            rowDests[row]!.handle_message(WIN_DISABLE, 1, 0);
-            rowTitles[row]!.handle_message(WIN_DISABLE, 1, 0);
-            rowRewards[row]!.handle_message(WIN_DISABLE, 1, 0);
-            rowIcons[row]!.handle_message(WIN_HIDE, 1, 0);
-            rowIconFrames[row]!.handle_message(WIN_HIDE, 1, 0);
-            rowBoxes[row]!.handle_message(WIN_HIDE, 1, 0);
-            rowDests[row]!.handle_message(WIN_HIDE, 1, 0);
-            rowTitles[row]!.handle_message(WIN_HIDE, 1, 0);
-            rowRewards[row]!.handle_message(WIN_HIDE, 1, 0);
-            rowIcons[row]!.handle_message(WIN_SET_MODEL, icons[0], 0);
-            rowBoxes[row]!.handle_message(TEXT_SET_IDS, 0, 0);
-            rowDests[row]!.handle_message(TEXT_SET_IDS, 0, 0);
-            rowTitles[row]!.handle_message(TEXT_SET_IDS, 0, 0);
-            rowRewards[row]!.handle_message(TEXT_SET_IDS, 0, 0);
+            rowIcons[row]!.active = false;
+            rowIconFrames[row]!.active = false;
+            rowBoxes[row]!.active = false;
+            rowDests[row]!.active = false;
+            rowTitles[row]!.active = false;
+            rowRewards[row]!.active = false;
+            rowIcons[row]!.hide();
+            rowIconFrames[row]!.hide();
+            rowBoxes[row]!.hide();
+            rowDests[row]!.hide();
+            rowTitles[row]!.hide();
+            rowRewards[row]!.hide();
+            rowIcons[row]!.set_model(icons[0], null);
+            rowBoxes[row]!.replace_text_ids(0);
+            rowDests[row]!.replace_text_ids(0);
+            rowTitles[row]!.replace_text_ids(0);
+            rowRewards[row]!.replace_text_ids(0);
         }
     }
 
@@ -327,10 +328,10 @@ public partial class NN_MissionVendor
 
         if (selected == -1)
         {
-            reject!.handle_message(TEXT_SET_IDS, IDS_NO_MISSION_CHOSEN, 0);
-            missionDest!.handle_message(TEXT_SET_IDS, 0, 0);
-            missionTitle!.handle_message(TEXT_SET_IDS, 0, 0);
-            missionReward!.handle_message(TEXT_SET_IDS, 0, 0);
+            reject!.replace_text_ids(IDS_NO_MISSION_CHOSEN);
+            missionDest!.replace_text_ids(0);
+            missionTitle!.replace_text_ids(0);
+            missionReward!.replace_text_ids(0);
             text.sprintf(ref buffer, 1024);
             ShowText(missionText, buffer);
             return;
@@ -338,12 +339,12 @@ public partial class NN_MissionVendor
 
         MissionVendorProperties mission = missions![selected];
         mission.text0.sprintf(ref buffer, 1024);
-        missionDest!.handle_message(TEXT_SET_TEXT, buffer, 0);
+        missionDest!.replace_text(buffer);
         mission.text1.sprintf(ref buffer, 1024);
-        missionTitle!.handle_message(TEXT_SET_TEXT, buffer, 0);
+        missionTitle!.replace_text(buffer);
         FormatReward(mission, ref buffer, 1024);
-        missionReward!.handle_message(TEXT_SET_TEXT, buffer, 0);
-        reject!.handle_message(TEXT_SET_IDS, 0, 0);
+        missionReward!.replace_text(buffer);
+        reject!.replace_text_ids(0);
         mission.text2.sprintf(ref buffer, 1024);
         ShowText(missionText, buffer);
         show_video();
@@ -359,22 +360,21 @@ public partial class NN_MissionVendor
             videoName = texture;
             if (!video.set_material("MV_vidmaterial"))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot find material %s in vendor\n",
-                    "Lancer/nn/NN_MissionVendor.cpp", 489, "MV_vidmaterial");
+                GameLog.Error("Lancer/nn/NN_MissionVendor.cpp(489) : *** ERROR: Cannot find material MV_vidmaterial in vendor\n");
             }
             video.swap(videoName, "Interface\\NeuroNet\\MissionVendor\\MissionVendor.txm");
         }
 
         string? iconName = icons[0];
         uint tip = 0;
-        if ((uint)mission.type < (uint)icons.size())
+        if ((uint)mission.type < (uint)icons.Length)
         {
             iconName = icons[mission.type];
             tip = MISSION_TIPS[mission.type];
         }
-        icon!.handle_message(WIN_SET_MODEL, iconName, 0);
-        icon.handle_message(WIN_SET_TOOLTIP, tip, 0);
-        icon.handle_message(WIN_HIDE, 0, 0);
+        icon!.set_model(iconName, null);
+        icon.set_tool_tip((int)tip);
+        icon.show();
     }
 
     public void select_mission()
@@ -508,7 +508,7 @@ internal static partial class NN_MissionVendor_cpp
     internal static void ShowText(RichTextWin? window, string? text)
     {
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         RichText_Read(text, (uint)text!.Length, list, false);
         window!.clear();
         window.append(list);

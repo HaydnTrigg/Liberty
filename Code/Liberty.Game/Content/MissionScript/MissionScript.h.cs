@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
 
 public abstract partial class TriggerCondition
 {
@@ -26,7 +28,7 @@ public abstract partial class TriggerCondition
     {
     }
 
-    public virtual void save(CFile? file)
+    public virtual void save(TextWriter? file)
     {
     }
 
@@ -93,8 +95,8 @@ public partial class Cnd_CargoScanned : TriggerCondition
         scanned_id = 0;
     }
 
-    public string scanner { get; set => field = Text.Fit(value, 47); } = "";
-    public string scanned { get; set => field = Text.Fit(value, 47); } = "";
+    public string scanner { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string scanned { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint scanner_id;
     public uint scanned_id;
 }
@@ -109,7 +111,7 @@ public partial class Cnd_CharSelect : TriggerCondition
     }
 
     public uint location;
-    public string fixture { get; set => field = Text.Fit(value, 31); } = "";
+    public string fixture { get; set => field = CutText(value, MaxShortNameLength); } = "";
     public uint @base;
 }
 
@@ -122,7 +124,7 @@ public partial class Cnd_CommComplete : TriggerCondition
         sender_id = 0;
     }
 
-    public string sender { get; set => field = Text.Fit(value, 47); } = "";
+    public string sender { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint comm;
     public uint sender_id;
 }
@@ -132,14 +134,14 @@ public partial class Cnd_CmpToPlane : TriggerCondition
     public Cnd_CmpToPlane(MissionBase? mission) : base(mission)
     {
         @object = "";
-        side = 0;
+        outside = false;
         object_id = 0;
     }
 
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Vector normal;
     public float offset;
-    public int side;
+    public bool outside;
     public uint object_id;
 }
 
@@ -156,7 +158,7 @@ public partial class Cnd_Destroyed : TriggerCondition
     public int count;
     public int expected;
     public ID_String @object = new();
-    public string killer { get; set => field = Text.Fit(value, 47); } = "";
+    public string killer { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint killer_id;
     public int kind;
 }
@@ -169,8 +171,8 @@ public partial class Cnd_DistCircle : TriggerCondition
         last = new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string circle { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string circle { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint circle_id;
     public Vector last;
     public Vector center;
@@ -192,8 +194,8 @@ public partial class Cnd_DistShip : TriggerCondition
         other_object_id = 0;
     }
 
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string other_object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string other_object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float distance;
     public bool inside;
     public float time_left;
@@ -216,7 +218,7 @@ public partial class Cnd_DistVec : TriggerCondition
     }
 
     public Vector position;
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float distance;
     public bool inside;
     public float time_left;
@@ -257,10 +259,10 @@ public partial class Cnd_HasMsn : TriggerCondition
 {
     public Cnd_HasMsn(MissionBase? mission) : base(mission)
     {
-        has = 0;
+        has = true;
     }
 
-    public int has;
+    public bool has;
 }
 
 public partial class Cnd_HealthDec : TriggerCondition
@@ -273,8 +275,8 @@ public partial class Cnd_HealthDec : TriggerCondition
         attacker_id = 0;
     }
 
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string attacker { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string attacker { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float health;
     public uint object_id;
     public uint attacker_id;
@@ -297,7 +299,7 @@ public partial class Cnd_InTradelane : TriggerCondition
         in_lane = true;
     }
 
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public bool in_lane;
 }
 
@@ -306,13 +308,13 @@ public partial class Cnd_InZone : TriggerCondition
     public Cnd_InZone(MissionBase? mission) : base(mission)
     {
         inside = true;
-        zone_type = 0;
+        zone_type = ZoneProperties.NONE;
         object_id = 0;
     }
 
     public bool inside;
-    public uint zone_type;
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public ZoneProperties zone_type;
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint object_id;
 }
 
@@ -324,7 +326,7 @@ public partial class Cnd_JumpgateAct : TriggerCondition
         gate_id = 0;
     }
 
-    public string gate { get; set => field = Text.Fit(value, 47); } = "";
+    public string gate { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint gate_id;
 }
 
@@ -346,8 +348,8 @@ public partial class Cnd_LaunchComplete : TriggerCondition
         ship_id = 0;
     }
 
-    public string @base { get; set => field = Text.Fit(value, 47); } = "";
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string @base { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint base_id;
     public uint ship_id;
 }
@@ -385,7 +387,7 @@ public partial class Cnd_LootAcquired : TriggerCondition
     }
 
     public ID_String loot = new();
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public int count;
     public int amount;
 }
@@ -394,13 +396,13 @@ public partial class Cnd_MsnResponse : TriggerCondition
 {
     public Cnd_MsnResponse(MissionBase? mission) : base(mission)
     {
-        response = 0;
+        accept = true;
     }
 
-    public int response;
+    public bool accept;
 }
 
-public partial class CndNpcEntry : IClone<CndNpcEntry>
+public partial class CndNpcEntry
 {
     public CndNpcEntry(string name)
     {
@@ -408,7 +410,7 @@ public partial class CndNpcEntry : IClone<CndNpcEntry>
         system = 0;
     }
 
-    public string name { get; set => field = Text.Fit(value, 47); } = "";
+    public string name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint system;
 
     public CndNpcEntry Clone()
@@ -421,9 +423,9 @@ public partial class CndNpcEntry : IClone<CndNpcEntry>
 
 public partial class Cnd_NPCSystemEnter : TriggerCondition
 {
-    public StdList<CndNpcEntry> npcs = new();
-    public StdList<CndNpcEntry> expected = new();
-    public StdList<CndNpcEntry> tracked = new();
+    public List<CndNpcEntry> npcs = new();
+    public List<CndNpcEntry> expected = new();
+    public List<CndNpcEntry> tracked = new();
     public uint system;
     public bool any;
     public bool waiting;
@@ -434,9 +436,9 @@ public partial class Cnd_NPCSystemEnter : TriggerCondition
 
 public partial class Cnd_NPCSystemExit : TriggerCondition
 {
-    public StdList<CndNpcEntry> npcs = new();
-    public StdList<CndNpcEntry> expected = new();
-    public StdList<CndNpcEntry> tracked = new();
+    public List<CndNpcEntry> npcs = new();
+    public List<CndNpcEntry> expected = new();
+    public List<CndNpcEntry> tracked = new();
     public uint system;
     public bool any;
 }
@@ -462,7 +464,7 @@ public partial class Cnd_PlayerManeuver : TriggerCondition
     }
 
     public int maneuver;
-    public string target { get; set => field = Text.Fit(value, 47); } = "";
+    public string target { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public bool inverse;
     public uint target_id;
 }
@@ -489,8 +491,8 @@ public partial class Cnd_ProjHit : TriggerCondition
         count = 0;
     }
 
-    public string target { get; set => field = Text.Fit(value, 47); } = "";
-    public string source { get; set => field = Text.Fit(value, 47); } = "";
+    public string target { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string source { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public int hits;
     public uint target_id;
     public uint source_id;
@@ -507,7 +509,7 @@ public partial class Cnd_ProjHitShipToLbl : TriggerCondition
     }
 
     public ID_String label = new();
-    public string source { get; set => field = Text.Fit(value, 47); } = "";
+    public string source { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public int hits;
     public uint source_id;
     public int count;
@@ -519,7 +521,7 @@ public partial class Cnd_RTCDone : TriggerCondition
     {
     }
 
-    public string rtc { get; set => field = Text.Fit(value, 127); } = "";
+    public string rtc { get; set => field = CutText(value, MaxFileNameLength); } = "";
 }
 
 public partial class Cnd_RumorHeard : TriggerCondition
@@ -530,7 +532,7 @@ public partial class Cnd_RumorHeard : TriggerCondition
     }
 
     public uint location;
-    public string fixture { get; set => field = Text.Fit(value, 31); } = "";
+    public string fixture { get; set => field = CutText(value, MaxShortNameLength); } = "";
 }
 
 public partial class Cnd_SpaceEnter : TriggerCondition
@@ -592,8 +594,8 @@ public partial class Cnd_TetherBroke : TriggerCondition
         time_apart = 0.0f;
     }
 
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
-    public string other_ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string other_ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint ship_id;
     public uint other_ship_id;
     public bool tethered;
@@ -614,9 +616,9 @@ public partial class Cnd_Timer : TriggerCondition
 
 public partial class Cnd_TLEntered : TriggerCondition
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
-    public string ring { get; set => field = Text.Fit(value, 47); } = "";
-    public string other_ring { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string ring { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string other_ring { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint ship_id;
     public uint ring_id;
     public uint other_ring_id;
@@ -624,9 +626,9 @@ public partial class Cnd_TLEntered : TriggerCondition
 
 public partial class Cnd_TLExited : TriggerCondition
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
-    public string ring { get; set => field = Text.Fit(value, 47); } = "";
-    public string other_ring { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string ring { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string other_ring { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint ship_id;
     public uint other_ring_id;
     public uint ring_id;
@@ -648,8 +650,8 @@ public partial class Cnd_WatchTrigger : TriggerCondition
 public partial class Cnd_WatchVibe : TriggerCondition
 {
     public int compare;
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string other_object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string other_object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint object_id;
     public uint other_object_id;
     public float value;
@@ -667,7 +669,7 @@ public partial class Act_AddAmbient : TriggerAction
 
 public partial class Act_AddRTC : TriggerAction
 {
-    public string file { get; set => field = Text.Fit(value, 127); } = "";
+    public string file { get; set => field = CutText(value, MaxFileNameLength); } = "";
     public bool repeatable;
 }
 
@@ -684,8 +686,8 @@ public partial class Act_AdjHealth : TriggerAction
 
 public partial class Act_CallThorn : TriggerAction
 {
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string script { get; set => field = Text.Fit(value, 127); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string script { get; set => field = CutText(value, MaxFileNameLength); } = "";
     public Vector position;
     public uint mode;
 }
@@ -698,7 +700,7 @@ public partial class Act_ChangeState : TriggerAction
 
 public partial class Act_Cloak : TriggerAction
 {
-    public string label { get; set => field = Text.Fit(value, 47); } = "";
+    public string label { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public bool cloak;
 }
 
@@ -713,18 +715,18 @@ public partial class Act_DebugMsg : TriggerAction
 
 public partial class Act_Destroy : TriggerAction
 {
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public DestroyType type;
 }
 
 public partial class Act_DisableEnc : TriggerAction
 {
-    public string encounter { get; set => field = Text.Fit(value, 31); } = "";
+    public string encounter { get; set => field = CutText(value, MaxShortNameLength); } = "";
 }
 
 public partial class Act_DisableFriendlyFire : TriggerAction
 {
-    public StdList<string> names = new();
+    public List<string> names = new();
 }
 
 public partial class Act_DisableTradelane : TriggerAction
@@ -739,7 +741,7 @@ public partial class Act_DockRequest : TriggerAction
 
 public partial class Act_EnableEnc : TriggerAction
 {
-    public string encounter { get; set => field = Text.Fit(value, 31); } = "";
+    public string encounter { get; set => field = CutText(value, MaxShortNameLength); } = "";
 }
 
 public partial class Act_EnableManeuver : TriggerAction
@@ -750,7 +752,7 @@ public partial class Act_EnableManeuver : TriggerAction
 
 public partial class Act_EtherComm : TriggerAction
 {
-    public string sender { get; set => field = Text.Fit(value, 47); } = "";
+    public string sender { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Costume costume = new();
     public uint voice;
     public uint name;
@@ -770,7 +772,7 @@ public partial class Act_GCSClamp : TriggerAction
 
 public partial class Act_GiveMB : TriggerAction
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public ID_String behavior = new();
 }
 
@@ -783,7 +785,7 @@ public partial class Act_GiveNNObjs : TriggerAction
 
 public partial class Act_GiveObjList : TriggerAction
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public ID_String list = new();
 }
 
@@ -794,7 +796,7 @@ public partial class Act_HostileClamp : TriggerAction
 
 public partial class Act_Invulnerable : TriggerAction
 {
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public bool invulnerable;
     public bool allow_player_damage;
     public float max_hp_loss;
@@ -808,16 +810,16 @@ public partial class Act_Jumper : TriggerAction
 
 public partial class Act_LightFuse : TriggerAction
 {
-    public string fuse { get; set => field = Text.Fit(value, 63); } = "";
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string fuse { get; set => field = CutText(value, MaxLongNameLength); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float delay;
 }
 
 public partial class Act_LockDock : TriggerAction
 {
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string gate { get; set => field = Text.Fit(value, 47); } = "";
-    public int @lock;
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string gate { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public bool? @lock;
 }
 
 public partial class Act_LockManeuvers : TriggerAction
@@ -827,7 +829,7 @@ public partial class Act_LockManeuvers : TriggerAction
 
 public partial class Act_MarkObj : TriggerAction
 {
-    public string name { get; set => field = Text.Fit(value, 47); } = "";
+    public string name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public int mark;
 }
 
@@ -845,8 +847,8 @@ public partial class Act_NagClamp : TriggerAction
 public partial class Act_NagDistLeaving : TriggerAction
 {
     public ID_String nag = new();
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string target { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string target { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Vector position;
     public bool has_position;
     public float distance;
@@ -858,8 +860,8 @@ public partial class Act_NagDistLeaving : TriggerAction
 public partial class Act_NagDistTowards : TriggerAction
 {
     public ID_String nag = new();
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
-    public string target { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string target { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float distance;
     public int failure;
     public Vector position;
@@ -870,7 +872,7 @@ public partial class Act_NagDistTowards : TriggerAction
 public partial class Act_NagGreet : TriggerAction
 {
     public ID_String nag = new();
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
 }
 
 public partial class Act_NagOff : TriggerAction
@@ -887,7 +889,7 @@ public partial class Act_NNIds : TriggerAction
 public partial class Act_NNPath : TriggerAction
 {
     public Vector position;
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint system;
     public int path_ids;
     public int arrival_ids;
@@ -896,19 +898,19 @@ public partial class Act_NNPath : TriggerAction
 public partial class Act_PilotParams : TriggerAction
 {
     public int mode;
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
 }
 
 public partial class Act_PlayerCanDock : TriggerAction
 {
     public bool can_dock;
-    public StdVector<uint> exceptions = new();
+    public List<uint> exceptions = new();
 }
 
 public partial class Act_PlayerCanTradelane : TriggerAction
 {
     public bool can_tl;
-    public StdVector<StdPair<uint, uint>> exceptions = new();
+    public List<TradeLaneException> exceptions = new();
 }
 
 public partial class Act_PlayerEnemyClamp : TriggerAction
@@ -919,7 +921,7 @@ public partial class Act_PlayerEnemyClamp : TriggerAction
 
 public partial class Act_PlayerForm : TriggerAction
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Formation? formation;
 }
 
@@ -962,35 +964,35 @@ public partial class Act_RandomPopSphere : TriggerAction
 {
     public Vector center;
     public float radius;
-    public int state;
+    public bool on;
 }
 
 public partial class Act_RelocateForm : TriggerAction
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Transform transform = Transform.Identity;
 }
 
 public partial class Act_RelocateShip : TriggerAction
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Transform transform = Transform.Identity;
 }
 
 public partial class Act_RemoveAmbient : TriggerAction
 {
-    public string script { get; set => field = Text.Fit(value, 127); } = "";
+    public string script { get; set => field = CutText(value, MaxFileNameLength); } = "";
 }
 
 public partial class Act_RemoveCargo : TriggerAction
 {
-    public string cargo { get; set => field = Text.Fit(value, 47); } = "";
+    public string cargo { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint count;
 }
 
 public partial class Act_RemoveRTC : TriggerAction
 {
-    public string rtc { get; set => field = Text.Fit(value, 127); } = "";
+    public string rtc { get; set => field = CutText(value, MaxFileNameLength); } = "";
 }
 
 public partial class Act_RepChangeRequest : TriggerAction
@@ -1023,8 +1025,8 @@ public partial class Act_Save : TriggerAction
 
 public partial class Act_SendComm : TriggerAction
 {
-    public string sender { get; set => field = Text.Fit(value, 47); } = "";
-    public string receiver { get; set => field = Text.Fit(value, 47); } = "";
+    public string sender { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string receiver { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint line;
     public Costume costume = new();
     public uint voice;
@@ -1034,10 +1036,10 @@ public partial class Act_SendComm : TriggerAction
 
 public partial class Act_SetFlee : TriggerAction
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public int mode;
     public Vector position;
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float distance;
     public bool dock;
 }
@@ -1049,7 +1051,7 @@ public partial class Act_SetInitialPlayerPos : TriggerAction
 
 public partial class Act_SetLifeTime : TriggerAction
 {
-    public string ship { get; set => field = Text.Fit(value, 47); } = "";
+    public string ship { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float lifetime;
 }
 
@@ -1078,7 +1080,7 @@ public partial class Act_SetOffer : TriggerAction
 
 public partial class Act_SetOrient : TriggerAction
 {
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Quaternion orientation;
 }
 
@@ -1090,7 +1092,7 @@ public partial class Act_SetPriority : TriggerAction
 
 public partial class Act_SetRep : TriggerAction
 {
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public uint faction;
     public float value;
 }
@@ -1114,8 +1116,8 @@ public partial class Act_SetTitle : TriggerAction
 
 public partial class Act_SetVibe : TriggerAction
 {
-    public string object1 { get; set => field = Text.Fit(value, 47); } = "";
-    public string object2 { get; set => field = Text.Fit(value, 47); } = "";
+    public string object1 { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string object2 { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float min;
     public float max;
 }
@@ -1131,7 +1133,7 @@ public partial class Act_SetVibeLbl : TriggerAction
 public partial class Act_SetVibeLblToShip : TriggerAction
 {
     public ID_String label = new();
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public float min;
     public float max;
 }
@@ -1143,7 +1145,7 @@ public partial class Act_SetVibeOfferBaseHack : TriggerAction
 
 public partial class Act_SetVibeShipToLbl : TriggerAction
 {
-    public string @object { get; set => field = Text.Fit(value, 47); } = "";
+    public string @object { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public ID_String label = new();
     public float min;
     public float max;
@@ -1151,7 +1153,7 @@ public partial class Act_SetVibeShipToLbl : TriggerAction
 
 public partial class Act_SpawnFormation : TriggerAction
 {
-    public string name { get; set => field = Text.Fit(value, 47); } = "";
+    public string name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Transform transform = Transform.Identity;
     public bool has_position;
     public bool has_orientation;
@@ -1159,7 +1161,7 @@ public partial class Act_SpawnFormation : TriggerAction
 
 public partial class Act_SpawnLoot : TriggerAction
 {
-    public string name { get; set => field = Text.Fit(value, 47); } = "";
+    public string name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Transform transform = Transform.Identity;
     public bool has_position;
     public bool has_orientation;
@@ -1167,7 +1169,7 @@ public partial class Act_SpawnLoot : TriggerAction
 
 public partial class Act_SpawnShip : TriggerAction
 {
-    public string name { get; set => field = Text.Fit(value, 47); } = "";
+    public string name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Transform transform = Transform.Identity;
     public bool has_position;
     public bool has_orientation;
@@ -1176,9 +1178,9 @@ public partial class Act_SpawnShip : TriggerAction
 
 public partial class Act_SpawnShipRel : TriggerAction
 {
-    public string name { get; set => field = Text.Fit(value, 47); } = "";
-    public string rel_object { get; set => field = Text.Fit(value, 47); } = "";
-    public string ship_name { get; set => field = Text.Fit(value, 47); } = "";
+    public string name { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string rel_object { get; set => field = CutText(value, MaxNicknameLength); } = "";
+    public string ship_name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Transform transform = Transform.Identity;
     public int mode;
     public bool has_name;
@@ -1188,7 +1190,7 @@ public partial class Act_SpawnShipRel : TriggerAction
 
 public partial class Act_SpawnSolar : TriggerAction
 {
-    public string name { get; set => field = Text.Fit(value, 47); } = "";
+    public string name { get; set => field = CutText(value, MaxNicknameLength); } = "";
     public Transform transform = Transform.Identity;
     public bool has_position;
     public bool has_orientation;
@@ -1210,7 +1212,7 @@ public partial class MissionGreetNag : MissionBaseObject
 {
     public MissionGreetNag()
     {
-        events.push_back((uint)CONTROLLER_MSG_LAUNCH_COMPLETE);
+        events.Add((uint)CONTROLLER_MSG_LAUNCH_COMPLETE);
     }
 }
 

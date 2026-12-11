@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -7,7 +8,7 @@ public partial class CArchGroupManager
     {
         if (Clear() != 0)
         {
-            COMMON_WARNING("Common/CArchGroupManager.cpp", 22, "%s", "CArchGroupList: Destructing with ArchGroups still present");
+            COMMON_WARNING("Common/CArchGroupManager.cpp", 22, "CArchGroupList: Destructing with ArchGroups still present");
         }
     }
 
@@ -23,11 +24,11 @@ public partial class CArchGroupManager
 
     public CArchGroup? FindByName(in CacheString name)
     {
-        foreach (ref var entry in groups)
+        foreach (CArchGroup group in groups.Values)
         {
-            if (entry.second!.Name().value == name.value && !entry.second.IsDead())
+            if (group.Name().value == name.value && !group.IsDead())
             {
-                return entry.second;
+                return group;
             }
         }
         return null;
@@ -35,30 +36,52 @@ public partial class CArchGroupManager
 
     public CArchGroup? FindByID(ushort id)
     {
-        StdMap<ushort, CArchGroup?>.Iterator it = groups.find(id);
-        return it != groups.end() ? it.Value.second : null;
+        return groups.TryGetValue(id, out CArchGroup? group) ? group : null;
+    }
+
+    private int UpperBound(ushort id)
+    {
+        IList<ushort> ids = groups.Keys;
+        int low = 0;
+        int high = ids.Count;
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (ids[middle] <= id)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+        return low;
     }
 
     public CArchGroup? Traverse(CArchGrpTraverser traverser)
     {
+        int index;
         if (traverser.restart)
         {
-            if (groups.size() == 0)
+            if (groups.Count == 0)
             {
                 return null;
             }
             traverser.restart = false;
-            traverser.current = groups.begin();
-            return traverser.current.Value.second;
+            index = 0;
         }
-
-        ++traverser.current;
-        if (traverser.current == groups.end())
+        else
         {
-            traverser.Restart();
-            return null;
+            index = UpperBound(traverser.current);
+            if (index == groups.Count)
+            {
+                traverser.Restart();
+                return null;
+            }
         }
-        return traverser.current.Value.second;
+        traverser.current = groups.Keys[index];
+        return groups.Values[index];
     }
 
     public ushort InstToSubObjID(int instance)
@@ -67,13 +90,17 @@ public partial class CArchGroupManager
         if (instance != -1)
         {
             int best = MAX_GROUP_DEPTH;
-            for (StdMap<ushort, CArchGroup?>.Iterator it = groups.begin(); it != groups.end() && best > 0; ++it)
+            foreach (CArchGroup group in groups.Values)
             {
-                int depth = it.Value.second!.InstDepthInGroup(instance);
+                if (best <= 0)
+                {
+                    break;
+                }
+                int depth = group.InstDepthInGroup(instance);
                 if (depth != -1 && depth < best)
                 {
                     best = depth;
-                    id = it.Value.second!.GetID();
+                    id = group.GetID();
                 }
             }
         }
@@ -82,12 +109,12 @@ public partial class CArchGroupManager
 
     public int Clear()
     {
-        int count = groups.size();
-        foreach (ref var entry in groups)
+        int count = groups.Count;
+        foreach (CArchGroup group in groups.Values)
         {
-            entry.second?.Delete();
+            group.Delete();
         }
-        groups.clear();
+        groups.Clear();
         return count;
     }
 
@@ -108,17 +135,16 @@ public partial class CArchGroupManager
 
     public void AddNewArchGroup(CArchGroup? group)
     {
-        if (groups.find(group!.GetID()) == groups.end())
+        if (groups.TryAdd(group!.GetID(), group))
         {
-            groups[group.GetID()] = group;
             return;
         }
-        COMMON_WARNING("Common/CArchGroupManager.cpp", 162, "CArchGroupList: Insertion failed: Group SUBOBJ_ID[%d] already on list", group.GetID());
+        COMMON_WARNING("Common/CArchGroupManager.cpp", 162, $"CArchGroupList: Insertion failed: Group SUBOBJ_ID[{group.GetID()}] already on list");
     }
 
     public void DestroyGroups(DamageList damage)
     {
-        foreach (ref var entry in damage.damageEntries)
+        foreach (DamageEntry entry in damage.damageEntries)
         {
             if (!SubObjectID.IsArchGroupID(entry.subObj) || entry.fate == DamageEntry.SubObjFate.SOF_ALIVE)
             {
@@ -136,43 +162,44 @@ public partial class CArchGroupManager
 
     public void DestroyDeadGroups()
     {
-        for (StdMap<ushort, CArchGroup?>.Iterator it = groups.begin(); it != groups.end(); ++it)
+        for (int index = 0; index < groups.Count;)
         {
-            CArchGroup? entry = it.Value.second;
-            if (!entry!.IsDestroyed() && entry.IsDead())
+            ushort id = groups.Keys[index];
+            CArchGroup entry = groups.Values[index];
+            if (!entry.IsDestroyed() && entry.IsDead())
             {
                 owner!.flush_animations();
                 DestroyDeadGroup(entry);
             }
+            index = UpperBound(id);
         }
     }
 
     protected void DestroyLowerGroups(CArchGroup group)
     {
-        for (StdMap<ushort, CArchGroup?>.Iterator it = groups.begin(); it != groups.end();)
+        for (int index = 0; index < groups.Count;)
         {
-            CArchGroup? lower = it.Value.second;
-            if (group.GetID() == lower!.GetID() || !group.IsInstInGroup(lower.GetRootIndex()))
+            ushort id = groups.Keys[index];
+            CArchGroup lower = groups.Values[index];
+            if (group.GetID() == lower.GetID() || !group.IsInstInGroup(lower.GetRootIndex()))
             {
-                ++it;
+                index = UpperBound(id);
                 continue;
             }
 
             if (lower.IsDead())
             {
                 DestroyDeadGroup(lower);
-                ++it;
             }
             else
             {
-                COMMON_WARNING("Common/CArchGroupManager.cpp", 238, "DestroyLowerGroups(%s): Deleting UnDead lower group[%s].", group.Name().get_string(),
-                    lower.Name().get_string());
-                COMMON_WARNING("Common/CArchGroupManager.cpp", 239, "Dead DUMP: Inst:%d\t ID:%d", lower.GetRootIndex(), lower.GetID());
+                COMMON_WARNING("Common/CArchGroupManager.cpp", 238, $"DestroyLowerGroups({group.Name().get_string()}): Deleting UnDead lower group[{lower.Name().get_string()}].");
+                COMMON_WARNING("Common/CArchGroupManager.cpp", 239, $"Dead DUMP: Inst:{lower.GetRootIndex()}	 ID:{lower.GetID()}");
 
-                it.Value.second?.Delete();
-                it.Value.second = null;
-                it = groups.erase(it);
+                lower.Delete();
+                groups.Remove(id);
             }
+            index = UpperBound(id);
         }
     }
 

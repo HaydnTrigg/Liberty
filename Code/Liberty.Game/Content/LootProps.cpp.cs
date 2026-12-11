@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.LootProps_cpp;
 
 public static partial class Globals
@@ -30,7 +31,7 @@ public static partial class Globals
                     props.max_drop_large = ini.get_value_int(5);
                 }
             }
-            g_loot_props.push_back(props);
+            ContentModule.Current.g_loot_props.Add(props);
         }
     }
 
@@ -84,17 +85,17 @@ public static partial class Globals
                     loot.max_drop = ini.get_value_int(1);
                 }
             }
-            g_phantom_loot.push_back(loot);
+            ContentModule.Current.g_phantom_loot.Add(loot);
         }
     }
 
-    public static void GetPhantomLoot(int toughness, StdVector<PhantomLoot?> loot)
+    public static void GetPhantomLoot(int toughness, List<PhantomLoot?> loot)
     {
-        foreach (PhantomLoot entry in g_phantom_loot)
+        foreach (PhantomLoot entry in ContentModule.Current.g_phantom_loot)
         {
             if (entry.min_toughness <= toughness && entry.max_toughness >= toughness)
             {
-                loot.push_back(entry);
+                loot.Add(entry);
             }
         }
     }
@@ -107,7 +108,7 @@ internal static partial class LootProps_cpp
 
     internal static LootProps? FindLootPropsOf(uint nickname)
     {
-        foreach (LootProps props in g_loot_props)
+        foreach (LootProps props in ContentModule.Current.g_loot_props)
         {
             if (props.nickname.get_id() == nickname)
             {

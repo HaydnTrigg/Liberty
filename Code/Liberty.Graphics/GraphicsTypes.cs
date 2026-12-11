@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -27,8 +28,8 @@ public struct BuffersInfo
 
     public uint PresentationInterval;
     public uint BufferCount;
-    public byte Flip;
-    public byte Fullscreen;
+    public bool Flip;
+    public bool Fullscreen;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -73,13 +74,21 @@ public struct Material
     public float Power;
 }
 
-[StructLayout(LayoutKind.Sequential)]
-public unsafe partial struct LockedLevel
+public struct LockedLevel
 {
     public uint Height;
     public uint Pitch;
-    public void* Pixels;
+    public byte[] Pixels;
     public PixelFormat PixelFormat;
+
+    public readonly Span<byte> Bytes
+    {
+        get
+        {
+            uint rows = PixelFormat >= PixelFormat.Dxt1 ? (Height + 3) / 4 : Height;
+            return Pixels.AsSpan(0, (int)(Pitch * rows));
+        }
+    }
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -92,13 +101,20 @@ public struct DdsInfo
     public uint ImageFileFormat;
 }
 
-[StructLayout(LayoutKind.Sequential)]
-public unsafe partial struct VertexAcquire
+public struct VertexAcquire
 {
     public uint VertexBuffer;
-    public uint VertexFormat;
+    public VertexFormat VertexFormat;
     public uint Offset;
-    public void* Data;
+
+    public Memory<byte> Data;
+
+    public readonly Span<T> Locked<T>(int count) where T : unmanaged => VertexMemory.As<T>(Data, count);
+}
+
+public static class VertexMemory
+{
+    public static Span<T> As<T>(Memory<byte> locked, int count) where T : unmanaged => MemoryMarshal.Cast<byte, T>(locked.Span)[..count];
 }
 
 [StructLayout(LayoutKind.Sequential)]

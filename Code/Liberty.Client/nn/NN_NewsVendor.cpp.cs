@@ -1,4 +1,7 @@
 
+using System.Collections.Generic;
+using System.Globalization;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_NewsVendor_cpp;
 
@@ -59,10 +62,10 @@ internal static partial class NN_NewsVendor_cpp
 
         private Vector origin;
         private string tickerText = "";
-        private StdVector<int> tickerWidths = new();
+        private int[] tickerWidths = [];
         private float tickerOffset = 0.0f;
         private int tickerStart = 0;
-        private string tickerBuffer { get; set => field = Text.Fit(value, 257); } = "";
+        private string tickerBuffer = "";
         private int materials = -1;
         private string? videoName;
         private SwappedMaterial video = new();
@@ -94,7 +97,7 @@ internal static partial class NN_NewsVendor_cpp
         {
             stop_sound();
             release_video();
-            ClientDALib.MaterialLib!.FreeLibrary((uint)materials);
+            RenderHost.Batcher.FreeLibrary((uint)materials);
             materials = -1;
             if (news != null)
             {
@@ -108,7 +111,7 @@ internal static partial class NN_NewsVendor_cpp
             base.Destruct();
         }
 
-        public override bool setup(Win3D? parent, MsgArg param)
+        public override bool setup(Win3D? parent, object? param)
         {
             string name;
 
@@ -136,16 +139,16 @@ internal static partial class NN_NewsVendor_cpp
             for (int i = 0; i < ROW_COUNT; i++)
             {
                 Vector row = top - new Vector(0.0f, i * 0.0615f, 0.0f);
-                name = CFormat.Sprintf("NewsHeadlineIcon%d", i);
+                name = $"NewsHeadlineIcon{i}";
                 rowIcons[i] = create_static(name, "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
                     row + new Vector(-0.125f, 0.0f, 0.0f), null, zero, false, false, false, true, false, false, 0);
-                name = CFormat.Sprintf("NewsHeadlineIconFrame%d", i);
+                name = $"NewsHeadlineIconFrame{i}";
                 rowIconFrames[i] = create_button(name, "ui_select_item", row + new Vector(-0.125f, 0.0f, 0.0f),
                     new Vector(0.03f, 0.03f, 0.0f), false, (int)IDS_HEADLINE_TIP, 0, 0);
-                name = CFormat.Sprintf("NewsHeadlineBox%d", i);
+                name = $"NewsHeadlineBox{i}";
                 rowBoxes[i] = create_button(name, null, row + new Vector(0.19f, 0.0f, 0.0f), new Vector(0.245f, 0.031f, 0.0f),
                     false, (int)IDS_HEADLINE_TIP, 0, 0);
-                name = CFormat.Sprintf("NewsHeadlineHeadline%d", i);
+                name = $"NewsHeadlineHeadline{i}";
                 rowPositions[i] = row + new Vector(-0.045f, 0.036f, 0.0f);
                 rowHeadlines[i] = create_text(name, "NewsMission", rowPositions[i], null, 0.475f, 0.03f, 0, 0, 0,
                     true);
@@ -173,26 +176,27 @@ internal static partial class NN_NewsVendor_cpp
 
             stop_sound();
             sound = new ID_String("news_vendor_open");
-            Sound_Play(SoundArch_Find(sound), null, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<Sound.Source?>(), false);
+            Sound_Play(SoundArch_Find(sound), null, false);
             soundPlaying = true;
             return base.setup(parent, param);
         }
 
-        public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+        public override void close_vendor()
+        {
+            Win3D_Destroy(this);
+        }
+
+        public override bool handle_message(uint message, WinControl? sender, int value)
         {
             switch (message)
             {
-                case WIN_VENDOR_CLOSE:
-                    Win3D_Destroy(this);
-                    return 0;
-
                 case SCROLL_CHANGED:
-                    if (wParam == MsgArg.Of(scroll) && lParam.AsInt() != firstRow)
+                    if (sender == scroll && value != firstRow)
                     {
-                        firstRow = lParam.AsInt();
+                        firstRow = value;
                         refresh();
                     }
-                    return 0;
+                    return false;
 
                 case WIN_MOUSE_ENTER:
                 case WIN_MOUSE_LEAVE:
@@ -206,34 +210,34 @@ internal static partial class NN_NewsVendor_cpp
                         {
                             hoverRow = -1;
                         }
-                        if (wParam == MsgArg.Of(rowIconFrames[i])
-                            || wParam == MsgArg.Of(rowBoxes[i]))
+                        if (sender == rowIconFrames[i]
+                            || sender == rowBoxes[i])
                         {
-                            if (wParam != MsgArg.Of(rowIconFrames[i]))
+                            if (sender != rowIconFrames[i])
                             {
-                                rowIconFrames[i]!.handle_message(message, 0, 0);
+                                rowIconFrames[i]!.handle_message(message, null, 0);
                             }
-                            if (wParam != MsgArg.Of(rowBoxes[i]))
+                            if (sender != rowBoxes[i])
                             {
-                                rowBoxes[i]!.handle_message(message, 0, 0);
+                                rowBoxes[i]!.handle_message(message, null, 0);
                             }
-                            return 0;
+                            return false;
                         }
                     }
-                    return 0;
+                    return false;
 
                 case WIN_CLICKED:
-                    if (wParam == MsgArg.Of(closeButton))
+                    if (sender == closeButton)
                     {
                         close();
-                        return 0;
+                        return false;
                     }
 
                     selectedRow = -1;
                     for (int i = 0; i < ROW_COUNT; i++)
                     {
-                        if (wParam == MsgArg.Of(rowIconFrames[i])
-                            || wParam == MsgArg.Of(rowBoxes[i]))
+                        if (sender == rowIconFrames[i]
+                            || sender == rowBoxes[i])
                         {
                             selectedRow = i;
                             break;
@@ -241,9 +245,9 @@ internal static partial class NN_NewsVendor_cpp
                     }
                     story = firstRow + selectedRow;
                     select_story();
-                    return 0;
+                    return false;
             }
-            return 0;
+            return false;
         }
 
         private void build_list()
@@ -282,7 +286,7 @@ internal static partial class NN_NewsVendor_cpp
 
             firstRow = 0;
             story = newsCount > 0 ? 0 : -1;
-            scroll!.handle_message(SCROLL_SET_RANGE, 0, newsCount - 1);
+            scroll!.set_scroll_range(0, newsCount - 1);
         }
 
         private void refresh()
@@ -293,33 +297,33 @@ internal static partial class NN_NewsVendor_cpp
             for (int index = firstRow; index < newsCount; index++)
             {
                 NewsBroadcastProperties item = news[index];
-                rowIcons[row]!.handle_message(WIN_DISABLE, 0, 0);
-                rowIconFrames[row]!.handle_message(WIN_DISABLE, 0, 0);
-                rowBoxes[row]!.handle_message(WIN_DISABLE, 0, 0);
-                rowHeadlines[row]!.handle_message(WIN_DISABLE, 0, 0);
-                rowIcons[row]!.handle_message(WIN_HIDE, 0, 0);
-                rowIconFrames[row]!.handle_message(WIN_HIDE, 0, 0);
-                rowBoxes[row]!.handle_message(WIN_HIDE, 0, 0);
-                rowHeadlines[row]!.handle_message(WIN_HIDE, 0, 0);
+                rowIcons[row]!.active = true;
+                rowIconFrames[row]!.active = true;
+                rowBoxes[row]!.active = true;
+                rowHeadlines[row]!.active = true;
+                rowIcons[row]!.show();
+                rowIconFrames[row]!.show();
+                rowBoxes[row]!.show();
+                rowHeadlines[row]!.show();
 
                 string? model = null;
                 uint tip = 0;
                 get_icon(item, ref model, ref tip);
-                rowIcons[row]!.handle_message(WIN_SET_MODEL, model, 0);
-                rowIconFrames[row]!.handle_message(WIN_SET_TOOLTIP, tip, 0);
+                rowIcons[row]!.set_model(model, null);
+                rowIconFrames[row]!.set_tool_tip((int)tip);
 
                 item.headline.sprintf(ref text, 1024);
-                rowHeadlines[row]!.handle_message(TEXT_SET_TEXT, text, 0);
+                rowHeadlines[row]!.replace_text(text);
                 Vector offset = rowPositions[row];
                 if ((uint)rowHeadlines[row]!.get_block()!.get_line_count() < 2)
                 {
                     offset.Y -= 0.016f;
                 }
-                rowHeadlines[row]!.handle_message(WIN_SET_OFFSET, MsgArg.Of(offset), 0);
+                rowHeadlines[row]!.set_model_offset(offset);
 
-                uint shown = index == story ? 1u : 0u;
-                rowIconFrames[row]!.handle_message(WIN_SET_SELECTED, shown, 0);
-                rowBoxes[row]!.handle_message(WIN_SET_SELECTED, shown, 0);
+                bool shown = index == story;
+                rowIconFrames[row]!.set_selected(shown);
+                rowBoxes[row]!.set_selected(shown);
 
                 if (++row >= ROW_COUNT)
                 {
@@ -329,17 +333,17 @@ internal static partial class NN_NewsVendor_cpp
 
             for (; row < ROW_COUNT; row++)
             {
-                rowIcons[row]!.handle_message(WIN_DISABLE, 1, 0);
-                rowIconFrames[row]!.handle_message(WIN_DISABLE, 1, 0);
-                rowBoxes[row]!.handle_message(WIN_DISABLE, 1, 0);
-                rowHeadlines[row]!.handle_message(WIN_DISABLE, 1, 0);
-                rowIcons[row]!.handle_message(WIN_HIDE, 1, 0);
-                rowIconFrames[row]!.handle_message(WIN_HIDE, 1, 0);
-                rowBoxes[row]!.handle_message(WIN_HIDE, 1, 0);
-                rowHeadlines[row]!.handle_message(WIN_HIDE, 1, 0);
-                rowIcons[row]!.handle_message(WIN_SET_MODEL, NEWS_ICONS[0], 0);
-                rowBoxes[row]!.handle_message(TEXT_SET_IDS, 0, 0);
-                rowHeadlines[row]!.handle_message(TEXT_SET_IDS, 0, 0);
+                rowIcons[row]!.active = false;
+                rowIconFrames[row]!.active = false;
+                rowBoxes[row]!.active = false;
+                rowHeadlines[row]!.active = false;
+                rowIcons[row]!.hide();
+                rowIconFrames[row]!.hide();
+                rowBoxes[row]!.hide();
+                rowHeadlines[row]!.hide();
+                rowIcons[row]!.set_model(NEWS_ICONS[0], null);
+                rowBoxes[row]!.replace_text_ids(0);
+                rowHeadlines[row]!.replace_text_ids(0);
             }
         }
 
@@ -354,11 +358,11 @@ internal static partial class NN_NewsVendor_cpp
 
             NewsBroadcastProperties item = news[story];
             item.headline.sprintf(ref text, 4096);
-            storyHeadline!.handle_message(TEXT_SET_TEXT, text, 0);
+            storyHeadline!.replace_text(text);
             item.text.sprintf(ref text, 4096);
 
             RenderDisplayList list = new();
-            list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+            list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
             RichText_Read(text, (uint)text.Length, list, false);
             storyText!.set_scroll(0, 0);
             storyText.clear();
@@ -369,8 +373,8 @@ internal static partial class NN_NewsVendor_cpp
             string? model = null;
             uint tip = 0;
             get_icon(item, ref model, ref tip);
-            storyIcon!.handle_message(WIN_SET_MODEL, model, 0);
-            storyIcon.handle_message(WIN_SET_TOOLTIP, tip, 0);
+            storyIcon!.set_model(model, null);
+            storyIcon.set_tool_tip((int)tip);
             list.Delete();
         }
 
@@ -399,8 +403,7 @@ internal static partial class NN_NewsVendor_cpp
             videoName = logo;
             if (!video.set_material("MV_vidmaterial"))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Cannot find material %s in News Vendor",
-                    "Lancer/nn/NN_NewsVendor.cpp", 508, "MV_vidmaterial");
+                GameLog.Error("Lancer/nn/NN_NewsVendor.cpp(508) : *** ERROR: Cannot find material MV_vidmaterial in News Vendor");
             }
             video.swap(videoName, "Interface\\NeuroNet\\NewsVendor\\NewsVendor.txm");
         }
@@ -412,7 +415,7 @@ internal static partial class NN_NewsVendor_cpp
             string number = "";
 
             LocationMarket? market = locationController.get_market(locationController.@base);
-            StdList<LocationMarketGood?> goods = new();
+            List<LocationMarketGood> goods = [];
             market!.find_goods(goods, GoodInfo.COMMODITY);
 
             global::System.Action<string[]> append = pieces =>
@@ -460,25 +463,27 @@ internal static partial class NN_NewsVendor_cpp
                     {
                         ID_String nickname = new ID_String();
                         nickname.id = info.goodID;
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                            "%s(%d) : *** WARNING: Failed to find string resource %d for good %s\n", "Lancer/nn/NN_NewsVendor.cpp", 563,
-                            info.idsName, nickname.get_string());
+                        GameLog.Warning(
+                            $"Lancer/nn/NN_NewsVendor.cpp(563) : *** WARNING: Failed to find string resource {info.idsName} for good {nickname.get_string()}\n");
                     }
                     char[] chars = name.ToCharArray();
                     for (int c = 0; c < chars.Length; c++)
                     {
-                        chars[c] = CRuntime.toupper(chars[c]);
+                        if (char.IsAsciiLetterLower(chars[c]))
+                        {
+                            chars[c] = (char)(chars[c] - ('a' - 'A'));
+                        }
                     }
                     name = new string(chars);
-                    number = CRuntime._itoa(price, 10);
+                    number = price.ToString(CultureInfo.InvariantCulture);
                     append(new string[] { name, " ", number, " --- " });
                 }
             }
             while (text.Length != 0 && text.Length < TICKER_MIN_LENGTH);
 
             tickerText = text;
-            tickerWidths.assign(tickerText.Length, 0);
-            Font.FindFont(TICKER_FONT)!.get_widths(tickerText, -1, tickerWidths.data());
+            tickerWidths = new int[tickerText.Length];
+            Font.FindFont(TICKER_FONT)!.get_widths(tickerText, -1, tickerWidths);
             draw_ticker(0, 0.0f);
         }
 
@@ -507,10 +512,8 @@ internal static partial class NN_NewsVendor_cpp
             shownChars[i] = '\0';
             tickerBuffer = new string(shownChars, 0, i);
             float rest = x - limit;
-            ticker!.handle_message(TEXT_SET_TEXT, tickerBuffer, 0);
-            uint restBits = global::System.BitConverter.SingleToUInt32Bits(rest);
-            uint shiftBits = global::System.BitConverter.SingleToUInt32Bits(shift);
-            ticker.handle_message(TEXT_SET_CUT, shiftBits, restBits);
+            ticker!.replace_text(tickerBuffer);
+            ticker.set_cut(shift, rest);
         }
 
         public override void draw()

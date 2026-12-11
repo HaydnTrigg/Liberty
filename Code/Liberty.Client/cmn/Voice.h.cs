@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public static partial class Archetype_Client
@@ -19,11 +20,11 @@ public static partial class Archetype_Client
 
         public abstract Archetype_Client.ISound? find_line(uint msg);
 
-        public abstract StdList<string>? get_scripts();
+        public abstract List<string>? get_scripts();
     }
 }
 
-public partial class VoiceMsg : Archetype_Client.IVoiceMsg, IClone<VoiceMsg>
+public partial class VoiceMsg : Archetype_Client.IVoiceMsg
 {
     public VoiceMsg(Archetype_Client.IVoice? voice)
     {
@@ -40,13 +41,6 @@ public partial class VoiceMsg : Archetype_Client.IVoiceMsg, IClone<VoiceMsg>
     public sbyte attenuation;
     public short refs;
 
-    public VoiceMsg Clone()
-    {
-        VoiceMsg copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
-
     public void CopyFrom(VoiceMsg other)
     {
         nickname = other.nickname;
@@ -62,16 +56,18 @@ public partial class VoiceProfile : Archetype_Client.IVoice
 {
     public void add(uint id, VoiceMsg msg)
     {
-        if (msgs.find(id) == msgs.end())
+        if (!msgs.ContainsKey(id))
         {
-            msgs[id].CopyFrom(msg);
+            VoiceMsg line = new();
+            line.CopyFrom(msg);
+            msgs.Add(id, line);
         }
     }
 
     public ID_String nickname = new();
     public CacheString name = new();
-    public StdMap<uint, VoiceMsg> msgs = new(() => new VoiceMsg());
-    public StdList<string> scripts = new();
+    public SortedDictionary<uint, VoiceMsg> msgs = [];
+    public List<string> scripts = [];
     public string utf = "";
-    public StdMap<uint, string> files = new();
+    public SortedDictionary<uint, string> files = [];
 }

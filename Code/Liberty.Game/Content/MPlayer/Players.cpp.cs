@@ -1,21 +1,22 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Linq;
 
 public static partial class Globals
 {
     public static MPlayer? FindPlayer(uint client)
     {
-        StdMap<uint, MPlayer?>.Iterator it = g_players.find(client);
-        return it != g_players.end() ? it.Value.second : null;
+        return ContentModule.Current.g_players.GetValueOrDefault(client);
     }
 
     public static MPlayer? FindPlayerByMission(uint mission)
     {
-        foreach (ref StdPair<uint, MPlayer?> player in g_players)
+        foreach (KeyValuePair<uint, MPlayer?> player in ContentModule.Current.g_players)
         {
-            if (player.second!.get_mission() == mission)
+            if (player.Value!.get_mission() == mission)
             {
-                return player.second;
+                return player.Value;
             }
         }
         return null;
@@ -23,11 +24,11 @@ public static partial class Globals
 
     public static MPlayer? FindPlayerByShip(uint ship)
     {
-        foreach (ref StdPair<uint, MPlayer?> player in g_players)
+        foreach (KeyValuePair<uint, MPlayer?> player in ContentModule.Current.g_players)
         {
-            if (player.second!.ship != null && player.second.ship.get_id() == ship)
+            if (player.Value!.ship != null && player.Value.ship.get_id() == ship)
             {
-                return player.second;
+                return player.Value;
             }
         }
         return null;
@@ -35,11 +36,11 @@ public static partial class Globals
 
     public static MPlayer? GetFirstPlayer()
     {
-        return g_players.empty() ? null : g_players.begin().Value.second;
+        return ContentModule.Current.g_players.Count == 0 ? null : ContentModule.Current.g_players.First().Value;
     }
 
     public static bool HasPlayersInSystem(uint system)
     {
-        return !GetSystemInfo(system)!.get_players().empty();
+        return GetSystemInfo(system)!.get_players().Count != 0;
     }
 }

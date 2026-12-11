@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
 public partial class NpcDirectives
 {
@@ -9,7 +10,7 @@ public partial class NpcDirectives
         being_scanned = false;
         lane_entry_ring = 0;
         lane_end_ring = 0;
-        members = info!.get_members().Clone();
+        members = new List<uint>(info!.get_members());
         ship_arch = info.get_ship_arch();
         formation_position = info.get_formation_position();
         formation = info.get_formation();
@@ -39,41 +40,41 @@ public partial class NpcDirectives
             return;
         }
 
-        for (StdVector<StdPair<uint, float>>.Iterator it = threats.begin(); it != threats.end(); ++it)
+        for (int index = 0; index < threats.Count; index++)
         {
-            if (it.Value.first == ship)
+            if (threats[index].Ship == ship)
             {
-                it.Value.second += value;
+                threats[index] = (ship, threats[index].Value + value);
                 return;
             }
         }
-        threats.push_back(new StdPair<uint, float>(ship, value));
+        threats.Add((ship, value));
     }
 
     public void get_top_threats(ref uint player, ref uint any)
     {
-        StdPair<uint, float> best_any = new(0, 0.0f);
-        StdPair<uint, float> best_player = new(0, 0.0f);
+        (uint Ship, float Value) best_any = (0, 0.0f);
+        (uint Ship, float Value) best_player = (0, 0.0f);
 
-        for (StdVector<StdPair<uint, float>>.Iterator it = threats.begin(); it != threats.end(); ++it)
+        foreach ((uint Ship, float Value) threat in threats)
         {
-            if (FindPlayerByShip(it.Value.first) != null && it.Value.second >= best_player.second)
+            if (FindPlayerByShip(threat.Ship) != null && threat.Value >= best_player.Value)
             {
-                best_player = it.Value;
+                best_player = threat;
             }
-            if (it.Value.second >= best_any.second)
+            if (threat.Value >= best_any.Value)
             {
-                best_any = it.Value;
+                best_any = threat;
             }
         }
 
-        player = best_player.first;
-        any = best_any.first;
+        player = best_player.Ship;
+        any = best_any.Ship;
     }
 
     public bool is_member(uint id)
     {
-        return find_member(id) != members.end();
+        return members.Contains(id);
     }
 
     public bool is_class_member(uint arch)
@@ -84,9 +85,9 @@ public partial class NpcDirectives
             return false;
         }
 
-        for (StdVector<uint>.Iterator it = ship_class.begin(); it != ship_class.end(); ++it)
+        foreach (uint member in ship_class)
         {
-            if (is_member(it.Value))
+            if (is_member(member))
             {
                 return true;
             }
@@ -98,9 +99,7 @@ public partial class NpcDirectives
     {
         if (formation_position != 0 && leader != -1)
         {
-            StdVector<NpcDirectives?> group = new();
-            CollectFollowers(group, leader);
-            return group.front();
+            return CollectFollowers(leader)[0];
         }
         return this;
     }
@@ -138,12 +137,12 @@ public partial class NpcDirectives
 
     public void add_directive(NpcDirective? directive)
     {
-        directives.add(directive);
+        directives.Add(directive);
     }
 
     public virtual void directive_event()
     {
-        if (!directives.empty())
+        if (directives.Count != 0)
         {
             next_directive();
         }
@@ -154,7 +153,7 @@ public partial class NpcDirectives
         this.priority = priority;
         cancel_directives();
         directives.CopyFrom(list);
-        current_it = directives.end();
+        current_index = -1;
         next_directive();
     }
 
@@ -163,43 +162,47 @@ public partial class NpcDirectives
         cancel_directives();
         directives.CopyFrom(other.directives);
 
-        if (!directives.empty() && directives.front()!.get_type() == NPC_DIRECTIVE_DOCK)
+        if (directives.Count != 0 && directives[0]!.get_type() == NPC_DIRECTIVE_DOCK)
         {
-            NpcDockDirective dock = (NpcDockDirective)directives.front()!;
+            NpcDockDirective dock = (NpcDockDirective)directives[0]!;
             uint index = 0;
-            if (FindDockReservation(id, ref dock.op.target, ref index, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<uint>()))
+            if (FindDockReservation(id, ref dock.op.target, ref index))
             {
                 dock.op.useIndex = true;
                 dock.op.index = (int)index;
             }
         }
 
-        current_it = directives.end();
+        current_index = -1;
         next_directive();
     }
 
     public void next_directive()
     {
-        using ComPtr<NpcDirective> directive = new();
+        NpcDirective? directive = null;
 
-        if (current_it != directives.end())
+        if (current_index != -1)
         {
-            current_it = directives.release(current_it);
-            if (current_it != directives.end())
+            directives.RemoveAt(current_index);
+            if (current_index == directives.Count)
             {
-                directive.Assign(current_it.Value);
+                current_index = -1;
+            }
+            else
+            {
+                directive = directives[current_index];
             }
         }
-        else if (!directives.empty())
+        else if (directives.Count != 0)
         {
-            current_it = directives.begin();
-            directive.Assign(current_it.Value);
+            current_index = 0;
+            directive = directives[0];
         }
 
-        if (directive.ptr != null)
+        if (directive != null)
         {
-            current.CopyFrom(directive);
-            if (!directive.ptr.execute(this))
+            current = directive;
+            if (!directive.execute(this))
             {
                 next_directive();
             }
@@ -208,16 +211,16 @@ public partial class NpcDirectives
 
     public void restart_directives()
     {
-        current_it = directives.end();
+        current_index = -1;
         next_directive();
     }
 
     public bool directives_done()
     {
-        return directives.empty();
+        return directives.Count == 0;
     }
 
-    public virtual global::Liberty.Game.Runtime.ComPtr<NpcDirective>? get_current()
+    public virtual NpcDirective? get_current()
     {
         return current;
     }

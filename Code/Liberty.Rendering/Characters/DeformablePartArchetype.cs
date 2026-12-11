@@ -63,7 +63,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
     private DfmBoneWeight[] weights = [];
     private (int Count, int First)[] pointBones = [];
     private List<ushort>[] bonePoints = [];
-    private byte[] pointChanged = [];
+    private bool[] pointChanged = [];
     private List<int>[] pointVertices = [];
 
     private float[] uvs = [];
@@ -333,7 +333,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
             }
         }
 
-        pointChanged = new byte[points.Length];
+        pointChanged = new bool[points.Length];
         return true;
     }
 
@@ -439,7 +439,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
 
     private static Transform Scale(in Transform src, float s)
     {
-        Span<float> d = stackalloc float[Transform.FloatCount];
+        Span<float> d = new float[Transform.FloatCount];
         src.CopyTo(d);
         for (int i = 0; i < d.Length; i++)
         {
@@ -450,8 +450,8 @@ public sealed class DeformablePartArchetype : DeformableMesh
 
     private static void AddScaled(ref Transform dst, in Transform src, float s)
     {
-        Span<float> d = stackalloc float[Transform.FloatCount];
-        Span<float> m = stackalloc float[Transform.FloatCount];
+        Span<float> d = new float[Transform.FloatCount];
+        Span<float> m = new float[Transform.FloatCount];
         dst.CopyTo(d);
         src.CopyTo(m);
         for (int i = 0; i < d.Length; i++)
@@ -489,7 +489,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
                         bone.Update(rootInverse);
                         foreach (ushort p in moved)
                         {
-                            pointChanged[p] = 1;
+                            pointChanged[p] = true;
                         }
                     }
                 }
@@ -517,11 +517,11 @@ public sealed class DeformablePartArchetype : DeformableMesh
 
         for (int j = 0; j < points.Length; j++)
         {
-            if (pointChanged[j] == 0)
+            if (!pointChanged[j])
             {
                 continue;
             }
-            pointChanged[j] = 0;
+            pointChanged[j] = false;
 
             (int count, int first) = pointBones[j];
             ref readonly DfmBoneWeight w0 = ref weights[first];
@@ -538,17 +538,12 @@ public sealed class DeformablePartArchetype : DeformableMesh
             else
             {
                 Transform blend = Scale(skin, w0.Weight);
-                switch (count - 1)
+                if (count <= 4)
                 {
-                    case 3:
-                        AddScaled(ref blend, skeleton.Bones[weights[first + 3].Bone].Skin, weights[first + 3].Weight);
-                        goto case 2;
-                    case 2:
-                        AddScaled(ref blend, skeleton.Bones[weights[first + 2].Bone].Skin, weights[first + 2].Weight);
-                        goto case 1;
-                    case 1:
-                        AddScaled(ref blend, skeleton.Bones[weights[first + 1].Bone].Skin, weights[first + 1].Weight);
-                        break;
+                    for (int other = count - 1; other >= 1; other--)
+                    {
+                        AddScaled(ref blend, skeleton.Bones[weights[first + other].Bone].Skin, weights[first + other].Weight);
+                    }
                 }
 
                 position = blend.RotateTranslate(point.Position);

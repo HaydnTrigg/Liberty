@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -20,25 +21,103 @@ internal static unsafe partial class X3DAudio
     public const uint SpeakerFrontRight = 0x2;
     public const uint SpeakerFrontCenter = 0x4;
 
-    [LibraryImport(Dll)]
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    public static partial int X3DAudioInitialize(uint speakerChannelMask, float speedOfSound, byte* instance);
+    private static readonly DistanceCurvePoint* FlatCurvePoints = MakeFlatCurvePoints();
+    private static readonly DistanceCurve* FlatCurve = MakeFlatCurve();
+
+    private static readonly float* ChannelAzimuths = (float*)NativeMemory.AllocZeroed(2 * sizeof(float));
+
+    public static int Initialize(uint speakerChannelMask, float speedOfSound, Span<byte> instance)
+    {
+        if (instance.Length < HandleSize)
+        {
+            throw new ArgumentException("X3DAUDIO_HANDLE_BYTESIZE bytes", nameof(instance));
+        }
+        fixed (byte* handle = instance)
+        {
+            return X3DAudioInitialize(speakerChannelMask, speedOfSound, handle);
+        }
+    }
+
+    public static void Calculate(ReadOnlySpan<byte> instance, in Listener listener, in EmitterSettings emitter, uint flags,
+        Span<float> matrix, uint destinationChannels, out float dopplerFactor, out float reverbLevel)
+    {
+        if (instance.Length < HandleSize || emitter.ChannelCount is < 1 or > 2 || matrix.Length < emitter.ChannelCount * destinationChannels)
+        {
+            throw new ArgumentException("an instance, 1 or 2 channels and a matrix for them");
+        }
+        Emitter native = new()
+        {
+            ChannelCount = emitter.ChannelCount,
+            ChannelAzimuths = emitter.ChannelCount > 1 ? ChannelAzimuths : null,
+            OrientFront = emitter.OrientFront,
+            OrientTop = emitter.OrientTop,
+            Position = emitter.Position,
+            Velocity = emitter.Velocity,
+            VolumeCurve = FlatCurve,
+            CurveDistanceScaler = emitter.CurveDistanceScaler,
+            DopplerScaler = emitter.DopplerScaler,
+        };
+        fixed (byte* handle = instance)
+        fixed (Listener* listenerPointer = &listener)
+        fixed (float* coefficients = matrix)
+        {
+            DspSettings dsp = new()
+            {
+                MatrixCoefficients = coefficients,
+                SourceChannelCount = emitter.ChannelCount,
+                DestinationChannelCount = destinationChannels,
+            };
+            X3DAudioCalculate(handle, listenerPointer, &native, flags, &dsp);
+            dopplerFactor = dsp.DopplerFactor;
+            reverbLevel = dsp.ReverbLevel;
+        }
+    }
 
     [LibraryImport(Dll)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    public static partial void X3DAudioCalculate(byte* instance, Listener* listener, Emitter* emitter, uint flags, DspSettings* settings);
+    private static partial int X3DAudioInitialize(uint speakerChannelMask, float speedOfSound, byte* instance);
+
+    [LibraryImport(Dll)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial void X3DAudioCalculate(byte* instance, Listener* listener, Emitter* emitter, uint flags, DspSettings* settings);
+
+    private static DistanceCurvePoint* MakeFlatCurvePoints()
+    {
+        DistanceCurvePoint* points = (DistanceCurvePoint*)NativeMemory.Alloc(2, (nuint)sizeof(DistanceCurvePoint));
+        points[0] = new DistanceCurvePoint { Distance = 0.0f, DspSetting = 1.0f };
+        points[1] = new DistanceCurvePoint { Distance = 1.0f, DspSetting = 1.0f };
+        return points;
+    }
+
+    private static DistanceCurve* MakeFlatCurve()
+    {
+        DistanceCurve* curve = (DistanceCurve*)NativeMemory.Alloc((nuint)sizeof(DistanceCurve));
+        *curve = new DistanceCurve { Points = FlatCurvePoints, PointCount = 2 };
+        return curve;
+    }
+
+    public struct EmitterSettings
+    {
+        public uint ChannelCount;
+        public Vector3 OrientFront;
+        public Vector3 OrientTop;
+        public Vector3 Position;
+        public Vector3 Velocity;
+        public float CurveDistanceScaler;
+        public float DopplerScaler;
+    }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    public struct DistanceCurvePoint
+    private struct DistanceCurvePoint
     {
         public float Distance;
         public float DspSetting;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    public struct DistanceCurve
+    private struct DistanceCurve
     {
         public DistanceCurvePoint* Points;
         public uint PointCount;
@@ -51,11 +130,11 @@ internal static unsafe partial class X3DAudio
         public Vector3 OrientTop;
         public Vector3 Position;
         public Vector3 Velocity;
-        public void* Cone;
+        public nint Cone;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    public struct Emitter
+    private struct Emitter
     {
         public void* Cone;
         public Vector3 OrientFront;
@@ -77,7 +156,7 @@ internal static unsafe partial class X3DAudio
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    public struct DspSettings
+    private struct DspSettings
     {
         public float* MatrixCoefficients;
         public float* DelayTimes;

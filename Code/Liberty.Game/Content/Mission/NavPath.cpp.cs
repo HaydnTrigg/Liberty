@@ -1,5 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.IO;
+using static System.FormattableString;
 using static Liberty.Game.Content.NavPath_cpp;
 
 public partial class MissionNavPath
@@ -140,10 +143,9 @@ public partial class MissionNavPath
         }
     }
 
-    public void save(CFile? file)
+    public void save(TextWriter? file)
     {
-        CFile.fprintf(file!, "nnpath = %u, %u, %f, %f, %f, %s, %u\n", path_ids, arrival_ids, target_position.X, target_position.Y,
-            target_position.Z, target_name, target_system);
+        file!.WriteLine(Invariant($"nnpath = {(uint)path_ids}, {(uint)arrival_ids}, {target_position.X:F6}, {target_position.Y:F6}, {target_position.Z:F6}, {target_name}, {target_system}"));
     }
 
     public void load_path(INI_Reader ini, Mission? mission)
@@ -214,7 +216,7 @@ public partial class MissionNavPath
         PlanWaypoints(system, owner.owner_player.get_position(), position, legs, target_radius + NAV_PATH_TARGET_MARGIN);
 
         int ids = path_ids;
-        if (legs.size() <= 1 && system.get_id() == target_system)
+        if (legs.Count <= 1 && system.get_id() == target_system)
         {
             ids = arrival_ids;
             if (!has_arrived)
@@ -225,27 +227,24 @@ public partial class MissionNavPath
         }
 
         owner.set_route_objectives(system, legs, objectives, path_ids, ids, ids, target, NAV_STATE_FIRST, NAV_STATE_NEXT,
-            NAV_STATE_FIRST, null);
+            NAV_STATE_FIRST, false);
     }
 
     public void send_path_objectives(bool skip_first, bool arrived)
     {
-        int count = objectives.size() - (skip_first ? 1 : 0);
+        int count = objectives.Count - (skip_first ? 1 : 0);
         if (count <= 0)
         {
             return;
         }
 
-        StdVector<Pub.Player.MissionObjective> list = new(count, () => new Pub.Player.MissionObjective());
+        Pub.Player.MissionObjective[] list = NewMissionObjectives(count);
         int shown = 0;
 
-        for (StdList<MissionObjective?>.Iterator it = objectives.begin(); it != objectives.end(); ++it)
+        for (int index = skip_first ? 1 : 0; index < objectives.Count; index++)
         {
-            if (skip_first && it == objectives.begin())
-            {
-                continue;
-            }
-            if (!it.Value!.update_text())
+            MissionObjective objective = objectives[index]!;
+            if (!objective.update_text())
             {
                 continue;
             }
@@ -265,13 +264,13 @@ public partial class MissionNavPath
             {
                 state = shown == 0 ? NAV_STATE_CURRENT : NAV_STATE_NEXT;
             }
-            it.Value.objective.state = (uint)state;
+            objective.objective.State = (uint)state;
 
-            list[shown].CopyFrom(it.Value.objective);
+            list[shown].CopyFrom(objective.objective);
             shown++;
         }
 
-        Pub.Player.SetMissionObjectives(owner!.owner_client, owner.id, list.data(), (uint)count, owner.mission_title,
+        Pub.Player.SetMissionObjectives(owner!.owner_client, owner.id, list, (uint)count, owner.mission_title,
             owner.mission_type, owner.mission_offer);
     }
 

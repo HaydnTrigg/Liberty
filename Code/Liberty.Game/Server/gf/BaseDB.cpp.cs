@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 using static Liberty.Game.Server.BaseDB_cpp;
 
@@ -6,17 +8,17 @@ public partial class CharacterRecord
 {
     public void send(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFUPDATECHAR(to, properties);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFUPDATECHAR(to, properties);
     }
 
     public void unsend(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFDESTROYCHARACTER(to, properties.room, properties.id);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFDESTROYCHARACTER(to, properties.room, properties.id);
     }
 
     public static void send_complete(uint to, uint room)
     {
-        pClient.Send_FLPACKET_SERVER_GFCOMPLETECHARLIST(to, room);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFCOMPLETECHARLIST(to, room);
     }
 }
 
@@ -24,17 +26,17 @@ public partial class BehaviorRecord
 {
     public void send(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFSCRIPTBEHAVIOR(to, behavior);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFSCRIPTBEHAVIOR(to, behavior);
     }
 
     public void unsend(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFDESTROYSCRIPTBEHAVIOR(to, behavior.room, behavior.id);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFDESTROYSCRIPTBEHAVIOR(to, behavior.room, behavior.id);
     }
 
     public static void send_complete(uint to, uint room)
     {
-        pClient.Send_FLPACKET_SERVER_GFCOMPLETESCRIPTBEHAVIORLIST(to, room);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFCOMPLETESCRIPTBEHAVIORLIST(to, room);
     }
 }
 
@@ -42,17 +44,17 @@ public partial class AmbientScriptRecord
 {
     public void send(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFUPDATEAMBIENTSCRIPT(to, properties);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFUPDATEAMBIENTSCRIPT(to, properties);
     }
 
     public void unsend(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFDESTROYAMBIENTSCRIPT(to, properties.room, properties.id);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFDESTROYAMBIENTSCRIPT(to, properties.room, properties.id);
     }
 
     public static void send_complete(uint to, uint room)
     {
-        pClient.Send_FLPACKET_SERVER_GFCOMPLETEAMBIENTSCRIPTLIST(to, room);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFCOMPLETEAMBIENTSCRIPTLIST(to, room);
     }
 }
 
@@ -60,17 +62,17 @@ public partial class MissionComputerRecord
 {
     public void send(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFUPDATEMISSIONCOMPUTER(to, properties);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFUPDATEMISSIONCOMPUTER(to, properties);
     }
 
     public void unsend(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFDESTROYMISSIONCOMPUTER(to, properties.@base, properties.id);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFDESTROYMISSIONCOMPUTER(to, properties.@base, properties.id);
     }
 
     public static void send_complete(uint to, uint @base)
     {
-        pClient.Send_FLPACKET_SERVER_GFCOMPLETEMISSIONCOMPUTERLIST(to, @base);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFCOMPLETEMISSIONCOMPUTERLIST(to, @base);
     }
 }
 
@@ -78,17 +80,17 @@ public partial class NewsBroadcastRecord
 {
     public void send(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFUPDATENEWSBROADCAST(to, properties);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFUPDATENEWSBROADCAST(to, properties);
     }
 
     public void unsend(uint to)
     {
-        pClient.Send_FLPACKET_SERVER_GFDESTROYNEWSBROADCAST(to, properties.@base, properties.id);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFDESTROYNEWSBROADCAST(to, properties.@base, properties.id);
     }
 
     public static void send_complete(uint to, uint @base)
     {
-        pClient.Send_FLPACKET_SERVER_GFCOMPLETENEWSBROADCASTLIST(to, @base);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFCOMPLETENEWSBROADCASTLIST(to, @base);
     }
 }
 
@@ -96,7 +98,7 @@ public partial class BaseRoom
 {
     public void add_player(uint client)
     {
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
 
         CharacterRecord record = new();
         CharacterProperties properties = record.properties;
@@ -167,7 +169,7 @@ public partial class BaseRoom
     {
         BehaviorRecord record = new();
         record.behavior.CopyFrom(behavior);
-        uint added = (uint)behaviorIDs.alloc();
+        uint added = (uint)ServerModule.Current.behaviorIDs.alloc();
         record.behavior.id = added;
         behaviors.add(record, client, clients);
         return added;
@@ -176,14 +178,14 @@ public partial class BaseRoom
     public void remove_behavior(uint behavior)
     {
         behaviors.remove(behavior, clients);
-        behaviorIDs.free(behavior);
+        ServerModule.Current.behaviorIDs.free(behavior);
     }
 
     public uint add_ambient(AmbientScriptProperties properties, uint client)
     {
         AmbientScriptRecord record = new();
         record.properties.CopyFrom(properties);
-        uint added = (uint)ambientIDs.alloc();
+        uint added = (uint)ServerModule.Current.ambientIDs.alloc();
         record.properties.id = added;
         ambients.add(record, client, clients);
         return added;
@@ -192,7 +194,7 @@ public partial class BaseRoom
     public void remove_ambient(uint ambient)
     {
         ambients.remove(ambient, clients);
-        ambientIDs.free(ambient);
+        ServerModule.Current.ambientIDs.free(ambient);
     }
 
     public uint get_start_room()
@@ -217,7 +219,7 @@ public partial class BaseRoom
         for (int i = 0; i < get_placement_count(); i++)
         {
             string? placement = data.placements[i].name;
-            if (placement != null && CRuntime.StrICmp(placement, name) == 0)
+            if (placement != null && string.Equals(placement, name, global::System.StringComparison.OrdinalIgnoreCase))
             {
                 return i;
             }
@@ -263,10 +265,10 @@ public partial class BaseInfo
     {
         this.data = data;
         id = data.baseID;
-        rooms.reserve(data.roomDataList.size());
+        rooms.Capacity = data.roomDataList.Count;
         foreach (RoomData? room in data.roomDataList)
         {
-            rooms.emplace_back(new BaseRoom(room.roomID, room));
+            rooms.Add(new BaseRoom(room.roomID, room));
         }
     }
 
@@ -275,7 +277,7 @@ public partial class BaseInfo
         uint room = data.startLocation;
         if (room == 0)
         {
-            SERVER_ERROR("Server/gf/BaseDB.cpp", 475, "No start room in base %u\n", data.baseID);
+            SERVER_ERROR("Server/gf/BaseDB.cpp", 475, $"No start room in base {data.baseID}\n");
         }
 
         foreach (BaseRoom r in rooms)
@@ -288,13 +290,12 @@ public partial class BaseInfo
             }
         }
 
-        pClient.Send_FLPACKET_SERVER_SETSTARTROOM(client, id, room);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_SETSTARTROOM(client, id, room);
     }
 
     public MarketGoodInfo? get_market_good(uint good)
     {
-        StdMap<uint, MarketGoodInfo>.Iterator it = data.market.find(good);
-        return it != data.market.end() ? it.Value.second : null;
+        return data.market.GetValueOrDefault(good);
     }
 
     public int get_min_inventory(uint good)
@@ -339,7 +340,7 @@ public partial class BaseInfo
     {
         MissionComputerRecord record = new();
         record.properties.CopyFrom(properties);
-        uint added = (uint)missionIDs.alloc();
+        uint added = (uint)ServerModule.Current.missionIDs.alloc();
         record.properties.id = added;
         missions.add(record, client, clients);
         return added;
@@ -348,7 +349,7 @@ public partial class BaseInfo
     public void remove_mission(uint mission)
     {
         missions.remove(mission, clients);
-        missionIDs.free(mission);
+        ServerModule.Current.missionIDs.free(mission);
     }
 
     public void send_mission_acceptance(uint mission, bool accepted, FmtStr text, uint client)
@@ -358,14 +359,14 @@ public partial class BaseInfo
         acceptance.@base = id;
         acceptance.accepted = accepted;
         acceptance.text.CopyFrom(text);
-        pClient.Send_FLPACKET_SERVER_GFMISSIONVENDORACCEPTANCE(client, acceptance);
+        ServerModule.Current.pClient.Send_FLPACKET_SERVER_GFMISSIONVENDORACCEPTANCE(client, acceptance);
     }
 
     public uint add_news(NewsBroadcastProperties properties, uint client)
     {
         NewsBroadcastRecord record = new();
         record.properties.CopyFrom(properties);
-        uint added = (uint)newsIDs.alloc();
+        uint added = (uint)ServerModule.Current.newsIDs.alloc();
         record.properties.id = added;
         news.add(record, client, clients);
         return added;
@@ -374,7 +375,7 @@ public partial class BaseInfo
     public void remove_news(uint item)
     {
         news.remove(item, clients);
-        newsIDs.free(item);
+        ServerModule.Current.newsIDs.free(item);
     }
 
     public void add_client(uint client)
@@ -410,39 +411,39 @@ public partial class BaseDB
 {
     public static BaseDB? get()
     {
-        return baseDB;
+        return ServerModule.Current.baseDB;
     }
 
     public void load()
     {
         BaseDataList? list = BaseDataList_get();
 
-        bases.reserve(list.baseDataList.size());
+        bases.Capacity = list.baseDataList.Count;
         foreach (BaseData? data in list.baseDataList)
         {
-            bases.emplace_back(new BaseInfo(data));
+            bases.Add(new BaseInfo(data));
         }
 
         foreach (BaseInfo @base in bases)
         {
-            baseMap.emplace(@base.get_id(), @base);
+            baseMap.TryAdd(@base.get_id(), @base);
             foreach (BaseRoom room in @base.get_rooms())
             {
-                roomMap.emplace(room.get_id(), room);
+                roomMap.TryAdd(room.get_id(), room);
             }
         }
     }
 
     public void shutdown()
     {
-        baseMap.clear();
-        roomMap.clear();
-        characterMap.clear();
-        behaviorMap.clear();
-        missionMap.clear();
-        newsMap.clear();
-        ambientMap.clear();
-        bases.clear();
+        baseMap.Clear();
+        roomMap.Clear();
+        characterMap.Clear();
+        behaviorMap.Clear();
+        missionMap.Clear();
+        newsMap.Clear();
+        ambientMap.Clear();
+        bases.Clear();
     }
 
     public void update()
@@ -458,24 +459,22 @@ public partial class BaseDB
 
     public BaseInfo? get_base(uint @base)
     {
-        StdMap<uint, BaseInfo?>.Iterator it = baseMap.find(@base);
-        if (it == baseMap.end())
+        if (!baseMap.TryGetValue(@base, out BaseInfo? info))
         {
-            SERVER_ERROR("Server/gf/BaseDB.cpp", 674, "Base %u is invalid\n", @base);
+            SERVER_ERROR("Server/gf/BaseDB.cpp", 674, $"Base {@base} is invalid\n");
             return null;
         }
-        return it.Value.second;
+        return info;
     }
 
     public BaseRoom? get_room(uint room)
     {
-        StdMap<uint, BaseRoom?>.Iterator it = roomMap.find(room);
-        if (it == roomMap.end())
+        if (!roomMap.TryGetValue(room, out BaseRoom? location))
         {
-            SERVER_ERROR("Server/gf/BaseDB.cpp", 685, "Location %u is invalid\n", room);
+            SERVER_ERROR("Server/gf/BaseDB.cpp", 685, $"Location {room} is invalid\n");
             return null;
         }
-        return it.Value.second;
+        return location;
     }
 
     public void enter_base(uint @base)
@@ -558,7 +557,7 @@ public partial class BaseDB
         }
 
         uint character = room.add_character(properties, client);
-        characterMap.emplace(character, room);
+        characterMap.TryAdd(character, room);
         return character;
     }
 
@@ -597,7 +596,7 @@ public partial class BaseDB
         }
 
         uint added = room.add_behavior(behavior, client);
-        behaviorMap.emplace(added, room);
+        behaviorMap.TryAdd(added, room);
         return added;
     }
 
@@ -620,7 +619,7 @@ public partial class BaseDB
         }
 
         uint added = @base.add_mission(properties, client);
-        missionMap.emplace(added, @base);
+        missionMap.TryAdd(added, @base);
         return added;
     }
 
@@ -652,7 +651,7 @@ public partial class BaseDB
         }
 
         uint added = @base.add_news(properties, client);
-        newsMap.emplace(added, @base);
+        newsMap.TryAdd(added, @base);
         return added;
     }
 
@@ -675,7 +674,7 @@ public partial class BaseDB
         }
 
         uint added = room.add_ambient(properties, client);
-        ambientMap.emplace(added, room);
+        ambientMap.TryAdd(added, room);
         return added;
     }
 
@@ -709,7 +708,7 @@ public static partial class Globals
 
     public static void RemoveClientFromBase(uint client)
     {
-        PlayerData player = Players[client];
+        PlayerData player = ServerModule.Current.Players[client];
         uint location = player.location;
         uint @base = player.@base;
 
@@ -727,15 +726,26 @@ public static partial class Globals
     }
 }
 
+public sealed partial class ServerModule
+{
+    internal readonly BaseDB baseDB = new();
+
+    internal readonly BaseDB_cpp.IDAllocator characterIDs = new();
+    internal readonly BaseDB_cpp.IDAllocator behaviorIDs = new();
+    internal readonly BaseDB_cpp.IDAllocator ambientIDs = new();
+    internal readonly BaseDB_cpp.IDAllocator missionIDs = new();
+    internal readonly BaseDB_cpp.IDAllocator newsIDs = new();
+}
+
 internal static partial class BaseDB_cpp
 {
-    internal static readonly string? PLAYER_FIDGET_SCRIPT = "scripts\\extras\\player_fidget.thn";
+    internal const string PLAYER_FIDGET_SCRIPT = "scripts\\extras\\player_fidget.thn";
     internal const int GOOD_COMMODITY = 0;
-    internal static readonly string? CHARACTER_KIND = "npc character";
-    internal static readonly string? BEHAVIOR_KIND = "behavior";
-    internal static readonly string? MISSION_KIND = "mission vendor offer";
-    internal static readonly string? NEWS_KIND = "news broadcast";
-    internal static readonly string? AMBIENT_KIND = "ambient script";
+    internal const string CHARACTER_KIND = "npc character";
+    internal const string BEHAVIOR_KIND = "behavior";
+    internal const string MISSION_KIND = "mission vendor offer";
+    internal const string NEWS_KIND = "news broadcast";
+    internal const string AMBIENT_KIND = "ambient script";
 
     public partial class IDAllocator
     {
@@ -767,29 +777,22 @@ internal static partial class BaseDB_cpp
         private uint last = 0;
     }
 
-    internal static IDAllocator characterIDs = new();
-    internal static IDAllocator behaviorIDs = new();
-    internal static IDAllocator ambientIDs = new();
-    internal static IDAllocator missionIDs = new();
-    internal static IDAllocator newsIDs = new();
-
     internal static uint AllocCharacterID()
     {
-        int index = characterIDs.alloc();
+        int index = ServerModule.Current.characterIDs.alloc();
         return index < 0 ? unchecked((uint)-1) : (uint)index + 1;
     }
 
     internal static void FreeCharacterID(uint id)
     {
-        characterIDs.free(id - 1);
+        ServerModule.Current.characterIDs.free(id - 1);
     }
 
     internal static int CountCommodities(BaseData? data, global::System.Func<MarketGoodInfo, bool> traded)
     {
         int count = 0;
-        foreach (ref StdPair<uint, MarketGoodInfo> entry in data.market)
+        foreach (MarketGoodInfo info in data.market.Values)
         {
-            MarketGoodInfo info = entry.second;
             GoodInfo? good = GoodList.find_by_id(info.goodID);
             if (good != null && good.type == GOOD_COMMODITY && traded(info))
             {
@@ -803,9 +806,8 @@ internal static partial class BaseDB_cpp
     {
         int room = count;
         int n = 0;
-        foreach (ref StdPair<uint, MarketGoodInfo> entry in data.market)
+        foreach (MarketGoodInfo info in data.market.Values)
         {
-            MarketGoodInfo info = entry.second;
             GoodInfo? good = GoodList.find_by_id(info.goodID);
             if (good != null && good.type == GOOD_COMMODITY && traded(info) && n < room)
             {
@@ -815,62 +817,36 @@ internal static partial class BaseDB_cpp
         count = n;
     }
 
-    internal static bool AddClient(StdVector<uint> clients, uint client)
+    internal static bool AddClient(List<uint> clients, uint client)
     {
-        if (Std.find(clients.begin(), clients.end(), client) != clients.end())
+        if (clients.Contains(client))
         {
             return false;
         }
-        clients.push_back(client);
+        clients.Add(client);
         return true;
     }
 
-    internal static void RemoveClient(StdVector<uint> clients, uint client)
+    internal static void RemoveClient(List<uint> clients, uint client)
     {
-        StdVector<uint>.Iterator it = Std.find(clients.begin(), clients.end(), client);
-        if (it != clients.end())
-        {
-            clients.erase(it);
-        }
+        clients.Remove(client);
     }
 
-    internal static BaseInfo? FindPlace(StdMap<uint, BaseInfo?> places, uint id, string? kind)
+    internal static T? FindPlace<T>(Dictionary<uint, T> places, uint id, string? kind) where T : class
     {
-        StdMap<uint, BaseInfo?>.Iterator it = places.find(id);
-        if (it == places.end())
+        if (!places.TryGetValue(id, out T? place))
         {
-            SERVER_ERROR("Server/gf/BaseDB.cpp", 161, "Could not find %s %u\n", kind, id);
+            SERVER_ERROR("Server/gf/BaseDB.cpp", 161, $"Could not find {kind} {id}\n");
             return null;
         }
-        return it.Value.second;
+        return place;
     }
 
-    internal static BaseRoom? FindPlace(StdMap<uint, BaseRoom?> places, uint id, string? kind)
+    internal static void ForgetPlace<T>(Dictionary<uint, T> places, uint id, string? kind)
     {
-        StdMap<uint, BaseRoom?>.Iterator it = places.find(id);
-        if (it == places.end())
+        if (!places.Remove(id))
         {
-            SERVER_ERROR("Server/gf/BaseDB.cpp", 161, "Could not find %s %u\n", kind, id);
-            return null;
-        }
-        return it.Value.second;
-    }
-
-    internal static void ForgetPlace(StdMap<uint, BaseInfo?> places, uint id, string? kind)
-    {
-        if (places.erase(id) == 0)
-        {
-            SERVER_ERROR("Server/gf/BaseDB.cpp", 174, "Could not find %s %u\n", kind, id);
+            SERVER_ERROR("Server/gf/BaseDB.cpp", 174, $"Could not find {kind} {id}\n");
         }
     }
-
-    internal static void ForgetPlace(StdMap<uint, BaseRoom?> places, uint id, string? kind)
-    {
-        if (places.erase(id) == 0)
-        {
-            SERVER_ERROR("Server/gf/BaseDB.cpp", 174, "Could not find %s %u\n", kind, id);
-        }
-    }
-
-    internal static BaseDB baseDB = new();
 }

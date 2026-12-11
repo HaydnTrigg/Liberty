@@ -2,7 +2,7 @@ global using static Liberty.Client.ShipKeyCommand_h;
 
 namespace Liberty.Client;
 
-public partial class ShipKeyCommand : IClone<ShipKeyCommand>
+public partial class ShipKeyCommand
 {
     public int @event = 0;
     public uint target = 0;

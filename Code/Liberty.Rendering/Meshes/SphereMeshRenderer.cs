@@ -53,7 +53,7 @@ public sealed class SphereMeshRenderer(MaterialServices services, IEngineService
         return true;
     }
 
-    public void RenderInstance(IRenderCamera camera, nint instance, uint flags, Transform? modifier, IMaterial? material)
+    public void RenderInstance(IRenderCamera camera, nint instance, RenderFlags flags, Transform? modifier, IMaterial? material)
     {
         if (instances.TryGetValue(instance, out SphereMeshInstance? sphere))
         {

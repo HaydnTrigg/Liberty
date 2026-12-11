@@ -1,9 +1,17 @@
 
+using System.Collections.Generic;
+using System.Linq;
+using Liberty.Files.Text;
+
 namespace Liberty.Client;
 using static Liberty.Client.InventoryItems_cpp;
 
 public partial class InventoryItems
 {
+    private static int made;
+
+    public readonly int ownerMark = global::System.Threading.Interlocked.Increment(ref made);
+
     public InventoryItems()
     {
         view = null;
@@ -21,7 +29,7 @@ public partial class InventoryItems
 
     public void reset()
     {
-        equipment.equip.clear();
+        equipment.equip.Clear();
         if (view != null)
         {
             view.deselect();
@@ -49,7 +57,7 @@ public partial class InventoryItems
         foreach (EquipDesc item in equipment.equip)
         {
             if (GoodList.find_by_archetype(item.get_arch_id()) != null)
-                item.set_owner((int)ObjectSerial.Of(this));
+                item.set_owner(ownerMark);
         }
 
     }
@@ -70,19 +78,15 @@ public partial class InventoryItems
         if (count == 0)
             count = item!.count;
 
-        for (StdList<EquipDesc>.Iterator it = equipment.equip.begin(); it != equipment.equip.end(); ++it)
-        {
-            if (it.Value != item)
-                continue;
-
-            if ((uint)count >= (uint)item.count)
-                equipment.equip.erase(it);
-            else
-                item.set_count(item.count - count);
-            if (view != null)
-                view.set_equipment(equipment);
+        if (!equipment.equip.Contains(item!))
             return;
-        }
+
+        if ((uint)count >= (uint)item!.count)
+            equipment.equip.Remove(item);
+        else
+            item.set_count(item.count - count);
+        if (view != null)
+            view.set_equipment(equipment);
     }
 
     public bool add(EquipDesc? item, int count, bool sound)
@@ -243,11 +247,10 @@ public partial class InventoryItems
 
     public void sort(EquipDescList? list)
     {
-        equipment.equip.clear();
+        equipment.equip.Clear();
 
-        StdVector<InventorySortEntry> entries = new();
-        entries.reserve(list!.equip.size());
-        foreach (EquipDesc item in list.equip)
+        List<InventorySortEntry> entries = [];
+        foreach (EquipDesc item in list!.equip)
         {
             InventorySortEntry entry = new();
             GoodInfo? good = GoodList.find_by_archetype(item.get_arch_id());
@@ -271,18 +274,15 @@ public partial class InventoryItems
                 if (category == INVENTORY_COMMODITIES && entry.arch != null && !item.get_temporary())
                 {
                     entry.named = true;
-                    string text = entry.name;
-                    LoadResourceString(entry.arch.idsName, ref text, 64);
-                    entry.name = text;
+                    LoadResourceString(entry.arch.idsName, ref entry.name, 64);
                 }
             }
-            entries.push_back(entry);
+            entries.Add(entry);
         }
 
-        Std.stable_sort(entries.begin(), entries.end(), SortsBefore);
-
-        foreach (InventorySortEntry entry in entries)
-            equipment.equip.push_back(entry.item!.Clone());
+        foreach (InventorySortEntry entry in entries.Order(Comparer<InventorySortEntry>.Create((a, b) =>
+            SortsBefore(a, b) ? -1 : SortsBefore(b, a) ? 1 : 0)))
+            equipment.equip.Add(entry.item!.Clone());
     }
 
     public void update_view()
@@ -375,7 +375,7 @@ internal static partial class InventoryItems_cpp
         public Archetype.Equipment? arch;
         public bool mountable;
         public bool named;
-        public string name { get; set => field = Text.Fit(value, 63); } = "";
+        public string name = "";
     }
 
     internal static bool SortsBefore(InventorySortEntry a, InventorySortEntry b)
@@ -383,7 +383,7 @@ internal static partial class InventoryItems_cpp
         if (a.named != b.named)
             return b.named;
         if (a.named)
-            return CRuntime.WcsICmp(a.name, b.name) < 0;
+            return AsciiLowerCaseComparer.Instance.Compare(a.name, b.name) < 0;
         if (a.mountable != b.mountable)
             return a.mountable;
         bool temporaryA = a.item!.get_temporary();

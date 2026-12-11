@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.BehaviorClasses_cpp;
@@ -58,7 +59,7 @@ public partial class BuzzBehavior
         float total = head.buzz_head_toward_style_weight[1];
         total += head.buzz_head_toward_style_weight[2];
         total += head.buzz_head_toward_style_weight[0];
-        float r = CRuntime.rand() * total * (1.0f / 32768.0f);
+        float r = GameRandom.NextSingle() * total;
         if (r < head.buzz_head_toward_style_weight[1])
         {
             head_toward_style = 1;
@@ -75,7 +76,7 @@ public partial class BuzzBehavior
         total = pass.buzz_pass_by_style_weight[0];
         total += pass.buzz_pass_by_style_weight[2];
         total += pass.buzz_pass_by_style_weight[1];
-        r = CRuntime.rand() * total * (1.0f / 32768.0f);
+        r = GameRandom.NextSingle() * total;
         if (r < pass.buzz_pass_by_style_weight[0])
         {
             pass_by_style = 1;
@@ -90,7 +91,7 @@ public partial class BuzzBehavior
         }
 
         head_toward_distance = head.buzz_min_distance_to_head_toward;
-        r = CRuntime.rand() * (1.0f / 32768.0f);
+        r = GameRandom.NextSingle();
         float spread = r * 2.0f - 1.0f;
         head_toward_distance *= spread * head.buzz_min_distance_to_head_toward_variance_percent + 1.0f;
         head_away_time = head.buzz_max_time_to_head_away;
@@ -1001,7 +1002,7 @@ public partial class EvadeBehavior
         float total = evade_break.evade_break_style_weight[1];
         total += evade_break.evade_break_style_weight[0];
         total += evade_break.evade_break_style_weight[2];
-        float r = CRuntime.rand() * total * (1.0f / 32768.0f);
+        float r = GameRandom.NextSingle() * total;
         int break_style;
         if (r < evade_break.evade_break_style_weight[2])
         {
@@ -1025,7 +1026,7 @@ public partial class EvadeBehavior
             evade_break.evade_break_direction_weight[2], evade_break.evade_break_direction_weight[3]);
         float spread = evade_break.evade_break_afterburner_delay;
         spread *= evade_break.evade_break_afterburner_delay_variance_percent;
-        float jitter = CRuntime.rand() * spread * (1.0f / 32768.0f);
+        float jitter = GameRandom.NextSingle() * spread;
         break_away.set_afterburner_delay(evade_break.evade_break_afterburner_delay - jitter);
         if (state.info.is_player())
         {
@@ -1050,7 +1051,7 @@ public partial class EvadeBehavior
         total += weight[1];
         total += weight[2];
         total += weight[3];
-        float r = CRuntime.rand() * total * (1.0f / 32768.0f);
+        float r = GameRandom.NextSingle() * total;
         float sum = weight[0];
         if (r < sum)
         {
@@ -1174,7 +1175,7 @@ public partial class FaceBehavior
         target.set(state.surroundings.find_threat(state.personality.engine_kill.engine_kill_max_target_distance));
         if (target.get() != null)
         {
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             target.get().get_type(ref type);
             if ((type & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0)
             {
@@ -1304,9 +1305,9 @@ public partial class FaceBehavior
                 else
                 {
                     Vector to = position - state.info.get_center();
-                    if (state.thrust.get_level_status() || !TurnHelper.is_aligned(to, ref orientation, 0.999f, global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>()))
+                    if (state.thrust.get_level_status() || !TurnHelper.is_aligned(to, ref orientation, 0.999f, null))
                     {
-                        orientation = TurnHelper.get_orientation(state.info.get_orientation(), to, global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>());
+                        orientation = TurnHelper.get_orientation(state.info.get_orientation(), to, null);
                     }
                     face.face_orientation(orientation);
                 }
@@ -1669,7 +1670,7 @@ public partial class TrailBehavior
             IObjRW? t = state.targets.get_target();
             if (t != null && TurnHelper.get_current_speed(state.targets.get_target()) >= 20.0f)
             {
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
                 t.get_type(ref type);
                 if ((type & (OBJ_CRUISER | OBJ_TRANSPORT | OBJ_CAPITAL)) != 0)
                 {
@@ -1704,7 +1705,7 @@ public partial class TrailBehavior
                 owner.is_using_tradelane(ref in_lane);
                 if (!in_lane && can_trail(t))
                 {
-                    uint flags = TurnHelper.get_dock_flags(t);
+                    ObjectType flags = TurnHelper.get_dock_flags(t);
                     if ((flags & OBJ_SHIPS) != 0 && (flags & DOCKABLE_TYPES) == 0)
                     {
                         state.targets.set_target(t, SUBOBJ_ID_NONE);
@@ -2107,11 +2108,12 @@ public partial class BaseFollowerBehavior
         Pub.AI.Personality.FormationUseStruct formation = state.personality.formation;
         switch (formation.formation_exit_mode)
         {
-            case 1:
-                afterburner.update(t);
-                goto case 0;
-
             case 0:
+            case 1:
+                if (formation.formation_exit_mode == 1)
+                {
+                    afterburner.update(t);
+                }
                 face.face_direction(state.info.get_center() - TurnHelper.get_center(leader.get()));
                 face.set_throttle(formation.formation_exit_top_turn_break_away_throttle);
                 face.update(t);
@@ -2639,7 +2641,9 @@ public partial class LaunchBehavior
             case 2:
             {
                 Transform first = Transform.Identity, second = Transform.Identity, third = Transform.Identity;
-                @base.get().get_dock_hardpoints(port, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<TERMINAL_TYPE>(), ref first, ref second, ref third, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
+                TERMINAL_TYPE type = TERMINAL_NONE;
+                float radius = 0.0f;
+                @base.get().get_dock_hardpoints(port, ref type, ref first, ref second, ref third, ref radius);
                 inner.pos = first.Translation;
                 inner.orient = first.Orientation;
                 middle.pos = second.Translation;
@@ -2655,22 +2659,16 @@ public partial class LaunchBehavior
                     move.set_approach(approach);
                 }
                 launch_state = 3;
-                goto case 3;
+                if (!follow_port())
+                {
+                    return result = 3;
+                }
+                break;
             }
 
             case 3:
-                if (port >= 0)
+                if (!follow_port())
                 {
-                    read_dock_path();
-                    launch_state = 4;
-                }
-                else if (port == -1)
-                {
-                    launch_state = 2;
-                }
-                else if (port == -2)
-                {
-                    deactivate();
                     return result = 3;
                 }
                 break;
@@ -2743,6 +2741,25 @@ public partial class LaunchBehavior
         return result = 0;
     }
 
+    private bool follow_port()
+    {
+        if (port >= 0)
+        {
+            read_dock_path();
+            launch_state = 4;
+        }
+        else if (port == -1)
+        {
+            launch_state = 2;
+        }
+        else if (port == -2)
+        {
+            deactivate();
+            return false;
+        }
+        return true;
+    }
+
     public override bool set_directive(Pub.AI.BaseOp? op)
     {
         Pub.AI.DirectiveLaunchOp launch = (Pub.AI.DirectiveLaunchOp)op;
@@ -2767,7 +2784,8 @@ public partial class LaunchBehavior
 
         TERMINAL_TYPE type = TERMINAL_NONE;
         Transform first = Transform.Identity, second = Transform.Identity, third = Transform.Identity;
-        @base.get().get_dock_hardpoints(port, ref type, ref first, ref second, ref third, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<float>());
+        float radius = 0.0f;
+        @base.get().get_dock_hardpoints(port, ref type, ref first, ref second, ref third, ref radius);
         inner.pos = first.Translation;
         inner.orient = first.Orientation;
         middle.pos = second.Translation;
@@ -2786,12 +2804,13 @@ public partial class LaunchBehavior
         switch (type)
         {
             case TERMINAL_BERTH:
-                throttle_out = true;
-                goto case TERMINAL_RING;
-
             case TERMINAL_RING:
             case TERMINAL_JUMP:
             case TERMINAL_AIRLOCK:
+                if (type == TERMINAL_BERTH)
+                {
+                    throttle_out = true;
+                }
                 inner.orient.YRotateRight(MathConstants.Pi);
                 middle.orient.YRotateRight(MathConstants.Pi);
                 outer.orient.YRotateRight(MathConstants.Pi);
@@ -2869,7 +2888,7 @@ public partial class LootBehavior
         tractor_range = 0.0f;
 
         ushort id = SUBOBJ_ID_NONE;
-        if (ok && state.ship.get().find_equipment(new global::System.Span<ushort>(ref id), 1, CEquip.TRACTOR_TYPE) == 0)
+        if (ok && state.ship.get().find_equipment(new global::System.Span<ushort>(ref id), 1, EquipType.TRACTOR) == 0)
         {
             has_tractor = true;
             EquipmentVal range = new EquipmentVal();
@@ -2928,7 +2947,7 @@ public partial class LootBehavior
                 {
                     continue;
                 }
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
                 other.get_type(ref type);
                 if ((type & OBJ_SHIPS) == 0)
                 {
@@ -2962,7 +2981,7 @@ public partial class LootBehavior
 
     public void find_loot(LootBehavior.Loot found)
     {
-        if (state.personality.job.loot_preference == 0)
+        if (state.personality.job.loot_preference == LootPreference.LT_NONE)
         {
             return;
         }
@@ -2984,7 +3003,7 @@ public partial class LootBehavior
         for (int i = 0; i < list.count; i++)
         {
             IObjRW? obj = list.list[i].get();
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             obj.get_type(ref type);
             if ((type & OBJ_LOOT) == 0)
             {
@@ -2999,7 +3018,7 @@ public partial class LootBehavior
             Archetype.AClassType kind = loot_object.contents_arch().get_class_type();
             if (kind == Archetype.AClassType.COMMODITY)
             {
-                if ((state.personality.job.loot_preference & 1) == 0)
+                if ((state.personality.job.loot_preference & LootPreference.LT_COMMODITIES) == 0)
                 {
                     continue;
                 }
@@ -3013,7 +3032,7 @@ public partial class LootBehavior
                 }
             }
             else if ((kind == Archetype.AClassType.REPAIR_KIT || kind == Archetype.AClassType.SHIELD_BATTERY) &&
-                (state.personality.job.loot_preference & 4) == 0)
+                (state.personality.job.loot_preference & LootPreference.LT_POTIONS) == 0)
             {
                 continue;
             }
@@ -3143,7 +3162,7 @@ public partial class InstantTradeLaneBehavior
             }
             if (ring != null)
             {
-                uint type = 0;
+                ObjectType type = OBJ_NONE;
                 ring.get_type(ref type);
                 if ((type & OBJ_TRADELANE_RING) != 0)
                 {
@@ -3614,7 +3633,7 @@ public partial class LargeShipBehavior
     public override int evaluate()
     {
         int s = 2;
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         owner.get_type(ref type);
         if ((type & OBJ_CRUISER) != 0 && state.targets.get_target() != null)
         {
@@ -3661,7 +3680,7 @@ public partial class LargeShipBehavior
             Vector v;
             v = default;
             int count = 0;
-            StdVector<ShipInfo> ships = state.surroundings.get_ships();
+            List<ShipInfo> ships = state.surroundings.get_ships();
             foreach (ShipInfo s in ships)
             {
                 float attitude = 0.0f, reverse = 0.0f;
@@ -3724,13 +3743,12 @@ public partial class LargeShipBehavior
                         {
                             dir.Normalize();
                             float radius = s.get_radius() + 500.0f;
-                            float t = 0.0f;
                             float d_sq = (pos - s.get_center()).MagnitudeSquared();
                             if (d_sq * fast_inv_sqrt(d_sq) < radius)
                             {
                                 stop = true;
                             }
-                            else if (intersect_sphere(pos, dir, s.get_center(), radius, ref t) == 1 &&
+                            else if (intersect_sphere(pos, dir, s.get_center(), radius, out float t) &&
                                 (nearest == 0.0 || t < nearest))
                             {
                                 nearest = t;
@@ -3840,7 +3858,7 @@ internal static partial class BehaviorClasses_cpp
         {
             return false;
         }
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (obj.get_type(ref type) != 0)
         {
             return false;
@@ -3869,7 +3887,7 @@ internal static partial class BehaviorClasses_cpp
                 return false;
             }
         }
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
         if (leader.get_type(ref type) != 0 || (type & OBJ_SHIPS) == 0 || (type & OBJ_CAPITAL) != 0)
         {
             return false;

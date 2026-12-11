@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common
 {
@@ -72,38 +73,38 @@ namespace Liberty.Game.Common
         public bool get_zone_density(IObjRW? obj, TargetManager.ZoneDensity density)
         {
             Universe.ISystem? system = state.db.get_system();
-            uint properties = system.get_zone_properties(new Geometry.Sphere(obj.get_position(), 20.0f));
-            if ((properties & 0x40000) != 0)
+            ZoneProperties properties = system.get_zone_properties(new Geometry.Sphere(obj.get_position(), 20.0f));
+            if ((properties & ZoneProperties.DAMAGE) != 0)
             {
                 return false;
             }
 
             density.clear();
-            if ((properties & 1) != 0)
+            if ((properties & ZoneProperties.OBJECT_DENSITY_LOW) != 0)
             {
                 density.levels[0] = 1;
             }
-            if ((properties & 2) != 0)
+            if ((properties & ZoneProperties.OBJECT_DENSITY_MEDIUM) != 0)
             {
                 density.levels[0] = 2;
             }
-            if ((properties & 4) != 0)
+            if ((properties & ZoneProperties.OBJECT_DENSITY_HIGH) != 0)
             {
                 density.levels[0] = 3;
             }
-            if ((properties & 8) != 0)
+            if ((properties & ZoneProperties.DANGER_DENSITY_LOW) != 0)
             {
                 density.levels[1] = 1;
             }
-            if ((properties & 0x10) != 0)
+            if ((properties & ZoneProperties.DANGER_DENSITY_MEDIUM) != 0)
             {
                 density.levels[1] = 2;
             }
-            if ((properties & 0x20) != 0)
+            if ((properties & ZoneProperties.DANGER_DENSITY_HIGH) != 0)
             {
                 density.levels[1] = 3;
             }
-            if ((properties & 0x8000) != 0)
+            if ((properties & ZoneProperties.NEBULA) != 0)
             {
                 density.levels[2] = 1;
             }
@@ -188,7 +189,7 @@ namespace Liberty.Game.Common
             bool field_check = in_field_range(state.info.ship, state.personality.job.field_targeting);
 
             float limit = Reputation.HOSTILE_REPUTATION;
-            StdVector<ShipInfo> ships = state.surroundings.get_ships();
+            List<ShipInfo> ships = state.surroundings.get_ships();
             foreach (ShipInfo ship in ships)
             {
                 float mine = 0.0f, theirs = 0.0f;
@@ -228,7 +229,7 @@ namespace Liberty.Game.Common
                     }
                 }
 
-                if ((ship.get_type() & 0xFDFF) != 0)
+                if ((ship.get_type() & OBJ_SOLARS) != 0)
                 {
                     float hit_pts = 1.0f;
                     ship.ship.get_status(ref hit_pts);
@@ -271,7 +272,7 @@ namespace Liberty.Game.Common
                 }
             }
 
-            uint attack_weapons = 15;
+            AttackWeapons attack_weapons = AttackWeapons.ALL;
             if (count > 0)
             {
                 ShipInfo? chosen = pick_target(candidates, count, get_target(), ref attack_weapons);
@@ -361,7 +362,7 @@ namespace Liberty.Game.Common
 
             foreach (ShipInfo ship in state.surroundings.get_ships())
             {
-                if ((ship.get_type() & 0x7F8110) != 0)
+                if ((ship.get_type() & (OBJ_SHIPS | OBJ_SATELLITE | OBJ_STATION | OBJ_MISSION_SATELLITE)) != 0)
                 {
                     if (ship.get_their_attitude() <= Reputation.HOSTILE_REPUTATION ||
                         ship.get_my_attitude() <= Reputation.HOSTILE_REPUTATION)
@@ -402,24 +403,24 @@ namespace Liberty.Game.Common
             player_enemy_clamp_max = max;
         }
 
-        public ShipInfo? pick_target(global::System.Span<ShipInfo?> candidates, int count, IObjRW? current, ref uint target_weapons)
+        public ShipInfo? pick_target(global::System.Span<ShipInfo?> candidates, int count, IObjRW? current, ref AttackWeapons target_weapons)
         {
             int n = 0;
-            target_weapons = 15;
+            target_weapons = AttackWeapons.ALL;
 
             int orders = count_attack_orders(state.personality);
             ShipInfo?[] matches = new ShipInfo?[16];
             for (int i = 0; i < orders && n == 0; i++)
             {
                 ref readonly Pub.AI.Personality.JobStruct.AttackOrder order = ref state.personality.job.attack_order[i];
-                uint types = ATTACK_TYPE_MASKS[order.type];
+                ObjectType types = ATTACK_TYPE_MASKS[order.type];
                 for (int j = 0; j < count; j++)
                 {
                     ShipInfo? candidate = candidates[j];
                     bool match = (candidate.get_type() & types) != 0;
                     if (candidate.ship.is_player())
                     {
-                        match = (types & 0x30000) != 0;
+                        match = (types & (OBJ_FIGHTER | OBJ_FREIGHTER)) != 0;
                     }
                     if (match && fast_length(candidate.get_center() - state.ship.get().get_position()) <= order.distance)
                     {
@@ -461,7 +462,7 @@ namespace Liberty.Game.Common
 
             if (n > 0)
             {
-                int r = CRuntime.rand() * n / 0x8000;
+                int r = GameRandom.Next(n);
                 if (pick != -1)
                 {
                     r = pick;
@@ -505,21 +506,21 @@ namespace Liberty.Game.Common
             return (Pub.AI.ScanResponse)1;
         }
 
-        public int submit_forced_target(uint target)
+        public bool submit_forced_target(uint target)
         {
             if (forcedTargetCount >= 8)
             {
-                return 0;
+                return false;
             }
             for (int i = 0; i < forcedTargetCount; i++)
             {
                 if (forcedTargets[i] == target)
                 {
-                    return 0;
+                    return false;
                 }
             }
             forcedTargets[forcedTargetCount++] = target;
-            return 1;
+            return true;
         }
     }
 
@@ -532,9 +533,10 @@ namespace Liberty.Game.Common
             new int[] { 1, 0, 0 },
             new int[] { 2, 1, 1 }
         };
-        internal static readonly uint[] ATTACK_TYPE_MASKS =
+        internal static readonly ObjectType[] ATTACK_TYPE_MASKS =
         {
-            0x10000, 0x20000, 0x100000, 0x40000, 0x80000, 0x200000, 0x80, 0x40, 0x1000, 0x2000, 0xCD3F, 0xFFFFFFFF, 0
+            OBJ_FIGHTER, OBJ_FREIGHTER, OBJ_TRANSPORT, OBJ_GUNBOAT, OBJ_CRUISER, OBJ_CAPITAL, OBJ_TRADELANE_RING, OBJ_JUMP_GATE, OBJ_WEAPONS_PLATFORM, OBJ_DESTROYABLE_DEPOT,
+            (OBJ_MOON | OBJ_PLANET | OBJ_SUN | OBJ_BLACKHOLE | OBJ_SATELLITE | OBJ_DOCKING_RING | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_NON_TARGETABLE | OBJ_MISSION_SATELLITE), OBJ_ALL, OBJ_NONE
         };
         internal const int ATTACK_ORDER_END = 12;
         internal static int player_enemy_clamp_min = 2;

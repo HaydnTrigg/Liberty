@@ -1,6 +1,5 @@
 
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Liberty.Physics;
 
@@ -15,7 +14,7 @@ public partial class IVP_Simulation_Unit
 			for (int k = my_core.controllers_of_core.len() - 1; k >= 0; k--)
 			{
 				IVP_Controller my_controller = my_core.controllers_of_core.element_at(k);
-				if (this.controller_is_known_to_sim_unit(my_controller) == IVP_FALSE)
+				if (!this.controller_is_known_to_sim_unit(my_controller))
 				{
 					this.add_controller_unit_sim(my_controller);
 				}
@@ -25,17 +24,17 @@ public partial class IVP_Simulation_Unit
 		sim_unit_sort_controllers();
 	}
 
-	public IVP_BOOL controller_is_known_to_sim_unit(IVP_Controller my_controller)
+	public bool controller_is_known_to_sim_unit(IVP_Controller my_controller)
 	{
 		int i;
 		for (i = controller_cores.len() - 1; i >= 0; i--)
 		{
 			if (controller_cores.element_at(i).l_controller == my_controller)
 			{
-				return IVP_TRUE;
+				return true;
 			}
 		}
-		return IVP_FALSE;
+		return false;
 	}
 
 	public void add_controlled_core_for_controller(IVP_Controller cntrl, IVP_Core my_core)
@@ -62,7 +61,7 @@ public partial class IVP_Simulation_Unit
 	{
 		IVP_Core my_core;
 		IVP_Core next_split_father = null;
-		IVP_BOOL next_split_necessary = IVP_FALSE;
+		bool next_split_necessary = false;
 		IVP_Simulation_Unit split_new_unit = new IVP_Simulation_Unit();
 		split_new_unit.sim_unit_movement_type = IVP_MT_MOVING;
 		IVP_Sim_Units_Manager s_man;
@@ -80,7 +79,7 @@ public partial class IVP_Simulation_Unit
 				{
 					if (test_core != next_split_father)
 					{
-						next_split_necessary = IVP_TRUE;
+						next_split_necessary = true;
 					}
 				}
 				else
@@ -98,7 +97,7 @@ public partial class IVP_Simulation_Unit
 		}
 
 		split_new_unit.sim_unit_calc_redundants();
-		if (next_split_necessary == IVP_TRUE)
+		if (next_split_necessary)
 		{
 			this.split_sim_unit(next_split_father);
 		}
@@ -241,10 +240,10 @@ public partial class IVP_Simulation_Unit
 
 	public IVP_Simulation_Unit()
 	{
-		union_find_needed_for_sim_unit = IVP_FALSE;
+		union_find_needed_for_sim_unit = false;
 		sim_unit_movement_type = IVP_MT_NOT_SIM;
-		sim_unit_just_slowed_down = IVP_FALSE;
-		sim_unit_has_fast_objects = IVP_FALSE;
+		sim_unit_just_slowed_down = false;
+		sim_unit_has_fast_objects = false;
 	}
 
 	public void rem_sim_unit_controller(IVP_Controller rem_controller)
@@ -266,7 +265,7 @@ public partial class IVP_Simulation_Unit
 
 	public void add_controller_of_core(IVP_Core my_core, IVP_Controller cntrl)
 	{
-		if (controller_is_known_to_sim_unit(cntrl) != IVP_FALSE)
+		if (controller_is_known_to_sim_unit(cntrl))
 		{
 			;
 		}
@@ -323,22 +322,25 @@ public partial class IVP_Simulation_Unit
 
 	public void sim_unit_revive_for_simulation(IVP_Environment env)
 	{
-	revive_all_cores:
+		bool revive_all_cores;
+		do
 		{
+			revive_all_cores = false;
 			for (int i = sim_unit_cores.len() - 1; i >= 0; i--)
 			{
 				IVP_Core my_core = sim_unit_cores.element_at(i);
 				if (my_core.movement_state >= IVP_MT_NOT_SIM)
 				{
-					IVP_BOOL fusion_was_done;
+					bool fusion_was_done;
 					fusion_was_done = my_core.revive_simulation_core();
-					if (fusion_was_done == IVP_TRUE)
+					if (fusion_was_done)
 					{
-						goto revive_all_cores;
+						revive_all_cores = true;
+						break;
 					}
 				}
 			}
-		}
+		} while (revive_all_cores);
 
 		if (sim_unit_movement_type == IVP_MT_NOT_SIM)
 		{
@@ -373,10 +375,10 @@ public partial class IVP_Simulation_Unit
 		this.clean_sim_unit();
 		this.sim_unit_calc_redundants();
 		this.perform_test_and_split();
-		this.union_find_needed_for_sim_unit = IVP_FALSE;
+		this.union_find_needed_for_sim_unit = false;
 	}
 
-	public IVP_BOOL sim_unit_calc_movement_state(IVP_Environment env)
+	public bool sim_unit_calc_movement_state(IVP_Environment env)
 	{
 		IVP_Movement_Type whole_sys = IVP_MT_CALM;
 		IVP_Time current_time = env.get_current_time();
@@ -396,9 +398,9 @@ public partial class IVP_Simulation_Unit
 			env.get_sim_units_manager().rem_sim_unit_from_manager(this);
 			this.sim_unit_movement_type = IVP_MT_NOT_SIM;
 			env.get_sim_units_manager().add_sim_unit_to_manager(this);
-			return IVP_TRUE;
+			return true;
 		}
-		return IVP_FALSE;
+		return false;
 	}
 
 	private void init_moving_core_for_psi(IVP_Core core, in IVP_Time c_time)
@@ -413,13 +415,11 @@ public partial class IVP_Simulation_Unit
 	public void simulate_single_sim_unit_psi(IVP_Event_Sim es, IVP_U_Vector<IVP_Core> touched_cores)
 	{
 		es.sim_unit = this;
-		es.environment.sim_unit_mem.start_memory_transaction();
-
 		int controller_num = controller_cores.len();
 
 		IVP_Time current_time = es.environment.get_current_time();
 
-		int fast_moving_flag = 0;
+		bool fast_moving_flag = false;
 
 		float fast_moving_core_p;
 
@@ -431,9 +431,9 @@ public partial class IVP_Simulation_Unit
 
 			my_core.commit_all_async_pushes();
 			fast_moving_core_p = IVP_OBJECT_MOVING_FAST * IVP_OBJECT_MOVING_FAST - my_core.speed.quad_length();
-			my_core.temporarily_unmovable = IVP_FALSE;
+			my_core.temporarily_unmovable = false;
 			my_core.impacts_since_last_PSI = 0;
-			fast_moving_flag |= BitConverter.SingleToInt32Bits(fast_moving_core_p);
+			fast_moving_flag |= float.IsNegative(fast_moving_core_p);
 		}
 
 		{
@@ -441,25 +441,25 @@ public partial class IVP_Simulation_Unit
 			this.init_moving_core_for_psi(my_core, in current_time);
 			my_core.commit_all_async_pushes();
 			fast_moving_core_p = IVP_OBJECT_MOVING_FAST * IVP_OBJECT_MOVING_FAST - my_core.speed.quad_length();
-			my_core.temporarily_unmovable = IVP_FALSE;
+			my_core.temporarily_unmovable = false;
 			my_core.impacts_since_last_PSI = 0;
-			fast_moving_flag |= BitConverter.SingleToInt32Bits(fast_moving_core_p);
+			fast_moving_flag |= float.IsNegative(fast_moving_core_p);
 		}
 
-		IVP_BOOL check_movement_state;
-		if (fast_moving_flag < 0)
+		bool check_movement_state;
+		if (fast_moving_flag)
 		{
-			this.sim_unit_has_fast_objects = IVP_TRUE;
+			this.sim_unit_has_fast_objects = true;
 			check_movement_state = es.environment.must_perform_movement_check();
 		}
 		else
 		{
 			this.sim_unit_just_slowed_down = this.sim_unit_has_fast_objects;
-			if (sim_unit_just_slowed_down != IVP_FALSE)
+			if (sim_unit_just_slowed_down)
 			{
 				this.sim_unit_clear_movement_check_values();
 			}
-			sim_unit_has_fast_objects = IVP_FALSE;
+			sim_unit_has_fast_objects = false;
 			check_movement_state = es.environment.must_perform_movement_check();
 		}
 
@@ -475,7 +475,7 @@ public partial class IVP_Simulation_Unit
 			core.calc_next_PSI_matrix(touched_cores);
 		}
 
-		if (check_movement_state == IVP_TRUE)
+		if (check_movement_state)
 		{
 			this.sim_unit_calc_movement_state(es.environment);
 		}
@@ -490,11 +490,10 @@ public partial class IVP_Simulation_Unit
 			}
 		}
 
-		if (union_find_needed_for_sim_unit != IVP_FALSE)
+		if (union_find_needed_for_sim_unit)
 		{
 			do_sim_unit_union_find();
 		}
-		es.environment.sim_unit_mem.end_memory_transaction();
 	}
 }
 
@@ -505,7 +504,7 @@ public partial class IVP_Controller_Manager
 		core.ensure_core_in_simulation_delayed();
 	}
 
-	public static void remove_controller_from_environment(IVP_Controller_Dependent cntrl, IVP_BOOL silently)
+	public static void remove_controller_from_environment(IVP_Controller_Dependent cntrl, bool silently)
 	{
 		IVP_U_Vector<IVP_Core> controlled_cores = cntrl.get_associated_controlled_cores();
 
@@ -519,8 +518,8 @@ public partial class IVP_Controller_Manager
 		}
 		if (reference_unit != null)
 		{
-			reference_unit.union_find_needed_for_sim_unit = IVP_TRUE;
-			if (silently == IVP_FALSE)
+			reference_unit.union_find_needed_for_sim_unit = true;
+			if (!silently)
 			{
 				reference_unit.sim_unit_ensure_in_simulation();
 			}
@@ -551,14 +550,14 @@ public partial class IVP_Controller_Manager
 		IVP_U_Vector<IVP_Core> controlled_cores = cntrl.get_associated_controlled_cores();
 
 		IVP_Simulation_Unit reference_unit = null;
-		IVP_BOOL did_fusion = IVP_FALSE;
+		bool did_fusion = false;
 		IVP_Movement_Type mtype = IVP_MT_NOT_SIM;
 
 		int i;
 		for (i = controlled_cores.len() - 1; i >= 0; i--)
 		{
 			IVP_Core test_core = controlled_cores.element_at(i);
-			if (test_core.physical_unmoveable == IVP_FALSE)
+			if (!test_core.physical_unmoveable)
 			{
 				mtype = (IVP_Movement_Type)((int)mtype & (int)test_core.movement_state);
 				IVP_Simulation_Unit test_sim_unit = test_core.sim_unit_of_core;
@@ -568,7 +567,7 @@ public partial class IVP_Controller_Manager
 					{
 						reference_unit.throw_cores_into_my_sim_unit(test_sim_unit);
 						test_sim_unit.Delete(); test_sim_unit = null;
-						did_fusion = IVP_TRUE;
+						did_fusion = true;
 					}
 				}
 				else
@@ -580,7 +579,7 @@ public partial class IVP_Controller_Manager
 			}
 		}
 
-		if (did_fusion == IVP_TRUE)
+		if (did_fusion)
 		{
 			reference_unit.clean_sim_unit();
 			reference_unit.sim_unit_calc_redundants();
@@ -630,15 +629,7 @@ public partial class IVP_Sim_Units_Manager
 
 	public void add_sim_unit_to_manager(IVP_Simulation_Unit sim_u)
 	{
-		ref IVP_Simulation_Unit slot = ref Unsafe.NullRef<IVP_Simulation_Unit>();
-		if (sim_u.get_unit_movement_type() < IVP_MT_NOT_SIM)
-		{
-			slot = ref sim_units_slots[0];
-		}
-		else
-		{
-			slot = ref still_slot;
-		}
+		ref IVP_Simulation_Unit slot = ref (sim_u.get_unit_movement_type() < IVP_MT_NOT_SIM ? ref sim_units_slots[0] : ref still_slot);
 		add_unit_to_slot(sim_u, ref slot);
 	}
 
@@ -664,15 +655,7 @@ public partial class IVP_Sim_Units_Manager
 
 	public void rem_sim_unit_from_manager(IVP_Simulation_Unit sim_u)
 	{
-		ref IVP_Simulation_Unit slot = ref Unsafe.NullRef<IVP_Simulation_Unit>();
-		if (sim_u.get_unit_movement_type() < IVP_MT_NOT_SIM)
-		{
-			slot = ref sim_units_slots[0];
-		}
-		else
-		{
-			slot = ref still_slot;
-		}
+		ref IVP_Simulation_Unit slot = ref (sim_u.get_unit_movement_type() < IVP_MT_NOT_SIM ? ref sim_units_slots[0] : ref still_slot);
 		rem_unit_from_slot(sim_u, ref slot);
 	}
 
@@ -687,30 +670,31 @@ public partial class IVP_Sim_Units_Manager
 		IVP_Event_Sim es = new IVP_Event_Sim(env);
 
 		s_u = sman.sim_units_slots[0];
-		if (s_u == null) goto sim_units_0;
-		n0_su = s_u.next_sim_unit;
-		if (n0_su == null) goto sim_units_1;
-		n1_su = n0_su.next_sim_unit;
-		if (n1_su == null) goto sim_units_2;
-		n2_su = n1_su.next_sim_unit;
-
-		while (n2_su != null)
+		if (s_u != null)
 		{
+			n0_su = s_u.next_sim_unit;
+			if (n0_su != null)
+			{
+				n1_su = n0_su.next_sim_unit;
+				if (n1_su != null)
+				{
+					n2_su = n1_su.next_sim_unit;
+
+					while (n2_su != null)
+					{
+						s_u.simulate_single_sim_unit_psi(es, touched_cores);
+
+						s_u = n0_su;
+						n0_su = n1_su;
+						n1_su = n2_su;
+						n2_su = n2_su.next_sim_unit;
+					}
+					n1_su.simulate_single_sim_unit_psi(es, touched_cores);
+				}
+				n0_su.simulate_single_sim_unit_psi(es, touched_cores);
+			}
 			s_u.simulate_single_sim_unit_psi(es, touched_cores);
-
-			s_u = n0_su;
-			n0_su = n1_su;
-			n1_su = n2_su;
-			n2_su = n2_su.next_sim_unit;
 		}
-		n1_su.simulate_single_sim_unit_psi(es, touched_cores);
-	sim_units_2:
-		n0_su.simulate_single_sim_unit_psi(es, touched_cores);
-	sim_units_1:
-		s_u.simulate_single_sim_unit_psi(es, touched_cores);
-	sim_units_0:
-
-		;
 	}
 }
 

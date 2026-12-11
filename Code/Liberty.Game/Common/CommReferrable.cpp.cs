@@ -23,7 +23,7 @@ public partial interface CommReferrable
     {
         if (ini.is_value("msg_id_prefix"))
         {
-            self.msgIdPrefix = Text.Fit(ini.get_value_string() ?? "", 64 - 1);
+            self.msgIdPrefix = ini.get_value_string() ?? "";
             return true;
         }
         return false;

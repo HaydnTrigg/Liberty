@@ -80,7 +80,7 @@ public static partial class Globals
 
     public static float RandomFloat(float max)
     {
-        return CRuntime.rand() * max * (1.0f / CRuntime.RAND_MAX);
+        return GameRandom.NextSingle() * max;
     }
 }
 

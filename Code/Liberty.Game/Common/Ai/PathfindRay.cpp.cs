@@ -63,7 +63,7 @@ public partial class PathfindRay
         Vector end = origin + orient * new Vector(global::System.MathF.Cos(angle) * spread, spread * global::System.MathF.Sin(angle), -RAY_LENGTH);
         PhySys.RayHit[] hits = Arrays.New<PhySys.RayHit>(8);
         int count = PhySys.FindRayCollisions(system, origin, end, hits);
-        uint own_type = 0;
+        ObjectType own_type = OBJ_NONE;
         ship.get_type(ref own_type);
 
         Vector destination = manager.pathfindManager.goal_position;
@@ -73,7 +73,7 @@ public partial class PathfindRay
         for (int k = 0; k < count; k++)
         {
             CSimple? simple = CSimple.cast(hits[k].@object);
-            if (simple != null && (simple.type & 0x20C150) != 0 && simple.type != own_type)
+            if (simple != null && (simple.type & (OBJ_SATELLITE | OBJ_JUMP_GATE | OBJ_STATION | OBJ_NON_TARGETABLE | OBJ_MISSION_SATELLITE | OBJ_CAPITAL)) != 0 && simple.type != own_type)
             {
                 float distance = fast_length(hits[k].position - origin);
 
@@ -118,8 +118,8 @@ public partial class PathfindRay
         float spread_half = range * 0.5f;
         for (int n = 0; n < 3; n++)
         {
-            float r = spread_half * (CRuntime.rand() * (1.0f / 32768.0f));
-            float a = CRuntime.rand() * (1.0f / 32768.0f) * (2.0f * MathConstants.Pi);
+            float r = spread_half * GameRandom.NextSingle();
+            float a = GameRandom.NextSingle() * (2.0f * MathConstants.Pi);
             Vector point = orient * new Vector(global::System.MathF.Cos(a) * r, global::System.MathF.Sin(a) * r, -range) + origin;
             PhySys.RayHit[] one = Arrays.New<PhySys.RayHit>(1);
             if (PhySys.FindRayCollisions(system, origin, point, one) > 0)

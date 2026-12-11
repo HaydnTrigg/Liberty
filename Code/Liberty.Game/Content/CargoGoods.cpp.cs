@@ -1,17 +1,18 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.CargoGoods_cpp;
 
 public static partial class Globals
 {
-    public static int GetAttitude(uint group, uint other)
+    public static Attitude GetAttitude(uint group, uint other)
     {
         float reputation = 0;
         Pub.Reputation.GetReputation(group, other, ref reputation);
         return AttitudeOf(reputation);
     }
 
-    public static int GetAttitude(uint group, int rep)
+    public static Attitude GetAttitude(uint group, int rep)
     {
         float reputation = 0;
         Pub.Reputation.GetReputation(rep, group, ref reputation);
@@ -20,20 +21,20 @@ public static partial class Globals
 
     public static float GetHostileToShare(weighted_vector<uint> factions, uint group)
     {
-        if (factions.empty())
+        if (factions.Count == 0)
         {
             return 0.0f;
         }
 
         float hostile_weight = 0.0f;
         float total = 0.0f;
-        foreach (ref StdPair<uint, float> faction in factions)
+        foreach ((uint faction, float weight) in factions)
         {
-            if ((GetAttitude(faction.first, group) & ATTITUDE_FLAG_HOSTILE) != 0)
+            if (GetAttitude(faction, group) == Attitude.Hostile)
             {
-                hostile_weight += faction.second;
+                hostile_weight += weight;
             }
-            total += faction.second;
+            total += weight;
         }
 
         float scale = 1.0f / total;
@@ -42,7 +43,7 @@ public static partial class Globals
 
     public static void GetFactionsWithShips(VectorSet<uint> ships, VectorSet<uint> factions)
     {
-        factions.clear();
+        factions.Clear();
         foreach (uint group in GetFactionGroups())
         {
             FactionProps? props = FindFactionProps(group);
@@ -54,7 +55,7 @@ public static partial class Globals
             bool all = true;
             foreach (uint ship in ships)
             {
-                if (Std.find(props.npc_ships.begin(), props.npc_ships.end(), ship) == props.npc_ships.end())
+                if (!props.npc_ships.Contains(ship))
                 {
                     all = false;
                     break;
@@ -62,14 +63,14 @@ public static partial class Globals
             }
             if (all)
             {
-                factions.insert(group);
+                factions.AddUnique(group);
             }
         }
     }
 
     public static void GetFactionsWithClass(VectorSet<uint> classes, VectorSet<uint> factions)
     {
-        factions.clear();
+        factions.Clear();
         foreach (uint group in GetFactionGroups())
         {
             FactionProps? props = FindFactionProps(group);
@@ -79,10 +80,10 @@ public static partial class Globals
             }
             foreach (uint ship in props.npc_ships)
             {
-                NpcShipArch? arch = FindNpcShipArch(ship, g_npc_ship_archs);
-                if (arch != null && !Intersection(classes, arch.npc_class).empty())
+                NpcShipArch? arch = FindNpcShipArch(ship, ContentModule.Current.g_npc_ship_archs);
+                if (arch != null && Intersection(classes, arch.npc_class).Count != 0)
                 {
-                    factions.insert(group);
+                    factions.AddUnique(group);
                     break;
                 }
             }
@@ -91,7 +92,7 @@ public static partial class Globals
 
     public static void GetFactionsWithClasses(VectorSet<uint> classes, VectorSet<uint> factions)
     {
-        factions.clear();
+        factions.Clear();
         foreach (uint group in GetFactionGroups())
         {
             FactionProps? props = FindFactionProps(group);
@@ -101,9 +102,9 @@ public static partial class Globals
             }
             foreach (uint ship in props.npc_ships)
             {
-                if (HasShipClasses(classes, FindNpcShipArch(ship, g_npc_ship_archs)))
+                if (HasShipClasses(classes, FindNpcShipArch(ship, ContentModule.Current.g_npc_ship_archs)))
                 {
-                    factions.insert(group);
+                    factions.AddUnique(group);
                     break;
                 }
             }
@@ -121,14 +122,14 @@ public static partial class Globals
             VectorSet<uint>? members = FindShipClass(ship_class);
             if (members == null)
             {
-                if (arch.npc_class.contains(ship_class))
+                if (arch.npc_class.Contains(ship_class))
                 {
                     continue;
                 }
 
                 VectorSet<uint> properties = new();
                 GetShipClasses(arch.ship_arch, properties);
-                if (!properties.contains(ship_class))
+                if (!properties.Contains(ship_class))
                 {
                     return false;
                 }
@@ -138,7 +139,7 @@ public static partial class Globals
                 bool found = false;
                 foreach (uint member in members)
                 {
-                    if (arch.npc_class.contains(member))
+                    if (arch.npc_class.Contains(member))
                     {
                         found = true;
                         break;
@@ -163,14 +164,14 @@ public static partial class Globals
 
         foreach (uint ship in props.npc_ships)
         {
-            NpcShipArch? arch = FindNpcShipArch(ship, g_npc_ship_archs);
+            NpcShipArch? arch = FindNpcShipArch(ship, ContentModule.Current.g_npc_ship_archs);
             if (arch == null)
             {
                 continue;
             }
             foreach (uint ship_class in classes)
             {
-                if (arch.npc_class.contains(ship_class))
+                if (arch.npc_class.Contains(ship_class))
                 {
                     return true;
                 }
@@ -179,9 +180,9 @@ public static partial class Globals
         return false;
     }
 
-    public static void GetNpcShipArchs(uint faction, VectorSet<uint> classes, StdList<NpcShipArch?> archs)
+    public static void GetNpcShipArchs(uint faction, VectorSet<uint> classes, List<NpcShipArch?> archs)
     {
-        archs.clear();
+        archs.Clear();
         FactionProps? props = FindFactionProps(faction);
         if (props == null)
         {
@@ -189,10 +190,10 @@ public static partial class Globals
         }
         foreach (uint ship in props.npc_ships)
         {
-            NpcShipArch? arch = FindNpcShipArch(ship, g_npc_ship_archs);
+            NpcShipArch? arch = FindNpcShipArch(ship, ContentModule.Current.g_npc_ship_archs);
             if (HasShipClasses(classes, arch))
             {
-                archs.push_back(arch);
+                archs.Add(arch);
             }
         }
     }
@@ -200,7 +201,7 @@ public static partial class Globals
     public static NpcShipArch? PickNpcShipArch(uint faction, VectorSet<uint> classes, int level)
     {
         NpcShipArch? nearest = null;
-        StdList<NpcShipArch?> archs = new();
+        List<NpcShipArch?> archs = new();
 
         if (FindFactionProps(faction) != null)
         {
@@ -208,34 +209,23 @@ public static partial class Globals
 
             if (level > 0)
             {
-                StdList<NpcShipArch?>.Iterator it = archs.begin();
-                while (it != archs.end())
+                foreach (NpcShipArch? arch in archs)
                 {
-                    int arch_level = it.Value!.get_level();
-                    if (nearest == null || global::System.Math.Abs(level - arch_level) < global::System.Math.Abs(level - nearest.get_level()))
+                    if (nearest == null || global::System.Math.Abs(level - arch!.get_level()) < global::System.Math.Abs(level - nearest.get_level()))
                     {
-                        nearest = it.Value;
-                    }
-
-                    if (arch_level < level - 1 || arch_level > level + 1)
-                    {
-                        it = archs.erase(it);
-                    }
-                    else
-                    {
-                        ++it;
+                        nearest = arch;
                     }
                 }
+                archs.RemoveAll(arch => arch!.get_level() < level - 1 || arch.get_level() > level + 1);
             }
 
-            if (archs.empty() && nearest != null)
+            if (archs.Count == 0 && nearest != null)
             {
-                archs.push_back(nearest);
+                archs.Add(nearest);
             }
         }
 
-        StdList<NpcShipArch?>.Iterator pick = RandomElement(ref archs);
-        return pick != archs.end() ? pick.Value : nearest;
+        return archs.Count != 0 ? archs[RandomElementIndex(archs)] : nearest;
     }
 
     public static uint RoundPrice(uint price)
@@ -269,81 +259,75 @@ public static partial class Globals
         return result;
     }
 
-    public static void FitCargo(uint ship_arch, weighted_vector<StdPair<uint, uint>> cargo)
+    public static void FitCargo(uint ship_arch, weighted_vector<GoodCount> cargo)
     {
         uint space = 0;
         Pub.GetCargoHoldSize(ship_arch, ref space);
         space = (uint)DoubleToLong(space * 0.8);
 
         uint total = 0;
-        for (StdVector<StdPair<StdPair<uint, uint>, float>>.Iterator it2 = cargo.begin(); it2 != cargo.end(); ++it2)
+        foreach ((GoodCount good, float weight) in cargo)
         {
-            total = (uint)FloatToLong(total + it2.Value.second);
-            if (it2.Value.first.second > 0)
+            total = (uint)FloatToLong(total + weight);
+            if (good.count > 0)
             {
                 float volume = 0.0f;
-                Pub.GetGoodProperties(it2.Value.first.first, ref volume);
+                Pub.GetGoodProperties(good.id, ref volume);
 
-                uint used = (uint)FloatToLong(it2.Value.first.second * volume);
+                uint used = (uint)FloatToLong(good.count * volume);
                 space = used >= space ? 0 : space - used;
             }
         }
 
-        StdVector<StdPair<StdPair<uint, uint>, float>>.Iterator it = cargo.begin();
-        while (it != cargo.end())
+        for (int index = 0; index < cargo.Count;)
         {
-            if (it.Value.second > 0.0f && total > 0)
+            (GoodCount good, float weight) = cargo[index];
+            if (weight > 0.0f && total > 0)
             {
-                float share = it.Value.second / total * space;
+                float share = weight / total * space;
                 float volume = 0.0f;
-                Pub.GetGoodProperties(it.Value.first.first, ref volume);
-                if (volume > 0.0f && volume <= share)
-                {
-                    it.Value.first.second = (uint)FloatToLong(share / volume);
-                }
-                else
-                {
-                    it.Value.first.second = 0;
-                }
+                Pub.GetGoodProperties(good.id, ref volume);
+                good.count = volume > 0.0f && volume <= share ? (uint)FloatToLong(share / volume) : 0;
+                cargo[index] = (good, weight);
             }
 
-            if (it.Value.first.second == 0)
+            if (good.count == 0)
             {
-                it = cargo.erase(it);
+                cargo.RemoveAt(index);
             }
             else
             {
-                ++it;
+                ++index;
             }
         }
     }
 
-    public static void AddMarketGoods(StdVector<uint> goods, StdVector<StdPair<uint, uint>> market, weighted_vector<StdPair<uint, uint>> weighted)
+    public static void AddMarketGoods(List<uint> goods, List<GoodCount> market, weighted_vector<GoodCount> weighted)
     {
         foreach (uint good in goods)
         {
-            foreach (ref StdPair<uint, uint> entry in market)
+            foreach (GoodCount entry in market)
             {
-                if (entry.first == good)
+                if (entry.id == good)
                 {
-                    weighted.push_back(new StdPair<StdPair<uint, uint>, float>(entry, entry.second != 0 ? (float)entry.second : 1.0f));
+                    weighted.Add((entry, entry.count != 0 ? (float)entry.count : 1.0f));
                 }
             }
         }
     }
 
-    public static void PickCargo(NpcShipInfo info, weighted_vector<StdPair<uint, uint>> cargo)
+    public static void PickCargo(NpcShipInfo info, weighted_vector<GoodCount> cargo)
     {
-        cargo.clear();
+        cargo.Clear();
 
         BaseInfo? home_base = null;
         BaseInfo? destination_base = null;
-        MetaBehaviorParams @params = (MetaBehaviorParams)info.behavior.ptr!;
+        MetaBehaviorParams @params = (MetaBehaviorParams)info.behavior;
         uint home = 0;
         uint destination = 0;
         @params.get_route(ref home, ref destination, ref home_base, ref destination_base);
 
-        FactionProps? props = FindFactionProps(info.rep.ptr!.get_affiliation());
+        FactionProps? props = FindFactionProps(info.rep.@object!.get_affiliation());
         if (props == null)
         {
             return;
@@ -354,34 +338,34 @@ public static partial class Globals
 
         if (home_base != null)
         {
-            StdVector<StdPair<uint, uint>> home_sales = new();
+            List<GoodCount> home_sales = new();
             home_base.get_commodities_for_sale(home_sales);
-            weighted_vector<StdPair<uint, uint>> home_goods = new();
+            weighted_vector<GoodCount> home_goods = new();
             AddMarketGoods(props.goods, home_sales, home_goods);
 
-            StdVector<StdPair<uint, uint>> destination_demand = new();
+            List<GoodCount> destination_demand = new();
             if (destination_base != null)
             {
                 destination_base.get_commodities_in_demand(destination_demand);
             }
 
-            weighted_vector<StdPair<uint, uint>> trade_goods = new();
+            weighted_vector<GoodCount> trade_goods = new();
             FilterMarketGoods(destination_demand, home_goods, trade_goods);
-            if (!trade_goods.empty())
+            if (trade_goods.Count != 0)
             {
                 found = true;
                 good = PickGood(trade_goods);
             }
             else
             {
-                StdVector<StdPair<uint, uint>> home_demand = new();
+                List<GoodCount> home_demand = new();
                 home_base.get_commodities_in_demand(home_demand);
-                weighted_vector<StdPair<uint, uint>> home_wanted = new();
+                weighted_vector<GoodCount> home_wanted = new();
                 AddMarketGoods(props.goods, home_demand, home_wanted);
 
-                weighted_vector<StdPair<uint, uint>> both_wanted = new();
+                weighted_vector<GoodCount> both_wanted = new();
                 FilterMarketGoods(destination_demand, home_wanted, both_wanted);
-                if (!both_wanted.empty())
+                if (both_wanted.Count != 0)
                 {
                     found = true;
                     good = PickGood(both_wanted);
@@ -390,11 +374,11 @@ public static partial class Globals
                 {
                     if (destination_base != null)
                     {
-                        StdVector<StdPair<uint, uint>> destination_sales = new();
+                        List<GoodCount> destination_sales = new();
                         destination_base.get_commodities_for_sale(destination_sales);
-                        weighted_vector<StdPair<uint, uint>> destination_goods = new();
+                        weighted_vector<GoodCount> destination_goods = new();
                         AddMarketGoods(props.goods, destination_sales, destination_goods);
-                        if (!destination_goods.empty())
+                        if (destination_goods.Count != 0)
                         {
                             found = true;
                             wanted_good = PickGood(destination_goods);
@@ -403,12 +387,12 @@ public static partial class Globals
 
                     if (!found)
                     {
-                        if (!home_goods.empty())
+                        if (home_goods.Count != 0)
                         {
                             found = true;
                             good = PickGood(home_goods);
                         }
-                        else if (!home_wanted.empty())
+                        else if (home_wanted.Count != 0)
                         {
                             found = true;
                             good = PickGood(home_wanted);
@@ -419,22 +403,22 @@ public static partial class Globals
         }
         else if (destination_base != null)
         {
-            StdVector<StdPair<uint, uint>> destination_sales = new();
+            List<GoodCount> destination_sales = new();
             destination_base.get_commodities_for_sale(destination_sales);
-            weighted_vector<StdPair<uint, uint>> destination_goods = new();
+            weighted_vector<GoodCount> destination_goods = new();
             AddMarketGoods(props.goods, destination_sales, destination_goods);
-            if (!destination_goods.empty())
+            if (destination_goods.Count != 0)
             {
                 found = true;
                 wanted_good = PickGood(destination_goods);
             }
             else
             {
-                StdVector<StdPair<uint, uint>> destination_demand = new();
+                List<GoodCount> destination_demand = new();
                 destination_base.get_commodities_in_demand(destination_demand);
-                weighted_vector<StdPair<uint, uint>> destination_wanted = new();
+                weighted_vector<GoodCount> destination_wanted = new();
                 AddMarketGoods(props.goods, destination_demand, destination_wanted);
-                if (!destination_wanted.empty())
+                if (destination_wanted.Count != 0)
                 {
                     found = true;
                     good = PickGood(destination_wanted);
@@ -444,22 +428,22 @@ public static partial class Globals
 
         if (!found)
         {
-            if (props.goods.empty())
+            if (props.goods.Count == 0)
             {
                 return;
             }
-            good = props.goods[RandomIndex(props.goods.size())];
+            good = props.goods[RandomIndex(props.goods.Count)];
         }
 
         @params.good = good;
         @params.wanted_good = wanted_good;
         if (good != 0)
         {
-            cargo.push_back(new StdPair<StdPair<uint, uint>, float>(new StdPair<uint, uint>(good, 1), 1.0f));
+            cargo.Add((new GoodCount(good, 1), 1.0f));
             FitCargo(info.ship_arch, cargo);
-            foreach (ref StdPair<StdPair<uint, uint>, float> entry in cargo)
+            foreach ((GoodCount entry, float _) in cargo)
             {
-                info.cargo.push_back(entry.first);
+                info.cargo.Add(entry);
             }
         }
     }
@@ -467,31 +451,31 @@ public static partial class Globals
 
 internal static partial class CargoGoods_cpp
 {
-    internal static int AttitudeOf(float reputation)
+    internal static Attitude AttitudeOf(float reputation)
     {
         if (reputation >= ATTITUDE_NEUTRAL_MAX)
         {
-            return ATTITUDE_FLAG_FRIENDLY;
+            return Attitude.Friendly;
         }
-        return reputation > ATTITUDE_NEUTRAL_MIN ? ATTITUDE_FLAG_NEUTRAL : ATTITUDE_FLAG_HOSTILE;
+        return reputation > ATTITUDE_NEUTRAL_MIN ? Attitude.Neutral : Attitude.Hostile;
     }
 
-    internal static void FilterMarketGoods(StdVector<StdPair<uint, uint>> wanted, weighted_vector<StdPair<uint, uint>> goods, weighted_vector<StdPair<uint, uint>> result)
+    internal static void FilterMarketGoods(List<GoodCount> wanted, weighted_vector<GoodCount> goods, weighted_vector<GoodCount> result)
     {
-        foreach (ref StdPair<uint, uint> want in wanted)
+        foreach (GoodCount want in wanted)
         {
-            foreach (ref StdPair<StdPair<uint, uint>, float> good in goods)
+            foreach ((GoodCount value, float weight) good in goods)
             {
-                if (want.first == good.first.first)
+                if (want.id == good.value.id)
                 {
-                    result.push_back(good);
+                    result.Add(good);
                 }
             }
         }
     }
 
-    internal static uint PickGood(weighted_vector<StdPair<uint, uint>> goods)
+    internal static uint PickGood(weighted_vector<GoodCount> goods)
     {
-        return goods.Pick().Value.first.first;
+        return goods[goods.Pick()].value.id;
     }
 }

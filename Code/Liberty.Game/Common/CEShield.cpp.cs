@@ -58,7 +58,7 @@ public partial class CEShieldIntruderChecker
         parms.callback = this;
         parms.fullCollision = true;
 
-        global::Liberty.Engine.Scene.PartName name = DALib.Engine.GetInstancePartName(shield.GetRootIndex());
+        global::Liberty.Engine.Scene.PartName name = EngineHost.Engine.GetInstancePartName(shield.GetRootIndex());
         PhyArch.Part? part = shield.AttachedEquipArch()!.get_phy_part(name.Crc);
         if (part != null)
         {
@@ -68,8 +68,7 @@ public partial class CEShieldIntruderChecker
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Couldn't find shield geometry for shield intruder-checker: %s.",
-                "Common/CEShield.cpp", 96, owner.get_archetype()!.archID.get_string());
+            GameLog.Error($"Common/CEShield.cpp(96) : *** ERROR: Couldn't find shield geometry for shield intruder-checker: {owner.get_archetype()!.archID.get_string()}.");
         }
     }
 }
@@ -80,7 +79,7 @@ public static partial class ShieldEquipConsts
 
 public partial class CEShield
 {
-    public CEShield(CEqObj? owner, ushort id, Archetype.Shield? archetype, bool temporary) : base(SHIELD_TYPE, owner, id, archetype, temporary)
+    public CEShield(CEqObj? owner, ushort id, Archetype.Shield? archetype, bool temporary) : base(EquipType.SHIELD, owner, id, archetype, temporary)
     {
         online = false;
         hitPoints = 0.0f;
@@ -102,7 +101,7 @@ public partial class CEShield
 
     public new static CEShield? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == SHIELD_TYPE)
+        if (equip != null && equip.GetType() == EquipType.SHIELD)
         {
             return (CEShield)equip;
         }
@@ -118,7 +117,7 @@ public partial class CEShield
         return base.IsFunctioning() && online;
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         if (!IsFunctioning() && IsActive() && CanActivate())
         {
@@ -132,9 +131,9 @@ public partial class CEShield
     {
         foreach (var generator in generators)
         {
-            generator!.shield = null;
+            generator.shield = null;
         }
-        generators.clear();
+        generators.Clear();
         if (intruderChecker != null)
         {
             intruderChecker.Delete();
@@ -194,8 +193,8 @@ public partial class CEShield
             int root = attachment.GetRootIndex();
             Vector center = default;
             float radius = attachment.GetPhysicsOwner()!.get_physical_radius_r(ref center);
-            center = DALib.Engine.GetTransform(root).InverseRotateTranslate(center);
-            DALib.Engine.SetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, radius, center);
+            center = EngineHost.Engine.GetTransform(root).InverseRotateTranslate(center);
+            EngineHost.Engine.SetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, radius, center);
         }
         return result;
     }
@@ -213,7 +212,7 @@ public partial class CEShield
         {
             shieldGenArch = arch;
         }
-        int count = generators.size();
+        int count = generators.Count;
         offlineThreshold = (count * offlineThreshold + arch!.offlineThreshold) / (count + 1);
         if (arch.offlineRebuildTime > offlineRebuildTime)
         {
@@ -222,7 +221,7 @@ public partial class CEShield
         float capacity = arch.maxCapacity;
         maxHitPoints += capacity;
         SetHitPoints(GetHitPoints() + capacity);
-        generators.push_back(generator);
+        generators.Add(generator!);
         Update(0.0f, 0);
     }
 
@@ -234,37 +233,29 @@ public partial class CEShield
         offlineRebuildTime = 0.0f;
         maxHitPoints = 0.0f;
 
-        StdVector<CEShieldGenerator?>.Iterator it = generators.begin();
-        while (it != generators.end())
+        generators.RemoveAll(other => other == generator);
+        foreach (CEShieldGenerator other in generators)
         {
-            if (it.Value == generator)
+            Archetype.ShieldGenerator? arch = other.ShieldGenArch();
+            if (shieldGenArch == null || shieldGenArch.toughness < arch!.toughness)
             {
-                it = generators.erase(it);
+                shieldGenArch = arch;
             }
-            else
+            offlineThreshold += arch!.offlineThreshold;
+            if (arch.offlineRebuildTime > offlineRebuildTime)
             {
-                Archetype.ShieldGenerator? arch = it.Value!.ShieldGenArch();
-                if (shieldGenArch == null || shieldGenArch.toughness < arch!.toughness)
-                {
-                    shieldGenArch = arch;
-                }
-                offlineThreshold += arch!.offlineThreshold;
-                if (arch.offlineRebuildTime > offlineRebuildTime)
-                {
-                    offlineRebuildTime = arch.offlineRebuildTime;
-                }
-                maxHitPoints += arch.maxCapacity;
-                ++it;
+                offlineRebuildTime = arch.offlineRebuildTime;
             }
+            maxHitPoints += arch.maxCapacity;
         }
 
         if (shieldGenArch != null && shieldGenArch.get_id() != old_arch!.get_id())
         {
             Notify(INotify.Event.REMOVE_SHIELD_GENERATOR, null);
         }
-        if (generators.size() != 0)
+        if (generators.Count != 0)
         {
-            offlineThreshold /= generators.size();
+            offlineThreshold /= generators.Count;
         }
         if (maxHitPoints == 0.0f)
         {
@@ -297,7 +288,7 @@ public partial class CEShield
         {
             sum += WeaponModDB_get_modifier(weapon_type, generator!.ShieldGenArch()!.shieldType);
         }
-        float count = (float)generators.size();
+        float count = (float)generators.Count;
         if (count != 0.0f)
         {
             return sum / count;
@@ -336,8 +327,7 @@ public partial class CEShield
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Common/CEShield.cpp", 386,
-                    "Tried to change change activation state on non-connected shield.");
+                GameLog.Warning("Common/CEShield.cpp(386) : *** WARNING: Tried to change change activation state on non-connected shield.");
             }
         }
     }
@@ -345,7 +335,7 @@ public partial class CEShield
 
 public partial class CEShieldGenerator
 {
-    public CEShieldGenerator(CEqObj? owner, ushort id, Archetype.ShieldGenerator? archetype, bool temporary) : base(SHIELD_GENERATOR_TYPE, owner, id, archetype, temporary)
+    public CEShieldGenerator(CEqObj? owner, ushort id, Archetype.ShieldGenerator? archetype, bool temporary) : base(EquipType.SHIELD_GENERATOR, owner, id, archetype, temporary)
     {
         shield = null;
         lastUpdate = Timing.GetGlobalTime();
@@ -365,7 +355,7 @@ public partial class CEShieldGenerator
 
     public new static CEShieldGenerator? cast(CEquip? equip)
     {
-        if (equip != null && equip.GetType() == SHIELD_GENERATOR_TYPE)
+        if (equip != null && equip.GetType() == EquipType.SHIELD_GENERATOR)
         {
             return (CEShieldGenerator)equip;
         }
@@ -377,7 +367,7 @@ public partial class CEShieldGenerator
         return base.IsFunctioning() && IsLinked();
     }
 
-    public override bool Update(float delta, uint flags)
+    public override bool Update(float delta, UpdateFlags flags)
     {
         delta = (float)(Timing.GetGlobalTime() - lastUpdate);
         lastUpdate = Timing.GetGlobalTime();

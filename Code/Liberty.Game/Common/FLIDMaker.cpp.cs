@@ -20,9 +20,9 @@ public partial class Crc
     public uint compute(string? text)
     {
         uint reg = 0;
-        foreach (byte c in CRuntime.Ansi(text!))
+        foreach (byte c in global::System.Text.Encoding.Latin1.GetBytes(text!))
         {
-            reg = (reg >> 8) ^ table[(reg & 0xFF) ^ (uint)CRuntime.tolower((int)c)];
+            reg = (reg >> 8) ^ table[(reg & 0xFF) ^ (uint)(c is >= (byte)'A' and <= (byte)'Z' ? c + 32 : c)];
         }
         return global::System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(reg & CRC_MASK);
     }

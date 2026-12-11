@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -10,5 +11,5 @@ public partial struct StyleCollection
         }
     }
 
-    internal static StdMap<ushort, StyleCollection.Style> mStyles = new(() => new StyleCollection.Style());
+    internal static Dictionary<ushort, StyleCollection.Style> mStyles = [];
 }

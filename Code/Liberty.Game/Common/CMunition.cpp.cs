@@ -24,7 +24,7 @@ public partial class CGuided
         motor = !munitionarch().motorID.IsEmpty() ? Archetype.GetMotor(munitionarch().motorID.get_id()) : null;
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
         age += delta;
         return base.update(delta, flags);
@@ -54,7 +54,7 @@ public partial class CGuided
     public override void init_physics(in Vector velocity, in Vector angular_velocity)
     {
         PhySys.CreateParms parms = new();
-        parms.collisionGroup = CRuntime._itoa((int)owner, 24);
+        parms.collisionGroup = PhySys.CollisionGroupOf(owner);
         parms.unmoveable = false;
         parms.mass = archetype.mass;
         parms.linearDamping = 0.0f;
@@ -98,8 +98,8 @@ public partial class CBeam
 
     public override void init_physics(in Vector velocity, in Vector angular_velocity)
     {
-        DALib.Engine.SetUserObject(index, this);
-        collisionGroup = CRuntime._itoa((int)owner, 24);
+        EngineHost.Engine.SetUserObject(index, this);
+        collisionGroup = PhySys.CollisionGroupOf(owner);
         this.velocity = velocity;
     }
 

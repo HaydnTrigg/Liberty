@@ -69,11 +69,11 @@ public partial class PlayerDB
     public bool multipleCharacters;
     public CPlayerAccount serverAccount = new();
     public string motd = "";
-    public StdMap<string, CAccount?> characters = new(CRuntime.StrICmpOrder);
-    public StdMap<string, CAccount?> accounts = new(global::System.Collections.Generic.Comparer<string>.Create((left, right) => CRuntime.WcsICmp(left, right)));
+    public global::System.Collections.Generic.Dictionary<string, CAccount?> characters = new(global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance);
+    public global::System.Collections.Generic.Dictionary<string, CAccount?> accounts = new(global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance);
 }
 
-public static partial class Globals
+public sealed partial class ServerModule
 {
-    public static PlayerDB Players = new();
+    public readonly PlayerDB Players = new();
 }

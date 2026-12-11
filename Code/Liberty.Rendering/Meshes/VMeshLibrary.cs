@@ -162,8 +162,8 @@ public sealed class VMeshEntry
     {
         VertexBufferDescription description = new()
         {
-            Flags = VertexBufferDescription.ArrayOfStructures,
-            Format = Data.VertexFormat,
+            Flags = VertexDescriptionFlags.ArrayOfStructures,
+            Format = (VertexFormat)Data.VertexFormat,
             VertexCount = count,
             Positions = Item(MeshElements.Points, start, count),
             Normals = Item(MeshElements.Normals, start, count),
@@ -185,7 +185,7 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
     private readonly List<VMeshEntry> meshes = [];
     private uint vertexCount;
     private uint indexCount;
-    private uint vertexFormat;
+    private VertexFormat vertexFormat;
     private uint vertexBuffer;
     private uint indexBuffer;
 
@@ -198,11 +198,11 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
             return true;
         }
         VMeshData data = mesh.Data;
-        if (vertexFormat == 0)
+        if (vertexFormat == VertexFormat.None)
         {
-            vertexFormat = data.VertexFormat;
+            vertexFormat = (VertexFormat)data.VertexFormat;
         }
-        if (vertexFormat != data.VertexFormat)
+        if (vertexFormat != (VertexFormat)data.VertexFormat)
         {
             return false;
         }
@@ -235,7 +235,7 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
 
     public void FreeBuffers()
     {
-        vertexFormat = 0;
+        vertexFormat = VertexFormat.None;
         DestroyVertexBuffer();
         DestroyIndexBuffer();
     }
@@ -267,10 +267,10 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
             return result;
         }
         uint start = 0;
-        if (PipelineAccess.LockVertices(pipeline, vertexBuffer, vertexCount, ref start, out nint memory) >= 0)
+        if (pipeline.LockVertexBuffer(vertexBuffer, ref start, vertexCount, out Memory<byte> memory) >= 0)
         {
-            int stride = VertexFormat.Size(vertexFormat);
-            Span<byte> locked = PipelineAccess.Locked<byte>(memory, (int)vertexCount * stride);
+            int stride = vertexFormat.Size();
+            Span<byte> locked = memory.Span[..((int)vertexCount * stride)];
             uint offset = 0;
             foreach (VMeshEntry mesh in meshes)
             {
@@ -299,9 +299,9 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
             return result;
         }
         uint start = 0;
-        if (PipelineAccess.LockIndices(pipeline, indexBuffer, indexCount, ref start, out nint memory) >= 0)
+        if (pipeline.LockIndexBuffer(indexBuffer, ref start, indexCount, out Memory<ushort> memory) >= 0)
         {
-            Span<ushort> destination = PipelineAccess.Locked<ushort>(memory, (int)indexCount);
+            Span<ushort> destination = memory.Span[..(int)indexCount];
             int written = 0;
             uint baseIndex = 0;
             foreach (VMeshEntry mesh in meshes)

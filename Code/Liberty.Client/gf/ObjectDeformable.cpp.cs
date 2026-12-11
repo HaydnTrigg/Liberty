@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.ObjectDeformable_cpp;
 
@@ -7,10 +9,10 @@ public partial class DeformableModel
     public void load(bodypart?[] parts)
     {
         int dynamic_lods = 2;
-        uint flags = 0;
+        global::Liberty.Rendering.Characters.DeformPartFlags flags = 0;
         if (RtcSlider.is_enabled("low_character_lod"))
         {
-            flags = global::Liberty.Rendering.Characters.DeformPartDesc.SkipFirstLod;
+            flags = global::Liberty.Rendering.Characters.DeformPartFlags.SkipFirstLod;
             dynamic_lods = 3;
         }
 
@@ -41,7 +43,7 @@ public partial class DeformableModel
                 continue;
             }
 
-            files[count] = Text.Fit(GetFullFilename(parts[i].get_mesh()), 1024 - 1);
+            files[count] = GetFullFilename(parts[i].get_mesh());
             foreach (global::Liberty.Rendering.Characters.DeformPartMeshDesc mesh in meshes[count])
             {
                 mesh.MeshParent = null;
@@ -71,7 +73,7 @@ public partial class DeformableModel
         }
         RefreshLoadingProgress();
 
-        deformable = ClientDALib.Deform.Create(desc2.Parts[..desc2.NumParts]);
+        deformable = RenderHost.Deformables.Create(desc2.Parts[..desc2.NumParts]);
         RefreshLoadingProgress();
 
         for (int i = 0; i < CHARACTER_PARTS; i++)
@@ -112,7 +114,7 @@ public partial class DeformableModel
     {
         if (deformable != null)
         {
-            ClientDALib.Deform.Destroy(deformable);
+            RenderHost.Deformables.Destroy(deformable);
         }
         deformable = null;
         for (int i = 0; i < CHARACTER_PARTS; i++)
@@ -169,8 +171,7 @@ public partial class CharacterObject
     {
         if (scripted_state == 1)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/gf/ObjectDeformable.cpp", 266,
-                "Character is being destroyed while still scripted, GAME IS ABOUT TO CRASH!!!\n");
+            GameLog.Error("Lancer/gf/ObjectDeformable.cpp(266) : *** ERROR: Character is being destroyed while still scripted, GAME IS ABOUT TO CRASH!!!\n");
         }
         if (sequence != null)
         {
@@ -182,7 +183,7 @@ public partial class CharacterObject
         {
             if (accessories[i] != -1)
             {
-                DALib.Engine.DestroyInstance(accessories[i]);
+                EngineHost.Engine.DestroyInstance(accessories[i]);
                 accessories[i] = -1;
             }
             accessory_hardpoints[i].destroy();
@@ -222,7 +223,7 @@ public partial class CharacterObject
 
     public void set_script(string? script, bool place_entities)
     {
-        if (script != null && script_name != null && CRuntime.StrICmp(script, script_name) == 0)
+        if (script != null && script_name != null && string.Equals(script, script_name, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -251,19 +252,19 @@ public partial class CharacterObject
             SetpointProperties setpoint = new SetpointProperties();
             setpoint.extract_from_name(place.name);
             string role = setpoint.role;
-            if (CRuntime.StrICmp(role, "bartender") == 0)
+            if (string.Equals(role, "bartender", StringComparison.OrdinalIgnoreCase))
             {
                 type = VENDOR_BARTENDER;
             }
-            else if (CRuntime.StrICmp(role, "trader") == 0)
+            else if (string.Equals(role, "trader", StringComparison.OrdinalIgnoreCase))
             {
                 type = VENDOR_TRADER;
             }
-            else if (CRuntime.StrICmp(role, "shipdealer") == 0)
+            else if (string.Equals(role, "shipdealer", StringComparison.OrdinalIgnoreCase))
             {
                 type = VENDOR_SHIP_DEALER;
             }
-            else if (CRuntime.StrICmp(role, "equipment") == 0)
+            else if (string.Equals(role, "equipment", StringComparison.OrdinalIgnoreCase))
             {
                 type = VENDOR_EQUIPMENT_DEALER;
             }
@@ -314,12 +315,12 @@ public partial class CharacterObject
                 continue;
             }
 
-            StdVector<Archetype_Client.MaterialLibRef> libs = new StdVector<Archetype_Client.MaterialLibRef>();
+            List<Archetype_Client.MaterialLibRef> libs = [];
             foreach (string material in item.get_materials())
             {
-                libs.push_back(new Archetype_Client.MaterialLibRef(new UniqueCacheString(material), -1));
+                libs.Add(new Archetype_Client.MaterialLibRef(new UniqueCacheString(material), -1));
             }
-            accessories[i] = LoadModelInstance(item.get_mesh(), null, libs, materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+            accessories[i] = LoadModelInstance(item.get_mesh(), null, libs, materials);
             accessory_hardpoints[i].analyze_instance(accessories[i]);
             if (accessories[i] != -1)
             {
@@ -329,7 +330,7 @@ public partial class CharacterObject
                 int child = accessory_hardpoints[i].find_name(accessory_hardpoint);
                 if (parent != -1 && child != -1)
                 {
-                    DALib.Hardpoint.Connect(hardpoints.get_instance(parent), global::Liberty.Engine.Scene.PartName.Of(character_hardpoint),
+                    EngineHost.Hardpoint.Connect(hardpoints.get_instance(parent), global::Liberty.Engine.Scene.PartName.Of(character_hardpoint),
                         accessory_hardpoints[i].get_instance(child), global::Liberty.Engine.Scene.PartName.Of(accessory_hardpoint));
                 }
             }
@@ -358,7 +359,7 @@ public partial class CharacterObject
         {
             sequence.advance(1.0f);
         }
-        float start = CRuntime.rand() * (1.0f / 32768.0f);
+        float start = GameRandom.NextSingle();
         if (sequence != null && start > 0.0f)
         {
             sequence.advance(start);
@@ -384,7 +385,7 @@ public partial class CharacterObject
 
     public override void update(double dt)
     {
-        if (GetConfigOption((int)CONFIG_OBJECTS) == 0 || GetConfigOption((int)CONFIG_CHARACTERS) == 0)
+        if (!ConfigOptionOn(CONFIG_OBJECTS) || !ConfigOptionOn(CONFIG_CHARACTERS))
         {
             return;
         }
@@ -396,15 +397,9 @@ public partial class CharacterObject
             skip_update = true;
         }
 
-        Vector position = DALib.Engine.GetPosition(get_instance());
-        Matrix3 orientation = DALib.Engine.GetOrientation(get_instance());
-        if (!has_last
-            || !global::System.MemoryExtensions.SequenceEqual(
-                global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.ReadOnlySpan<Vector>(in position)),
-                global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.ReadOnlySpan<Vector>(in last_position)))
-            || !global::System.MemoryExtensions.SequenceEqual(
-                global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.ReadOnlySpan<Matrix3>(in orientation)),
-                global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.ReadOnlySpan<Matrix3>(in last_orientation))))
+        Vector position = EngineHost.Engine.GetPosition(get_instance());
+        Matrix3 orientation = EngineHost.Engine.GetOrientation(get_instance());
+        if (!has_last || !SameBits(position, last_position) || !SameBits(orientation, last_orientation))
         {
             dirty = true;
         }
@@ -414,8 +409,8 @@ public partial class CharacterObject
 
         if (motions != 0 || aims != 0 || dirty)
         {
-            DALib.Anim.UpdateInstance(get_instance(), (float)dt);
-            DALib.Engine.UpdateInstance(get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, (float)dt);
+            EngineHost.Anim.UpdateInstance(get_instance(), (float)dt);
+            EngineHost.Engine.UpdateInstance(get_instance(), global::Liberty.Engine.Scene.EngineFlags.None, (float)dt);
         }
 
         if (Win3D_GetMouseOver() != null)
@@ -445,7 +440,7 @@ public partial class CharacterObject
         int root = get_instance();
         if (root != -1)
         {
-            distance = (DALib.Engine.GetPosition(root) - camera.Position).Magnitude();
+            distance = (EngineHost.Engine.GetPosition(root) - camera.Position).Magnitude();
         }
         float fov = camera.FovX;
 
@@ -493,7 +488,7 @@ public partial class CharacterObject
 
     public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption((int)CONFIG_OBJECTS) == 0 || GetConfigOption((int)CONFIG_CHARACTERS) == 0 || GetConfigOption((int)CONFIG_LIKE_PETAL) != 0)
+        if (!ConfigOptionOn(CONFIG_OBJECTS) || !ConfigOptionOn(CONFIG_CHARACTERS) || ConfigOptionOn(CONFIG_LIKE_PETAL))
         {
             return;
         }
@@ -550,7 +545,7 @@ public partial class CharacterObject
         ScriptSequence? created = scriptSequences.create(room, false);
         if (created == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/gf/ObjectDeformable.cpp", 643, "Cannot allocate thorn script\n");
+            GameLog.Warning("Lancer/gf/ObjectDeformable.cpp(643) : *** WARNING: Cannot allocate thorn script\n");
             return null;
         }
 
@@ -574,7 +569,7 @@ public partial class CharacterObject
         created.set_restore_camera(false);
         created.set_freeze_time(false);
         created.set_camera_priority(0);
-        created.set_callback(null, 0, 0);
+        created.set_callback(null);
         if (place_name != null)
         {
             created.set_name(place_name);
@@ -617,7 +612,7 @@ public partial class CharacterObject
         int slot = -1;
         for (int i = 0; i < 5; i++)
         {
-            if (parts[i].used && parts[i].name != null && CRuntime.StrICmp(parts[i].name, name) == 0 && parts[i].instance != -1)
+            if (parts[i].used && parts[i].name != null && string.Equals(parts[i].name, name, StringComparison.OrdinalIgnoreCase) && parts[i].instance != -1)
             {
                 return parts[i].instance;
             }
@@ -688,42 +683,40 @@ public partial class CharacterObject
         else
         {
             lineBuffer = "";
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/gf/ObjectDeformable.cpp", 786,
-                "Invalid gender for character, cannot find GCS voice profile message name\n");
+            GameLog.Error("Lancer/gf/ObjectDeformable.cpp(786) : *** ERROR: Invalid gender for character, cannot find GCS voice profile message name\n");
         }
 
-        if (CRuntime.StrICmp(line, CharacterLine5) == 0)
+        if (string.Equals(line, CharacterLine5, StringComparison.OrdinalIgnoreCase))
         {
             lineBuffer += "W02aF_";
             lineBuffer += Universe.get_base(room.@base).get_nickname();
             int length = lineBuffer.Length;
             int suffix = "_base".Length;
-            if (length > suffix && CRuntime.StrICmp(lineBuffer.Substring(length - suffix), "_base") == 0)
+            if (length > suffix && string.Equals(lineBuffer.Substring(length - suffix), "_base", StringComparison.OrdinalIgnoreCase))
             {
                 lineBuffer = lineBuffer.Substring(0, length - suffix);
             }
             return lineBuffer;
         }
 
-        if (CRuntime.StrICmp(line, CharacterLine6) == 0)
+        if (string.Equals(line, CharacterLine6, StringComparison.OrdinalIgnoreCase))
         {
             string? run_by = Universe.get_base(room.@base).get_base_run_by();
             lineBuffer += run_by;
             if (run_by.Length == 0)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR),
-                    "%s(%d) : *** ERROR: No BGCS_base_run_by specified for base %s, cannot resolve voice profile message %s\n", "Lancer/gf/ObjectDeformable.cpp",
-                    812, Universe.get_base(room.@base).get_nickname(), line);
+                GameLog.Error(
+                    $"Lancer/gf/ObjectDeformable.cpp(812) : *** ERROR: No BGCS_base_run_by specified for base {Universe.get_base(room.@base).get_nickname()}, cannot resolve voice profile message {line}\n");
             }
             return lineBuffer;
         }
 
         string? prefix = null;
-        if (CRuntime.StrICmp(line, CharacterLine1) == 0 || CRuntime.StrICmp(line, CharacterLine2) == 0)
+        if (string.Equals(line, CharacterLine1, StringComparison.OrdinalIgnoreCase) || string.Equals(line, CharacterLine2, StringComparison.OrdinalIgnoreCase))
         {
             prefix = "D06aG_";
         }
-        else if (CRuntime.StrICmp(line, CharacterLine3) == 0 || CRuntime.StrICmp(line, CharacterLine4) == 0)
+        else if (string.Equals(line, CharacterLine3, StringComparison.OrdinalIgnoreCase) || string.Equals(line, CharacterLine4, StringComparison.OrdinalIgnoreCase))
         {
             prefix = "A03aG_";
         }
@@ -737,7 +730,7 @@ public partial class CharacterObject
             return lineBuffer;
         }
 
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Unknown GCS generic voice profile message %s\n", "Lancer/gf/ObjectDeformable.cpp", 837, line);
+        GameLog.Error($"Lancer/gf/ObjectDeformable.cpp(837) : *** ERROR: Unknown GCS generic voice profile message {line}\n");
         return lineBuffer;
     }
 
@@ -824,11 +817,11 @@ public partial class CharacterObject
         uint faction = (uint)properties.affiliation;
         if (faction != uint.MaxValue)
         {
-            byte state = 0;
+            VisitFlags state = VisitFlags.NONE;
             Player_GetVisitedState(faction, ref state);
-            if ((state & 1) == 0)
+            if ((state & VisitFlags.SEEN) == 0)
             {
-                state |= 0x41;
+                state |= VisitFlags.SEEN | VisitFlags.FACTION;
                 Player_SetVisitedState(faction, state, true);
             }
         }
@@ -840,7 +833,7 @@ public partial class CharacterObject
 
         if (properties.behavior != -1)
         {
-            CharacterInfo_StartBehavior(this, room, place, (uint)properties.behavior, OpenVendor, MsgArg.Of(this));
+            CharacterInfo_StartBehavior(this, room, place, (uint)properties.behavior, aborted => OpenVendor(this, aborted));
             Globals.g_pServer.GFObjSelect(properties.get_key(), clientID);
         }
         else
@@ -868,11 +861,21 @@ internal static partial class ObjectDeformable_cpp
         return SharedModel_model;
     }
 
-    internal static string lineBuffer { get; set => field = Text.Fit(value, 255); } = "";
+    internal static string lineBuffer = "";
 
-    internal static void OpenVendor(MsgArg user1, MsgArg user2, bool aborted)
+    internal static bool SameBits(float a, float b) =>
+        global::System.BitConverter.SingleToUInt32Bits(a) == global::System.BitConverter.SingleToUInt32Bits(b);
+
+    internal static bool SameBits(in Vector a, in Vector b) => SameBits(a.X, b.X) && SameBits(a.Y, b.Y) && SameBits(a.Z, b.Z);
+
+    internal static bool SameBits(in Matrix3 a, in Matrix3 b) =>
+        SameBits(a.M00, b.M00) && SameBits(a.M01, b.M01) && SameBits(a.M02, b.M02) &&
+        SameBits(a.M10, b.M10) && SameBits(a.M11, b.M11) && SameBits(a.M12, b.M12) &&
+        SameBits(a.M20, b.M20) && SameBits(a.M21, b.M21) && SameBits(a.M22, b.M22);
+
+    internal static void OpenVendor(CharacterObject character, bool aborted)
     {
-        user1.AsObject<CharacterObject>().open_vendor();
+        character.open_vendor();
     }
 
     internal static string?[] behaviorCursors = new string?[] { "talk_blowoff", "talk_bribe", "talk_rumor", "talk_mission", "talk_info", "talk_story" };

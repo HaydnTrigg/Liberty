@@ -1,15 +1,16 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
 public static partial class PhyArch
 {
-    public partial class Part : IClone<Part>
+    public partial class Part
     {
         public bool @fixed;
         public global::Liberty.Physics.PhysicsSurface? surface;
         public Vector extentsMin;
         public Vector extentsMax;
-        public CheapSet<uint, object> hardpoints = new();
+        public HashSet<uint> hardpoints = [];
 
         public Part Clone()
         {
@@ -18,7 +19,7 @@ public static partial class PhyArch
             copy.surface = surface;
             copy.extentsMin = extentsMin;
             copy.extentsMax = extentsMax;
-            copy.hardpoints.elems.CopyFrom(hardpoints.elems);
+            copy.hardpoints = [.. hardpoints];
             if (copy.surface != null)
             {
                 copy.surface.AddRef();

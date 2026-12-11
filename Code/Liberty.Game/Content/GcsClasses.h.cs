@@ -1,7 +1,8 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 
-public partial class GcsCommRecord : IClone<GcsCommRecord>
+public partial class GcsCommRecord
 {
     public GcsCommRecord(uint system, uint sender, uint receiver, uint line, float time)
     {
@@ -19,23 +20,6 @@ public partial class GcsCommRecord : IClone<GcsCommRecord>
     public uint line;
     public float elapsed;
     public float time;
-
-    public GcsCommRecord Clone()
-    {
-        GcsCommRecord copy = new(system, sender, receiver, line, time);
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(GcsCommRecord other)
-    {
-        system = other.system;
-        sender = other.sender;
-        receiver = other.receiver;
-        line = other.line;
-        elapsed = other.elapsed;
-        time = other.time;
-    }
 }
 
 public partial class GcsLine
@@ -61,7 +45,7 @@ public partial class GcsLine
     public uint receiver;
     public uint voice;
     public int costume;
-    public StdVector<uint> lines = new();
+    public List<uint> lines = new();
     public SystemInfo? system;
     public uint text;
     public uint sender_name;
@@ -76,9 +60,9 @@ public abstract partial class GcsCopyableLine : GcsLine
     public abstract GcsCopyableLine? clone();
 }
 
-public partial class GcsPlayerLine : GcsCopyableLine, IClone<GcsPlayerLine>
+public partial class GcsPlayerLine : GcsCopyableLine
 {
-    public StdVector<uint> clients = new();
+    public List<uint> clients = new();
 
     public GcsPlayerLine Clone()
     {
@@ -93,11 +77,13 @@ public partial class GcsPlayerLine : GcsCopyableLine, IClone<GcsPlayerLine>
         receiver = other.receiver;
         voice = other.voice;
         costume = other.costume;
-        lines.CopyFrom(other.lines);
+        lines.Clear();
+        lines.AddRange(other.lines);
         system = other.system;
         text = other.text;
         sender_name = other.sender_name;
-        clients.CopyFrom(other.clients);
+        clients.Clear();
+        clients.AddRange(other.clients);
     }
 }
 
@@ -115,7 +101,7 @@ public abstract partial class GcsSequence
         return done;
     }
 
-    public StdVector<GcsLine?> lines = new();
+    public List<GcsLine?> lines = new();
     public bool done;
 }
 
@@ -223,11 +209,10 @@ public partial class GcsScanEvent : GcsEvent
     public uint loot;
 }
 
-public partial class GcsManager : Singleton<GcsManager>
+public partial class GcsManager
 {
-    public StdList<GcsSequence?> sequences = new();
-    public StdVector<GcsCommRecord> records = new();
-    public static GcsManager instance;
+    public List<GcsSequence?> sequences = new();
+    public List<GcsCommRecord> records = new();
 }
 
 public abstract partial class GcsHandler
@@ -237,11 +222,11 @@ public abstract partial class GcsHandler
 
 public partial class GcsPhantomHandler : GcsHandler
 {
-    public bool is_pending(uint ship, long phantom)
+    public bool is_pending(uint ship, object? phantom)
     {
-        for (StdList<StdPair<long, uint>>.Iterator it = pending.begin(); it != pending.end(); ++it)
+        foreach ((object? pending_phantom, uint pending_ship) in pending)
         {
-            if ((it.Value.first == phantom || it.Value.first == 0) && it.Value.second == ship)
+            if ((pending_phantom == phantom || pending_phantom == null) && pending_ship == ship)
             {
                 return true;
             }
@@ -249,11 +234,16 @@ public partial class GcsPhantomHandler : GcsHandler
         return false;
     }
 
-    public StdMap<uint, StdMap<object?, uint>> phantoms = new(() => new StdMap<object?, uint>(ObjectSerial.Order<object>.Instance));
-    public StdList<StdPair<long, uint>> pending = new();
+    public Dictionary<uint, Dictionary<object, uint>> phantoms = new();
+    public Queue<(object? phantom, uint ship)> pending = new();
 }
 
 public partial class GcsHandlerList
 {
-    public StdVector<GcsHandler?> handlers = new();
+    public List<GcsHandler?> handlers = new();
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly GcsManager gcs_manager;
 }

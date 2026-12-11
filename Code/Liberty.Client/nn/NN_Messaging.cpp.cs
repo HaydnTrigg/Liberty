@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_Messaging_cpp;
 
@@ -12,17 +14,17 @@ public static partial class Globals
 
     public static void Messaging_Update()
     {
-        StdList<Message> messages = Messages();
-        if (messages.empty() || messages.front().playing())
+        List<Message> messages = Messages();
+        if (messages.Count == 0 || messages[0].playing())
         {
             return;
         }
 
-        messages.front().Delete();
-        messages.pop_front();
-        if (!messages.empty())
+        messages[0].Delete();
+        messages.RemoveAt(0);
+        if (messages.Count != 0)
         {
-            messages.front().play();
+            messages[0].play();
         }
     }
 
@@ -100,21 +102,21 @@ internal static partial class NN_Messaging_cpp
         public Sound.Source? instance;
     }
 
-    internal static StdList<Message>? Messages_messages;
+    internal static List<Message>? Messages_messages;
 
-    internal static StdList<Message> Messages()
+    internal static List<Message> Messages()
     {
-        Messages_messages ??= new StdList<Message>();
+        Messages_messages ??= [];
         return Messages_messages;
     }
 
     internal static void Say(uint line)
     {
-        StdList<Message> messages = Messages();
-        int count = messages.size();
+        List<Message> messages = Messages();
+        int count = messages.Count;
         if (count >= MESSAGE_QUEUE_LIMIT)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/nn/NN_Messaging.cpp", 103, "NN Message inbox overflow!");
+            GameLog.Warning("Lancer/nn/NN_Messaging.cpp(103) : WARNING:General:NN Message inbox overflow!");
             return;
         }
 
@@ -125,10 +127,10 @@ internal static partial class NN_Messaging_cpp
                 return;
             }
         }
-        messages.emplace_back(new Message(line));
+        messages.Add(new Message(line));
         if (count == 0)
         {
-            messages.front().play();
+            messages[0].play();
         }
     }
 }

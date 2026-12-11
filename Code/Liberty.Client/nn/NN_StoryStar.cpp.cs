@@ -1,4 +1,7 @@
 
+using System;
+using System.Collections.Generic;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_StoryStar_cpp;
 
@@ -62,28 +65,28 @@ public partial class MissionObjectiveWindow
     protected override void Destruct()
     {
         missionObjectiveWindow = null;
-        if (Objectives().empty() && Win3D_Find("MissionLogMoveToNNWindow") == null)
+        if (Objectives().Count == 0 && Win3D_Find("MissionLogMoveToNNWindow") == null)
         {
-            Win3D_CreateWindow("MissionLogMoveToNNWindow", "MissionLogMoveToNNWindow", null, 0);
+            Win3D_CreateWindow("MissionLogMoveToNNWindow", "MissionLogMoveToNNWindow", null, null);
         }
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         text = create_text("MissionObjectiveText", "MissionObjective", new Vector(-0.516f, 0.256f, 0.0f), null, 1.023f,
             0.03f, 0, 1, 0, true);
         text!.block!.set_wrap(true);
 
-        StdList<FmtStr> objectives = Objectives();
-        if (objectives.empty() || objectives.front().strid != IDS_LEVEL_UP)
+        List<FmtStr> objectives = Objectives();
+        if (objectives.Count == 0 || objectives[0].strid != IDS_LEVEL_UP)
         {
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_NEW_STORY_STAR);
         }
 
         if (quietTime > 0.5f && Win3D_Find("MissionLogMoveFromNNWindow") == null)
         {
-            Win3D_CreateWindow("MissionLogMoveFromNNWindow", "MissionLogMoveFromNNWindow", null, 0);
+            Win3D_CreateWindow("MissionLogMoveFromNNWindow", "MissionLogMoveFromNNWindow", null, null);
         }
 
         set_offset(new Vector(0.0f, 0.0f, -1.0f));
@@ -94,7 +97,7 @@ public partial class MissionObjectiveWindow
     {
         if (!objectiveKept && objectiveShownQueued)
         {
-            Objectives().pop_front();
+            Objectives().RemoveAt(0);
         }
         Win3D_Destroy(this);
     }
@@ -174,7 +177,7 @@ public partial class MissionObjectiveWindow
             }
             color.a -= (byte)FloatToInt(color.a * time);
         }
-        text!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
+        text!.set_custom_color(color, true);
     }
 
     public override void draw()
@@ -187,14 +190,14 @@ public partial class MissionObjectiveWindow
 
     public void show_objective()
     {
-        StdList<FmtStr> objectives = Objectives();
-        objectiveShownQueued = !objectives.empty();
+        List<FmtStr> objectives = Objectives();
+        objectiveShownQueued = objectives.Count != 0;
         if (!objectiveShownQueued)
         {
             return;
         }
 
-        FmtStr next = objectives.front();
+        FmtStr next = objectives[0];
         if (next.strid != IDS_GAME_SAVED)
         {
             LastObjective().CopyFrom(next);
@@ -203,18 +206,8 @@ public partial class MissionObjectiveWindow
 
         char[] buffer = new char[neuroNetBufferSize];
         FormatText(next, buffer, 0, neuroNetBufferSize, false);
-        string upper = Text.FromWide(buffer).ToUpperInvariant();
-        char[] result = new char[neuroNetBufferSize];
-        int to = 0;
-        for (int from = 0; from < upper.Length; from++)
-        {
-            if (upper[from] != '\n')
-            {
-                result[to++] = upper[from];
-            }
-        }
-        result[to] = '\0';
-        text!.handle_message(TEXT_SET_TEXT, Text.FromWide(result), 0);
+        string upper = TextOf(buffer, 0).ToUpperInvariant();
+        text!.replace_text(upper.Replace("\n", ""));
     }
 }
 
@@ -258,7 +251,7 @@ public partial class NeuroNetStoryStar
         base.Destruct();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         NavBar_ResumePendingEntry(true);
         set_model("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
@@ -337,7 +330,7 @@ public partial class NeuroNetStoryStar
             logText = create_text("LogText", "ButtonText", new Vector(0.068f, -0.188f, 0.0f), null, 0.268f, 0.03f, IDS_LOG, 1, 0, true);
         }
 
-        if (missionObjectives.empty() && !openMainButton.is_story_pending() && global::Liberty.Game.Common.Globals.SinglePlayer())
+        if (missionObjectives.Count == 0 && !openMainButton.is_story_pending() && global::Liberty.Game.Common.Globals.SinglePlayer())
         {
             showingMissions = false;
             select(false);
@@ -369,10 +362,10 @@ public partial class NeuroNetStoryStar
         scroll = missions ? missionScroll : logScroll;
         if (missionButton != null && logButton != null)
         {
-            missionButton.handle_message(WIN_SET_SELECTED, missions, 0);
-            missionText!.handle_message(WIN_SET_SELECTED, missions, 0);
-            logButton.handle_message(WIN_SET_SELECTED, !missions, 0);
-            logText!.handle_message(WIN_SET_SELECTED, !missions, 0);
+            missionButton.set_selected(missions);
+            missionText!.set_selected(missions);
+            logButton.set_selected(!missions);
+            logText!.set_selected(!missions);
         }
         update_log();
     }
@@ -381,9 +374,9 @@ public partial class NeuroNetStoryStar
     {
         text!.clear();
         RenderDisplayList list = new RenderDisplayList();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
-        StdList<FmtStr> log = MissionLog();
-        logCount = log.size();
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        List<FmtStr> log = MissionLog();
+        logCount = log.Count;
         if (logCount == 0)
         {
             RichText_ReadInfocard(IDS_NO_MISSION_INFORMATION, list);
@@ -397,11 +390,11 @@ public partial class NeuroNetStoryStar
             foreach (FmtStr entry in log)
             {
                 FormatText(entry, storyText, 0, neuroNetBufferSize, true);
-                string fullText = Text.FromWide(storyText);
+                string fullText = TextOf(storyText, 0);
                 string line = fullText;
                 if (showingMissions)
                 {
-                    if (CRuntime.CharAt(line, 0) == '*')
+                    if (line.StartsWith('*'))
                     {
                         continue;
                     }
@@ -423,8 +416,7 @@ public partial class NeuroNetStoryStar
                             ResolveText(objectiveText);
                             FormatText(objectiveText, storyBuffer, 0, half, false);
                             FormatText(entry, storyBuffer, half, half, false);
-                            if (string.CompareOrdinal(Text.FromWide(global::System.MemoryExtensions.AsSpan(storyBuffer, half)),
-                                Text.FromWide(storyBuffer)) == 0)
+                            if (string.Equals(TextOf(storyBuffer, half), TextOf(storyBuffer, 0), StringComparison.Ordinal))
                             {
                                 matched = true;
                                 current = true;
@@ -432,11 +424,11 @@ public partial class NeuroNetStoryStar
                             }
                         }
                     }
-                    list.nodes.push_back(new RDLNodePtr(new StyleNode(current ? RICHTEXT_HIGHLIGHT_STYLE : RICHTEXT_TEXT_STYLE)));
+                    list.nodes.Add(new RDLNodePtr(new StyleNode(current ? RICHTEXT_HIGHLIGHT_STYLE : RICHTEXT_TEXT_STYLE)));
                 }
                 else
                 {
-                    if (CRuntime.CharAt(line, 0) != '*')
+                    if (!line.StartsWith('*'))
                     {
                         continue;
                     }
@@ -451,7 +443,7 @@ public partial class NeuroNetStoryStar
                 bool dead = entry.strid == IDS_YOU_ARE_DEAD;
                 if (dead)
                 {
-                    list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_HIGHLIGHT_STYLE)));
+                    list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_HIGHLIGHT_STYLE)));
                 }
 
                 if (fullText.IndexOf(':') < 0 && !dead)
@@ -478,7 +470,7 @@ public partial class NeuroNetStoryStar
         list.Delete();
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == WIN_COMMAND_SHOW)
         {
@@ -500,16 +492,16 @@ public partial class NeuroNetStoryStar
         return false;
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         if (message != WIN_CLICKED)
         {
-            return 0;
+            return false;
         }
 
         global::System.Func<WinControl?, bool> @is = (WinControl? control) =>
         {
-            return wParam == MsgArg.Of(control);
+            return sender == control;
         };
         global::System.Action closeWindow = () =>
         {
@@ -520,40 +512,40 @@ public partial class NeuroNetStoryStar
         if (@is(closeButton))
         {
             closeWindow();
-            return 1;
+            return true;
         }
 
         if (@is(missionButton))
         {
             select(true);
-            return 1;
+            return true;
         }
 
         if (@is(logButton))
         {
             select(false);
-            return 1;
+            return true;
         }
 
         if (@is(reloadButton))
         {
             closeWindow();
             reload();
-            return 1;
+            return true;
         }
 
         if (@is(loadButton))
         {
             closeWindow();
             LoadSave_Open(LOADSAVE_STORY_SAVE);
-            return 1;
+            return true;
         }
 
         if (@is(quitButton))
         {
             closeWindow();
             Main_ReturnToIntro();
-            return 1;
+            return true;
         }
 
         if (@is(respawnButton))
@@ -562,7 +554,7 @@ public partial class NeuroNetStoryStar
             keepStoryObjectives = true;
             Intro_SetReturnMode(INTRO_RETURN_RESPAWN);
             KeyMap_SendEvent(USER_EXIT_GAME, false);
-            return 1;
+            return true;
         }
 
         if (@is(newPlayerButton))
@@ -570,7 +562,7 @@ public partial class NeuroNetStoryStar
             closeWindow();
             Intro_SetReturnMode(INTRO_RETURN_CHARACTERS);
             KeyMap_SendEvent(USER_EXIT_GAME, false);
-            return 1;
+            return true;
         }
 
         if (@is(newServerButton))
@@ -579,10 +571,10 @@ public partial class NeuroNetStoryStar
             ListServer_Disconnect();
             Intro_SetReturnMode(INTRO_RETURN_SERVER_LIST);
             KeyMap_SendEvent(USER_EXIT_GAME, false);
-            return 1;
+            return true;
         }
 
-        return 0;
+        return false;
     }
 
     private void reload()
@@ -610,8 +602,7 @@ public partial class NeuroNetStoryStar
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/nn/NN_StoryStar.cpp", 1375,
-                "Failed to retrieve available save games\n");
+            GameLog.Error("Lancer/nn/NN_StoryStar.cpp(1375) : *** ERROR: Failed to retrieve available save games\n");
         }
 
         if (id.is_valid())
@@ -620,8 +611,7 @@ public partial class NeuroNetStoryStar
             return;
         }
 
-        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/nn/NN_StoryStar.cpp", 1385,
-            "Failed to find character to reload\n");
+        GameLog.Error("Lancer/nn/NN_StoryStar.cpp(1385) : *** ERROR: Failed to find character to reload\n");
         LoadSave_Open(LOADSAVE_STORY_SAVE);
     }
 
@@ -638,7 +628,7 @@ public partial class NeuroNetStoryStar
     public override void update()
     {
         update_Own();
-        if (logCount != MissionLog().size())
+        if (logCount != MissionLog().Count)
         {
             update_log();
         }
@@ -647,7 +637,7 @@ public partial class NeuroNetStoryStar
 
 public partial class MissionLogMoveToNNWindow
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         button = create_button_control("DummyMissionLog", "interface\\NeuroNet\\icons\\NN_storystar.3db", null, null,
@@ -673,7 +663,7 @@ public partial class MissionLogMoveToNNWindow
 
 public partial class MissionLogMoveFromNNWindow
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         button = create_button_control("DummyMissionLog", "interface\\NeuroNet\\icons\\NN_storystar.3db", null, null,
@@ -699,9 +689,9 @@ public static partial class Globals
 
     public static void StoryStar_RequeueLastObjective()
     {
-        if (lastObjectiveKept && Objectives().empty() && Win3D_Find("MissionObjectiveWindow") == null)
+        if (lastObjectiveKept && Objectives().Count == 0 && Win3D_Find("MissionObjectiveWindow") == null)
         {
-            Objectives().push_back(LastObjective().Clone());
+            Objectives().Add(LastObjective().Clone());
         }
     }
 
@@ -709,7 +699,7 @@ public static partial class Globals
     {
         if (!keepStoryObjectives)
         {
-            Objectives().clear();
+            Objectives().Clear();
             objectiveShownQueued = false;
             lastObjectiveKept = false;
         }
@@ -817,18 +807,15 @@ public static partial class Globals
 
     public static void StoryStar_SetMissionLog(MissionLogData log)
     {
-        StdList<FmtStr> missionLog = MissionLog();
-        if (!object.ReferenceEquals(missionLog, log.entries))
+        List<FmtStr> missionLog = MissionLog();
+        missionLog.Clear();
+        foreach (FmtStr entry in log.entries)
         {
-            missionLog.clear();
-            foreach (FmtStr entry in log.entries)
-            {
-                missionLog.push_back(entry.Clone());
-            }
+            missionLog.Add(entry.Clone());
         }
         if (!keepStoryObjectives)
         {
-            Objectives().clear();
+            Objectives().Clear();
             objectiveShownQueued = false;
             lastObjectiveKept = false;
         }
@@ -842,8 +829,8 @@ public static partial class Globals
             return;
         }
 
-        StdList<FmtStr> objectives = Objectives();
-        if (objectives.empty() && newRank == 0)
+        List<FmtStr> objectives = Objectives();
+        if (objectives.Count == 0 && newRank == 0)
         {
             quietTime = (float)(quietTime + Timing_GetDelta());
             return;
@@ -866,13 +853,14 @@ public static partial class Globals
             text.begin_mad_lib(IDS_LEVEL_UP);
             text.append_int(newRank);
             newRank = 0;
-            objectives.push_front(text.Clone());
-            ResolveText(objectives.front());
+            FmtStr queued = text.Clone();
+            objectives.Insert(0, queued);
+            ResolveText(queued);
             InterfaceSound_PlayOrRestart(INTERFACE_SOUND_GAIN_LEVEL);
         }
 
         MissionObjectiveWindow? window = (MissionObjectiveWindow?)
-            Win3D_CreateWindow("MissionObjectiveWindow", "MissionObjectiveWindow", null, 0);
+            Win3D_CreateWindow("MissionObjectiveWindow", "MissionObjectiveWindow", null, null);
         quietTime = 0.0f;
         if (window != null)
         {
@@ -884,7 +872,7 @@ public static partial class Globals
     {
         navMapObjectivesChanged = true;
         contactListObjectivesChanged = true;
-        if (missionObjectives.empty())
+        if (missionObjectives.Count == 0)
         {
             return;
         }
@@ -946,19 +934,19 @@ internal static partial class NN_StoryStar_cpp
     internal static readonly Vector STAR_ON_BAR = new(0.40800002f, 0.459f, -1.25f);
     internal static readonly Vector STAR_IN_CORNER = new(0.0f, 0.29f, -1.25f);
 
-    internal static StdList<FmtStr>? MissionLog_log;
+    internal static List<FmtStr>? MissionLog_log;
 
-    internal static StdList<FmtStr> MissionLog()
+    internal static List<FmtStr> MissionLog()
     {
-        MissionLog_log ??= new StdList<FmtStr>(() => new FmtStr());
+        MissionLog_log ??= [];
         return MissionLog_log;
     }
 
-    internal static StdList<FmtStr>? Objectives_objectives;
+    internal static List<FmtStr>? Objectives_objectives;
 
-    internal static StdList<FmtStr> Objectives()
+    internal static List<FmtStr> Objectives()
     {
-        Objectives_objectives ??= new StdList<FmtStr>(() => new FmtStr());
+        Objectives_objectives ??= [];
         return Objectives_objectives;
     }
 
@@ -1070,11 +1058,13 @@ internal static partial class NN_StoryStar_cpp
         string format = "";
         LoadResourceString(text.strid, ref format, 4096);
 
+        char At(int index) => index < format.Length ? format[index] : '\0';
+
         bool percent = false;
         int p = 0;
-        while (CRuntime.CharAt(format, p) != 0)
+        while (At(p) != 0)
         {
-            char c = CRuntime.CharAt(format, p++);
+            char c = At(p++);
             if (c == '%')
             {
                 percent = true;
@@ -1094,19 +1084,17 @@ internal static partial class NN_StoryStar_cpp
 
             percent = false;
 
-            char[] digits = new char[65];
-            int n = 0;
-            while (CRuntime.CharAt(format, p) >= '0' && CRuntime.CharAt(format, p) <= '9' && n < 64)
+            int digits = p;
+            while (char.IsAsciiDigit(At(p)) && p - digits < 64)
             {
-                digits[n++] = CRuntime.CharAt(format, p++);
+                p++;
             }
-            digits[n] = '\0';
-            byte index = (byte)CRuntime._wtoi(Text.FromWide(digits));
+            byte index = (byte)LeadingNumber.Integer(format[digits..p]);
 
             int variant = -1;
-            if (CRuntime.CharAt(format, p) == 'v')
+            if (At(p) == 'v')
             {
-                sbyte v = (sbyte)CRuntime.CharAt(format, p + 1);
+                sbyte v = (sbyte)At(p + 1);
                 if (v >= '0' && v <= '9')
                 {
                     p += 2;
@@ -1215,13 +1203,19 @@ internal static partial class NN_StoryStar_cpp
         return buffer - start;
     }
 
+    internal static string TextOf(char[] chars, int start)
+    {
+        int end = Array.IndexOf(chars, '\0', start);
+        return new string(chars, start, (end < 0 ? chars.Length : end) - start);
+    }
+
     internal static bool SameText(FmtStr a, FmtStr b)
     {
         char[] text = new char[neuroNetBufferSize];
         char[] buffer = new char[neuroNetBufferSize];
         FormatText(a, text, 0, neuroNetBufferSize, true);
         FormatText(b, buffer, 0, neuroNetBufferSize, true);
-        return string.CompareOrdinal(Text.FromWide(text), Text.FromWide(buffer)) == 0;
+        return string.Equals(TextOf(text, 0), TextOf(buffer, 0), StringComparison.Ordinal);
     }
 
     internal static void SendLogEntry(FmtStr? entry)
@@ -1230,7 +1224,7 @@ internal static partial class NN_StoryStar_cpp
         if (entry != null)
         {
             log.type = 1;
-            log.entries.push_back(entry.Clone());
+            log.entries.Add(entry.Clone());
         }
         Globals.g_pServer!.SetMissionLog(clientID, log);
     }
@@ -1244,29 +1238,29 @@ internal static partial class NN_StoryStar_cpp
             return;
         }
 
-        StdList<FmtStr> objectives = Objectives();
+        List<FmtStr> objectives = Objectives();
         if (Letterbox_IsOn())
         {
-            objectives.clear();
+            objectives.Clear();
             objectiveShownQueued = false;
         }
-        FmtStr? last = objectives.empty() ? null : objectives.back();
-        objectives.push_back(next.Clone());
+        FmtStr? last = objectives.Count == 0 ? null : objectives[^1];
+        FmtStr text = next.Clone();
+        objectives.Add(text);
         KnowledgeMap_LearnText(next);
-        FmtStr text = objectives.back();
         ResolveText(text);
         if (last != null && SameText(text, last))
         {
-            objectives.pop_back();
+            objectives.RemoveAt(objectives.Count - 1);
         }
     }
 
     internal static void LogObjective(FmtStr objective)
     {
-        StdList<FmtStr> log = MissionLog();
-        if (!log.empty() && log.front().strid == IDS_AWAITING_OBJECTIVE)
+        List<FmtStr> log = MissionLog();
+        if (log.Count != 0 && log[0].strid == IDS_AWAITING_OBJECTIVE)
         {
-            log.pop_front();
+            log.RemoveAt(0);
         }
 
         char[] buffer = new char[neuroNetBufferSize];
@@ -1281,12 +1275,12 @@ internal static partial class NN_StoryStar_cpp
             }
         }
 
-        log.push_front(objective.Clone());
-        FmtStr text = log.front();
+        FmtStr text = objective.Clone();
+        log.Insert(0, text);
         ResolveText(text);
         if (last != null && SameText(text, last))
         {
-            log.pop_front();
+            log.RemoveAt(0);
             return;
         }
 
@@ -1305,36 +1299,29 @@ internal static partial class NN_StoryStar_cpp
             SendLogEntry(null);
         }
 
-        StdList<FmtStr> log = MissionLog();
+        List<FmtStr> log = MissionLog();
         char[] text = new char[neuroNetBufferSize];
-        for (StdList<FmtStr>.Iterator it = log.begin(); it != log.end(); )
+        log.RemoveAll(entry =>
         {
-            FormatText(it.Value, text, 0, neuroNetBufferSize, true);
-            if (text[0] != '*')
-            {
-                it = log.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
+            FormatText(entry, text, 0, neuroNetBufferSize, true);
+            return text[0] != '*';
+        });
 
         if (global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            for (StdList<FmtStr>.ReverseIterator it = log.rbegin(); it != log.rend(); ++it)
+            for (int index = log.Count - 1; index >= 0; index--)
             {
-                SendLogEntry(it.Value);
+                SendLogEntry(log[index]);
             }
         }
 
-        StdList<FmtStr> objectives = Objectives();
-        if (missionObjectiveWindow != null && !objectives.empty() && objectives.front().strid != IDS_LEVEL_UP)
+        List<FmtStr> objectives = Objectives();
+        if (missionObjectiveWindow != null && objectives.Count != 0 && objectives[0].strid != IDS_LEVEL_UP)
         {
             Win3D_SetParent(missionObjectiveWindow, null);
             Win3D_Destroy(missionObjectiveWindow);
         }
-        objectives.clear();
+        objectives.Clear();
         objectiveShownQueued = false;
     }
 }

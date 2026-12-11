@@ -20,18 +20,18 @@ public partial class Image : IImage
     {
     }
 
-    public global::Liberty.Game.Runtime.ComPtr<global::Liberty.Client.Ximage.IBigImage> image = new();
+    public global::Liberty.Client.Ximage.IBigImage? image;
 }
 
 public partial class MoviePicture
 {
-    public global::Liberty.Game.Runtime.ComPtr<global::Liberty.Client.Ximage.IBigImage2> image = new();
+    public global::Liberty.Client.Ximage.IBigImage2? image;
     public int width = 0;
     public int height = 0;
 
     protected virtual void Destruct()
     {
-        image.Dispose();
+        image = null;
     }
 
     public void Delete() => Destruct();

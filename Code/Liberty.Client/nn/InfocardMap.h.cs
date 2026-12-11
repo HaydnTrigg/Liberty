@@ -1,12 +1,13 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class ShipEquipmentModels
 {
     public HardpointSummary? hardpoints;
     public int count;
-    public StdVector<int> instances = new();
-    public StdVector<MaterialLibEntry?> materials = new();
+    public int[] instances = [];
+    public List<MaterialLibEntry?> materials = [];
     public HardpointLights lights = new();
 }
 

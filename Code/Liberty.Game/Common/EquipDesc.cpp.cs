@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.EquipDesc_cpp;
@@ -81,44 +83,25 @@ public partial class EquipDescVector
 {
     public EquipDescVector(EquipDescList list)
     {
-        equip.reserve(list.equip.size());
-        foreach (EquipDesc item in list.equip)
-        {
-            equip.push_back(item.Clone());
-        }
+        CopyItems(list.equip);
     }
 
     public void append(EquipDescVector other)
     {
-        equip.reserve(equip.size() + other.equip.size());
         foreach (EquipDesc item in other.equip)
         {
-            equip.push_back(item.Clone());
+            equip.Add(item.Clone());
         }
     }
 
     public int add_equipment_item(EquipDesc item, bool combine)
     {
-        return AddEquipmentItem(this, item, combine);
+        return AddEquipmentItem(equip, item, combine);
     }
 
     public EquipDesc? traverse_equipment_type(uint archID, EquipDesc? prev)
     {
-        foreach (EquipDesc item in equip)
-        {
-            if (item.get_arch_id() == archID)
-            {
-                if (prev == null)
-                {
-                    return item;
-                }
-                if (prev == item)
-                {
-                    prev = null;
-                }
-            }
-        }
-        return null;
+        return TraverseEquipmentType(equip, archID, prev);
     }
 }
 
@@ -126,44 +109,39 @@ public partial class EquipDescList
 {
     public EquipDescList(EquipDescVector vector)
     {
-        foreach (EquipDesc item in vector.equip)
-        {
-            equip.push_back(item.Clone());
-        }
+        CopyItems(vector.equip);
     }
 
     public int add_equipment_item(EquipDesc item, bool combine)
     {
-        return AddEquipmentItem(this, item, combine);
+        return AddEquipmentItem(equip, item, combine);
     }
 
     public int remove_equipment_item(ushort id, int count)
     {
-        for (StdList<EquipDesc>.Iterator it = equip.begin(); it != equip.end(); ++it)
+        int index = equip.FindIndex(item => item.get_id() == id);
+        if (index == -1)
         {
-            if (it.Value.get_id() != id)
-            {
-                continue;
-            }
-
-            if (count == -1)
-            {
-                it.Value.set_count(0);
-            }
-            else
-            {
-                it.Value.set_count(it.Value.get_count() - count);
-                it.Value.set_status(1.0f);
-            }
-
-            if (it.Value.get_count() == 0)
-            {
-                equip.erase(it);
-                return 0;
-            }
-            return 1;
+            return -1;
         }
-        return -1;
+
+        EquipDesc item = equip[index];
+        if (count == -1)
+        {
+            item.set_count(0);
+        }
+        else
+        {
+            item.set_count(item.get_count() - count);
+            item.set_status(1.0f);
+        }
+
+        if (item.get_count() == 0)
+        {
+            equip.RemoveAt(index);
+            return 0;
+        }
+        return 1;
     }
 
     public EquipDesc? find_equipment_item(in CacheString hardpoint)
@@ -192,21 +170,7 @@ public partial class EquipDescList
 
     public EquipDesc? traverse_equipment_type(uint archID, EquipDesc? prev)
     {
-        foreach (EquipDesc item in equip)
-        {
-            if (item.get_arch_id() == archID)
-            {
-                if (prev == null)
-                {
-                    return item;
-                }
-                if (prev == item)
-                {
-                    prev = null;
-                }
-            }
-        }
-        return null;
+        return TraverseEquipmentType(equip, archID, prev);
     }
 
     public EquipDesc? find_matching_cargo(uint archID, int count, float status)
@@ -255,61 +219,34 @@ public partial class EquipDescList
 
 internal static partial class EquipDesc_cpp
 {
-
-    internal static int AddEquipmentItem(EquipDescList equipment, EquipDesc item, bool combine)
+    internal static EquipDesc? TraverseEquipmentType(List<EquipDesc> items, uint archID, EquipDesc? prev)
     {
-        if (combine)
+        foreach (EquipDesc item in items)
         {
-            EquipDesc? desc = null;
-            while ((desc = equipment.traverse_equipment_type(item.get_arch_id(), desc)) != null)
+            if (item.get_arch_id() == archID)
             {
-                if (desc.get_temporary() == item.get_temporary() && desc.get_owner() == item.get_owner() &&
-                    CRuntime.StrICmp(desc.get_hardpoint().get_string(), item.get_hardpoint().get_string()) == 0)
+                if (prev == null)
                 {
-                    if (desc.get_status() < 1.0f)
-                    {
-                        if (item.get_status() < 1.0f)
-                        {
-                            float status = desc.get_status() + item.get_status();
-                            int count = desc.get_count() + item.get_count();
-                            if (status < 1.0f)
-                            {
-                                desc.set_count(count - 1);
-                                desc.set_status(status);
-                            }
-                            else
-                            {
-                                desc.set_count(count);
-                                desc.set_status(status - 1.0f);
-                            }
-                        }
-                        else
-                        {
-                            desc.set_count(desc.get_count() + item.get_count());
-                        }
-                    }
-                    else
-                    {
-                        desc.set_count(desc.get_count() + item.get_count());
-                        desc.set_status(item.get_status());
-                    }
-                    return 1;
+                    return item;
+                }
+                if (prev == item)
+                {
+                    prev = null;
                 }
             }
         }
-        equipment.equip.push_back(item.Clone());
-        return 0;
+        return null;
     }
 
-    internal static int AddEquipmentItem(EquipDescVector equipment, EquipDesc item, bool combine)
+    internal static int AddEquipmentItem(List<EquipDesc> equipment, EquipDesc item, bool combine)
     {
         if (combine)
         {
             EquipDesc? desc = null;
-            while ((desc = equipment.traverse_equipment_type(item.get_arch_id(), desc)) != null)
+            while ((desc = TraverseEquipmentType(equipment, item.get_arch_id(), desc)) != null)
             {
                 if (desc.get_temporary() == item.get_temporary() && desc.get_owner() == item.get_owner() &&
-                    CRuntime.StrICmp(desc.get_hardpoint().get_string(), item.get_hardpoint().get_string()) == 0)
+                    string.Equals(desc.get_hardpoint().get_string(), item.get_hardpoint().get_string(), StringComparison.OrdinalIgnoreCase))
                 {
                     if (desc.get_status() < 1.0f)
                     {
@@ -342,7 +279,7 @@ internal static partial class EquipDesc_cpp
                 }
             }
         }
-        equipment.equip.push_back(item.Clone());
+        equipment.Add(item.Clone());
         return 0;
     }
 }

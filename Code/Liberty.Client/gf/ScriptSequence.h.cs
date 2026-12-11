@@ -1,8 +1,9 @@
 global using static Liberty.Client.ScriptSequence_h;
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
-public delegate void ScriptSequenceCallback(MsgArg user1, MsgArg user2, bool aborted);
+public delegate void ScriptSequenceCallback(bool aborted);
 
 public partial class SequenceScript
 {
@@ -106,11 +107,9 @@ public partial class ScriptSequence
         transition = value;
     }
 
-    public void set_callback(ScriptSequenceCallback? function, MsgArg user1, MsgArg user2)
+    public void set_callback(ScriptSequenceCallback? function)
     {
         callback = function;
-        this.user1 = user1;
-        this.user2 = user2;
     }
 
     public int binding_method;
@@ -131,8 +130,6 @@ public partial class ScriptSequence
     public bool skippable;
     public bool transition;
     public ScriptSequenceCallback? callback;
-    public MsgArg user1;
-    public MsgArg user2;
     public uint rtc;
     public uint location;
     public bool ended;
@@ -170,8 +167,8 @@ public partial class ScriptSequence
     public NN_OfferDialog? info_dialog;
     public CharacterBindings bindings = new();
     public string? name;
-    public StdList<SequenceObject> characters = new(() => new SequenceObject());
-    public StdList<SequenceObject> objects = new(() => new SequenceObject());
+    public List<SequenceObject> characters = [];
+    public List<SequenceObject> objects = [];
 }
 
 public partial class ScriptSequenceController : Event.Handler
@@ -187,7 +184,7 @@ public partial class ScriptSequenceController : Event.Handler
         fade_rate = rate;
     }
 
-    public StdList<ScriptSequence?> sequences = new();
+    public LinkedList<ScriptSequence> sequences = [];
     public float volume = 0.0f;
     public float last_volume = 0.0f;
     public float target_volume = 0.0f;

@@ -1,15 +1,21 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Handlers_cpp;
+
+public sealed partial class ContentModule
+{
+    internal readonly Dictionary<int, GcsHandler> s_handlers = new();
+}
 
 public static partial class Globals
 {
     public static GcsHandler? GetGcsHandler(int kind)
     {
-        StdMap<int, GcsHandler?>.Iterator it = s_handlers.find(kind);
-        if (it != s_handlers.end())
+        Dictionary<int, GcsHandler> handlers = ContentModule.Current.s_handlers;
+        if (handlers.TryGetValue(kind, out GcsHandler? existing))
         {
-            return it.Value.second;
+            return existing;
         }
 
         GcsHandler handler;
@@ -31,7 +37,7 @@ public static partial class Globals
                 return null;
         }
 
-        s_handlers[kind] = handler;
+        handlers[kind] = handler;
         return handler;
     }
 }
@@ -40,7 +46,7 @@ public partial class GcsHandlerList
 {
     public void add(int kind)
     {
-        handlers.push_back(GetGcsHandler(kind));
+        handlers.Add(GetGcsHandler(kind));
     }
 
     public virtual void receive(int message, object? data)
@@ -60,20 +66,20 @@ public partial class GcsHandlerList
         @event.npc = @event.system.find_npc_ship(hail.target);
         if (@event.player != null && @event.npc != null)
         {
-            GcsManager.instance.handle(@event);
+            ContentModule.Current.gcs_manager.handle(@event);
         }
     }
 }
 
 public partial class GcsPhantomHandler
 {
-    public void add(uint ship, long phantom, int seconds)
+    public void add(uint ship, object? phantom, int seconds)
     {
-        pending.push_back(new StdPair<long, uint>(phantom, ship));
+        pending.Enqueue((phantom, ship));
 
         Pub.Controller.TimerExpired expired = new(s_hail_timer);
-        expired.data = pending.back();
-        Pub.SetTimer(g_space_support_id, expired, (float)seconds);
+        expired.data = (phantom, ship);
+        Pub.SetTimer(ContentModule.Current.g_space_support_id, expired, (float)seconds);
     }
 
     public override void handle(int message, object? data)
@@ -83,34 +89,33 @@ public partial class GcsPhantomHandler
             case (int)CONTROLLER_MSG_TIMER_EXPIRED:
                 if (((Pub.Controller.TimerExpired)data).id == s_hail_timer)
                 {
-                    pending.pop_front();
+                    pending.Dequeue();
                 }
                 break;
 
             case (int)CONTROLLER_MSG_PHANTOM_ENTER:
             {
                 PhantomMessage enter = (PhantomMessage)data;
-                StdMap<uint, StdMap<object?, uint>>.Iterator system = phantoms.find(enter.system);
-                if (system == phantoms.end() || is_pending(enter.@object, ObjectSerial.Of(enter.phantom)))
+                if (!phantoms.TryGetValue(enter.system, out Dictionary<object, uint>? stations) ||
+                    is_pending(enter.@object, enter.phantom))
                 {
                     break;
                 }
 
-                StdMap<object?, uint>.Iterator station = system.Value.second.find(enter.phantom);
-                if (station == system.Value.second.end())
+                if (!stations.TryGetValue(enter.phantom, out uint station))
                 {
                     break;
                 }
 
-                add(enter.@object, ObjectSerial.Of(enter.phantom), HAIL_SECONDS);
+                add(enter.@object, enter.phantom, HAIL_SECONDS);
 
                 GcsStationHailEvent @event = new(GetSystemInfo(enter.system));
                 NpcShip? npc = @event.system.find_npc_ship(enter.@object);
                 if (npc != null && IsFormationLeader(npc) && npc.is_space_pop())
                 {
-                    @event.sender = station.Value.second;
+                    @event.sender = station;
                     @event.receiver = enter.@object;
-                    GcsManager.instance.handle(@event);
+                    ContentModule.Current.gcs_manager.handle(@event);
                 }
             }
             break;
@@ -127,14 +132,14 @@ public partial class GcsPhantomHandler
 
     public void create_phantoms(uint system)
     {
-        const uint types = OBJ_STATION | OBJ_CAPITAL;
+        const ObjectType types = OBJ_STATION | OBJ_CAPITAL;
         global::System.Span<uint> objects = stackalloc uint[64];
         uint count = 0;
         Pub.System.ScanObjects(system, objects, 64, new Vector(0.0f, 0.0f, 0.0f), -1.0f, types, ref count);
 
         for (uint i = 0; i < count; i++)
         {
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             Pub.SpaceObj.GetType(objects[(int)i], ref type);
             if ((type & types) == 0 || (type & OBJ_PLANET) != 0)
             {
@@ -155,7 +160,15 @@ public partial class GcsPhantomHandler
             Pub.SpaceObj.GetLocation(objects[(int)i], ref position, ref orientation);
             Pub.Phantom.Create(system, PHANTOM_RADIUS, position, OBJ_SHIPS, ref phantom);
             Pub.Phantom.SetActive(phantom, true);
-            phantoms[system][phantom] = objects[(int)i];
+            if (phantom != null)
+            {
+                if (!phantoms.TryGetValue(system, out Dictionary<object, uint>? stations))
+                {
+                    stations = new Dictionary<object, uint>();
+                    phantoms.Add(system, stations);
+                }
+                stations[phantom] = objects[(int)i];
+            }
         }
     }
 
@@ -163,26 +176,25 @@ public partial class GcsPhantomHandler
     {
         if (system != ALL_OBJECTS)
         {
-            StdMap<uint, StdMap<object?, uint>>.Iterator it = phantoms.find(system);
-            if (it != phantoms.end())
+            if (phantoms.TryGetValue(system, out Dictionary<object, uint>? stations))
             {
-                foreach (ref StdPair<object?, uint> station in it.Value.second)
+                foreach (object phantom in stations.Keys)
                 {
-                    Pub.Phantom.Destroy(station.first);
+                    Pub.Phantom.Destroy(phantom);
                 }
-                it.Value.second.clear();
+                stations.Clear();
             }
             return;
         }
 
-        foreach (ref StdPair<uint, StdMap<object?, uint>> entry in phantoms)
+        foreach (Dictionary<object, uint> stations in phantoms.Values)
         {
-            foreach (ref StdPair<object?, uint> station in entry.second)
+            foreach (object phantom in stations.Keys)
             {
-                Pub.Phantom.Destroy(station.first);
+                Pub.Phantom.Destroy(phantom);
             }
         }
-        phantoms.clear();
+        phantoms.Clear();
     }
 }
 
@@ -194,8 +206,7 @@ internal static partial class Handlers_cpp
     internal const float CHATTER_CHANCE = (float)(1.0f / 120.0f);
     internal const float CHATTER_RUMOR_CHANCE = (float)(1.0f / 30.0f);
     internal const float CHATTER_WING_CHANCE = 0.2f;
-    internal static uint s_hail_timer;
-    internal static StdMap<int, GcsHandler?> s_handlers = new();
+    internal const uint s_hail_timer = 1;
 
     public partial class GcsCombatHandler : GcsHandler
     {
@@ -207,8 +218,7 @@ internal static partial class Handlers_cpp
 
     internal static bool IsGroupTalking(NpcShip? npc)
     {
-        StdVector<NpcDirectives?> group = new();
-        CollectFollowers(group, npc.get_leader_id());
+        List<NpcDirectives?> group = CollectFollowers(npc.get_leader_id());
         foreach (NpcDirectives? ship in group)
         {
             if (ship.is_in_combat())
@@ -226,7 +236,7 @@ internal static partial class Handlers_cpp
         GcsCombatEvent @event = new(system, kind);
         @event.sender = sender;
         @event.receiver = receiver;
-        GcsManager.instance.handle(@event);
+        ContentModule.Current.gcs_manager.handle(@event);
     }
 
     public partial class GcsCombatHandler
@@ -245,8 +255,8 @@ internal static partial class Handlers_cpp
                     }
 
                     SystemInfo? system = GetSystemInfo(damage.system);
-                    uint type = 0;
-                    if (Pub.SpaceObj.GetType(damage.@object, ref type) != 0 ||
+                    ObjectType type = OBJ_NONE;
+                    if (!Pub.SpaceObj.GetType(damage.@object, ref type) ||
                         !CanSendGcsLine(6, system, damage.inflictor, damage.@object))
                     {
                         break;
@@ -262,7 +272,7 @@ internal static partial class Handlers_cpp
                         @event.sender = damage.inflictor;
                         @event.receiver = damage.@object;
                         @event.health = health;
-                        GcsManager.instance.handle(@event);
+                        ContentModule.Current.gcs_manager.handle(@event);
                     }
                 }
                 break;
@@ -275,7 +285,7 @@ internal static partial class Handlers_cpp
                     {
                         GcsCombatEvent @event = new(system, 7);
                         @event.receiver = fuse.@object;
-                        fuse.time = GcsManager.instance.handle(@event);
+                        fuse.time = ContentModule.Current.gcs_manager.handle(@event);
                         AddGcsHistory(7, 0, fuse.@object);
                     }
                 }
@@ -312,7 +322,7 @@ internal static partial class Handlers_cpp
                     {
                         GcsCombatEvent @event = new(system, 7);
                         @event.sender = destroyed.killer;
-                        GcsManager.instance.handle(@event);
+                        ContentModule.Current.gcs_manager.handle(@event);
                         AddGcsHistory(7, destroyed.killer, destroyed.@object);
                     }
                 }
@@ -346,7 +356,7 @@ internal static partial class Handlers_cpp
                         case 2:
                             if (CanSendGcsLine(11, system, state.sender, state.receiver))
                             {
-                                uint type = 0;
+                                ObjectType type = OBJ_NONE;
                                 Pub.SpaceObj.GetType(state.sender, ref type);
                                 if ((type & OBJ_SHIPS) != 0)
                                 {
@@ -356,7 +366,7 @@ internal static partial class Handlers_cpp
                                     @event.detail = (int)state.type;
                                     @event.sender = state.sender;
                                     @event.receiver = state.receiver;
-                                    GcsManager.instance.handle(@event);
+                                    ContentModule.Current.gcs_manager.handle(@event);
                                 }
                             }
                             break;
@@ -371,7 +381,7 @@ internal static partial class Handlers_cpp
                                 @event.detail = (int)state.type;
                                 @event.sender = state.sender;
                                 @event.receiver = state.receiver;
-                                GcsManager.instance.handle(@event);
+                                ContentModule.Current.gcs_manager.handle(@event);
                             }
                             break;
                     }
@@ -402,7 +412,7 @@ internal static partial class Handlers_cpp
                         GcsCombatEvent @event = new(system, 14);
                         @event.sender = flee.ship;
                         @event.detail = (int)flee.@object;
-                        GcsManager.instance.handle(@event);
+                        ContentModule.Current.gcs_manager.handle(@event);
                     }
                 }
                 break;
@@ -410,7 +420,7 @@ internal static partial class Handlers_cpp
                 case CONTENT_MSG_FRIENDLY_FIRE:
                 {
                     AngerMessage fire = (AngerMessage)data;
-                    if (fire.hostile == 0)
+                    if (!fire.hostile)
                     {
                         SystemInfo? system = GetSystemInfo(fire.system);
                         if (CanSendGcsLine(15, system, fire.playerShip, fire.@object))
@@ -447,10 +457,10 @@ internal static partial class Handlers_cpp
             }
 
             VectorSet<MPlayer?> talked = new();
-            for (StdMap<uint, MPlayer?>.Iterator it = g_players.begin(); it != g_players.end(); ++it)
+            foreach (KeyValuePair<uint, MPlayer?> it in ContentModule.Current.g_players)
             {
-                MPlayer? player = it.Value.second;
-                if (!player.has_ship() || talked.contains(player) || !RandomChance(CHATTER_CHANCE))
+                MPlayer? player = it.Value;
+                if (!player.has_ship() || talked.Contains(player) || !RandomChance(CHATTER_CHANCE))
                 {
                     continue;
                 }
@@ -462,37 +472,36 @@ internal static partial class Handlers_cpp
                 }
 
                 SystemInfo? system = ship.get_system();
-                StdVector<NpcShip?> candidates = new();
-                candidates.reserve(system.ships.size());
+                List<NpcShip?> candidates = new();
                 foreach (NpcShip? npc in system.ships)
                 {
                     if (npc.is_space_pop() && !IsFollower(npc) && !npc.is_in_combat())
                     {
-                        candidates.push_back(npc);
+                        candidates.Add(npc);
                     }
                 }
 
                 NpcShip? partner = null;
                 Vector position = ship.get_position();
-                while (partner == null && !candidates.empty())
+                while (partner == null && candidates.Count > 0)
                 {
-                    StdVector<NpcShip?>.Iterator candidate = candidates.begin() + RandomIndex(candidates.size());
-                    Vector npc_position = candidate.Value.get_position();
-                    if ((position - npc_position).MagnitudeSquared() < CHATTER_DISTANCE_SQUARED && !IsGroupTalking(candidate.Value))
+                    int candidate = RandomIndex(candidates.Count);
+                    Vector npc_position = candidates[candidate].get_position();
+                    if ((position - npc_position).MagnitudeSquared() < CHATTER_DISTANCE_SQUARED && !IsGroupTalking(candidates[candidate]))
                     {
-                        partner = candidate.Value;
-                        for (StdMap<uint, MPlayer?>.Iterator other = g_players.begin(); other != g_players.end(); ++other)
+                        partner = candidates[candidate];
+                        foreach (KeyValuePair<uint, MPlayer?> other in ContentModule.Current.g_players)
                         {
-                            if (!talked.contains(other.Value.second) && other.Value.second.has_ship() &&
-                                (other.Value.second.get_ship().get_position() - npc_position).MagnitudeSquared() < CHATTER_DISTANCE_SQUARED)
+                            if (!talked.Contains(other.Value) && other.Value.has_ship() &&
+                                (other.Value.get_ship().get_position() - npc_position).MagnitudeSquared() < CHATTER_DISTANCE_SQUARED)
                             {
-                                talked.insert(other.Value.second);
+                                talked.AddUnique(other.Value);
                             }
                         }
                     }
                     else
                     {
-                        candidates.erase(candidate);
+                        candidates.RemoveAt(candidate);
                     }
                 }
 
@@ -516,7 +525,7 @@ internal static partial class Handlers_cpp
                 {
                     @event.variant = 0;
                 }
-                GcsManager.instance.handle(@event);
+                ContentModule.Current.gcs_manager.handle(@event);
             }
         }
     }

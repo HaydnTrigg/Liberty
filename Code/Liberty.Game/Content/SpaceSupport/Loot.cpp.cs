@@ -1,22 +1,22 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Loot_cpp;
 
 public partial class SpaceSupport
 {
     public void make_loot(SystemInfo? system, uint ship, EquipDescVector loot, bool phantom)
     {
-        StdVector<EquipDesc> items = loot.equip;
+        List<EquipDesc> items = loot.equip;
 
-        Std.sort(items.begin(), items.end(), LootLess);
-        for (StdVector<EquipDesc>.Iterator it = items.begin(); it != items.end(); ++it)
+        items.SortAsVisualCpp((a, b) => a.get_arch_id() < b.get_arch_id());
+        for (int index = 0; index < items.Count; index++)
         {
-            StdVector<EquipDesc>.Iterator next = it + 1;
-
-            while (next != items.end() && next.Value.get_arch_id() == it.Value.get_arch_id())
+            EquipDesc item = items[index];
+            while (index + 1 < items.Count && items[index + 1].get_arch_id() == item.get_arch_id())
             {
-                it.Value.set_count(it.Value.get_count() + next.Value.get_count());
-                next = items.erase(next);
+                item.set_count(item.get_count() + items[index + 1].get_count());
+                items.RemoveAt(index + 1);
             }
         }
 
@@ -27,7 +27,7 @@ public partial class SpaceSupport
             return;
         }
 
-        StdVector<MPlayer?> players = new();
+        List<MPlayer?> players = new();
         float worth = 0.0f;
 
         system.get_players_near(npc.get_position(), LOOT_PLAYER_RANGE, players);
@@ -36,13 +36,13 @@ public partial class SpaceSupport
             worth += player!.get_worth();
         }
 
-        for (StdVector<EquipDesc>.Iterator it = items.begin(); it != items.end(); ++it)
+        foreach (EquipDesc item in items)
         {
             int total_worth = FloatToInt(worth);
             uint good = 0;
             bool commodity = false;
 
-            Pub.TranslateArchToGood(it.Value.get_arch_id(), ref good);
+            Pub.TranslateArchToGood(item.get_arch_id(), ref good);
             Pub.IsCommodity(good, ref commodity);
 
             LootProps? props = FindLootProps(good);
@@ -52,7 +52,7 @@ public partial class SpaceSupport
                 props = commodity ? FindDefaultCommodityLoot() : FindDefaultEquipmentLoot();
             }
 
-            int item_count = it.Value.get_count();
+            int item_count = item.get_count();
             int count = 0;
 
             if (total_worth >= props!.min_worth)
@@ -81,13 +81,13 @@ public partial class SpaceSupport
                 count = props.max_drop_large < drop ? props.max_drop_large : drop;
             }
 
-            it.Value.set_status((float)(Globals.RandomFraction() * 0.3f + 0.5));
-            it.Value.set_count(count);
+            item.set_status((float)(Globals.RandomFraction() * 0.3f + 0.5));
+            item.set_count(count);
         }
 
         if (phantom && npc.is_npc_ship() && npc.get_affiliation() != NO_PHANTOM_LOOT_AFFILIATION)
         {
-            StdVector<PhantomLoot?> phantoms = new();
+            List<PhantomLoot?> phantoms = new();
 
             GetPhantomLoot(((NpcShip)npc).get_rank(), phantoms);
             foreach (PhantomLoot? loot_type in phantoms)
@@ -98,7 +98,7 @@ public partial class SpaceSupport
 
                     item.set_arch_id(loot_type.nickname.get_id());
                     item.set_count((int)RandomRange(loot_type.min_drop, loot_type.max_drop));
-                    items.push_back(item);
+                    items.Add(item);
                 }
             }
         }
@@ -114,9 +114,9 @@ public partial class SpaceSupport
 
         EquipDescVector loot = new();
 
-        loot.equip.push_back(message.item.Clone());
+        loot.equip.Add(message.item.Clone());
         make_loot(GetSystemInfo(message.system), message.@object, loot, false);
-        message.item.CopyFrom(loot.equip.front());
+        message.item.CopyFrom(loot.equip[0]);
     }
 }
 
@@ -124,9 +124,4 @@ internal static partial class Loot_cpp
 {
     internal const float LOOT_PLAYER_RANGE = 5000.0f;
     internal const uint NO_PHANTOM_LOOT_AFFILIATION = 0x62E8;
-
-    internal static bool LootLess(EquipDesc a, EquipDesc b)
-    {
-        return a.get_arch_id() < b.get_arch_id();
-    }
 }

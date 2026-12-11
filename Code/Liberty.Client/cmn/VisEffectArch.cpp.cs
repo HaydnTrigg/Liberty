@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.VisEffectArch_cpp;
 
@@ -16,7 +18,7 @@ public partial class VisEffectArch
         }
         else if (ini.is_value("textures"))
         {
-            textures.push_back(new UniqueCacheString(ini.get_value_string()));
+            textures.Add(new UniqueCacheString(ini.get_value_string()));
         }
     }
 
@@ -25,19 +27,19 @@ public partial class VisEffectArch
 
         if (references <= 0)
         {
-            if (materials.size() != textures.size())
+            if (materials.Count != textures.Count)
             {
                 release_textures();
                 load_textures();
             }
 
-            if (CRuntime.CharAt(alchemy.value, 0) != 0)
+            if (alchemy.value.Length != 0)
             {
                 library = ALELib.Load(alchemy);
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/cmn/VisEffectArch.cpp", 214, "[VisEffect]: Missing ale file name!");
+                GameLog.Error("Lancer/cmn/VisEffectArch.cpp(214) : *** ERROR: [VisEffect]: Missing ale file name!");
             }
         }
 
@@ -54,23 +56,18 @@ public partial class VisEffectArch
 
     public void load_textures()
     {
-        bool loaded = false;
-
-        StdVector<UniqueCacheString>.Iterator it = textures.begin();
-        while (it != textures.end())
+        for (int i = 0; i < textures.Count;)
         {
-            MaterialLibEntry? lib = MaterialLib_Load(it.Value, true, -1);
-            loaded = lib != null;
-            if (loaded)
+            MaterialLibEntry? lib = MaterialLib_Load(textures[i], true, -1);
+            if (lib != null)
             {
-                materials.push_back(lib);
-                ++it;
+                materials.Add(lib);
+                i++;
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: [VisEffect] %s: Failed to load texture library: %s.  Removing from txm list.",
-                    "Lancer/cmn/VisEffectArch.cpp", 250, "temp", it.Value.value);
-                it = textures.erase(it);
+                GameLog.Error($"Lancer/cmn/VisEffectArch.cpp(250) : *** ERROR: [VisEffect] temp: Failed to load texture library: {textures[i].value}.  Removing from txm list.");
+                textures.RemoveAt(i);
             }
         }
     }
@@ -233,7 +230,7 @@ public static partial class Globals
         EffectLOD? lod = null;
         for (int i = EFT_LOD_TRAIL; i < EFT_LOD_NUM_TYPES; i++)
         {
-            if (CRuntime.StrICmp(type, VisEffectArch_ReadLod_names[i]) == 0)
+            if (string.Equals(type, VisEffectArch_ReadLod_names[i], StringComparison.OrdinalIgnoreCase))
             {
                 lod = lods[i];
                 break;
@@ -242,7 +239,7 @@ public static partial class Globals
 
         if (lod == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: invalid LOD type (%s)", "Lancer/cmn/VisEffectArch.cpp", 100, type);
+            GameLog.Error($"Lancer/cmn/VisEffectArch.cpp(100) : *** ERROR: invalid LOD type ({type})");
             return;
         }
 
@@ -272,7 +269,11 @@ public static partial class Globals
             if (ini.is_value("nickname"))
             {
                 CacheString nickname = new(ini.get_value_string());
-                arch = effects[nickname];
+                if (!effects.TryGetValue(nickname.value, out arch))
+                {
+                    arch = new VisEffectArch();
+                    effects.Add(nickname.value, arch);
+                }
                 arch.nickname = nickname;
             }
             else if (arch != null)
@@ -296,19 +297,18 @@ public static partial class Globals
 
     public static VisEffectArch? VisEffectArch_Find(in CacheString nickname)
     {
-        var it = effects.find(nickname);
-        return it != effects.end() ? it.Value.second : null;
+        return effects.GetValueOrDefault(nickname.value);
     }
 
     public static void VisEffectArch_Shutdown()
     {
-        if (ClientDALib.Alchemy != null)
+        if (RenderHost.Alchemy != null)
         {
-            ClientDALib.Alchemy.Nodes.ClearNodes();
+            RenderHost.Alchemy.Nodes.ClearNodes();
         }
-        if (ClientDALib.FxEffectLibrary != null)
+        if (RenderHost.Alchemy?.Runtime.EffectLibrary != null)
         {
-            ClientDALib.FxEffectLibrary.Shutdown();
+            RenderHost.Alchemy.Runtime.EffectLibrary.Shutdown();
         }
     }
 
@@ -321,7 +321,11 @@ public static partial class Globals
             if (ini.is_value("nickname"))
             {
                 CacheString nickname = new(ini.get_value_string());
-                beam = beams[nickname];
+                if (!beams.TryGetValue(nickname.value, out beam))
+                {
+                    beam = new VisBeamArch();
+                    beams.Add(nickname.value, beam);
+                }
                 beam.nickname = nickname;
                 if (ini.is_header("BeamSpear"))
                 {
@@ -346,8 +350,7 @@ public static partial class Globals
 
     public static VisBeamArch? VisBeamArch_Find(in CacheString nickname)
     {
-        var it = beams.find(nickname);
-        return it != beams.end() ? it.Value.second : null;
+        return beams.GetValueOrDefault(nickname.value);
     }
 
     public static void CensusVisEffects(CensusWriter census)
@@ -355,34 +358,34 @@ public static partial class Globals
         census.section("client.effect_lod");
         for (int type = EFT_LOD_TRAIL; type < EFT_LOD_NUM_TYPES; type++)
         {
-            using CensusScope scope = new(census, "effect_lod[%d]", type);
+            using CensusScope scope = new(census, $"effect_lod[{type}]");
             census.real("max_lod_screen_size", lods[type].max_lod_screen_size);
             census.real("min_lod_screen_size", lods[type].min_lod_screen_size);
             census.real("min_screen_size", lods[type].min_screen_size);
         }
 
         census.section("client.vis_effect");
-        foreach (VisEffectArch? effect in ByNickname(effects))
+        foreach (VisEffectArch effect in effects.Values)
         {
-            using CensusScope scope = new(census, "vis_effect %s", effect!.nickname.value);
+            using CensusScope scope = new(census, $"vis_effect {effect.nickname.value}");
             census.integer("effect_crc", effect.effect_crc);
             census.text("alchemy", effect.alchemy.value);
-            census.integer("textures.count", (long)effect.textures.size());
-            for (int i = 0; i < effect.textures.size(); i++)
+            census.integer("textures.count", effect.textures.Count);
+            for (int i = 0; i < effect.textures.Count; i++)
             {
-                using CensusScope element = new(census, "textures[%u]", (uint)i);
+                using CensusScope element = new(census, $"textures[{(uint)i}]");
                 census.text("", effect.textures[i].value);
             }
         }
         {
             using CensusScope scope = new(census, "vis_effect");
-            census.integer("count", (long)effects.size());
+            census.integer("count", effects.Count);
         }
 
         census.section("client.vis_beam");
-        foreach (VisBeamArch? beam in ByNickname(beams))
+        foreach (VisBeamArch beam in beams.Values)
         {
-            using CensusScope scope = new(census, "vis_beam %s", beam!.nickname.value);
+            using CensusScope scope = new(census, $"vis_beam {beam.nickname.value}");
             census.integer("type", beam.type);
             census.integer("head_texture", beam.head_texture);
             census.integer("trail_texture", beam.trail_texture);
@@ -403,22 +406,14 @@ public static partial class Globals
             census.real("flash_size", beam.flash_size);
         }
         using CensusScope scope2 = new(census, "vis_beam");
-        census.integer("count", (long)beams.size());
+        census.integer("count", beams.Count);
     }
 }
 
 internal static partial class VisEffectArch_cpp
 {
-    public partial class CacheStringLess
-    {
-        public bool Invoke(in CacheString a, in CacheString b)
-        {
-            return string.CompareOrdinal(a.value, b.value) < 0;
-        }
-    }
-
-    internal static StdMap<CacheString, VisEffectArch> effects = new(StdLess.Create<CacheString>((a, b) => new CacheStringLess().Invoke(a, b)), () => new VisEffectArch());
-    internal static StdMap<CacheString, VisBeamArch> beams = new(StdLess.Create<CacheString>((a, b) => new CacheStringLess().Invoke(a, b)), () => new VisBeamArch());
+    internal static SortedDictionary<string, VisEffectArch> effects = new(StringComparer.Ordinal);
+    internal static SortedDictionary<string, VisBeamArch> beams = new(StringComparer.Ordinal);
 
     public partial class EffectLOD
     {
@@ -450,32 +445,4 @@ internal static partial class VisEffectArch_cpp
     }
 
     internal static EffectLOD[] lods = Arrays.New<EffectLOD>(7);
-
-    internal static StdVector<VisBeamArch?> ByNickname(StdMap<CacheString, VisBeamArch> entries)
-    {
-        StdVector<VisBeamArch?> sorted = new();
-        foreach (ref var entry in entries)
-        {
-            sorted.push_back(entry.second);
-        }
-        Std.sort(sorted.begin(), sorted.end(), (VisBeamArch? a, VisBeamArch? b) =>
-        {
-            return string.CompareOrdinal(a!.nickname.value, b!.nickname.value) < 0;
-        });
-        return sorted;
-    }
-
-    internal static StdVector<VisEffectArch?> ByNickname(StdMap<CacheString, VisEffectArch> entries)
-    {
-        StdVector<VisEffectArch?> sorted = new();
-        foreach (ref var entry in entries)
-        {
-            sorted.push_back(entry.second);
-        }
-        Std.sort(sorted.begin(), sorted.end(), (VisEffectArch? a, VisEffectArch? b) =>
-        {
-            return string.CompareOrdinal(a!.nickname.value, b!.nickname.value) < 0;
-        });
-        return sorted;
-    }
 }

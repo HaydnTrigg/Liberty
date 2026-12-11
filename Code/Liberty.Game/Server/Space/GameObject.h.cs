@@ -91,10 +91,10 @@ public abstract partial class GameObject : IObjInspectImpl
         return starSystem;
     }
 
-    public StdList<uint> flaggedFor = new();
+    public global::System.Collections.Generic.List<uint> flaggedFor = new();
     public double lastDamageTime;
     public StarSystem? starSystem;
-    public StdList<Invulnerability> invulnerabilities = new();
+    public global::System.Collections.Generic.List<Invulnerability> invulnerabilities = new();
     public bool invulnerable;
     public bool playerProof;
     public float maxHitPtsLoss;

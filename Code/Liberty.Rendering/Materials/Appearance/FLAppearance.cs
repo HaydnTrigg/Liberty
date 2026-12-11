@@ -126,7 +126,7 @@ public sealed class FLAppearance : IMaterialInstances
     public void RenderBackdrop(IRenderCamera camera, nint instance)
     {
         cameraProxy.Begin(camera, true, false, Pipeline);
-        renderer.RenderInstance(cameraProxy, instance, 1.0f, 0, null, materials[(int)AppearanceMaterial.Backdrop]);
+        renderer.RenderInstance(cameraProxy, instance, 1.0f, RenderFlags.None, null, materials[(int)AppearanceMaterial.Backdrop]);
         cameraProxy.End(Pipeline);
     }
 
@@ -179,7 +179,7 @@ public sealed class FLAppearance : IMaterialInstances
         }
 
         MaterialStates.SetRenderStates(pipeline, MaterialStates.RenderUnlitAlphaBlend);
-        PipelineAccess.SetModelView(pipeline, camera.InverseTransform);
+        pipeline.SetModelView(camera.InverseTransform);
 
         {
             using ScopedRenderState zFunction = new(pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
@@ -198,16 +198,16 @@ public sealed class FLAppearance : IMaterialInstances
 
     private void DrawShadowQuads(RenderPipeline pipeline, ReadOnlySpan<AppearanceInstance> instances, bool useBounds, bool lift, bool grow, bool fade)
     {
-        if (pipeline.AcquireVertexBuffer(VertexFormat.Xyz | VertexFormat.Diffuse | 1u << VertexFormat.TextureCountShift, (uint)(instances.Length * 6), out VertexAcquire acquire) == GraphicsResult.Ok)
+        if (pipeline.AcquireVertexBuffer(VertexFormat.Xyz | VertexFormat.Diffuse | VertexFormat.Texture1, (uint)(instances.Length * 6), out VertexAcquire acquire) == GraphicsResult.Ok)
         {
-            uint format = acquire.VertexFormat;
+            VertexFormat format = acquire.VertexFormat;
             int vertexSize = MaterialVertexFormat.SizeOf(format);
             int colorOffset = MaterialVertexFormat.ColorOffset(format);
             int mapOffset = MaterialVertexFormat.TexCoordOffset(format);
-            Span<byte> memory = PipelineAccess.Locked<byte>(PipelineAccess.Memory(acquire), instances.Length * 6 * vertexSize);
+            Span<byte> memory = acquire.Data.Span[..(instances.Length * 6 * vertexSize)];
             uint written = 0;
-            Span<float> box = stackalloc float[6];
-            Span<Vector> corners = stackalloc Vector[4];
+            Span<float> box = new float[6];
+            Span<Vector> corners = new Vector[4];
 
             foreach (AppearanceInstance shadow in instances)
             {

@@ -5,7 +5,7 @@ public partial class EffectArch
 {
     public partial class LightEffect
     {
-        public string name { get; set => field = Text.Fit(value, 31); } = "";
+        public string name = "";
         public float range_scale;
         public float time_scale;
     }
@@ -24,7 +24,6 @@ public partial class EffectArch
         get => (uint)(lgt_color.r | (lgt_color.g << 8) | (lgt_color.b << 16) | (lgt_color.a << 24));
         set => lgt_color.set_rgba((byte)value, (byte)(value >> 8), (byte)(value >> 16), (byte)(value >> 24));
     }
-    public bool looping { get => (flags & 0x1) != 0; set => flags = (flags & ~0x1u) | (value ? 1u : 0u); }
-    public uint flags;
+    public bool looping;
     public int refs;
 }

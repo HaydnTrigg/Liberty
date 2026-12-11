@@ -1,8 +1,8 @@
 using System;
 using Liberty.Engine.Components;
 using Liberty.Engine.Mathematics;
-using Liberty.Engine.Thorn;
 using Liberty.Files.Ini;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
 
@@ -36,8 +36,8 @@ internal static class FxMath
         uint angleSign = BitConverter.SingleToUInt32Bits(angle) & 0x80000000;
         float quarters = Math.Abs(angle) * 0.63661975f;
         float cosQuarters = quarters + 1.0f;
-        int cosTurns = CRuntime.Truncate(cosQuarters);
-        int sinTurns = CRuntime.Truncate(quarters);
+        int cosTurns = FloatConversion.DoubleToInt(cosQuarters);
+        int sinTurns = FloatConversion.DoubleToInt(quarters);
 
         uint cosSign = ((uint)cosTurns << 30) & 0x80000000;
         uint sinSign = (((uint)sinTurns << 30) & 0x80000000) ^ angleSign;

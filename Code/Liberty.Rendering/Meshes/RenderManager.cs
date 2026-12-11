@@ -10,29 +10,34 @@ using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
 
-public static class RenderFlags
+[Flags]
+public enum RenderFlags : uint
 {
-    public const uint RelativeLod = 0x0008;
+    None = 0,
 
-    public const uint TranslateFirst = 0x0010;
+    RelativeLod = 0x0008,
 
-    public const uint TransformLocal = 0x0020;
+    TranslateFirst = 0x0010,
 
-    public const uint DontRecurseTransform = 0x0040;
+    TransformLocal = 0x0020,
 
-    public const uint SameLod = 0x0080;
+    LocalScale = TranslateFirst | TransformLocal,
 
-    public const uint DontCullFaces = 0x0200;
+    DontRecurseTransform = 0x0040,
 
-    public const uint DontCullFrustum = 0x0100;
+    SameLod = 0x0080,
 
-    public const uint DontClip = 0x1000;
+    DontCullFrustum = 0x0100,
 
-    public const uint DontRenderChildren = 0x2000;
+    DontCullFaces = 0x0200,
 
-    public const uint DontSort = 0x4000;
+    DontClip = 0x1000,
 
-    public const uint NoVertexBuffer = 0x8000;
+    DontRenderChildren = 0x2000,
+
+    DontSort = 0x4000,
+
+    NoVertexBuffer = 0x8000,
 }
 
 public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderComponent> components)
@@ -129,7 +134,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         return Find(archetype)?.AtDistance(lodFraction) is RenderLevel level && level.Component.GetCentroid(level.Archetype, out centroid);
     }
 
-    public Visibility RenderInstance(IRenderCamera camera, nint instance, float lodFraction, uint flags, Transform? modifier, IMaterial? material)
+    public Visibility RenderInstance(IRenderCamera camera, nint instance, float lodFraction, RenderFlags flags, Transform? modifier, IMaterial? material)
     {
         if (lodFraction < 0.0f)
         {
@@ -175,7 +180,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         {
             int levelCount = renderArchetype.Levels.Length;
             int lod = -1;
-            uint componentFlags = flags;
+            RenderFlags componentFlags = flags;
             if ((flags & RenderFlags.SameLod) != 0)
             {
                 if (renderArchetype.CurrentLod < levelCount)

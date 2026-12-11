@@ -7,7 +7,7 @@ public partial class CCounterMeasure
     {
     }
 
-    public override int update(float delta, uint flags)
+    public override int update(float delta, UpdateFlags flags)
     {
         return base.update(delta, flags);
     }
@@ -20,7 +20,7 @@ public partial class CCounterMeasure
     public override void init_physics(in Vector velocity, in Vector angular_velocity)
     {
         PhySys.CreateParms parms = new();
-        parms.collisionGroup = CRuntime._itoa((int)owner, 24);
+        parms.collisionGroup = PhySys.CollisionGroupOf(owner);
         parms.unmoveable = false;
         parms.mass = countermeasure_arch().mass;
         parms.linearDamping = countermeasure_arch().linearDrag / countermeasure_arch().mass;

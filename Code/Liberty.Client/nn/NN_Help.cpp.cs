@@ -1,10 +1,15 @@
 
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Liberty.Files.Text;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_Help_cpp;
 
 public partial class NN_Help
 {
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         uint targetID = 0;
         bool hasTarget = false;
@@ -47,7 +52,7 @@ public partial class NN_Help
             }
 
             RenderDisplayList list = new();
-            list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+            list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
             if (Player_InBase())
             {
                 uint name = locationController.get_base_name();
@@ -63,10 +68,10 @@ public partial class NN_Help
                     LoadResourceString(systemName, ref secondText, neuroNetBufferSize / 2);
                     NeuroNet_Write(neuroNetBuffer, second, neuroNetBufferSize / 2, secondText);
                     NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize,
-                        CFormat.Swprintf(format, NeuroNet_Buffer(), NeuroNet_Read(neuroNetBuffer, second)));
+                        ResourceFormat.FormatWide(format, NeuroNet_Buffer(), NeuroNet_Read(neuroNetBuffer, second)));
                     AppendNeuroNetText(list);
 
-                    byte visit = 0;
+                    VisitFlags visit = VisitFlags.NONE;
                     uint @base = Player_GetBase();
                     uint ids = FindBaseInfocard(system, @base, ref visit);
                     if (ids != 0)
@@ -76,11 +81,11 @@ public partial class NN_Help
                         InfocardMapEntry? entry = null;
                         if (InfocardMap_Find((int)ids, ref entry))
                         {
-                            bool goods = (visit & VISITED_COMMODITIES) != 0 && entry!.tradesGoods != 0;
-                            bool equipment = (visit & VISITED_EQUIPMENT) != 0 && entry!.tradesEquipment != 0;
-                            bool ships = (visit & VISITED_SHIPS) != 0 && entry!.tradesShips != 0;
+                            bool goods = (visit & VisitFlags.COMMODITIES) != 0 && entry!.tradesGoods != 0;
+                            bool equipment = (visit & VisitFlags.EQUIPMENT) != 0 && entry!.tradesEquipment != 0;
+                            bool ships = (visit & VisitFlags.SHIPS) != 0 && entry!.tradesShips != 0;
                             NN_Help_AppendBaseTrade(list, @base, goods, equipment, ships);
-                            if ((visit & VISITED_INFO) != 0 && entry!.infocard != 0)
+                            if ((visit & VisitFlags.INFO) != 0 && entry!.infocard != 0)
                             {
                                 AppendText(list, RICHTEXT_PARAGRAPH);
                                 RichText_ReadInfocard(entry.infocard, list);
@@ -101,7 +106,7 @@ public partial class NN_Help
                     LoadResourceString(0x561, ref buffer, neuroNetBufferSize);
                     NeuroNet_Write(neuroNetBuffer, 0, neuroNetBufferSize, buffer);
                     NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text() + NeuroNet_Buffer());
-                    NavMap_GetGridSquare(player.get_position(), ref buffer, neuroNetBufferSize);
+                    NavMap_GetGridSquare(player.get_position(), ref buffer);
                     NeuroNet_Write(neuroNetBuffer, 0, neuroNetBufferSize, buffer);
                     NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text() + NeuroNet_Buffer());
                     AppendNeuroNetText(list);
@@ -125,17 +130,17 @@ public partial class NN_Help
         return base.setup(parent, param);
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
-        if (message == WIN_CLICKED && wParam == MsgArg.Of(closeButton))
+        if (message == WIN_CLICKED && sender == closeButton)
         {
             NeuroNet_CloseWindow();
-            return 1;
+            return true;
         }
-        return 0;
+        return false;
     }
 
-    public override bool handle_command(int command, MsgArg wParam, MsgArg lParam)
+    public override bool handle_command(int command, WinControl? sender, int value)
     {
         if (command == WIN_COMMAND_HIDE)
         {
@@ -143,7 +148,7 @@ public partial class NN_Help
             Win3D_Destroy(this);
             return true;
         }
-        return base.handle_command(command, wParam, lParam);
+        return base.handle_command(command, sender, value);
     }
 
     public void show_object(GameObject? @object)
@@ -159,19 +164,19 @@ public partial class NN_Help
         }
 
         uint infocard = 0;
-        uint type = simple.type;
+        ObjectType type = simple.type;
         RenderDisplayList list = new();
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
-        byte visit = HUD_GetVisitFlags(simple);
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        VisitFlags visit = HUD_GetVisitFlags(simple);
         string name = "";
 
-        if ((visit & VISITED_SEEN) == 0)
+        if ((visit & VisitFlags.SEEN) == 0)
         {
             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, "");
             LoadName(HUD_GetTypeName(simple), ref name);
             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text() + name);
             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text()!.ToUpperInvariant());
-            title!.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+            title!.replace_text(NeuroNet_Text());
             string loaded = "";
             LoadResourceString(0xD6EF, ref loaded, neuroNetBufferSize);
             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, loaded);
@@ -183,7 +188,7 @@ public partial class NN_Help
             LoadName(Ship_GetObjectName(simple), ref name);
             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text() + name);
             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text()!.ToUpperInvariant());
-            title!.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+            title!.replace_text(NeuroNet_Text());
 
             NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, "");
             GameObject? player = Space_GetPlayer();
@@ -222,10 +227,7 @@ public partial class NN_Help
                 AppendPercent(FloatToInt(simple.get_hit_pts() / max * 100.0f));
                 if ((simple.objectClass & CObject.Class.CEQOBJ_MASK) == CObject.Class.CEQOBJ_MASK)
                 {
-                    float capacity = 0.0f;
-                    float strength = 0.0f;
-                    HUD_GetShieldPoints((CEqObj)simple, ref capacity, ref strength,
-                        ref global::System.Runtime.CompilerServices.Unsafe.NullRef<bool>());
+                    HUD_GetShieldPoints((CEqObj)simple, out float capacity, out float strength, out _);
                     if (capacity > 0.0f)
                     {
                         AppendString(0x464);
@@ -264,7 +266,7 @@ public partial class NN_Help
                     if (isPlayer)
                     {
                         AppendString(0x465);
-                        NeuroNet_Write(neuroNetBuffer, 0, neuroNetBufferSize, CFormat.Swprintf("%d\n", index + 1));
+                        NeuroNet_Write(neuroNetBuffer, 0, neuroNetBufferSize, $"{(index + 1)}\n");
                         NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text() + NeuroNet_Buffer());
                     }
                     else
@@ -284,7 +286,7 @@ public partial class NN_Help
 
             if ((type & OBJ_LOOT) != 0)
             {
-                title.handle_message(TEXT_SET_TEXT, NeuroNet_Text(), 0);
+                title.replace_text(NeuroNet_Text());
                 CLoot? loot = CLoot.cast(@object.CBase_state.cobj);
                 if (loot != null)
                 {
@@ -326,12 +328,12 @@ public partial class NN_Help
                     InfocardMapEntry? entry = null;
                     if (InfocardMap_Find((int)ids, ref entry) && @base != 0)
                     {
-                        bool goods = (visit & VISITED_COMMODITIES) != 0;
-                        bool equipment = (visit & VISITED_EQUIPMENT) != 0;
-                        bool ships = (visit & VISITED_SHIPS) != 0;
+                        bool goods = (visit & VisitFlags.COMMODITIES) != 0;
+                        bool equipment = (visit & VisitFlags.EQUIPMENT) != 0;
+                        bool ships = (visit & VisitFlags.SHIPS) != 0;
                         NN_Help_AppendBaseTrade(list, @base, goods, equipment, ships);
                         AppendText(list, "\n");
-                        if ((visit & VISITED_INFO) != 0 && entry!.infocard != 0)
+                        if ((visit & VisitFlags.INFO) != 0 && entry!.infocard != 0)
                         {
                             RichText_ReadInfocard(entry.infocard, list);
                             AppendText(list, "\n");
@@ -358,14 +360,14 @@ public static partial class Globals
         {
             return;
         }
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
         LocationMarket market = new();
         market.init(data.get_price_variance(), data);
 
         if (ships)
         {
             AppendHeading(list, IDS_TRADE_SHIPS);
-            StdList<LocationMarketGood?> packages = new();
+            List<LocationMarketGood> packages = [];
             market.find_goods(packages, GoodInfo.SHIP);
             int count = 0;
             foreach (LocationMarketGood? package in packages)
@@ -390,7 +392,7 @@ public static partial class Globals
         if (goods)
         {
             AppendHeading(list, IDS_TRADE_CHEAP);
-            StdList<LocationMarketGood?> sold = new();
+            List<LocationMarketGood> sold = [];
             market.find_goods(sold, GoodInfo.COMMODITY);
             SortGoods(sold);
             int count = 0;
@@ -450,7 +452,7 @@ public static partial class Globals
         {
             AppendHeading(list, IDS_TRADE_EQUIPMENT);
             int count = 0;
-            StdList<LocationMarketGood?> items = new();
+            List<LocationMarketGood> items = [];
             market.find_goods(items, GoodInfo.EQUIPMENT);
             SortGoods(items);
             foreach (LocationMarketGood? good in items)
@@ -493,16 +495,16 @@ public static partial class Globals
     {
         ReadMissionCreatedSolars();
         census.section("client.mission_solar");
-        for (int i = 0; i < missionCreatedSolars.size(); i++)
+        for (int i = 0; i < missionCreatedSolars.Count; i++)
         {
             MissionCreatedSolar solar = missionCreatedSolars[i];
-            using CensusScope scope = new(census, "mission_solar[%u]", (uint)i);
+            using CensusScope scope = new(census, $"mission_solar[{(uint)i}]");
             census.hex("base", solar.@base);
             census.vector("pos", solar.position);
             census.integer("ids_info", solar.infocard);
         }
         using CensusScope scope2 = new(census, "mission_solar");
-        census.integer("count", (long)missionCreatedSolars.size());
+        census.integer("count", missionCreatedSolars.Count);
     }
 }
 
@@ -520,7 +522,7 @@ internal static partial class NN_Help_cpp
         public int infocard;
     }
 
-    internal static StdVector<MissionCreatedSolar> missionCreatedSolars = new(() => new MissionCreatedSolar());
+    internal static List<MissionCreatedSolar> missionCreatedSolars = [];
     internal static bool missionCreatedSolarsRead = false;
 
     internal static void ReadMissionCreatedSolars()
@@ -534,7 +536,7 @@ internal static partial class NN_Help_cpp
         string path = "";
         GetFileSysPath(ref path, "Universe\\MissionCreatedSolars.ini", null);
         INI_Reader ini = new();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -567,7 +569,7 @@ internal static partial class NN_Help_cpp
                 }
                 if (hasBase && hasInfo && hasPos)
                 {
-                    missionCreatedSolars.push_back(new MissionCreatedSolar
+                    missionCreatedSolars.Add(new MissionCreatedSolar
                     {
                         @base = solar.@base,
                         position = solar.position,
@@ -604,7 +606,7 @@ internal static partial class NN_Help_cpp
 
     internal static void AppendPercent(int value)
     {
-        NeuroNet_Write(neuroNetBuffer, 0, neuroNetBufferSize, CFormat.Swprintf("%d\n", value));
+        NeuroNet_Write(neuroNetBuffer, 0, neuroNetBufferSize, value.ToString(CultureInfo.InvariantCulture) + "\n");
         NeuroNet_Write(neuroNetText, 0, neuroNetBufferSize, NeuroNet_Text() + NeuroNet_Buffer());
     }
 
@@ -618,11 +620,11 @@ internal static partial class NN_Help_cpp
 
     internal static void AppendHeading(RenderDisplayList list, uint ids)
     {
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_HEADING_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_HEADING_STYLE)));
         AppendText(list, "\n");
         RichText_ReadInfocard(ids, list);
         AppendText(list, "\n    ");
-        list.nodes.push_back(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
+        list.nodes.Add(new RDLNodePtr(new StyleNode(RICHTEXT_TEXT_STYLE)));
     }
 
     internal static void AppendPricedItem(RenderDisplayList list, uint name, float price)
@@ -635,40 +637,27 @@ internal static partial class NN_Help_cpp
         AppendNeuroNetText(list);
     }
 
-    internal static void SortGoods(StdList<LocationMarketGood?> goods)
+    internal static void SortGoods(List<LocationMarketGood> goods)
     {
-        StdVector<SortedGood> sorted = new(() => new SortedGood());
-        StdVector<GoodName> names = new(() => new GoodName());
-        names.resize(goods.size());
-        int i = 0;
+        List<(LocationMarketGood? Good, string Name)> named = [];
         foreach (LocationMarketGood? good in goods)
         {
-            sorted.push_back(new SortedGood { good = good, index = i });
+            string name = "";
             Archetype.Equipment? equipment = Archetype.GetEquipment(Good2Arch(good!.info.goodID));
-            if (equipment == null)
+            if (equipment != null)
             {
-                names[i].text = "";
-            }
-            else
-            {
-                string name = "";
                 LoadResourceString(equipment.idsName, ref name, 64);
-                names[i].text = name;
             }
-            i++;
+            named.Add((good, name));
         }
-        Std.stable_sort(sorted.begin(), sorted.end(), (SortedGood a, SortedGood b) =>
+        goods.Clear();
+        foreach ((LocationMarketGood? good, string _) in named.OrderBy(entry => entry.Name, AsciiLowerCaseComparer.Instance))
         {
-            return CRuntime.StrICmp(names[a.index].text, names[b.index].text) < 0;
-        });
-        goods.clear();
-        foreach (SortedGood good in sorted)
-        {
-            goods.push_back(good.good);
+            goods.Add(good!);
         }
     }
 
-    internal static uint FindBaseInfocard(Universe.ISystem? system, uint @base, ref byte visit)
+    internal static uint FindBaseInfocard(Universe.ISystem? system, uint @base, ref VisitFlags visit)
     {
         Universe.ISystem.Object @object = new();
         uint count = system!.get_object_count();
@@ -686,7 +675,7 @@ internal static partial class NN_Help_cpp
                 }
                 visit = @object.visit;
                 uint ids = @object.idsInfo;
-                byte state = 0;
+                VisitFlags state = VisitFlags.NONE;
                 Player_GetVisitedState(CreateID(@object.nickname), ref state);
                 visit |= state;
                 if (ids != 0)

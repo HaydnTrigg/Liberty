@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 
 public partial class ClientFuse : Fuse
@@ -23,6 +24,6 @@ public partial class ClientFuse : Fuse
 
 public partial class ClientFuseDB : FuseDB
 {
-    protected StdMap<uint, ClientFuse?> fuses = new();
+    protected Dictionary<uint, ClientFuse> fuses = [];
     protected static ClientFuseDB db = new();
 }

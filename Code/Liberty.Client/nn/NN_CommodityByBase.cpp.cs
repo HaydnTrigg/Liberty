@@ -1,4 +1,9 @@
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Liberty.Files.Text;
+
 namespace Liberty.Client;
 using static Liberty.Client.NN_CommodityByBase_cpp;
 
@@ -47,9 +52,9 @@ public partial class NN_CommodityByBase
         new() { name = "CommodityByBaseBuySellTitle", x = -0.272f, width = 0.1f, ids = IDS_STOCK_TITLE }
     };
 
-    public override bool setup(Win3D? owner, MsgArg param)
+    public override bool setup(Win3D? owner, object? param)
     {
-        arch = param.AsUInt();
+        arch = (uint)param!;
         first = 0;
         order = 0;
         set_model("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
@@ -71,7 +76,7 @@ public partial class NN_CommodityByBase
             }
         }
         text = text.ToUpperInvariant();
-        title!.handle_message(TEXT_SET_TEXT, text, 0);
+        title!.replace_text(text);
 
         closeButton = create_button_control("CommodityByBaseCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db",
             null, "ui_select_item", null, new Vector(0.401f, 0.237f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f),
@@ -82,29 +87,29 @@ public partial class NN_CommodityByBase
             setup_Column column = setup_COLUMNS[i];
             columns[i] = create_text(column.name, "SubHeader", new Vector(column.x, 0.19f, 0.0f), null, column.width, 0.03f,
                 (int)column.ids, TextBox.ALIGN_NEAR, 0, true);
-            columns[i]!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
+            columns[i]!.set_clickable(true);
         }
 
         for (int i = 0; i < ROW_COUNT; i++)
         {
             string name;
             float y = 0.153f - i * 0.03f;
-            name = Text.Fit(CFormat.Sprintf("CommodityByBasePrice%d", i), 255);
+            name = $"CommodityByBasePrice{i}";
             rows[i].price = create_text(name, "ItemName", new Vector(-0.39f, y, 0.0f), null, 0.1f, 0.03f, 0,
                 TextBox.ALIGN_NEAR, 0, true);
-            rows[i].price!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
-            name = Text.Fit(CFormat.Sprintf("CommodityByBuySellPrice%d", i), 255);
+            rows[i].price!.set_clickable(true);
+            name = $"CommodityByBuySellPrice{i}";
             rows[i].buySell = create_text(name, "ItemName", new Vector(-0.272f, y, 0.0f), null, 0.1f, 0.03f, 0,
                 TextBox.ALIGN_NEAR, 0, true);
-            rows[i].buySell!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
-            name = Text.Fit(CFormat.Sprintf("CommodityByBaseBase%d", i), 255);
+            rows[i].buySell!.set_clickable(true);
+            name = $"CommodityByBaseBase{i}";
             rows[i].@base = create_text(name, "ItemName", new Vector(-0.099f, y, 0.0f), null, 0.26f, 0.03f, 0,
                 TextBox.ALIGN_NEAR, 0, true);
-            rows[i].@base!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
-            name = Text.Fit(CFormat.Sprintf("CommodityByBaseSystem%d", i), 255);
+            rows[i].@base!.set_clickable(true);
+            name = $"CommodityByBaseSystem{i}";
             rows[i].system = create_text(name, "ItemName", new Vector(0.176f, y, 0.0f), null, 0.2f, 0.03f, 0,
                 TextBox.ALIGN_NEAR, 0, true);
-            rows[i].system!.handle_message(TEXT_SET_CLICKABLE, 1, 0);
+            rows[i].system!.set_clickable(true);
         }
         scrollBar = create_scroll("CommodityByBaseScroll", new Vector(0.391f, 0.232f, -1.288f), 0.019f, 0.406f, 0, 5, 3,
             false);
@@ -157,50 +162,55 @@ public partial class NN_CommodityByBase
         }
     }
 
-    public override int handle_message(uint message, MsgArg wParam, MsgArg lParam)
+    public override bool handle_message(uint message, WinControl? sender, int value)
     {
         switch (message)
         {
             case SCROLL_CHANGED:
-                if (wParam == MsgArg.Of(scrollBar))
+                if (sender == scrollBar)
                 {
-                    first = lParam.AsInt();
+                    first = value;
                     fill_rows();
-                    return 1;
+                    return true;
                 }
-                goto case WIN_CLICKED;
+                return handle_click(sender);
 
             case WIN_CLICKED:
-                if (wParam == MsgArg.Of(closeButton))
-                {
-                    Win3D_Destroy(this);
-                    KeyMap_SendEvent(USER_INVENTORY, false);
-                    return 1;
-                }
-                for (int i = 0; i < 4; i++)
-                {
-                    if (wParam == MsgArg.Of(columns[i]))
-                    {
-                        sort_by(i + 1);
-                        return 0;
-                    }
-                }
-                for (int i = 0; i < ROW_COUNT; i++)
-                {
-                    Row row = rows[i];
-                    if (wParam == MsgArg.Of(row.@base) || wParam == MsgArg.Of(row.price) ||
-                        wParam == MsgArg.Of(row.system) ||
-                        wParam == MsgArg.Of(row.buySell))
-                    {
-                        uint id = Bases().bases[first + i].id;
-                        Win3D_Destroy(this);
-                        NavMap_SetPendingSystem((int)id, false);
-                        return 1;
-                    }
-                }
-                break;
+                return handle_click(sender);
         }
-        return 0;
+        return false;
+    }
+
+    private bool handle_click(WinControl? sender)
+    {
+        if (sender == closeButton)
+        {
+            Win3D_Destroy(this);
+            KeyMap_SendEvent(USER_INVENTORY, false);
+            return true;
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            if (sender == columns[i])
+            {
+                sort_by(i + 1);
+                return false;
+            }
+        }
+        for (int i = 0; i < ROW_COUNT; i++)
+        {
+            Row row = rows[i];
+            if (sender == row.@base || sender == row.price ||
+                sender == row.system ||
+                sender == row.buySell)
+            {
+                uint id = Bases().bases[first + i].id;
+                Win3D_Destroy(this);
+                NavMap_SetPendingSystem((int)id, false);
+                return true;
+            }
+        }
+        return false;
     }
 
     public virtual bool handle(int @event)
@@ -213,8 +223,8 @@ public partial class NN_CommodityByBase
 
     public void fill_rows()
     {
-        StdVector<CommodityBase> bases = Bases().bases;
-        int count = bases.size();
+        List<CommodityBase> bases = Bases().bases;
+        int count = bases.Count;
         for (int i = 0; i < ROW_COUNT; i++)
         {
             Row row = rows[i];
@@ -232,26 +242,25 @@ public partial class NN_CommodityByBase
             row.price!.show();
             row.system!.show();
             row.buySell!.show();
-            ref readonly CommodityBase @base = ref bases[index];
+            CommodityBase @base = bases[index];
             string text = "";
-            row.price.handle_message(TEXT_SET_TEXT,
-                FormatNumber(ref text, @base.price, -1), 0);
-            row.buySell.handle_message(TEXT_SET_IDS, @base.stocked ? IDS_STOCKED : IDS_NOT_STOCKED, 0);
-            row.@base.handle_message(TEXT_SET_TEXT, BaseName(@base.id), 0);
-            row.system.handle_message(TEXT_SET_TEXT, SystemName(@base.id), 0);
+            row.price.replace_text(FormatNumber(ref text, @base.price, -1));
+            row.buySell.replace_text_ids(@base.stocked ? IDS_STOCKED : IDS_NOT_STOCKED);
+            row.@base.replace_text(BaseName(@base.id));
+            row.system.replace_text(SystemName(@base.id));
         }
 
         int rest = count - ROW_COUNT;
         if (rest <= 0)
         {
-            scrollBar!.handle_message(WIN_DISABLE, 1, 0);
+            scrollBar!.active = false;
             scrollBar.visible = false;
         }
         else
         {
-            scrollBar!.handle_message(WIN_DISABLE, 0, 0);
+            scrollBar!.active = true;
             scrollBar.visible = true;
-            scrollBar.handle_message(SCROLL_SET_RANGE, 0, rest + 2);
+            scrollBar.set_scroll_range(0, rest + 2);
         }
     }
 
@@ -279,11 +288,11 @@ public static partial class Globals
         ListBases(arch);
         SortBases(ORDER_PRICE);
 
-        StdVector<CommodityBase> bases = Bases().bases;
+        List<CommodityBase> bases = Bases().bases;
         string buffer = "";
-        for (int i = 0; i < bases.size(); i++)
+        for (int i = 0; i < bases.Count; i++)
         {
-            ref readonly CommodityBase @base = ref bases[i];
+            CommodityBase @base = bases[i];
             string text;
             text = "\n";
             text += FormatNumber(ref buffer, @base.price, -1);
@@ -324,9 +333,9 @@ internal static partial class NN_CommodityByBase_cpp
 
     public partial class CommodityBases
     {
-        public StdVector<CommodityBase> bases = new();
-        public StdMap<uint, string> baseNames = new();
-        public StdMap<uint, string> systemNames = new();
+        public List<CommodityBase> bases = [];
+        public Dictionary<uint, string> baseNames = [];
+        public Dictionary<uint, string> systemNames = [];
     }
 
     internal static CommodityBases? Bases_bases;
@@ -337,10 +346,9 @@ internal static partial class NN_CommodityByBase_cpp
         return Bases_bases;
     }
 
-    internal static string? FindName(StdMap<uint, string> names, uint id)
+    internal static string? FindName(Dictionary<uint, string> names, uint id)
     {
-        StdMap<uint, string>.Iterator it = names.find(id);
-        return it != names.end() ? it.Value.second : "???";
+        return names.GetValueOrDefault(id, "???");
     }
 
     internal static string? BaseName(uint id)
@@ -356,9 +364,9 @@ internal static partial class NN_CommodityByBase_cpp
     internal static void ListBases(uint arch)
     {
         CommodityBases list = Bases();
-        list.bases.clear();
-        list.baseNames.clear();
-        list.systemNames.clear();
+        list.bases.Clear();
+        list.baseNames.Clear();
+        list.systemNames.Clear();
 
         for (Universe.IBase? @base = Universe.GetFirstBase(); @base != null; @base = Universe.GetNextBase())
         {
@@ -369,23 +377,23 @@ internal static partial class NN_CommodityByBase_cpp
             if (!NavMap_IsListedName(@base.get_name()))
                 continue;
 
-            byte state = 0;
+            VisitFlags state = VisitFlags.NONE;
             Player_GetVisitedState(id, ref state);
             state |= @base.get_visit();
-            if ((state & VISITED_COMMODITIES) == 0)
+            if ((state & VisitFlags.COMMODITIES) == 0)
                 continue;
 
-            if (list.systemNames.find(id) == list.systemNames.end())
+            if (!list.systemNames.ContainsKey(id))
             {
                 string text = "";
                 LoadResourceString(system.get_name(), ref text, neuroNetBufferSize);
-                list.systemNames.emplace(id, text);
+                list.systemNames.Add(id, text);
             }
-            if (list.baseNames.find(id) == list.baseNames.end())
+            if (!list.baseNames.ContainsKey(id))
             {
                 string text = "";
                 LoadResourceString(@base.get_name(), ref text, neuroNetBufferSize);
-                list.baseNames.emplace(id, text);
+                list.baseNames.Add(id, text);
             }
 
             BaseData? data = BaseDataList_get()!.get_base_data(@base.get_id());
@@ -396,11 +404,8 @@ internal static partial class NN_CommodityByBase_cpp
             entry.id = id;
             entry.price = 0;
             entry.stocked = true;
-            StdMap<uint, MarketGoodInfo>? market = data.get_market();
-            StdMap<uint, MarketGoodInfo>.Iterator it = market!.find(Arch2Good(arch));
-            if (it != market.end())
+            if (data.get_market().TryGetValue(Arch2Good(arch), out MarketGoodInfo? info))
             {
-                MarketGoodInfo info = it.Value.second;
                 entry.price = FloatToInt(info.price);
                 if (info.stock == 0)
                     entry.stocked = false;
@@ -414,7 +419,7 @@ internal static partial class NN_CommodityByBase_cpp
                     entry.stocked = false;
                 }
             }
-            list.bases.push_back(entry);
+            list.bases.Add(entry);
         }
     }
 
@@ -429,31 +434,31 @@ internal static partial class NN_CommodityByBase_cpp
 
     internal static void SortBases(int order)
     {
-        global::System.Func<CommodityBase, CommodityBase, int> compare;
+        Comparison<CommodityBase> compare;
         switch (order)
         {
             case ORDER_PRICE:
                 compare = (CommodityBase a, CommodityBase b) =>
                 {
                     int c = ComparePrice(a, b);
-                    return c != 0 ? c : CRuntime.WcsICmp(BaseName(a.id), BaseName(b.id));
+                    return c != 0 ? c : AsciiLowerCaseComparer.Instance.Compare(BaseName(a.id), BaseName(b.id));
                 };
                 break;
 
             case ORDER_BASE:
                 compare = (CommodityBase a, CommodityBase b) =>
                 {
-                    return CRuntime.WcsICmp(BaseName(a.id), BaseName(b.id));
+                    return AsciiLowerCaseComparer.Instance.Compare(BaseName(a.id), BaseName(b.id));
                 };
                 break;
 
             case ORDER_SYSTEM:
                 compare = (CommodityBase a, CommodityBase b) =>
                 {
-                    int c = CRuntime.WcsICmp(SystemName(a.id), SystemName(b.id));
+                    int c = AsciiLowerCaseComparer.Instance.Compare(SystemName(a.id), SystemName(b.id));
                     if (c == 0)
                         c = ComparePrice(a, b);
-                    return c != 0 ? c : CRuntime.WcsICmp(BaseName(a.id), BaseName(b.id));
+                    return c != 0 ? c : AsciiLowerCaseComparer.Instance.Compare(BaseName(a.id), BaseName(b.id));
                 };
                 break;
 
@@ -468,9 +473,8 @@ internal static partial class NN_CommodityByBase_cpp
                 break;
         }
 
-        StdVector<CommodityBase> bases = Bases().bases;
-        Std.stable_sort<CommodityBase>(bases.begin(), bases.end(),
-            (CommodityBase a, CommodityBase b) => compare(a, b) < 0);
+        CommodityBases list = Bases();
+        list.bases = [.. list.bases.Order(Comparer<CommodityBase>.Create(compare))];
     }
 
     internal static bool IsBlocked()
@@ -490,6 +494,6 @@ internal static partial class NN_CommodityByBase_cpp
 
     internal static void SetColor(WinControl? control, in RGBA color)
     {
-        control!.handle_message(WIN_SET_COLOR, MsgArg.Of(color), 1);
+        control!.set_custom_color(color, true);
     }
 }

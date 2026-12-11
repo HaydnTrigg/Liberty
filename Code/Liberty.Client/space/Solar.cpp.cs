@@ -41,14 +41,14 @@ public partial class Solar
     public override void on_created()
     {
         base.on_created();
-        zone = StarSys_FindZone(get_position(), ref zoneImmersion, null);
+        zone = StarSys_FindZone(get_position(), out zoneImmersion, null);
     }
 
     public override void update(float dt)
     {
         if (!global::Liberty.Game.Common.Globals.SinglePlayer())
         {
-            GetCSolar(this)!.update(dt, CObject.UPDATE_DUMB);
+            GetCSolar(this)!.update(dt, UpdateFlags.DUMB);
         }
         base.update(dt);
         if (jumpGateEffect != null)
@@ -104,7 +104,7 @@ public partial class Solar
             case INotify.Event.SET_SHIELD_INTERNAL:
                 if (GetCSolar(this)!.is_lane_ring())
                 {
-                    ringActive = Tradelane_SetRingState(this, (byte)((bool)data! ? 1 : 0));
+                    ringActive = Tradelane_SetRingState(this, (bool)data!);
                 }
                 break;
 
@@ -126,7 +126,7 @@ public partial class Solar
         if (GetCSolar(this)!.is_planetary())
         {
             float radius = 0.0f;
-            DALib.Engine.GetInstanceBoundingSphere(get_index(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+            EngineHost.Engine.GetInstanceBoundingSphere(get_index(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
             center = get_transform().RotateTranslate(center);
             return radius;
         }
@@ -134,14 +134,14 @@ public partial class Solar
         return base.get_radius(ref center);
     }
 
-    public override ObjectLod draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, in Transform modifier, global::Liberty.Rendering.Materials.IMaterial? appearance)
+    public override ObjectLod draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
     {
         ObjectLod result = new ObjectLod(0, -1);
         CSolar? solar = GetCSolar(this);
 
         if (star != null)
         {
-            if (GetConfigOption((int)CONFIG_SUN) != 0)
+            if (ConfigOptionOn(CONFIG_SUN))
             {
                 star.draw(camera);
                 return new ObjectLod(STAR_VISIBILITY, -1);
@@ -149,16 +149,16 @@ public partial class Solar
         }
         else if ((solar!.type & PLANETARY_TYPES) != 0)
         {
-            if (GetConfigOption((int)CONFIG_PLANETS) != 0)
+            if (ConfigOptionOn(CONFIG_PLANETS))
             {
-                result = base.draw(camera, lod, in modifier, appearance);
+                result = base.draw(camera, lod, appearance);
             }
         }
         else if ((solar.type & OBJ_BLACKHOLE) == 0)
         {
             if (!solar.is_waypoint())
             {
-                result = base.draw(camera, lod, in modifier, appearance);
+                result = base.draw(camera, lod, appearance);
             }
             else if (Mouse_IsEnabled() && hudWaypoint != null)
             {
@@ -203,7 +203,7 @@ public partial class Solar
         CSolar? solar = CSolar.cast(CBase_state.cobj);
         if ((solar!.type & OBJ_TRADELANE_RING) != 0)
         {
-            Tradelane_ActivateRing(this, shipId, (byte)(activate ? 1 : 0));
+            Tradelane_ActivateRing(this, shipId, activate);
         }
         if (!global::Liberty.Game.Common.Globals.SinglePlayer())
         {
@@ -227,9 +227,9 @@ public partial class Solar
         }
     }
 
-    public override void explode(in Vector position)
+    public override void explode(Vector? position)
     {
-        base.explode(in position);
+        base.explode(position);
     }
 
     public void load(INI_Reader ini)
@@ -240,8 +240,8 @@ public partial class Solar
         {
             if (ini.is_value("ring"))
             {
-                string ringZone = Text.Fit(ini.get_value_string(0) ?? "", 31);
-                string file = Text.Fit(ini.get_value_string(1) ?? "", 259);
+                string ringZone = ini.get_value_string(0) ?? "";
+                string file = ini.get_value_string(1) ?? "";
                 PlanetRing_Create()!.load(file, ringZone);
             }
             else if (ini.is_value("burn_color"))
@@ -259,12 +259,12 @@ public partial class Solar
             {
                 star = StarEffects_Create(this);
                 string file = "";
-                GetFileSysPath(ref file, "solar\\stararch.ini", DALib.Data);
+                GetFileSysPath(ref file, "solar\\stararch.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
                 star!.load(file, ini.get_value_string());
             }
         }
 
-        zone = StarSys_FindZone(get_position(), ref zoneImmersion, null);
+        zone = StarSys_FindZone(get_position(), out zoneImmersion, null);
     }
 
     public JumpGateEffect? get_jump_gate_effect()
@@ -298,7 +298,7 @@ public static partial class Globals
             }
 
             global::Liberty.Rendering.Meshes.SphereMeshInstance? mesh;
-            if ((mesh = ClientDALib.Renderer!.QueryInstance(CSimple.cast(@object)!.get_index(), typeof(global::Liberty.Rendering.Meshes.SphereMeshInstance)) as global::Liberty.Rendering.Meshes.SphereMeshInstance) == null)
+            if ((mesh = RenderHost.Renderer.QueryInstance(CSimple.cast(@object)!.get_index(), typeof(global::Liberty.Rendering.Meshes.SphereMeshInstance)) as global::Liberty.Rendering.Meshes.SphereMeshInstance) == null)
             {
                 continue;
             }
@@ -343,9 +343,9 @@ internal static partial class Solar_cpp
     internal static readonly RGBA WAYPOINT_OUTLINE = new(255, 128, 255, 255);
     internal const int OUTLINE_VISIBILITY = 3;
     internal const ushort STAR_VISIBILITY = 4;
-    internal const uint GATE_TYPES = 2112;
-    internal const uint UNHIT_TYPES = 15;
-    internal const uint PLANETARY_TYPES = 7;
+    internal const ObjectType GATE_TYPES = OBJ_JUMP_GATE | OBJ_JUMP_HOLE;
+    internal const ObjectType UNHIT_TYPES = OBJ_MOON | OBJ_PLANET | OBJ_SUN | OBJ_BLACKHOLE;
+    internal const ObjectType PLANETARY_TYPES = OBJ_MOON | OBJ_PLANET | OBJ_SUN;
 
     public enum GateState
     {

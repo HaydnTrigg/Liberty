@@ -88,7 +88,7 @@ public partial class VertexStream
 
 public partial class VertexBatch
 {
-    public VertexBatch(uint format)
+    public VertexBatch(global::Liberty.Graphics.VertexFormat format)
     {
         this.format = format;
         pipeline = null;
@@ -171,7 +171,7 @@ public partial class VertexBatch
         uvs.next();
     }
 
-    public uint format;
+    public global::Liberty.Graphics.VertexFormat format;
     public global::Liberty.Graphics.RenderPipeline? pipeline;
     public global::Liberty.Graphics.RenderPipeline? buffers;
     public global::Liberty.Graphics.VertexAcquire acquired;
@@ -736,8 +736,7 @@ public partial class AsteroidBillboards
         rockCount = FloatToInt(count * density);
         if (rockCount <= 0)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/SpaceTerrainRenderComp.cpp", 885,
-                "Billboard rock count is not > 0  If we have no rocks to draw, this instance should not exist");
+            GameLog.Error("Lancer/space/SpaceTerrainRenderComp.cpp(885) : *** ERROR: Billboard rock count is not > 0  If we have no rocks to draw, this instance should not exist");
             rocks = null;
             rockCount = 0;
             return;
@@ -748,7 +747,7 @@ public partial class AsteroidBillboards
         for (int i = 0; i < rockCount; i++)
         {
             rocks[i].position = new Vector(0.0f, 0.0f, 0.0f);
-            rocks[i].size = (CRuntime.rand() * sizeRange / 32768.0f + minSize) * 0.5f;
+            rocks[i].size = (GameRandom.NextSingle() * sizeRange + minSize) * 0.5f;
             rocks[i].alpha = 1.0f;
             rocks[i].shown = true;
             for (int f = 0; f < rocks[i].flips.Length; f++)
@@ -765,7 +764,7 @@ public partial class AsteroidBillboards
             sphereDistance = sphereRadius + distance;
             fadeDistance = sphereRadius * fadePercent;
         }
-        if (shape != null && ClientDALib.Pipeline!.IsTexture(shape.get_rp_handle(0)) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (shape != null && RenderHost.Pipeline.IsTexture(shape.get_rp_handle(0)) != global::Liberty.Graphics.GraphicsResult.Ok)
         {
             shape = null;
         }
@@ -855,7 +854,7 @@ public partial class AsteroidBillboards
         Vector colorB = default;
         Vector colorNegB = default;
         Vector centerColor = default;
-        if (GetConfigOption((int)CONFIG_LIGHTING) != 0)
+        if (ConfigOptionOn(CONFIG_LIGHTING))
         {
             light_corners(position, forward, upAxis, right, ref centerColor, ref colorA, ref colorNegA, ref colorB, ref colorNegB);
         }
@@ -891,7 +890,7 @@ public partial class AsteroidBillboards
         double fade = 1.0 / fadeSquared;
         double inner = reach - fadeSquared;
 
-        global::Liberty.Graphics.RenderPipeline? rp = ClientDALib.Pipeline;
+        global::Liberty.Graphics.RenderPipeline? rp = RenderHost.Pipeline;
         global::Liberty.Rendering.PipelineExtensions.SetModelView(rp!, camera.InverseTransform);
         rp!.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
         uint alphaRef = 0;
@@ -928,7 +927,7 @@ public partial class AsteroidBillboards
         }
 
         int fading = 0;
-        rockBatch.set_buffers(rp, ClientDALib.Pipeline);
+        rockBatch.set_buffers(rp, RenderHost.Pipeline);
         if (rockBatch.begin(rockCount * 3))
         {
             for (int i = 0; i < rockCount; i++)
@@ -1028,8 +1027,7 @@ public partial class AsteroidBillboards
                         }
                         if (++drawn > fading)
                         {
-                            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: %s", "Lancer/space/SpaceTerrainRenderComp.cpp", 1205,
-                                "asteroid billboard render count mistake");
+                            GameLog.Error("Lancer/space/SpaceTerrainRenderComp.cpp(1205) : *** ERROR: asteroid billboard render count mistake");
                         }
                         else
                         {
@@ -1136,8 +1134,8 @@ public partial class CloudPuff
     {
         this.position = position;
         size = RandRange(0.8f, 1.2f) * radius;
-        color = colorA + (colorB - colorA) * (CRuntime.rand() * (1.0f / 32768));
-        shape = CRuntime.rand() * shapeCount / 32768;
+        color = colorA + (colorB - colorA) * GameRandom.NextSingle();
+        shape = GameRandom.Next(shapeCount);
         float pick = (float)frand();
         float sum = 0.0f;
         for (int i = 0; i < shapeCount; i++)
@@ -1178,7 +1176,7 @@ public partial class RingClouds
     public void load(INI_Reader ini, ShapeMap shapes)
     {
         unload();
-        disableLightningFlash = 0;
+        disableLightningFlash = false;
         upAxis = new Vector(1.0f, 1.0f, 0.0f);
         upAxis.Normalize();
 
@@ -1230,8 +1228,7 @@ public partial class RingClouds
                     Shape? shape = shapes.find_shape(ini.get_value_string());
                     if (shape == null)
                     {
-                        Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: Texture Shape (%s) not found for [Clouds] in file (%s)",
-                            "Lancer/space/SpaceTerrainRenderComp.cpp", 1423, ini.get_value_string(), ini.get_name());
+                        GameLog.Error($"Lancer/space/SpaceTerrainRenderComp.cpp(1423) : *** ERROR: Texture Shape ({ini.get_value_string()}) not found for [Clouds] in file ({ini.get_name()})");
                     }
                     puffShapes[shapeCount] = shape;
                     shapeCount++;
@@ -1292,14 +1289,13 @@ public partial class RingClouds
                 nearFade[1] = (float)ini.value_num(1);
                 if (nearFade[1] < nearFade[0])
                 {
-                    Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: %s", "Lancer/space/SpaceTerrainRenderComp.cpp", 1493,
-                        "near_fade_distances are flipped");
+                    GameLog.Warning("Lancer/space/SpaceTerrainRenderComp.cpp(1493) : *** WARNING: near_fade_distances are flipped");
                     (nearFade[0], nearFade[1]) = (nearFade[1], nearFade[0]);
                 }
             }
             else if (ini.is_value("disable_lightning_flash"))
             {
-                disableLightningFlash = DoubleToInt(ini.value_num(0));
+                disableLightningFlash = DoubleToInt(ini.value_num(0)) != 0;
             }
         }
         loaded = true;
@@ -1577,7 +1573,7 @@ public partial class RingClouds
 
         bool alphaTexture = TextureHasAlpha(puffShapes[0]);
 
-        global::Liberty.Graphics.RenderPipeline? rp = ClientDALib.Pipeline;
+        global::Liberty.Graphics.RenderPipeline? rp = RenderHost.Pipeline;
         set_render_states(rp, vertex_color_states);
         uint lighting;
         rp!.GetRenderState(global::Liberty.Graphics.RenderState.Lighting, out lighting);
@@ -1669,7 +1665,7 @@ public partial class RingClouds
             }
 
             Vector color = puff.color;
-            if (disableLightningFlash == 0 && lightningIntensity > 0.0f && puff.flashTime >= 0.0f)
+            if (!disableLightningFlash && lightningIntensity > 0.0f && puff.flashTime >= 0.0f)
             {
                 color = color + lightningColor * puff.flash * lightningIntensity;
                 saturate(ref color);
@@ -1686,7 +1682,7 @@ public partial class RingClouds
 
             if (!locked)
             {
-                if (ClientDALib.Pipeline!.AcquireVertexBuffer(global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | 1u << global::Liberty.Graphics.VertexFormat.TextureCountShift,
+                if (RenderHost.Pipeline.AcquireVertexBuffer(global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Texture1,
                     (uint)vertexCount, out acquired) != global::Liberty.Graphics.GraphicsResult.Ok)
                 {
                     break;
@@ -1736,7 +1732,7 @@ public partial class RingClouds
 
         if (locked)
         {
-            ClientDALib.Pipeline!.ReleaseVertexBuffer(acquired.VertexBuffer);
+            RenderHost.Pipeline.ReleaseVertexBuffer(acquired.VertexBuffer);
             rp.DrawVertexBuffer(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, acquired.VertexBuffer, acquired.Offset, (uint)vertices);
         }
         rp.SetRenderState(global::Liberty.Graphics.RenderState.AlphaFunction, global::Liberty.Graphics.D3D8Values.CompareGreater);
@@ -1855,7 +1851,7 @@ public static partial class Globals
         if (texture!.hasAlpha < 0)
         {
             PixelFormatID format = new PixelFormatID();
-            ClientDALib.TextureLib!.GetTextureFormat(texture.texture, out format.pf);
+            RenderHost.Textures!.GetTextureFormat(texture.texture, out format.pf);
             texture.hasAlpha = format.is_compressed() || format.has_alpha() ? 1 : 0;
         }
         return texture.hasAlpha != 0;
@@ -1864,7 +1860,7 @@ public static partial class Globals
 
 internal static partial class SpaceTerrainRenderComp_cpp
 {
-    internal static void SetStreams(VertexStream positions, VertexStream colors, VertexStream uvs, global::Liberty.Graphics.VertexAcquire acquired, uint fvf)
+    internal static void SetStreams(VertexStream positions, VertexStream colors, VertexStream uvs, global::Liberty.Graphics.VertexAcquire acquired, global::Liberty.Graphics.VertexFormat fvf)
     {
         uint stride = fvf_sizeof(fvf);
         positions.acquired = acquired;
@@ -1884,7 +1880,7 @@ internal static partial class SpaceTerrainRenderComp_cpp
             (FloatToInt(b * 255.0f) & 0xff));
     }
 
-    internal static VertexBatch rockBatch = new VertexBatch(global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | 1u << global::Liberty.Graphics.VertexFormat.TextureCountShift);
+    internal static VertexBatch rockBatch = new VertexBatch(global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Texture1);
     internal const float LIGHT_WRAP = 0.75f;
     internal const float CORNER_LEAN = 1.0f;
     internal const float CORNER_WRAP = 0.5f;
@@ -1894,7 +1890,7 @@ internal static partial class SpaceTerrainRenderComp_cpp
 
     internal static bool RandomBool()
     {
-        return CRuntime.rand() * (1.0f / 32768) > 0.5f;
+        return GameRandom.NextSingle() > 0.5f;
     }
 
     internal static float CornerLight(in Vector normal, in Vector axis, in Vector direction)

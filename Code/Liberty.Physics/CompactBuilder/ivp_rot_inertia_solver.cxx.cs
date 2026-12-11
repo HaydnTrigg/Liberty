@@ -2,7 +2,7 @@ using static Liberty.Physics.ivp_rot_inertia_solver_cxx;
 
 namespace Liberty.Physics;
 
-public unsafe ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
+public ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
 {
 	public IVP_Compact_Ledge_Mass_Center_Solver(in IVP_U_Matrix transform_in)
 	{
@@ -12,27 +12,27 @@ public unsafe ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
 		mzzsum = 0.0f;
 	}
 
-	public void integrate_triangle(IVP_Compact_Ledge* ledge, IVP_Compact_Triangle* triangle, int x, int y, int z)
+	public void integrate_triangle(IVP_Compact_Ledge ledge, IVP_Compact_Triangle triangle, int x, int y, int z)
 	{
 		IVP_U_Point hesse2 = default;
-		IVP_Compact_Edge* edge = triangle->get_first_edge();
+		IVP_Compact_Edge edge = triangle.get_first_edge();
 		IVP_Compact_Ledge_Solver.calc_hesse_vec_object_not_normized(edge, ledge, ref hesse2);
 		hesse2.normize();
 		ref IVP_U_Point hesse = ref hesse2;
 
 		IVP_DOUBLE fzdy;
 		IVP_DOUBLE fydz;
-		IVP_BOOL three_edge_area;
+		bool three_edge_area;
 
 		if ((IVP_DOUBLE)(IVP_Inline_Math.fabsd(hesse.k[z])) < (IVP_DOUBLE)(IVP_Inline_Math.fabsd(hesse.k[y])))
 		{
-			three_edge_area = IVP_FALSE;
+			three_edge_area = false;
 			fydz = 0.5f * hesse.k[z] / hesse.k[y];
 			fzdy = 0.0f;
 		}
 		else
 		{
-			three_edge_area = IVP_TRUE;
+			three_edge_area = true;
 			if (IVP_Inline_Math.fabsd(hesse.k[z]) > P_DOUBLE_RES)
 			{
 				fzdy = -0.5f * hesse.k[y] / hesse.k[z];
@@ -51,12 +51,12 @@ public unsafe ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
 		{
 			IVP_U_Float_Point p0 = default, p1 = default;
 			{
-				IVP_Compact_Edge* e = triangle->get_edge(l);
-				IVP_Compact_Edge* en = e->get_next();
-				IVP_U_Float_Point* p0_object = IVP_Compact_Ledge_Solver.give_object_coords(e, ledge);
-				IVP_U_Float_Point* p1_object = IVP_Compact_Ledge_Solver.give_object_coords(en, ledge);
-				transform.vimult4(in *p0_object, ref p0);
-				transform.vimult4(in *p1_object, ref p1);
+				IVP_Compact_Edge e = triangle.get_edge(l);
+				IVP_Compact_Edge en = e.get_next();
+				ref readonly IVP_U_Float_Point p0_object = ref IVP_Compact_Ledge_Solver.give_object_coords(e, ledge);
+				ref readonly IVP_U_Float_Point p1_object = ref IVP_Compact_Ledge_Solver.give_object_coords(en, ledge);
+				transform.vimult4(in p0_object, ref p0);
+				transform.vimult4(in p1_object, ref p1);
 			}
 
 			IVP_U_Point vec = default; vec.subtract(in p1, in p0);
@@ -68,7 +68,7 @@ public unsafe ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
 			IVP_DOUBLE ly0 = p0.k[y] - lydx * p0.k[x];
 
 			IVP_DOUBLE ka, kb, kc;
-			if (three_edge_area != IVP_FALSE)
+			if (three_edge_area)
 			{
 				ka = fzdy * ly0 * ly0;
 				kb = fzdy * 2.0f * ly0 * lydx;
@@ -102,7 +102,7 @@ public unsafe ref partial struct IVP_Compact_Ledge_Mass_Center_Solver
 	}
 }
 
-public unsafe partial struct IVP_Compact_Ledge_Find_Mass_Center
+public partial struct IVP_Compact_Ledge_Find_Mass_Center
 {
 	public IVP_Compact_Ledge_Find_Mass_Center()
 	{
@@ -111,49 +111,49 @@ public unsafe partial struct IVP_Compact_Ledge_Find_Mass_Center
 		sum_mass.set_to_zero();
 	}
 
-	public void integrate_triangle(IVP_Compact_Ledge* ledge, IVP_Compact_Triangle* triangle)
+	public void integrate_triangle(IVP_Compact_Ledge ledge, IVP_Compact_Triangle triangle)
 	{
-		IVP_Compact_Edge* edge = triangle->get_first_edge();
-		IVP_U_Float_Point* p0 = IVP_Compact_Ledge_Solver.give_object_coords(edge, ledge);
-		IVP_U_Float_Point* p1 = IVP_Compact_Ledge_Solver.give_object_coords(edge->get_next(), ledge);
-		IVP_U_Float_Point* p2 = IVP_Compact_Ledge_Solver.give_object_coords(edge->get_prev(), ledge);
+		IVP_Compact_Edge edge = triangle.get_first_edge();
+		ref readonly IVP_U_Float_Point p0 = ref IVP_Compact_Ledge_Solver.give_object_coords(edge, ledge);
+		ref readonly IVP_U_Float_Point p1 = ref IVP_Compact_Ledge_Solver.give_object_coords(edge.get_next(), ledge);
+		ref readonly IVP_U_Float_Point p2 = ref IVP_Compact_Ledge_Solver.give_object_coords(edge.get_prev(), ledge);
 
-		IVP_U_Float_Point surface_normal = default; surface_normal.inline_set_vert_to_area_defined_by_three_points(in *p0, in *p2, in *p1);
-		IVP_DOUBLE det = surface_normal.dot_product(in *p0);
+		IVP_U_Float_Point surface_normal = default; surface_normal.inline_set_vert_to_area_defined_by_three_points(in p0, in p2, in p1);
+		IVP_DOUBLE det = surface_normal.dot_product(in p0);
 
 		qsum_surface += surface_normal.quad_length();
 		sum_det += det;
-		sum_mass.add_multiple(in *p0, det * 0.25f);
-		sum_mass.add_multiple(in *p1, det * 0.25f);
-		sum_mass.add_multiple(in *p2, det * 0.25f);
+		sum_mass.add_multiple(in p0, det * 0.25f);
+		sum_mass.add_multiple(in p1, det * 0.25f);
+		sum_mass.add_multiple(in p2, det * 0.25f);
 	}
 
-	public void integrate_ledge(IVP_Compact_Ledge* ledge)
+	public void integrate_ledge(IVP_Compact_Ledge ledge)
 	{
-		IVP_Compact_Triangle* tri;
+		IVP_Compact_Triangle tri;
 		int t;
-		for (t = 0, tri = ledge->get_first_triangle();
-			t < ledge->get_n_triangles();
-			t++, tri = tri->get_next_tri())
+		for (t = 0, tri = ledge.get_first_triangle();
+			t < ledge.get_n_triangles();
+			t++, tri = tri.get_next_tri())
 		{
 			integrate_triangle(ledge, tri);
 		}
 	}
 
-	public void integrate_ledges(IVP_U_BigVector_Ptr<IVP_Compact_Ledge> v_ledges)
+	public void integrate_ledges(IVP_U_BigVector<IVP_Compact_Ledge> v_ledges)
 	{
 		for (int l = v_ledges.len() - 1; l >= 0; l--)
 		{
-			IVP_Compact_Ledge* ledge = v_ledges.element_at(l);
+			IVP_Compact_Ledge ledge = v_ledges.element_at(l);
 			integrate_ledge(ledge);
 		}
 	}
 }
 
-internal static unsafe class ivp_rot_inertia_solver_cxx
+internal static class ivp_rot_inertia_solver_cxx
 {
 	public static IVP_RETURN_TYPE localCalcMassCenterAndRotInertia(
-		IVP_U_BigVector_Ptr<IVP_Compact_Ledge> all_ledges,
+		IVP_U_BigVector<IVP_Compact_Ledge> all_ledges,
 		ref IVP_U_Point mass_center_out,
 		ref IVP_U_Point rotation_inertia_out)
 	{
@@ -197,7 +197,7 @@ internal static unsafe class ivp_rot_inertia_solver_cxx
 			for (int l = all_ledges.len() - 1; l > 0; l--)
 			{
 				IVP_U_Point mi = default, ma = default;
-				IVP_Compact_Ledge* ledge = all_ledges.element_at(l);
+				IVP_Compact_Ledge ledge = all_ledges.element_at(l);
 				IVP_Compact_Ledge_Solver.calc_bounding_box(ledge, ref mi, ref ma);
 				min_extents.line_min(in mi);
 				max_extents.line_max(in ma);
@@ -211,21 +211,21 @@ internal static unsafe class ivp_rot_inertia_solver_cxx
 	}
 }
 
-public static unsafe partial class IVP_Rot_Inertia_Solver
+public static partial class IVP_Rot_Inertia_Solver
 {
-	public static void find_center_given_xyz(IVP_U_BigVector_Ptr<IVP_Compact_Ledge> v_ledges,
+	public static void find_center_given_xyz(IVP_U_BigVector<IVP_Compact_Ledge> v_ledges,
 		int x, int y, int z, in IVP_U_Matrix transform,
 		ref IVP_DOUBLE center, ref IVP_DOUBLE inertia)
 	{
 		IVP_Compact_Ledge_Mass_Center_Solver solver = new IVP_Compact_Ledge_Mass_Center_Solver(in transform);
 		for (int l = v_ledges.len() - 1; l >= 0; l--)
 		{
-			IVP_Compact_Ledge* ledge = v_ledges.element_at(l);
-			IVP_Compact_Triangle* tri;
+			IVP_Compact_Ledge ledge = v_ledges.element_at(l);
+			IVP_Compact_Triangle tri;
 			int t;
-			for (t = 0, tri = ledge->get_first_triangle();
-				t < ledge->get_n_triangles();
-				t++, tri = tri->get_next_tri())
+			for (t = 0, tri = ledge.get_first_triangle();
+				t < ledge.get_n_triangles();
+				t++, tri = tri.get_next_tri())
 			{
 				solver.integrate_triangle(ledge, tri, x, y, z);
 			}
@@ -243,11 +243,11 @@ public static unsafe partial class IVP_Rot_Inertia_Solver
 	}
 
 	public static IVP_RETURN_TYPE calc_mass_center_and_rotation_inertia(
-		IVP_Compact_Surface* c_surface_in,
+		IVP_Compact_Surface c_surface_in,
 		ref IVP_U_Point mass_center_out,
 		ref IVP_U_Point rotation_inertia_out)
 	{
-		IVP_U_BigVector_Ptr<IVP_Compact_Ledge> all_ledges = new IVP_U_BigVector_Ptr<IVP_Compact_Ledge>(128);
+		IVP_U_BigVector<IVP_Compact_Ledge> all_ledges = new IVP_U_BigVector<IVP_Compact_Ledge>(128);
 		IVP_Compact_Ledge_Solver.get_all_ledges(c_surface_in, all_ledges);
 
 		return localCalcMassCenterAndRotInertia(all_ledges, ref mass_center_out, ref rotation_inertia_out);

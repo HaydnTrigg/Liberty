@@ -3,7 +3,7 @@ namespace Liberty.Game.Common;
 
 public abstract partial class ISpatialPartition
 {
-    public partial class Entry : IClone<Entry>
+    public partial class Entry
     {
         public Entry()
         {

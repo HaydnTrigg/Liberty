@@ -1,7 +1,8 @@
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
-public partial class EquipDescVector : IClone<EquipDescVector>
+public partial class EquipDescVector
 {
     public EquipDescVector()
     {
@@ -13,17 +14,22 @@ public partial class EquipDescVector : IClone<EquipDescVector>
 
     public void Delete() => Destruct();
 
-    public StdVector<EquipDesc> equip = new(() => new EquipDesc());
-
-    public EquipDescVector Clone()
-    {
-        EquipDescVector copy = new();
-        copy.CopyFrom(this);
-        return copy;
-    }
+    public List<EquipDesc> equip = [];
 
     public void CopyFrom(EquipDescVector other)
     {
-        equip.CopyFromDeep(other.equip);
+        CopyItems(other.equip);
+    }
+
+    public void CopyItems(List<EquipDesc> items)
+    {
+        if (items != equip)
+        {
+            equip.Clear();
+            foreach (EquipDesc item in items)
+            {
+                equip.Add(item.Clone());
+            }
+        }
     }
 }

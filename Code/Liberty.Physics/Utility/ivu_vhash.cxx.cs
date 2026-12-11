@@ -69,7 +69,7 @@ public abstract partial class IVP_VHash
 			ref IVP_VHash_Elem e = ref elems[pos];
 			if (e.elem == null) throw ivp_fatal_error();
 			if ((e.hash_index | IVP_VHASH_TOUCH_BIT) != hash_index) continue;
-			if (compare(e.elem, elem) == IVP_TRUE)
+			if (compare(e.elem, elem))
 			{
 				break;
 			}
@@ -128,7 +128,7 @@ public abstract partial class IVP_VHash
 			ref IVP_VHash_Elem e = ref elems[pos];
 			if (e.elem == null) break;
 			if ((e.hash_index | IVP_VHASH_TOUCH_BIT) != hash_index) continue;
-			if (compare(e.elem, elem) == IVP_FALSE)
+			if (!compare(e.elem, elem))
 			{
 				continue;
 			}
@@ -224,7 +224,7 @@ public partial class IVP_VHash_Store<TValue>
 		{
 			ref IVP_VHash_Store_Elem<TValue> e = ref elems_store[pos];
 			if ((e.hash_index | IVP_VHASH_TOUCH_BIT) != hash_index) continue;
-			if (compare_store_hash(e.key_elem, key_elem) == IVP_TRUE)
+			if (compare_store_hash(e.key_elem, key_elem))
 			{
 				break;
 			}
@@ -293,7 +293,7 @@ public partial class IVP_VHash_Store<TValue>
 			ref IVP_VHash_Store_Elem<TValue> e = ref elems_store[pos];
 			if (is_empty(e.elem)) break;
 			if ((e.hash_index | IVP_VHASH_TOUCH_BIT) != hash_index) continue;
-			if (compare_store_hash(e.key_elem, key_elem) == IVP_FALSE)
+			if (!compare_store_hash(e.key_elem, key_elem))
 			{
 				continue;
 			}
@@ -315,7 +315,7 @@ public partial class IVP_VHash_Store<TValue>
 			ref IVP_VHash_Store_Elem<TValue> e = ref elems_store[pos];
 			if (is_empty(e.elem)) break;
 			if ((e.hash_index | IVP_VHASH_TOUCH_BIT) != hash_index) continue;
-			if (compare_store_hash(e.key_elem, key_elem) == IVP_FALSE)
+			if (!compare_store_hash(e.key_elem, key_elem))
 			{
 				continue;
 			}

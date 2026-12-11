@@ -108,7 +108,7 @@ internal abstract class ScriptEvent
     protected void SetEndTime()
     {
         ThornEvent data = Data;
-        EndTime = (data.Flags & ThornFlags.UseScriptDuration) != 0 ? -1 : unchecked(data.Duration + (int)data.EventTime);
+        EndTime = (data.Flags & ThornEventFlags.UseScriptDuration) != 0 ? -1 : unchecked(data.Duration + (int)data.EventTime);
     }
 
     protected bool IsRunning(uint now) => now < (uint)EndTime || EndTime < 0;

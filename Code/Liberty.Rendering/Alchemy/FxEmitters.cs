@@ -1,5 +1,5 @@
 using Liberty.Engine.Mathematics;
-using Liberty.Engine.Thorn;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
 
@@ -65,7 +65,7 @@ internal abstract class FxEmitter : FxNode
         float rate = properties.Frequency.Sample(parameter, age);
 
         float elapsed = age - lastTime;
-        int count = CRuntime.Truncate(elapsed * rate);
+        int count = FloatConversion.DoubleToInt(elapsed * rate);
         if (needsReset)
         {
             count += properties.InitialParticles;
@@ -84,12 +84,12 @@ internal abstract class FxEmitter : FxNode
                 {
                     break;
                 }
-                count = CRuntime.Truncate(count + bursts.GetKey(index).Value);
+                count = FloatConversion.DoubleToInt(count + bursts.GetKey(index).Value);
             }
         }
 
         remainder += properties.LodCurve.Sample(parameter, intensity) * count;
-        count = CRuntime.Truncate(remainder);
+        count = FloatConversion.DoubleToInt(remainder);
         remainder -= count;
         if (count == 0)
         {
@@ -123,7 +123,7 @@ internal abstract class FxEmitter : FxNode
         float room = limit - appearance.ParticleCount;
         if (room < count)
         {
-            count = CRuntime.Truncate(room);
+            count = FloatConversion.DoubleToInt(room);
         }
 
         appearance.BeginEmission();

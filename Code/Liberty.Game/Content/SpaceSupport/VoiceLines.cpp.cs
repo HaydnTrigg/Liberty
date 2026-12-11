@@ -1,23 +1,37 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.VoiceLines_cpp;
 
 public static partial class Globals
 {
-    public static void SendNpcComm(uint sender, uint receiver, ref uint lines, int count, uint voice, uint name, in Costume costume, uint text, float delay, bool global)
+    public static void SendNpcComm(uint sender, uint receiver, global::System.ReadOnlySpan<uint> lines, uint voice, uint name, Costume? costume, uint text, float delay, bool global)
     {
-        Pub.SpaceObj.SendComm(sender, receiver, voice, in costume, name, ref lines, count, text, delay, global);
+        Pub.SpaceObj.SendComm(sender, receiver, voice, costume, name, lines, text, delay, global);
     }
 
     public static float GetVoiceLineLength(uint voice, uint line)
     {
-        VoiceLineLength key = new() { voice = voice, line = line, length = 0.0f };
-        StdVector<VoiceLineLength>.Iterator it =
-            Std.lower_bound(voice_lines.begin(), voice_lines.end(), key, VoiceLineLess);
-
-        if (it != voice_lines.end() && it.Value.line == line && it.Value.voice == voice)
+        VoiceLineLength key = new(voice, line, 0.0f);
+        List<VoiceLineLength> voice_lines = ContentModule.Current.voice_lines;
+        int low = 0;
+        int high = voice_lines.Count;
+        while (low < high)
         {
-            return it.Value.length;
+            int middle = low + (high - low) / 2;
+            if (VoiceLineLess(voice_lines[middle], key))
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        if (low != voice_lines.Count && voice_lines[low].line == line && voice_lines[low].voice == voice)
+        {
+            return voice_lines[low].length;
         }
         return -1.0f;
     }
@@ -56,23 +70,22 @@ public static partial class Globals
                 }
                 if (duration != -1.0)
                 {
-                    VoiceLineLength entry = new() { voice = voice, line = line, length = (float)duration };
-
-                    voice_lines.push_back(entry);
+                    ContentModule.Current.voice_lines.Add(new VoiceLineLength(voice, line, (float)duration));
                 }
             }
         }
 
-        Std.sort(voice_lines.begin(), voice_lines.end(), VoiceLineLess);
+        ContentModule.Current.voice_lines.SortAsVisualCpp(VoiceLineLess);
     }
 
     public static void CensusVoiceLines(CensusWriter census)
     {
+        List<VoiceLineLength> voice_lines = ContentModule.Current.voice_lines;
         using CensusScope scope = new(census, "voice_line");
-        census.integer("count", (long)voice_lines.size());
-        for (int i = 0; i < voice_lines.size(); i++)
+        census.integer("count", (long)voice_lines.Count);
+        for (int i = 0; i < voice_lines.Count; i++)
         {
-            using CensusScope element = new(census, "[%u]", (uint)i);
+            using CensusScope element = new(census, $"[{(uint)i}]");
             census.hex("voice", voice_lines[i].voice);
             census.hex("line", voice_lines[i].line);
             census.real("length", voice_lines[i].length);
@@ -82,12 +95,7 @@ public static partial class Globals
 
 internal static partial class VoiceLines_cpp
 {
-    public partial class VoiceLineLength
-    {
-        public uint voice;
-        public uint line;
-        public float length;
-    }
+    internal readonly record struct VoiceLineLength(uint voice, uint line, float length);
 
     internal static bool VoiceLineLess(VoiceLineLength a, VoiceLineLength b)
     {
@@ -97,6 +105,9 @@ internal static partial class VoiceLines_cpp
         }
         return a.line < b.line;
     }
+}
 
-    internal static StdVector<VoiceLineLength> voice_lines = new(() => new VoiceLineLength());
+public sealed partial class ContentModule
+{
+    internal readonly List<VoiceLineLength> voice_lines = new();
 }

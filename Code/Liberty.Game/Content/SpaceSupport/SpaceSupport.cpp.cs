@@ -1,23 +1,25 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
+using System.Linq;
 using static Liberty.Game.Content.SpaceSupport_cpp;
 
 public partial class SpaceSupport
 {
     public SpaceSupport(uint id)
     {
-        g_space_support_id = id;
-        Pub.Controller.SetHeartbeatInterval(g_space_support_id, HEARTBEAT_INTERVAL);
+        ContentModule.Current.g_space_support_id = id;
+        Pub.Controller.SetHeartbeatInterval(ContentModule.Current.g_space_support_id, HEARTBEAT_INTERVAL);
         init_gcs();
     }
 
-    private static readonly int[] init_gcs_MISSION_KINDS = { 6, 7, 8, 10, 11, 13, 14, 15, 16 };
+    private static global::System.ReadOnlySpan<int> init_gcs_MISSION_KINDS => [6, 7, 8, 10, 11, 13, 14, 15, 16];
 
     public void init_gcs()
     {
-        gcs_handlers.add(0);
-        gcs_handlers.add(1);
-        gcs_handlers.add(2);
+        ContentModule.Current.gcs_handlers.add(0);
+        ContentModule.Current.gcs_handlers.add(1);
+        ContentModule.Current.gcs_handlers.add(2);
 
         SetGcsInterval(2, GCS_DOCK_INTERVAL);
         SetGcsInterval(25, GCS_CHATTER_INTERVAL);
@@ -61,14 +63,14 @@ public partial class SpaceSupport
         case CONTENT_MSG_FRIENDLY_FIRE:
         case CONTENT_MSG_NEW_LEADER:
         case CONTENT_MSG_INSIGHTS:
-            gcs_handlers.receive(message, data);
+            ContentModule.Current.gcs_handlers.receive(message, data);
             break;
         }
 
         if (message == (int)CONTROLLER_MSG_COMM_COMPLETE || message == (int)CONTROLLER_MSG_OBJECT_DESTROYED ||
             message == (int)CONTROLLER_MSG_TIMER_EXPIRED)
         {
-            NpcShipEvents.instance.receive(message, data);
+            ContentModule.Current.npc_ship_events.receive(message, data);
         }
 
         switch (message)
@@ -88,7 +90,7 @@ public partial class SpaceSupport
             else
             {
                 ReleaseNames(timer);
-                ((TimerMessageRouter)g_message_router!).timer_expired(timer);
+                ((TimerMessageRouter)ContentModule.Current.g_message_router!).timer_expired(timer);
             }
             break;
         }
@@ -125,7 +127,7 @@ public partial class SpaceSupport
             {
                 system.cancel_comm(done.line);
             }
-            GcsManager.instance.comm_done(done);
+            ContentModule.Current.gcs_manager.comm_done(done);
             break;
         }
 
@@ -179,12 +181,12 @@ public partial class SpaceSupport
             }
             else
             {
-                StdList<DockReservation>.Iterator it = FindDockEntry(dock_requests, docked.ship);
+                LinkedListNode<DockReservation>? entry = FindDockEntry(ContentModule.Current.dock_requests, docked.ship);
 
-                if (it != dock_requests.end())
+                if (entry != null)
                 {
-                    it.Value.at_point = true;
-                    SetDockActivation(it.Value.target, it.Value.index, false);
+                    entry.Value.at_point = true;
+                    SetDockActivation(entry.Value.target, entry.Value.index, false);
                     UpdateDockReservations();
                 }
             }
@@ -203,11 +205,11 @@ public partial class SpaceSupport
             DockFollowers(system.get_id(), jump.ship, true, false);
             SetShipLights(jump.ship, false, false, null);
 
-            StdList<DockReservation>.Iterator it = FindDockEntry(dock_requests, jump.ship);
+            LinkedListNode<DockReservation>? entry = FindDockEntry(ContentModule.Current.dock_requests, jump.ship);
 
-            if (it != dock_requests.end())
+            if (entry != null)
             {
-                ReleaseDockReservation(ref it);
+                ReleaseDockReservation(entry);
                 UpdateDockReservations();
             }
             break;
@@ -236,11 +238,11 @@ public partial class SpaceSupport
         case (int)CONTROLLER_MSG_DOCK_REQUEST:
         {
             DockRequestMessage request = (DockRequestMessage)data!;
-            StdList<DockReservation>.Iterator it = FindDockEntry(dock_requests, request.ship);
+            LinkedListNode<DockReservation>? entry = FindDockEntry(ContentModule.Current.dock_requests, request.ship);
 
-            if (it != dock_requests.end())
+            if (entry != null)
             {
-                ReleaseDockReservation(ref it);
+                ReleaseDockReservation(entry);
             }
             request_dock(request);
             break;
@@ -257,11 +259,11 @@ public partial class SpaceSupport
         case (int)CONTROLLER_MSG_LAUNCH_COMPLETE:
         {
             ShipEventMessage launch = (ShipEventMessage)data!;
-            StdList<DockReservation>.Iterator it = FindDockEntry(dock_requests, launch.ship);
+            LinkedListNode<DockReservation>? entry = FindDockEntry(ContentModule.Current.dock_requests, launch.ship);
 
-            if (it != dock_requests.end())
+            if (entry != null)
             {
-                ReleaseDockReservation(ref it);
+                ReleaseDockReservation(entry);
             }
             break;
         }
@@ -309,7 +311,7 @@ public partial class SpaceSupport
             {
                 int terminal = Pub.SinglePlayer() ? 0 : -1;
 
-                if (PickDockPoint(classes, request.@object, in global::System.Runtime.CompilerServices.Unsafe.NullRef<Vector>(), ref terminal) == 4)
+                if (PickDockPoint(classes, request.@object, null, ref terminal) == 4)
                 {
                     Pub.ReportFreeTerminal(terminal);
                 }
@@ -319,7 +321,7 @@ public partial class SpaceSupport
 
         case (int)CONTROLLER_MSG_SYSTEM_UNLOADED:
             GetSystemInfo((uint)data!)!.deactivate();
-            DockState.activations.clear();
+            ContentModule.Current.dock_activations.Clear();
             break;
 
         case (int)CONTROLLER_MSG_SYSTEM_LOADED:
@@ -344,7 +346,7 @@ public partial class SpaceSupport
             AngerMessage anger = (AngerMessage)data!;
             SystemInfo? system = GetSystemInfo(anger.system);
 
-            if (system != null && anger.hostile == 1)
+            if (system != null && anger.hostile)
             {
                 NpcDirectives? player_ship = system.find_ship(anger.playerShip);
                 NpcDirectives? @object = system.find_ship(anger.@object);
@@ -365,30 +367,25 @@ public partial class SpaceSupport
 
         if (message == (int)CONTROLLER_MSG_SYSTEM_LOADED || message == (int)CONTROLLER_MSG_SYSTEM_UNLOADED)
         {
-            gcs_handlers.receive(message, data);
+            ContentModule.Current.gcs_handlers.receive(message, data);
         }
         if (message != CONTENT_MSG_JUMPGATE_ACTIVATED)
         {
             UpdateDockActivations();
         }
 
-        for (StdList<NpcShip?>.Iterator it = behavior_ships.begin(); it != behavior_ships.end(); ++it)
+        for (LinkedListNode<NpcShip?>? node = ContentModule.Current.behavior_ships.First; node != null; node = node.Next)
         {
-            if (it.Value != null)
-            {
-                it.Value.update_behavior((uint)message, data);
-            }
+            node.Value?.update_behavior((uint)message, data);
         }
-        for (StdList<NpcShip?>.Iterator it = behavior_ships.begin(); it != behavior_ships.end();)
+        for (LinkedListNode<NpcShip?>? node = ContentModule.Current.behavior_ships.First; node != null;)
         {
-            if (it.Value == null)
+            LinkedListNode<NpcShip?>? next = node.Next;
+            if (node.Value == null)
             {
-                it = behavior_ships.erase(it);
+                ContentModule.Current.behavior_ships.Remove(node);
             }
-            else
-            {
-                ++it;
-            }
+            node = next;
         }
     }
 }
@@ -401,56 +398,56 @@ internal static partial class SpaceSupport_cpp
     internal const float GCS_COMBAT_INTERVAL = 3.0f;
     internal const float GCS_DEFAULT_INTERVAL = 15.0f;
     internal const string MUSIC_DEATH = "music_death";
-    internal static uint music_timer;
+    internal const uint music_timer = 5;
 
     internal static void UpdateSpace(float delta)
     {
-        StdMap<uint, SystemInfo> systems = GetSystemInfos();
+        SortedDictionary<uint, SystemInfo> systems = GetSystemInfos();
 
-        for (StdMap<uint, SystemInfo>.Iterator it = systems.begin(); it != systems.end(); ++it)
+        foreach (SystemInfo system in systems.Values)
         {
-            it.Value.second.update_ships(HEARTBEAT_INTERVAL);
+            system.update_ships(HEARTBEAT_INTERVAL);
         }
-        for (StdMap<uint, SystemInfo>.Iterator it = systems.begin(); it != systems.end(); ++it)
+        foreach (SystemInfo system in systems.Values)
         {
-            it.Value.second.despawn_far_solars();
+            system.despawn_far_solars();
         }
 
         UpdateDockReservations();
         CreateQueuedShips();
         UpdateRepAttitudes();
 
-        for (StdMap<uint, MPlayer?>.Iterator it = g_players.begin(); it != g_players.end(); ++it)
+        foreach (KeyValuePair<uint, MPlayer?> it in ContentModule.Current.g_players)
         {
-            if (it.Value.second!.ship != null)
+            if (it.Value!.ship != null)
             {
-                it.Value.second.ship.update(delta);
+                it.Value.ship.update(delta);
             }
         }
-        GcsManager.instance.update(delta);
+        ContentModule.Current.gcs_manager.update(delta);
     }
 
     internal static void ClearShipQueue()
     {
-        for (StdMap<uint, StdList<NpcShipInfo>>.ReverseIterator it = NpcShipQueue.ships.rbegin(); it != NpcShipQueue.ships.rend(); ++it)
+        foreach (LinkedList<NpcShipInfo> waiting in ContentModule.Current.queued_npc_ships.Values.Reverse())
         {
-            foreach (NpcShipInfo info in it.Value.second)
+            foreach (NpcShipInfo info in waiting)
             {
                 info.Delete();
             }
         }
-        NpcShipQueue.ships.clear();
+        ContentModule.Current.queued_npc_ships.Clear();
     }
 
     internal static void ShipDestroyed(SpaceSupport? support, ObjectDestroyedMessage? destroyed)
     {
         uint ship = destroyed!.@object;
 
-        for (StdMap<uint, MPlayer?>.Iterator it = g_players.begin(); it != g_players.end(); ++it)
+        foreach (KeyValuePair<uint, MPlayer?> it in ContentModule.Current.g_players)
         {
-            if ((uint)it.Value.second!.get_maneuver_target() == ship)
+            if ((uint)it.Value!.get_maneuver_target() == ship)
             {
-                it.Value.second.set_maneuver_target(0);
+                it.Value.set_maneuver_target(0);
             }
         }
 
@@ -486,7 +483,7 @@ internal static partial class SpaceSupport_cpp
                     }
                     else
                     {
-                        destroyed.loot.equip.clear();
+                        destroyed.loot.equip.Clear();
                     }
 
                     support!.on_kill(npc, player != 0 ? player : destroyed.killer);
@@ -505,7 +502,7 @@ internal static partial class SpaceSupport_cpp
 
                 if (npc_ship != null && !replaced && npc_ship.get_behavior() != null)
                 {
-                    npc_ship.behavior.ptr!.set_owner(null);
+                    npc_ship.behavior.@object!.set_owner(null);
                 }
             }
         }
@@ -519,16 +516,14 @@ internal static partial class SpaceSupport_cpp
             Pub.Audio.SetMusic(destroyed.ownerPlayer, music);
         }
 
-        StdMap<uint, StdList<NpcShipInfo>>.Iterator queued = NpcShipQueue.ships.find(ship);
-
-        if (queued != NpcShipQueue.ships.end())
+        if (ContentModule.Current.queued_npc_ships.TryGetValue(ship, out LinkedList<NpcShipInfo>? queued))
         {
-            foreach (NpcShipInfo info in queued.Value.second)
+            foreach (NpcShipInfo info in queued)
             {
                 info.Delete();
             }
         }
-        NpcShipQueue.ships.erase(ship);
+        ContentModule.Current.queued_npc_ships.Remove(ship);
         UnlockGateForNpcs(ship);
         UnlockGate(ALL_OBJECTS, ship);
         if (system != null)
@@ -538,23 +533,15 @@ internal static partial class SpaceSupport_cpp
         }
         CancelDock(ship, false);
 
-        for (StdVector<DockActivation>.Iterator it = DockState.pending_activations.begin();
-            it != DockState.pending_activations.end(); ++it)
+        int pending = ContentModule.Current.pending_dock_activations.FindIndex(activation => activation.@object == ship);
+        if (pending >= 0)
         {
-            if (it.Value.@object == ship)
-            {
-                DockState.pending_activations.erase(it);
-                break;
-            }
+            ContentModule.Current.pending_dock_activations.RemoveAt(pending);
         }
-        for (StdVector<DockActivation>.Iterator it = DockState.activations.begin(); it != DockState.activations.end();
-            ++it)
+        int active = ContentModule.Current.dock_activations.FindIndex(activation => activation.@object == ship);
+        if (active >= 0)
         {
-            if (it.Value.@object == ship)
-            {
-                DockState.activations.erase(it);
-                break;
-            }
+            ContentModule.Current.dock_activations.RemoveAt(active);
         }
     }
 
@@ -567,9 +554,9 @@ internal static partial class SpaceSupport_cpp
             support!.update_solar_attitudes(args);
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
 
-        if (Pub.SpaceObj.GetType(launched!.dockObject, ref type) != 0 || (type & DOCK_OBJECT_TYPES) == 0)
+        if (!Pub.SpaceObj.GetType(launched!.dockObject, ref type) || (type & DOCK_OBJECT_TYPES) == 0)
         {
             return;
         }
@@ -581,7 +568,7 @@ internal static partial class SpaceSupport_cpp
         reservation.index = launched.dockIndex;
         Pub.Player.GetShip(launched.client, ref reservation.ship);
         reservation.at_point = true;
-        SpaceSupport.dock_requests.push_back(reservation.Clone());
+        ContentModule.Current.dock_requests.AddLast(reservation.Clone());
 
         if ((type & LAUNCH_HAIL_TYPES) != 0)
         {
@@ -595,7 +582,7 @@ internal static partial class SpaceSupport_cpp
         @event.dock_type = terminal.type;
         @event.sender = reservation.target;
         @event.receiver = reservation.ship;
-        GcsManager.instance.handle(@event);
+        ContentModule.Current.gcs_manager.handle(@event);
     }
 
     internal static void PlayerEntered(SystemEnterMessage? entered)
@@ -614,9 +601,9 @@ internal static partial class SpaceSupport_cpp
             }
         }
 
-        uint type = 0;
+        ObjectType type = OBJ_NONE;
 
-        if (entered.gate != 0 && Pub.SpaceObj.GetType(entered.gate, ref type) == 0 && (type & OBJ_AIRLOCK_GATE) != 0)
+        if (entered.gate != 0 && Pub.SpaceObj.GetType(entered.gate, ref type) && (type & OBJ_AIRLOCK_GATE) != 0)
         {
             DockReservation reservation = new();
 
@@ -625,7 +612,7 @@ internal static partial class SpaceSupport_cpp
             reservation.index = 0;
             Pub.Player.GetShip(entered.client, ref reservation.ship);
             reservation.at_point = true;
-            SpaceSupport.dock_requests.push_back(reservation);
+            ContentModule.Current.dock_requests.AddLast(reservation);
         }
     }
 
@@ -647,11 +634,11 @@ internal static partial class SpaceSupport_cpp
 
         if (player!.ship != null)
         {
-            StdList<DockReservation>.Iterator it = FindDockEntry(SpaceSupport.dock_requests, player.ship.id);
+            LinkedListNode<DockReservation>? entry = FindDockEntry(ContentModule.Current.dock_requests, player.ship.id);
 
-            if (it != SpaceSupport.dock_requests.end() && it.Value.system != left.toSystem)
+            if (entry != null && entry.Value.system != left.toSystem)
             {
-                ReleaseDockReservation(ref it);
+                ReleaseDockReservation(entry);
             }
         }
         system.remove_player(player);

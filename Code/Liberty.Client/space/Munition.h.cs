@@ -15,7 +15,7 @@ public partial class Beam : Munition
         hitEffect = null;
     }
 
-    public override uint get_object_type()
+    public override ObjectType get_object_type()
     {
         return OBJ_BULLET;
     }
@@ -35,7 +35,7 @@ public partial class Guided : Munition
     {
     }
 
-    public override uint get_object_type()
+    public override ObjectType get_object_type()
     {
         return OBJ_GUIDED;
     }

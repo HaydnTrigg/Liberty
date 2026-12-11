@@ -2,10 +2,11 @@ using System;
 
 namespace Liberty.Graphics.Resources;
 
-internal static unsafe class PixelConversion
+internal static class PixelConversion
 {
-    public static void Convert(byte* destination, int destinationWidth, int destinationHeight, int destinationPitch, PixelLayout destinationLayout,
-        byte* source, int sourceWidth, int sourceHeight, int sourcePitch, PixelLayout sourceLayout, byte* palette, byte* alphaMap)
+    public static void Convert(Span<byte> destination, int destinationWidth, int destinationHeight, int destinationPitch, PixelLayout destinationLayout,
+        ReadOnlySpan<byte> source, int sourceWidth, int sourceHeight, int sourcePitch, PixelLayout sourceLayout, ReadOnlySpan<byte> palette,
+        ReadOnlySpan<byte> alphaMap)
     {
         if (destinationWidth <= 0 || destinationHeight <= 0 || sourceWidth <= 0 || sourceHeight <= 0)
         {
@@ -17,15 +18,16 @@ internal static unsafe class PixelConversion
 
         if (destinationWidth == sourceWidth && destinationHeight == sourceHeight && SameLayout(destinationLayout, sourceLayout) && destinationBytes == sourceBytes)
         {
+            int rowBytes = destinationWidth * destinationBytes;
             for (int row = 0; row < destinationHeight; row++)
             {
-                Buffer.MemoryCopy(source + row * sourcePitch, destination + row * destinationPitch, destinationWidth * destinationBytes, destinationWidth * destinationBytes);
+                source.Slice(row * sourcePitch, rowBytes).CopyTo(destination.Slice(row * destinationPitch, rowBytes));
             }
             return;
         }
 
         bool indexed = sourceLayout.Indexed;
-        if (indexed && palette == null)
+        if (indexed && palette.IsEmpty)
         {
             return;
         }
@@ -36,8 +38,8 @@ internal static unsafe class PixelConversion
         for (int y = 0; y < destinationHeight; y++)
         {
             int sourceY = (int)((long)y * sourceHeight / destinationHeight);
-            byte* sourceRow = source + sourceY * sourcePitch;
-            byte* destinationPixel = destination + y * destinationPitch;
+            ReadOnlySpan<byte> sourceRow = source[(sourceY * sourcePitch)..];
+            int destinationPixel = y * destinationPitch;
 
             for (int x = 0; x < destinationWidth; x++, destinationPixel += destinationBytes)
             {
@@ -45,18 +47,18 @@ internal static unsafe class PixelConversion
                 byte red;
                 byte green;
                 byte blue;
-                byte alpha = alphaMap != null ? alphaMap[sourceY * sourceWidth + sourceX] : (byte)0xFF;
+                byte alpha = !alphaMap.IsEmpty ? alphaMap[sourceY * sourceWidth + sourceX] : (byte)0xFF;
 
                 if (indexed)
                 {
-                    byte* entry = palette + sourceRow[sourceX] * 3;
-                    red = entry[0];
-                    green = entry[1];
-                    blue = entry[2];
+                    int entry = sourceRow[sourceX] * 3;
+                    red = palette[entry];
+                    green = palette[entry + 1];
+                    blue = palette[entry + 2];
                 }
                 else
                 {
-                    uint pixel = ReadPixel(sourceRow + sourceX * sourceBytes, sourceBytes);
+                    uint pixel = ReadPixel(sourceRow.Slice(sourceX * sourceBytes, sourceBytes));
                     red = Channel(pixel, sourceLayout.RedMask);
                     if (grey)
                     {
@@ -75,12 +77,15 @@ internal static unsafe class PixelConversion
 
                 if (destinationBytes == 1)
                 {
-                    *destinationPixel = red;
+                    destination[destinationPixel] = red;
                 }
                 else
                 {
                     uint value = destinationLayout.Pack(red, green, blue, alpha);
-                    Buffer.MemoryCopy(&value, destinationPixel, destinationBytes, destinationBytes);
+                    for (int index = 0; index < destinationBytes; index++)
+                    {
+                        destination[destinationPixel + index] = (byte)(value >> (index * 8));
+                    }
                 }
             }
         }
@@ -90,10 +95,13 @@ internal static unsafe class PixelConversion
         left.Indexed || right.Indexed ? left.Indexed == right.Indexed :
         left.RedMask == right.RedMask && left.GreenMask == right.GreenMask && left.BlueMask == right.BlueMask && left.AlphaMask == right.AlphaMask;
 
-    private static uint ReadPixel(byte* pixel, int bytes)
+    private static uint ReadPixel(ReadOnlySpan<byte> pixel)
     {
         uint value = 0;
-        Buffer.MemoryCopy(pixel, &value, 4, bytes);
+        for (int index = 0; index < pixel.Length; index++)
+        {
+            value |= (uint)pixel[index] << (index * 8);
+        }
         return value;
     }
 

@@ -1,3 +1,7 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.Systems_cpp;
@@ -16,19 +20,13 @@ public static partial class Universe
             }
 
             string path = "";
-            string drive;
-            string dir;
-            string directory;
-            GetFileSysPath(ref path, file_name, DALib.Data);
-            CRuntime._splitpath(path, out drive, out dir, out _, out _);
-            drive = Text.Fit(drive, 4 - 1);
-            dir = Text.Fit(dir, CRuntime.MAX_PATH - 1);
-            directory = CRuntime._makepath(drive, dir, null, null);
+            GetFileSysPath(ref path, file_name, global::Liberty.Files.FileSystems.DataFolder.Files);
+            string directory = path[..(path.LastIndexOfAny(['\\', '/']) + 1)];
             UniverseFileSystem = OpenFileSystem(directory);
 
             if (TheUniverse.create(path) == 0)
             {
-                COMMON_ERROR("Common/Systems.cpp", 2502, "could not create universe '%s'\n", path);
+                COMMON_ERROR("Common/Systems.cpp", 2502, $"could not create universe '{path}'\n");
             }
         }
         StartupCount++;
@@ -51,18 +49,17 @@ public static partial class Universe
     {
         if (UniverseFileSystem != null)
         {
-            string dir = Text.Fit(UniverseFileSystem.GetFileName(), CRuntime.MAX_PATH - 1);
-            path = CRuntime._makepath(null, dir, file_name, null);
+            path = Path.Join(UniverseFileSystem.GetFileName(), file_name);
         }
         else
         {
-            path = Text.Fit(file_name, CRuntime.MAX_PATH - 1);
+            path = file_name!;
         }
     }
 
     public static uint num_systems()
     {
-        return (uint)TheUniverse.systems.size();
+        return (uint)TheUniverse.systems.Count;
     }
 
     public static Universe.ISystem? get_system(uint id)
@@ -77,24 +74,18 @@ public static partial class Universe
 
     public static Universe.ISystem? GetFirstSystem()
     {
-        SystemIterator = TheUniverse.systems.begin();
+        SystemIterator = TheUniverse.systems.Values.GetEnumerator();
         return GetNextSystem();
     }
 
     public static Universe.ISystem? GetNextSystem()
     {
-        if (SystemIterator == TheUniverse.systems.end())
-        {
-            return null;
-        }
-        Universe.ISystem system = SystemIterator.Value.second;
-        ++SystemIterator;
-        return system;
+        return SystemIterator != null && SystemIterator.MoveNext() ? SystemIterator.Current : null;
     }
 
     public static uint num_bases()
     {
-        return (uint)TheUniverse.bases.size();
+        return (uint)TheUniverse.bases.Count;
     }
 
     public static Universe.IBase? get_base(uint id)
@@ -109,52 +100,43 @@ public static partial class Universe
 
     public static Universe.IBase? GetFirstBase()
     {
-        BaseIterator = TheUniverse.bases.begin();
+        BaseIterator = TheUniverse.bases.Values.GetEnumerator();
         return GetNextBase();
     }
 
     public static Universe.IBase? GetNextBase()
     {
-        if (BaseIterator == TheUniverse.bases.end())
-        {
-            return null;
-        }
-        Universe.IBase @base = BaseIterator.Value.second;
-        ++BaseIterator;
-        return @base;
+        return BaseIterator != null && BaseIterator.MoveNext() ? BaseIterator.Current : null;
     }
 
     public static Universe.IZone? get_zone(uint id)
     {
-        StdMap<uint, ZONE>.Iterator it = TheUniverse.zones.find(id);
-        if (it == TheUniverse.zones.end())
+        if (!TheUniverse.zones.TryGetValue(id, out ZONE? zone))
         {
-            COMMON_WARNING("Common/Systems.cpp", 2616, "get_zone(%d) failed", id);
+            COMMON_WARNING("Common/Systems.cpp", 2616, $"get_zone({id}) failed");
             return null;
         }
-        return it.Value.second;
+        return zone;
     }
 
     public static Universe.IZone? get_zone(string? nickname)
     {
-        StdMap<uint, ZONE>.Iterator it = TheUniverse.zones.find(CreateID(nickname));
-        if (it == TheUniverse.zones.end())
+        if (!TheUniverse.zones.TryGetValue(CreateID(nickname), out ZONE? zone))
         {
-            COMMON_WARNING("Common/Systems.cpp", 2628, "get_zone(%s) failed", nickname);
+            COMMON_WARNING("Common/Systems.cpp", 2628, $"get_zone({nickname}) failed");
             return null;
         }
-        return it.Value.second;
+        return zone;
     }
 
     public static Universe.IZone? get_non_const_zone(string? nickname)
     {
-        StdMap<uint, ZONE>.Iterator it = TheUniverse.zones.find(CreateID(nickname));
-        if (it == TheUniverse.zones.end())
+        if (!TheUniverse.zones.TryGetValue(CreateID(nickname), out ZONE? zone))
         {
-            COMMON_WARNING("Common/Systems.cpp", 2650, "get_non_const_zone(%s) failed", nickname);
+            COMMON_WARNING("Common/Systems.cpp", 2650, $"get_non_const_zone({nickname}) failed");
             return null;
         }
-        return it.Value.second;
+        return zone;
     }
 }
 
@@ -263,16 +245,6 @@ public static partial class Globals
 
 internal static partial class Systems_cpp
 {
-    internal const uint ZONE_DENSITY = 0x7FC0;
-    internal const uint ZONE_FOG = 0x18000;
-    internal const uint ZONE_DAMAGE = 0x40000;
-    internal const uint ZONE_DRAG = 0x80000;
-    internal const uint ZONE_INTERFERENCE = 0x100000;
-    internal const uint ZONE_SPACEDUST = 0x200000;
-    internal const uint ZONE_MUSIC = 0x400000;
-    internal const uint TYPE_JUMP_GATE = 0x40;
-    internal const uint TYPE_AIRLOCK_GATE = 0x400;
-    internal const uint TYPE_JUMP_HOLE = 0x800;
     internal const uint ID_MASK = 0x3FFFFFFF;
     internal const float EPSILON = 0.0001f;
     internal const float FAR_AWAY = 1e10f;
@@ -832,7 +804,7 @@ internal static partial class Systems_cpp
         {
             if (mesh != -1)
             {
-                DALib.Engine.ReleaseArchetype(mesh);
+                EngineHost.Engine.ReleaseArchetype(mesh);
                 mesh = -1;
             }
         }
@@ -843,7 +815,7 @@ internal static partial class Systems_cpp
         public ID_String system = new();
         public Transform xform = Transform.Identity;
         public ZoneShape shape = ZS_NONE;
-        public uint properties = 0;
+        public ZoneProperties properties = ZoneProperties.NONE;
         public Vector size;
         public int mesh = -1;
         public float edgeFraction = 0.0f;
@@ -859,7 +831,7 @@ internal static partial class Systems_cpp
         public CmnAsteroid.LootableZone? lootable;
         public bool pathLabel = false;
         public weighted_vector<uint> population = new();
-        public byte visit = 0x20;
+        public VisitFlags visit = VisitFlags.ZONE;
         public uint idsName = 0;
         public uint idsInfo = 0;
     }
@@ -884,13 +856,13 @@ internal static partial class Systems_cpp
 
         public ID_String id = new();
         public CacheString nickname = new();
-        public StdVector<Universe.ISystem.Connection> connections = new(() => new Universe.ISystem.Connection());
-        public byte visit = 0;
+        public List<Universe.ISystem.Connection> connections = [];
+        public VisitFlags visit = VisitFlags.NONE;
         public uint stridName = 0;
         public uint idsInfo = 0;
         public CacheString file = new();
         public Vector pos = new(0.0f, 0.0f, 0.0f);
-        public StdList<Universe.ISystem.Zone> zones = new(() => new Universe.ISystem.Zone());
+        public List<Universe.ISystem.Zone> zones = [];
         public ISpatialPartition? spatial;
         public float navMapScale = 1.0f;
         public uint music = 0;
@@ -907,7 +879,7 @@ internal static partial class Systems_cpp
         public ID_String system = new();
         public string baseRunBy = "";
         public uint spaceObject = 0;
-        public byte visit = 0;
+        public VisitFlags visit = VisitFlags.NONE;
         public uint shipSml01 = 0;
         public uint shipSml02 = 0;
         public uint shipSml03 = 0;
@@ -926,38 +898,38 @@ internal static partial class Systems_cpp
         public bool autosaveForbidden = false;
     }
 
-    internal static StdVector<Universe.ISystem.Object> Objects = new(() => new Universe.ISystem.Object());
+    internal static List<Universe.ISystem.Object> Objects = [];
     internal static SYSTEM? ObjectsSystem;
 
     public partial class UNIVERSE
     {
         public void clear()
         {
-            foreach (ref StdPair<uint, SYSTEM> entry in systems)
+            foreach (SYSTEM system in systems.Values)
             {
-                entry.second.Delete();
+                system.Delete();
             }
-            systems.clear();
-            bases.clear();
-            foreach (ref StdPair<uint, ZONE> entry in zones)
+            systems.Clear();
+            bases.Clear();
+            foreach (ZONE zone in zones.Values)
             {
-                entry.second.Delete();
+                zone.Delete();
             }
-            zones.clear();
-            gates.clear();
+            zones.Clear();
+            gates.Clear();
             ObjectsSystem = null;
             ClearSolarReputations();
         }
 
-        public StdMap<uint, SYSTEM> systems = new(() => new SYSTEM());
-        public StdMap<uint, BASE> bases = new(() => new BASE());
-        public StdMap<uint, ZONE> zones = new(() => new ZONE());
-        public StdMap<uint, uint> gates = new();
+        public SortedDictionary<uint, SYSTEM> systems = [];
+        public SortedDictionary<uint, BASE> bases = [];
+        public SortedDictionary<uint, ZONE> zones = [];
+        public Dictionary<uint, uint> gates = [];
     }
 
     internal static UNIVERSE TheUniverse = new();
-    internal static StdMap<uint, SYSTEM>.Iterator SystemIterator = new();
-    internal static StdMap<uint, BASE>.Iterator BaseIterator = new();
+    internal static IEnumerator<SYSTEM>? SystemIterator;
+    internal static IEnumerator<BASE>? BaseIterator;
     internal static global::Liberty.Files.FileSystems.FileSystem? UniverseFileSystem;
     internal static int StartupCount = 0;
 
@@ -981,12 +953,12 @@ internal static partial class Systems_cpp
     {
         foreach (ZoneShapeName entry in ZONE_SHAPES)
         {
-            if (CRuntime.StrICmp(name, entry.name) == 0)
+            if (string.Equals(name, entry.name, StringComparison.OrdinalIgnoreCase))
             {
                 return entry.shape;
             }
         }
-        COMMON_WARNING("Common/Systems.cpp", 935, "invalid ZoneShape '%s'\n", name);
+        COMMON_WARNING("Common/Systems.cpp", 935, $"invalid ZoneShape '{name}'\n");
         return ZS_NONE;
     }
 
@@ -1042,7 +1014,7 @@ internal static partial class Systems_cpp
             }
             else if (ini.is_value("visit"))
             {
-                @object.visit = (byte)ini.get_value_int(0);
+                @object.visit = (VisitFlags)(byte)ini.get_value_int(0);
             }
             else if (ini.is_value("base"))
             {
@@ -1055,29 +1027,30 @@ internal static partial class Systems_cpp
         }
         if (star)
         {
-            @object.visit = 1;
+            @object.visit = VisitFlags.SEEN;
         }
     }
 
     internal static void LoadObjects(string? file)
     {
-        Objects.clear();
+        Objects.Clear();
 
         string path = "";
         Universe.get_filename(ref path, file);
 
         INI_Reader ini = new();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
-        Objects.reserve(300);
+        Objects.EnsureCapacity(300);
         while (ini.read_header())
         {
             if (ini.is_header("Object"))
             {
-                Objects.emplace_back();
-                ReadObject(Objects.back(), ini);
+                Universe.ISystem.Object @object = new();
+                Objects.Add(@object);
+                ReadObject(@object, ini);
             }
         }
     }
@@ -1089,15 +1062,15 @@ internal static partial class Systems_cpp
         {
             return 0;
         }
-        if ((solar.type & TYPE_JUMP_GATE) != 0)
+        if ((solar.type & OBJ_JUMP_GATE) != 0)
         {
             return 1;
         }
-        if ((solar.type & TYPE_JUMP_HOLE) != 0)
+        if ((solar.type & OBJ_JUMP_HOLE) != 0)
         {
             return 2;
         }
-        if ((solar.type & TYPE_AIRLOCK_GATE) != 0)
+        if ((solar.type & OBJ_AIRLOCK_GATE) != 0)
         {
             return 3;
         }
@@ -1116,7 +1089,7 @@ internal static partial class Systems_cpp
     {
         public void read(INI_Reader ini)
         {
-            properties = 0;
+            properties = ZoneProperties.NONE;
             while (ini.read_value())
             {
                 if (ini.is_value("nickname") || ini.is_value("name"))
@@ -1150,8 +1123,7 @@ internal static partial class Systems_cpp
                 }
                 else if (ini.is_value("mesh"))
                 {
-                    Archetype.Load(ini.get_value_string(), ref mesh,
-                        ref global::System.Runtime.CompilerServices.Unsafe.NullRef<global::Liberty.Engine.Scene.Animation.ScriptSet?>());
+                    Archetype.Load(ini.get_value_string(), ref mesh);
                 }
                 else if (ini.is_value("edge_fraction"))
                 {
@@ -1160,7 +1132,7 @@ internal static partial class Systems_cpp
                 }
                 else if (ini.is_value("property_flags"))
                 {
-                    properties |= (uint)ini.get_value_int(0);
+                    properties |= (ZoneProperties)(uint)ini.get_value_int(0);
                 }
                 else if (ini.is_value("property_fog_color"))
                 {
@@ -1173,12 +1145,12 @@ internal static partial class Systems_cpp
                     float drag = ini.get_value_float(0);
                     if (drag < 1.0f)
                     {
-                        COMMON_ERROR("Common/Systems.cpp", 1128, "drag modifier should be >= 1.0  in zone (%s) in file (%s)", id.get_string(), ini.get_file_name());
+                        COMMON_ERROR("Common/Systems.cpp", 1128, $"drag modifier should be >= 1.0  in zone ({id.get_string()}) in file ({ini.get_file_name()})");
                     }
                     dragModifier = drag < 1.0 ? 1.0f : drag;
                     if (drag > 1.0f)
                     {
-                        properties |= ZONE_DRAG;
+                        properties |= ZoneProperties.DRAG;
                     }
                 }
                 else if (ini.is_value("damage"))
@@ -1186,7 +1158,7 @@ internal static partial class Systems_cpp
                     damage = ini.get_value_float(0);
                     if (damage > 0.0f)
                     {
-                        properties |= ZONE_DAMAGE;
+                        properties |= ZoneProperties.DAMAGE;
                     }
                 }
                 else if (ini.is_value("interference"))
@@ -1194,18 +1166,18 @@ internal static partial class Systems_cpp
                     interference = ini.get_value_float(0);
                     if (interference != 0.0f)
                     {
-                        properties |= ZONE_INTERFERENCE;
+                        properties |= ZoneProperties.INTERFERENCE;
                     }
                 }
                 else if (ini.is_value("music"))
                 {
                     music = new ID_String(ini.get_value_string());
-                    properties |= ZONE_MUSIC;
+                    properties |= ZoneProperties.MUSIC;
                 }
                 else if (ini.is_value("spacedust"))
                 {
                     spacedust = new CacheString(ini.get_value_string());
-                    properties |= ZONE_SPACEDUST;
+                    properties |= ZoneProperties.SPACEDUST;
                 }
                 else if (ini.is_value("spacedust_maxparticles"))
                 {
@@ -1214,7 +1186,7 @@ internal static partial class Systems_cpp
                 else if (ini.is_value("faction"))
                 {
                     uint faction = MakeId(ini.get_value_string(0));
-                    population.push_back(new StdPair<uint, float>(faction, ini.get_value_float(1)));
+                    population.Add((faction, ini.get_value_float(1)));
                 }
                 else if (ini.is_value("path_label"))
                 {
@@ -1222,7 +1194,7 @@ internal static partial class Systems_cpp
                 }
                 else if (ini.is_value("visit"))
                 {
-                    set_visit(ini.get_value_int(0));
+                    set_visit((VisitFlags)(byte)ini.get_value_int(0));
                 }
                 else if (ini.is_value("ids_name"))
                 {
@@ -1265,14 +1237,14 @@ internal static partial class Systems_cpp
             return shape;
         }
 
-        public override uint get_properties()
+        public override ZoneProperties get_properties()
         {
             return properties;
         }
 
         public override bool has_fog()
         {
-            return (properties & ZONE_FOG) != 0;
+            return (properties & ZoneProperties.FOG) != 0;
         }
 
         public override ref readonly Vector get_fog_color()
@@ -1313,7 +1285,7 @@ internal static partial class Systems_cpp
                         break;
 
                     default:
-                        COMMON_WARNING("Common/Systems.cpp", 1274, "%s", ZONE_UNSUPPORTED);
+                        COMMON_WARNING("Common/Systems.cpp", 1274, $"{ZONE_UNSUPPORTED}");
                         break;
                 }
                 boundingRadius = radius;
@@ -1381,7 +1353,7 @@ internal static partial class Systems_cpp
                     return false;
 
                 default:
-                    COMMON_WARNING("Common/Systems.cpp", 1345, "%s", ZONE_UNSUPPORTED);
+                    COMMON_WARNING("Common/Systems.cpp", 1345, $"{ZONE_UNSUPPORTED}");
                     return false;
             }
         }
@@ -1448,7 +1420,7 @@ internal static partial class Systems_cpp
                     return false;
 
                 default:
-                    COMMON_WARNING("Common/Systems.cpp", 1415, "%s", ZONE_UNSUPPORTED);
+                    COMMON_WARNING("Common/Systems.cpp", 1415, $"{ZONE_UNSUPPORTED}");
                     return false;
             }
         }
@@ -1515,7 +1487,7 @@ internal static partial class Systems_cpp
                     }
 
                 default:
-                    COMMON_WARNING("Common/Systems.cpp", 1487, "%s", ZONE_UNSUPPORTED);
+                    COMMON_WARNING("Common/Systems.cpp", 1487, $"{ZONE_UNSUPPORTED}");
                     return get_radius();
             }
         }
@@ -1624,10 +1596,12 @@ internal static partial class Systems_cpp
                 case ZS_RING:
                     return Intersect(new Ring { xform = this.xform, outer = size.X, inner = size.Y, height = size.Z }, segment, ref intersection);
 
-                default:
-                    COMMON_WARNING("Common/Systems.cpp", 1603, "%s", ZONE_UNSUPPORTED);
-                    goto case ZS_SPHERE;
                 case ZS_SPHERE:
+                default:
+                    if (shape != ZS_SPHERE)
+                    {
+                        COMMON_WARNING("Common/Systems.cpp", 1603, $"{ZONE_UNSUPPORTED}");
+                    }
                     return Intersect(new Geometry.Sphere(xform.Translation, get_radius()), segment, ref intersection);
             }
         }
@@ -1682,17 +1656,16 @@ internal static partial class Systems_cpp
 
         public override uint get_faction_count()
         {
-            return (uint)population.size();
+            return (uint)population.Count;
         }
 
         public override bool get_faction(int index, ref uint faction, ref float weight)
         {
-            if (index < 0 || (uint)index >= (uint)population.size())
+            if (index < 0 || (uint)index >= (uint)population.Count)
             {
                 return false;
             }
-            faction = population[index].first;
-            weight = population[index].second;
+            (faction, weight) = population[index];
             return true;
         }
 
@@ -1715,7 +1688,7 @@ internal static partial class Systems_cpp
         {
             dust = spacedust;
             max_particles = spacedustMaxParticles;
-            return (properties & ZONE_SPACEDUST) != 0;
+            return (properties & ZoneProperties.SPACEDUST) != 0;
         }
 
         public override CmnAsteroid.LootableZone? get_lootable()
@@ -1723,7 +1696,7 @@ internal static partial class Systems_cpp
             return lootable;
         }
 
-        public override byte get_visit()
+        public override VisitFlags get_visit()
         {
             return visit;
         }
@@ -1743,9 +1716,9 @@ internal static partial class Systems_cpp
             lootable = loot;
         }
 
-        public override void set_visit(int zoneVisit)
+        public override void set_visit(VisitFlags zoneVisit)
         {
-            visit = (byte)(zoneVisit | 0x20);
+            visit = zoneVisit | VisitFlags.ZONE;
         }
     }
 
@@ -1781,7 +1754,7 @@ internal static partial class Systems_cpp
             return file.value;
         }
 
-        public override StdList<Universe.ISystem.Zone>? get_zones()
+        public override List<Universe.ISystem.Zone>? get_zones()
         {
             return zones;
         }
@@ -1805,15 +1778,15 @@ internal static partial class Systems_cpp
             return MakeZoneTree();
         }
 
-        public override uint get_zone_properties(Geometry.Sphere sphere)
+        public override ZoneProperties get_zone_properties(Geometry.Sphere sphere)
         {
             MakeZoneTree();
             ISpatialPartition.Result_2048 found = new();
             spatial.query(sphere, found);
 
-            uint best = 0;
+            ZoneProperties best = ZoneProperties.NONE;
             float bestRadius = 0.0f;
-            uint others = 0;
+            ZoneProperties others = ZoneProperties.NONE;
             for (uint i = 0; i < found.count; i++)
             {
                 Universe.IZone? zone = (Universe.IZone?)found[i];
@@ -1821,12 +1794,12 @@ internal static partial class Systems_cpp
                 {
                     continue;
                 }
-                uint zoneProperties = zone.get_properties();
-                if ((zoneProperties & ZONE_DENSITY) == 0)
+                ZoneProperties zoneProperties = zone.get_properties();
+                if ((zoneProperties & ZoneProperties.DENSITY) == 0)
                 {
                     others |= zoneProperties;
                 }
-                else if (best == 0 || zone.get_radius() < bestRadius)
+                else if (best == ZoneProperties.NONE || zone.get_radius() < bestRadius)
                 {
                     best = zoneProperties;
                     bestRadius = zone.get_radius();
@@ -1835,12 +1808,12 @@ internal static partial class Systems_cpp
             return best | others;
         }
 
-        public override uint get_nested_properties(Geometry.Sphere sphere)
+        public override ZoneProperties get_nested_properties(Geometry.Sphere sphere)
         {
             ISpatialPartition.Result_2048 found = new();
             MakeZoneTree().query(sphere, found);
 
-            uint zoneProperties = 0;
+            ZoneProperties zoneProperties = ZoneProperties.NONE;
             for (uint i = 0; i < found.count; i++)
             {
                 Universe.IZone? zone = (Universe.IZone?)found[i];
@@ -1888,7 +1861,7 @@ internal static partial class Systems_cpp
             });
         }
 
-        public override Universe.IZone? find_zone_with_properties(in Vector position, uint zoneProperties)
+        public override Universe.IZone? find_zone_with_properties(in Vector position, ZoneProperties zoneProperties)
         {
             return SmallestZone(position, 1.0f, (Universe.IZone? zone) =>
             {
@@ -1898,12 +1871,12 @@ internal static partial class Systems_cpp
 
         public override int get_connection_count()
         {
-            return connections.size();
+            return connections.Count;
         }
 
         public override void get_connection(int index, Universe.ISystem.Connection connection)
         {
-            if ((uint)index < (uint)connections.size())
+            if ((uint)index < (uint)connections.Count)
             {
                 connection.CopyFrom(connections[index]);
             }
@@ -1916,12 +1889,12 @@ internal static partial class Systems_cpp
                 LoadObjects(file.value);
                 ObjectsSystem = this;
             }
-            return (uint)Objects.size();
+            return (uint)Objects.Count;
         }
 
         public override bool get_object(int index, Universe.ISystem.Object @object)
         {
-            if ((uint)index >= get_object_count() || (uint)index >= (uint)Objects.size())
+            if ((uint)index >= get_object_count() || (uint)index >= (uint)Objects.Count)
             {
                 return false;
             }
@@ -1934,7 +1907,7 @@ internal static partial class Systems_cpp
             return ref pos;
         }
 
-        public override byte get_visit()
+        public override VisitFlags get_visit()
         {
             return visit;
         }
@@ -2072,7 +2045,7 @@ internal static partial class Systems_cpp
             return spaceObject;
         }
 
-        public override byte get_visit()
+        public override VisitFlags get_visit()
         {
             return visit;
         }
@@ -2082,7 +2055,7 @@ internal static partial class Systems_cpp
             spaceObject = @object;
         }
 
-        public override void set_visit(byte baseVisit)
+        public override void set_visit(VisitFlags baseVisit)
         {
             visit = baseVisit;
         }
@@ -2095,7 +2068,7 @@ internal static partial class Systems_cpp
             clear();
 
             INI_Reader ini = new();
-            if (ini.open(file, false))
+            if (ini.open(file))
             {
                 Reputation.BeginStaticVibes();
                 while (ini.read_header())
@@ -2111,7 +2084,7 @@ internal static partial class Systems_cpp
                 }
                 Reputation.EndStaticVibes();
             }
-            return systems.size();
+            return systems.Count;
         }
 
         private static string?[] read_system_SILENT_SYSTEMS =
@@ -2151,7 +2124,7 @@ internal static partial class Systems_cpp
                 }
                 else if (ini.is_value("visit"))
                 {
-                    system.visit = (byte)ini.get_value_int(0);
+                    system.visit = (VisitFlags)(byte)ini.get_value_int(0);
                 }
                 else if (ini.is_value("NavMapScale"))
                 {
@@ -2176,31 +2149,26 @@ internal static partial class Systems_cpp
 
             if ((system.id.id & ID_MASK) != 0)
             {
-                if (!systems.emplace(system.get_id(), system).second)
+                if (!systems.TryAdd(system.get_id(), system))
                 {
-                    COMMON_ERROR("Common/Systems.cpp", 2195, "%s", "Failed to insert new system into system DB due to ID collision.\n");
+                    COMMON_ERROR("Common/Systems.cpp", 2195, "Failed to insert new system into system DB due to ID collision.\n");
                 }
             }
             else
             {
-                COMMON_ERROR("Common/Systems.cpp", 2200, "Failed to insert system \"%s\" into system DB due to invalid ID.\n", system.nickname.get_string());
+                COMMON_ERROR("Common/Systems.cpp", 2200, $"Failed to insert system \"{system.nickname.get_string()}\" into system DB due to invalid ID.\n");
             }
 
-            if (system.GetMsgIdPrefix().Length == 0 && Std.find_if<string?>(read_system_SILENT_SYSTEMS,
-                (string? name) =>
-                {
-                    return string.CompareOrdinal(system.nickname.get_string(), name) == 0;
-                }) == read_system_SILENT_SYSTEMS.Length)
+            if (system.GetMsgIdPrefix().Length == 0 && !read_system_SILENT_SYSTEMS.Contains(system.nickname.get_string()))
             {
-                COMMON_ERROR("Common/Systems.cpp", 2215, "System \"%s\" has no msg_id_prefix information, which it will need to be referred to by space GCS - See TAYBRO",
-                    system.nickname.get_string());
+                COMMON_ERROR("Common/Systems.cpp", 2215, $"System \"{system.nickname.get_string()}\" has no msg_id_prefix information, which it will need to be referred to by space GCS - See TAYBRO");
             }
         }
 
         public void read_system_file(SYSTEM system, string? path)
         {
             INI_Reader ini = new();
-            if (!ini.open(path, false))
+            if (!ini.open(path))
             {
                 return;
             }
@@ -2220,12 +2188,11 @@ internal static partial class Systems_cpp
                     bool kept = false;
                     if (!zone.id.IsEmpty())
                     {
-                        StdPair<StdMap<uint, ZONE>.Iterator, bool> result = zones.try_emplace(zone.id.id, zone);
-                        if (result.second)
+                        if (zones.TryAdd(zone.id.id, zone))
                         {
                             kept = true;
-                            entry.zone = result.first.Value.second;
-                            system.zones.push_back(entry);
+                            entry.zone = zone;
+                            system.zones.Add(entry);
                         }
                     }
                     if (!kept)
@@ -2246,7 +2213,7 @@ internal static partial class Systems_cpp
                 else if (ini.is_header("Object"))
                 {
                     Vector position = new(-0.1f, -0.1f, -0.1f);
-                    byte visit = 0;
+                    VisitFlags visit = VisitFlags.NONE;
                     bool gate = false;
                     ID_String archetype = new();
                     uint @object = 0;
@@ -2280,13 +2247,13 @@ internal static partial class Systems_cpp
                         }
                         else if (ini.is_value("visit"))
                         {
-                            visit = (byte)ini.get_value_int(0);
+                            visit = (VisitFlags)(byte)ini.get_value_int(0);
                         }
                         else if (ini.is_value("goto"))
                         {
                             destination = CreateID(ini.get_indexed_value(0));
                             gate = true;
-                            gates.emplace(@object, destination);
+                            gates.TryAdd(@object, destination);
                         }
                     }
 
@@ -2299,7 +2266,7 @@ internal static partial class Systems_cpp
                         connection.gate = @object;
                         connection.position = position;
                         connection.visit = visit;
-                        system.connections.push_back(connection);
+                        system.connections.Add(connection);
                     }
 
                     if (@base != 0)
@@ -2388,14 +2355,14 @@ internal static partial class Systems_cpp
 
             if ((@base.id.id & ID_MASK) != 0)
             {
-                if (!bases.emplace(@base.get_id(), @base).second)
+                if (!bases.TryAdd(@base.get_id(), @base))
                 {
-                    COMMON_ERROR("Common/Systems.cpp", 2413, "%s", "Failed to insert new base into system DB due to ID collision.\n");
+                    COMMON_ERROR("Common/Systems.cpp", 2413, "Failed to insert new base into system DB due to ID collision.\n");
                 }
             }
             else
             {
-                COMMON_ERROR("Common/Systems.cpp", 2418, "Failed to insert base \"%s\" into system DB due to invalid ID.\n", @base.nickname.get_string());
+                COMMON_ERROR("Common/Systems.cpp", 2418, $"Failed to insert base \"{(@base.nickname.get_string())}\" into system DB due to invalid ID.\n");
             }
         }
 
@@ -2405,21 +2372,20 @@ internal static partial class Systems_cpp
             {
                 return null;
             }
-            StdMap<uint, SYSTEM>.Iterator it = systems.find(id);
-            if (it == systems.end())
+            if (!systems.TryGetValue(id, out SYSTEM? system))
             {
-                COMMON_WARNING("Common/Systems.cpp", 2431, "get_system(%#X) failed.\n", id);
+                COMMON_WARNING("Common/Systems.cpp", 2431, $"get_system(0X{id:X}) failed.\n");
                 return null;
             }
-            return it.Value.second;
+            return system;
         }
 
         public uint get_system_id(string? name)
         {
             uint id = CreateID(name);
-            if (systems.find(id) == systems.end())
+            if (!systems.ContainsKey(id))
             {
-                COMMON_WARNING("Common/Systems.cpp", 2442, "get_system(%s) failed.\n", name);
+                COMMON_WARNING("Common/Systems.cpp", 2442, $"get_system({name}) failed.\n");
                 return 0;
             }
             return id;
@@ -2431,21 +2397,20 @@ internal static partial class Systems_cpp
             {
                 return null;
             }
-            StdMap<uint, BASE>.Iterator it = bases.find(id);
-            if (it == bases.end())
+            if (!bases.TryGetValue(id, out BASE? @base))
             {
-                COMMON_WARNING("Common/Systems.cpp", 2457, "get_base(%#X) failed.\n", id);
+                COMMON_WARNING("Common/Systems.cpp", 2457, $"get_base(0X{id:X}) failed.\n");
                 return null;
             }
-            return it.Value.second;
+            return @base;
         }
 
         public uint get_base_id(string? name)
         {
             uint id = CreateID(name);
-            if (bases.find(id) == bases.end())
+            if (!bases.ContainsKey(id))
             {
-                COMMON_WARNING("Common/Systems.cpp", 2468, "get_base(%s) failed.\n", name);
+                COMMON_WARNING("Common/Systems.cpp", 2468, $"get_base({name}) failed.\n");
                 return 0;
             }
             return id;

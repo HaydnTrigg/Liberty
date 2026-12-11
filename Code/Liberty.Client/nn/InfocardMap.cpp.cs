@@ -1,4 +1,8 @@
 
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
 namespace Liberty.Client;
 using static Liberty.Client.InfocardMap_cpp;
 
@@ -21,22 +25,22 @@ public partial class ShipEquipmentModels
     {
         hardpoints = null;
         count = 0;
-        instances.clear();
+        instances = [];
     }
 
     public void release()
     {
-        foreach (ref MaterialLibEntry? lib in materials)
+        foreach (ref MaterialLibEntry? lib in CollectionsMarshal.AsSpan(materials))
         {
             MaterialLib_Release(ref lib);
         }
-        materials.clear();
+        materials.Clear();
 
         for (int i = 0; i < count; i++)
         {
             if (instances[i] != -1)
             {
-                DALib.Engine.DestroyInstance(instances[i]);
+                EngineHost.Engine.DestroyInstance(instances[i]);
                 instances[i] = -1;
             }
         }
@@ -59,7 +63,8 @@ public partial class ShipEquipmentModels
         hardpoints = new HardpointSummary();
         hardpoints.analyze_instance(root);
         count = hardpoints.get_count();
-        instances.assign(count, -1);
+        instances = new int[count];
+        Array.Fill(instances, -1);
     }
 
     public void mount(int hardpoint, Archetype.Equipment? arch)
@@ -78,11 +83,11 @@ public partial class ShipEquipmentModels
         }
 
         instances[hardpoint] = LoadModelInstance(good.attachmentArchetype, null, root!.materialLibs,
-            materials, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>());
+            materials);
         string? childHp = good.hpChild;
         if (!string.IsNullOrEmpty(childHp))
         {
-            DALib.Hardpoint.Connect(hardpoints!.get_instance(hardpoint), global::Liberty.Engine.Scene.PartName.Of(hardpoints.get_name(hardpoint)),
+            EngineHost.Hardpoint.Connect(hardpoints!.get_instance(hardpoint), global::Liberty.Engine.Scene.PartName.Of(hardpoints.get_name(hardpoint)),
                 instances[hardpoint], global::Liberty.Engine.Scene.PartName.Of(childHp));
         }
         else
@@ -91,7 +96,7 @@ public partial class ShipEquipmentModels
             global::Liberty.Engine.Scene.HardpointInfo info = hardpoints!.get_info(hardpoint);
             joint.ChildPoint = info.Point;
             joint.RelativeOrientation = info.Orientation;
-            DALib.Engine.CreateJoint(hardpoints.get_instance(hardpoint), instances[hardpoint], joint);
+            EngineHost.Engine.CreateJoint(hardpoints.get_instance(hardpoint), instances[hardpoint], joint);
         }
     }
 
@@ -99,7 +104,7 @@ public partial class ShipEquipmentModels
     {
         if (instances[hardpoint] != -1)
         {
-            DALib.Engine.DestroyInstance(instances[hardpoint]);
+            EngineHost.Engine.DestroyInstance(instances[hardpoint]);
             instances[hardpoint] = -1;
         }
     }
@@ -162,7 +167,7 @@ public static partial class Globals
     {
         if (infocardMap == null)
         {
-            infocardMap = new StdMap<uint, InfocardMapEntry>();
+            infocardMap = [];
             LoadInfocardMap(infocardMap);
         }
     }
@@ -179,13 +184,12 @@ public static partial class Globals
             return false;
         }
 
-        var it = infocardMap.find((uint)ids);
-        if (it == infocardMap.end())
+        if (!infocardMap.TryGetValue((uint)ids, out InfocardMapEntry? found))
         {
             return false;
         }
 
-        entry = it.Value.second;
+        entry = found;
         return true;
     }
 
@@ -194,17 +198,15 @@ public static partial class Globals
         bool made = infocardMap == null;
         InfocardMap_Create();
         census.section("client.infocard_map");
-        foreach (ref var e in infocardMap!)
+        foreach ((uint ids, InfocardMapEntry entry) in infocardMap!)
         {
-            var ids = e.first;
-            var entry = e.second;
-            using CensusScope scope = new(census, "infocard_map %u", ids);
+            using CensusScope scope = new(census, $"infocard_map {ids}");
             census.integer("infocard", entry.infocard);
             census.integer("flag1", entry.tradesEquipment);
             census.integer("flag2", entry.tradesGoods);
             census.integer("flag3", entry.tradesShips);
         }
-        census.integer("infocard_map.count", (long)infocardMap.size());
+        census.integer("infocard_map.count", infocardMap.Count);
         if (made)
         {
             InfocardMap_Destroy();
@@ -214,15 +216,15 @@ public static partial class Globals
 
 internal static partial class InfocardMap_cpp
 {
-    internal static StdMap<uint, InfocardMapEntry>? infocardMap = null;
+    internal static SortedDictionary<uint, InfocardMapEntry>? infocardMap = null;
 
-    internal static void LoadInfocardMap(StdMap<uint, InfocardMapEntry> entries)
+    internal static void LoadInfocardMap(SortedDictionary<uint, InfocardMapEntry> entries)
     {
         string path = "";
         GetFileSysPath(ref path, "interface\\InfocardMap.ini", null);
 
         INI_Reader ini = new();
-        if (!ini.open(path, false))
+        if (!ini.open(path))
         {
             return;
         }
@@ -258,7 +260,7 @@ internal static partial class InfocardMap_cpp
                 {
                     entry.tradesShips = FloatToInt(ini.get_value_float(4));
                 }
-                entries.insert(new StdPair<uint, InfocardMapEntry>(ids, entry));
+                entries.TryAdd(ids, entry);
             }
         }
     }

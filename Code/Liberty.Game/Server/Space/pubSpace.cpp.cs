@@ -11,7 +11,7 @@ public static partial class Pub
             CFLIDMaker? ids = CFLIDMaker.GetInstance();
             if (ids == null)
             {
-                SERVER_ERROR("Server/Space/pubSpace.cpp", 94, "%s", "Failed to grab instance of global ID maker.\n");
+                SERVER_ERROR("Server/Space/pubSpace.cpp", 94, "Failed to grab instance of global ID maker.\n");
                 return;
             }
 
@@ -67,21 +67,21 @@ public static partial class Pub
             ship = create.info.id;
         }
 
-        public static int CreateSolar(ref uint solar, Pub.SpaceObj.SolarInfo info)
+        public static bool CreateSolar(ref uint solar, Pub.SpaceObj.SolarInfo info)
         {
             StarSystem? system = FindStarSystem(info.system);
             if (system == null || info.nickname.Length == 0)
             {
-                return -4;
+                return false;
             }
 
             Archetype.Solar? archetype = Archetype.GetSolar(info.archID);
             if (archetype == null)
             {
-                return -4;
+                return false;
             }
 
-            solar = CreateID(info.nickname);
+            solar = CreateID(info.nickname.Length > 63 ? info.nickname[..63] : info.nickname);
 
             NewSolarInfo create = new();
             create.nickname.id = solar;
@@ -99,22 +99,22 @@ public static partial class Pub
             create.visit = info.visit;
             create.flaggedClient = info.flaggedClient;
             create.info.dynamic = true;
-            return system.create_solar(create) != null ? 0 : -1;
+            return system.create_solar(create) != null;
         }
 
-        public static int CreateLoot(ref uint loot, Pub.SpaceObj.LootInfo info)
+        public static bool CreateLoot(ref uint loot, Pub.SpaceObj.LootInfo info)
         {
             StarSystem? system = FindStarSystem(info.system);
             if (system == null)
             {
-                return -4;
+                return false;
             }
 
             LootLaunch launch = new();
             launch.contents = Archetype.GetEquipment(info.archID);
             if (launch.contents == null || launch.contents.get_loot_appearance() == null)
             {
-                return -4;
+                return false;
             }
 
             loot = CFLIDMaker.GetInstance().AllocateObjectID();
@@ -132,7 +132,7 @@ public static partial class Pub
             launch.temporary = info.isMissionLoot;
             launch.flaggedClient = info.flaggedClient;
             system.create_loot(info.owner, LOOT_CONTENT, [launch], 1);
-            return 0;
+            return true;
         }
 
         public static void Destroy(uint @object, DestroyType type)
@@ -190,9 +190,9 @@ public static partial class Pub
             found.set_invulnerability(invulnerability);
         }
 
-        public static int ExistsAndAlive(uint @object)
+        public static bool ExistsAndAlive(uint @object)
         {
-            return (@object & ID_MASK) != 0 && GetObjRW(@object) != null ? 0 : -2;
+            return (@object & ID_MASK) != 0 && GetObjRW(@object) != null;
         }
 
         public static void DrainShields(uint @object)
@@ -219,120 +219,126 @@ public static partial class Pub
             eqobj.apply_damage_list(damage);
         }
 
-        public static int GetLocation(uint @object, ref Vector position, ref Matrix3 orientation)
+        public static bool GetLocation(uint @object, ref Vector position, ref Matrix3 orientation)
         {
             position = new Vector(0.0f, 0.0f, 0.0f);
             if ((@object & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             IObjRW? found = GetObjRW(@object);
             if (found == null)
             {
-                return -2;
+                return false;
             }
             position = found.get_position();
             orientation = found.get_orientation();
-            return 0;
+            return true;
         }
 
-        public static int GetMotion(uint @object, ref Vector velocity, ref Vector angular_velocity)
+        public static bool GetLocation(uint @object, ref Vector position)
+        {
+            Matrix3 orientation = default;
+            return GetLocation(@object, ref position, ref orientation);
+        }
+
+        public static bool GetMotion(uint @object, ref Vector velocity, ref Vector angular_velocity)
         {
             if ((@object & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             IObjRW? found = GetObjRW(@object);
             if (found == null)
             {
-                return -2;
+                return false;
             }
             velocity = found.get_velocity();
             angular_velocity = found.get_angular_velocity();
-            return 0;
+            return true;
         }
 
-        public static int GetRep(uint @object, ref int vibe)
+        public static bool GetRep(uint @object, ref int vibe)
         {
             if ((@object & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             GameObject? found = LiveObject(@object);
             if (found == null)
             {
-                return -2;
+                return false;
             }
 
             CEqObj? eqobj = CObjectCast<CEqObj>(found);
             if (eqobj == null)
             {
-                return -1;
+                return false;
             }
             vibe = eqobj.vibe;
-            return 0;
+            return true;
         }
 
-        public static int GetSolarRep(uint solar, ref int vibe)
+        public static bool GetSolarRep(uint solar, ref int vibe)
         {
             if (!global::Liberty.Game.Common.Reputation.Vibe.Verify((int)solar))
             {
-                return -2;
+                return false;
             }
             vibe = (int)solar;
-            return 0;
+            return true;
         }
 
-        public static int GetSolarParent(uint solar, ref uint parent)
+        public static bool GetSolarParent(uint solar, ref uint parent)
         {
             parent = 0;
             if (solar == 0)
             {
-                return -4;
+                return false;
             }
 
             IObjRW? found = GetObjRW(solar);
             if (found == null)
             {
-                return -2;
+                return false;
             }
 
             CSolar? csolar = CObjectCast<CSolar>(found.cobject());
             if (csolar == null)
             {
-                return -1;
+                return false;
             }
 
             ref readonly ID_String nickname = ref csolar.GetParentNickname();
             if (nickname.IsEmpty())
             {
-                return -3;
+                return false;
             }
 
             IObjRW? parentObject = GetObjRW(nickname.id);
             if (parentObject == null)
             {
-                return -3;
+                return false;
             }
             parent = parentObject.get_id();
-            return 0;
+            return true;
         }
 
-        public static int GetType(uint @object, ref uint type)
+        public static bool GetType(uint @object, ref ObjectType type)
         {
             type = 0;
             if ((@object & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             GameObject? found = LiveObject(@object);
             if (found == null)
             {
-                return -2;
+                return false;
             }
 
             CSimple? simple = CObjectCast<CSimple>(found);
@@ -340,7 +346,7 @@ public static partial class Pub
             {
                 type = simple.get_type();
             }
-            return 0;
+            return true;
         }
 
         public static void GetSystem(uint @object, ref uint system)
@@ -360,37 +366,34 @@ public static partial class Pub
             system = starSystem != null ? starSystem.get_id() : 0;
         }
 
-        public static int GetHardpoint(uint @object, string? name, ref Vector position, ref Matrix3 orientation)
+        public static bool GetHardpoint(uint @object, string? name, ref Vector position, ref Matrix3 orientation)
         {
-            if ((@object & ID_MASK) == 0)
-            {
-                return -4;
-            }
-
-            IObjRW? found = GetObjRW(@object);
-            if (found == null)
-            {
-                return -2;
-            }
-            return HardpointPosition(found.get_index(), name, ref position, ref orientation) ? 0 : -3;
+            IObjRW? found = (@object & ID_MASK) != 0 ? GetObjRW(@object) : null;
+            return found != null && HardpointPosition(found.get_index(), name, ref position, ref orientation);
         }
 
-        public static int GetRadius(uint @object, ref float radius, ref Vector center)
+        public static bool GetHardpoint(uint @object, string? name, ref Vector position)
+        {
+            IObjRW? found = (@object & ID_MASK) != 0 ? GetObjRW(@object) : null;
+            return found != null && HardpointPosition(found.get_index(), name, ref position);
+        }
+
+        public static bool GetRadius(uint @object, ref float radius, ref Vector center)
         {
             radius = 0.0f;
             center = new Vector(0.0f, 0.0f, 0.0f);
             if ((@object & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             IObjRW? found = GetObjRW(@object);
             if (found == null)
             {
-                return -2;
+                return false;
             }
             found.get_physical_radius(ref radius, ref center);
-            return 0;
+            return true;
         }
 
         public static void GetBurnRadius(uint @object, ref float radius, ref Vector center)
@@ -463,11 +466,11 @@ public static partial class Pub
             voice = eqobj.voiceID;
         }
 
-        public static int SendComm(uint sender, uint receiver, uint voice, in Costume costume, uint name, ref uint lines, int line_count, uint type, float delay, bool global)
+        public static bool SendComm(uint sender, uint receiver, uint voice, Costume? costume, uint name, global::System.ReadOnlySpan<uint> lines, uint type, float delay, bool global)
         {
-            if (global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref lines) || line_count <= 0)
+            if (lines.IsEmpty)
             {
-                return -4;
+                return false;
             }
 
             StarSystem? system = null;
@@ -481,11 +484,11 @@ public static partial class Pub
             }
             if (system == null)
             {
-                return -4;
+                return false;
             }
 
             uint voiceID = voice;
-            ref readonly Costume comm = ref costume;
+            Costume? comm = costume;
             uint costumeName = name;
             if ((sender & ID_MASK) != 0)
             {
@@ -497,22 +500,21 @@ public static partial class Pub
                     {
                         voiceID = eqobj.voiceID;
                     }
-                    if (global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in costume))
+                    if (costume == null)
                     {
-                        comm = ref eqobj.commCostume;
+                        comm = eqobj.commCostume;
                     }
                     costumeName = 0;
                 }
             }
 
-            if (global::System.Runtime.CompilerServices.Unsafe.IsNullRef(in comm))
+            if (comm == null)
             {
-                return -2;
+                return false;
             }
 
-            system.send_comm(sender, receiver, voiceID, comm, costumeName,
-                global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref lines, line_count), line_count, type, delay, global);
-            return 0;
+            system.send_comm(sender, receiver, voiceID, comm.Value, costumeName, lines, lines.Length, type, delay, global);
+            return true;
         }
 
         public static void JettisonEquipment(uint @object, ushort id, int count)
@@ -564,7 +566,7 @@ public static partial class Pub
                             return;
                         }
 
-                        CEquip? equip = eqobj.equipManager.FindFirst(EQUIP_CLOAK);
+                        CEquip? equip = eqobj.equipManager.FindFirst(EquipType.CLOAKING_DEVICE);
                         if (equip == null)
                         {
                             return;
@@ -581,7 +583,7 @@ public static partial class Pub
                             return;
                         }
 
-                        CEquipTraverser traverser = new((int)EQUIP_LIGHT);
+                        CEquipTraverser traverser = new(EquipType.LIGHT);
                         for (CEquip? equip = eqobj.equipManager.Traverse(traverser); equip != null; equip = eqobj.equipManager.Traverse(traverser))
                         {
                             if (((CELightEquip)equip).LightArch().dockingLight)
@@ -616,37 +618,37 @@ public static partial class Pub
             volume = (uint)FloatToInt(ship.shiparch().holdSize - ship.get_cargo_hold_remaining());
         }
 
-        public static int GetScannerRange(uint @object, ref int cargo_scan)
+        public static bool GetScannerRange(uint @object, ref int cargo_scan)
         {
             if ((@object & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             GameObject? found = LiveObject(@object);
             if (found == null)
             {
-                return -2;
+                return false;
             }
 
             CShip? ship = CObjectCast<CShip>(found);
             if (ship == null)
             {
-                return -1;
+                return false;
             }
 
-            CEScanner? scanner = (CEScanner?)ship.equipManager.FindFirst(EQUIP_SCANNER);
+            CEScanner? scanner = (CEScanner?)ship.equipManager.FindFirst(EquipType.SCANNER);
             if (scanner == null)
             {
-                return -2;
+                return false;
             }
             if (scanner.IsDestroyed())
             {
-                return -3;
+                return false;
             }
 
             cargo_scan = FloatToInt(scanner.GetCargoScanRange());
-            return 0;
+            return true;
         }
 
         public static void GetDockingTarget(uint @object, ref uint target)
@@ -674,32 +676,30 @@ public static partial class Pub
             }
         }
 
-        public static int GetTerminalInfo(uint @object, int index, Pub.SpaceObj.TerminalInfo info)
+        public static bool GetTerminalInfo(uint @object, int index, Pub.SpaceObj.TerminalInfo info)
         {
             if ((@object & ID_MASK) == 0)
             {
-                return -2;
+                return false;
             }
 
             GameObject? found = LiveObject(@object);
             CEqObj? eqobj = found != null ? CObjectCast<CEqObj>(found) : null;
             if (eqobj == null)
             {
-                return -2;
+                return false;
             }
 
             Archetype.EqObj? archetype = eqobj.eqobjarch();
-            if ((uint)index >= (uint)archetype.dockInfo.size())
+            if ((uint)index >= (uint)archetype.dockInfo.Count)
             {
-                return -3;
+                return false;
             }
 
             Archetype.DockHardpointInfo dock = archetype.dockInfo[index];
-            string hardpoint = info.hardpoint;
-            CopyTruncated(ref hardpoint, 32, dock.hardpoint);
-            info.hardpoint = hardpoint;
+            info.hardpoint = dock.hardpoint;
             info.type = dock.type;
-            return 0;
+            return true;
         }
 
         public static void GetArchetypeID(uint good, ref uint arch_id)
@@ -707,50 +707,50 @@ public static partial class Pub
             arch_id = Good2Arch(good);
         }
 
-        public static int GetJumpTarget(uint @object, ref uint system, ref uint object_id)
+        public static bool GetJumpTarget(uint @object, ref uint system, ref uint object_id)
         {
             if ((@object & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             GameObject? found = LiveObject(@object);
             if (found == null)
             {
-                return -2;
+                return false;
             }
 
             CSolar? solar = CObjectCast<CSolar>(found);
             if (solar == null || solar.type != (solar.type & OBJ_GATES))
             {
-                return -1;
+                return false;
             }
             system = solar.jumpSystem;
             object_id = solar.jumpObject;
-            return 0;
+            return true;
         }
 
-        public static int Activate(uint @object, bool active, int index)
+        public static bool Activate(uint @object, bool active, int index)
         {
             if ((@object & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             GameObject? found = null;
             StarSystem? system = null;
             if (!FindLiveObject(@object, ref found, ref system))
             {
-                return -2;
+                return false;
             }
 
-            uint type = 0;
+            ObjectType type = OBJ_NONE;
             found.get_type(ref type);
             if (!active && (type & OBJ_AIRLOCK_GATE) != 0)
             {
-                return 0;
+                return true;
             }
-            return system.activate(found, active, (uint)index) ? 0 : -3;
+            return system.activate(found, active, (uint)index);
         }
 
         public static void RequestSpaceScript(uint @object, in Vector position, int kind, uint client, string? script)
@@ -764,20 +764,17 @@ public static partial class Pub
             info.@object = @object;
             info.position = position;
             info.kind = kind;
-            string text = info.script;
-            CopyTruncated(ref text, 260, script);
-            info.script = text;
-            pClient.Send_FLPACKET_SERVER_REQUESTSPACESCRIPT(client, info);
+            info.script = script!;
+            ServerModule.Current.pClient.Send_FLPACKET_SERVER_REQUESTSPACESCRIPT(client, info);
         }
 
-        public static int GetEmptyPos(uint system, in Transform transform, float radius, float range, Pub.SpaceObj.PosSelectionType type, ref Vector position)
+        public static bool GetEmptyPos(uint system, in Transform transform, float radius, float range, Pub.SpaceObj.PosSelectionType type, ref Vector position)
         {
             if (radius < 0.0f || range < 0.0f)
             {
-                return -4;
+                return false;
             }
 
-            int result = -4;
             float distance = radius;
             bool found;
             do
@@ -806,45 +803,44 @@ public static partial class Pub
                     {
                         case 0:
                             {
-                                double angle = CRuntime.rand() * (1.0f / 32768.0f) * (2.0 * MathConstants.Pi);
+                                double angle = GameRandom.NextSingle() * (2.0 * MathConstants.Pi);
                                 offset = new Vector((float)(global::System.Math.Cos(angle) * distance), (float)(global::System.Math.Sin(angle) * distance), 0.0f);
                             }
                             break;
 
                         case 1:
                             {
-                                double angle = CRuntime.rand() * (1.0f / 32768.0f) * (2.0 * MathConstants.Pi);
+                                double angle = GameRandom.NextSingle() * (2.0 * MathConstants.Pi);
                                 offset = new Vector(0.0f, (float)(global::System.Math.Cos(angle) * distance), (float)(global::System.Math.Sin(angle) * distance));
                             }
                             break;
 
                         case 2:
                             {
-                                double angle = CRuntime.rand() * (1.0f / 32768.0f) * (2.0 * MathConstants.Pi);
+                                double angle = GameRandom.NextSingle() * (2.0 * MathConstants.Pi);
                                 offset = new Vector((float)(global::System.Math.Cos(angle) * distance), 0.0f, (float)(global::System.Math.Sin(angle) * distance));
                             }
                             break;
 
                         case 3:
                             {
-                                double z = CRuntime.rand() * (1.0f / 32768.0f);
-                                double y = CRuntime.rand() * (1.0f / 32768.0f);
-                                double x = CRuntime.rand() * (1.0f / 32768.0f);
+                                double z = GameRandom.NextSingle();
+                                double y = GameRandom.NextSingle();
+                                double x = GameRandom.NextSingle();
                                 offset = new Vector((float)(distance * x), (float)(distance * y), (float)(distance * z));
                             }
                             break;
 
                         default:
-                            return result;
+                            return false;
                     }
 
                     position = transform * offset;
                     found = true;
-                    result = 0;
 
                     for (uint i = 0; i < count; i++)
                     {
-                        uint objectType = 0;
+                        ObjectType objectType = OBJ_NONE;
                         float objectRadius = 0.0f;
                         Vector center = default;
                         GetType(ids[i], ref objectType);
@@ -860,7 +856,6 @@ public static partial class Pub
                         if ((position - center).Magnitude() - objectRadius - range <= 0.0f)
                         {
                             found = false;
-                            result = -1;
                             break;
                         }
                     }
@@ -870,7 +865,7 @@ public static partial class Pub
             }
             while (!found && distance > 0.0f);
 
-            return result;
+            return found;
         }
 
         public static void IsPosEmpty(uint system, in Vector position, float radius, ref bool empty)
@@ -981,7 +976,7 @@ public static partial class Pub
                 CShip? ship = CObjectCast<CShip>(found);
                 if (ship != null)
                 {
-                    ship.set_control_exclusion(0);
+                    ship.set_control_exclusion(ControlExclusion.NONE);
                 }
             }
             else
@@ -1038,7 +1033,7 @@ public static partial class Pub
             {
                 return;
             }
-            @object.request_event(REQUEST_DOCK, target, DOCK_REQUEST_PARAM, 1, null);
+            @object.request_event(REQUEST_DOCK, target, DOCK_REQUEST_PARAM, true, null);
         }
 
         public static void Dock(uint ship, uint target, int dock, DOCK_HOST_RESPONSE response)
@@ -1195,27 +1190,27 @@ public static partial class Pub
             found.get_status(ref hit_pts, ref max_hit_pts);
         }
 
-        public static int GetTradelaneNextAndPrev(uint ring, ref uint next, ref uint prev)
+        public static bool GetTradelaneNextAndPrev(uint ring, ref uint next, ref uint prev)
         {
             if ((ring & ID_MASK) == 0)
             {
-                return -4;
+                return false;
             }
 
             GameObject? found = LiveObject(ring);
             if (found == null)
             {
-                return -2;
+                return false;
             }
 
             CSolar? solar = CObjectCast<CSolar>(found);
             if (solar == null)
             {
-                return -1;
+                return false;
             }
             next = solar.nextRing;
             prev = solar.prevRing;
-            return 0;
+            return true;
         }
 
         public static void LightFuse(uint @object, string? fuse, float delay)
@@ -1240,7 +1235,7 @@ public static partial class Pub
 {
     public static partial class System
     {
-        public static void ScanObjects(uint system, global::System.Span<uint> objects, uint max_objects, in Vector position, float radius, uint types, ref uint count)
+        public static void ScanObjects(uint system, global::System.Span<uint> objects, uint max_objects, in Vector position, float radius, ObjectType types, ref uint count)
         {
             count = 0;
             StarSystem? starSystem = FindStarSystem(system);
@@ -1262,7 +1257,7 @@ public static partial class Pub
             string file = "";
             Universe.get_filename(ref file, universeSystem.get_file());
             INI_Reader ini = new();
-            if (!ini.open(file, false))
+            if (!ini.open(file))
             {
                 return;
             }
@@ -1274,12 +1269,12 @@ public static partial class Pub
             }
         }
 
-        public static int EnumerateConnections(uint system, Pub.System.ConnectionEnumerator enumerator, ConnectionType type)
+        public static bool EnumerateConnections(uint system, Pub.System.ConnectionEnumerator enumerator, ConnectionType type)
         {
             Universe.ISystem? universeSystem = Universe.get_system(system);
             if (universeSystem == null)
             {
-                return -2;
+                return false;
             }
 
             int count = universeSystem.get_connection_count();
@@ -1301,15 +1296,15 @@ public static partial class Pub
                 enumerator.position[enumerator.count] = connection.position;
                 enumerator.count++;
             }
-            return 0;
+            return true;
         }
 
-        public static int EnumerateObjects(uint system, Pub.System.SysObjEnumerator enumerator)
+        public static bool EnumerateObjects(uint system, Pub.System.SysObjEnumerator enumerator)
         {
             Universe.ISystem? universeSystem = Universe.get_system(system);
             if (universeSystem == null)
             {
-                return -2;
+                return false;
             }
 
             int count = (int)universeSystem.get_object_count();
@@ -1319,7 +1314,7 @@ public static partial class Pub
                 universeSystem.get_object(i, @object);
 
                 Pub.System.SysObj info = new();
-                info.nickname = @object.nickname;
+                info.nickname = @object.nickname.Length > 31 ? @object.nickname[..31] : @object.nickname;
                 info.position = @object.position;
                 info.dockWith = @object.dockWith;
                 if (!enumerator.Invoke(info))
@@ -1327,7 +1322,7 @@ public static partial class Pub
                     break;
                 }
             }
-            return 0;
+            return true;
         }
 
         public static void InZones(uint system, in Vector position, float radius, global::System.Span<uint> zones, uint max_zones, ref uint count)
@@ -1379,7 +1374,7 @@ public static partial class Pub
             }
         }
 
-        public static void GetNestedProperties(uint system, in Vector position, ref uint properties)
+        public static void GetNestedProperties(uint system, in Vector position, ref ZoneProperties properties)
         {
             Universe.ISystem? universeSystem = Universe.get_system(system);
             if (universeSystem == null)
@@ -1478,7 +1473,7 @@ public static partial class Pub
             return found != null ? found.get_distance(position) : 0.0f;
         }
 
-        public static void GetProperties(uint zone, ref uint properties)
+        public static void GetProperties(uint zone, ref ZoneProperties properties)
         {
             Universe.IZone? found = Universe.get_zone(zone);
             if (found == null)
@@ -1488,15 +1483,15 @@ public static partial class Pub
             properties = found.get_properties();
         }
 
-        public static int GetName(uint zone, ref uint name)
+        public static bool GetName(uint zone, ref uint name)
         {
             Universe.IZone? found = Universe.get_zone(zone);
             if (found == null)
             {
-                return -2;
+                return false;
             }
             name = found.get_name();
-            return 0;
+            return true;
         }
     }
 }
@@ -1505,9 +1500,9 @@ public static partial class Pub
 {
     public static partial class Phantom
     {
-        public static void Create(uint system, float radius, in Vector position, uint types, ref object? phantom)
+        public static void Create(uint system, float radius, in Vector position, ObjectType types, ref object? phantom)
         {
-            if (phantomsUpdating)
+            if (ServerModule.Current.phantomsUpdating)
             {
                 return;
             }
@@ -1526,39 +1521,39 @@ public static partial class Pub
             listener.system = system;
             PhySys.CreatePhantom(parms, radius, ref listener.phantom);
             phantom = listener;
-            phantoms.push_back(listener);
+            ServerModule.Current.phantoms.Add(listener);
         }
 
         public static void Destroy(object? phantom)
         {
-            if (phantomsUpdating)
+            if (ServerModule.Current.phantomsUpdating)
             {
                 return;
             }
 
-            var it = FindPhantom(phantom);
-            if (it == phantoms.end())
+            int index = FindPhantom(phantom);
+            if (index < 0)
             {
                 return;
             }
 
-            PhySys.DestroyPhantom(it.Value.phantom);
-            phantoms.erase(it);
+            PhySys.DestroyPhantom(ServerModule.Current.phantoms[index].phantom);
+            ServerModule.Current.phantoms.RemoveAt(index);
         }
 
         public static void SetActive(object? phantom, bool active)
         {
-            if (phantomsUpdating)
+            if (ServerModule.Current.phantomsUpdating)
             {
                 return;
             }
 
-            var it = FindPhantom(phantom);
-            if (it == phantoms.end())
+            int index = FindPhantom(phantom);
+            if (index < 0)
             {
                 return;
             }
-            PhySys.SetCollisionStatePhantom(it.Value.phantom, active);
+            PhySys.SetCollisionStatePhantom(ServerModule.Current.phantoms[index].phantom, active);
         }
     }
 }
@@ -1577,7 +1572,7 @@ internal static partial class pubSpace_cpp
 
     public partial class DockMessage
     {
-        public uint targetType;
+        public ObjectType targetType;
         public uint ship;
         public bool docking;
     }
@@ -1587,8 +1582,8 @@ internal static partial class pubSpace_cpp
         return (GameObject?)GetObjRW(id);
     }
 
-    internal static StdList<Phantom.Listener?>.Iterator FindPhantom(object? handle)
+    internal static int FindPhantom(object? handle)
     {
-        return Std.find_if(phantoms.begin(), phantoms.end(), listener => object.ReferenceEquals(listener, handle));
+        return ServerModule.Current.phantoms.FindIndex(listener => object.ReferenceEquals(listener, handle));
     }
 }

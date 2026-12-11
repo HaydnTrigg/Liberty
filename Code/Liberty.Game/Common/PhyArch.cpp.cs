@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Text;
+using System;
 
 namespace Liberty.Game.Common;
 using static Liberty.Game.Common.PhyArch_cpp;
@@ -32,106 +35,146 @@ public static partial class PhyArch
             }
             extentsMin = new Vector(0.0f, 0.0f, 0.0f);
             extentsMax = new Vector(0.0f, 0.0f, 0.0f);
-            hardpoints.clear();
+            hardpoints.Clear();
         }
     }
 }
 
 public static partial class PhyArch
 {
-    public static void LoadSurfaces(string? file, StdMap<uint, PhyArch.Part> parts)
+    public static void LoadSurfaces(string? file, Dictionary<uint, PhyArch.Part> parts)
     {
-        using ComPtr<global::Liberty.Files.FileSystems.FileSystem> sur = new();
-        var desc = new global::Liberty.Files.FileSystems.OpenDescription(file, "DOS");
-        if (DALib.Data!.CreateInstance(desc, out sur.Out()) != global::Liberty.Files.FileSystems.GenResult.Ok)
+        global::Liberty.Files.FileSystems.FileSystem? sur = null;
+        try
         {
-            return;
-        }
-
-        uint bytes_read;
-        global::System.Span<byte> header = stackalloc byte[5];
-        if (!sur.ptr!.Read(0, header[..4], out bytes_read) || bytes_read != 4)
-        {
-            return;
-        }
-        header[4] = 0;
-
-        float version = 1.0f;
-        if (CRuntime.StrICmp(CRuntime.FromAnsi(header), "vers") == 0)
-        {
-            if (!sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<float>(ref version)), out bytes_read) || bytes_read != 4)
-            {
-                return;
-            }
-        }
-        if (version != SUR_VERSION)
-        {
-            COMMON_WARNING("Common/PhyArch.cpp", 121, "%s uses old format, must be rebuilt to version %f.  Non-ignorable.", file, SUR_VERSION);
-            return;
-        }
-
-        global::System.Span<byte> type = stackalloc byte[5];
-        while (true)
-        {
-            uint id = 0;
-            if (!sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<uint>(ref id)), out bytes_read) || bytes_read != 4)
+            var desc = new global::Liberty.Files.FileSystems.OpenDescription(file, "DOS");
+            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(desc, out sur) != global::Liberty.Files.FileSystems.GenResult.Ok)
             {
                 return;
             }
 
-            var inserted = parts.insert(new StdPair<uint, PhyArch.Part>(id, new PhyArch.Part()));
-            PhyArch.Part part = inserted.first.Value.second;
-            if (!inserted.second)
+            uint bytes_read;
+            global::System.Span<byte> header = stackalloc byte[4];
+            if (!sur!.Read(0, header, out bytes_read) || bytes_read != 4)
             {
-                COMMON_ERROR("Common/PhyArch.cpp", 137, "Error reading %s. Duplicate part ids: %u. Second used.", file, id);
-                part.clear();
+                return;
             }
 
-            int count = 0;
-            sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<int>(ref count)), out bytes_read);
-            for (int i = 0; i < count; i++)
+            float version = 1.0f;
+            if (Ascii.EqualsIgnoreCase(header, "vers"u8))
             {
-                sur.ptr.Read(0, type[..4], out bytes_read);
-                type[4] = 0;
-                if (CRuntime.StrICmp(CRuntime.FromAnsi(type), "surf") == 0)
+                if (!read_float(sur, ref version))
                 {
-                    int size = 0;
-                    sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<int>(ref size)), out bytes_read);
-                    byte[] data = new byte[size];
-                    sur.ptr.Read(0, data, out bytes_read);
-                    if (part.surface != null)
-                    {
-                        part.surface.Release();
-                    }
-                    part.surface = global::Liberty.Physics.PhysicsSurface.FromBytes(data);
-                }
-                else if (CRuntime.StrICmp(CRuntime.FromAnsi(type), "exts") == 0)
-                {
-                    sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<Vector>(ref part.extentsMin)), out bytes_read);
-                    sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<Vector>(ref part.extentsMax)), out bytes_read);
-                }
-                else if (CRuntime.StrICmp(CRuntime.FromAnsi(type), "!fxd") == 0)
-                {
-                    part.@fixed = false;
-                }
-                else if (CRuntime.StrICmp(CRuntime.FromAnsi(type), "hpid") == 0)
-                {
-                    int hardpoints = 0;
-                    sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<int>(ref hardpoints)), out bytes_read);
-                    for (int j = 0; j < hardpoints; j++)
-                    {
-                        uint hardpoint = 0;
-                        sur.ptr.Read(0, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<uint>(ref hardpoint)), out bytes_read);
-                        part.hardpoints.insert(hardpoint);
-                    }
-                }
-                else
-                {
-                    COMMON_ERROR("Common/PhyArch.cpp", 178, "File(%s) Part(%u) contains unrecognized info type. Aborting.", file, id);
                     return;
                 }
             }
+            if (version != SUR_VERSION)
+            {
+                COMMON_WARNING("Common/PhyArch.cpp", 121, string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $"{file} uses old format, must be rebuilt to version {SUR_VERSION:F6}.  Non-ignorable."));
+                return;
+            }
+
+            global::System.Span<byte> type = stackalloc byte[4];
+            while (true)
+            {
+                uint id = 0;
+                if (!read_uint(sur, ref id))
+                {
+                    return;
+                }
+
+                if (!parts.TryGetValue(id, out PhyArch.Part? part))
+                {
+                    part = new PhyArch.Part();
+                    parts.Add(id, part);
+                }
+                else
+                {
+                    COMMON_ERROR("Common/PhyArch.cpp", 137, $"Error reading {file}. Duplicate part ids: {id}. Second used.");
+                    part.clear();
+                }
+
+                int count = 0;
+                read_int(sur, ref count);
+                for (int i = 0; i < count; i++)
+                {
+                    sur.Read(0, type, out bytes_read);
+                    if (Ascii.EqualsIgnoreCase(type, "surf"u8))
+                    {
+                        int size = 0;
+                        read_int(sur, ref size);
+                        byte[] data = new byte[size];
+                        sur.Read(0, data, out bytes_read);
+                        if (part.surface != null)
+                        {
+                            part.surface.Release();
+                        }
+                        part.surface = global::Liberty.Physics.PhysicsSurface.FromBytes(data);
+                    }
+                    else if (Ascii.EqualsIgnoreCase(type, "exts"u8))
+                    {
+                        read_vector(sur, ref part.extentsMin);
+                        read_vector(sur, ref part.extentsMax);
+                    }
+                    else if (Ascii.EqualsIgnoreCase(type, "!fxd"u8))
+                    {
+                        part.@fixed = false;
+                    }
+                    else if (Ascii.EqualsIgnoreCase(type, "hpid"u8))
+                    {
+                        int hardpoints = 0;
+                        read_int(sur, ref hardpoints);
+                        for (int j = 0; j < hardpoints; j++)
+                        {
+                            uint hardpoint = 0;
+                            read_uint(sur, ref hardpoint);
+                            part.hardpoints.Add(hardpoint);
+                        }
+                    }
+                    else
+                    {
+                        COMMON_ERROR("Common/PhyArch.cpp", 178, $"File({file}) Part({id}) contains unrecognized info type. Aborting.");
+                        return;
+                    }
+                }
+            }
         }
+        finally
+        {
+            sur?.Release();
+        }
+    }
+
+    private static bool read_uint(global::Liberty.Files.FileSystems.FileSystem sur, ref uint value)
+    {
+        global::System.Span<byte> bytes = stackalloc byte[4];
+        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes, value);
+        bool read = sur.Read(0, bytes, out uint bytes_read) && bytes_read == 4;
+        value = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+        return read;
+    }
+
+    private static bool read_int(global::Liberty.Files.FileSystems.FileSystem sur, ref int value)
+    {
+        uint bits = unchecked((uint)value);
+        bool read = read_uint(sur, ref bits);
+        value = unchecked((int)bits);
+        return read;
+    }
+
+    private static bool read_float(global::Liberty.Files.FileSystems.FileSystem sur, ref float value)
+    {
+        uint bits = global::System.BitConverter.SingleToUInt32Bits(value);
+        bool read = read_uint(sur, ref bits);
+        value = global::System.BitConverter.UInt32BitsToSingle(bits);
+        return read;
+    }
+
+    private static void read_vector(global::Liberty.Files.FileSystems.FileSystem sur, ref Vector value)
+    {
+        read_float(sur, ref value.X);
+        read_float(sur, ref value.Y);
+        read_float(sur, ref value.Z);
     }
 
     public static PhyArch.Part? GetDefaultPart()

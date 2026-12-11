@@ -4,7 +4,7 @@ using static Liberty.Game.Common.AiMisc_cpp;
 
 public static partial class Globals
 {
-    public static int intersect_sphere(in Vector origin, in Vector dir, in Vector center, float radius, ref float t)
+    public static bool intersect_sphere(in Vector origin, in Vector dir, in Vector center, float radius, out float t)
     {
         Vector diff = center - origin;
         float b = Vector.Dot(diff, dir);
@@ -18,41 +18,30 @@ public static partial class Globals
             {
                 if (t1 >= 0.0f)
                 {
-                    if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref t))
-                    {
-                        t = t1;
-                    }
-                    return 1;
+                    t = t1;
+                    return true;
                 }
             }
             else if (t1 < 0.0f)
             {
-                if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref t))
-                {
-                    t = t0;
-                }
-                return 1;
+                t = t0;
+                return true;
             }
             else
             {
-                if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref t))
-                {
-                    t = t0 < t1 ? t0 : t1;
-                }
-                return 1;
+                t = t0 < t1 ? t0 : t1;
+                return true;
             }
         }
-        return 0;
+        t = 0.0f;
+        return false;
     }
 
-    public static int intersect_box(in Vector origin, in Vector dir, in Transform xform, in BoxExtents extents, ref Vector hit, ref bool inside)
+    public static bool intersect_box(in Vector origin, in Vector dir, in Transform xform, in BoxExtents extents, ref Vector hit, out bool inside)
     {
         Box3 box = new Box3(xform, extents);
 
-        if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref inside))
-        {
-            inside = false;
-        }
+        inside = false;
 
         Vector diff = origin - box.center;
         global::System.Span<float> dir_dot_axis = stackalloc float[3];
@@ -64,7 +53,7 @@ public static partial class Globals
             float diff_dot_axis = Vector.Dot(diff, box.axis[i]);
             if (global::System.MathF.Abs(diff_dot_axis) > box.extent[i] && diff_dot_axis * dir_dot_axis[i] >= 0.0f)
             {
-                return 0;
+                return false;
             }
         }
 
@@ -72,15 +61,15 @@ public static partial class Globals
 
         if (global::System.MathF.Abs(Vector.Dot(dir_x_diff, box.axis[0])) > box.extent[1] * abs_dir_dot_axis[2] + box.extent[2] * abs_dir_dot_axis[1])
         {
-            return 0;
+            return false;
         }
         if (global::System.MathF.Abs(Vector.Dot(dir_x_diff, box.axis[1])) > box.extent[0] * abs_dir_dot_axis[2] + box.extent[2] * abs_dir_dot_axis[0])
         {
-            return 0;
+            return false;
         }
         if (global::System.MathF.Abs(Vector.Dot(dir_x_diff, box.axis[2])) > box.extent[1] * abs_dir_dot_axis[0] + box.extent[0] * abs_dir_dot_axis[1])
         {
-            return 0;
+            return false;
         }
 
         int quantity = 0;
@@ -88,28 +77,25 @@ public static partial class Globals
         find_intersection(origin, dir, box, ref quantity, points);
         if (quantity == 1)
         {
-            if (!global::System.Runtime.CompilerServices.Unsafe.IsNullRef(ref inside))
-            {
-                inside = true;
-            }
+            inside = true;
             hit = points[0];
-            return 1;
+            return true;
         }
 
         Vector d0 = points[0] - origin;
         Vector d1 = points[1] - origin;
         hit = d0.MagnitudeSquared() < d1.MagnitudeSquared() ? points[0] : points[1];
-        return 1;
+        return true;
     }
 
-    public static int boxes_collide(in Transform a, in BoxExtents box_a, in Transform b, in BoxExtents box_b)
+    public static bool boxes_collide(in Transform a, in BoxExtents box_a, in Transform b, in BoxExtents box_b)
     {
         Box3 box0 = new Box3(a, box_a);
         Box3 box1 = new Box3(b, box_b);
         return test_intersection(box0, box1);
     }
 
-    public static int intersect_capsule(in Vector origin, in Vector dir, PathfindManager.Capsule capsule, ref Vector hit)
+    public static bool intersect_capsule(in Vector origin, in Vector dir, PathfindManager.Capsule capsule, ref Vector hit)
     {
         global::System.Span<float> t = stackalloc float[2];
         int count = find(origin, dir, capsule, t);
@@ -123,10 +109,10 @@ public static partial class Globals
             }
         }
         hit = points[0];
-        return quantity > 0 ? 1 : 0;
+        return quantity > 0;
     }
 
-    public static int in_capsule(in Vector point, PathfindManager.Capsule capsule)
+    public static bool in_capsule(in Vector point, PathfindManager.Capsule capsule)
     {
         Vector diff = point - capsule.axis.start;
         float t = Vector.Dot(diff, capsule.axis.delta);
@@ -143,7 +129,7 @@ public static partial class Globals
                 diff -= t * capsule.axis.delta;
             }
         }
-        return diff.MagnitudeSquared() <= capsule.radius * capsule.radius ? 1 : 0;
+        return diff.MagnitudeSquared() <= capsule.radius * capsule.radius;
     }
 }
 
@@ -245,7 +231,7 @@ internal static partial class AiMisc_cpp
         }
     }
 
-    internal static int test_intersection(Box3 box0, Box3 box1)
+    internal static bool test_intersection(Box3 box0, Box3 box1)
     {
         Vector[] a = box0.axis;
         Vector[] b = box1.axis;
@@ -272,7 +258,7 @@ internal static partial class AiMisc_cpp
             r1 = eb[0] * abs_c[i][0] + eb[1] * abs_c[i][1] + eb[2] * abs_c[i][2];
             if (r > ea[i] + r1)
             {
-                return 0;
+                return false;
             }
         }
 
@@ -282,7 +268,7 @@ internal static partial class AiMisc_cpp
             r0 = ea[0] * abs_c[0][j] + ea[1] * abs_c[1][j] + ea[2] * abs_c[2][j];
             if (r > r0 + eb[j])
             {
-                return 0;
+                return false;
             }
         }
 
@@ -291,7 +277,7 @@ internal static partial class AiMisc_cpp
         r1 = eb[1] * abs_c[0][2] + eb[2] * abs_c[0][1];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
         r = global::System.MathF.Abs(ad[2] * c[1][1] - ad[1] * c[2][1]);
@@ -299,7 +285,7 @@ internal static partial class AiMisc_cpp
         r1 = eb[0] * abs_c[0][2] + eb[2] * abs_c[0][0];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
         r = global::System.MathF.Abs(ad[2] * c[1][2] - ad[1] * c[2][2]);
@@ -307,7 +293,7 @@ internal static partial class AiMisc_cpp
         r1 = eb[0] * abs_c[0][1] + eb[1] * abs_c[0][0];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
         r = global::System.MathF.Abs(ad[0] * c[2][0] - ad[2] * c[0][0]);
@@ -315,7 +301,7 @@ internal static partial class AiMisc_cpp
         r1 = eb[1] * abs_c[1][2] + eb[2] * abs_c[1][1];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
         r = global::System.MathF.Abs(ad[0] * c[2][1] - ad[2] * c[0][1]);
@@ -323,7 +309,7 @@ internal static partial class AiMisc_cpp
         r1 = eb[0] * abs_c[1][2] + eb[2] * abs_c[1][0];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
         r = global::System.MathF.Abs(ad[0] * c[2][2] - ad[2] * c[0][2]);
@@ -331,7 +317,7 @@ internal static partial class AiMisc_cpp
         r1 = eb[0] * abs_c[1][1] + eb[1] * abs_c[1][0];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
         r = global::System.MathF.Abs(ad[1] * c[0][0] - ad[0] * c[1][0]);
@@ -339,7 +325,7 @@ internal static partial class AiMisc_cpp
         r1 = eb[1] * abs_c[2][2] + eb[2] * abs_c[2][1];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
         r = global::System.MathF.Abs(ad[1] * c[0][1] - ad[0] * c[1][1]);
@@ -347,7 +333,7 @@ internal static partial class AiMisc_cpp
         r1 = eb[0] * abs_c[2][2] + eb[2] * abs_c[2][0];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
         r = global::System.MathF.Abs(ad[1] * c[0][2] - ad[0] * c[1][2]);
@@ -355,10 +341,10 @@ internal static partial class AiMisc_cpp
         r1 = eb[0] * abs_c[2][1] + eb[1] * abs_c[2][0];
         if (r > r0 + r1)
         {
-            return 0;
+            return false;
         }
 
-        return 1;
+        return true;
     }
 
     internal static void generate_orthonormal_basis(ref Vector u, ref Vector v, ref Vector w, bool unit_length_w)

@@ -18,8 +18,6 @@ public partial class StaticControl : WinControl
 
 public static partial class StaticControl_h
 {
-    public const int STATIC_SET_INSTANCE = 0x17;
-    public const int STATIC_SET_COLORS = 0x18;
     public const int STATIC_CLICKED = 0x1A;
     public const int STATIC_DOUBLE_CLICKED = 0x1B;
 }

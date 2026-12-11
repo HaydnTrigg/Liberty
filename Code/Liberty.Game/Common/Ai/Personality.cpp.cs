@@ -433,13 +433,13 @@ namespace Liberty.Game.Server
                         scan_chance = SCAN_CHANCE_DEFAULT;
                         attack_order[0].type = 11;
                         attack_order[0].distance = 5000.0f;
-                        attack_order[0].weapons = 15;
+                        attack_order[0].weapons = AttackWeapons.ALL;
                         attack_order[1].type = 12;
                         attack_subtarget_order[0] = 6;
                         attack_subtarget_order[1] = 7;
                         field_targeting = 3;
                         allow_player_targeting = true;
-                        loot_preference = 0;
+                        loot_preference = LootPreference.LT_NONE;
                         loot_flee_threshold = TOUGHNESS_TYPE.EQUAL;
                         wanted_good_count = 0;
                         force_attack_formation = false;

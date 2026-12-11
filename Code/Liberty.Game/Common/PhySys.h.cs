@@ -26,7 +26,7 @@ public static partial class PhySys
         public uint system;
         public bool unmoveable;
         public bool fullCollision;
-        public string collisionGroup { get; set => field = Text.Fit(value, 9); } = "";
+        public string collisionGroup = "";
         public Vector position;
         public Matrix3 orientation;
         public PhySys.CObjectCB? callback;
@@ -36,7 +36,7 @@ public static partial class PhySys
     {
         public float linearDamping;
         public Vector angularDamping;
-        public string collisionGroup { get; set => field = Text.Fit(value, 7); } = "";
+        public string collisionGroup = "";
         public float mass;
         public bool hasInertia;
         public Vector inertia;
@@ -91,7 +91,7 @@ public static partial class PhySys
         public global::Liberty.Physics.PhysicsCollisionState? state;
     }
 
-    public partial class CreateParms : IClone<CreateParms>
+    public partial class CreateParms
     {
         public CreateParms()
         {
@@ -114,7 +114,7 @@ public static partial class PhySys
         public int animTechnique;
         public bool unmoveable;
         public bool collisionState;
-        public string collisionGroup { get; set => field = Text.Fit(value, 8); } = "";
+        public string collisionGroup = "";
         public bool hasInertia;
         public Vector momentOfInertia;
 

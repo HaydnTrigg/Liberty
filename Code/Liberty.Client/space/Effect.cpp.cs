@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 namespace Liberty.Client;
 using static Liberty.Client.Effect_cpp;
 
@@ -173,7 +174,7 @@ public partial class Effect
             return;
         }
 
-        CObject? @object = (CObject?)DALib.Engine.GetUserObject(instance);
+        CObject? @object = (CObject?)EngineHost.Engine.GetUserObject(instance);
         if (@object != null)
         {
             velocity = @object.get_velocity();
@@ -192,7 +193,7 @@ public partial class Effect
     {
         if (owner.get() != null && instance != -1)
         {
-            world = DALib.Engine.GetTransform(instance) * transform;
+            world = EngineHost.Engine.GetTransform(instance) * transform;
         }
         else
         {
@@ -204,7 +205,7 @@ public partial class Effect
     {
         if (owner.get() != null && instance != -1)
         {
-            return DALib.Engine.GetTransform(instance) * transform;
+            return EngineHost.Engine.GetTransform(instance) * transform;
         }
         return transform;
     }
@@ -247,7 +248,7 @@ public partial class ParticleEffect
         }
         if (node != null)
         {
-            ClientDALib.Alchemy.RemoveNode(node);
+            RenderHost.Alchemy.RemoveNode(node);
             node.Release();
             node = null;
         }
@@ -259,12 +260,11 @@ public partial class ParticleEffect
         started = false;
         if (effectArch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/Effect.cpp", 558,
-                "ParticleEffect::start_effect: archetype invalid (null archetype passed specified)");
+            GameLog.Warning("Lancer/space/Effect.cpp(558) : WARNING:General:ParticleEffect::start_effect: archetype invalid (null archetype passed specified)");
             stop();
             return false;
         }
-        if (GetConfigOption((int)CONFIG_PARTICLES) == 0 || ClientDALib.Alchemy == null)
+        if (!ConfigOptionOn(CONFIG_PARTICLES) || RenderHost.Alchemy == null)
         {
             stop();
             return false;
@@ -274,8 +274,7 @@ public partial class ParticleEffect
         EffectTypeInfo? info = EffectType_GetInfo(kind);
         if (info == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/Effect.cpp", 574,
-                CFormat.Sprintf("no type info specified for %s", effectArch.nickname.get_string()));
+            GameLog.Warning($"Lancer/space/Effect.cpp(574) : WARNING:General:no type info specified for {effectArch.nickname.get_string()}");
             stop();
             return false;
         }
@@ -292,8 +291,7 @@ public partial class ParticleEffect
         }
         if (arch == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/Effect.cpp", 591,
-                "ParticleEffect::start_effect: archetype invalid (no visarch specified)");
+            GameLog.Warning("Lancer/space/Effect.cpp(591) : WARNING:General:ParticleEffect::start_effect: archetype invalid (no visarch specified)");
             stop();
             return false;
         }
@@ -320,37 +318,34 @@ public partial class ParticleEffect
             return false;
         }
 
-        node = ClientDALib.Alchemy.CreateNode();
+        node = RenderHost.Alchemy.CreateNode();
         if (node == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: ParticleEffect::start_effect: couldnt create ale.tree for %s",
-                "Lancer/space/Effect.cpp", 624, arch.nickname.get_string());
+            GameLog.Warning($"Lancer/space/Effect.cpp(624) : *** WARNING: ParticleEffect::start_effect: couldnt create ale.tree for {arch.nickname.get_string()}");
             started = false;
             return false;
         }
 
         arch.AddRef();
         ownsArch = true;
-        effect = ClientDALib.FxEffectLibrary.Create(node, (uint)arch.effect_crc);
+        effect = RenderHost.Alchemy.Runtime.EffectLibrary.Create(node, (uint)arch.effect_crc);
         if (effect == null)
         {
             node.Release();
             node = null;
-            if (ClientDALib.FxEffectLibrary.Get((uint)arch.effect_crc) == null)
+            if (RenderHost.Alchemy.Runtime.EffectLibrary.Get((uint)arch.effect_crc) == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : *** ERROR: could not find alchemy effect (%s) in file (%s)", "Lancer/space/Effect.cpp", 638,
-                    arch.nickname.get_string(), (string)arch.alchemy);
+                GameLog.Error($"Lancer/space/Effect.cpp(638) : *** ERROR: could not find alchemy effect ({arch.nickname.get_string()}) in file ({(string)arch.alchemy})");
                 return false;
             }
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR),
-                "%s(%d) : *** ERROR: ParticleEffect::start_effect: couldnt create ale.eff (%s) in file (%s) ... Effect is most likely corrupted",
-                "Lancer/space/Effect.cpp", 644, arch.nickname.get_string(), (string)arch.alchemy);
+            GameLog.Error(
+                $"Lancer/space/Effect.cpp(644) : *** ERROR: ParticleEffect::start_effect: couldnt create ale.eff ({arch.nickname.get_string()}) in file ({(string)arch.alchemy}) ... Effect is most likely corrupted");
             started = false;
             return false;
         }
 
-        global::Liberty.Rendering.Alchemy.FxNode root = ClientDALib.Alchemy.Root;
-        ClientDALib.Alchemy.AddNode(root, node);
+        global::Liberty.Rendering.Alchemy.FxNode root = RenderHost.Alchemy.Root;
+        RenderHost.Alchemy.AddNode(root, node);
         ownsAlchemy = true;
         return true;
     }
@@ -380,7 +375,7 @@ public partial class ParticleEffect
 
     public override bool update_visibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption((int)CONFIG_PARTICLES) == 0)
+        if (!ConfigOptionOn(CONFIG_PARTICLES))
         {
             return false;
         }
@@ -436,7 +431,7 @@ public partial class ParticleEffect
                 float distance = (info.pbubble[1] - info.pbubble[0]) * (1.0f - Effect_GetDetail()) + info.pbubble[0];
                 if (depth - sphere < distance)
                 {
-                    if (GetConfigOption((int)CONFIG_ALCHEMY_LOD) != 0)
+                    if (ConfigOptionOn(CONFIG_ALCHEMY_LOD))
                     {
                         if (!VisEffectArch_GetLodScale(kind, camera, depth, ref lod))
                         {
@@ -455,7 +450,7 @@ public partial class ParticleEffect
 
     public override bool update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption((int)CONFIG_PARTICLES) == 0)
+        if (!ConfigOptionOn(CONFIG_PARTICLES))
         {
             return false;
         }
@@ -474,8 +469,7 @@ public partial class ParticleEffect
         EffectTypeInfo? info = EffectType_GetInfo(kind);
         if (info == null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/Effect.cpp", 790,
-                "effect shouldnt have gotten created w/o type info");
+            GameLog.Warning("Lancer/space/Effect.cpp(790) : WARNING:General:effect shouldnt have gotten created w/o type info");
             return false;
         }
 
@@ -502,7 +496,7 @@ public partial class ParticleEffect
     public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         shown = false;
-        if (GetConfigOption((int)CONFIG_PARTICLES) == 0)
+        if (!ConfigOptionOn(CONFIG_PARTICLES))
         {
             return;
         }
@@ -544,8 +538,7 @@ public partial class ParticleEffect
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/Effect.cpp", 860,
-                "Trying to set LOD on effect that does not exist - ADO");
+            GameLog.Warning("Lancer/space/Effect.cpp(860) : WARNING:General:Trying to set LOD on effect that does not exist - ADO");
         }
     }
 }
@@ -700,8 +693,7 @@ public partial class BeamEffect
             codeBeam = effectShapes.find_shape("code_beam");
             if (codeBeam == null)
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/Effect.cpp", 1013,
-                    "texture ( code_beam ) for BeamEffect not found");
+                GameLog.Warning("Lancer/space/Effect.cpp(1013) : WARNING:General:texture ( code_beam ) for BeamEffect not found");
                 base.stop();
                 return false;
             }
@@ -756,7 +748,7 @@ public partial class BeamEffect
 
     public override bool update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (GetConfigOption((int)CONFIG_PARTICLES) == 0)
+        if (!ConfigOptionOn(CONFIG_PARTICLES))
         {
             return false;
         }
@@ -785,7 +777,7 @@ public partial class BeamEffect
 
     public static void draw_batch(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        global::Liberty.Graphics.RenderPipeline? rp = ClientDALib.Pipeline;
+        global::Liberty.Graphics.RenderPipeline? rp = RenderHost.Pipeline;
         rp.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
         set_texture_stage_states(rp, 0, modulate_stage_states);
         set_texture_stage_states(rp, 1, disabled_stage_states);
@@ -817,7 +809,7 @@ public partial class BeamEffect
     public override void draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         shown = false;
-        if (GetConfigOption((int)CONFIG_PARTICLES) == 0)
+        if (!ConfigOptionOn(CONFIG_PARTICLES))
         {
             return;
         }
@@ -1093,28 +1085,28 @@ public static partial class Globals
         {
             effectShapes.load(file, null);
         }
-        if (ClientDALib.FxRuntime != null && meshFactory.ptr == null && FxMesh_CreateFactory(ref meshFactory.ptr))
+        if (RenderHost.Alchemy != null && meshFactory == null && FxMesh_CreateFactory(ref meshFactory))
         {
-            ClientDALib.FxRuntime.MeshFactory = meshFactory.ptr;
+            RenderHost.Alchemy.Runtime.MeshFactory = meshFactory;
         }
     }
 
     public static void Effect_Shutdown()
     {
         Effect_RemoveAll();
-        meshFactory.free();
+        meshFactory = null;
         effectShapes.unload();
         ParticleHeap().Shrink();
     }
 
     public static void Effect_AddShapeFile(string? file)
     {
-        shapeFiles.push_back(new UniqueCacheString(file));
+        shapeFiles.Add(new UniqueCacheString(file));
     }
 
     public static void Effect_ClearShapeFiles()
     {
-        shapeFiles.clear();
+        shapeFiles.Clear();
     }
 
     public static void Effect_RemoveAll()
@@ -1132,28 +1124,28 @@ public static partial class Globals
 
     public static void Effect_DrawList(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds, int kind)
     {
-        if (GetConfigOption((int)CONFIG_EFFECTS) == 0)
+        if (!ConfigOptionOn(CONFIG_EFFECTS))
         {
             return;
         }
 
         glPerspectiveCamera(camera);
-        using ScopedRenderState zfunc = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        using ScopedRenderState dither = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.DitherEnable, 0u);
+        using ScopedRenderState zfunc = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+        using ScopedRenderState dither = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.DitherEnable, 0u);
         QuadCache.SetGroup(new QuadGroup("effects"));
 
-        if (ClientDALib.Alchemy != null)
+        if (RenderHost.Alchemy != null)
         {
-            ClientDALib.Alchemy.Batching = GetConfigOption((int)CONFIG_BATCH_PARTICLES) != 0;
+            RenderHost.Alchemy.Batching = ConfigOptionOn(CONFIG_BATCH_PARTICLES);
         }
-        ClientDALib.MaterialBatcher.SetBinPriority(1, -1);
+        RenderHost.Batcher.SetBinPriority(1, -1);
 
         if (seconds > 0.1f)
         {
             seconds = 0.1f;
         }
 
-        if (kind < EFT_CUSTOM_EFFECTS && GetConfigOption((int)CONFIG_PARTICLES) != 0 && ClientDALib.Alchemy != null && ClientDALib.Alchemy.Begin())
+        if (kind < EFT_CUSTOM_EFFECTS && ConfigOptionOn(CONFIG_PARTICLES) && RenderHost.Alchemy != null && RenderHost.Alchemy.Begin())
         {
             if (kind >= 0)
             {
@@ -1166,7 +1158,7 @@ public static partial class Globals
                     Effect_UpdateKind(camera, seconds, i);
                 }
             }
-            ClientDALib.Alchemy.End();
+            RenderHost.Alchemy.End();
         }
 
         if (kind < 0)
@@ -1187,11 +1179,11 @@ public static partial class Globals
         }
 
         {
-            using ScopedRenderState flushZfunc = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            using ScopedRenderState zwrite = new(ClientDALib.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-            QuadCache.Flush(ClientDALib.Pipeline, QuadCache.currentGroupKey);
+            using ScopedRenderState flushZfunc = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            using ScopedRenderState zwrite = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            QuadCache.Flush(RenderHost.Pipeline, QuadCache.currentGroupKey);
         }
-        ClientDALib.MaterialBatcher.SetBinSortOrder(1, 2);
+        RenderHost.Batcher.SetBinSortOrder(1, 2);
     }
 
     public static void Effect_UpdateKind(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds, int kind)
@@ -1231,10 +1223,10 @@ public static partial class Globals
     public static void CensusEffectShapes(CensusWriter census)
     {
         census.section("client.effect_shape");
-        census.integer("effect_shape.file.count", (long)shapeFiles.size());
-        for (int i = 0; i < shapeFiles.size(); i++)
+        census.integer("effect_shape.file.count", shapeFiles.Count);
+        for (int i = 0; i < shapeFiles.Count; i++)
         {
-            using CensusScope scope = new(census, "effect_shape.file[%u]", (uint)i);
+            using CensusScope scope = new(census, $"effect_shape.file[{(uint)i}]");
             census.text("", CensusDataPath(shapeFiles[i].value));
         }
         CensusShapeMap(census, "effect_shape", effectShapes);
@@ -1243,7 +1235,7 @@ public static partial class Globals
 
 internal static partial class Effect_cpp
 {
-    internal static StdVector<UniqueCacheString> shapeFiles = new();
+    internal static List<UniqueCacheString> shapeFiles = [];
     internal static EffectKindList[] lists = Arrays.New<EffectKindList>(EFT_NUMTYPES + 1);
 
     internal static void Unlist(Effect? effect)
@@ -1256,7 +1248,7 @@ internal static partial class Effect_cpp
         }
     }
 
-    internal static global::Liberty.Game.Runtime.ComPtr<global::Liberty.Rendering.Alchemy.IFxMeshFactory> meshFactory = new();
+    internal static global::Liberty.Rendering.Alchemy.IFxMeshFactory? meshFactory;
 
     internal static Heap? ParticleHeap_heap;
 

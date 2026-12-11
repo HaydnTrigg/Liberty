@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.BasePop_cpp;
 
 public partial class BasePop
@@ -9,12 +10,11 @@ public partial class BasePop
         this.id = id;
         Pub.Controller.SetHeartbeatInterval(this.id, -1.0f);
 
-        if (instance != null)
+        if (ContentModule.Current.base_pop != null)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Content/BasePop.cpp", 162,
-                "BasePop: a second bar population");
+            GameLog.Warning("Content/BasePop.cpp(162) : WARNING:General:BasePop: a second bar population");
         }
-        instance = this;
+        ContentModule.Current.base_pop = this;
     }
 
     public override void handle_message(int message, object? data)
@@ -25,20 +25,19 @@ public partial class BasePop
         {
             case (int)CONTROLLER_MSG_LOCATION_EXIT:
             {
-                StdMap<uint, StdVector<StdList<Character>.Iterator>>.Iterator it = characters.find(args.client);
-                if (it != characters.end())
+                if (characters.TryGetValue(args.client, out List<Character>? released))
                 {
                     MPlayer? player = FindPlayer(args.client);
                     BaseInfo? @base = player.get_base();
-                    foreach (StdList<Character>.Iterator character in it.Value.second)
+                    foreach (Character? character in released)
                     {
-                        character.Value.set_behavior(unchecked((uint)-1));
+                        character.set_behavior(unchecked((uint)-1));
                         Offer offer = new Offer();
-                        character.Value.set_offer(offer);
+                        character.set_offer(offer);
                         offer.Delete();
                         @base.release_character(character, null);
                     }
-                    characters.erase(it);
+                    characters.Remove(args.client);
                 }
             }
             break;
@@ -56,15 +55,15 @@ public partial class BasePop
                     break;
                 }
 
-                StdVector<int> placements = new();
+                List<int> placements = new();
                 GetNpcPlacements(args.id, placements);
                 FreePlacements(placements, @base, player, args.id);
 
-                StdVector<StdList<Character>.Iterator> list = new();
+                List<Character> list = new();
                 Populate(placements, player, @base, args.id, list);
-                if (!list.empty())
+                if (list.Count != 0)
                 {
-                    characters.insert(new StdPair<uint, StdVector<StdList<Character>.Iterator>>(args.client, list));
+                    characters.TryAdd(args.client, list);
                 }
             }
             break;
@@ -73,13 +72,13 @@ public partial class BasePop
 
     public static bool has_characters(uint client)
     {
-        return instance != null && instance.characters.find(client) != instance.characters.end();
+        return ContentModule.Current.base_pop?.characters.ContainsKey(client) == true;
     }
 }
 
 internal static partial class BasePop_cpp
 {
-    internal static StdList<Character>.Iterator CreateCharacter(MPlayer? player, BaseInfo? @base, uint location, int placement, NpcRecord npc)
+    internal static Character? CreateCharacter(MPlayer? player, BaseInfo? @base, uint location, int placement, NpcRecord npc)
     {
         CharacterInfo info = new();
         info.individual_name = npc.individual_name;
@@ -92,17 +91,17 @@ internal static partial class BasePop_cpp
         info.nickname = npc.nickname;
         info.fixture = npc.nickname.get_string();
 
-        StdList<Character>.Iterator character = @base.add_character(info);
+        Character? character = @base.add_character(info);
 
         Offer offer = new();
         npc.make_offer(offer, player);
-        character.Value.set_offer(offer);
+        character.set_offer(offer);
         StartCharacterScript(character);
         offer.Delete();
         return character;
     }
 
-    internal static void Populate(StdVector<int> placements, MPlayer? player, BaseInfo? @base, uint location, StdVector<StdList<Character>.Iterator> characters)
+    internal static void Populate(List<int> placements, MPlayer? player, BaseInfo? @base, uint location, List<Character> characters)
     {
         int count = 0;
         RoomInfo? room = @base.find_room(location);
@@ -112,73 +111,66 @@ internal static partial class BasePop_cpp
         }
 
         int needed = @base.get_room_density(location) - count;
-        if (needed <= 0 || placements.empty())
+        if (needed <= 0 || placements.Count == 0)
         {
             return;
         }
 
-        characters.reserve(needed);
+        characters.EnsureCapacity(needed);
 
-        weighted_vector<BaseFaction> factions = new();
-        foreach (StdPair<BaseFaction, float> pair in @base.factions)
+        weighted_vector<BaseFaction> factions = [];
+        foreach ((BaseFaction faction, float weight) in @base.factions)
         {
-            factions.push_back(new StdPair<BaseFaction, float>(pair.first.Clone(), pair.second));
+            factions.Add((faction.Clone(), weight));
         }
-        for (StdVector<StdPair<BaseFaction, float>>.Iterator faction = factions.begin(); faction != factions.end();)
+        for (int index = 0; index < factions.Count;)
         {
-            if (faction.Value.second <= 0.0f || faction.Value.first.npcs.empty())
+            if (factions[index].weight <= 0.0f || factions[index].value.npcs.Count == 0)
             {
-                faction = factions.erase(faction);
+                factions.RemoveAt(index);
                 continue;
             }
 
-            VectorSet<uint> npcs = faction.Value.first.npcs;
-            for (VectorSet<uint>.Iterator npc = npcs.begin(); npc != npcs.end();)
+            VectorSet<uint> npcs = factions[index].value.npcs;
+            npcs.RemoveAll(npc =>
             {
-                StdMap<uint, NpcRecord>.Iterator record = @base.npcs.find(npc.Value);
-                if (record != @base.npcs.end() && (record.Value.second.rooms.empty() ||
-                    Std.find(record.Value.second.rooms.begin(), record.Value.second.rooms.end(), location) != record.Value.second.rooms.end()))
-                {
-                    ++npc;
-                }
-                else
-                {
-                    npc = npcs.erase(npc);
-                }
-            }
+                return !(@base.npcs.TryGetValue(npc, out NpcRecord? record) && (record.rooms.Count == 0 ||
+                    record.rooms.Contains(location)));
+            });
 
-            if (npcs.empty())
+            if (npcs.Count == 0)
             {
-                faction = factions.erase(faction);
+                factions.RemoveAt(index);
             }
             else
             {
-                ++faction;
+                ++index;
             }
         }
 
-        while (!factions.empty() && needed > 0 && !placements.empty())
+        while (factions.Count != 0 && needed > 0 && placements.Count != 0)
         {
-            StdVector<StdPair<BaseFaction, float>>.Iterator faction = factions.Pick();
-            VectorSet<uint>.Iterator npc = RandomElement(ref faction.Value.first.npcs);
-            StdMap<uint, NpcRecord>.Iterator record = @base.npcs.find(npc.Value);
-            StdVector<int>.Iterator placement = RandomElement(ref placements);
+            int picked = factions.Pick();
+            BaseFaction faction = factions[picked].value;
+            int npc = RandomIndexUpTo(faction.npcs.Count - 1);
+            NpcRecord record = @base.npcs[faction.npcs[npc]];
+            int placement = RandomElementIndex(placements);
 
-            characters.push_back(CreateCharacter(player, @base, location, placement.Value, record.Value.second));
-            placements.erase(placement);
+            characters.Add(CreateCharacter(player, @base, location, placements[placement], record));
+            placements.RemoveAt(placement);
             needed--;
 
-            faction.Value.first.npcs.erase(npc);
-            if (faction.Value.first.npcs.empty())
+            faction.npcs.RemoveAt(npc);
+            if (faction.npcs.Count == 0)
             {
-                factions.erase(faction);
+                factions.RemoveAt(picked);
             }
         }
 
         UnloadPendingSystems();
     }
 
-    internal static void FreePlacements(StdVector<int> placements, BaseInfo? @base, MPlayer? player, uint location)
+    internal static void FreePlacements(List<int> placements, BaseInfo? @base, MPlayer? player, uint location)
     {
         RoomInfo? room = @base.find_room(location);
         if (room == null)
@@ -186,16 +178,7 @@ internal static partial class BasePop_cpp
             return;
         }
 
-        for (StdVector<int>.Iterator it = placements.begin(); it != placements.end();)
-        {
-            if (room.has_character(player.get_client(), it.Value) || room.has_user(player.get_client(), (uint)it.Value))
-            {
-                it = placements.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
+        placements.RemoveAll(placement =>
+            room.has_character(player.get_client(), placement) || room.has_user(player.get_client(), (uint)placement));
     }
 }

@@ -1,5 +1,6 @@
 
 namespace Liberty.Client;
+using static System.FormattableString;
 using static Liberty.Client.Cockpit_cpp;
 
 public partial class FirstPersonCamera
@@ -19,9 +20,9 @@ public partial class FirstPersonCamera
         INI_Reader ini = new();
         string mesh = "";
         string materials = "";
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: cockpit file not found '%s'\n", "Lancer/space/Cockpit.cpp", 187, file);
+            GameLog.Warning($"Lancer/space/Cockpit.cpp(187) : *** WARNING: cockpit file not found '{file}'\n");
         }
         while (ini.read_header())
         {
@@ -31,18 +32,18 @@ public partial class FirstPersonCamera
                 {
                     if (ini.is_value("mesh"))
                     {
-                        mesh = Text.Fit(ini.get_value_string() ?? "", 260 - 1);
+                        mesh = ini.get_value_string() ?? "";
                     }
                     else if (ini.is_value("material_library"))
                     {
-                        materials = Text.Fit(ini.get_value_string() ?? "", 260 - 1);
+                        materials = ini.get_value_string() ?? "";
                     }
                 }
             }
             else if (ini.is_header("Camera"))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING),
-                    "%s(%d) : *** WARNING: header [Camera] is no longer supported, found in file (%s)", "Lancer/space/Cockpit.cpp", 208, file);
+                GameLog.Warning(
+                    $"Lancer/space/Cockpit.cpp(208) : *** WARNING: header [Camera] is no longer supported, found in file ({file})");
             }
         }
         if (mesh.Length != 0)
@@ -56,8 +57,8 @@ public partial class FirstPersonCamera
         CompoundInstanceAnalyze(cockpit.instance, FindCamera, camera);
         if (camera.Value != -1)
         {
-            cameraOrientation = DALib.Engine.GetOrientation(camera.Value);
-            cameraPosition = DALib.Engine.GetPosition(camera.Value);
+            cameraOrientation = EngineHost.Engine.GetOrientation(camera.Value);
+            cameraPosition = EngineHost.Engine.GetPosition(camera.Value);
         }
 
         CheckAspect(this);
@@ -195,7 +196,7 @@ public partial class FirstPersonCamera
         base.filter_key_command();
     }
 
-    public override void render(uint flags)
+    public override void render(SceneParts flags)
     {
         if (target.get() == null)
         {
@@ -204,9 +205,9 @@ public partial class FirstPersonCamera
 
         render_Own(flags);
         float shown = PerfOptions.FindCallback("cockpit")!.applied;
-        if (shown > 0.999 || GetConfigOption((int)CONFIG_HUD) != 0)
+        if (shown > 0.999 || ConfigOptionOn(CONFIG_HUD))
         {
-            glClear(GL_DEPTH_BUFFER_BIT);
+            glClear(global::Liberty.Graphics.ClearFlags.Depth);
         }
         draw_stars_first();
         if (shown > 0.999)
@@ -237,12 +238,12 @@ public partial class FirstPersonCamera
                 INebula? zone = player != null ? player.get_zone(ref immersion) : null;
                 StarSys_LightObject(center, radius, this, zone, immersion, all);
             }
-            ClientDALib.Pipeline!.SetDepthRange(0.75f, 1.0f);
+            RenderHost.Pipeline.SetDepthRange(0.75f, 1.0f);
             if (cockpit.is_valid())
             {
-                cockpit.draw(this, 0x100);
+                cockpit.draw(this, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum);
             }
-            ClientDALib.Pipeline!.SetDepthRange(0.0f, 0.75f);
+            RenderHost.Pipeline.SetDepthRange(0.0f, 0.75f);
             set_clip(znear, zfar);
         }
         base.render(flags);
@@ -281,17 +282,15 @@ public partial class ThirdPersonCamera
     public void load(string? file)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: third person cockpit file not found '%s'\n", "Lancer/space/Cockpit.cpp",
-                470, file);
+            GameLog.Warning($"Lancer/space/Cockpit.cpp(470) : *** WARNING: third person cockpit file not found '{file}'\n");
         }
         while (ini.read_header())
         {
             if (ini.is_header("ThirdPerson"))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: [ThirdPerson] is obsolete in file %s\n", "Lancer/space/Cockpit.cpp",
-                    477, file);
+                GameLog.Warning($"Lancer/space/Cockpit.cpp(477) : *** WARNING: [ThirdPerson] is obsolete in file {file}\n");
             }
         }
 
@@ -339,7 +338,7 @@ public partial class ThirdPersonCamera
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_ERROR), "%s(%d) : ERROR:General:%s", "Lancer/space/Cockpit.cpp", 529, "no object linked to third person camera");
+            GameLog.Error("Lancer/space/Cockpit.cpp(529) : ERROR:General:no object linked to third person camera");
         }
         viewKept = true;
     }
@@ -355,8 +354,7 @@ public partial class ThirdPersonCamera
             }
             else
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : WARNING:General:%s", "Lancer/space/Cockpit.cpp", 545,
-                    "third person camera unable to calculate viewer transform, missin linked Ship*");
+                GameLog.Warning("Lancer/space/Cockpit.cpp(545) : WARNING:General:third person camera unable to calculate viewer transform, missin linked Ship*");
             }
         }
         base.update(dt);
@@ -569,14 +567,14 @@ public partial class ThirdPersonCamera
         base.filter_key_command();
     }
 
-    public override void render(uint flags)
+    public override void render(SceneParts flags)
     {
         if (target.get() != null)
         {
             render_Own(flags);
-            if (GetConfigOption((int)CONFIG_HUD) != 0)
+            if (ConfigOptionOn(CONFIG_HUD))
             {
-                glClear(GL_DEPTH_BUFFER_BIT);
+                glClear(global::Liberty.Graphics.ClearFlags.Depth);
             }
             base.render(flags);
         }
@@ -604,17 +602,15 @@ public partial class TurretCamera
     public void load(string? file)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: turret camera file not found '%s'\n", "Lancer/space/Cockpit.cpp", 811,
-                file);
+            GameLog.Warning($"Lancer/space/Cockpit.cpp(811) : *** WARNING: turret camera file not found '{file}'\n");
         }
         while (ini.read_header())
         {
             if (ini.is_header("Turret"))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: [Turret] is obsolete in file %s\n", "Lancer/space/Cockpit.cpp", 818,
-                    file);
+                GameLog.Warning($"Lancer/space/Cockpit.cpp(818) : *** WARNING: [Turret] is obsolete in file {file}\n");
             }
             else if (ini.is_header("TurretCamera"))
             {
@@ -809,14 +805,14 @@ public partial class TurretCamera
         base.filter_key_command();
     }
 
-    public override void render(uint flags)
+    public override void render(SceneParts flags)
     {
         if (target.get() != null)
         {
             render_Own(flags);
-            if (GetConfigOption((int)CONFIG_HUD) != 0)
+            if (ConfigOptionOn(CONFIG_HUD))
             {
-                glClear(GL_DEPTH_BUFFER_BIT);
+                glClear(global::Liberty.Graphics.ClearFlags.Depth);
             }
             base.render(flags);
         }
@@ -833,17 +829,15 @@ public partial class RearViewCamera
     public void load(string? file)
     {
         INI_Reader ini = new();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: rearview camera file not found '%s'\n", "Lancer/space/Cockpit.cpp", 1059,
-                file);
+            GameLog.Warning($"Lancer/space/Cockpit.cpp(1059) : *** WARNING: rearview camera file not found '{file}'\n");
         }
         while (ini.read_header())
         {
             if (ini.is_header("RearView"))
             {
-                Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: [RearView] is obsolete in file %s\n", "Lancer/space/Cockpit.cpp", 1066,
-                    file);
+                GameLog.Warning($"Lancer/space/Cockpit.cpp(1066) : *** WARNING: [RearView] is obsolete in file {file}\n");
             }
             else if (ini.is_header("RearViewCamera"))
             {
@@ -891,14 +885,14 @@ public partial class RearViewCamera
         base.update(dt);
     }
 
-    public override void render(uint flags)
+    public override void render(SceneParts flags)
     {
         if (target.get() != null)
         {
             render_Own(flags);
-            if (GetConfigOption((int)CONFIG_HUD) != 0)
+            if (ConfigOptionOn(CONFIG_HUD))
             {
-                glClear(GL_DEPTH_BUFFER_BIT);
+                glClear(global::Liberty.Graphics.ClearFlags.Depth);
             }
             base.render(flags);
         }
@@ -954,7 +948,7 @@ internal static partial class Cockpit_cpp
 
     internal static void FindCamera(int part, object? found)
     {
-        string? name = DALib.Engine.GetInstancePartName(part).Name;
+        string? name = EngineHost.Engine.GetInstancePartName(part).Name;
         if (name == null)
         {
             name = "";
@@ -986,8 +980,7 @@ internal static partial class Cockpit_cpp
         float aspect = global::System.MathF.Tan(camera!.FovX * MathConstants.DegreesToRadians) / global::System.MathF.Tan(camera.FovY * MathConstants.DegreesToRadians);
         if (global::System.Math.Abs(aspect - cockpitAspect) >= 0.05)
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: cockpit aspect (%f) is not PC-compatible?\n", "Lancer/space/Cockpit.cpp",
-                145, aspect);
+            GameLog.Warning(Invariant($"Lancer/space/Cockpit.cpp(145) : *** WARNING: cockpit aspect ({aspect:F6}) is not PC-compatible?\n"));
         }
     }
 

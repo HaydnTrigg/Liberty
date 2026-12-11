@@ -1,5 +1,6 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.StateMachineHelpers_cpp;
 
 public partial class TriggerMessage
@@ -14,7 +15,7 @@ public partial class StateTrigger
 {
     public StateTrigger(uint id, uint receiver, bool once, float delay)
     {
-        StateMachineMessageHandler.Construct(this, g_message_router);
+        StateMachineMessageHandler.Construct(this, ContentModule.Current.g_message_router);
         this.receiver = receiver;
         @object = 0;
         this.once = once;
@@ -108,7 +109,7 @@ public partial class StateTrigger
 
 public partial class PlayerNearTrigger
 {
-    public PlayerNearTrigger(uint id, uint receiver, uint system, in Vector position, float radius, StdVector<MPlayer?>? players) : base(id, receiver, true, 1.0f)
+    public PlayerNearTrigger(uint id, uint receiver, uint system, in Vector position, float radius, List<MPlayer?>? players) : base(id, receiver, true, 1.0f)
     {
         this.position = position;
         radius_sq = radius * radius;
@@ -167,7 +168,7 @@ public partial class TimerTrigger
 
 public partial class PlayerFarTrigger
 {
-    public PlayerFarTrigger(uint id, uint receiver, uint system, in Vector position, float radius, StdVector<MPlayer?>? players) : base(id, receiver, true, 1.0f)
+    public PlayerFarTrigger(uint id, uint receiver, uint system, in Vector position, float radius, List<MPlayer?>? players) : base(id, receiver, true, 1.0f)
     {
         this.position = position;
         radius_sq = radius * radius;
@@ -243,27 +244,23 @@ public partial class TriggerGroup
     {
         remove_state_machine(id);
 
-        StdVector<uint>.Iterator it = Std.remove(state_triggers.begin(), state_triggers.end(), id);
-        if (it != state_triggers.end())
+        if (state_triggers.RemoveAll(trigger => trigger == id) > 0)
         {
-            state_triggers.erase(it, state_triggers.end());
             return;
         }
-
-        it = Std.remove(triggers.begin(), triggers.end(), id);
-        triggers.erase(it, triggers.end());
+        triggers.RemoveAll(trigger => trigger == id);
     }
 
     public void add_state_trigger(StateMachineMessageHandler? machine)
     {
         add_state_machine(machine);
-        state_triggers.push_back(machine!.get_id());
+        state_triggers.Add(machine!.get_id());
     }
 
     public void add_trigger(StateMachineMessageHandler? machine)
     {
         add_state_machine(machine);
-        triggers.push_back(machine!.get_id());
+        triggers.Add(machine!.get_id());
     }
 }
 

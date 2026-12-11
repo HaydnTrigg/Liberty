@@ -1,4 +1,5 @@
 global using static Liberty.Game.Common.DamageCause;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
@@ -25,7 +26,7 @@ public enum DamageCause
     DC_RECOVERY = 26,
 }
 
-public partial class DamageList : IClone<DamageList>
+public partial class DamageList
 {
     public DamageList()
     {
@@ -80,7 +81,7 @@ public partial class DamageList : IClone<DamageList>
         inflictorOwnerPlayer = player;
     }
 
-    public StdList<DamageEntry> damageEntries = new();
+    public List<DamageEntry> damageEntries = [];
     public bool destroyed;
     public DamageCause cause;
     public uint inflictorID;
@@ -95,7 +96,11 @@ public partial class DamageList : IClone<DamageList>
 
     public void CopyFrom(DamageList other)
     {
-        damageEntries.CopyFrom(other.damageEntries);
+        if (other != this)
+        {
+            damageEntries.Clear();
+            damageEntries.AddRange(other.damageEntries);
+        }
         destroyed = other.destroyed;
         cause = other.cause;
         inflictorID = other.inflictorID;

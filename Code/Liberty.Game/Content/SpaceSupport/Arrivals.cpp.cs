@@ -1,15 +1,16 @@
 
 namespace Liberty.Game.Content;
+using System.Collections.Generic;
 using static Liberty.Game.Content.Arrivals_cpp;
 
 public static partial class Globals
 {
     public static void SetNpcRoute(SystemInfo? system, MetaBehaviorRoute? route, NpcShipInfo? info)
     {
-        MetaBehaviorParams @params = (MetaBehaviorParams)info!.behavior.ptr!;
+        MetaBehaviorParams @params = (MetaBehaviorParams)info!.behavior;
         bool wander = @params.type == MB_WANDER;
         VectorSet<uint> classes = info.members;
-        uint affiliation = info.rep.ptr!.get_affiliation();
+        uint affiliation = info.rep.@object!.get_affiliation();
         Vector anywhere = new Vector(0.0f, 0.0f, 0.0f);
         uint home = 0;
         uint destination = 0;
@@ -27,7 +28,7 @@ public static partial class Globals
                 int min = -1;
                 int max = -1;
 
-                if ((path.usage & PATH_ONE_WAY) != 0)
+                if (path.usage.HasFlag(PathUsage.Trade))
                 {
                     if (route.patrol.path_direction == 1)
                     {
@@ -92,7 +93,7 @@ public static partial class Globals
 
                 system.find_lanes(position, LANE_BASE_RANGE, lanes);
 
-                bool only_lane = lanes.size() == 1;
+                bool only_lane = lanes.Count == 1;
 
                 if (RandomChance(0.5f) || only_lane)
                 {
@@ -100,17 +101,17 @@ public static partial class Globals
                         LANE_BASE_RANGE, ROUTE_OBJECT_TYPES);
                 }
 
-                lanes.remove(lane);
-                while (destination == 0 && !lanes.empty())
+                lanes.Remove(lane);
+                while (destination == 0 && lanes.Count != 0)
                 {
-                    int index = RandomIndex(lanes.size());
+                    int index = RandomIndex(lanes.Count);
                     TradeLane? near_lane = lanes[index];
                     bool start_nearer =
                         (near_lane!.start - position).MagnitudeSquared() < (near_lane.end - position).MagnitudeSquared();
 
                     destination = system.pick_dock_target(classes, ANY_REPUTATION, affiliation, home,
                         start_nearer ? near_lane.end : near_lane.start, LANE_BASE_RANGE, ROUTE_OBJECT_TYPES);
-                    lanes.erase(lanes.begin() + index);
+                    lanes.RemoveAt(index);
                 }
                 if (destination == 0)
                 {
@@ -130,8 +131,8 @@ public static partial class Globals
 
             if (path != null)
             {
-                int last = path.points.size() - 1;
-                bool one_way = (path.usage & PATH_ONE_WAY) != 0;
+                int last = path.points.Count - 1;
+                bool one_way = path.usage.HasFlag(PathUsage.Trade);
                 bool forward = route.patrol.path_direction == 1;
                 int start = route.patrol.path_start;
                 int min = !one_way ? 0 : (forward ? start : 0);
@@ -190,18 +191,18 @@ public static partial class Globals
             }
         }
 
-        @params.set_route(home, destination, info.rep.ptr.get_rep());
+        @params.set_route(home, destination, info.rep.@object.get_rep());
     }
 
-    public static void PlaceGroupSpawn(SpawnLocation? spawn, SystemInfo? system, SystemZone? zone, double max_distance, MetaBehaviorRoute? route, StdList<NpcShipInfo> ships)
+    public static void PlaceGroupSpawn(SpawnLocation? spawn, SystemInfo? system, SystemZone? zone, double max_distance, MetaBehaviorRoute? route, List<NpcShipInfo> ships)
     {
         ref readonly Vector origin = ref spawn!.transform.Translation;
-        StdVector<SpawnObstacle> obstacles = new(() => new SpawnObstacle());
-        StdVector<SystemZone?> zones = new();
+        List<SpawnObstacle> obstacles = new();
+        List<SystemZone?> zones = new();
 
         if (zone != null)
         {
-            zones.push_back(zone);
+            zones.Add(zone);
         }
         CollectObstacles(spawn, system, obstacles, false);
 
@@ -209,27 +210,27 @@ public static partial class Globals
         Vector place = default;
         Vector target = default;
 
-        SystemPatrolPath? path = ships.front().behavior.ptr!.type == MB_PATROL_PATH && zone != null ? zone.get_path() : null;
-        StdVector<StdPair<uint, uint>> segments = new();
+        SystemPatrolPath? path = ships[0].behavior.type == MB_PATROL_PATH && zone != null ? zone.get_path() : null;
+        List<(uint start, uint end)> segments = new();
 
         if (path != null)
         {
             path.get_zone_segments(zone!.zone, segments);
         }
 
-        if (!segments.empty())
+        if (segments.Count != 0)
         {
-            obstacles.push_back(new SpawnObstacle(origin, spawn.nearby ? 200.0f : PLAYER_CLEARANCE));
+            obstacles.Add(new SpawnObstacle(origin, spawn.nearby ? 200.0f : PLAYER_CLEARANCE));
 
-            ref readonly StdPair<uint, uint> segment = ref segments[RandomIndex(segments.size())];
+            (uint start, uint end) segment = segments[RandomIndex(segments.Count)];
 
             placed = FindPathSpawnPlace(obstacles, null, null, zones, (float)max_distance, origin,
-                path!.points[(int)segment.first], path.points[(int)segment.second], ref place, ref target, ref route!.patrol.path_direction,
+                path!.points[(int)segment.start], path.points[(int)segment.end], ref place, ref target, ref route!.patrol.path_direction,
                 system);
             if (placed)
             {
                 route.patrol.path = path;
-                route.patrol.path_start = (int)(route.patrol.path_direction == 1 ? segment.second : segment.first);
+                route.patrol.path_start = (int)(route.patrol.path_direction == 1 ? segment.end : segment.start);
             }
         }
         else
@@ -242,14 +243,14 @@ public static partial class Globals
             {
                 radius = (float)(Globals.RandomFraction() * 1775.0 + 100.0);
                 toward = position = origin;
-                obstacles.push_back(new SpawnObstacle(origin, 100.0f));
+                obstacles.Add(new SpawnObstacle(origin, 100.0f));
             }
             else
             {
                 radius = (float)(Globals.RandomFraction() * 50.0 + 2500.0);
                 position = origin + spawn.velocity * 5.0f;
                 toward = origin + spawn.velocity * 7.0f;
-                obstacles.push_back(new SpawnObstacle(origin, PLAYER_CLEARANCE));
+                obstacles.Add(new SpawnObstacle(origin, PLAYER_CLEARANCE));
             }
 
             placed = FindOpenSpawnPlace(obstacles, null, null, zones, (float)max_distance, position, radius,
@@ -262,7 +263,7 @@ public static partial class Globals
         }
 
         route.type = 7;
-        ships.front().position = place;
+        ships[0].position = place;
 
         Matrix3 orientation = FacingOrientation(place, target);
 
@@ -271,17 +272,17 @@ public static partial class Globals
             ship.orientation = orientation;
         }
 
-        AddFirstGoto(ships, target, ships.front().behavior.ptr!.type == MB_PATROL_PATH ? 500.0f : 100.0f);
+        AddFirstGoto(ships, target, ships[0].behavior.type == MB_PATROL_PATH ? 500.0f : 100.0f);
     }
 
-    public static bool ArriveEncounter(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, double radius, StdVector<bool> methods, MetaBehaviorRoute arrival, uint affiliation, StdList<NpcShipInfo> ships)
+    public static bool ArriveEncounter(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, double radius, bool[] methods, MetaBehaviorRoute arrival, uint affiliation, List<NpcShipInfo> ships)
     {
-        StdVector<bool> left = methods.Clone();
+        List<bool> left = new(methods);
 
         if (spawn.nearby)
         {
             left[7] = true;
-            if (ships.front().behavior.ptr == null || ships.front().behavior.ptr.type != MB_PATROL_PATH)
+            if (ships[0].behavior == null || ships[0].behavior.type != MB_PATROL_PATH)
             {
                 left[8] = true;
                 left[1] = false;
@@ -290,19 +291,19 @@ public static partial class Globals
 
         while (arrival.type == 0)
         {
-            if (Std.find(left.begin(), left.end(), true) == left.end())
+            if (!left.Contains(true))
             {
                 return false;
             }
 
-            uint pick = (uint)(left.size() * CRuntime.rand() / 32768);
+            uint pick = (uint)GameRandom.Next(left.Count);
 
-            while (!left[(int)(pick % (uint)left.size())])
+            while (!left[(int)(pick % (uint)left.Count)])
             {
                 pick++;
             }
 
-            switch (pick % (uint)left.size())
+            switch (pick % (uint)left.Count)
             {
             case 7:
                 PlaceGroupSpawn(spawn, system, zone, radius, arrival, ships);
@@ -336,28 +337,27 @@ public static partial class Globals
 internal static partial class Arrivals_cpp
 {
     internal const float PLAYER_CLEARANCE = 2500.0f;
-    internal const uint ROUTE_OBJECT_TYPES = 6294880;
+    internal const ObjectType ROUTE_OBJECT_TYPES = OBJ_DOCKING_RING | OBJ_JUMP_GATE | OBJ_STATION | OBJ_AIRLOCK_GATE | OBJ_JUMP_HOLE | OBJ_CAPITAL | OBJ_MINING;
     internal const float LANE_BASE_RANGE = 20000.0f;
     internal const int ANY_REPUTATION = -1;
-    internal const uint ANY_TYPE = 4294967295;
-    internal const uint PATH_ONE_WAY = 0x10;
+    internal const ObjectType ANY_TYPE = OBJ_ALL;
 
-    internal static void CollectObstacles(SpawnLocation spawn, SystemInfo? system, StdVector<SpawnObstacle> obstacles, bool spawn_first)
+    internal static void CollectObstacles(SpawnLocation spawn, SystemInfo? system, List<SpawnObstacle> obstacles, bool spawn_first)
     {
         if (spawn_first)
         {
-            obstacles.insert(obstacles.end(), spawn.obstacles.CloneDeep().data());
+            obstacles.AddRange(spawn.obstacles);
         }
         foreach (MPlayer? player in system!.get_players())
         {
             if (player!.ship != null && player.ship.get_id() != spawn.@object!.id)
             {
-                obstacles.push_back(new SpawnObstacle(player.ship.get_position(), PLAYER_CLEARANCE));
+                obstacles.Add(new SpawnObstacle(player.ship.get_position(), PLAYER_CLEARANCE));
             }
         }
         if (!spawn_first)
         {
-            obstacles.insert(obstacles.end(), spawn.obstacles.CloneDeep().data());
+            obstacles.AddRange(spawn.obstacles);
         }
     }
 
@@ -378,23 +378,22 @@ internal static partial class Arrivals_cpp
         return new Matrix3(right.X, up.X, back.X, right.Y, up.Y, back.Y, right.Z, up.Z, back.Z);
     }
 
-    internal static void AddFirstGoto(StdList<NpcShipInfo> ships, in Vector target, float range)
+    internal static void AddFirstGoto(List<NpcShipInfo> ships, in Vector target, float range)
     {
-        using global::Liberty.Game.Runtime.ComPtr<NpcGotoDirective> directive = new();
 
-        NewDirective(NPC_DIRECTIVE_GOTO_VEC, directive, 1);
-        directive.ptr!.set_target(target, range, -1.0f, 0, false, false);
-        directive.ptr.op.keepMoving = true;
-        ships.front().directives.add_front(directive.ptr);
+        NewDirective(NPC_DIRECTIVE_GOTO_VEC, out NpcGotoDirective directive, 1);
+        directive.set_target(target, range, -1.0f, 0, false, false);
+        directive.op.keepMoving = true;
+        ships[0].directives.Insert(0, directive);
     }
 
-    internal static void ArriveCruise(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, double radius, MetaBehaviorRoute arrival, StdList<NpcShipInfo> ships)
+    internal static void ArriveCruise(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, double radius, MetaBehaviorRoute arrival, List<NpcShipInfo> ships)
     {
         ref readonly Vector origin = ref spawn.transform.Translation;
-        StdVector<SpawnObstacle> obstacles = new(() => new SpawnObstacle());
-        StdVector<SystemZone?> zones = new();
+        List<SpawnObstacle> obstacles = new();
+        List<SystemZone?> zones = new();
 
-        zones.push_back(zone);
+        zones.Add(zone);
         CollectObstacles(spawn, system, obstacles, true);
 
         Vector start;
@@ -440,7 +439,7 @@ internal static partial class Arrivals_cpp
 
         if (!spawn.nearby)
         {
-            obstacles.push_back(new SpawnObstacle(origin, PLAYER_CLEARANCE));
+            obstacles.Add(new SpawnObstacle(origin, PLAYER_CLEARANCE));
         }
 
         Vector position = default;
@@ -453,7 +452,7 @@ internal static partial class Arrivals_cpp
         }
 
         arrival.type = 8;
-        ships.front().position = position;
+        ships[0].position = position;
 
         Vector back = position - target;
 
@@ -477,18 +476,18 @@ internal static partial class Arrivals_cpp
         Vector above = Vector.Cross(back, right);
 
         above.Normalize();
-        ships.front().position += above * 50.0f;
+        ships[0].position += above * 50.0f;
         AddFirstGoto(ships, target, 401.0f);
     }
 
-    internal static void ArriveDock(SpawnLocation spawn, SystemInfo? system, StdVector<bool> methods, MetaBehaviorRoute arrival, uint affiliation, StdList<NpcShipInfo> ships)
+    internal static void ArriveDock(SpawnLocation spawn, SystemInfo? system, List<bool> methods, MetaBehaviorRoute arrival, uint affiliation, List<NpcShipInfo> ships)
     {
-        if (ships.size() != 1)
+        if (ships.Count != 1)
         {
             return;
         }
 
-        uint types = (methods[3] ? OBJ_DOCKING_RING : 0) | (methods[4] ? OBJ_JUMP_GATE : 0) |
+        ObjectType types = (methods[3] ? OBJ_DOCKING_RING : 0) | (methods[4] ? OBJ_JUMP_GATE : 0) |
             (methods[6] ? OBJ_CAPITAL : 0) | (methods[5] ? OBJ_STATION : 0);
 
         if (spawn.nearby)
@@ -496,17 +495,17 @@ internal static partial class Arrivals_cpp
             types &= ~(OBJ_GATES | OBJ_DOCKING_RING);
         }
 
-        VectorSet<uint> members = ships.front().members;
+        VectorSet<uint> members = ships[0].members;
         bool usable = true;
         float radius = 0.0f;
         bool near_only = false;
 
-        if (members.contains(SHIPCLASS_CAN_USE_SMALL_MOORS) || members.contains(SHIPCLASS_CAN_USE_MEDIUM_MOORS) ||
-            members.contains(SHIPCLASS_CAN_USE_LARGE_MOORS))
+        if (members.Contains(SHIPCLASS_CAN_USE_SMALL_MOORS) || members.Contains(SHIPCLASS_CAN_USE_MEDIUM_MOORS) ||
+            members.Contains(SHIPCLASS_CAN_USE_LARGE_MOORS))
         {
             radius = 4000.0f;
         }
-        else if (members.contains(SHIPCLASS_CAN_USE_BERTHS) && !spawn.nearby)
+        else if (members.Contains(SHIPCLASS_CAN_USE_BERTHS) && !spawn.nearby)
         {
             radius = DOCK_ARRIVAL_RANGE;
             near_only = true;
@@ -524,7 +523,7 @@ internal static partial class Arrivals_cpp
         ref readonly Vector origin = ref spawn.transform.Translation;
         float near_squared = DOCK_ARRIVAL_RANGE * DOCK_ARRIVAL_RANGE;
         float far_squared = 3500.0f * 3500.0f;
-        StdVector<SpawnObstacle> obstacles = new(() => new SpawnObstacle());
+        List<SpawnObstacle> obstacles = new();
         bool found = false;
 
         arrival.home = 0;
@@ -541,7 +540,7 @@ internal static partial class Arrivals_cpp
             Matrix3 orientation = new Matrix3();
 
             Pub.SpaceObj.GetLocation(arrival.home, ref position, ref orientation);
-            if (obstacles.empty())
+            if (obstacles.Count == 0)
             {
                 CollectObstacles(spawn, system, obstacles, true);
             }
@@ -561,7 +560,7 @@ internal static partial class Arrivals_cpp
         }
     }
 
-    internal static void ArriveLaunch(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, MetaBehaviorRoute arrival, StdList<NpcShipInfo> ships)
+    internal static void ArriveLaunch(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, MetaBehaviorRoute arrival, List<NpcShipInfo> ships)
     {
         float range = spawn.zone_kind != 2 ? 3750.0f : 0.0f;
         uint entry = 0;
@@ -587,39 +586,34 @@ internal static partial class Arrivals_cpp
         arrival.ring = entry;
         arrival.ring2 = exit;
         arrival.type = 1;
-        ships.front().position = position;
-        ships.front().orientation = orientation;
+        ships[0].position = position;
+        ships[0].orientation = orientation;
 
-        using global::Liberty.Game.Runtime.ComPtr<NpcInstantTradelaneDirective> directive = new();
-
-        ref NpcInstantTradelaneDirective? slot = ref directive.Out();
-        object? created = slot;
-        CreateDirective(NPC_DIRECTIVE_INSTANT_TRADELANE, ref created);
-        slot = (NpcInstantTradelaneDirective?)created;
-        directive.ptr!.set_target(entry, exit);
-        ships.front().directives.add_front(directive.ptr);
+        NpcInstantTradelaneDirective? directive = (NpcInstantTradelaneDirective?)CreateDirective(NPC_DIRECTIVE_INSTANT_TRADELANE);
+        directive.set_target(entry, exit);
+        ships[0].directives.Insert(0, directive);
     }
 
     internal static int PickObjectPoint(SystemPatrolPath? path, uint @object, int min, int max, int point)
     {
-        StdVector<int> points = new();
-        StdVector<int> inside = new();
+        List<int> points = new();
+        List<int> inside = new();
 
         path!.get_object_points(@object, points);
         foreach (int index in points)
         {
             if (index >= min && index <= max)
             {
-                inside.push_back(index);
+                inside.Add(index);
             }
         }
 
-        int pick = RandomIndex(inside.size());
+        int pick = RandomIndex(inside.Count);
 
-        if (!inside.empty())
+        if (inside.Count != 0)
         {
             return inside[pick];
         }
-        return !points.empty() ? points.back() : point;
+        return points.Count != 0 ? points[^1] : point;
     }
 }

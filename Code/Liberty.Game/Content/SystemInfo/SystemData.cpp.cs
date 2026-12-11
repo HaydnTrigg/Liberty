@@ -1,5 +1,7 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
 using static Liberty.Game.Content.SystemData_cpp;
 
 public partial class SystemInfo
@@ -14,8 +16,7 @@ public partial class SystemInfo
 
     public SystemZone? find_zone(uint zone)
     {
-        StdMap<uint, SystemZone?>.Iterator it = zones.find(zone);
-        return it != zones.end() ? it.Value.second : null;
+        return zones.GetValueOrDefault(zone);
     }
 
     public SystemZone? find_smallest_zone(in Vector position)
@@ -70,7 +71,7 @@ public partial class SystemInfo
                 if (info.nickname.Length != 0 && (info.state_graph != -1 || info.@base != null || dockable ||
                     info.rep_group != unchecked((uint)(-1)) || info.CommReferrable_state.msgIdPrefix.Length != 0))
                 {
-                    objects.push_back(new NpcPersonality(info));
+                    objects.Add(new NpcPersonality(info));
                 }
 
                 info.Delete();
@@ -104,7 +105,7 @@ public partial class SystemInfo
             Pub.BuildSystemReader(system_ini, system_id);
         }
 
-        StdMap<uint, TradeLaneRingInfo> rings = new(() => new TradeLaneRingInfo());
+        SortedDictionary<uint, TradeLaneRingInfo> rings = new();
 
         if (full)
         {
@@ -119,7 +120,7 @@ public partial class SystemInfo
                 ID_String nickname = new(ini.get_value_string());
                 ini.read_value();
                 string file = "";
-                file = Text.Fit(ini.get_value_string(), 260 - 1);
+                file = ini.get_value_string()!;
 
                 INI_Reader encounter_ini = new();
                 if (OpenDataIni(file, encounter_ini))
@@ -159,15 +160,15 @@ public partial class SystemInfo
                     else if (ini.is_value("archetype"))
                     {
                         string? archetype = ini.get_value_string(0);
-                        if (CRuntime.StrICmp("Trade_Lane_Ring", archetype) == 0)
+                        if (string.Equals("Trade_Lane_Ring", archetype, StringComparison.OrdinalIgnoreCase))
                         {
                             is_ring = true;
                         }
-                        else if (CRuntime.StrICmp("jumpgate", archetype) == 0)
+                        else if (string.Equals("jumpgate", archetype, StringComparison.OrdinalIgnoreCase))
                         {
                             is_gate = true;
                         }
-                        else if (CRuntime.StrICmp("jumphole", archetype) == 0)
+                        else if (string.Equals("jumphole", archetype, StringComparison.OrdinalIgnoreCase))
                         {
                             is_hole = true;
                         }
@@ -193,7 +194,7 @@ public partial class SystemInfo
 
                 if (is_ring)
                 {
-                    rings.insert(new StdPair<uint, TradeLaneRingInfo>(ring.ring, ring));
+                    rings.TryAdd(ring.ring, ring);
                 }
 
                 if (is_gate || is_hole)
@@ -204,12 +205,12 @@ public partial class SystemInfo
                     connection.position = ring.position;
                     connection.system = goto_system;
                     connection.destination = goto_object;
-                    connections.push_back(connection);
+                    connections.Add(connection);
                 }
             }
         }
 
-        StdVector<SystemPathLabel> points = new();
+        List<SystemPathLabel> points = new();
         SystemZoneReader reader = new(this, full, zone_list, points);
 
         Pub.System.EnumerateZones(system_id, reader);
@@ -219,7 +220,7 @@ public partial class SystemInfo
             encounter_params = null;
         }
 
-        zones.clear();
+        zones.Clear();
         foreach (SystemZone zone in zone_list)
         {
             zones[zone.zone] = zone;
@@ -249,9 +250,9 @@ public partial class SystemInfo
         use_count--;
         if (use_count == 0)
         {
-            connections.clear();
-            zones.clear();
-            zone_list.clear();
+            connections.Clear();
+            zones.Clear();
+            zone_list.Clear();
         }
     }
 
@@ -283,9 +284,9 @@ public partial class SystemInfo
             @object.delete_rep();
         }
 
-        objects.clear();
-        solars.clear();
-        far_solars.clear();
+        objects.Clear();
+        solars.Clear();
+        far_solars.Clear();
         if (Pub.SinglePlayer())
         {
             SetRpopSolarDetection(true);
@@ -300,29 +301,26 @@ public partial class SystemInfo
         copy.Delete();
     }
 
-    public void build_paths(StdVector<SystemPathLabel> points)
+    public void build_paths(List<SystemPathLabel> points)
     {
-        Std.sort(points.begin(), points.end(), new SystemPathLabelLess().Invoke);
-        patrol_paths.clear();
-        while (!points.empty())
+        points.SortAsVisualCpp(new SystemPathLabelLess().Invoke);
+        patrol_paths.Clear();
+        while (points.Count != 0)
         {
-            StdVector<SystemPathLabel>.Iterator first = points.begin();
-            StdVector<SystemPathLabel>.Iterator last = first;
-            uint label = first.Value.label.get_id();
-            while (last != points.end() && last.Value.label.get_id() == label)
+            uint label = points[0].label.get_id();
+            int end = 1;
+            while (end < points.Count && points[end].label.get_id() == label)
             {
-                ++last;
+                ++end;
             }
 
-            int begin = first - points.begin();
-            int end = begin + (last - first);
-            patrol_paths.push_back(new SystemPatrolPath(points, begin, end, this));
-            points.erase(first, last);
+            patrol_paths.Add(new SystemPatrolPath(points, 0, end, this));
+            points.RemoveRange(0, end);
         }
 
         foreach (SystemPatrolPath path in patrol_paths)
         {
-            StdVector<uint> path_zones = new();
+            List<uint> path_zones = new();
             path.get_zones(path_zones);
             foreach (uint zone in path_zones)
             {
@@ -352,7 +350,7 @@ public partial class SystemInfo
                 SystemZone? zone = find_zone(zone_ids[(int)j]);
                 if (zone != null && zone.path != null)
                 {
-                    paths.insert(zone.get_path());
+                    paths.AddUnique(zone.get_path());
                 }
             }
 
@@ -366,20 +364,19 @@ public partial class SystemInfo
 
 public static partial class Globals
 {
-    public static StdMap<uint, SystemInfo> GetSystemInfos()
+    public static SortedDictionary<uint, SystemInfo> GetSystemInfos()
     {
-        return systems;
+        return ContentModule.Current.systems;
     }
 
     public static SystemInfo? GetSystemInfo(uint system)
     {
-        StdMap<uint, SystemInfo>.Iterator it = systems.find(system);
-        return it != systems.end() ? it.Value.second : null;
+        return ContentModule.Current.systems.GetValueOrDefault(system);
     }
 
     public static void ClearSystemInfos()
     {
-        systems.clear();
+        ContentModule.Current.systems.Clear();
     }
 
     public static void LoadSystemData()
@@ -391,14 +388,18 @@ public static partial class Globals
 
 internal static partial class SystemData_cpp
 {
-    internal static StdMap<uint, SystemInfo> systems = new();
 
     internal static void CreateSystemInfos()
     {
         uint system = 0;
         while (Pub.NextSystemID(ref system))
         {
-            systems.insert(new StdPair<uint, SystemInfo>(system, new SystemInfo(system)));
+            ContentModule.Current.systems.TryAdd(system, new SystemInfo(system));
         }
     }
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly SortedDictionary<uint, SystemInfo> systems = new();
 }

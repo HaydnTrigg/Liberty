@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+using System;
 namespace Liberty.Client;
 using static Liberty.Client.GraphLibrary_cpp;
 
@@ -13,7 +15,7 @@ public static partial class Globals
         }
         else
         {
-            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: GraphLib - failed to find '%s'\n", "Lancer/cmn/GraphLibrary.cpp", 329, nickname);
+            GameLog.Warning($"Lancer/cmn/GraphLibrary.cpp(329) : *** WARNING: GraphLib - failed to find '{nickname}'\n");
         }
 
         return graph;
@@ -24,7 +26,7 @@ public static partial class Globals
         IGraph.Point[] points = new IGraph.Point[MAX_GRAPH_POINTS];
 
         INI_Reader ini = new INI_Reader();
-        if (!ini.open(file, false))
+        if (!ini.open(file))
         {
             Error(file, "Error: unable to open IGraph file");
             return;
@@ -42,7 +44,7 @@ public static partial class Globals
             {
                 if (ini.is_value("nickname"))
                 {
-                    nickname = Text.Fit(ini.get_value_ptr() ?? "", 127);
+                    nickname = ini.get_value_ptr() ?? "";
                     continue;
                 }
 
@@ -65,7 +67,7 @@ public static partial class Globals
                     {
                         if (count == MAX_GRAPH_POINTS)
                         {
-                            Fdump.Report(Fdump.ErrorCode(Fdump.ERR_GENERAL, Fdump.SEV_WARNING), "%s(%d) : *** WARNING: GraphLib - '%s' has more than %d points\n", "Lancer/cmn/GraphLibrary.cpp", 385, nickname, MAX_GRAPH_POINTS);
+                            GameLog.Warning($"Lancer/cmn/GraphLibrary.cpp(385) : *** WARNING: GraphLib - '{nickname}' has more than {MAX_GRAPH_POINTS} points\n");
                             continue;
                         }
 
@@ -76,7 +78,7 @@ public static partial class Globals
                         }
                         else
                         {
-                            points[count].packed = (uint)CRuntime.LegacyFtol(ini.value_num(1));
+                            points[count].packed = unchecked((uint)(long)ini.value_num(1));
                         }
 
                         count++;
@@ -112,12 +114,10 @@ public static partial class Globals
 
     public static void GraphLib_Shutdown()
     {
-        while (!graphs.empty())
+        while (graphs.Count != 0)
         {
-            graphs.front().Release();
+            graphs[0].Release();
         }
-
-        graphs.clear();
     }
 
     public static void CensusGraphs(CensusWriter census)
@@ -126,7 +126,7 @@ public static partial class Globals
         int index = 0;
         foreach (GraphData graph in graphs)
         {
-            using CensusScope scope = new(census, "graph[%d]", index++);
+            using CensusScope scope = new(census, $"graph[{index++}]");
             census.text("nickname", graph.name);
             census.integer("type", (long)graph.desc.type);
             census.flag("range.clamp", graph.range.clamp);
@@ -136,7 +136,7 @@ public static partial class Globals
             for (uint i = 0; i < graph.desc.count; i++)
             {
                 ref readonly IGraph.Point point = ref graph.desc.points![i];
-                using CensusScope element = new(census, "point[%u]", i);
+                using CensusScope element = new(census, $"point[{i}]");
                 census.real("t", point.t);
                 if (graph.desc.type == IGraph.ElemType.FLOAT)
                 {
@@ -219,7 +219,7 @@ internal static partial class GraphLibrary_cpp
         public int refs = 0;
     }
 
-    internal static StdList<GraphData> graphs = new(() => new GraphData());
+    internal static List<GraphData> graphs = [];
 
     internal static void Error(string? text, string? caption)
     {
@@ -228,17 +228,17 @@ internal static partial class GraphLibrary_cpp
 
     internal static IGraph.ElemType GetElemType(string? value)
     {
-        if (CRuntime.StrICmp(value, "FLOAT") == 0)
+        if (string.Equals(value, "FLOAT", StringComparison.OrdinalIgnoreCase))
         {
             return IGraph.ElemType.FLOAT;
         }
 
-        if (CRuntime.StrICmp(value, "COLOR") == 0)
+        if (string.Equals(value, "COLOR", StringComparison.OrdinalIgnoreCase))
         {
             return IGraph.ElemType.COLOR;
         }
 
-        if (CRuntime.StrICmp(value, "INTEGER") == 0)
+        if (string.Equals(value, "INTEGER", StringComparison.OrdinalIgnoreCase))
         {
             return IGraph.ElemType.INTEGER;
         }
@@ -250,7 +250,7 @@ internal static partial class GraphLibrary_cpp
     {
         foreach (GraphData graph in graphs)
         {
-            if (CRuntime.StrICmp(graph.get_name(), nickname) == 0)
+            if (string.Equals(graph.get_name(), nickname, StringComparison.OrdinalIgnoreCase))
             {
                 return graph;
             }
@@ -266,13 +266,14 @@ internal static partial class GraphLibrary_cpp
             return null;
         }
 
-        GraphData graph = graphs.emplace_back();
+        GraphData graph = new();
+        graphs.Add(graph);
         if (graph.init(nickname))
         {
             return graph;
         }
 
-        graphs.pop_back();
+        graphs.RemoveAt(graphs.Count - 1);
         graph.Delete();
         return null;
     }
@@ -286,14 +287,11 @@ internal static partial class GraphLibrary_cpp
                 return;
             }
 
-            for (StdList<GraphData>.Iterator i = graphs.begin(); i != graphs.end(); ++i)
+            int index = graphs.FindIndex(graph => ReferenceEquals(graph, this));
+            if (index >= 0)
             {
-                if (ReferenceEquals(this, i.Value))
-                {
-                    graphs.erase(i);
-                    Delete();
-                    break;
-                }
+                graphs.RemoveAt(index);
+                Delete();
             }
         }
 

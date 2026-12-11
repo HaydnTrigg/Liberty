@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Liberty.Files.FileSystems;
@@ -55,72 +54,23 @@ public abstract class FileSystem
 
     public abstract string GetFileName();
 
-    public abstract nint MapView(nint handle, uint offset, uint count);
-
-    public void UnmapView(nint address)
-    {
-        MappedViews.Remove(address);
-    }
-
-    public byte[]? MapViewBytes(nint handle, uint offset, uint count)
-    {
-        nint address = MapView(handle, offset, count);
-        return address != 0 ? MappedViews.Get(address) : null;
-    }
-
-    public void UnmapView(byte[] view) => UnmapView(Marshal.UnsafeAddrOfPinnedArrayElement(view, 0));
+    public abstract byte[]? MapView(nint handle, uint offset, uint count);
 
     protected virtual void Close()
     {
     }
 
-    protected nint MapCopy(uint count, ReadInto read)
+    protected static byte[]? MapCopy(uint count, ReadInto read)
     {
         if (count == 0)
         {
-            return 0;
+            return null;
         }
-        byte[] view = GC.AllocateUninitializedArray<byte>(checked((int)count), pinned: true);
-        if (!read(view))
-        {
-            return 0;
-        }
-        return MappedViews.Add(view);
+        byte[] view = GC.AllocateUninitializedArray<byte>(checked((int)count));
+        return read(view) ? view : null;
     }
 
     protected delegate bool ReadInto(Span<byte> buffer);
-
-    private static class MappedViews
-    {
-        private static readonly Lock Sync = new();
-        private static readonly Dictionary<nint, byte[]> Views = [];
-
-        public static nint Add(byte[] view)
-        {
-            nint address = Marshal.UnsafeAddrOfPinnedArrayElement(view, 0);
-            lock (Sync)
-            {
-                Views.Add(address, view);
-            }
-            return address;
-        }
-
-        public static byte[]? Get(nint address)
-        {
-            lock (Sync)
-            {
-                return Views.GetValueOrDefault(address);
-            }
-        }
-
-        public static bool Remove(nint address)
-        {
-            lock (Sync)
-            {
-                return Views.Remove(address);
-            }
-        }
-    }
 }
 
 public enum GenResult

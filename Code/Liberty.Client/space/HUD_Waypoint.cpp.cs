@@ -1,4 +1,5 @@
 
+using System.Globalization;
 namespace Liberty.Client;
 using static Liberty.Client.HUD_Waypoint_cpp;
 
@@ -27,7 +28,7 @@ public partial class HUD_Waypoint
         HUDItem_state.Delete();
     }
 
-    public override bool setup(Win3D? parent, MsgArg param)
+    public override bool setup(Win3D? parent, object? param)
     {
         set_offset(new Vector(0.0f, 0.0f, -1.0f));
         move_to(transform.Translation);
@@ -184,9 +185,8 @@ public partial class HUD_Waypoint
         arch.cliObj!.load();
 
         CSolar.CreateParms parms = new CSolar.CreateParms();
-        string nickname;
         parms.objectDB = clientObjDB;
-        nickname = Text.Fit(CFormat.Sprintf("waypoint_target%d", solarCount++), 127);
+        string nickname = string.Create(CultureInfo.InvariantCulture, $"waypoint_target{solarCount++}");
         parms.nickname = new ID_String(nickname);
         parms.id = parms.nickname.get_id();
         parms.vibe = (int)parms.nickname.get_id();
@@ -226,7 +226,7 @@ public partial class HUD_Waypoint
 
     public override void update()
     {
-        if (Mouse_IsEnabled() && GetConfigOption((int)CONFIG_INTERFACE) != 0 && GetConfigOption((int)CONFIG_HUD) != 0 &&
+        if (Mouse_IsEnabled() && ConfigOptionOn(CONFIG_INTERFACE) && ConfigOptionOn(CONFIG_HUD) &&
             Space_GetPlayer() != null)
         {
             set_hidden(false);

@@ -1,20 +1,18 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using static Liberty.Game.Content.VoiceProperties_cpp;
 
 public partial class VoiceInfo
 {
     public int get_line_count(uint line)
     {
-        StdMap<uint, uint>.Iterator it = lines.find(line);
-        if (it != lines.end())
-        {
-            return (int)it.Value.second;
-        }
-        return 0;
+        return lines.TryGetValue(line, out uint count) ? (int)count : 0;
     }
 
-    public bool has(uint flags)
+    public bool has(VoiceFlags flags)
     {
         return (this.flags & flags) == flags;
     }
@@ -59,13 +57,13 @@ public static partial class Globals
                 else if (ini.is_value("gender"))
                 {
                     string? gender = ini.get_value_string();
-                    if (CRuntime.StrICmp(gender, "male") == 0)
+                    if (string.Equals(gender, "male", StringComparison.OrdinalIgnoreCase))
                     {
-                        info.flags |= VOICE_MALE;
+                        info.flags |= VoiceFlags.Male;
                     }
-                    else if (CRuntime.StrICmp(gender, "female") == 0)
+                    else if (string.Equals(gender, "female", StringComparison.OrdinalIgnoreCase))
                     {
-                        info.flags |= VOICE_FEMALE;
+                        info.flags |= VoiceFlags.Female;
                     }
                 }
                 else if (ini.is_value("supports_roles"))
@@ -87,20 +85,20 @@ public static partial class Globals
                 {
                     uint line = Pub.GetNicknameId(ini.get_value_string(0));
                     uint count = (uint)ini.get_value_int(1);
-                    info.lines.insert(new StdPair<uint, uint>(line, count));
+                    info.lines.TryAdd(line, count);
                 }
             }
 
             if (info != null && !found)
             {
-                voices.push_back(info);
+                ContentModule.Current.voices.Add(info);
             }
         }
     }
 
     public static VoiceInfo? FindVoiceInfo(uint voice)
     {
-        foreach (VoiceInfo info in voices)
+        foreach (VoiceInfo info in ContentModule.Current.voices)
         {
             if (info.voice == voice)
             {
@@ -110,37 +108,40 @@ public static partial class Globals
         return null;
     }
 
-    public static StdVector<VoiceInfo> CensusVoices()
+    public static List<VoiceInfo> CensusVoices()
     {
-        return voices;
+        return ContentModule.Current.voices;
     }
 }
 
 internal static partial class VoiceProperties_cpp
 {
-    internal static StdVector<VoiceInfo> voices = new(() => new VoiceInfo());
-
-    public partial class VoiceRole
+    public sealed partial class VoiceRole
     {
-        public string? name;
-        public uint flags;
+        public string? name { get; init; }
+        public VoiceFlags flags { get; init; }
     }
 
-    internal static readonly VoiceRole[] ROLES =
+    internal static readonly ImmutableArray<VoiceRole> ROLES =
     [
-        new() { name = "combat_lev_1", flags = VOICE_COMBAT_LEV_1 },
-        new() { name = "combat_lev_2", flags = VOICE_COMBAT_LEV_2 },
-        new() { name = "combat_lev_3", flags = VOICE_COMBAT_LEV_3 },
-        new() { name = "scan", flags = VOICE_SCAN },
-        new() { name = "hail_hailee", flags = VOICE_HAIL_HAILEE },
-        new() { name = "hail_dock", flags = VOICE_HAIL_DOCK },
-        new() { name = "dockrequest_dock", flags = VOICE_DOCKREQUEST_DOCK },
-        new() { name = "dockrequest_docker", flags = VOICE_DOCKREQUEST_DOCKER },
-        new() { name = "behavior", flags = VOICE_BEHAVIOR },
-        new() { name = "misc_chatter", flags = VOICE_MISC_CHATTER },
-        new() { name = "fidget", flags = VOICE_FIDGET },
-        new() { name = "combat_dock", flags = VOICE_COMBAT_DOCK },
-        new() { name = "random_mission_ship", flags = VOICE_RANDOM_MISSION_SHIP },
-        new() { name = "mission_commission", flags = VOICE_MISSION_COMMISSION },
+        new() { name = "combat_lev_1", flags = VoiceFlags.CombatLevel1 },
+        new() { name = "combat_lev_2", flags = VoiceFlags.CombatLevel2 },
+        new() { name = "combat_lev_3", flags = VoiceFlags.CombatLevel3 },
+        new() { name = "scan", flags = VoiceFlags.Scan },
+        new() { name = "hail_hailee", flags = VoiceFlags.HailHailee },
+        new() { name = "hail_dock", flags = VoiceFlags.HailDock },
+        new() { name = "dockrequest_dock", flags = VoiceFlags.DockRequestDock },
+        new() { name = "dockrequest_docker", flags = VoiceFlags.DockRequestDocker },
+        new() { name = "behavior", flags = VoiceFlags.Behavior },
+        new() { name = "misc_chatter", flags = VoiceFlags.MiscChatter },
+        new() { name = "fidget", flags = VoiceFlags.Fidget },
+        new() { name = "combat_dock", flags = VoiceFlags.CombatDock },
+        new() { name = "random_mission_ship", flags = VoiceFlags.RandomMissionShip },
+        new() { name = "mission_commission", flags = VoiceFlags.MissionCommission },
     ];
+}
+
+public sealed partial class ContentModule
+{
+    internal readonly List<VoiceInfo> voices = new();
 }

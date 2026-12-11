@@ -1,3 +1,4 @@
+using System;
 using static Liberty.Game.Common.CPlayerAccount_cpp;
 
 namespace Liberty.Game.Common;
@@ -101,13 +102,8 @@ public partial class CPlayerAccount
         MD5Hash hash = new();
         hash.FromString(server);
 
-        global::System.Span<byte> mine = hash.GetStatePtr();
-        global::System.ReadOnlySpan<byte> theirs = accountNameSig.GetStatePtr();
-        for (int i = 0; i < 16; i++)
-        {
-            mine[i] ^= theirs[15 - i];
-        }
-        return MakeWideString(hash.AsString());
+        hash.XorReversed(accountNameSig);
+        return hash.AsString();
     }
 
     public static bool GenerateTextKey(ref string key)
@@ -124,10 +120,10 @@ public partial class CPlayerAccount
         raw.CalcValue();
 
         string rawKey = raw.AsString();
-        global::System.Diagnostics.Debug.Write(CFormat.Sprintf("Raw key: %s\n", rawKey));
+        global::System.Diagnostics.Debug.Write($"Raw key: {rawKey}\n");
 
         MD5Hash verify = new();
-        global::System.Diagnostics.Debug.Write(CFormat.Sprintf("Raw key length: %d\n", rawKey.Length));
+        global::System.Diagnostics.Debug.Write($"Raw key length: {rawKey.Length}\n");
         AddString(verify, rawKey);
         verify.CalcValue();
 
@@ -135,14 +131,14 @@ public partial class CPlayerAccount
         key += "-";
 
         string hash = verify.AsString();
-        global::System.Diagnostics.Debug.Write(CFormat.Sprintf("Verify hash: %s\n", hash));
+        global::System.Diagnostics.Debug.Write($"Verify hash: {hash}\n");
         key += hash.Substring(hash.Length - KEY_CHECK_LENGTH);
         return true;
     }
 
     public static bool SetTextKey(ref string key)
     {
-        global::System.Diagnostics.Debug.Write(CFormat.Sprintf("Key length: %d\n", KEY_TEXT_LENGTH));
+        global::System.Diagnostics.Debug.Write($"Key length: {KEY_TEXT_LENGTH}\n");
         if (!IsKeyValid(key))
         {
             return false;
@@ -182,19 +178,17 @@ internal static partial class CPlayerAccount_cpp
 
     internal static bool IsKeyValid(string? key)
     {
-        byte[] bytes = CRuntime.Ansi(key!);
-        if (bytes.Length != KEY_TEXT_LENGTH + 1 + KEY_CHECK_LENGTH)
+        if (key!.Length != KEY_TEXT_LENGTH + 1 + KEY_CHECK_LENGTH)
         {
             return false;
         }
 
         MD5Hash hash = new();
-        hash.AddData(global::System.MemoryExtensions.AsSpan(bytes, 0, KEY_TEXT_LENGTH));
+        AddString(hash, key[..KEY_TEXT_LENGTH]);
         hash.CalcValue();
 
         string check = hash.AsString();
-        return CRuntime.StrCmp(check.Substring(check.Length - KEY_CHECK_LENGTH),
-            CRuntime.FromAnsi(global::System.MemoryExtensions.AsSpan(bytes, KEY_TEXT_LENGTH + 1))) == 0;
+        return check[^KEY_CHECK_LENGTH..] == key[(KEY_TEXT_LENGTH + 1)..];
     }
 
     internal static string? QueryString(global::Microsoft.Win32.RegistryKey key, string name, int size)
@@ -204,7 +198,7 @@ internal static partial class CPlayerAccount_cpp
 
     internal static void AddString(MD5Hash hash, string? text)
     {
-        hash.AddData(CRuntime.Ansi(text));
+        hash.AddData(global::System.Text.Encoding.Latin1.GetBytes(text!));
     }
 
     internal static bool AddMachineData(MD5Hash hash)
@@ -242,24 +236,7 @@ internal static partial class CPlayerAccount_cpp
         }
         hash.AddData(global::System.MemoryExtensions.AsSpan(id, 0, (int)size));
 
-        string user = global::System.Environment.UserName;
-        bool gotUser = true;
-        if (!gotUser)
-        {
-            user = CFormat.Sprintf("%lu", CRuntime.GetTickCount());
-        }
-        AddString(hash, user);
+        AddString(hash, global::System.Environment.UserName);
         return true;
-    }
-
-    internal static string MakeWideString(string? text)
-    {
-        string result = "";
-        byte[] bytes = CRuntime.Ansi(text);
-        for (int c = 0; c < bytes.Length && bytes[c] != 0; c++)
-        {
-            result += (char)bytes[c];
-        }
-        return result;
     }
 }

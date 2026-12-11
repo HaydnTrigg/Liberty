@@ -1,5 +1,9 @@
 
 namespace Liberty.Game.Content;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 
 public partial class MissionBase
 {
@@ -22,13 +26,13 @@ public partial class MissionBase
         reset_triggers();
         end_rtcs();
         nags.delete_objects();
-        friendly_fire_excused.clear();
+        friendly_fire_excused.Clear();
 
         foreach (MissionAmbiScene script in ambi_scenes)
         {
             script.end_ambient_script();
         }
-        ambi_scenes.clear();
+        ambi_scenes.Clear();
 
         nav_path.Delete();
         base.Destruct();
@@ -37,24 +41,24 @@ public partial class MissionBase
     public override void end_mission()
     {
         nags.delete_objects();
-        timers.clear();
+        timers.Clear();
 
         if (!IsNullID(owner_player!.get_ship_id()))
         {
             Pub.AI.lock_maneuvers(owner_player.get_ship_id(), false);
         }
 
-        foreach (StdMap<uint, MissionTrigger>.Iterator trigger in active_triggers)
+        foreach (KeyValuePair<uint, MissionTrigger> trigger in active_triggers)
         {
-            trigger.Value.second.condition!.deactivate();
+            trigger.Value.condition!.deactivate();
         }
 
         end_rtcs();
-        friendly_fire_excused.clear();
-        random_encounters.clear();
-        g_dialogs.clear();
-        g_att_clamp = false;
-        g_scan_clamp = false;
+        friendly_fire_excused.Clear();
+        random_encounters.Clear();
+        ContentModule.Current.g_dialogs.Clear();
+        ContentModule.Current.g_att_clamp = false;
+        ContentModule.Current.g_scan_clamp = false;
 
         SetTradelaneAttacks(true);
         SetRandomPop(true);
@@ -68,23 +72,23 @@ public partial class MissionBase
             Pub.Audio.CancelMusic(owner_client);
         }
 
-        invulnerables.clear();
-        decloaked_objects.clear();
-        marked_objects.clear();
+        invulnerables.Clear();
+        decloaked_objects.Clear();
+        marked_objects.Clear();
         base.end_mission();
     }
 
     public int parse_state(string? state)
     {
-        if (CRuntime.StrICmp(state, "FAIL") == 0)
+        if (string.Equals(state, "FAIL", StringComparison.OrdinalIgnoreCase))
         {
             return 0;
         }
-        if (CRuntime.StrICmp(state, "SUCCEED") == 0)
+        if (string.Equals(state, "SUCCEED", StringComparison.OrdinalIgnoreCase))
         {
             return 1;
         }
-        if (CRuntime.StrICmp(state, "NO_STATE") == 0)
+        if (string.Equals(state, "NO_STATE", StringComparison.OrdinalIgnoreCase))
         {
             return 2;
         }
@@ -93,21 +97,19 @@ public partial class MissionBase
 
     public void activate_trigger(uint id)
     {
-        StdMap<uint, MissionTrigger>.Iterator trigger = triggers.find(id);
-        if (trigger == triggers.end())
+        if (!triggers.TryGetValue(id, out MissionTrigger? value))
         {
             return;
         }
 
-        foreach (StdMap<uint, MissionTrigger>.Iterator active in active_triggers)
+        foreach (KeyValuePair<uint, MissionTrigger> active in active_triggers)
         {
-            if (active.Value.first == id)
+            if (active.Key == id)
             {
                 return;
             }
         }
 
-        MissionTrigger value = trigger.Value.second;
         value.activate();
 
         if (value.state == MissionTrigger.ACTIVE && value.condition!.test(-1, null))
@@ -126,34 +128,23 @@ public partial class MissionBase
 
         if (value.state != MissionTrigger.COMPLETE)
         {
-            active_triggers.push_back(trigger);
+            active_triggers.AddLast(new KeyValuePair<uint, MissionTrigger>(id, value));
         }
     }
 
     public void deactivate_trigger(uint id)
     {
-        for (StdList<StdMap<uint, MissionTrigger>.Iterator>.Iterator it = active_triggers.begin();
-            it != active_triggers.end(); ++it)
+        for (LinkedListNode<KeyValuePair<uint, MissionTrigger>>? node = active_triggers.First; node != null; node = node.Next)
         {
-            if (it.Value.Value.first == id && it.Value.Value.second.state != MissionTrigger.COMPLETE)
+            if (node.Value.Key == id && node.Value.Value.state != MissionTrigger.COMPLETE)
             {
-                it.Value.Value.second.state = MissionTrigger.INACTIVE;
-                active_triggers.erase(it);
+                node.Value.Value.state = MissionTrigger.INACTIVE;
+                active_triggers.Remove(node);
                 break;
             }
         }
 
-        for (StdMap<uint, uint>.Iterator pending = pending_triggers.begin(); pending != pending_triggers.end();)
-        {
-            if (pending.Value.first == id)
-            {
-                pending = pending_triggers.erase(pending);
-            }
-            else
-            {
-                ++pending;
-            }
-        }
+        pending_triggers.Remove(id);
     }
 
     public override void on_message(int message, object? data)
@@ -351,10 +342,12 @@ public partial class MissionBase
 
             if (save_data.client == owner_client && Pub.SinglePlayer())
             {
-                CFile.fprintf(save_data.file!, "\n[MissionState]\n");
+                save_data.file!.WriteLine();
+                save_data.file!.WriteLine("[MissionState]");
                 save(save_data.file);
                 base.on_message(message, data);
-                CFile.fprintf(save_data.file!, "\n[BStoryMissionDone]\n");
+                save_data.file!.WriteLine();
+                save_data.file!.WriteLine("[BStoryMissionDone]");
                 at_save_point = false;
             }
             break;
@@ -510,9 +503,9 @@ public partial class MissionBase
         text.begin_mad_lib((uint)result_text);
         Pub.Player.DisplayMissionMessage(owner_client, text, MISSION_MESSAGE_FAILED, true);
 
-        foreach (ref StdPair<uint, NpcShip?> ship in npc_ships)
+        foreach (KeyValuePair<uint, NpcShip?> ship in npc_ships)
         {
-            ship.second!.set_quiet(true);
+            ship.Value!.set_quiet(true);
         }
 
         reset_solars();
@@ -521,7 +514,7 @@ public partial class MissionBase
 
     public void on_friendly_fire(AngerMessage? args)
     {
-        if (FindPlayer(owner_client) != null && owner_player!.ship != null && args!.playerShip == owner_player.ship.get_id() && args.hostile == 1)
+        if (FindPlayer(owner_client) != null && owner_player!.ship != null && args!.playerShip == owner_player.ship.get_id() && args.hostile)
         {
             foreach (string name in friendly_fire_excused)
             {
@@ -573,11 +566,11 @@ public partial class MissionBase
 
     public void fire_event(int @event, object? data)
     {
-        StdList<StdMap<uint, MissionTrigger>.Iterator>.Iterator it = active_triggers.begin();
+        LinkedListNode<KeyValuePair<uint, MissionTrigger>>? node = active_triggers.First;
 
-        while (it != active_triggers.end())
+        while (node != null)
         {
-            MissionTrigger trigger = it.Value.Value.second;
+            MissionTrigger trigger = node.Value.Value;
             bool completed = false;
 
             foreach (int listened in trigger.events)
@@ -593,40 +586,38 @@ public partial class MissionBase
                 }
             }
 
+            LinkedListNode<KeyValuePair<uint, MissionTrigger>>? next = node.Next;
             if (completed)
             {
-                it = active_triggers.erase(it);
+                active_triggers.Remove(node);
             }
-            else
-            {
-                ++it;
-            }
+            node = next;
         }
 
-        while (!pending_triggers.empty())
+        while (pending_triggers.Count != 0)
         {
-            activate_pending_trigger(pending_triggers.begin());
+            activate_pending_trigger(pending_triggers.Keys.First());
         }
 
-        pending_triggers.clear();
+        pending_triggers.Clear();
     }
 
     public void update_timers(float time)
     {
-        for (StdList<MissionTimer>.Iterator timer = timers.begin(); timer != timers.end();)
+        for (int timerIndex = 0; timerIndex < timers.Count;)
         {
-            timer.Value.time -= time;
-            if (timer.Value.time <= 0.0f)
+            timers[timerIndex].time -= time;
+            if (timers[timerIndex].time <= 0.0f)
             {
-                if (timer.Value.action != null)
+                if (timers[timerIndex].action != null)
                 {
-                    timer.Value.action.execute();
+                    timers[timerIndex].action.execute();
                 }
-                timer = timers.erase(timer);
+                timers.RemoveAt(timerIndex);
             }
             else
             {
-                ++timer;
+                ++timerIndex;
             }
         }
     }
@@ -680,11 +671,11 @@ public partial class MissionBase
             rep_request.offered = false;
             rep_request.pending = false;
             rep_request.system = 0;
-            rep_request.groups.clear();
+            rep_request.groups.Clear();
 
-            g_att_clamp = true;
+            ContentModule.Current.g_att_clamp = true;
             SetTradelaneAttacks(false);
-            g_scan_clamp = true;
+            ContentModule.Current.g_scan_clamp = true;
 
             ID_String npc = new();
             owner_player.start_mission(id, 0, in npc, true, (uint)save_strid);
@@ -745,11 +736,11 @@ public partial class MissionBase
     {
         fire_event((int)CONTROLLER_MSG_OBJECT_DESTROYED, data);
 
-        for (StdList<string>.Iterator name = friendly_fire_excused.begin(); name != friendly_fire_excused.end(); ++name)
+        for (int nameIndex = 0; nameIndex < friendly_fire_excused.Count; ++nameIndex)
         {
-            if (find_object_id(name.Value) == ((ObjectDestroyedMessage)data!).@object)
+            if (find_object_id(friendly_fire_excused[nameIndex]) == ((ObjectDestroyedMessage)data!).@object)
             {
-                friendly_fire_excused.erase(name);
+                friendly_fire_excused.RemoveAt(nameIndex);
                 break;
             }
         }
@@ -811,7 +802,7 @@ public partial class MissionBase
 
             if (ship.pilot.IsEmpty())
             {
-                NpcShipArch? arch = FindNpcShipArchByShip(ship.ship_arch, g_npc_ship_archs);
+                NpcShipArch? arch = FindNpcShipArchByShip(ship.ship_arch, ContentModule.Current.g_npc_ship_archs);
                 if (arch == null)
                 {
                     break;
@@ -843,7 +834,7 @@ public partial class MissionBase
             personality.job.flee_no_weapons_style = false;
             personality.job.scene_toughness_threshold = Pub.AI.Personality.TOUGHNESS_TYPE.HARDEST;
             personality.job.range_threshold = 0;
-            personality.job.loot_preference = 0;
+            personality.job.loot_preference = LootPreference.LT_NONE;
             break;
         }
 
@@ -868,9 +859,9 @@ public partial class MissionBase
             }
 
             nags.quiet = true;
-            foreach (ref StdPair<uint, NpcShip?> npc in npc_ships)
+            foreach (KeyValuePair<uint, NpcShip?> npc in npc_ships)
             {
-                npc.second!.set_quiet(true);
+                npc.Value!.set_quiet(true);
             }
 
             SetGcsDisabled(true);
@@ -887,27 +878,20 @@ public partial class MissionBase
         Pub.SpaceObj.SetInvincible(owner_player!.get_ship_id(), false, true, 0.0f);
         nags.quiet = false;
 
-        foreach (ref StdPair<uint, NpcShip?> npc in npc_ships)
+        foreach (KeyValuePair<uint, NpcShip?> npc in npc_ships)
         {
-            npc.second!.set_quiet(false);
+            npc.Value!.set_quiet(false);
         }
 
         NpcDirectives? ship = owner_player.ship;
         if (ship != null)
         {
             DirectiveList directives = new();
-            ComPtr<NpcDirective> directive = new();
-
-            ref NpcDirective? slot = ref directive.Out();
-            object? created = slot;
-            CreateDirective(NPC_DIRECTIVE_AVOIDANCE, ref created);
-            slot = (NpcDirective?)created;
-            ((NpcAvoidanceDirective)directive.ptr!).set(true);
-            directives.add(directive.ptr);
+            NpcDirective? directive = CreateDirective(NPC_DIRECTIVE_AVOIDANCE);
+            ((NpcAvoidanceDirective)directive).set(true);
+            directives.Add(directive);
             ship.set_directives(directives, (Pub.AI.DirectivePriority)0);
 
-            directive.Dispose();
-            directives.Delete();
         }
 
         SetGcsDisabled(false);
