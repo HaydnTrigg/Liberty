@@ -1,5 +1,5 @@
-using Liberty.Engine.Cameras;
 using System;
+using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Files.Utf;
 using Liberty.Rendering.Materials;
@@ -12,7 +12,7 @@ public interface IRenderComponent
 
     void DestroyArchetype(object archetype);
 
-    object? QueryArchetype(object archetype, Type type);
+    object? QueryArchetype(object archetype, Type interfaceType);
 
     bool CreateInstance(nint instance, object archetype);
 
@@ -20,7 +20,7 @@ public interface IRenderComponent
 
     void UpdateInstance(nint instance, float seconds);
 
-    object? QueryInstance(nint instance, object archetype, Type type);
+    object? QueryInstance(nint instance, object archetype, Type interfaceType);
 
     bool GetBoundingBox(object archetype, Span<float> box);
 

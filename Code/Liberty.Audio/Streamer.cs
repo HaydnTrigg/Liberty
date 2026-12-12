@@ -8,34 +8,35 @@ namespace Liberty.Audio;
 public static class Streamer
 {
     private const float DefaultBufferSeconds = 1.0f;
-    private const int UpdateIntervalMs = 40;
 
-    private static readonly Lock Sync = new();
-    private static readonly Dictionary<int, AudioStream> Streams = [];
-    private static AudioEngine? engine;
-    private static Thread? thread;
-    private static volatile bool stopRequested;
-    private static float bufferSeconds;
-    private static int nextHandle = 1;
+    private const int UpdateIntervalMilliseconds = 40;
 
-    public static bool Init(float seconds)
+    private static readonly Lock s_sync = new();
+    private static readonly Dictionary<int, AudioStream> s_streams = [];
+    private static AudioEngine? s_engine;
+    private static Thread? s_thread;
+    private static volatile bool s_stopRequested;
+    private static float s_bufferSeconds;
+    private static int s_nextHandle = 1;
+
+    public static bool Initialize(float seconds)
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            bufferSeconds = seconds != 0.0f ? seconds : DefaultBufferSeconds;
-            if (thread != null)
+            s_bufferSeconds = seconds != 0.0f ? seconds : DefaultBufferSeconds;
+            if (s_thread != null)
             {
                 return true;
             }
-            engine = AudioEngine.Acquire();
-            if (engine == null)
+            s_engine = AudioEngine.Acquire();
+            if (s_engine == null)
             {
                 Log.Error("SoundStreamer: failed to start the audio engine.");
                 return false;
             }
-            stopRequested = false;
-            thread = new Thread(Run) { Name = "Liberty.Audio streamer", IsBackground = true, Priority = ThreadPriority.Highest };
-            thread.Start();
+            s_stopRequested = false;
+            s_thread = new Thread(Run) { Name = "Liberty.Audio streamer", IsBackground = true, Priority = ThreadPriority.Highest };
+            s_thread.Start();
             return true;
         }
     }
@@ -43,43 +44,43 @@ public static class Streamer
     public static void Shutdown()
     {
         Thread? running;
-        lock (Sync)
+        lock (s_sync)
         {
-            running = thread;
-            thread = null;
-            stopRequested = true;
+            running = s_thread;
+            s_thread = null;
+            s_stopRequested = true;
         }
         running?.Join(2000);
-        lock (Sync)
+        lock (s_sync)
         {
-            foreach (AudioStream stream in Streams.Values)
+            foreach (AudioStream stream in s_streams.Values)
             {
                 stream.Dispose();
             }
-            Streams.Clear();
-            engine?.Release();
-            engine = null;
+            s_streams.Clear();
+            s_engine?.Release();
+            s_engine = null;
         }
     }
 
     public static int Open(byte[] file, bool play, bool looping, string name)
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            AudioStream? stream = thread != null && engine != null ? AudioStream.Open(engine, file, looping, bufferSeconds, name) : null;
+            AudioStream? stream = s_thread != null && s_engine != null ? AudioStream.Open(s_engine, file, looping, s_bufferSeconds, name) : null;
             if (stream == null)
             {
-                AudioStats.StreamFailed();
+                AudioStatistics.StreamFailed();
                 return 0;
             }
             if (play)
             {
                 stream.RequestStart();
             }
-            int handle = nextHandle;
-            nextHandle = nextHandle == int.MaxValue ? 1 : nextHandle + 1;
-            Streams.Add(handle, stream);
-            AudioStats.StreamOpened();
+            int handle = s_nextHandle;
+            s_nextHandle = s_nextHandle == int.MaxValue ? 1 : s_nextHandle + 1;
+            s_streams.Add(handle, stream);
+            AudioStatistics.StreamOpened();
             return handle;
         }
     }
@@ -87,9 +88,9 @@ public static class Streamer
     public static bool Close(int handle)
     {
         AudioStream? stream;
-        lock (Sync)
+        lock (s_sync)
         {
-            if (!Streams.Remove(handle, out stream))
+            if (!s_streams.Remove(handle, out stream))
             {
                 return false;
             }
@@ -108,17 +109,17 @@ public static class Streamer
 
     public static StreamStatus GetStatus(int handle)
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            return Streams.TryGetValue(handle, out AudioStream? stream) ? stream.Status : StreamStatus.Invalid;
+            return s_streams.TryGetValue(handle, out AudioStream? stream) ? stream.Status : StreamStatus.Invalid;
         }
     }
 
     private static void With(int handle, Action<AudioStream> action)
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            if (!Streams.TryGetValue(handle, out AudioStream? stream))
+            if (!s_streams.TryGetValue(handle, out AudioStream? stream))
             {
                 return;
             }
@@ -128,16 +129,16 @@ public static class Streamer
 
     private static void Run()
     {
-        while (!stopRequested)
+        while (!s_stopRequested)
         {
-            lock (Sync)
+            lock (s_sync)
             {
-                foreach (AudioStream stream in Streams.Values)
+                foreach (AudioStream stream in s_streams.Values)
                 {
                     stream.Update();
                 }
             }
-            Thread.Sleep(UpdateIntervalMs);
+            Thread.Sleep(UpdateIntervalMilliseconds);
         }
     }
 }

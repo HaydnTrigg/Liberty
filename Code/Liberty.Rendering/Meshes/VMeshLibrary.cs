@@ -6,8 +6,6 @@ using Liberty.Files.FileSystems;
 using Liberty.Files.Utf;
 using Liberty.Graphics;
 using Liberty.Platform;
-using Liberty.Rendering.Interop;
-using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
 
@@ -16,7 +14,7 @@ public sealed class VMeshLibrary(RenderPipeline pipeline)
     private const string DirectoryName = "VMeshLibrary";
     private const string LodTag = ".lod";
 
-    private readonly Dictionary<uint, VMeshEntry> meshes = [];
+    private readonly Dictionary<uint, VMeshEntry> _meshes = [];
 
     internal RenderPipeline Pipeline { get; } = pipeline;
 
@@ -42,7 +40,7 @@ public sealed class VMeshLibrary(RenderPipeline pipeline)
             if (minimumLod >= 0)
             {
                 int lod = name.IndexOf(LodTag, StringComparison.Ordinal);
-                if (lod >= 0 && (lod + LodTag.Length < name.Length ? name[lod + LodTag.Length] : '\0') - '0' < minimumLod)
+                if (lod >= 0 && CharacterAfterLodTag(name, lod) - '0' < minimumLod)
                 {
                     continue;
                 }
@@ -93,9 +91,9 @@ public sealed class VMeshLibrary(RenderPipeline pipeline)
         }
     }
 
-    public VMeshEntry? Find(uint nameCrc) => meshes.GetValueOrDefault(nameCrc);
+    public VMeshEntry? Find(uint nameCrc) => _meshes.GetValueOrDefault(nameCrc);
 
-    internal void Forget(uint nameCrc) => meshes.Remove(nameCrc);
+    internal void Forget(uint nameCrc) => _meshes.Remove(nameCrc);
 
     private VMeshEntry? Load(UtfEntry directory, string name)
     {
@@ -117,217 +115,10 @@ public sealed class VMeshLibrary(RenderPipeline pipeline)
             return null;
         }
         VMeshEntry mesh = new(this, crc, data);
-        meshes[crc] = mesh;
+        _meshes[crc] = mesh;
         return mesh;
     }
-}
 
-public sealed class VMeshEntry
-{
-    private readonly VMeshLibrary library;
-    private int references = 1;
-
-    internal VMeshEntry(VMeshLibrary library, uint nameCrc, VMeshData data)
-    {
-        this.library = library;
-        NameCrc = nameCrc;
-        Data = data;
-        Materials = new IMaterial?[data.Groups.Length];
-    }
-
-    public uint NameCrc { get; }
-
-    public VMeshData Data { get; }
-
-    public IMaterial?[] Materials { get; }
-
-    public MaterialVertexBuffer VertexBuffer { get; internal set; }
-
-    public MaterialIndexBuffer IndexBuffer { get; internal set; }
-
-    internal VMeshBufferGroup? Group { get; set; }
-
-    internal void AddReference() => references++;
-
-    internal void Release()
-    {
-        if (--references <= 0)
-        {
-            library.Forget(NameCrc);
-            Group?.Remove(this);
-        }
-    }
-
-    public VertexBufferDescription Describe(int start, int count)
-    {
-        VertexBufferDescription description = new()
-        {
-            Flags = VertexDescriptionFlags.ArrayOfStructures,
-            Format = (VertexFormat)Data.VertexFormat,
-            VertexCount = count,
-            Positions = Item(MeshElements.Points, start, count),
-            Normals = Item(MeshElements.Normals, start, count),
-            Colors = Item(MeshElements.Color0, start, count),
-        };
-        description.MapCoordinates[0] = Item(MeshElements.Uv0, start, count);
-        description.MapCoordinates[1] = Item(MeshElements.Uv1, start, count);
-        return description;
-    }
-
-    private VertexItem Item(uint element, int start, int count) =>
-        Data.GetElement(element, start, out int offset, out int size, out int stride)
-            ? new VertexItem(Data.Bytes.AsMemory(Math.Min(offset, Data.Bytes.Length)), size, stride, default, count)
-            : default;
-}
-
-internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
-{
-    private readonly List<VMeshEntry> meshes = [];
-    private uint vertexCount;
-    private uint indexCount;
-    private VertexFormat vertexFormat;
-    private uint vertexBuffer;
-    private uint indexBuffer;
-
-    public bool IsEmpty => meshes.Count == 0;
-
-    public bool Add(VMeshEntry mesh)
-    {
-        if (mesh.Group == this)
-        {
-            return true;
-        }
-        VMeshData data = mesh.Data;
-        if (vertexFormat == VertexFormat.None)
-        {
-            vertexFormat = (VertexFormat)data.VertexFormat;
-        }
-        if (vertexFormat != (VertexFormat)data.VertexFormat)
-        {
-            return false;
-        }
-        vertexCount += (uint)data.VertexCount;
-        indexCount += (uint)data.Indices.Length;
-        mesh.Group?.Remove(mesh);
-        mesh.Group = this;
-        meshes.Add(mesh);
-        return true;
-    }
-
-    public void Remove(VMeshEntry mesh)
-    {
-        if (mesh.Group != this)
-        {
-            return;
-        }
-        vertexCount -= (uint)mesh.Data.VertexCount;
-        indexCount -= (uint)mesh.Data.Indices.Length;
-        if (!meshes.Remove(mesh))
-        {
-            return;
-        }
-        mesh.Group = null;
-        if (meshes.Count == 0)
-        {
-            FreeBuffers();
-        }
-    }
-
-    public void FreeBuffers()
-    {
-        vertexFormat = VertexFormat.None;
-        DestroyVertexBuffer();
-        DestroyIndexBuffer();
-    }
-
-    public void DestroyVertexBuffer()
-    {
-        pipeline.DestroyVertexBuffer(vertexBuffer);
-        vertexBuffer = 0;
-    }
-
-    public void DestroyIndexBuffer()
-    {
-        pipeline.DestroyIndexBuffer(indexBuffer);
-        indexBuffer = 0;
-    }
-
-    public GraphicsResult SelectVertexBuffer()
-    {
-        GraphicsResult result = pipeline.SelectVertexBuffer(vertexBuffer);
-        if (result >= 0)
-        {
-            return result;
-        }
-
-        DestroyVertexBuffer();
-        result = pipeline.CreateVertexBuffer(vertexFormat, vertexCount, 0, out vertexBuffer);
-        if (result < 0)
-        {
-            return result;
-        }
-        uint start = 0;
-        if (pipeline.LockVertexBuffer(vertexBuffer, ref start, vertexCount, out Memory<byte> memory) >= 0)
-        {
-            int stride = vertexFormat.Size();
-            Span<byte> locked = memory.Span[..((int)vertexCount * stride)];
-            uint offset = 0;
-            foreach (VMeshEntry mesh in meshes)
-            {
-                int count = mesh.Data.VertexCount;
-                mesh.Describe(0, count).Copy(locked[((int)offset * stride)..], vertexFormat, 0, count);
-                mesh.VertexBuffer = new MaterialVertexBuffer(vertexBuffer, offset);
-                offset += (uint)count;
-            }
-            pipeline.UnlockVertexBuffer(vertexBuffer);
-        }
-        return pipeline.SelectVertexBuffer(vertexBuffer);
-    }
-
-    public GraphicsResult SelectIndexBuffer(uint baseVertex)
-    {
-        GraphicsResult result = pipeline.SelectIndexBuffer(indexBuffer, baseVertex);
-        if (result >= 0)
-        {
-            return result;
-        }
-
-        DestroyIndexBuffer();
-        result = pipeline.CreateIndexBuffer(indexCount, 0, out indexBuffer);
-        if (result < 0)
-        {
-            return result;
-        }
-        uint start = 0;
-        if (pipeline.LockIndexBuffer(indexBuffer, ref start, indexCount, out Memory<ushort> memory) >= 0)
-        {
-            Span<ushort> destination = memory.Span[..(int)indexCount];
-            int written = 0;
-            uint baseIndex = 0;
-            foreach (VMeshEntry mesh in meshes)
-            {
-                VMeshData data = mesh.Data;
-                if ((data.Flags & VMeshData.GroupIndices) != 0)
-                {
-                    int source = 0;
-                    foreach (VMeshGroup group in data.Groups)
-                    {
-                        for (int index = 0; index < group.IndexCount; index++)
-                        {
-                            destination[written++] = (ushort)(data.Indices[source++] + group.StartVertex);
-                        }
-                    }
-                }
-                else
-                {
-                    data.Indices.CopyTo(destination[written..]);
-                    written += data.Indices.Length;
-                }
-                mesh.IndexBuffer = new MaterialIndexBuffer(indexBuffer, baseIndex);
-                baseIndex += (uint)data.Indices.Length;
-            }
-            pipeline.UnlockIndexBuffer(indexBuffer);
-        }
-        return pipeline.SelectIndexBuffer(indexBuffer, baseVertex);
-    }
+    private static char CharacterAfterLodTag(string name, int tagIndex) =>
+        tagIndex + LodTag.Length < name.Length ? name[tagIndex + LodTag.Length] : '\0';
 }

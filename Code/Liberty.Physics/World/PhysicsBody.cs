@@ -1,323 +1,324 @@
 using System;
 using Liberty.Engine.Mathematics;
-using static Liberty.Physics.PhysicsMath;
+using Liberty.Physics.Collisions;
+using Liberty.Physics.Simulation;
+using Liberty.Physics.Utility;
 
-namespace Liberty.Physics;
+namespace Liberty.Physics.World;
 
 public sealed class PhysicsBody
 {
-	internal readonly IVP_Real_Object @object;
+	internal readonly RealObject _realObject;
 
-	private PhysicsBody(IVP_Real_Object @object)
+	private PhysicsBody(RealObject realObject)
 	{
-		this.@object = @object;
+		_realObject = realObject;
 	}
 
-
-	private static void SetupTemplate(IVP_Template_Real_Object templ, in PhysicsBodyParms parms)
+	private static void SetupTemplate(RealObjectTemplate objectTemplate, in PhysicsBodyParameters parameters)
 	{
-		if (!string.IsNullOrEmpty(parms.Group))
+		if (!string.IsNullOrEmpty(parameters.Group))
 		{
-			templ.set_nocoll_group_ident(parms.Group);
+			objectTemplate.SetNoCollisionGroupIdentifier(parameters.Group);
 		}
-		templ.mass = parms.Mass;
-		templ.speed_damp_factor = parms.LinearDamping;
-		templ.rot_speed_damp_factor = new IVP_U_Point(parms.AngularDamping.X, parms.AngularDamping.Y, parms.AngularDamping.Z);
-		templ.physical_unmoveable = parms.Unmoveable;
-		if (parms.HasInertia)
+		objectTemplate.Mass = parameters.Mass;
+		objectTemplate.SpeedDampFactor = parameters.LinearDamping;
+		objectTemplate.RotationSpeedDampFactor = new FloatPoint(parameters.AngularDamping.X, parameters.AngularDamping.Y, parameters.AngularDamping.Z);
+		objectTemplate.PhysicallyUnmovable = parameters.Unmovable;
+		if (parameters.HasInertia)
 		{
-			templ.rot_inertia_is_factor = false;
-			templ.rot_inertia.set(parms.Inertia.X, parms.Inertia.Y, parms.Inertia.Z);
-			templ.auto_check_rot_inertia = 0.0f;
+			objectTemplate.RotationInertiaIsFactor = false;
+			objectTemplate.RotationInertia.Set(parameters.Inertia.X, parameters.Inertia.Y, parameters.Inertia.Z);
+			objectTemplate.AutoCheckRotationInertia = 0.0f;
 		}
 	}
 
-	public static PhysicsBody CreatePolygon(PhysicsWorld world, PhysicsShape shape, in PhysicsBodyParms parms, in Vector position,
+	public static PhysicsBody CreatePolygon(PhysicsWorld world, PhysicsShape shape, in PhysicsBodyParameters parameters, in Vector position,
 		in Quaternion orientation, object? user)
 	{
-		IVP_Template_Real_Object templ = new();
-		SetupTemplate(templ, parms);
-		IVP_U_Matrix mass_center = default;
-		if (parms.MassCenterIdentity)
+		RealObjectTemplate objectTemplate = new();
+		SetupTemplate(objectTemplate, parameters);
+		TransformMatrix massCenter = default;
+		if (parameters.MassCenterAtOrigin)
 		{
-			mass_center.init();
-			templ.mass_center_override = mass_center;
+			massCenter.SetIdentity();
+			objectTemplate.MassCenterOverride = massCenter;
 		}
 
-		IVP_Polygon polygon = world.CreatePolygon(shape.manager, templ, position, orientation);
-		polygon.client_data = user;
+		Polygon polygon = world.CreatePolygon(shape._surfaceManager, objectTemplate, position, orientation);
+		polygon.ClientData = user;
 		return new PhysicsBody(polygon);
 	}
 
-	public static PhysicsBody CreateBall(PhysicsWorld world, float radius, in PhysicsBodyParms parms, in Vector position,
+	public static PhysicsBody CreateBall(PhysicsWorld world, float radius, in PhysicsBodyParameters parameters, in Vector position,
 		in Quaternion orientation, object? user)
 	{
-		IVP_Template_Real_Object templ = new();
-		SetupTemplate(templ, parms);
-		IVP_Ball ball = world.CreateBall(radius, templ, position, orientation);
-		ball.client_data = user;
+		RealObjectTemplate objectTemplate = new();
+		SetupTemplate(objectTemplate, parameters);
+		Ball ball = world.CreateBall(radius, objectTemplate, position, orientation);
+		ball.ClientData = user;
 		return new PhysicsBody(ball);
 	}
 
 	public void Destroy()
 	{
-		@object.delete_silently();
+		_realObject.DeleteSilently();
 	}
 
 	public void GetTransform(out Vector position, out Quaternion orientation)
 	{
-		IVP_U_Quat rotation = default;
-		IVP_U_Point point = default;
-		@object.get_quat_world_f_object_AT(ref rotation, ref point);
-		position = ToVector(point);
-		orientation = ToQuaternion(rotation);
+		FloatQuaternion rotation = default;
+		FloatPoint point = default;
+		_realObject.GetWorldFromObjectRotationAt(ref rotation, ref point);
+		position = PhysicsMath.ToVector(point);
+		orientation = PhysicsMath.ToQuaternion(rotation);
 	}
 
 	public void Beam(in Vector position, in Quaternion orientation, bool optimize)
 	{
-		IVP_U_Point point = default;
-		ToIvp(ref point, position);
-		IVP_U_Quat rotation = default;
-		ToIvp(ref rotation, orientation);
-		@object.beam_object_to_new_position(in rotation, in point, optimize);
+		FloatPoint point = default;
+		PhysicsMath.ToPhysics(ref point, position);
+		FloatQuaternion rotation = default;
+		PhysicsMath.ToPhysics(ref rotation, orientation);
+		_realObject.BeamObjectToNewPosition(in rotation, in point, optimize);
 	}
 
 	public float GetMass()
 	{
-		return @object.get_core().get_mass();
+		return _realObject.GetCore().GetMass();
 	}
 
 	public void SetMass(float mass)
 	{
-		IVP_Real_Object obj = @object;
-		IVP_U_Float_Point inertia = obj.get_core().get_rot_inertia();
-		inertia.hesse_val = mass;
-		obj.change_mass(mass);
-		obj.get_core().set_rotation_inertia(in inertia);
+		RealObject realObject = _realObject;
+		FloatPoint inertia = realObject.GetCore().GetRotationInertia();
+		inertia.HesseValue = mass;
+		realObject.ChangeMass(mass);
+		realObject.GetCore().SetRotationInertia(in inertia);
 	}
 
 	public Vector GetInertia()
 	{
-		return ToVector(@object.get_core().get_rot_inertia());
+		return PhysicsMath.ToVector(_realObject.GetCore().GetRotationInertia());
 	}
 
 	public void SetInertia(in Vector inertia)
 	{
-		IVP_U_Float_Point p = default;
-		ToIvp(ref p, inertia);
-		p.hesse_val = @object.get_core().get_mass();
-		@object.get_core().set_rotation_inertia(in p);
+		FloatPoint inertiaWithMass = default;
+		PhysicsMath.ToPhysics(ref inertiaWithMass, inertia);
+		inertiaWithMass.HesseValue = _realObject.GetCore().GetMass();
+		_realObject.GetCore().SetRotationInertia(in inertiaWithMass);
 	}
 
 	public void GetDamping(out float linear, out Vector angular)
 	{
-		IVP_Core core = @object.get_core();
-		linear = core.speed_damp_factor;
-		angular = ToVector(core.rot_speed_damp_factor);
+		Core core = _realObject.GetCore();
+		linear = core.SpeedDampFactor;
+		angular = PhysicsMath.ToVector(core.RotationSpeedDampFactor);
 	}
 
 	public void SetDamping(float linear, in Vector angular)
 	{
-		IVP_Core core = @object.get_core();
-		core.speed_damp_factor = linear;
-		IVP_U_Float_Point p = default;
-		ToIvp(ref p, angular);
-		core.rot_speed_damp_factor = p;
+		Core core = _realObject.GetCore();
+		core.SpeedDampFactor = linear;
+		FloatPoint angularDamping = default;
+		PhysicsMath.ToPhysics(ref angularDamping, angular);
+		core.RotationSpeedDampFactor = angularDamping;
 	}
 
 	public string GetGroup()
 	{
-		return @object.nocoll_group_ident;
+		return _realObject.NoCollisionGroupIdentifier;
 	}
 
 	public void SetGroup(string group)
 	{
-		IVP_Real_Object obj = @object;
-		int end = group.IndexOf('\0');
-		if (end < 0) end = group.Length;
-		obj.nocoll_group_ident = group[..Math.Min(end, IVP_NO_COLL_GROUP_STRING_LEN - 1)];
-		obj.recheck_collision_filter();
+		RealObject realObject = _realObject;
+		int groupLength = group.IndexOf('\0');
+		if (groupLength < 0) groupLength = group.Length;
+		realObject.NoCollisionGroupIdentifier = group[..Math.Min(groupLength, RealObject.NoCollisionGroupStringLength - 1)];
+		realObject.RecheckCollisionFilter();
 	}
 
-	public float GeomRadius()
+	public float GeometryRadius()
 	{
-		return @object.get_geom_radius();
+		return _realObject.GetGeometricRadius();
 	}
 
 	public bool OwnRadius(PhysicsShape? shape, out float radius)
 	{
-		IVP_Real_Object obj = @object;
+		RealObject realObject = _realObject;
 		radius = 0.0f;
-		if (obj.get_controller_phantom() != null)
+		if (realObject.GetControllerPhantom() != null)
 		{
 			return false;
 		}
 
-		IVP_FLOAT rad = 0.0f;
-		IVP_FLOAT rad_dev = 0.0f;
-		switch (obj.get_type())
+		float geometryRadius = 0.0f;
+		float radiusDeviation = 0.0f;
+		switch (realObject.GetObjectType())
 		{
-		case IVP_POLYGON:
+		case ObjectType.Polygon:
 		{
-			IVP_U_Point center = default;
-			shape!.manager.get_mass_center(ref center);
-			shape.manager.get_radius_and_radius_dev_to_given_center(in center, ref rad, ref rad_dev);
+			FloatPoint center = default;
+			shape!._surfaceManager.GetMassCenter(ref center);
+			shape._surfaceManager.GetRadiusAndRadiusDeviationToGivenCenter(in center, ref geometryRadius, ref radiusDeviation);
 			break;
 		}
 
-		case IVP_BALL:
-			rad = obj.get_shift_core_f_object().real_length();
+		case ObjectType.Ball:
+			geometryRadius = realObject.GetShiftCoreFromObject().Length();
 			break;
 
 		default:
-			throw ivp_fatal_error();
+			throw PhysicsLog.FatalError();
 		}
 
-		radius = rad + obj.get_extra_radius();
+		radius = geometryRadius + realObject.GetExtraRadius();
 		return true;
 	}
 
 	public int RayHits(in Vector start, in Vector direction, float length, Span<PhysicsRayHit> hits)
 	{
-		IVP_Ray_Solver_Template templ = new();
-		PhysicsWorld.SetupRay(templ, start, direction, length);
-		IVP_Ray_Solver_Min_Hash solver = new(templ);
-		solver.check_ray_against_object(@object);
-		return PhysicsWorld.CollectRayHits(solver.get_result_min_hash(), hits);
+		RaySolverTemplate rayTemplate = new();
+		PhysicsWorld.SetupRay(rayTemplate, start, direction, length);
+		RaySolverMinHash solver = new(rayTemplate);
+		solver.CheckRayAgainstObject(_realObject);
+		return PhysicsWorld.CollectRayHits(solver.GetResultMinHash(), hits);
 	}
 
 	public Vector CenterOfMass(PhysicsShape? shape)
 	{
-		IVP_U_Matrix m_world_f_object = default;
-		@object.get_m_world_f_object_AT(ref m_world_f_object);
+		TransformMatrix worldFromObject = default;
+		_realObject.GetWorldFromObjectAt(ref worldFromObject);
 
-		IVP_U_Point center_ws = default;
+		FloatPoint centerWorldSpace = default;
 		if (shape != null)
 		{
-			IVP_U_Point center_os = default;
-			shape.manager.get_mass_center(ref center_os);
-			m_world_f_object.inline_vmult4(in center_os, ref center_ws);
+			FloatPoint centerObjectSpace = default;
+			shape._surfaceManager.GetMassCenter(ref centerObjectSpace);
+			worldFromObject.TransformPoint(in centerObjectSpace, ref centerWorldSpace);
 		}
 		else
 		{
-			center_ws.set(in m_world_f_object.get_position());
+			centerWorldSpace.Set(in worldFromObject.GetPosition());
 		}
-		return ToVector(center_ws);
+		return PhysicsMath.ToVector(centerWorldSpace);
 	}
 
 	public Vector GetVelocity()
 	{
-		return ToVector(@object.get_core().speed);
+		return PhysicsMath.ToVector(_realObject.GetCore().Speed);
 	}
 
-	public Vector GetRotSpeedCS()
+	public Vector GetRotationSpeedCoreSpace()
 	{
-		return ToVector(@object.get_core().rot_speed);
+		return PhysicsMath.ToVector(_realObject.GetCore().RotationSpeed);
 	}
 
 	public void AddCoreVelocity(in Vector velocity)
 	{
-		ref IVP_U_Float_Point speed = ref @object.physical_core.speed;
-		speed.k[0] += velocity.X;
-		speed.k[1] += velocity.Y;
-		speed.k[2] += velocity.Z;
+		ref FloatPoint speed = ref _realObject.PhysicalCore.Speed;
+		speed.Coordinates[0] += velocity.X;
+		speed.Coordinates[1] += velocity.Y;
+		speed.Coordinates[2] += velocity.Z;
 	}
 
 	public void AddVelocity(in Vector velocity)
 	{
-		IVP_U_Float_Point p = default;
-		ToIvp(ref p, velocity);
-		@object.async_add_speed_object_ws(in p);
+		FloatPoint velocityWorldSpace = default;
+		PhysicsMath.ToPhysics(ref velocityWorldSpace, velocity);
+		_realObject.AsyncAddSpeedObjectWorld(in velocityWorldSpace);
 	}
 
-	public void AddRotSpeedCS(in Vector speed)
+	public void AddRotationSpeedCoreSpace(in Vector speed)
 	{
-		IVP_U_Float_Point p = default;
-		ToIvp(ref p, speed);
-		@object.async_add_rot_speed_object_cs(in p);
+		FloatPoint rotationSpeedCoreSpace = default;
+		PhysicsMath.ToPhysics(ref rotationSpeedCoreSpace, speed);
+		_realObject.AsyncAddRotationSpeedObjectCore(in rotationSpeedCoreSpace);
 	}
 
 	public void PushAtPoint(in Vector impulse, in Vector point)
 	{
-		IVP_U_Float_Point impulse_ws = default;
-		ToIvp(ref impulse_ws, impulse);
-		IVP_U_Point point_ws = default;
-		ToIvp(ref point_ws, point);
-		@object.async_push_object_ws(in point_ws, in impulse_ws);
+		FloatPoint impulseWorldSpace = default;
+		PhysicsMath.ToPhysics(ref impulseWorldSpace, impulse);
+		FloatPoint pointWorldSpace = default;
+		PhysicsMath.ToPhysics(ref pointWorldSpace, point);
+		_realObject.AsyncPushObjectWorld(in pointWorldSpace, in impulseWorldSpace);
 	}
 
 	public void CenterPush(in Vector impulse, float factor)
 	{
-		IVP_U_Float_Point p = default;
-		ToIvp(ref p, impulse);
-		@object.get_core().async_center_push_core_multiple_ws(in p, factor);
+		FloatPoint impulseWorldSpace = default;
+		PhysicsMath.ToPhysics(ref impulseWorldSpace, impulse);
+		_realObject.GetCore().AsyncCenterPushCoreMultipleWorld(in impulseWorldSpace, factor);
 	}
 
-	public void RotPush(in Vector impulse, float factor, bool coreSpace)
+	public void RotationPush(in Vector impulse, float factor, bool coreSpace)
 	{
-		IVP_U_Float_Point p = default;
-		ToIvp(ref p, impulse);
+		FloatPoint rotationImpulse = default;
+		PhysicsMath.ToPhysics(ref rotationImpulse, impulse);
 		if (coreSpace)
 		{
-			@object.get_core().async_rot_push_core_multiple_cs(in p, factor);
+			_realObject.GetCore().AsyncRotationPushCoreMultipleCore(in rotationImpulse, factor);
 		}
 		else
 		{
-			@object.get_core().async_rot_push_core_multiple_ws(in p, factor);
+			_realObject.GetCore().AsyncRotationPushCoreMultipleWorld(in rotationImpulse, factor);
 		}
 	}
 
 	public void EnsureInSimulation()
 	{
-		@object.ensure_in_simulation();
+		_realObject.EnsureInSimulation();
 	}
 
 	public void DisableSimulation()
 	{
-		@object.disable_simulation();
+		_realObject.DisableSimulation();
 	}
 
 	public void Attach(PhysicsBody child, float distance, bool copyGroup)
 	{
 		if (copyGroup)
 		{
-			child.@object.nocoll_group_ident = @object.nocoll_group_ident;
+			child._realObject.NoCollisionGroupIdentifier = _realObject.NoCollisionGroupIdentifier;
 		}
-		IVP_Object_Attach.attach_object(@object, child.@object, distance);
+		ObjectAttacher.AttachObject(_realObject, child._realObject, distance);
 	}
 
-	public void Detach(in PhysicsBodyParms parms)
+	public void Detach(in PhysicsBodyParameters parameters)
 	{
-		IVP_Real_Object obj = @object;
-		IVP_Template_Real_Object templ = new();
-		SetupTemplate(templ, parms);
-		templ.physical_unmoveable = false;
-		templ.material = PhysicsWorld.material;
-		if (obj.get_type() == IVP_BALL)
+		RealObject realObject = _realObject;
+		RealObjectTemplate objectTemplate = new();
+		SetupTemplate(objectTemplate, parameters);
+		objectTemplate.PhysicallyUnmovable = false;
+		objectTemplate.DefaultMaterial = PhysicsWorld.s_material;
+		if (realObject.GetObjectType() == ObjectType.Ball)
 		{
-			templ.extra_radius = obj.extra_radius;
+			objectTemplate.ExtraRadius = realObject.ExtraRadius;
 		}
-		IVP_Object_Attach.detach_object(obj, templ);
+		ObjectAttacher.DetachObject(realObject, objectTemplate);
 	}
 
 	public void RepositionAttached(in Vector position, in Quaternion orientation)
 	{
-		IVP_U_Point point = default;
-		ToIvp(ref point, position);
-		IVP_U_Quat rotation = default;
-		ToIvp(ref rotation, orientation);
-		IVP_Object_Attach.reposition_object_Ros(null, @object, in rotation, in point);
+		FloatPoint point = default;
+		PhysicsMath.ToPhysics(ref point, position);
+		FloatQuaternion rotation = default;
+		PhysicsMath.ToPhysics(ref rotation, orientation);
+		ObjectAttacher.RepositionObjectInParentSpace(null, _realObject, in rotation, in point);
 	}
 
 	public PhysicsBodyState DebugState()
 	{
-		IVP_Core core = @object.get_core();
+		Core core = _realObject.GetCore();
 		PhysicsBodyState state = default;
-		state.Position = ToVector(core.pos_world_f_core_last_psi);
-		state.Speed = ToVector(core.speed);
-		state.RotSpeed = ToVector(core.rot_speed);
-		state.Orientation = ToQuaternion(core.q_world_f_core_last_psi);
-		state.Moving = IVP_MTIS_SIMULATED(core.movement_state);
+		state.Position = PhysicsMath.ToVector(core.PositionWorldFromCoreLastPsi);
+		state.Speed = PhysicsMath.ToVector(core.Speed);
+		state.RotationSpeedCoreSpace = PhysicsMath.ToVector(core.RotationSpeed);
+		state.Orientation = PhysicsMath.ToQuaternion(core.RotationWorldFromCoreLastPsi);
+		state.Moving = core.MovementState.IsSimulated();
 		return state;
 	}
 }

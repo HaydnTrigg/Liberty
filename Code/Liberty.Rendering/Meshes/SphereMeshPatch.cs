@@ -7,9 +7,9 @@ namespace Liberty.Rendering.Meshes;
 
 internal sealed class SphereMeshPatch
 {
-    private static readonly Vector[] Corners = MakeCorners();
+    private static readonly Vector[] s_corners = MakeCorners();
 
-    private int vertexCount;
+    private int _vertexCount;
 
     public VertexBufferDescription Vertices { get; } = new() { Format = VertexFormat.Xyz | VertexFormat.Normal | VertexFormat.Texture1 };
 
@@ -26,7 +26,7 @@ internal sealed class SphereMeshPatch
         Span<Vector> positionSpan = MemoryMarshal.Cast<byte, Vector>(positions.AsSpan());
         Span<Vector> normalSpan = MemoryMarshal.Cast<byte, Vector>(normals.AsSpan());
         Span<float> coordinateSpan = MemoryMarshal.Cast<byte, float>(coordinates.AsSpan());
-        vertexCount = 0;
+        _vertexCount = 0;
         Indices = new ushort[6 << level];
         int index = 0;
         float step = 1.0f / segments;
@@ -61,10 +61,10 @@ internal sealed class SphereMeshPatch
                     ushort middle = (ushort)(top + points + column);
                     ushort bottomLeft = (ushort)(top + rows + column);
                     ushort bottomRight = (ushort)(top + rows + column + 1);
-                    Add(ref index, topLeft, topRight, middle);
-                    Add(ref index, topRight, bottomRight, middle);
-                    Add(ref index, bottomRight, bottomLeft, middle);
-                    Add(ref index, bottomLeft, topLeft, middle);
+                    AddTriangle(ref index, topLeft, topRight, middle);
+                    AddTriangle(ref index, topRight, bottomRight, middle);
+                    AddTriangle(ref index, bottomRight, bottomLeft, middle);
+                    AddTriangle(ref index, bottomLeft, topLeft, middle);
                 }
             }
         }
@@ -95,51 +95,51 @@ internal sealed class SphereMeshPatch
                     ushort bottomRight = (ushort)(top + points + column + 1);
                     if (((row + column) % 2) != 0)
                     {
-                        Add(ref index, topLeft, topRight, bottomLeft);
-                        Add(ref index, topRight, bottomRight, bottomLeft);
+                        AddTriangle(ref index, topLeft, topRight, bottomLeft);
+                        AddTriangle(ref index, topRight, bottomRight, bottomLeft);
                     }
                     else
                     {
-                        Add(ref index, topLeft, bottomRight, bottomLeft);
-                        Add(ref index, topLeft, topRight, bottomRight);
+                        AddTriangle(ref index, topLeft, bottomRight, bottomLeft);
+                        AddTriangle(ref index, topLeft, topRight, bottomRight);
                     }
                 }
             }
         }
 
-        Vertices.VertexCount = vertexCount;
-        Vertices.Positions = new VertexItem(positions, 12, 12, default, vertexCount);
-        Vertices.Normals = new VertexItem(normals, 12, 12, default, vertexCount);
-        Vertices.MapCoordinates[0] = new VertexItem(coordinates, 8, 8, default, vertexCount);
+        Vertices.VertexCount = _vertexCount;
+        Vertices.Positions = new VertexItem(positions, 12, 12, default, _vertexCount);
+        Vertices.Normals = new VertexItem(normals, 12, 12, default, _vertexCount);
+        Vertices.MapCoordinates[0] = new VertexItem(coordinates, 8, 8, default, _vertexCount);
     }
 
     private void AddVertex(in Vector left, in Vector right, float u, float v, float radius, Span<Vector> positions, Span<Vector> normals, Span<float> coordinates)
     {
-        float t = 1.0f - u;
-        Vector normal = new(left.X * t + right.X * u, left.Y * t + right.Y * u, left.Z * t + right.Z * u);
+        float leftWeight = 1.0f - u;
+        Vector normal = new(left.X * leftWeight + right.X * u, left.Y * leftWeight + right.Y * u, left.Z * leftWeight + right.Z * u);
         normal *= InverseLength(normal.Z, normal.Y, normal.X);
-        positions[vertexCount] = new Vector(normal.X * radius, normal.Y * radius, normal.Z * radius);
-        normals[vertexCount] = normal;
-        coordinates[vertexCount * 2] = u;
-        coordinates[vertexCount * 2 + 1] = v;
-        vertexCount++;
+        positions[_vertexCount] = new Vector(normal.X * radius, normal.Y * radius, normal.Z * radius);
+        normals[_vertexCount] = normal;
+        coordinates[_vertexCount * 2] = u;
+        coordinates[_vertexCount * 2 + 1] = v;
+        _vertexCount++;
     }
 
-    private void Add(ref int index, ushort a, ushort b, ushort c)
+    private void AddTriangle(ref int index, ushort corner0, ushort corner1, ushort corner2)
     {
-        Indices[index++] = a;
-        Indices[index++] = b;
-        Indices[index++] = c;
+        Indices[index++] = corner0;
+        Indices[index++] = corner1;
+        Indices[index++] = corner2;
     }
 
     private static void RowEnds(float v, out Vector left, out Vector right)
     {
-        float w = 1.0f - v;
-        left = new Vector(Corners[0].X * w + Corners[2].X * v, Corners[0].Y * w + Corners[2].Y * v, Corners[0].Z * w + Corners[2].Z * v);
-        right = new Vector(Corners[1].X * w + Corners[3].X * v, Corners[1].Y * w + Corners[3].Y * v, Corners[1].Z * w + Corners[3].Z * v);
+        float topWeight = 1.0f - v;
+        left = new Vector(s_corners[0].X * topWeight + s_corners[2].X * v, s_corners[0].Y * topWeight + s_corners[2].Y * v, s_corners[0].Z * topWeight + s_corners[2].Z * v);
+        right = new Vector(s_corners[1].X * topWeight + s_corners[3].X * v, s_corners[1].Y * topWeight + s_corners[3].Y * v, s_corners[1].Z * topWeight + s_corners[3].Z * v);
     }
 
-    private static float InverseLength(float a, float b, float c) => 1.0f / MathF.Sqrt(a * a + b * b + c * c);
+    private static float InverseLength(float first, float second, float third) => 1.0f / MathF.Sqrt(first * first + second * second + third * third);
 
     private static float Step(float coordinate, float step)
     {

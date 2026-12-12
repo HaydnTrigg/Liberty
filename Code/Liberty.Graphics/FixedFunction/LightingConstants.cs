@@ -1,0 +1,19 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Liberty.Graphics.FixedFunction;
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct LightingConstants
+{
+    public LightArray Lights;
+    public Vector4 MaterialDiffuse;
+    public Vector4 MaterialAmbient;
+    public Vector4 MaterialSpecular;
+    public Vector4 MaterialEmissive;
+    public Vector4 GlobalAmbient;
+    public float MaterialPower;
+    public uint LightCount;
+    public uint Flags;
+    public uint MaterialSources;
+}

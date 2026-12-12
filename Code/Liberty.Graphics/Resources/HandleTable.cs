@@ -4,25 +4,25 @@ namespace Liberty.Graphics.Resources;
 
 internal sealed class HandleTable<T> where T : class
 {
-    private readonly Dictionary<uint, T> objects = [];
-    private uint next = 1;
+    private readonly Dictionary<uint, T> _objects = [];
+    private uint _next = 1;
 
-    public IEnumerable<T> Values => objects.Values;
+    public IEnumerable<T> Values => _objects.Values;
 
     public uint Add(T value)
     {
-        while (next == 0 || next == uint.MaxValue || objects.ContainsKey(next))
+        while (_next == 0 || _next == uint.MaxValue || _objects.ContainsKey(_next))
         {
-            next++;
+            _next++;
         }
-        uint id = next++;
-        objects[id] = value;
+        uint id = _next++;
+        _objects[id] = value;
         return id;
     }
 
-    public T? Get(uint id) => objects.GetValueOrDefault(id);
+    public T? Get(uint id) => _objects.GetValueOrDefault(id);
 
-    public T? Remove(uint id) => objects.Remove(id, out T? value) ? value : null;
+    public T? Remove(uint id) => _objects.Remove(id, out T? value) ? value : null;
 
-    public void Clear() => objects.Clear();
+    public void Clear() => _objects.Clear();
 }

@@ -1,6 +1,6 @@
-using Liberty.Engine.Cameras;
 using System;
 using System.Collections.Generic;
+using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
 using Liberty.Files.FileSystems;
@@ -9,69 +9,32 @@ using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Characters;
 
-public struct DfmPoint
-{
-    public Vector Position;
-
-    public Vector Normal;
-}
-
-public struct DfmBoneWeight
-{
-    public int Bone;
-
-    public float Weight;
-}
-
-public sealed class DfmUVBone
-{
-    public int Bone { get; init; }
-
-    public required UVBone Projection { get; init; }
-}
-
-public sealed class DfmFaceGroup
-{
-    public IMaterial? Material { get; set; }
-
-    public int MinVertex { get; set; }
-
-    public int MaxVertex { get; set; }
-
-    public ushort[] Indices { get; set; } = [];
-
-    public int UVBone { get; set; } = -1;
-
-    internal void Render(IDeformableGraphics? graphics, DeformablePart part, MaterialContext context, int startIndex, UVBoneContext? uv)
-    {
-        int result = 0;
-        if (Indices.Length != 0)
-        {
-            result = MaxVertex - MinVertex + 1;
-            context.ComponentContext = uv;
-            graphics?.DrawFaceGroup(part, Material!, context, MinVertex, result, startIndex, Indices.Length);
-        }
-    }
-}
-
 public sealed class DeformablePartArchetype : DeformableMesh
 {
     private const string EyeMaterialType = "EyeMaterial";
 
-    private uint[] pointIndices = [];
-    private DfmPoint[] points = [];
-    private DfmBoneWeight[] weights = [];
-    private (int Count, int First)[] pointBones = [];
-    private List<ushort>[] bonePoints = [];
-    private bool[] pointChanged = [];
-    private List<int>[] pointVertices = [];
+    private const int MaximumBlendedBones = 4;
 
-    private float[] uvs = [];
-    private uint[] uvIndices = [];
+    private uint[] _pointIndices = [];
 
-    private bool sphereValid;
-    private Vector sphereCenter;
-    private float sphereRadius;
+    private DfmPoint[] _points = [];
+
+    private DfmBoneWeight[] _weights = [];
+
+    private (int Count, int First)[] _pointBones = [];
+
+    private List<ushort>[] _bonePoints = [];
+
+    private bool[] _pointChanged = [];
+
+    private List<int>[] _pointVertices = [];
+
+    private float[] _uvs = [];
+    private uint[] _uvIndices = [];
+
+    private bool _sphereValid;
+    private Vector _sphereCenter;
+    private float _sphereRadius;
 
     internal DeformablePartArchetype(DeformableComponent component, string name) : base(component, name)
     {
@@ -86,20 +49,20 @@ public sealed class DeformablePartArchetype : DeformableMesh
     private static ushort[] StripToList(ushort[] strip)
     {
         List<ushort> list = [];
-        for (int i = 0; i + 2 < strip.Length; i++)
+        for (int stripIndex = 0; stripIndex + 2 < strip.Length; stripIndex++)
         {
-            if (strip[i] != strip[i + 1] && strip[i + 1] != strip[i + 2] && strip[i + 2] != strip[i])
+            if (strip[stripIndex] != strip[stripIndex + 1] && strip[stripIndex + 1] != strip[stripIndex + 2] && strip[stripIndex + 2] != strip[stripIndex])
             {
-                list.Add(strip[i]);
-                if ((i & 1) != 0)
+                list.Add(strip[stripIndex]);
+                if ((stripIndex & 1) != 0)
                 {
-                    list.Add(strip[i + 2]);
-                    list.Add(strip[i + 1]);
+                    list.Add(strip[stripIndex + 2]);
+                    list.Add(strip[stripIndex + 1]);
                 }
                 else
                 {
-                    list.Add(strip[i + 1]);
-                    list.Add(strip[i + 2]);
+                    list.Add(strip[stripIndex + 1]);
+                    list.Add(strip[stripIndex + 2]);
                 }
             }
         }
@@ -123,9 +86,9 @@ public sealed class DeformablePartArchetype : DeformableMesh
             }
         }
 
-        for (int i = 0; i < indices.Length; i++)
+        for (int slot = 0; slot < indices.Length; slot++)
         {
-            indices[i] -= (ushort)minVertex;
+            indices[slot] -= (ushort)minVertex;
         }
     }
 
@@ -147,14 +110,14 @@ public sealed class DeformablePartArchetype : DeformableMesh
                 DfmFaceGroup group = new();
                 FaceGroups.Add(group);
 
-                if (file.CreateInstance(SceneFiles.Describe(found.Name, search), out FileSystem? groupFile) != GenResult.Ok || groupFile == null)
+                if (file.CreateInstance(SceneFiles.Describe(found.Name, search), out FileSystem? groupFile) != GeneralResult.Ok || groupFile == null)
                 {
                     Log.Warning("couldnt open dfm face group");
                 }
                 else if (SceneFiles.ReadArray(groupFile, "Material_name", out byte[] materialName) && materialName.Length != 0)
                 {
                     string name = SceneFiles.CString(materialName);
-                    IMaterial? material = Component.Graphics?.FindMaterial(PartName.Of(name).Crc);
+                    IMaterial? material = Component.Graphics?.FindMaterial(PartName.FromName(name).Crc);
                     if (material == null)
                     {
                         Log.Warning($"couldnt find material {name} for {Name}");
@@ -200,44 +163,44 @@ public sealed class DeformablePartArchetype : DeformableMesh
             return false;
         }
 
-        SceneFiles.ReadArray(file, "Point_indices", out pointIndices);
+        SceneFiles.ReadArray(file, "Point_indices", out _pointIndices);
 
         SceneFiles.ReadArray(file, "Points", out Vector[] positions);
         SceneFiles.ReadArray(file, "Vertex_normals", out Vector[] normals);
-        points = new DfmPoint[positions.Length];
-        for (int i = 0; i < points.Length; i++)
+        _points = new DfmPoint[positions.Length];
+        for (int pointIndex = 0; pointIndex < _points.Length; pointIndex++)
         {
-            points[i].Position = positions[i];
-            points[i].Normal = i < normals.Length ? normals[i] : new Vector(0, 0, 0);
+            _points[pointIndex].Position = positions[pointIndex];
+            _points[pointIndex].Normal = pointIndex < normals.Length ? normals[pointIndex] : new Vector(0, 0, 0);
         }
 
-        SceneFiles.ReadArray(file, "UV0_indices", out uvIndices);
-        SceneFiles.ReadArray(file, "UV0", out uvs);
+        SceneFiles.ReadArray(file, "UV0_indices", out _uvIndices);
+        SceneFiles.ReadArray(file, "UV0", out _uvs);
 
-        SceneFiles.ReadArray(file, "Point_bone_count", out int[] counts);
-        SceneFiles.ReadArray(file, "Bone_id_chain", out int[] ids);
-        SceneFiles.ReadArray(file, "Bone_weight_chain", out float[] chain);
+        SceneFiles.ReadArray(file, "Point_bone_count", out int[] boneCounts);
+        SceneFiles.ReadArray(file, "Bone_id_chain", out int[] boneIds);
+        SceneFiles.ReadArray(file, "Bone_weight_chain", out float[] boneWeights);
 
-        weights = new DfmBoneWeight[ids.Length];
-        for (int i = 0; i < weights.Length; i++)
+        _weights = new DfmBoneWeight[boneIds.Length];
+        for (int weightIndex = 0; weightIndex < _weights.Length; weightIndex++)
         {
-            weights[i].Bone = ids[i];
-            weights[i].Weight = i < chain.Length ? chain[i] : 0.0f;
+            _weights[weightIndex].Bone = boneIds[weightIndex];
+            _weights[weightIndex].Weight = weightIndex < boneWeights.Length ? boneWeights[weightIndex] : 0.0f;
         }
 
         int first = 0;
-        pointBones = new (int, int)[points.Length];
-        for (int i = 0; i < pointBones.Length; i++)
+        _pointBones = new (int, int)[_points.Length];
+        for (int pointIndex = 0; pointIndex < _pointBones.Length; pointIndex++)
         {
-            int left = weights.Length - first;
-            int n = i < counts.Length && counts[i] > 0 ? counts[i] : 0;
-            if (n > left)
+            int weightsLeft = _weights.Length - first;
+            int boneCount = pointIndex < boneCounts.Length && boneCounts[pointIndex] > 0 ? boneCounts[pointIndex] : 0;
+            if (boneCount > weightsLeft)
             {
-                n = left;
+                boneCount = weightsLeft;
             }
 
-            pointBones[i] = (n, first);
-            first += n;
+            _pointBones[pointIndex] = (boneCount, first);
+            first += boneCount;
         }
 
         file.SetCurrentDirectory("..");
@@ -251,7 +214,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
             return false;
         }
 
-        SceneFiles.ReadArray(file, "UV_bone_id", out int[] ids);
+        SceneFiles.ReadArray(file, "UV_bone_id", out int[] boneIds);
         SceneFiles.ReadArray(file, "UV_plane_distance", out float[] distances);
         SceneFiles.ReadArray(file, "Bone_X_to_U_scale", out float[] xScales);
         SceneFiles.ReadArray(file, "Bone_Y_to_V_scale", out float[] yScales);
@@ -260,23 +223,23 @@ public sealed class DeformablePartArchetype : DeformableMesh
         SceneFiles.ReadArray(file, "Min_dv", out float[] minDv);
         SceneFiles.ReadArray(file, "Max_dv", out float[] maxDv);
 
-        static T At<T>(T[] values, int index) where T : struct => index < values.Length ? values[index] : default;
+        static T ValueAt<T>(T[] values, int index) where T : struct => index < values.Length ? values[index] : default;
 
         UVBones.Clear();
-        for (int i = 0; i < ids.Length; i++)
+        for (int uvBoneIndex = 0; uvBoneIndex < boneIds.Length; uvBoneIndex++)
         {
             UVBones.Add(new DfmUVBone
             {
-                Bone = ids[i],
+                Bone = boneIds[uvBoneIndex],
                 Projection = new UVBone
                 {
-                    PlaneDistance = At(distances, i),
-                    XToUScale = At(xScales, i),
-                    YToVScale = At(yScales, i),
-                    MinimumDu = At(minDu, i),
-                    MaximumDu = At(maxDu, i),
-                    MinimumDv = At(minDv, i),
-                    MaximumDv = At(maxDv, i),
+                    PlaneDistance = ValueAt(distances, uvBoneIndex),
+                    XToUScale = ValueAt(xScales, uvBoneIndex),
+                    YToVScale = ValueAt(yScales, uvBoneIndex),
+                    MinimumUOffset = ValueAt(minDu, uvBoneIndex),
+                    MaximumUOffset = ValueAt(maxDu, uvBoneIndex),
+                    MinimumVOffset = ValueAt(minDv, uvBoneIndex),
+                    MaximumVOffset = ValueAt(maxDv, uvBoneIndex),
                 },
             });
         }
@@ -300,44 +263,44 @@ public sealed class DeformablePartArchetype : DeformableMesh
             }
         }
 
-        pointVertices = new List<int>[points.Length];
-        for (int i = 0; i < pointVertices.Length; i++)
+        _pointVertices = new List<int>[_points.Length];
+        for (int pointIndex = 0; pointIndex < _pointVertices.Length; pointIndex++)
         {
-            pointVertices[i] = [];
+            _pointVertices[pointIndex] = [];
         }
-        for (int v = 0; v < pointIndices.Length; v++)
+        for (int vertexIndex = 0; vertexIndex < _pointIndices.Length; vertexIndex++)
         {
-            uint point = pointIndices[v];
-            if (point < points.Length)
+            uint point = _pointIndices[vertexIndex];
+            if (point < _points.Length)
             {
-                pointVertices[point].Add(v);
+                _pointVertices[point].Add(vertexIndex);
             }
         }
 
-        bonePoints = new List<ushort>[skeleton.Bones.Length];
-        for (int i = 0; i < bonePoints.Length; i++)
+        _bonePoints = new List<ushort>[skeleton.Bones.Length];
+        for (int boneIndex = 0; boneIndex < _bonePoints.Length; boneIndex++)
         {
-            bonePoints[i] = [];
+            _bonePoints[boneIndex] = [];
         }
-        for (int i = 0; i < points.Length; i++)
+        for (int pointIndex = 0; pointIndex < _points.Length; pointIndex++)
         {
-            (int count, int first) = pointBones[i];
-            for (int j = 0; j < count; j++)
+            (int count, int first) = _pointBones[pointIndex];
+            for (int weightIndex = 0; weightIndex < count; weightIndex++)
             {
-                int bone = weights[first + j].Bone;
-                if (bone < 0 || bone >= bonePoints.Length)
+                int bone = _weights[first + weightIndex].Bone;
+                if (bone < 0 || bone >= _bonePoints.Length)
                 {
                     return false;
                 }
-                bonePoints[bone].Add((ushort)i);
+                _bonePoints[bone].Add((ushort)pointIndex);
             }
         }
 
-        pointChanged = new bool[points.Length];
+        _pointChanged = new bool[_points.Length];
         return true;
     }
 
-    public override int NumIndices
+    public override int IndexCount
     {
         get
         {
@@ -350,70 +313,70 @@ public sealed class DeformablePartArchetype : DeformableMesh
         }
     }
 
-    public override int NumVertices => pointIndices.Length;
+    public override int VertexCount => _pointIndices.Length;
 
-    private static bool ComputeBoundingSphere(ReadOnlySpan<Vector> ps, out Vector center, out float radius)
+    private static bool ComputeBoundingSphere(ReadOnlySpan<Vector> points, out Vector center, out float radius)
     {
         center = default;
         radius = 0.0f;
 
-        if (ps.Length == 0)
+        if (points.Length == 0)
         {
             return false;
         }
 
         int minX = 0, maxX = 0, minY = 0, maxY = 0, minZ = 0, maxZ = 0;
 
-        for (int i = 1; i < ps.Length; i++)
+        for (int pointIndex = 1; pointIndex < points.Length; pointIndex++)
         {
-            if (ps[i].X < ps[minX].X)
+            if (points[pointIndex].X < points[minX].X)
             {
-                minX = i;
+                minX = pointIndex;
             }
-            else if (ps[i].X > ps[maxX].X)
+            else if (points[pointIndex].X > points[maxX].X)
             {
-                maxX = i;
-            }
-
-            if (ps[i].Y < ps[minY].Y)
-            {
-                minY = i;
-            }
-            else if (ps[i].Y > ps[maxY].Y)
-            {
-                maxY = i;
+                maxX = pointIndex;
             }
 
-            if (ps[i].Z < ps[minZ].Z)
+            if (points[pointIndex].Y < points[minY].Y)
             {
-                minZ = i;
+                minY = pointIndex;
             }
-            else if (ps[i].Z > ps[maxZ].Z)
+            else if (points[pointIndex].Y > points[maxY].Y)
             {
-                maxZ = i;
+                maxY = pointIndex;
+            }
+
+            if (points[pointIndex].Z < points[minZ].Z)
+            {
+                minZ = pointIndex;
+            }
+            else if (points[pointIndex].Z > points[maxZ].Z)
+            {
+                maxZ = pointIndex;
             }
         }
 
-        float dx = ps[maxX].X - ps[minX].X;
-        float dy = ps[maxY].Y - ps[minY].Y;
-        float dz = ps[maxZ].Z - ps[minZ].Z;
+        float extentX = points[maxX].X - points[minX].X;
+        float extentY = points[maxY].Y - points[minY].Y;
+        float extentZ = points[maxZ].Z - points[minZ].Z;
 
-        center = 0.5f * new Vector(ps[minX].X + ps[maxX].X, ps[maxY].Y + ps[minY].Y, ps[maxZ].Z + ps[minZ].Z);
-        float larger = dx > dy ? dx : dy;
-        radius = 0.5f * (larger > dz ? larger : dz);
+        center = 0.5f * new Vector(points[minX].X + points[maxX].X, points[maxY].Y + points[minY].Y, points[maxZ].Z + points[minZ].Z);
+        float larger = extentX > extentY ? extentX : extentY;
+        radius = 0.5f * (larger > extentZ ? larger : extentZ);
         float radiusSquared = radius * radius;
 
-        foreach (Vector p in ps)
+        foreach (Vector point in points)
         {
-            Vector delta = p - center;
-            float oldSquared = Vector.Dot(delta, delta);
-            if (oldSquared > radiusSquared)
+            Vector delta = point - center;
+            float distanceSquared = Vector.Dot(delta, delta);
+            if (distanceSquared > radiusSquared)
             {
-                float old = (float)Math.Sqrt(oldSquared);
-                radius = 0.5f * (radius + old);
+                float distance = (float)Math.Sqrt(distanceSquared);
+                radius = 0.5f * (radius + distance);
                 radiusSquared = radius * radius;
-                float offset = old - radius;
-                center = (radius * center + offset * p) / old;
+                float offset = distance - radius;
+                center = (radius * center + offset * point) / distance;
             }
         }
         return true;
@@ -421,59 +384,59 @@ public sealed class DeformablePartArchetype : DeformableMesh
 
     internal override bool GetBoundingSphere(out float radius, out Vector center)
     {
-        if (!sphereValid)
+        if (!_sphereValid)
         {
-            Vector[] ps = new Vector[points.Length];
-            for (int i = 0; i < ps.Length; i++)
+            Vector[] points = new Vector[_points.Length];
+            for (int pointIndex = 0; pointIndex < points.Length; pointIndex++)
             {
-                DfmPoint point = points[i / 2];
-                ps[i] = (i & 1) == 0 ? point.Position : point.Normal;
+                DfmPoint point = _points[pointIndex / 2];
+                points[pointIndex] = (pointIndex & 1) == 0 ? point.Position : point.Normal;
             }
-            sphereValid = ComputeBoundingSphere(ps, out sphereCenter, out sphereRadius);
+            _sphereValid = ComputeBoundingSphere(points, out _sphereCenter, out _sphereRadius);
         }
 
-        center = sphereCenter;
-        radius = sphereRadius;
+        center = _sphereCenter;
+        radius = _sphereRadius;
         return true;
     }
 
-    private static Transform Scale(in Transform src, float s)
+    private static Transform Scale(in Transform transform, float factor)
     {
-        Span<float> d = new float[Transform.FloatCount];
-        src.CopyTo(d);
-        for (int i = 0; i < d.Length; i++)
+        Span<float> elements = new float[Transform.FloatCount];
+        transform.CopyTo(elements);
+        for (int elementIndex = 0; elementIndex < elements.Length; elementIndex++)
         {
-            d[i] = s * d[i];
+            elements[elementIndex] = factor * elements[elementIndex];
         }
-        return Transform.From(d);
+        return Transform.From(elements);
     }
 
-    private static void AddScaled(ref Transform dst, in Transform src, float s)
+    private static void AddScaled(ref Transform sum, in Transform addend, float factor)
     {
-        Span<float> d = new float[Transform.FloatCount];
-        Span<float> m = new float[Transform.FloatCount];
-        dst.CopyTo(d);
-        src.CopyTo(m);
-        for (int i = 0; i < d.Length; i++)
+        Span<float> sumElements = new float[Transform.FloatCount];
+        Span<float> addendElements = new float[Transform.FloatCount];
+        sum.CopyTo(sumElements);
+        addend.CopyTo(addendElements);
+        for (int elementIndex = 0; elementIndex < sumElements.Length; elementIndex++)
         {
-            d[i] += s * m[i];
+            sumElements[elementIndex] += factor * addendElements[elementIndex];
         }
-        dst = Transform.From(d);
+        sum = Transform.From(sumElements);
     }
 
     internal override bool FillVertices(SkeletonInstance skeleton, DeformablePart part, bool all)
     {
-        if (skeleton.Bones.Length < bonePoints.Length)
+        if (skeleton.Bones.Length < _bonePoints.Length)
         {
             return false;
         }
 
         Transform rootInverse = skeleton.Bones[0].Transform.Inverse();
 
-        for (int i = 0; i < skeleton.NextBone && i < bonePoints.Length; i++)
+        for (int boneIndex = 0; boneIndex < skeleton.NextBone && boneIndex < _bonePoints.Length; boneIndex++)
         {
-            BoneInstance bone = skeleton.Bones[i];
-            List<ushort> moved = bonePoints[i];
+            BoneInstance bone = skeleton.Bones[boneIndex];
+            List<ushort> moved = _bonePoints[boneIndex];
 
             if (bone.Changed || all)
             {
@@ -487,16 +450,16 @@ public sealed class DeformablePartArchetype : DeformableMesh
                     else
                     {
                         bone.Update(rootInverse);
-                        foreach (ushort p in moved)
+                        foreach (ushort movedPointIndex in moved)
                         {
-                            pointChanged[p] = true;
+                            _pointChanged[movedPointIndex] = true;
                         }
                     }
                 }
             }
         }
 
-        DfmVertex[]? vertices = part.LockVertices(NumVertices);
+        DfmVertex[]? vertices = part.LockVertices(VertexCount);
         if (vertices == null)
         {
             return false;
@@ -504,29 +467,29 @@ public sealed class DeformablePartArchetype : DeformableMesh
 
         if (all)
         {
-            for (int v = 0; v < NumVertices; v++)
+            for (int vertexIndex = 0; vertexIndex < VertexCount; vertexIndex++)
             {
-                DfmPoint point = points[pointIndices[v]];
-                vertices[v].Position = point.Position;
-                vertices[v].Normal = point.Normal;
-                uint uv = uvIndices[v];
-                vertices[v].U = uvs[uv * 2];
-                vertices[v].V = uvs[uv * 2 + 1];
+                DfmPoint point = _points[_pointIndices[vertexIndex]];
+                vertices[vertexIndex].Position = point.Position;
+                vertices[vertexIndex].Normal = point.Normal;
+                uint uvIndex = _uvIndices[vertexIndex];
+                vertices[vertexIndex].U = _uvs[uvIndex * 2];
+                vertices[vertexIndex].V = _uvs[uvIndex * 2 + 1];
             }
         }
 
-        for (int j = 0; j < points.Length; j++)
+        for (int pointIndex = 0; pointIndex < _points.Length; pointIndex++)
         {
-            if (!pointChanged[j])
+            if (!_pointChanged[pointIndex])
             {
                 continue;
             }
-            pointChanged[j] = false;
+            _pointChanged[pointIndex] = false;
 
-            (int count, int first) = pointBones[j];
-            ref readonly DfmBoneWeight w0 = ref weights[first];
-            Transform skin = skeleton.Bones[w0.Bone].Skin;
-            DfmPoint point = points[j];
+            (int count, int first) = _pointBones[pointIndex];
+            ref readonly DfmBoneWeight firstWeight = ref _weights[first];
+            Transform skin = skeleton.Bones[firstWeight.Bone].Skin;
+            DfmPoint point = _points[pointIndex];
             Vector position;
             Vector normal;
 
@@ -537,12 +500,12 @@ public sealed class DeformablePartArchetype : DeformableMesh
             }
             else
             {
-                Transform blend = Scale(skin, w0.Weight);
-                if (count <= 4)
+                Transform blend = Scale(skin, firstWeight.Weight);
+                if (count <= MaximumBlendedBones)
                 {
                     for (int other = count - 1; other >= 1; other--)
                     {
-                        AddScaled(ref blend, skeleton.Bones[weights[first + other].Bone].Skin, weights[first + other].Weight);
+                        AddScaled(ref blend, skeleton.Bones[_weights[first + other].Bone].Skin, _weights[first + other].Weight);
                     }
                 }
 
@@ -551,33 +514,33 @@ public sealed class DeformablePartArchetype : DeformableMesh
                 normal *= FastMath.InverseSquareRoot(normal.MagnitudeSquared());
             }
 
-            foreach (int v in pointVertices[j])
+            foreach (int vertexIndex in _pointVertices[pointIndex])
             {
-                vertices[v].Position = position;
-                vertices[v].Normal = normal;
+                vertices[vertexIndex].Position = position;
+                vertices[vertexIndex].Normal = normal;
             }
         }
 
-        return part.UnlockVertices(NumVertices);
+        return part.UnlockVertices(VertexCount);
     }
 
     internal override bool FillIndices(DeformablePart part)
     {
-        ushort[]? indices = part.LockIndices(NumIndices);
+        ushort[]? indices = part.LockIndices(IndexCount);
         if (indices == null)
         {
             return false;
         }
 
-        int at = 0;
+        int nextIndex = 0;
         foreach (DfmFaceGroup group in FaceGroups)
         {
             foreach (ushort index in group.Indices)
             {
-                indices[at++] = (ushort)(index + group.MinVertex);
+                indices[nextIndex++] = (ushort)(index + group.MinVertex);
             }
         }
-        return part.UnlockIndices(NumIndices);
+        return part.UnlockIndices(IndexCount);
     }
 
     internal override void Render(IRenderCamera camera, DeformablePart part)
@@ -603,7 +566,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
             WorldToView = worldToView,
         };
 
-        UVBoneContext uv = new() { Engine = Component.Engine };
+        UVBoneContext uvContext = new() { Engine = Component.Engine };
 
         int startIndex = 0;
         foreach (DfmFaceGroup group in FaceGroups)
@@ -615,14 +578,14 @@ public sealed class DeformablePartArchetype : DeformableMesh
                 if (uvBone.Bone >= 0 && uvBone.Bone < skeleton.Bones.Length)
                 {
                     BoneInstance bone = skeleton.Bones[uvBone.Bone];
-                    uv.UVBone = uvBone.Projection;
-                    uv.BoneTransform = bone.Transform;
-                    uv.BoneInstance = bone.Index;
+                    uvContext.UVBone = uvBone.Projection;
+                    uvContext.BoneTransform = bone.Transform;
+                    uvContext.BoneInstance = bone.Index;
                     driven = true;
                 }
             }
 
-            group.Render(graphics, part, context, startIndex, driven ? uv : null);
+            group.Render(graphics, part, context, startIndex, driven ? uvContext : null);
             startIndex += group.Indices.Length;
         }
     }

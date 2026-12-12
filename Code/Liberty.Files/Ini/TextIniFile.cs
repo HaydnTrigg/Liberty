@@ -12,13 +12,13 @@ internal sealed class TextIniFile : IniFile
     private const int LineLength = 1023;
 
     [ThreadStatic]
-    private static TextBuffer? stringIndexText;
+    private static TextBuffer? t_fieldText;
 
-    private readonly TextBuffer header = new(TextSize);
-    private readonly TextBuffer name = new(TextSize);
-    private readonly TextBuffer value = new(TextSize);
-    private readonly TextBuffer line = new(TextSize * 2 + 4);
-    private readonly LineParser parser = new();
+    private readonly TextBuffer _header = new(TextSize);
+    private readonly TextBuffer _name = new(TextSize);
+    private readonly TextBuffer _value = new(TextSize);
+    private readonly TextBuffer _line = new(TextSize * 2 + 4);
+    private readonly LineParser _parser = new();
 
     public TextIniFile(ReadOnlySpan<byte> content, string fileName) : base(content, fileName)
     {
@@ -27,22 +27,22 @@ internal sealed class TextIniFile : IniFile
 
     public override bool IsEnd => Position >= Size;
 
-    public override CText Header => header.Text;
+    public override Text Header => _header.Text;
 
-    public override CText Name => name.Text;
+    public override Text Name => _name.Text;
 
     public override uint ParameterCount
     {
         get
         {
-            ReadOnlySpan<byte> text = value.Text.Span;
+            ReadOnlySpan<byte> text = _value.Text.Span;
             return text.Length == 0 ? 0 : (uint)text.Count((byte)',') + 1;
         }
     }
 
     public override void Reset()
     {
-        header.Clear();
+        _header.Clear();
         Seek(0);
     }
 
@@ -50,19 +50,19 @@ internal sealed class TextIniFile : IniFile
     {
         while (ReadLine())
         {
-            parser.SkipWhite();
-            byte character = parser.Current;
-            if (character == 0 || character == ';' || !parser.Skip((byte)'['))
+            _parser.SkipWhite();
+            byte character = _parser.Current;
+            if (character == 0 || character == ';' || !_parser.Skip((byte)'['))
             {
                 continue;
             }
-            header.Set(parser.ReadTerminator((byte)']'));
-            if (header.Text.Span is not [(byte)';', ..])
+            _header.Set(_parser.ReadUpTo((byte)']'));
+            if (_header.Text.Span is not [(byte)';', ..])
             {
                 return true;
             }
         }
-        header.Clear();
+        _header.Clear();
         return false;
     }
 
@@ -73,11 +73,11 @@ internal sealed class TextIniFile : IniFile
             int start = Position;
             if (!ReadLine())
             {
-                name.Clear();
+                _name.Clear();
                 return false;
             }
-            parser.SkipWhite();
-            byte character = parser.Current;
+            _parser.SkipWhite();
+            byte character = _parser.Current;
             if (character == 0 || character == ';')
             {
                 continue;
@@ -87,78 +87,78 @@ internal sealed class TextIniFile : IniFile
                 Seek(start);
                 return false;
             }
-            name.Set(parser.ReadTerminator((byte)'=', (byte)';'));
-            if (parser.Skip((byte)'='))
+            _name.Set(_parser.ReadUpTo((byte)'=', (byte)';'));
+            if (_parser.Skip((byte)'='))
             {
-                parser.SkipWhite();
-                value.Set(parser.ReadTerminator((byte)';'));
+                _parser.SkipWhite();
+                _value.Set(_parser.ReadUpTo((byte)';'));
             }
             else
             {
-                value.Clear();
+                _value.Clear();
             }
             return true;
         }
     }
 
-    public override bool IsEmpty(uint index) => CNumbers.StringIndex(value.Text.Span, index).Length == 0;
+    public override bool IsEmpty(uint index) => Numbers.CommaSeparatedField(_value.Text.Span, index).Length == 0;
 
     public override bool GetBool(uint index)
     {
-        ReadOnlySpan<byte> text = CNumbers.StringIndex(value.Text.Span, index);
-        if (CNumbers.EqualsIgnoreCase(text, "true"u8) || CNumbers.EqualsIgnoreCase(text, "1"u8))
+        ReadOnlySpan<byte> text = Numbers.CommaSeparatedField(_value.Text.Span, index);
+        if (Numbers.EqualsIgnoreCase(text, "true"u8) || Numbers.EqualsIgnoreCase(text, "1"u8))
         {
             return true;
         }
-        if (!CNumbers.EqualsIgnoreCase(text, "false"u8) && !CNumbers.EqualsIgnoreCase(text, "0"u8))
+        if (!Numbers.EqualsIgnoreCase(text, "false"u8) && !Numbers.EqualsIgnoreCase(text, "0"u8))
         {
             Log.Error($"Invalid bool value {Encoding.Latin1.GetString(text)} in .ini file {FileName}");
         }
         return false;
     }
 
-    public override int GetInt(uint index) => CNumbers.LegacyAtoi(CNumbers.StringIndex(value.Text.Span, index));
+    public override int GetInt(uint index) => Numbers.ParseInt(Numbers.CommaSeparatedField(_value.Text.Span, index));
 
-    public override float GetFloat(uint index) => (float)CNumbers.ParseNumber(CNumbers.StringIndex(value.Text.Span, index));
+    public override float GetFloat(uint index) => (float)Numbers.ParseNumber(Numbers.CommaSeparatedField(_value.Text.Span, index));
 
-    public override CText GetString(uint index) => StringIndex(value.Text.Span, index);
+    public override Text GetString(uint index) => CommaSeparatedField(_value.Text.Span, index);
 
-    public override CText GetValue() => value.Text;
+    public override Text GetValue() => _value.Text;
 
-    public override CText GetLine()
+    public override Text GetLine()
     {
-        ReadOnlySpan<byte> nameText = name.Text.Span;
-        ReadOnlySpan<byte> valueText = value.Text.Span;
+        ReadOnlySpan<byte> nameText = _name.Text.Span;
+        ReadOnlySpan<byte> valueText = _value.Text.Span;
         byte[] text = new byte[nameText.Length + 3 + valueText.Length];
         nameText.CopyTo(text);
         " = "u8.CopyTo(text.AsSpan(nameText.Length));
         valueText.CopyTo(text.AsSpan(nameText.Length + 3));
-        line.Set(text);
-        return line.Text;
+        _line.Set(text);
+        return _line.Text;
     }
 
-    public static CText StringIndex(ReadOnlySpan<byte> text, uint index)
+    public static Text CommaSeparatedField(ReadOnlySpan<byte> text, uint index)
     {
-        stringIndexText ??= new TextBuffer(TextSize);
-        stringIndexText.Set(CNumbers.StringIndex(text, index));
-        return stringIndexText.Text;
+        t_fieldText ??= new TextBuffer(TextSize);
+        t_fieldText.Set(Numbers.CommaSeparatedField(text, index));
+        return t_fieldText.Text;
     }
 
     public override void GetState(Span<byte> state)
     {
         state[..StateSize].Clear();
         BinaryPrimitives.WriteInt32LittleEndian(state, Position);
-        WriteText(state[4..], header);
-        WriteText(state[(4 + TextSize)..], name);
-        WriteText(state[(4 + 2 * TextSize)..], value);
+        WriteText(state[4..], _header);
+        WriteText(state[(4 + TextSize)..], _name);
+        WriteText(state[(4 + 2 * TextSize)..], _value);
     }
 
     public override void SetState(ReadOnlySpan<byte> state)
     {
         Seek(BinaryPrimitives.ReadInt32LittleEndian(state));
-        header.Set(CNumbers.CString(state.Slice(4, TextSize)));
-        name.Set(CNumbers.CString(state.Slice(4 + TextSize, TextSize)));
-        value.Set(CNumbers.CString(state.Slice(4 + 2 * TextSize, TextSize)));
+        _header.Set(Numbers.ZeroTerminated(state.Slice(4, TextSize)));
+        _name.Set(Numbers.ZeroTerminated(state.Slice(4 + TextSize, TextSize)));
+        _value.Set(Numbers.ZeroTerminated(state.Slice(4 + 2 * TextSize, TextSize)));
     }
 
     private static void WriteText(Span<byte> state, TextBuffer text)
@@ -172,7 +172,7 @@ internal sealed class TextIniFile : IniFile
         int start = Position;
         if (Position >= Size)
         {
-            parser.Set([]);
+            _parser.Set([]);
             return false;
         }
         int length = Math.Min(LineLength, Size - Position);
@@ -185,7 +185,8 @@ internal sealed class TextIniFile : IniFile
             if (character is (byte)'\r' or (byte)'\n')
             {
                 end = index++;
-                if (index < length && text[index] == (character ^ ('\r' ^ '\n')))
+                int pairedLineEnd = character ^ ('\r' ^ '\n');
+                if (index < length && text[index] == pairedLineEnd)
                 {
                     index++;
                 }
@@ -193,61 +194,61 @@ internal sealed class TextIniFile : IniFile
                 break;
             }
         }
-        parser.Set(text[..end]);
+        _parser.Set(text[..end]);
         Seek(start + next);
         return true;
     }
 
     private sealed class LineParser
     {
-        private readonly byte[] buffer = new byte[LineLength + 1];
-        private readonly byte[] output = new byte[LineLength + 1];
-        private int length;
-        private int position;
+        private readonly byte[] _buffer = new byte[LineLength + 1];
+        private readonly byte[] _output = new byte[LineLength + 1];
+        private int _length;
+        private int _position;
 
-        public byte Current => position < length ? buffer[position] : (byte)0;
+        public byte Current => _position < _length ? _buffer[_position] : (byte)0;
 
         public void Set(ReadOnlySpan<byte> text)
         {
-            text.CopyTo(buffer);
-            buffer[text.Length] = 0;
-            length = text.Length;
-            position = 0;
+            text.CopyTo(_buffer);
+            _buffer[text.Length] = 0;
+            _length = text.Length;
+            _position = 0;
         }
 
         public void SkipWhite()
         {
-            while (buffer[position] is (byte)' ' or (byte)'\t')
+            while (_buffer[_position] is (byte)' ' or (byte)'\t')
             {
-                position++;
+                _position++;
             }
         }
 
         public bool Skip(byte character)
         {
-            if (position < length && buffer[position] == character)
+            if (_position < _length && _buffer[_position] == character)
             {
-                position++;
+                _position++;
                 return true;
             }
             return false;
         }
 
-        public ReadOnlySpan<byte> ReadTerminator(byte terminator, byte otherTerminator = 0)
+        public ReadOnlySpan<byte> ReadUpTo(byte terminator, byte otherTerminator = 0)
         {
             int count = 0;
-            while (count < length - position && buffer[position + count] != terminator &&
-                (otherTerminator == 0 || buffer[position + count] != otherTerminator))
+            while (count < _length - _position && _buffer[_position + count] != terminator &&
+                (otherTerminator == 0 || _buffer[_position + count] != otherTerminator))
             {
                 count++;
             }
-            buffer.AsSpan(position, count).CopyTo(output);
-            position += count;
-            while (count > 0 && output[count - 1] is (byte)' ' or (byte)'\t')
+            _buffer.AsSpan(_position, count).CopyTo(_output);
+            _position += count;
+            while (count > 0 && _output[count - 1] is (byte)' ' or (byte)'\t')
             {
                 count--;
             }
-            return output.AsSpan(0, count);
+            return _output.AsSpan(0, count);
         }
     }
 }

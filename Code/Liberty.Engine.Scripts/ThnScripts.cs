@@ -13,9 +13,9 @@ public static partial class ThnScripts
 
     private static partial ThnTable? Create(ulong key);
 
-    private static ThnTable T(params ThnValue[] keysAndValues) => new(keysAndValues);
+    private static ThnTable Table(params ThnValue[] keysAndValues) => new(keysAndValues);
 
-    private static ThnTable L(params ThnValue[] values)
+    private static ThnTable List(params ThnValue[] values)
     {
         ThnValue[] keysAndValues = new ThnValue[2 * values.Length];
         for (int index = 0; index < values.Length; index++)
@@ -26,7 +26,7 @@ public static partial class ThnScripts
         return new ThnTable(keysAndValues);
     }
 
-    private static ThnTable N(params ReadOnlySpan<double> values)
+    private static ThnTable NumberList(params ReadOnlySpan<double> values)
     {
         ThnValue[] keysAndValues = new ThnValue[2 * values.Length];
         for (int index = 0; index < values.Length; index++)

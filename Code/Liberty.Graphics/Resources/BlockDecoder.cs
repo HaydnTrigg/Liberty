@@ -18,15 +18,15 @@ internal static class BlockDecoder
             {
                 ReadOnlySpan<byte> block = blocks.Slice((blockY * blocksWide + blockX) * blockSize, blockSize);
                 DecodeBlock(format, block, colors, palette);
-                for (int y = 0; y < 4; y++)
+                for (int row = 0; row < 4; row++)
                 {
-                    for (int x = 0; x < 4; x++)
+                    for (int column = 0; column < 4; column++)
                     {
-                        int pixelX = blockX * 4 + x;
-                        int pixelY = blockY * 4 + y;
+                        int pixelX = blockX * 4 + column;
+                        int pixelY = blockY * 4 + row;
                         if (pixelX < width && pixelY < height)
                         {
-                            BinaryPrimitives.WriteUInt32LittleEndian(pixels[((pixelY * width + pixelX) * 4)..], colors[y * 4 + x]);
+                            BinaryPrimitives.WriteUInt32LittleEndian(pixels[((pixelY * width + pixelX) * 4)..], colors[row * 4 + column]);
                         }
                     }
                 }
@@ -36,15 +36,15 @@ internal static class BlockDecoder
 
     private static void DecodeBlock(SurfaceFormat format, ReadOnlySpan<byte> block, uint[] colors, uint[] palette)
     {
-        bool dxt1 = format == SurfaceFormat.Dxt1;
-        ReadOnlySpan<byte> colorBlock = dxt1 ? block : block[8..];
+        bool isDxt1 = format == SurfaceFormat.Dxt1;
+        ReadOnlySpan<byte> colorBlock = isDxt1 ? block : block[8..];
         ushort color0 = BinaryPrimitives.ReadUInt16LittleEndian(colorBlock);
         ushort color1 = BinaryPrimitives.ReadUInt16LittleEndian(colorBlock[2..]);
         uint indices = BinaryPrimitives.ReadUInt32LittleEndian(colorBlock[4..]);
 
         palette[0] = Expand565(color0);
         palette[1] = Expand565(color1);
-        if (color0 > color1 || !dxt1)
+        if (color0 > color1 || !isDxt1)
         {
             palette[2] = Mix(palette[0], palette[1], 2, 1, 3);
             palette[3] = Mix(palette[0], palette[1], 1, 2, 3);
@@ -58,7 +58,7 @@ internal static class BlockDecoder
         for (int pixel = 0; pixel < 16; pixel++)
         {
             uint color = palette[(indices >> (pixel * 2)) & 3];
-            if (dxt1)
+            if (isDxt1)
             {
                 colors[pixel] = color;
             }
@@ -116,13 +116,13 @@ internal static class BlockDecoder
         return 0xFF000000 | (red << 16) | (green << 8) | blue;
     }
 
-    private static uint Mix(uint first, uint second, uint a, uint b, uint divisor)
+    private static uint Mix(uint first, uint second, uint firstWeight, uint secondWeight, uint divisor)
     {
         uint result = 0xFF000000;
         for (int shift = 0; shift < 24; shift += 8)
         {
-            uint value = (((first >> shift) & 0xFF) * a + ((second >> shift) & 0xFF) * b) / divisor;
-            result |= value << shift;
+            uint mixed = (((first >> shift) & 0xFF) * firstWeight + ((second >> shift) & 0xFF) * secondWeight) / divisor;
+            result |= mixed << shift;
         }
         return result;
     }

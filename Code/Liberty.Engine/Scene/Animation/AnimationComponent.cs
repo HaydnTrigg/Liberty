@@ -1,98 +1,38 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using Liberty.Engine.Mathematics;
 using Liberty.Files.FileSystems;
 using Liberty.Platform;
 
 namespace Liberty.Engine.Scene.Animation;
 
-internal sealed class TargetAffectors
-{
-    public MotionList Motions { get; } = new();
-
-    public float TransitionDuration { get; set; }
-}
-
-internal sealed class TargetMap
-{
-    private readonly SortedSet<Target> keys = [];
-    private readonly Dictionary<Target, TargetAffectors> values = [];
-
-    public int Count => values.Count;
-
-    public bool TryGetValue(Target key, [MaybeNullWhen(false)] out TargetAffectors value) => values.TryGetValue(key, out value);
-
-    public TargetAffectors GetOrAdd(Target key)
-    {
-        if (!values.TryGetValue(key, out TargetAffectors? value))
-        {
-            value = new TargetAffectors();
-            values.Add(key, value);
-            keys.Add(key);
-        }
-        return value;
-    }
-
-    public void Remove(Target key)
-    {
-        if (values.Remove(key))
-        {
-            keys.Remove(key);
-        }
-    }
-
-    public bool FirstKey(out Target key)
-    {
-        key = keys.Min;
-        return keys.Count != 0;
-    }
-
-    public bool NextKey(Target after, out Target key)
-    {
-        if (keys.Count != 0 && after.CompareTo(keys.Max) < 0)
-        {
-            foreach (Target next in keys.GetViewBetween(after, keys.Max))
-            {
-                if (next.CompareTo(after) > 0)
-                {
-                    key = next;
-                    return true;
-                }
-            }
-        }
-        key = default;
-        return false;
-    }
-}
-
 public sealed class AnimationComponent : ISceneComponent
 {
     private const int MaximumMotionsPerTarget = 64;
 
-    private readonly SortedDictionary<int, (Script Script, ScriptSet Set)> instances = [];
+    private readonly SortedDictionary<int, (Script Script, ScriptSet Set)> _instances = [];
 
-    private readonly Dictionary<int, ChannelObject> channels = [];
-    private int nextChannel = 1;
+    private readonly Dictionary<int, ChannelObject> _channels = [];
+    private int _nextChannel = 1;
 
-    private readonly Dictionary<int, TargetMap> targets = [];
+    private readonly Dictionary<int, TargetMap> _targets = [];
 
-    private readonly HashSet<int> excludedInstances = [];
+    private readonly HashSet<int> _excludedInstances = [];
 
-    private int nextInstance = 0xED;
+    private int _nextInstance = 0xED;
 
-    private SceneEngine? engine;
+    private SceneEngine? _engine;
 
-    public bool Initialize(SceneEngine sceneEngine)
+    public bool Initialize(SceneEngine engine)
     {
-        engine = sceneEngine;
+        _engine = engine;
         return true;
     }
 
     public ScriptSet? CreateScriptSetArchetype(FileSystem files)
     {
         ScriptSet set = new();
-        return set.Load(files) == GenResult.Ok ? set : null;
+        return set.Load(files) == GeneralResult.Ok ? set : null;
     }
 
     public ScriptSet CreateEmptyScriptSetArchetype() => new();
@@ -115,7 +55,7 @@ public sealed class AnimationComponent : ISceneComponent
 
     public float GetDuration(ScriptSet? set, string? name)
     {
-        if (set != null && set.Scripts.TryGetValue(PartName.Of(name).Crc, out ScriptArchetype? script))
+        if (set != null && set.Scripts.TryGetValue(PartName.FromName(name).Crc, out ScriptArchetype? script))
         {
             return script.Duration;
         }
@@ -142,7 +82,7 @@ public sealed class AnimationComponent : ISceneComponent
         {
             return false;
         }
-        bool result = set.Scripts.TryGetValue(PartName.Of(name).Crc, out ScriptArchetype? script) && script.StartHeightValid;
+        bool result = set.Scripts.TryGetValue(PartName.FromName(name).Crc, out ScriptArchetype? script) && script.StartHeightValid;
         if (result)
         {
             startHeight = script!.StartHeight;
@@ -150,25 +90,25 @@ public sealed class AnimationComponent : ISceneComponent
         return result;
     }
 
-    private Script? FindInstance(int instance) => instances.TryGetValue(instance, out (Script Script, ScriptSet Set) found) ? found.Script : null;
+    private Script? FindInstance(int instance) => _instances.TryGetValue(instance, out (Script Script, ScriptSet Set) found) ? found.Script : null;
 
     public int CreateScriptInstance(ScriptSet? set, int root, string? name, IAnimationEventHandler? handler = null, nint userData = 0)
     {
-        if (set == null || !set.Scripts.TryGetValue(PartName.Of(name).Crc, out ScriptArchetype? archetype))
+        if (set == null || !set.Scripts.TryGetValue(PartName.FromName(name).Crc, out ScriptArchetype? archetype))
         {
             return -1;
         }
 
-        Script script = new(engine, archetype);
-        script.Connect(engine!, root, handler, userData, excludedInstances);
+        Script script = new(_engine, archetype);
+        script.Connect(_engine!, root, handler, userData, _excludedInstances);
 
         foreach (ChannelObject? channel in script.Channels)
         {
             AddChannel(channel!);
         }
 
-        int instance = nextInstance++;
-        instances.Add(instance, (script, set));
+        int instance = _nextInstance++;
+        _instances.Add(instance, (script, set));
         return instance;
     }
 
@@ -182,11 +122,11 @@ public sealed class AnimationComponent : ISceneComponent
         foreach (ChannelObject? channel in script.Channels)
         {
             UnregisterTargetAffector(channel!);
-            channels.Remove(channel!.Id);
+            _channels.Remove(channel!.Id);
         }
 
         script.Free();
-        instances.Remove(instance);
+        _instances.Remove(instance);
     }
 
     public int ScriptStart(int instance, AnimationFlags flags = AnimationFlags.Forward, float time = AnimationTime.Current, float scale = 1.0f,
@@ -229,7 +169,7 @@ public sealed class AnimationComponent : ISceneComponent
 
     public void ChangeScriptPosition(int instance, in Vector position)
     {
-        if (FindInstance(instance) is Script script && targets.TryGetValue(script.Root, out TargetMap? map))
+        if (FindInstance(instance) is Script script && _targets.TryGetValue(script.Root, out TargetMap? map))
         {
             script.ChangePosition(position, map);
         }
@@ -237,7 +177,7 @@ public sealed class AnimationComponent : ISceneComponent
 
     public void ChangeScriptOrientation(int instance, in Matrix3 orientation)
     {
-        if (FindInstance(instance) is Script script && targets.TryGetValue(script.Root, out TargetMap? map))
+        if (FindInstance(instance) is Script script && _targets.TryGetValue(script.Root, out TargetMap? map))
         {
             script.ChangeOrientation(orientation, map);
         }
@@ -253,7 +193,7 @@ public sealed class AnimationComponent : ISceneComponent
 
     public void AdjustStartPosition(int instance, in Vector delta)
     {
-        if (FindInstance(instance) is Script script && targets.TryGetValue(script.Root, out TargetMap? map))
+        if (FindInstance(instance) is Script script && _targets.TryGetValue(script.Root, out TargetMap? map))
         {
             script.AdjustStartPosition(delta, map);
         }
@@ -264,7 +204,7 @@ public sealed class AnimationComponent : ISceneComponent
     public bool GetInstanceName(int instance, out string? name)
     {
         name = null;
-        if (!instances.TryGetValue(instance, out (Script Script, ScriptSet Set) found))
+        if (!_instances.TryGetValue(instance, out (Script Script, ScriptSet Set) found))
         {
             return false;
         }
@@ -307,23 +247,23 @@ public sealed class AnimationComponent : ISceneComponent
         }
     }
 
-    public GenResult ExcludeInstance(int instance)
+    public GeneralResult ExcludeInstance(int instance)
     {
         if (instance == SceneEngine.InvalidIndex)
         {
-            return GenResult.Generic;
+            return GeneralResult.Generic;
         }
-        return excludedInstances.Add(instance) ? GenResult.Ok : GenResult.Generic;
+        return _excludedInstances.Add(instance) ? GeneralResult.Ok : GeneralResult.Generic;
     }
 
     public void IsInstanceExcluded(int instance, out bool excluded)
     {
-        excluded = excludedInstances.Contains(instance);
+        excluded = _excludedInstances.Contains(instance);
     }
 
     public void IncludeInstance(int instance)
     {
-        excludedInstances.Remove(instance);
+        _excludedInstances.Remove(instance);
     }
 
     public bool GetRootOffset(int instance, out Vector offset, AnimationFlags flags = AnimationFlags.Forward, float time = AnimationTime.Current,
@@ -344,9 +284,9 @@ public sealed class AnimationComponent : ISceneComponent
         return result;
     }
 
-    private void UpdateTarget(in Target target, TargetAffectors affectors, float dt)
+    private void UpdateTarget(in Target target, TargetAffectors affectors, float seconds)
     {
-        SceneEngine scene = engine!;
+        SceneEngine scene = _engine!;
         MotionList motions = affectors.Motions;
 
         MotionNode[] list = new MotionNode[MaximumMotionsPerTarget];
@@ -359,11 +299,11 @@ public sealed class AnimationComponent : ISceneComponent
             node = motions.NextOf(node);
         }
 
-        for (int l = 0; l < listCount; l++)
+        for (int nodeIndex = 0; nodeIndex < listCount; nodeIndex++)
         {
-            node = list[l];
+            node = list[nodeIndex];
 
-            if (node.Update(dt) != ChannelObject.AnimationComplete)
+            if (node.Update(seconds) != ChannelObject.AnimationComplete)
             {
                 continue;
             }
@@ -431,17 +371,17 @@ public sealed class AnimationComponent : ISceneComponent
 
         if (!stack.IsEmpty)
         {
-            Span<float> u = new float[7];
-            stack.Evaluate(u);
+            Span<float> state = new float[7];
+            stack.Evaluate(state);
 
             switch (target.Type)
             {
                 case TargetType.Joint:
-                    scene.SetJointState(target.Instance, u);
+                    scene.SetJointState(target.Instance, state);
                     break;
                 case TargetType.Object:
-                    scene.SetPosition(target.Instance, Vector.From(u));
-                    scene.SetOrientation(target.Instance, new Matrix3(Quaternion.From(u[3..])));
+                    scene.SetPosition(target.Instance, Vector.From(state));
+                    scene.SetOrientation(target.Instance, new Matrix3(Quaternion.From(state[3..])));
                     break;
                 case TargetType.Event:
                     break;
@@ -463,7 +403,7 @@ public sealed class AnimationComponent : ISceneComponent
         }
     }
 
-    private void UpdateTargets(int root, TargetMap map, float dt)
+    private void UpdateTargets(int root, TargetMap map, float seconds)
     {
         for (bool more = map.FirstKey(out Target target); more; more = map.NextKey(target, out target))
         {
@@ -472,7 +412,7 @@ public sealed class AnimationComponent : ISceneComponent
                 continue;
             }
 
-            UpdateTarget(target, affectors, dt);
+            UpdateTarget(target, affectors, seconds);
 
             if (affectors.Motions.Count == 0)
             {
@@ -482,21 +422,21 @@ public sealed class AnimationComponent : ISceneComponent
 
         if (map.Count == 0)
         {
-            targets.Remove(root);
+            _targets.Remove(root);
         }
     }
 
-    public void UpdateInstance(int root, float dt)
+    public void UpdateInstance(int root, float seconds)
     {
-        if (root != SceneEngine.InvalidIndex && targets.TryGetValue(root, out TargetMap? map))
+        if (root != SceneEngine.InvalidIndex && _targets.TryGetValue(root, out TargetMap? map))
         {
-            UpdateTargets(root, map, dt);
+            UpdateTargets(root, map, seconds);
         }
     }
 
     private void UnregisterTargetAffector(ChannelObject channel)
     {
-        if (!targets.TryGetValue(channel.Root, out TargetMap? map))
+        if (!_targets.TryGetValue(channel.Root, out TargetMap? map))
         {
             return;
         }
@@ -523,7 +463,7 @@ public sealed class AnimationComponent : ISceneComponent
         {
             if (node.IsTransitionSource)
             {
-                PoseNode pose = new(engine!, target);
+                PoseNode pose = new(_engine!, target);
                 motions.Link(pose, node.Next);
 
                 if (pose.Next != null)
@@ -536,7 +476,7 @@ public sealed class AnimationComponent : ISceneComponent
                 TransitionNode transition = (TransitionNode)node.Next!;
                 if (transition.IsTransitionSource)
                 {
-                    PoseNode pose = new(engine!, target);
+                    PoseNode pose = new(_engine!, target);
                     motions.Link(pose, transition.Next);
                 }
 
@@ -554,11 +494,11 @@ public sealed class AnimationComponent : ISceneComponent
 
     private void RegisterTargetAffector(ChannelObject channel, float transitionDuration, AnimationFlags flags)
     {
-        SceneEngine scene = engine!;
-        if (!targets.TryGetValue(channel.Root, out TargetMap? map))
+        SceneEngine scene = _engine!;
+        if (!_targets.TryGetValue(channel.Root, out TargetMap? map))
         {
             map = new TargetMap();
-            targets.Add(channel.Root, map);
+            _targets.Add(channel.Root, map);
         }
         Target target = channel.Target;
         TargetAffectors affectors = map.GetOrAdd(target);
@@ -622,21 +562,21 @@ public sealed class AnimationComponent : ISceneComponent
                 Vector destinationMove = added.GetTranslation(transitionDuration);
                 transitionNode.SpecialBlend = true;
                 transitionNode.StartPosition = scene.GetPosition(channel.Target.Instance);
-                transitionNode.Velocity0 = transitionSource!.GetTranslation(transitionDuration) * transitionNode.InverseDuration;
+                transitionNode.SourceVelocity = transitionSource!.GetTranslation(transitionDuration) * transitionNode.InverseDuration;
 
-                Vector v1 = destinationMove * transitionNode.InverseDuration;
+                Vector destinationVelocity = destinationMove * transitionNode.InverseDuration;
 
-                transitionNode.VelocityChange = v1 - transitionNode.Velocity0;
+                transitionNode.VelocityChange = destinationVelocity - transitionNode.SourceVelocity;
             }
         }
     }
 
-    private ChannelObject? Find(ChannelObject? channel) => channel != null && channels.TryGetValue(channel.Id, out ChannelObject? found) && found == channel ? channel : null;
+    private ChannelObject? Find(ChannelObject? channel) => channel != null && _channels.TryGetValue(channel.Id, out ChannelObject? found) && found == channel ? channel : null;
 
     private void AddChannel(ChannelObject channel)
     {
-        channel.Id = nextChannel++;
-        channels.Add(channel.Id, channel);
+        channel.Id = _nextChannel++;
+        _channels.Add(channel.Id, channel);
     }
 
     private ChannelObject? MakeChannel(uint dataType, Func<ChannelObject> floatStream, Func<ChannelObject> vectorStream,
@@ -676,26 +616,26 @@ public sealed class AnimationComponent : ISceneComponent
         {
             return null;
         }
-        return Connect(MakeChannel(dataType, () => new FloatStream(engine, control), () => new VectorStream(engine, control),
-            () => new QuaternionStream(engine, control), () => new FullStream(engine, control), () => new ChannelObject(engine, control)),
+        return Connect(MakeChannel(dataType, () => new FloatStream(_engine, control), () => new VectorStream(_engine, control),
+            () => new QuaternionStream(_engine, control), () => new FullStream(_engine, control), () => new ChannelObject(_engine, control)),
             target, root);
     }
 
-    public GenResult DestroyChannelInstance(ChannelObject? channel)
+    public GeneralResult DestroyChannelInstance(ChannelObject? channel)
     {
         if (Find(channel) is not ChannelObject found)
         {
-            return GenResult.Generic;
+            return GeneralResult.Generic;
         }
         UnregisterTargetAffector(found);
-        channels.Remove(found.Id);
-        return GenResult.Ok;
+        _channels.Remove(found.Id);
+        return GeneralResult.Ok;
     }
 
-    public GenResult GetChannelArchetype(ChannelObject? channel, out ChannelArchetype? archetype)
+    public GeneralResult GetChannelArchetype(ChannelObject? channel, out ChannelArchetype? archetype)
     {
         archetype = Find(channel)?.Archetype;
-        return Find(channel) != null ? GenResult.Ok : GenResult.Generic;
+        return Find(channel) != null ? GeneralResult.Ok : GeneralResult.Generic;
     }
 
     public bool Start(ChannelObject? channel, StartParameters? parameters)
@@ -716,7 +656,7 @@ public sealed class AnimationComponent : ISceneComponent
     public bool ChannelInUse(ChannelObject? channel)
     {
         if (Find(channel) is not ChannelObject found ||
-            !targets.TryGetValue(found.Root, out TargetMap? map) ||
+            !_targets.TryGetValue(found.Root, out TargetMap? map) ||
             !map.TryGetValue(found.Target, out TargetAffectors? affectors))
         {
             return false;

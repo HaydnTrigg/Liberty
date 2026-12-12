@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <RootNamespace>Liberty.Engine.Thorn</RootNamespace>
     <LibertyDataDirectory Condition="'$(LibertyDataDirectory)' == ''">$(LibertyDirectory)DATA</LibertyDataDirectory>
     <LibertyThnScripts>$(BaseIntermediateOutputPath)ThnScripts.g.cs</LibertyThnScripts>
     <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>

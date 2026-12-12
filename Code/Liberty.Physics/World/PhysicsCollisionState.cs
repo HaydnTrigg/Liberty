@@ -1,133 +1,135 @@
 using System;
+using Liberty.Physics.Collisions;
+using Liberty.Physics.Simulation;
+using Liberty.Physics.Utility;
 using Liberty.Platform;
 
-namespace Liberty.Physics;
+namespace Liberty.Physics.World;
 
-public sealed class PhysicsCollisionState : IVP_Listener_Phantom
+public sealed class PhysicsCollisionState : IPhantomListener
 {
-	private int intruders;
-	private readonly bool phantomPhysics;
+	private int _intruderCount;
+	private readonly bool _phantomPhysics;
 
 	public PhysicsCollisionState(bool phantomPhysics)
 	{
-		this.phantomPhysics = phantomPhysics;
+		_phantomPhysics = phantomPhysics;
 	}
 
-
-	public void mindist_entered_volume(IVP_Controller_Phantom phantom, IVP_Mindist_Base mindist)
+	void IPhantomListener.MinDistanceEnteredVolume(PhantomController phantom, MinDistanceBase minDistance)
 	{
-		if (Counts(phantom, mindist))
+		if (CountsAsIntruder(phantom, minDistance))
 		{
-			intruders++;
+			_intruderCount++;
 		}
 	}
 
-	public void mindist_left_volume(IVP_Controller_Phantom phantom, IVP_Mindist_Base mindist)
+	void IPhantomListener.MinDistanceLeftVolume(PhantomController phantom, MinDistanceBase minDistance)
 	{
-		if (Counts(phantom, mindist))
+		if (CountsAsIntruder(phantom, minDistance))
 		{
-			if (--intruders < 0)
+			if (--_intruderCount < 0)
 			{
 				Log.Error("Negative intruder count!");
 			}
 		}
 	}
 
-	public void phantom_is_going_to_be_deleted_event()
+	void IPhantomListener.PhantomIsGoingToBeDeletedEvent()
 	{
 	}
 
-	private static IVP_Real_Object GetOtherObject(IVP_Real_Object body, IVP_Mindist_Base mindist)
+	private static RealObject GetOtherObject(RealObject realObject, MinDistanceBase minDistance)
 	{
-		IVP_Real_Object[] objects = new IVP_Real_Object[2];
-		mindist.get_objects(objects);
-		return Equals(body.client_data, objects[0].client_data) ? objects[1] : objects[0];
+		RealObject[] objects = new RealObject[2];
+		minDistance.GetObjects(objects);
+		return Equals(realObject.ClientData, objects[0].ClientData) ? objects[1] : objects[0];
 	}
 
-	private static bool Counts(IVP_Controller_Phantom phantom, IVP_Mindist_Base mindist)
+	private static bool CountsAsIntruder(PhantomController phantom, MinDistanceBase minDistance)
 	{
-		IVP_Real_Object other = GetOtherObject(phantom.get_object(), mindist);
-		if (other.client_data == null)
+		RealObject otherObject = GetOtherObject(phantom.GetObject(), minDistance);
+		if (otherObject.ClientData == null)
 		{
 			return false;
 		}
-		IVP_Movement_Type other_state = other.get_movement_state();
-		return phantom.get_object().get_movement_state() != IVP_MT_STATIC_PHANTOM ||
-			(other_state != IVP_MT_STATIC && other_state != IVP_MT_STATIC_PHANTOM);
+		MovementType otherState = otherObject.GetMovementState();
+		return phantom.GetObject().GetMovementState() != MovementType.StaticPhantom ||
+			(otherState != MovementType.Static && otherState != MovementType.StaticPhantom);
 	}
 
 	public void Destroy(PhysicsBody? body)
 	{
-		if (body != null && body.@object.get_controller_phantom() != null)
+		if (body != null && body._realObject.GetControllerPhantom() != null)
 		{
-			body.@object.get_controller_phantom().remove_listener_phantom(this);
+			body._realObject.GetControllerPhantom().RemovePhantomListener(this);
 		}
 	}
 
 	public void Enable(PhysicsBody body, bool enable, bool force)
 	{
-		IVP_Real_Object physical = body.@object;
-		bool enabled = physical.is_collision_detection_enabled();
+		RealObject realObject = body._realObject;
+		bool enabled = realObject.IsCollisionDetectionEnabled();
 		if (!enable)
 		{
 			if (enabled)
 			{
-				physical.enable_collision_detection(false);
-				intruders = 0;
+				realObject.EnableCollisionDetection(false);
+				_intruderCount = 0;
 			}
 			return;
 		}
 
-		if (!force && !phantomPhysics)
+		if (!force && !_phantomPhysics)
 		{
-			if (physical.get_controller_phantom() != null)
+			if (realObject.GetControllerPhantom() != null)
 			{
-				physical.convert_phantom_to_object();
-				intruders = 0;
+				realObject.ConvertPhantomToObject();
+				_intruderCount = 0;
 			}
 			if (!enabled)
 			{
-				physical.enable_collision_detection(true);
+				realObject.EnableCollisionDetection(true);
 			}
 		}
 		else if (!enabled)
 		{
-			if (physical.get_controller_phantom() == null)
+			if (realObject.GetControllerPhantom() == null)
 			{
-				IVP_Template_Phantom templ = new();
-				templ.full_collision = true;
-				physical.convert_to_phantom(templ);
-				physical.get_controller_phantom().add_listener_phantom(this);
+				PhantomTemplate phantomTemplate = new();
+				phantomTemplate.FullCollision = true;
+				realObject.ConvertToPhantom(phantomTemplate);
+				realObject.GetControllerPhantom().AddPhantomListener(this);
 			}
-			physical.enable_collision_detection(true);
+			realObject.EnableCollisionDetection(true);
 
-			if (physical.get_controller_phantom() != null && !phantomPhysics && physical.is_collision_detection_enabled() &&
-				intruders == 0)
+			if (realObject.GetControllerPhantom() != null && !_phantomPhysics && realObject.IsCollisionDetectionEnabled() &&
+				_intruderCount == 0)
 			{
-				physical.convert_phantom_to_object();
+				realObject.ConvertPhantomToObject();
 			}
 		}
 	}
 
-	public bool Desired(PhysicsBody body)
+	public bool IsDesired(PhysicsBody body)
 	{
-		return body.@object.is_collision_detection_enabled();
+		return body._realObject.IsCollisionDetectionEnabled();
 	}
 
-	public bool Actual(PhysicsBody body)
+	public bool IsActual(PhysicsBody body)
 	{
-		IVP_Real_Object physical = body.@object;
-		return physical.is_collision_detection_enabled() && physical.get_controller_phantom() == null;
+		RealObject realObject = body._realObject;
+		return realObject.IsCollisionDetectionEnabled() && realObject.GetControllerPhantom() == null;
 	}
 
 	public void Update(PhysicsBody body)
 	{
-		IVP_Real_Object physical = body.@object;
-		if (physical.get_controller_phantom() != null && !phantomPhysics && physical.is_collision_detection_enabled())
+		RealObject realObject = body._realObject;
+		if (realObject.GetControllerPhantom() != null && !_phantomPhysics && realObject.IsCollisionDetectionEnabled())
 		{
-			if (intruders == 0)
+			if (_intruderCount == 0)
 			{
-				physical.convert_phantom_to_object();
+				realObject.ConvertPhantomToObject();
 			}
 			else
 			{
@@ -135,18 +137,18 @@ public sealed class PhysicsCollisionState : IVP_Listener_Phantom
 		}
 	}
 
-	public int Intruders(PhysicsBody body, Span<object?> users)
+	public int GetIntruderUsers(PhysicsBody body, Span<object?> users)
 	{
-		IVP_Real_Object physical = body.@object;
+		RealObject realObject = body._realObject;
 		int count = 0;
-		if (physical.get_controller_phantom() != null)
+		if (realObject.GetControllerPhantom() != null)
 		{
-			IVP_U_Set_Active<IVP_Mindist_Base> mindists = physical.get_controller_phantom().get_intruding_mindists();
-			for (int i = 0; i < mindists.len(); i++)
+			ActiveSet<MinDistanceBase> intrudingMinDistances = realObject.GetControllerPhantom().GetIntrudingMinDistances();
+			for (int minDistanceIndex = 0; minDistanceIndex < intrudingMinDistances.SlotCount(); minDistanceIndex++)
 			{
-				if (mindists.element_at(i) is IVP_Mindist_Base mindist)
+				if (intrudingMinDistances.ElementAt(minDistanceIndex) is MinDistanceBase minDistance)
 				{
-					object? user = GetOtherObject(physical, mindist).client_data;
+					object? user = GetOtherObject(realObject, minDistance).ClientData;
 					if (user != null)
 					{
 						if (count < users.Length)

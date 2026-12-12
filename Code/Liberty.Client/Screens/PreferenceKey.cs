@@ -1,0 +1,34 @@
+using Liberty.Client.Interface;
+
+namespace Liberty.Client.Screens;
+
+public class PreferenceKey
+{
+    public KeyBinding FirstKey = new();
+    public KeyBinding SecondKey = new();
+    public int NameIds;
+    public int DescriptionIds;
+    public int CommandId;
+    public int BoundKeys;
+    public bool Changeable;
+
+    public PreferenceKey Clone()
+    {
+        PreferenceKey copy = new PreferenceKey();
+        copy.CopyFrom(this);
+        return copy;
+    }
+
+    public void CopyFrom(PreferenceKey other)
+    {
+        FirstKey.Key = other.FirstKey.Key;
+        FirstKey.Modifiers = other.FirstKey.Modifiers;
+        SecondKey.Key = other.SecondKey.Key;
+        SecondKey.Modifiers = other.SecondKey.Modifiers;
+        NameIds = other.NameIds;
+        DescriptionIds = other.DescriptionIds;
+        CommandId = other.CommandId;
+        BoundKeys = other.BoundKeys;
+        Changeable = other.Changeable;
+    }
+}

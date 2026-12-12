@@ -18,10 +18,15 @@ public sealed class ChannelArchetype
     public const uint Event = 8;
 
     private const uint VectorNone = 0x10;
+
     private const uint QuaternionNone = 0x20;
+
     private const uint Quaternion3S = 0x40;
+
     private const uint Quaternion3SAngle = 0x80;
+
     private const uint Quaternion4S = 0x100;
+
     private const uint Packed = VectorNone | QuaternionNone | Quaternion3S | Quaternion3SAngle | Quaternion4S;
 
     private const float Fraction16 = 1.0f / 32767.0f;
@@ -30,18 +35,18 @@ public sealed class ChannelArchetype
 
     private const int HeaderSize = 12;
 
-    private uint frames;
-    private float captureRate;
-    private uint type;
-    private byte[] data = [];
+    private uint _frames;
+    private float _captureRate;
+    private uint _type;
+    private byte[] _data = [];
 
-    private int frameSize;
+    private int _frameSize;
 
-    private float duration;
+    private float _duration;
 
-    internal float Duration => duration;
+    internal float Duration => _duration;
 
-    internal uint DataType => type;
+    internal uint DataType => _type;
 
     internal static int GetFrameSize(uint dataType)
     {
@@ -106,15 +111,15 @@ public sealed class ChannelArchetype
             return;
         }
 
-        frames = BinaryPrimitives.ReadUInt32LittleEndian(header);
-        captureRate = BinaryPrimitives.ReadSingleLittleEndian(header[4..]);
-        type = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
+        _frames = BinaryPrimitives.ReadUInt32LittleEndian(header);
+        _captureRate = BinaryPrimitives.ReadSingleLittleEndian(header[4..]);
+        _type = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
 
-        frameSize = GetFileFrameSize(type);
+        _frameSize = GetFileFrameSize(_type);
 
-        if (captureRate < 0.0)
+        if (_captureRate < 0.0)
         {
-            frameSize += 4;
+            _frameSize += 4;
         }
 
         handle = files.OpenChild(SceneFiles.Describe("Frames", implementation: "DOS"));
@@ -125,13 +130,13 @@ public sealed class ChannelArchetype
 
         uint size = files.GetSize(handle, out _);
 
-        if (type != Event && size != (ulong)frameSize * frames)
+        if (_type != Event && size != (ulong)_frameSize * _frames)
         {
             files.CloseHandle(handle);
             return;
         }
 
-        data = [];
+        _data = [];
 
         byte[] raw = new byte[size];
         read = files.Read(handle, raw, out count);
@@ -140,7 +145,7 @@ public sealed class ChannelArchetype
 
         if (!IsPacked)
         {
-            data = raw;
+            _data = raw;
         }
 
         if (!read || count != size)
@@ -156,30 +161,30 @@ public sealed class ChannelArchetype
             }
         }
 
-        if (captureRate < 0.0f)
+        if (_captureRate < 0.0f)
         {
-            duration = frames != 0 ? GetFrameTime(frames - 1) : 0.0f;
+            _duration = _frames != 0 ? GetFrameTime(_frames - 1) : 0.0f;
         }
         else
         {
-            duration = (frames - 1) * captureRate;
+            _duration = (_frames - 1) * _captureRate;
         }
     }
 
-    private bool IsPacked => (type & Packed) != 0;
+    private bool IsPacked => (_type & Packed) != 0;
 
     private bool Unpack(byte[] packed)
     {
-        if ((type & (Float | Event)) != 0)
+        if ((_type & (Float | Event)) != 0)
         {
             Log.Fatal("Cannot uncompress data other than vectors and quaternions");
             return false;
         }
 
-        bool timed = captureRate < 0.0;
+        bool timed = _captureRate < 0.0;
 
-        bool vectorStored = (type & VectorType) != 0;
-        bool vectorNone = (type & VectorNone) != 0;
+        bool vectorStored = (_type & VectorType) != 0;
+        bool vectorNone = (_type & VectorNone) != 0;
         bool hasVector = vectorStored || vectorNone;
 
         if (vectorStored && vectorNone)
@@ -188,11 +193,11 @@ public sealed class ChannelArchetype
             return false;
         }
 
-        bool quaternionStored = (type & QuaternionType) != 0;
-        bool quaternionNone = (type & QuaternionNone) != 0;
-        bool quaternion3S = (type & Quaternion3S) != 0;
-        bool quaternion3SAngle = (type & Quaternion3SAngle) != 0;
-        bool quaternion4S = (type & Quaternion4S) != 0;
+        bool quaternionStored = (_type & QuaternionType) != 0;
+        bool quaternionNone = (_type & QuaternionNone) != 0;
+        bool quaternion3S = (_type & Quaternion3S) != 0;
+        bool quaternion3SAngle = (_type & Quaternion3SAngle) != 0;
+        bool quaternion4S = (_type & Quaternion4S) != 0;
         bool hasQuaternion = quaternionStored || quaternionNone || quaternion3S || quaternion3SAngle || quaternion4S;
 
         if ((quaternionStored ? 1 : 0) + (quaternionNone ? 1 : 0) + (quaternion3S ? 1 : 0) + (quaternion3SAngle ? 1 : 0) +
@@ -212,22 +217,22 @@ public sealed class ChannelArchetype
             floats += 4;
         }
 
-        float[] plain = new float[frames * floats];
+        float[] plain = new float[_frames * floats];
 
-        type &= ~Packed;
+        _type &= ~Packed;
         if (hasVector)
         {
-            type |= VectorType;
+            _type |= VectorType;
         }
         if (hasQuaternion)
         {
-            type |= QuaternionType;
+            _type |= QuaternionType;
         }
 
-        frameSize = GetFrameSize(type);
+        _frameSize = GetFrameSize(_type);
         if (timed)
         {
-            frameSize += 4;
+            _frameSize += 4;
         }
 
         int source = 0;
@@ -247,7 +252,7 @@ public sealed class ChannelArchetype
             return value * Fraction16;
         }
 
-        for (uint frame = 0; frame < frames; frame++)
+        for (uint frame = 0; frame < _frames; frame++)
         {
             if (timed)
             {
@@ -288,11 +293,11 @@ public sealed class ChannelArchetype
                 float z = NextFraction();
 
                 float w = 0.0f;
-                float m = z * z + y * y + x * x;
+                float lengthSquared = z * z + y * y + x * x;
 
-                if (m < 1.0f)
+                if (lengthSquared < 1.0f)
                 {
-                    w = (float)Math.Sqrt(1.0f - m);
+                    w = (float)Math.Sqrt(1.0f - lengthSquared);
                 }
 
                 plain[destination++] = w;
@@ -307,14 +312,14 @@ public sealed class ChannelArchetype
                 float z = NextFraction();
 
                 float w;
-                float m = z * z + y * y + x * x;
+                float length = z * z + y * y + x * x;
 
-                if (m > 0.0f)
+                if (length > 0.0f)
                 {
-                    m = (float)Math.Sqrt(m);
+                    length = (float)Math.Sqrt(length);
 
-                    float sine = (float)Math.Sin(MathConstants.Pi * m * 0.5);
-                    float scale = sine / m;
+                    float sine = (float)Math.Sin(MathConstants.Pi * length * 0.5);
+                    float scale = sine / length;
 
                     w = (float)Math.Sqrt(1.0 - sine * sine);
 
@@ -348,36 +353,36 @@ public sealed class ChannelArchetype
             }
         }
 
-        data = MemoryMarshal.AsBytes(plain.AsSpan()).ToArray();
+        _data = MemoryMarshal.AsBytes(plain.AsSpan()).ToArray();
         return true;
     }
 
     private float GetFrameTime(uint frame)
     {
-        if (captureRate >= 0.0f)
+        if (_captureRate >= 0.0f)
         {
-            return frame * captureRate;
+            return frame * _captureRate;
         }
-        return BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan((int)(frameSize * frame)));
+        return BinaryPrimitives.ReadSingleLittleEndian(_data.AsSpan((int)(_frameSize * frame)));
     }
 
     private ReadOnlySpan<float> GetFrameData(uint frame)
     {
-        int offset = (int)(frameSize * frame) + (captureRate < 0.0 ? 4 : 0);
-        return MemoryMarshal.Cast<byte, float>(data.AsSpan(offset, GetFrameSize(type)));
+        int offset = (int)(_frameSize * frame) + (_captureRate < 0.0 ? 4 : 0);
+        return MemoryMarshal.Cast<byte, float>(_data.AsSpan(offset, GetFrameSize(_type)));
     }
 
     private uint FindFrame(float time)
     {
-        if (captureRate > 0.0f)
+        if (_captureRate > 0.0f)
         {
-            uint last = frames - 1;
-            uint next = (uint)(time / captureRate) + 1;
+            uint last = _frames - 1;
+            uint next = (uint)(time / _captureRate) + 1;
             return next < last ? next : last;
         }
 
         uint low = 0;
-        uint high = frames - 1;
+        uint high = _frames - 1;
         uint middle = high / 2;
 
         while (low < high)
@@ -396,18 +401,18 @@ public sealed class ChannelArchetype
         return middle;
     }
 
-    public GenResult GetDataPair(float time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) =>
+    public GeneralResult GetDataPair(float time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) =>
         GetTimedDataPair(time, out baseValue, out nextValue, out _, out _, out ratio);
 
-    internal GenResult GetTimedDataPair(float time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float baseTime,
+    internal GeneralResult GetTimedDataPair(float time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float baseTime,
         out float nextTime, out float ratio)
     {
         baseValue = nextValue = default;
         baseTime = nextTime = ratio = 0.0f;
 
-        if (!(time >= 0.0 && time <= duration))
+        if (!(time >= 0.0 && time <= _duration))
         {
-            return GenResult.InvalidParameters;
+            return GeneralResult.InvalidParameters;
         }
 
         uint frame = FindFrame(time);
@@ -430,31 +435,31 @@ public sealed class ChannelArchetype
             baseValue = GetFrameData(frame - 1);
             nextValue = GetFrameData(frame);
         }
-        return GenResult.Ok;
+        return GeneralResult.Ok;
     }
 
-    internal GenResult GetDataAtExtreme(bool end, out ReadOnlySpan<float> value)
+    internal GeneralResult GetDataAtExtreme(bool end, out ReadOnlySpan<float> value)
     {
-        int position = end ? (int)frames - 1 : 0;
+        int position = end ? (int)_frames - 1 : 0;
         if (position < 0)
         {
             value = default;
-            return GenResult.Generic;
+            return GeneralResult.Generic;
         }
         value = GetFrameData((uint)position);
-        return GenResult.Ok;
+        return GeneralResult.Ok;
     }
 
-    internal GenResult GetEventsAtTime(float time, Span<AnimationEvent> output, out uint count)
+    internal GeneralResult GetEventsAtTime(float time, Span<AnimationEvent> output, out uint count)
     {
-        GenResult result = GenResult.Generic;
+        GeneralResult result = GeneralResult.Generic;
         count = 0;
 
-        if (type == Event)
+        if (_type == Event)
         {
-            result = GenResult.Ok;
+            result = GeneralResult.Ok;
 
-            for (uint frame = 0; frame < frames; frame++)
+            for (uint frame = 0; frame < _frames; frame++)
             {
                 if (time == GetFrameTime(frame))
                 {
@@ -464,7 +469,7 @@ public sealed class ChannelArchetype
                     }
                     else
                     {
-                        result = GenResult.Generic;
+                        result = GeneralResult.Generic;
                     }
                     count++;
                 }
@@ -473,41 +478,41 @@ public sealed class ChannelArchetype
         return result;
     }
 
-    internal GenResult GetEvents(float t0, float t1, Span<AnimationEvent> output, out uint count)
+    internal GeneralResult GetEvents(float startTime, float endTime, Span<AnimationEvent> output, out uint count)
     {
-        GenResult result = GenResult.Generic;
+        GeneralResult result = GeneralResult.Generic;
         count = 0;
 
-        if (type != Event)
+        if (_type != Event)
         {
             return result;
         }
 
-        result = GenResult.InvalidParameters;
+        result = GeneralResult.InvalidParameters;
 
-        float end = duration + EventTimeTolerance;
+        float end = _duration + EventTimeTolerance;
 
-        if (t0 >= -EventTimeTolerance && t0 <= end && t1 >= -EventTimeTolerance && t1 <= end && t0 != t1)
+        if (startTime >= -EventTimeTolerance && startTime <= end && endTime >= -EventTimeTolerance && endTime <= end && startTime != endTime)
         {
             int first;
             int last;
             int step;
 
-            if (t0 < t1)
+            if (startTime < endTime)
             {
                 step = 1;
                 first = last = -1;
 
-                for (int frame = 0; frame < (int)frames; frame++)
+                for (int frame = 0; frame < (int)_frames; frame++)
                 {
                     float time = GetFrameTime((uint)frame);
 
-                    if (time <= t0)
+                    if (time <= startTime)
                     {
                         first = frame;
                     }
 
-                    if (time < t1)
+                    if (time < endTime)
                     {
                         last = frame;
                     }
@@ -523,18 +528,18 @@ public sealed class ChannelArchetype
             else
             {
                 step = -1;
-                first = last = (int)frames;
+                first = last = (int)_frames;
 
-                for (int frame = (int)frames - 1; frame >= 0; frame--)
+                for (int frame = (int)_frames - 1; frame >= 0; frame--)
                 {
                     float time = GetFrameTime((uint)frame);
 
-                    if (time >= t0)
+                    if (time >= startTime)
                     {
                         first = frame;
                     }
 
-                    if (time > t1)
+                    if (time > endTime)
                     {
                         last = frame;
                     }
@@ -556,16 +561,16 @@ public sealed class ChannelArchetype
                 }
             }
 
-            result = GenResult.Ok;
+            result = GeneralResult.Ok;
         }
         return result;
     }
 
-    internal uint ReadEventType(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    internal uint ReadEventType(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(offset));
 
     private int GetEventDataOffset(uint frame)
     {
-        int offset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan((int)(frameSize * frame) + (captureRate < 0.0 ? 4 : 0)));
-        return (int)(frameSize * frames) + offset;
+        int offset = BinaryPrimitives.ReadInt32LittleEndian(_data.AsSpan((int)(_frameSize * frame) + (_captureRate < 0.0 ? 4 : 0)));
+        return (int)(_frameSize * _frames) + offset;
     }
 }

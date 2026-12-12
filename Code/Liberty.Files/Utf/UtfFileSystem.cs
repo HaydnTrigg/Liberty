@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using Liberty.Files.FileSystems;
 
 namespace Liberty.Files.Utf;
@@ -9,35 +8,35 @@ public sealed class UtfFileSystem : FileSystem
 {
     private const string AllFiles = "*.*";
 
-    private readonly UtfFileSystem archiveSystem;
-    private readonly ArchiveState state;
-    private readonly bool isDirectory;
-    private readonly UtfEntry baseEntry;
-    private readonly string fileName;
-    private string current = "\\";
+    private readonly UtfFileSystem _archiveSystem;
+    private readonly ArchiveState _state;
+    private readonly bool _isDirectory;
+    private readonly UtfEntry _baseEntry;
+    private readonly string _fileName;
+    private string _current = "\\";
 
     private UtfFileSystem(UtfArchive archive, FileSystemSource source, string fileName)
     {
-        archiveSystem = this;
-        state = new ArchiveState(archive, source);
-        baseEntry = archive.Root;
-        this.fileName = fileName;
+        _archiveSystem = this;
+        _state = new ArchiveState(archive, source);
+        _baseEntry = archive.Root;
+        _fileName = fileName;
         source.Parent.AddReference();
     }
 
     private UtfFileSystem(UtfFileSystem archiveSystem, UtfEntry baseEntry, string root)
     {
-        this.archiveSystem = archiveSystem;
-        state = archiveSystem.state;
-        isDirectory = true;
-        this.baseEntry = baseEntry;
-        fileName = root;
+        _archiveSystem = archiveSystem;
+        _state = archiveSystem._state;
+        _isDirectory = true;
+        _baseEntry = baseEntry;
+        _fileName = root;
         archiveSystem.AddReference();
     }
 
-    public UtfArchive Archive => state.Archive;
+    public UtfArchive Archive => _state.Archive;
 
-    public UtfEntry CurrentEntry => Archive.Find(current, baseEntry) ?? baseEntry;
+    public UtfEntry CurrentEntry => Archive.Find(_current, _baseEntry) ?? _baseEntry;
 
     internal static UtfFileSystem? Open(string fileName, FileSystem parent, nint parentHandle)
     {
@@ -47,15 +46,15 @@ public sealed class UtfFileSystem : FileSystem
         return archive != null ? new UtfFileSystem(archive, source, fileName) : null;
     }
 
-    public override GenResult CreateInstance(OpenDescription description, out FileSystem? created)
+    public override GeneralResult CreateInstance(OpenDescription description, out FileSystem? created)
     {
         nint handle = OpenChild(description);
         if (handle != InvalidHandle)
         {
-            GenResult result = FileSystemFactory.Create(description, archiveSystem, handle, out created);
-            if (result != GenResult.Ok)
+            GeneralResult result = FileSystemFactory.Create(description, _archiveSystem, handle, out created);
+            if (result != GeneralResult.Ok)
             {
-                archiveSystem.CloseHandle(handle);
+                _archiveSystem.CloseHandle(handle);
             }
             return result;
         }
@@ -64,35 +63,35 @@ public sealed class UtfFileSystem : FileSystem
         string path = "\\";
         if (description.FileName != null && !AbsolutePath(description.FileName, PathSize, out path))
         {
-            return GenResult.FileError;
+            return GeneralResult.FileError;
         }
-        UtfEntry? entry = description.FindHandle != InvalidHandle ? state.FoundEntry(description.FindHandle) :
-            Archive.Find(path, baseEntry);
+        UtfEntry? entry = description.FindHandle != InvalidHandle ? _state.FoundEntry(description.FindHandle) :
+            Archive.Find(path, _baseEntry);
         if (entry is UtfEntry found)
         {
             if (description.FindHandle != InvalidHandle && (description.FileName == null || !found.NameEquals(description.FileName)))
             {
-                return GenResult.InvalidParameters;
+                return GeneralResult.InvalidParameters;
             }
         }
-        else if (!isDirectory)
+        else if (!_isDirectory)
         {
-            entry = Archive.Find(path, baseEntry);
+            entry = Archive.Find(path, _baseEntry);
         }
         if (entry is not UtfEntry directory || !directory.IsDirectory)
         {
-            return GenResult.FileError;
+            return GeneralResult.FileError;
         }
         string root = Root + path;
-        created = new UtfFileSystem(archiveSystem, directory, root.EndsWith('\\') ? root[..^1] : root);
-        return GenResult.Ok;
+        created = new UtfFileSystem(_archiveSystem, directory, root.EndsWith('\\') ? root[..^1] : root);
+        return GeneralResult.Ok;
     }
 
     public override nint OpenChild(OpenDescription description)
     {
         string path = "";
         bool byName = description.FindHandle == InvalidHandle;
-        if (byName && isDirectory && (description.FileName == null || !AbsolutePath(description.FileName, PathSize, out path)))
+        if (byName && _isDirectory && (description.FileName == null || !AbsolutePath(description.FileName, PathSize, out path)))
         {
             return InvalidHandle;
         }
@@ -105,15 +104,15 @@ public sealed class UtfFileSystem : FileSystem
         UtfEntry? entry;
         if (byName)
         {
-            if (!isDirectory && (description.FileName == null || !AbsolutePath(description.FileName, PathSize, out path)))
+            if (!_isDirectory && (description.FileName == null || !AbsolutePath(description.FileName, PathSize, out path)))
             {
                 return InvalidHandle;
             }
-            entry = Archive.Find(path, baseEntry);
+            entry = Archive.Find(path, _baseEntry);
         }
         else
         {
-            entry = state.FoundEntry(description.FindHandle);
+            entry = _state.FoundEntry(description.FindHandle);
             if (entry is UtfEntry found && !found.IsDirectory &&
                 (description.FileName == null || !found.NameEquals(description.FileName)))
             {
@@ -124,16 +123,16 @@ public sealed class UtfFileSystem : FileSystem
         {
             return InvalidHandle;
         }
-        return state.OpenChild(file);
+        return _state.OpenChild(file);
     }
 
     public override bool CloseHandle(nint handle)
     {
-        if (isDirectory && handle == 0)
+        if (_isDirectory && handle == 0)
         {
             return false;
         }
-        if (state.CloseChild(handle))
+        if (_state.CloseChild(handle))
         {
             return true;
         }
@@ -147,7 +146,7 @@ public sealed class UtfFileSystem : FileSystem
         {
             return false;
         }
-        FileSystemSource source = state.Source;
+        FileSystemSource source = _state.Source;
         lock (source.Sync)
         {
             if (handle == 0)
@@ -158,7 +157,7 @@ public sealed class UtfFileSystem : FileSystem
                 }
                 return true;
             }
-            Child child = state.Children[(int)handle]!;
+            Child child = _state.Children[(int)handle]!;
             uint count = (uint)Math.Min(buffer.Length, Math.Max(child.Entry.Size - (long)child.Position, 0));
             int result = source.ReadAt(Archive.DataOffset(child.Entry) + child.Position, buffer[..(int)count]);
             if (result < 0)
@@ -180,15 +179,15 @@ public sealed class UtfFileSystem : FileSystem
         }
         if (handle == 0)
         {
-            FileSystemSource source = state.Source;
+            FileSystemSource source = _state.Source;
             lock (source.Sync)
             {
                 return source.Parent.SetPosition(source.Handle, distance, distanceHigh, method, out newHigh);
             }
         }
-        lock (state.Source.Sync)
+        lock (_state.Source.Sync)
         {
-            Child child = state.Children[(int)handle]!;
+            Child child = _state.Children[(int)handle]!;
             uint size = child.Entry.Size;
             uint position = method switch
             {
@@ -209,44 +208,44 @@ public sealed class UtfFileSystem : FileSystem
         {
             return InvalidValue;
         }
-        lock (state.Source.Sync)
+        lock (_state.Source.Sync)
         {
-            return state.Children[(int)handle]!.Entry.Size;
+            return _state.Children[(int)handle]!.Entry.Size;
         }
     }
 
-    public override nint FindFirst(string pattern, out FindData data)
+    public override nint FindFirst(string pattern, out FindData match)
     {
-        data = default;
+        match = default;
         if (!AbsolutePath(pattern, PathSize, out string path))
         {
             return InvalidHandle;
         }
         int separator = path.LastIndexOf('\\');
-        UtfEntry directory = baseEntry;
+        UtfEntry directory = _baseEntry;
         if (separator > 0)
         {
-            if (Archive.Find(path[..separator], baseEntry) is not UtfEntry found || !found.IsDirectory)
+            if (Archive.Find(path[..separator], _baseEntry) is not UtfEntry found || !found.IsDirectory)
             {
                 return InvalidHandle;
             }
             directory = found;
         }
-        nint find = state.OpenFind(directory.FirstChildOffset, path[(separator + 1)..]);
-        if (!FindNext(find, out data))
+        nint find = _state.OpenFind(directory.FirstChildOffset, path[(separator + 1)..]);
+        if (!FindNext(find, out match))
         {
-            state.CloseFind(find);
+            _state.CloseFind(find);
             return InvalidHandle;
         }
         return find;
     }
 
-    public override bool FindNext(nint find, out FindData data)
+    public override bool FindNext(nint find, out FindData match)
     {
-        data = default;
-        lock (state.Source.Sync)
+        match = default;
+        lock (_state.Source.Sync)
         {
-            if (state.GetFind(find) is not Find search)
+            if (_state.GetFind(find) is not Find search)
             {
                 return false;
             }
@@ -257,8 +256,8 @@ public sealed class UtfFileSystem : FileSystem
                 {
                     continue;
                 }
-                data = new FindData(entry.Attributes, entry.Name);
-                search.Previous = entry;
+                match = new FindData(entry.Attributes, entry.Name);
+                search.LastMatch = entry;
                 search.Next = entry.NextOffset;
                 return true;
             }
@@ -268,7 +267,7 @@ public sealed class UtfFileSystem : FileSystem
 
     public override void FindClose(nint find)
     {
-        state.CloseFind(find);
+        _state.CloseFind(find);
     }
 
     public override uint GetAttributes(string name)
@@ -277,7 +276,7 @@ public sealed class UtfFileSystem : FileSystem
         {
             return 0;
         }
-        if (Archive.Find(path, baseEntry) is not UtfEntry entry)
+        if (Archive.Find(path, _baseEntry) is not UtfEntry entry)
         {
             return InvalidValue;
         }
@@ -290,15 +289,15 @@ public sealed class UtfFileSystem : FileSystem
         {
             return false;
         }
-        if (Archive.Find(directory, baseEntry) is not UtfEntry entry || !entry.IsDirectory)
+        if (Archive.Find(directory, _baseEntry) is not UtfEntry entry || !entry.IsDirectory)
         {
             return false;
         }
-        current = directory.EndsWith('\\') ? directory : directory + "\\";
+        _current = directory.EndsWith('\\') ? directory : directory + "\\";
         return true;
     }
 
-    public override string GetFileName() => isDirectory ? fileName + current : fileName;
+    public override string GetFileName() => _isDirectory ? _fileName + _current : _fileName;
 
     public override byte[]? MapView(nint handle, uint offset, uint count)
     {
@@ -306,7 +305,7 @@ public sealed class UtfFileSystem : FileSystem
         {
             return null;
         }
-        FileSystemSource source = state.Source;
+        FileSystemSource source = _state.Source;
         if (handle == 0)
         {
             return source.Parent.MapView(source.Handle, offset, count);
@@ -314,7 +313,7 @@ public sealed class UtfFileSystem : FileSystem
         UtfEntry entry;
         lock (source.Sync)
         {
-            entry = state.Children[(int)handle]!.Entry;
+            entry = _state.Children[(int)handle]!.Entry;
         }
         count = count == 0 ? entry.Size : Math.Min(count, entry.Size);
         return source.Parent.MapView(source.Handle, offset + (uint)Archive.DataOffset(entry), count);
@@ -322,28 +321,28 @@ public sealed class UtfFileSystem : FileSystem
 
     protected override void Close()
     {
-        if (isDirectory)
+        if (_isDirectory)
         {
-            archiveSystem.Release();
+            _archiveSystem.Release();
             return;
         }
-        state.Source.Parent.CloseHandle(state.Source.Handle);
-        state.Source.Parent.Release();
+        _state.Source.Parent.CloseHandle(_state.Source.Handle);
+        _state.Source.Parent.Release();
     }
 
     private int PathSize => FileSystem.MaxPath - Root.Length;
 
-    private string Root => isDirectory ? fileName : "";
+    private string Root => _isDirectory ? _fileName : "";
 
     private bool CheckHandle(nint handle)
     {
-        if (isDirectory && handle == 0)
+        if (_isDirectory && handle == 0)
         {
             return false;
         }
-        lock (state.Source.Sync)
+        lock (_state.Source.Sync)
         {
-            if (state.IsOpen(handle))
+            if (_state.IsOpen(handle))
             {
                 return true;
             }
@@ -354,7 +353,7 @@ public sealed class UtfFileSystem : FileSystem
     private bool AbsolutePath(string input, int size, out string output)
     {
         output = "";
-        if (isDirectory)
+        if (_isDirectory)
         {
             size--;
         }
@@ -367,7 +366,7 @@ public sealed class UtfFileSystem : FileSystem
             output = FileNames.ToBackslashes(Truncate(input, size - 1));
             return true;
         }
-        string result = Truncate(current, size);
+        string result = Truncate(_current, size);
         bool resolved = true;
         if (input.StartsWith(".\\", StringComparison.Ordinal) || input.StartsWith("./", StringComparison.Ordinal))
         {
@@ -390,7 +389,7 @@ public sealed class UtfFileSystem : FileSystem
                 input = input[1..];
             }
         }
-        output = FileNames.ToBackslashes(Truncate(result + input, isDirectory ? size : size - 1));
+        output = FileNames.ToBackslashes(Truncate(result + input, _isDirectory ? size : size - 1));
         return resolved;
     }
 
@@ -407,7 +406,7 @@ public sealed class UtfFileSystem : FileSystem
     {
         public int Next { get; set; } = next;
 
-        public UtfEntry? Previous { get; set; }
+        public UtfEntry? LastMatch { get; set; }
 
         public string Pattern { get; } = pattern;
     }
@@ -476,7 +475,7 @@ public sealed class UtfFileSystem : FileSystem
         {
             lock (Source.Sync)
             {
-                return GetFind(find)?.Previous;
+                return GetFind(find)?.LastMatch;
             }
         }
 
@@ -496,25 +495,4 @@ public sealed class UtfFileSystem : FileSystem
     }
 
     internal const nint MappingFlag = 0x40000000;
-}
-
-internal sealed class FileSystemSource(FileSystem parent, nint handle) : IFileSource
-{
-    public Lock Sync { get; } = new();
-
-    public FileSystem Parent { get; } = parent;
-
-    public nint Handle { get; } = handle;
-
-    public int ReadAt(long offset, Span<byte> buffer)
-    {
-        lock (Sync)
-        {
-            if (Parent.SetPosition(Handle, (int)offset, (int)(offset >> 32), MoveMethod.Begin, out _) == FileSystem.InvalidValue)
-            {
-                return -1;
-            }
-            return Parent.Read(Handle, buffer, out uint read) ? (int)read : -1;
-        }
-    }
 }

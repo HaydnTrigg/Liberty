@@ -1,0 +1,17 @@
+namespace Liberty.Game.Content.MissionScripts;
+
+public class TrueCondition : TriggerCondition
+{
+    public override void Read(IniFileReader ini)
+    {
+    }
+
+    public TrueCondition(MissionBase? mission) : base(mission)
+    {
+    }
+
+    public override bool Test(int @event, object? data)
+    {
+        return true;
+    }
+}

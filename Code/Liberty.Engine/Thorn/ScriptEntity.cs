@@ -4,18 +4,9 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Thorn;
 
-internal sealed class ThornScene
-{
-    public Transform Transform = Transform.Identity;
-
-    public Axis Up = Axis.X;
-
-    public Axis Front = Axis.X;
-}
-
 internal abstract class ScriptEntity
 {
-    private static readonly Comparison<string> NoCaseOrder = (left, right) =>
+    private static readonly Comparison<string> s_noCaseOrder = (left, right) =>
     {
         int length = Math.Min(left.Length, right.Length);
         for (int index = 0; index < length; index++)
@@ -45,7 +36,7 @@ internal abstract class ScriptEntity
 
     public Matrix3 InitialOrientation { get; private set; }
 
-    public SortedDictionary<string, string> UserStrings { get; } = new(Comparer<string>.Create(NoCaseOrder));
+    public SortedDictionary<string, string> UserStrings { get; } = new(Comparer<string>.Create(s_noCaseOrder));
 
     public ThornEntityType Type => Data.EntityType;
 
@@ -85,56 +76,56 @@ internal abstract class ScriptEntity
 
     public Vector GetPosition()
     {
-        ThornEntity data = Data;
+        ThornEntity entityData = Data;
         if (GeoControl != null)
         {
-            GeoControl.GetPosition(ref data.Position);
+            GeoControl.GetPosition(ref entityData.Position);
             if (Scene != null)
             {
                 Transform inverse = Scene.Transform.Inverse();
-                data.Position = inverse * data.Position;
+                entityData.Position = inverse * entityData.Position;
             }
         }
-        return data.Position;
+        return entityData.Position;
     }
 
     public Matrix3 GetOrientation()
     {
-        ThornEntity data = Data;
+        ThornEntity entityData = Data;
         if (GeoControl != null)
         {
-            GeoControl.GetOrientation(ref data.Orientation);
+            GeoControl.GetOrientation(ref entityData.Orientation);
             if (Scene != null)
             {
                 Transform inverse = Scene.Transform.Inverse();
-                data.Orientation = inverse.Orientation * data.Orientation;
+                entityData.Orientation = inverse.Orientation * entityData.Orientation;
             }
         }
-        return data.Orientation;
+        return entityData.Orientation;
     }
 
     protected void SetCommonData(ThornEntity entity)
     {
-        ThornEntity data = Data;
-        data.EntityType = entity.EntityType;
-        data.Orientation = entity.Orientation;
-        data.Position = entity.Position;
-        data.LightGroup = entity.LightGroup;
-        data.SortGroup = entity.SortGroup;
-        data.UserFlag = entity.UserFlag;
-        data.Flags = entity.Flags;
-        data.Label = entity.Label;
-        data.TemplateName = entity.TemplateName;
+        ThornEntity entityData = Data;
+        entityData.EntityType = entity.EntityType;
+        entityData.Orientation = entity.Orientation;
+        entityData.Position = entity.Position;
+        entityData.LightGroup = entity.LightGroup;
+        entityData.SortGroup = entity.SortGroup;
+        entityData.UserFlag = entity.UserFlag;
+        entityData.Flags = entity.Flags;
+        entityData.Label = entity.Label;
+        entityData.TemplateName = entity.TemplateName;
 
         if (Scene != null)
         {
             Transform inverse = Scene.Transform.Inverse();
-            data.Position = inverse * data.Position;
-            data.Orientation = inverse.Orientation * data.Orientation;
+            entityData.Position = inverse * entityData.Position;
+            entityData.Orientation = inverse.Orientation * entityData.Orientation;
         }
 
-        InitialPosition = data.Position;
-        InitialOrientation = data.Orientation;
+        InitialPosition = entityData.Position;
+        InitialOrientation = entityData.Orientation;
     }
 
     protected static T? Query<T>(object component) where T : class => component as T;

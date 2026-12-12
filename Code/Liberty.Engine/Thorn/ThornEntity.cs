@@ -37,38 +37,3 @@ public class ThornEntity
         UserFlag = other.UserFlag;
     }
 }
-
-public sealed class ThornCompoundEntity : ThornEntity
-{
-    public float FloorHeight;
-}
-
-public sealed class ThornCameraEntity : ThornEntity
-{
-    public ThornCameraProperties Props;
-}
-
-public sealed class ThornLightEntity : ThornEntity
-{
-    public ThornLightProperties Props;
-}
-
-public sealed class ThornSoundEntity : ThornEntity
-{
-    public ThornAudioProperties Props;
-}
-
-public sealed class ThornSceneEntity : ThornEntity
-{
-    public SceneEntityProperties Props;
-}
-
-public sealed class ThornMotionPathEntity : ThornEntity
-{
-    public MotionPathProps Props;
-}
-
-public sealed class ThornPSysEntity : ThornEntity
-{
-    public float SParam;
-}

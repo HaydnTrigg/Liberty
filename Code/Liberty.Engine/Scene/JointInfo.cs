@@ -3,25 +3,6 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Scene;
 
-public enum JointType
-{
-    None = -1,
-
-    Fixed,
-
-    Prismatic,
-
-    Revolute,
-
-    Cylindrical,
-
-    Spherical,
-
-    Translational,
-
-    Loose,
-}
-
 public struct JointInfo
 {
     public const int FloatCount = 22;
@@ -71,31 +52,31 @@ public struct JointInfo
 
     public static JointType GetTypeFromName(string name)
     {
-        if (Is(name, "Fix"))
+        if (NamesMatch(name, "Fix"))
         {
             return JointType.Fixed;
         }
-        if (Is(name, "Pris"))
+        if (NamesMatch(name, "Pris"))
         {
             return JointType.Prismatic;
         }
-        if (Is(name, "Rev"))
+        if (NamesMatch(name, "Rev"))
         {
             return JointType.Revolute;
         }
-        if (Is(name, "Cyl"))
+        if (NamesMatch(name, "Cyl"))
         {
             return JointType.Cylindrical;
         }
-        if (Is(name, "Sphere"))
+        if (NamesMatch(name, "Sphere"))
         {
             return JointType.Spherical;
         }
-        if (Is(name, "Trans"))
+        if (NamesMatch(name, "Trans"))
         {
             return JointType.Translational;
         }
-        if (Is(name, "Loose"))
+        if (NamesMatch(name, "Loose"))
         {
             return JointType.Loose;
         }
@@ -114,5 +95,5 @@ public struct JointInfo
         floats[21] = Max1;
     }
 
-    private static bool Is(string name, string typeName) => string.Equals(name, typeName, StringComparison.OrdinalIgnoreCase);
+    private static bool NamesMatch(string name, string typeName) => string.Equals(name, typeName, StringComparison.OrdinalIgnoreCase);
 }

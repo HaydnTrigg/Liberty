@@ -5,28 +5,15 @@ using Liberty.Platform.Interop;
 
 namespace Liberty.Platform;
 
-public delegate bool WindowMessageHandler(nint window, uint message, long wParam, long lParam, ref long result);
-
-public delegate bool KeyMessageHandler(nint window, uint message, long wParam, long lParam);
-
-public sealed class WindowHandlers(WindowMessageHandler? message, KeyMessageHandler? keyMessage, Action? beforePump)
-{
-    public WindowMessageHandler? Message { get; } = message;
-
-    public KeyMessageHandler? KeyMessage { get; } = keyMessage;
-
-    public Action? BeforePump { get; } = beforePump;
-}
-
 public sealed class GameWindow
 {
     public const string Name = "Liberty";
 
     private const uint WindowStyle = User32.StyleCaption | User32.StyleSystemMenu | User32.StyleMinimizeBox | User32.StyleClipChildren;
 
-    private static WindowHandlers? handlers;
+    private static WindowHandlers? s_handlers;
 
-    private bool applicationActive = true;
+    private bool _applicationActive = true;
 
     private GameWindow(nint handle)
     {
@@ -69,7 +56,7 @@ public sealed class GameWindow
         {
             throw new InvalidOperationException("The game window exists already.");
         }
-        handlers = windowHandlers;
+        s_handlers = windowHandlers;
 
         nint instance = Kernel32.GetModuleHandleW(null);
         User32.RegisterWindowClass(Name, User32.ClassDoubleClicks, instance, icon, User32.LoadCursorW(0, User32.IdcArrow),
@@ -82,12 +69,12 @@ public sealed class GameWindow
         if (!fullscreen)
         {
             x = y = User32.UseDefault;
-            Rect frame = new() { Right = width, Bottom = height };
-            if (User32.AdjustWindowRectExForDpi(ref frame, WindowStyle, false, 0, User32.GetDpiForSystem()))
+            Rect frameAroundClientArea = new() { Right = width, Bottom = height };
+            if (User32.AdjustWindowRectExForDpi(ref frameAroundClientArea, WindowStyle, false, 0, User32.GetDpiForSystem()))
             {
-                width = frame.Right - frame.Left;
+                width = frameAroundClientArea.Right - frameAroundClientArea.Left;
             }
-            height = frame.Bottom - frame.Top;
+            height = frameAroundClientArea.Bottom - frameAroundClientArea.Top;
         }
 
         nint handle = User32.CreateWindowExW(0, Name, Name, WindowStyle, x, y, width, height, 0, 0, instance, 0);
@@ -116,7 +103,7 @@ public sealed class GameWindow
 
             User32.SetWindowLongW(Handle, User32.StyleIndex, unchecked((int)User32.StylePopup));
             User32.SetWindowPos(Handle, 0, 0, 0, 0, 0, User32.SwpNoSize | User32.SwpNoMove | User32.SwpNoZOrder | User32.SwpFrameChanged);
-            User32.SetWindowPos(Handle, applicationActive ? User32.Topmost : User32.NotTopmost, monitor.Monitor.Left, monitor.Monitor.Top,
+            User32.SetWindowPos(Handle, _applicationActive ? User32.Topmost : User32.NotTopmost, monitor.Monitor.Left, monitor.Monitor.Top,
                 Math.Max(width, monitorWidth), Math.Max(height, monitorHeight), User32.SwpNoCopyBits);
             User32.ShowWindow(Handle, User32.ShowNormal);
             return;
@@ -139,10 +126,10 @@ public sealed class GameWindow
         {
             Main?.KeyDown?.Invoke((int)message.WParam);
         }
-        return handlers?.KeyMessage != null && handlers.KeyMessage(message.Window, message.Id, (long)message.WParam, message.LParam);
+        return s_handlers?.KeyMessage != null && s_handlers.KeyMessage(message.Window, message.Id, (long)message.WParam, message.LParam);
     }
 
-    internal static void BeforePump() => handlers?.BeforePump?.Invoke();
+    internal static void BeforePump() => s_handlers?.BeforePump?.Invoke();
 
     private Rect ClientRectangle()
     {
@@ -152,7 +139,7 @@ public sealed class GameWindow
 
     private void OnActivateApplication(bool active)
     {
-        applicationActive = active;
+        _applicationActive = active;
         if (IsFullscreen)
         {
             User32.SetWindowPos(Handle, active ? User32.Topmost : User32.NotTopmost, 0, 0, 0, 0,
@@ -171,7 +158,7 @@ public sealed class GameWindow
             }
 
             long handled = 0;
-            if (handlers?.Message != null && handlers.Message(window, message, (long)wParam, lParam, ref handled))
+            if (s_handlers?.Message != null && s_handlers.Message(window, message, (long)wParam, lParam, ref handled))
             {
                 return (nint)handled;
             }

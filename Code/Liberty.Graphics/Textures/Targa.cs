@@ -14,7 +14,7 @@ internal static class Targa
         {
             Span<byte> bytes = new byte[HeaderSize];
             file[..Math.Min(file.Length, HeaderSize)].CopyTo(bytes);
-            IdentSize = bytes[0];
+            IdLength = bytes[0];
             Palette = bytes[1];
             ImageType = bytes[2];
             ColorStart = BinaryPrimitives.ReadUInt16LittleEndian(bytes[3..]);
@@ -26,7 +26,7 @@ internal static class Targa
             Descriptor = bytes[17];
         }
 
-        public int IdentSize { get; }
+        public int IdLength { get; }
         public int Palette { get; }
         public int ImageType { get; }
         public int ColorStart { get; }
@@ -47,11 +47,11 @@ internal static class Targa
 
         public bool IsIndexed => (ImageType & 7) == 1;
 
-        public bool IsGrey => (ImageType & 7) == 3;
+        public bool IsGray => (ImageType & 7) == 3;
 
         public bool HasAlpha => IsIndexed ? BitsPerColor == 32 : BitsPerPixel == 32;
 
-        public int ColorCount => IsIndexed ? ColorStart + PaletteColors : IsGrey ? 256 : 0;
+        public int ColorCount => IsIndexed ? ColorStart + PaletteColors : IsGray ? 256 : 0;
     }
 
     public readonly record struct Image(PixelFormat Format, int Stride, byte[] Pixels, byte[] Palette);
@@ -67,7 +67,7 @@ internal static class Targa
         if (indexed)
         {
             int entryBytes = header.BitsPerColor >> 3;
-            int paletteStart = HeaderSize + header.IdentSize;
+            int paletteStart = HeaderSize + header.IdLength;
             for (int entry = 0; entry < 256; entry++)
             {
                 for (int component = 0; component < entryBytes; component++)
@@ -75,7 +75,7 @@ internal static class Targa
                     int index = entry * entryBytes + component;
                     if (index < palette.Length)
                     {
-                        palette[index] = At(file, paletteStart + entry * entryBytes + entryBytes - component - 1);
+                        palette[index] = ByteAt(file, paletteStart + entry * entryBytes + entryBytes - component - 1);
                     }
                 }
             }
@@ -83,7 +83,7 @@ internal static class Targa
 
         int stride = width * SurfaceFormats.Layout(SurfaceFormats.FromPixelFormat(format)).Bytes;
         byte[] pixels = new byte[Math.Max(0, height * stride)];
-        int start = HeaderSize + header.IdentSize + (indexed ? header.ColorCount * 3 : 0);
+        int start = HeaderSize + header.IdLength + (indexed ? header.ColorCount * 3 : 0);
         int rowBytes = indexed ? width : stride;
         for (int row = 0; row < height; row++)
         {
@@ -93,7 +93,7 @@ internal static class Targa
             {
                 for (int column = 0; column < rowBytes; column++)
                 {
-                    pixels[destination + rowBytes - column - 1] = At(file, source + column);
+                    pixels[destination + rowBytes - column - 1] = ByteAt(file, source + column);
                 }
             }
             else
@@ -104,7 +104,7 @@ internal static class Targa
         return new Image(format, stride, pixels, palette);
     }
 
-    private static byte At(ReadOnlySpan<byte> file, int index) => index >= 0 && index < file.Length ? file[index] : (byte)0;
+    private static byte ByteAt(ReadOnlySpan<byte> file, int index) => index >= 0 && index < file.Length ? file[index] : (byte)0;
 
     private static void Copy(ReadOnlySpan<byte> file, int offset, Span<byte> destination)
     {

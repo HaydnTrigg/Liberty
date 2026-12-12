@@ -39,11 +39,11 @@ public sealed class SphereMeshData
             Log.Warning("SphereMeshArchetype: load: no sides! invalid sphere file?");
         }
         uint[] ids = new uint[sides];
-        for (int i = 0; i < ids.Length; i++)
+        for (int side = 0; side < ids.Length; side++)
         {
-            if (MeshFile.Read(sphere, $"M{i}") is byte[] name)
+            if (MeshFile.Read(sphere, $"M{side}") is byte[] name)
             {
-                ids[i] = DacomCrc.Compute(name.AsSpan(0, Math.Min(name.Length, MeshFile.MaterialNameLength - 1)));
+                ids[side] = DacomCrc.Compute(name.AsSpan(0, Math.Min(name.Length, MeshFile.MaterialNameLength - 1)));
             }
             else
             {

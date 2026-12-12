@@ -6,9 +6,9 @@ public sealed class EngineInstance
 {
     private const float DirtyRadius = -1.0f;
 
-    private Transform jointTransform = Transform.Identity;
-    private float boundingSphereRadius = DirtyRadius;
-    private Vector boundingSphereCenter;
+    private Transform _jointTransform = Transform.Identity;
+    private float _boundingSphereRadius = DirtyRadius;
+    private Vector _boundingSphereCenter;
 
     internal EngineInstance(int id, EngineArchetype archetype)
     {
@@ -97,8 +97,8 @@ public sealed class EngineInstance
         }
         else
         {
-            boundingSphereRadius = radius;
-            boundingSphereCenter = center;
+            _boundingSphereRadius = radius;
+            _boundingSphereCenter = center;
         }
 
         SetDirtyBoundingSphere(dontRecurse);
@@ -110,9 +110,9 @@ public sealed class EngineInstance
     {
         EngineInstance? instance = dirtySelfAlso ? this : Parent;
 
-        while (instance != null && instance.boundingSphereRadius != DirtyRadius)
+        while (instance != null && instance._boundingSphereRadius != DirtyRadius)
         {
-            instance.boundingSphereRadius = DirtyRadius;
+            instance._boundingSphereRadius = DirtyRadius;
             instance = instance.Parent;
         }
     }
@@ -125,10 +125,10 @@ public sealed class EngineInstance
             return;
         }
 
-        if (boundingSphereRadius > 0.0f)
+        if (_boundingSphereRadius > 0.0f)
         {
-            radius = boundingSphereRadius;
-            center = boundingSphereCenter;
+            radius = _boundingSphereRadius;
+            center = _boundingSphereCenter;
             return;
         }
 
@@ -188,19 +188,19 @@ public sealed class EngineInstance
 
         compoundCenter = rootTransform.InverseRotateTranslate(compoundCenter);
 
-        radius = boundingSphereRadius = compoundRadius;
-        center = boundingSphereCenter = compoundCenter;
+        radius = _boundingSphereRadius = compoundRadius;
+        center = _boundingSphereCenter = compoundCenter;
     }
 
     internal void UpdateJoint()
     {
         if (Parent != null)
         {
-            bool changed = Joint.GetTransform(ref jointTransform, false);
+            bool changed = Joint.GetTransform(ref _jointTransform, false);
 
             Transform parentTransform = Parent.Handler!.GetTransform(Parent.Id);
 
-            Handler!.SetTransform(Id, parentTransform * jointTransform);
+            Handler!.SetTransform(Id, parentTransform * _jointTransform);
 
             if (changed)
             {
@@ -225,7 +225,7 @@ public sealed class EngineInstance
         }
     }
 
-    private static float Min(float a, float b) => b < a ? b : a;
+    private static float Min(float left, float right) => right < left ? right : left;
 
-    private static float Max(float a, float b) => a < b ? b : a;
+    private static float Max(float left, float right) => left < right ? right : left;
 }

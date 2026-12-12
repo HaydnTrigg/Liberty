@@ -2,42 +2,24 @@ using System;
 
 namespace Liberty.Graphics;
 
-public readonly partial record struct VertexItem(ReadOnlyMemory<byte> Data, int Size, int Stride, ReadOnlyMemory<uint> Indices, int Count)
-{
-    internal ReadOnlySpan<byte> Of(int vertex, bool indexed, int stride, int size)
-    {
-        int element = indexed ? (int)Indices.Span[vertex] : vertex;
-        return Data.Span.Slice(element * stride, size);
-    }
-}
-
-[Flags]
-public enum VertexDescriptionFlags : uint
-{
-    None = 0,
-
-    ArrayOfStructures = 1 << 1,
-
-    Indexed = 1 << 2,
-}
-
 public sealed class VertexBufferDescription
 {
     public const int MapChannels = 2;
 
-    private const int Rhw = 1 << 0;
+    private const int RhwBit = 1 << 0;
     private const int NormalBit = 1 << 1;
-    private const int Color1 = 1 << 3;
-    private const int Map0 = 1 << 4;
-    private const int Map1 = 1 << 5;
+    private const int DiffuseBit = 1 << 2;
+    private const int SpecularBit = 1 << 3;
+    private const int FirstMapBit = 1 << 4;
+    private const int SecondMapBit = 1 << 5;
 
-    private const VertexFormat FormatPN = VertexFormat.Xyz | VertexFormat.Normal;
-    private const VertexFormat FormatPNU = FormatPN | VertexFormat.Texture1;
-    private const VertexFormat FormatPNCU = FormatPN | VertexFormat.Diffuse | VertexFormat.Texture1;
-    private const VertexFormat FormatPNUU = FormatPN | VertexFormat.Texture2;
-    private const VertexFormat FormatPNCUU = FormatPN | VertexFormat.Diffuse | VertexFormat.Texture2;
+    private const VertexFormat PositionNormal = VertexFormat.Xyz | VertexFormat.Normal;
+    private const VertexFormat PositionNormalMap = PositionNormal | VertexFormat.Texture1;
+    private const VertexFormat PositionNormalDiffuseMap = PositionNormal | VertexFormat.Diffuse | VertexFormat.Texture1;
+    private const VertexFormat PositionNormalTwoMaps = PositionNormal | VertexFormat.Texture2;
+    private const VertexFormat PositionNormalDiffuseTwoMaps = PositionNormal | VertexFormat.Diffuse | VertexFormat.Texture2;
 
-    private readonly VertexItem[] mapCoordinates = new VertexItem[MapChannels];
+    private readonly VertexItem[] _mapCoordinates = new VertexItem[MapChannels];
 
     public VertexDescriptionFlags Flags { get; set; }
 
@@ -47,7 +29,7 @@ public sealed class VertexBufferDescription
 
     public VertexItem Colors { get; set; }
 
-    public Span<VertexItem> MapCoordinates => mapCoordinates;
+    public Span<VertexItem> MapCoordinates => _mapCoordinates;
 
     public VertexFormat Format { get; set; }
 
@@ -100,13 +82,13 @@ public sealed class VertexBufferDescription
     {
         (bool color, int sets) = (Format, format, indexed) switch
         {
-            (FormatPN, FormatPNCUU, true) => (false, 0),
-            (FormatPN, FormatPNUU, true) => (false, 0),
-            (FormatPN, FormatPNU, true) => (false, 0),
-            (FormatPNU, FormatPNCUU, _) => (false, 1),
-            (FormatPNU, FormatPNUU, _) => (false, 1),
-            (FormatPNCU, FormatPNCUU, true) => (true, 1),
-            (FormatPNUU, FormatPNCUU, _) => (false, 2),
+            (PositionNormal, PositionNormalDiffuseTwoMaps, true) => (false, 0),
+            (PositionNormal, PositionNormalTwoMaps, true) => (false, 0),
+            (PositionNormal, PositionNormalMap, true) => (false, 0),
+            (PositionNormalMap, PositionNormalDiffuseTwoMaps, _) => (false, 1),
+            (PositionNormalMap, PositionNormalTwoMaps, _) => (false, 1),
+            (PositionNormalDiffuseMap, PositionNormalDiffuseTwoMaps, true) => (true, 1),
+            (PositionNormalTwoMaps, PositionNormalDiffuseTwoMaps, _) => (false, 2),
             _ => (false, -1),
         };
         if (sets < 0)
@@ -125,14 +107,14 @@ public sealed class VertexBufferDescription
             CopyItems(destination, format, start, count, indexed, first);
             return;
         }
-        if ((index & Rhw) != 0 || ((index & Color1) != 0 && (index & (Color1 >> 1)) == 0) || ((index & Map1) != 0 && (index & Map0) == 0))
+        if ((index & RhwBit) != 0 || ((index & SpecularBit) != 0 && (index & DiffuseBit) == 0) || ((index & SecondMapBit) != 0 && (index & FirstMapBit) == 0))
         {
             return;
         }
-        int sets = (index & Map1) != 0 ? 2 : (index & Map0) != 0 ? 1 : 0;
+        int sets = (index & SecondMapBit) != 0 ? 2 : (index & FirstMapBit) != 0 ? 1 : 0;
         bool normal = (index & NormalBit) != 0;
-        bool color = (index & (Color1 >> 1)) != 0;
-        bool fixedLayout = normal && (index & Color1) == 0 && (indexed
+        bool color = (index & DiffuseBit) != 0;
+        bool fixedLayout = normal && (index & SpecularBit) == 0 && (indexed
             ? (!color || sets == 1)
             : (!color && sets == 1));
         if (fixedLayout)
@@ -153,9 +135,9 @@ public sealed class VertexBufferDescription
         }
         uint bits = (uint)format;
         int index = (int)((bits >> 8) & 0x03) << 4;
-        if (index == Map1)
+        if (index == SecondMapBit)
         {
-            index = Map1 | Map0;
+            index = SecondMapBit | FirstMapBit;
         }
         index |= (int)((bits >> 6) & 0x03) << 2;
         index |= (int)((bits >> 4) & 0x01) << 1;
@@ -171,15 +153,15 @@ public sealed class VertexBufferDescription
         for (int vertex = start; vertex < start + count; vertex++)
         {
             Span<byte> output = destination.Slice((vertex - first) * size, size);
-            Positions.Of(vertex, indexed, 12, 12).CopyTo(output);
-            Normals.Of(vertex, indexed, 12, 12).CopyTo(output[12..]);
+            Positions.BytesOf(vertex, indexed, 12, 12).CopyTo(output);
+            Normals.BytesOf(vertex, indexed, 12, 12).CopyTo(output[12..]);
             if (color)
             {
-                Colors.Of(vertex, indexed, 4, 4).CopyTo(output[colorOffset..]);
+                Colors.BytesOf(vertex, indexed, 4, 4).CopyTo(output[colorOffset..]);
             }
             for (int set = 0; set < sets; set++)
             {
-                mapCoordinates[set].Of(vertex, indexed, 8, 8).CopyTo(output[(mapOffset + set * 8)..]);
+                _mapCoordinates[set].BytesOf(vertex, indexed, 8, 8).CopyTo(output[(mapOffset + set * 8)..]);
             }
         }
     }
@@ -198,13 +180,13 @@ public sealed class VertexBufferDescription
         for (int vertex = start; vertex < start + count; vertex++)
         {
             Span<byte> output = destination.Slice((vertex - first) * size, size);
-            Positions.Of(vertex, indexed, Positions.Stride, 12).CopyTo(output);
+            Positions.BytesOf(vertex, indexed, Positions.Stride, 12).CopyTo(output);
             int offset = positionSize;
             if (normal)
             {
                 if (sourceNormal)
                 {
-                    Normals.Of(vertex, indexed, Normals.Stride, 12).CopyTo(output[offset..]);
+                    Normals.BytesOf(vertex, indexed, Normals.Stride, 12).CopyTo(output[offset..]);
                 }
                 offset += 12;
             }
@@ -212,7 +194,7 @@ public sealed class VertexBufferDescription
             {
                 if (sourceColor)
                 {
-                    Colors.Of(vertex, indexed, Colors.Stride, 4).CopyTo(output[offset..]);
+                    Colors.BytesOf(vertex, indexed, Colors.Stride, 4).CopyTo(output[offset..]);
                 }
                 offset += 4;
             }
@@ -225,8 +207,8 @@ public sealed class VertexBufferDescription
                 int slot = format.TextureSetSize(set) * 4;
                 if (set < sourceSets)
                 {
-                    VertexItem coordinates = mapCoordinates[set];
-                    coordinates.Of(vertex, indexed, coordinates.Stride, Math.Min(coordinates.Size, slot)).CopyTo(output[offset..]);
+                    VertexItem coordinates = _mapCoordinates[set];
+                    coordinates.BytesOf(vertex, indexed, coordinates.Stride, Math.Min(coordinates.Size, slot)).CopyTo(output[offset..]);
                 }
                 offset += slot;
             }

@@ -1,69 +1,8 @@
 using System;
 using Liberty.Engine.Mathematics;
-using Liberty.Engine.Scene;
 using Liberty.Graphics;
-using Liberty.Rendering.Interop;
 
 namespace Liberty.Rendering.Materials;
-
-public sealed class UVBone
-{
-    public float PlaneDistance;
-
-    public float XToUScale;
-
-    public float YToVScale;
-
-    public float MinimumDu;
-
-    public float MaximumDu;
-
-    public float MinimumDv;
-
-    public float MaximumDv;
-
-    public bool GetUVOffset(in Vector look, out float du, out float dv)
-    {
-        float u = XToUScale * look.X * PlaneDistance;
-        float v = look.Y * YToVScale * PlaneDistance;
-        du = 0;
-        dv = 0;
-        bool result = Math.Abs(u) > 1e-4 || Math.Abs(v) > 1e-4;
-        if (result)
-        {
-            if (u < MinimumDu)
-            {
-                u = MinimumDu;
-            }
-            else if (u > MaximumDu)
-            {
-                u = MaximumDu;
-            }
-            if (v < MinimumDv)
-            {
-                v = MinimumDv;
-            }
-            else if (v > MaximumDv)
-            {
-                v = MaximumDv;
-            }
-            du = u;
-            dv = v;
-        }
-        return result;
-    }
-}
-
-public sealed class UVBoneContext
-{
-    public UVBone? UVBone;
-
-    public Transform BoneTransform = Transform.Identity;
-
-    public nint BoneInstance = -1;
-
-    public IEngineServices? Engine;
-}
 
 public sealed class EyeMaterial : MaterialBase
 {
@@ -83,7 +22,7 @@ public sealed class EyeMaterial : MaterialBase
         TextureAddressV,
     }
 
-    private static readonly MaterialOption[] OptionTable =
+    private static readonly MaterialOption[] s_optionTable =
     [
         FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
         FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
@@ -99,18 +38,18 @@ public sealed class EyeMaterial : MaterialBase
 
     public override string TypeName => Type;
 
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
-    protected override MaterialOption[] Options => OptionTable;
+    protected override MaterialOption[] Options => s_optionTable;
 
     public override bool Apply(MaterialContext? context)
     {
         base.Apply(context);
-        SetStageTexture(0, textures[0]);
+        SetStageTexture(0, Textures[0]);
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(alphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        if (context?.ComponentContext is UVBoneContext uv && uv.UVBone != null && GetUVOffset(uv, out float du, out float dv))
+        SetRenderStates(AlphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
+        if (context?.ComponentContext is UVBoneContext boneContext && boneContext.UVBone != null && GetUVOffset(boneContext, out float uOffset, out float vOffset))
         {
             Span<float> offset = new float[16];
             offset.Clear();
@@ -118,10 +57,10 @@ public sealed class EyeMaterial : MaterialBase
             offset[5] = 1.0f;
             offset[10] = 1.0f;
             offset[15] = 1.0f;
-            offset[2] = du;
-            offset[6] = dv;
-            pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
-            pipeline.SetTextureTransform(0, offset);
+            offset[2] = uOffset;
+            offset[6] = vOffset;
+            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
+            Pipeline.SetTextureTransform(0, offset);
         }
         return true;
     }
@@ -130,7 +69,7 @@ public sealed class EyeMaterial : MaterialBase
     {
         if (context != null)
         {
-            pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
+            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
             SetColorVertex(context, false);
         }
         return true;
@@ -138,27 +77,27 @@ public sealed class EyeMaterial : MaterialBase
 
     protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
     {
-        Option.AmbientColor => new(ref material.Ambient),
-        Option.DiffuseColor => new(ref material.Diffuse),
-        Option.EmissiveColor => new(ref material.Emissive),
-        Option.SpecularColor => new(ref material.Specular),
-        Option.SpecularPower => new(ref material.Power),
-        Option.Opacity => new(ref material.Diffuse.W),
-        Option.TextureName => new(ref textures[0].Name),
-        Option.TextureWrapMode => new(ref textures[0].WrapMode),
-        Option.TextureAddressU => new(ref textures[0].AddressU),
-        Option.TextureAddressV => new(ref textures[0].AddressV),
+        Option.AmbientColor => new(ref Material.Ambient),
+        Option.DiffuseColor => new(ref Material.Diffuse),
+        Option.EmissiveColor => new(ref Material.Emissive),
+        Option.SpecularColor => new(ref Material.Specular),
+        Option.SpecularPower => new(ref Material.Power),
+        Option.Opacity => new(ref Material.Diffuse.W),
+        Option.TextureName => new(ref Textures[0].Name),
+        Option.TextureWrapMode => new(ref Textures[0].WrapMode),
+        Option.TextureAddressU => new(ref Textures[0].AddressU),
+        Option.TextureAddressV => new(ref Textures[0].AddressV),
         _ => default,
     };
 
-    private static bool GetUVOffset(UVBoneContext uv, out float du, out float dv)
+    private static bool GetUVOffset(UVBoneContext boneContext, out float uOffset, out float vOffset)
     {
-        Vector look = uv.BoneTransform.Orientation.GetK();
-        nint parent = uv.Engine?.GetParent(uv.BoneInstance) ?? -1;
+        Vector look = boneContext.BoneTransform.Orientation.GetK();
+        nint parent = boneContext.Engine?.GetParent(boneContext.BoneInstance) ?? -1;
         if (parent != -1)
         {
-            look = Matrix3.TransposeMultiply(uv.Engine!.GetTransform(parent).Orientation, look);
+            look = Matrix3.TransposeMultiply(boneContext.Engine!.GetTransform(parent).Orientation, look);
         }
-        return uv.UVBone!.GetUVOffset(look, out du, out dv);
+        return boneContext.UVBone!.GetUVOffset(look, out uOffset, out vOffset);
     }
 }

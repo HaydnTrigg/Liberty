@@ -1,0 +1,27 @@
+namespace Liberty.Game.Content.Directives;
+
+public class NpcDelayDirective : NpcDirective
+{
+    public override int GetDirectiveType()
+    {
+        return NpcDirectiveType.Delay;
+    }
+
+    public ShipAi.DelayDirective Operation = new();
+
+    public override bool Execute(NpcDirectives? npc)
+    {
+        NpcDirective.SetDefaultPriority(Operation, npc);
+        return npc!.SubmitDirective(Operation);
+    }
+
+    public void SetDelay(float delay)
+    {
+        Operation.Time = delay;
+    }
+
+    public override void Read(IniFileReader ini)
+    {
+        Operation.Time = ini.GetValueFloat(0);
+    }
+}

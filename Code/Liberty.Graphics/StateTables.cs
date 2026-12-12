@@ -2,8 +2,6 @@ using Liberty.Files.Profile;
 
 namespace Liberty.Graphics;
 
-internal readonly record struct StateDefault(uint State, string Key, uint Value);
-
 internal static class StateTables
 {
     public static readonly StateDefault[] RenderStates =
@@ -45,9 +43,9 @@ internal static class StateTables
         new(141, "COLORVERTEX", 0),
         new(142, "LOCALVIEWER", 0),
         new(143, "NORMALIZENORMALS", 0),
-        new(145, "DIFFUSEMATERIALSOURCE", D3D8Values.MaterialSourceColor1),
-        new(146, "SPECULARMATERIALSOURCE", D3D8Values.MaterialSourceColor2),
-        new(147, "AMBIENTMATERIALSOURCE", D3D8Values.MaterialSourceColor2),
+        new(145, "DIFFUSEMATERIALSOURCE", D3D8Values.MaterialSourceDiffuse),
+        new(146, "SPECULARMATERIALSOURCE", D3D8Values.MaterialSourceSpecular),
+        new(147, "AMBIENTMATERIALSOURCE", D3D8Values.MaterialSourceSpecular),
         new(148, "EMISSIVEMATERIALSOURCE", D3D8Values.MaterialSourceMaterial),
         new(168, "COLORWRITEENABLE", 0xF),
         new(171, "BLENDOP", D3D8Values.BlendOperationAdd),

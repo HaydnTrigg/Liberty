@@ -8,17 +8,15 @@ using Liberty.Platform.Interop;
 
 namespace Liberty.Platform;
 
-public sealed record PlatformOptions(string Program, bool Client);
-
 public static class Platform
 {
     public static PlatformOptions? Options { get; private set; }
 
     public const string SpewFileName = "FLSpew.txt";
 
-    public static CultureInfo UserCulture => userCulture ?? CultureInfo.CurrentCulture;
+    public static CultureInfo UserCulture => s_userCulture ?? CultureInfo.CurrentCulture;
 
-    private static CultureInfo? userCulture;
+    private static CultureInfo? s_userCulture;
 
     public static void Start(PlatformOptions options)
     {
@@ -46,7 +44,7 @@ public static class Platform
 
     public static void UseInvariantCulture()
     {
-        userCulture ??= CultureInfo.CurrentCulture;
+        s_userCulture ??= CultureInfo.CurrentCulture;
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -87,5 +85,3 @@ public static class Platform
         return new MemoryStatus(status.TotalPhysical, status.AvailableVirtual);
     }
 }
-
-public readonly record struct MemoryStatus(ulong TotalPhysical, ulong AvailableVirtual);

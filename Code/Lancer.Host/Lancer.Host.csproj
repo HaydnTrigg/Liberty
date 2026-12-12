@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <RootNamespace>Liberty.Lancer</RootNamespace>
     <OutputType>Exe</OutputType>
     <AssemblyName>Lancer</AssemblyName>
     <ApplicationIcon>ico103.ico</ApplicationIcon>
@@ -35,11 +36,12 @@
                 Log.LogError("{0} is not a PE image", Program);
                 return false;
             }
-            stream.Position = header + 4 + 18;
+            int characteristicsPosition = header + 4 + 18;
+            stream.Position = characteristicsPosition;
             ushort characteristics = reader.ReadUInt16();
             if ((characteristics & 0x0020) == 0)
             {
-                stream.Position = header + 4 + 18;
+                stream.Position = characteristicsPosition;
                 new BinaryWriter(stream).Write((ushort)(characteristics | 0x0020));
             }
         }

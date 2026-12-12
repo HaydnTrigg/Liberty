@@ -4,14 +4,14 @@ namespace Liberty.Graphics.Textures;
 
 internal sealed class TextureReference
 {
-    private double totalTime;
+    private double _totalTime;
 
     public TextureReference(TextureObject texture)
     {
         Texture = texture;
         if (Math.Abs(FramesPerSecond) > 0.00001)
         {
-            totalTime = (double)(texture.Frames.Count / FramesPerSecond) - 0.000001;
+            _totalTime = (double)(texture.Frames.Count / FramesPerSecond) - 0.000001;
         }
     }
 
@@ -39,12 +39,12 @@ internal sealed class TextureReference
         {
             case TexturePlayMode.Looped:
                 FrameTime += seconds;
-                time = FrameTime % totalTime;
+                time = FrameTime % _totalTime;
                 break;
 
             case TexturePlayMode.OneTime:
                 FrameTime += seconds;
-                time = Math.Max(Math.Min(FrameTime, totalTime), 0);
+                time = Math.Max(Math.Min(FrameTime, _totalTime), 0);
                 break;
         }
         SetFrameTime((float)time);

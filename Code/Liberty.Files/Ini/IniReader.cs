@@ -6,28 +6,28 @@ namespace Liberty.Files.Ini;
 
 public sealed class IniReader
 {
-    private readonly IniFile file;
+    private readonly IniFile _file;
 
     private IniReader(IniFile file)
     {
-        this.file = file;
+        _file = file;
     }
 
     public const int StateSize = IniFile.StateSize;
 
-    public string FileName => file.FileName;
+    public string FileName => _file.FileName;
 
-    public bool IsEnd => file.IsEnd;
+    public bool IsEnd => _file.IsEnd;
 
-    public string Header => Latin1(file.Header);
+    public string Header => FromLatin1(_file.Header);
 
-    public string Name => Latin1(file.Name);
+    public string Name => FromLatin1(_file.Name);
 
-    public string Value => Latin1(file.GetValue());
+    public string Value => FromLatin1(_file.GetValue());
 
-    public string Line => Latin1(file.GetLine());
+    public string Line => FromLatin1(_file.GetLine());
 
-    public uint ParameterCount => file.ParameterCount;
+    public uint ParameterCount => _file.ParameterCount;
 
     public static IniReader? Open(string path)
     {
@@ -50,32 +50,32 @@ public sealed class IniReader
     public static IniReader? FromText(ReadOnlySpan<byte> text) =>
         text.Length == 0 ? null : new IniReader(new TextIniFile(text, ""));
 
-    public void Reset() => file.Reset();
+    public void Reset() => _file.Reset();
 
-    public bool ReadHeader() => file.ReadHeader();
+    public bool ReadHeader() => _file.ReadHeader();
 
-    public bool ReadValue() => file.ReadValue();
+    public bool ReadValue() => _file.ReadValue();
 
-    public bool IsEmpty(uint index) => file.IsEmpty(index);
+    public bool IsEmpty(uint index) => _file.IsEmpty(index);
 
-    public bool GetBool(uint index) => file.GetBool(index);
+    public bool GetBool(uint index) => _file.GetBool(index);
 
-    public int GetInt(uint index) => file.GetInt(index);
+    public int GetInt(uint index) => _file.GetInt(index);
 
-    public float GetFloat(uint index) => file.GetFloat(index);
+    public float GetFloat(uint index) => _file.GetFloat(index);
 
-    public string GetString(uint index) => Latin1(file.GetString(index));
+    public string GetString(uint index) => FromLatin1(_file.GetString(index));
 
-    public void GetState(Span<byte> state) => file.GetState(state);
+    public void GetState(Span<byte> state) => _file.GetState(state);
 
-    public void SetState(ReadOnlySpan<byte> state) => file.SetState(state);
+    public void SetState(ReadOnlySpan<byte> state) => _file.SetState(state);
 
-    public static string StringIndex(string text, uint index) =>
-        Encoding.Latin1.GetString(CNumbers.StringIndex(Encoding.Latin1.GetBytes(text), index));
+    public static string CommaSeparatedField(string text, uint index) =>
+        Encoding.Latin1.GetString(Numbers.CommaSeparatedField(Encoding.Latin1.GetBytes(text), index));
 
-    public static double ParseNumber(string text) => CNumbers.ParseNumber(Encoding.Latin1.GetBytes(text));
+    public static double ParseNumber(string text) => Numbers.ParseNumber(Encoding.Latin1.GetBytes(text));
 
-    public static bool IsNumber(string text) => CNumbers.IsNumber(Encoding.Latin1.GetBytes(text));
+    public static bool IsNumber(string text) => Numbers.IsNumber(Encoding.Latin1.GetBytes(text));
 
-    private static string Latin1(CText text) => Encoding.Latin1.GetString(text.Span);
+    private static string FromLatin1(Text text) => Encoding.Latin1.GetString(text.Span);
 }

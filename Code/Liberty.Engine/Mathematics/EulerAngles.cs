@@ -6,42 +6,42 @@ public static class EulerAngles
 {
     private const float FloatEpsilon = 1.192092896e-07f;
 
-    public static void FromMatrix(out float x, out float y, out float z, in Matrix3 r, bool negate)
+    public static void FromMatrix(out float xAngle, out float yAngle, out float zAngle, in Matrix3 rotation, bool negate)
     {
-        Vector i = r.GetI();
-        Vector j = r.GetJ();
-        Vector k = r.GetK();
+        Vector iAxis = rotation.GetI();
+        Vector jAxis = rotation.GetJ();
+        Vector kAxis = rotation.GetK();
 
-        float cy = (float)Math.Sqrt(i.X * i.X + i.Y * i.Y);
-
-        if (cy > 16 * FloatEpsilon)
+        float cosineY = (float)Math.Sqrt(iAxis.X * iAxis.X + iAxis.Y * iAxis.Y);
+        bool iAxisNotAlongZ = cosineY > 16 * FloatEpsilon;
+        if (iAxisNotAlongZ)
         {
             if (negate)
             {
-                x = (float)Math.Atan2(j.Z, -k.Z);
-                y = (float)Math.Atan2(-i.Z, -cy);
-                z = (float)Math.Atan2(i.Y, -i.X);
+                xAngle = (float)Math.Atan2(jAxis.Z, -kAxis.Z);
+                yAngle = (float)Math.Atan2(-iAxis.Z, -cosineY);
+                zAngle = (float)Math.Atan2(iAxis.Y, -iAxis.X);
             }
             else
             {
-                x = (float)Math.Atan2(j.Z, k.Z);
-                y = (float)Math.Atan2(-i.Z, cy);
-                z = (float)Math.Atan2(i.Y, i.X);
+                xAngle = (float)Math.Atan2(jAxis.Z, kAxis.Z);
+                yAngle = (float)Math.Atan2(-iAxis.Z, cosineY);
+                zAngle = (float)Math.Atan2(iAxis.Y, iAxis.X);
             }
         }
         else
         {
             if (negate)
             {
-                x = (float)Math.Atan2(k.Y, -j.Y);
-                y = (float)Math.Atan2(i.Z, -cy);
+                xAngle = (float)Math.Atan2(kAxis.Y, -jAxis.Y);
+                yAngle = (float)Math.Atan2(iAxis.Z, -cosineY);
             }
             else
             {
-                x = (float)Math.Atan2(-k.Y, j.Y);
-                y = (float)Math.Atan2(-i.Z, cy);
+                xAngle = (float)Math.Atan2(-kAxis.Y, jAxis.Y);
+                yAngle = (float)Math.Atan2(-iAxis.Z, cosineY);
             }
-            z = 0;
+            zAngle = 0;
         }
     }
 }

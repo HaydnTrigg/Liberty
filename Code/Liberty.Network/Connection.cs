@@ -12,69 +12,69 @@ internal sealed class Connection
 {
     private readonly record struct Outgoing(byte[] Bytes, bool IsMessage);
 
-    private readonly Socket socket;
-    private readonly NetworkStream stream;
-    private readonly Lock sync = new();
-    private readonly List<Outgoing> queue = [];
-    private readonly CancellationTokenSource stopping = new();
-    private readonly long[] queueHistory = [1000, 1000, 1000];
-    private Action<Connection, FrameKind, byte[]>? received;
-    private Action<Connection>? closed;
-    private bool writing;
-    private bool closing;
-    private int isClosed;
-    private long queuedBytes;
-    private long bytesSent;
-    private long bytesReceived;
-    private long messagesSent;
-    private long messagesReceived;
-    private long lastSend = Environment.TickCount64;
-    private long lastReceive = Environment.TickCount64;
-    private long closeStart;
-    private long lastHistory = Environment.TickCount64;
-    private long bytesSentAtHistory;
-    private long throughput;
-    private double linkSaturation;
+    private readonly Socket _socket;
+    private readonly NetworkStream _stream;
+    private readonly Lock _sync = new();
+    private readonly List<Outgoing> _queue = [];
+    private readonly CancellationTokenSource _stopping = new();
+    private readonly long[] _queueHistory = [1000, 1000, 1000];
+    private Action<Connection, FrameKind, byte[]>? _received;
+    private Action<Connection>? _closed;
+    private bool _writing;
+    private bool _closing;
+    private int _isClosed;
+    private long _queuedBytes;
+    private long _bytesSent;
+    private long _bytesReceived;
+    private long _messagesSent;
+    private long _messagesReceived;
+    private long _lastSendTime = Environment.TickCount64;
+    private long _lastReceiveTime = Environment.TickCount64;
+    private long _closeStartTime;
+    private long _lastSampleTime = Environment.TickCount64;
+    private long _bytesSentAtLastSample;
+    private long _throughput;
+    private double _linkSaturation;
 
     public Connection(Socket socket)
     {
-        this.socket = socket;
-        stream = new NetworkStream(socket, ownsSocket: true);
+        _socket = socket;
+        _stream = new NetworkStream(socket, ownsSocket: true);
     }
 
     public uint Id { get; set; }
 
-    public long LastReceive => Interlocked.Read(ref lastReceive);
+    public long LastReceiveTime => Interlocked.Read(ref _lastReceiveTime);
 
     public double LinkSaturation
     {
         get
         {
-            lock (sync)
+            lock (_sync)
             {
-                return linkSaturation;
+                return _linkSaturation;
             }
         }
     }
 
     public async Task WriteFrameAsync(byte[] frame, CancellationToken cancellation)
     {
-        await stream.WriteAsync(frame, cancellation).ConfigureAwait(false);
-        Interlocked.Add(ref bytesSent, frame.Length);
+        await _stream.WriteAsync(frame, cancellation).ConfigureAwait(false);
+        Interlocked.Add(ref _bytesSent, frame.Length);
     }
 
     public async Task<(FrameKind Kind, byte[] Body)> ReadFrameAsync(CancellationToken cancellation)
     {
-        (FrameKind Kind, byte[] Body) frame = await FrameCodec.ReadAsync(stream, cancellation).ConfigureAwait(false);
-        Interlocked.Add(ref bytesReceived, Protocol.FrameHeaderSize + frame.Body.Length);
-        Interlocked.Exchange(ref lastReceive, Environment.TickCount64);
+        (FrameKind Kind, byte[] Body) frame = await FrameCodec.ReadAsync(_stream, cancellation).ConfigureAwait(false);
+        Interlocked.Add(ref _bytesReceived, Protocol.FrameHeaderSize + frame.Body.Length);
+        Interlocked.Exchange(ref _lastReceiveTime, Environment.TickCount64);
         return frame;
     }
 
     public void Start(Action<Connection, FrameKind, byte[]> onReceived, Action<Connection> onClosed)
     {
-        received = onReceived;
-        closed = onClosed;
+        _received = onReceived;
+        _closed = onClosed;
         _ = ReceiveLoopAsync();
         _ = KeepAliveLoopAsync();
     }
@@ -86,82 +86,82 @@ internal sealed class Connection
             Log.Error($"A message of {message.Length} bytes is too big to send.");
             return false;
         }
-        return Enqueue(new Outgoing(message, IsMessage: true), last: false);
+        return Enqueue(new Outgoing(message, IsMessage: true), isLast: false);
     }
 
-    public bool SendFrame(byte[] frame) => Enqueue(new Outgoing(frame, IsMessage: false), last: false);
+    public bool SendFrame(byte[] frame) => Enqueue(new Outgoing(frame, IsMessage: false), isLast: false);
 
     public void Close(GoodbyeReason reason) =>
-        Enqueue(new Outgoing(FrameCodec.Frame(FrameKind.Goodbye, (byte)reason), IsMessage: false), last: true);
+        Enqueue(new Outgoing(FrameCodec.Frame(FrameKind.Goodbye, (byte)reason), IsMessage: false), isLast: true);
 
     public void Abort()
     {
-        if (Interlocked.Exchange(ref isClosed, 1) != 0)
+        if (Interlocked.Exchange(ref _isClosed, 1) != 0)
         {
             return;
         }
-        stopping.Cancel();
-        socket.Dispose();
-        closed?.Invoke(this);
+        _stopping.Cancel();
+        _socket.Dispose();
+        _closed?.Invoke(this);
     }
 
-    public ConnectionStats Stats()
+    public ConnectionStatistics GetStatistics()
     {
-        lock (sync)
+        lock (_sync)
         {
-            return new ConnectionStats(Interlocked.Read(ref bytesSent), Interlocked.Read(ref bytesReceived),
-                Interlocked.Read(ref messagesSent), Interlocked.Read(ref messagesReceived), throughput,
-                queuedBytes);
+            return new ConnectionStatistics(Interlocked.Read(ref _bytesSent), Interlocked.Read(ref _bytesReceived),
+                Interlocked.Read(ref _messagesSent), Interlocked.Read(ref _messagesReceived), _throughput,
+                _queuedBytes);
         }
     }
 
     public bool UpdateQueueHistory(long now)
     {
-        lock (sync)
+        lock (_sync)
         {
-            long elapsed = now - lastHistory;
+            long elapsed = now - _lastSampleTime;
             if (elapsed <= 1000)
             {
                 return false;
             }
-            lastHistory = now;
+            _lastSampleTime = now;
 
-            long total = queuedBytes + queueHistory[0] + queueHistory[1];
-            queueHistory[2] = queueHistory[1];
-            queueHistory[1] = queueHistory[0];
-            queueHistory[0] = queuedBytes;
-            linkSaturation = total / 3 * 0.0005;
+            long total = _queuedBytes + _queueHistory[0] + _queueHistory[1];
+            _queueHistory[2] = _queueHistory[1];
+            _queueHistory[1] = _queueHistory[0];
+            _queueHistory[0] = _queuedBytes;
+            _linkSaturation = total / 3 * 0.0005;
 
-            long sent = Interlocked.Read(ref bytesSent);
-            throughput = (sent - bytesSentAtHistory) * 1000 / elapsed;
-            bytesSentAtHistory = sent;
+            long sent = Interlocked.Read(ref _bytesSent);
+            _throughput = (sent - _bytesSentAtLastSample) * 1000 / elapsed;
+            _bytesSentAtLastSample = sent;
             return true;
         }
     }
 
-    private bool Enqueue(Outgoing entry, bool last)
+    private bool Enqueue(Outgoing entry, bool isLast)
     {
-        lock (sync)
+        lock (_sync)
         {
-            if (closing || isClosed != 0)
+            if (_closing || _isClosed != 0)
             {
                 return false;
             }
-            if (last)
+            if (isLast)
             {
-                closing = true;
-                closeStart = Environment.TickCount64;
+                _closing = true;
+                _closeStartTime = Environment.TickCount64;
             }
-            queue.Add(entry);
+            _queue.Add(entry);
             if (entry.IsMessage)
             {
-                queuedBytes += entry.Bytes.Length;
+                _queuedBytes += entry.Bytes.Length;
             }
-            if (writing)
+            if (_writing)
             {
                 return true;
             }
-            writing = true;
+            _writing = true;
         }
         ThreadPool.UnsafeQueueUserWorkItem(static connection => _ = connection.WriteLoopAsync(), this, preferLocal: false);
         return true;
@@ -174,15 +174,15 @@ internal sealed class Connection
             while (true)
             {
                 Outgoing[] entries;
-                lock (sync)
+                lock (_sync)
                 {
-                    if (queue.Count == 0)
+                    if (_queue.Count == 0)
                     {
-                        writing = false;
+                        _writing = false;
                         return;
                     }
-                    entries = queue.ToArray();
-                    queue.Clear();
+                    entries = _queue.ToArray();
+                    _queue.Clear();
                 }
 
                 List<byte[]> batch = [];
@@ -210,13 +210,13 @@ internal sealed class Connection
                 }
                 await WriteBatchAsync(batch).ConfigureAwait(false);
 
-                lock (sync)
+                lock (_sync)
                 {
-                    queuedBytes -= messageBytes;
+                    _queuedBytes -= messageBytes;
                 }
                 if (goodbye)
                 {
-                    socket.Shutdown(SocketShutdown.Send);
+                    _socket.Shutdown(SocketShutdown.Send);
                     return;
                 }
             }
@@ -234,15 +234,15 @@ internal sealed class Connection
             return;
         }
         await WriteAsync(FrameCodec.Batch(batch)).ConfigureAwait(false);
-        Interlocked.Add(ref messagesSent, batch.Count);
+        Interlocked.Add(ref _messagesSent, batch.Count);
         batch.Clear();
     }
 
     private async Task WriteAsync(byte[] frame)
     {
-        await stream.WriteAsync(frame, stopping.Token).ConfigureAwait(false);
-        Interlocked.Add(ref bytesSent, frame.Length);
-        Interlocked.Exchange(ref lastSend, Environment.TickCount64);
+        await _stream.WriteAsync(frame, _stopping.Token).ConfigureAwait(false);
+        Interlocked.Add(ref _bytesSent, frame.Length);
+        Interlocked.Exchange(ref _lastSendTime, Environment.TickCount64);
     }
 
     private async Task ReceiveLoopAsync()
@@ -251,14 +251,14 @@ internal sealed class Connection
         {
             while (true)
             {
-                (FrameKind kind, byte[] body) = await ReadFrameAsync(stopping.Token).ConfigureAwait(false);
+                (FrameKind kind, byte[] body) = await ReadFrameAsync(_stopping.Token).ConfigureAwait(false);
                 switch (kind)
                 {
                     case FrameKind.Batch:
                         foreach (byte[] message in FrameCodec.ReadBatch(body))
                         {
-                            Interlocked.Increment(ref messagesReceived);
-                            received!(this, FrameKind.Batch, message);
+                            Interlocked.Increment(ref _messagesReceived);
+                            _received!(this, FrameKind.Batch, message);
                         }
                         break;
                     case FrameKind.KeepAlive:
@@ -267,7 +267,7 @@ internal sealed class Connection
                         Abort();
                         return;
                     default:
-                        received!(this, kind, body);
+                        _received!(this, kind, body);
                         break;
                 }
             }
@@ -288,28 +288,28 @@ internal sealed class Connection
         using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(250));
         try
         {
-            while (await timer.WaitForNextTickAsync(stopping.Token).ConfigureAwait(false))
+            while (await timer.WaitForNextTickAsync(_stopping.Token).ConfigureAwait(false))
             {
                 long now = Environment.TickCount64;
                 bool idle;
-                lock (sync)
+                lock (_sync)
                 {
-                    if (closing)
+                    if (_closing)
                     {
-                        if (now - closeStart > Protocol.CloseTimeout)
+                        if (now - _closeStartTime > Protocol.CloseTimeout)
                         {
                             break;
                         }
                         continue;
                     }
-                    idle = !writing;
+                    idle = !_writing;
                 }
-                if (now - LastReceive > Protocol.DeadTimeout)
+                if (now - LastReceiveTime > Protocol.DeadTimeout)
                 {
                     Log.Warning($"Connection {Id}: nothing arrived for {Protocol.DeadTimeout / 1000} seconds; closed.");
                     break;
                 }
-                if (idle && now - Interlocked.Read(ref lastSend) >= Protocol.KeepAliveInterval)
+                if (idle && now - Interlocked.Read(ref _lastSendTime) >= Protocol.KeepAliveInterval)
                 {
                     SendFrame(FrameCodec.Frame(FrameKind.KeepAlive));
                 }

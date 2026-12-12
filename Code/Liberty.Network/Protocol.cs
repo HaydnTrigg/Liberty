@@ -16,9 +16,9 @@ internal static class Protocol
 
     public const int CompressMinimum = 32;
 
-    public const int MaxEnumResponse = 1024;
+    public const int MaxEnumerationResponse = 1024;
 
-    public const int MaxText = 259;
+    public const int MaxTextLength = 259;
 
     public const ushort DefaultPort = 2302;
 
@@ -35,36 +35,4 @@ internal static class Protocol
     public const int PingInterval = 1000;
 
     public const int CloseTimeout = 2000;
-}
-
-internal enum FrameKind : byte
-{
-    Hello = 1,
-
-    Welcome = 2,
-
-    Reject = 3,
-
-    Batch = 4,
-
-    Ping = 5,
-
-    Pong = 6,
-
-    KeepAlive = 7,
-
-    Goodbye = 8,
-}
-
-internal enum RejectReason : byte
-{
-    SessionFull = 1,
-    InvalidPassword = 2,
-    WrongProtocol = 3,
-}
-
-internal enum GoodbyeReason : byte
-{
-    Kicked = 1,
-    Leaving = 2,
 }

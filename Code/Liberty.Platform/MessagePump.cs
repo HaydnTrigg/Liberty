@@ -4,14 +4,14 @@ namespace Liberty.Platform;
 
 public static class MessagePump
 {
-    private static bool quit;
-    private static int quitCode;
+    private static bool s_quit;
+    private static int s_quitCode;
 
     public static bool Pump(out int exitCode)
     {
-        if (quit)
+        if (s_quit)
         {
-            exitCode = quitCode;
+            exitCode = s_quitCode;
             return false;
         }
         GameWindow.BeforePump();
@@ -19,9 +19,9 @@ public static class MessagePump
         {
             if (User32.GetMessageW(out message, 0, 0, 0) == 0)
             {
-                quit = true;
-                quitCode = (int)message.WParam;
-                exitCode = quitCode;
+                s_quit = true;
+                s_quitCode = (int)message.WParam;
+                exitCode = s_quitCode;
                 return false;
             }
             if (GameWindow.FilterMessage(message))

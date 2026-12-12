@@ -91,8 +91,8 @@ public struct Vector : IEquatable<Vector>
         return x * x <= squared && y * y <= squared && z * z <= squared;
     }
 
-    public static Vector Lerp(in Vector a, in Vector b, float t) =>
-        new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
+    public static Vector Lerp(in Vector start, in Vector end, float fraction) =>
+        new(start.X + (end.X - start.X) * fraction, start.Y + (end.Y - start.Y) * fraction, start.Z + (end.Z - start.Z) * fraction);
 
-    public static Vector Reflection(in Vector n, in Vector e) => n * (Dot(n, e) * 2.0f) - e;
+    public static Vector Reflection(in Vector normal, in Vector direction) => normal * (Dot(normal, direction) * 2.0f) - direction;
 }

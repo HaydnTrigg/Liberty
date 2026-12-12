@@ -1,7 +1,7 @@
-using Liberty.Engine.Cameras;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Meshes;
 using Liberty.Engine.Scene;
@@ -9,36 +9,6 @@ using Liberty.Files.Utf;
 using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
-
-[Flags]
-public enum RenderFlags : uint
-{
-    None = 0,
-
-    RelativeLod = 0x0008,
-
-    TranslateFirst = 0x0010,
-
-    TransformLocal = 0x0020,
-
-    LocalScale = TranslateFirst | TransformLocal,
-
-    DontRecurseTransform = 0x0040,
-
-    SameLod = 0x0080,
-
-    DontCullFrustum = 0x0100,
-
-    DontCullFaces = 0x0200,
-
-    DontClip = 0x1000,
-
-    DontRenderChildren = 0x2000,
-
-    DontSort = 0x4000,
-
-    NoVertexBuffer = 0x8000,
-}
 
 public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderComponent> components)
 {
@@ -51,12 +21,12 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
     private const float SimpleNearDistance = 0.0f;
     private const float SimpleFarDistance = 1000000.0f;
 
-    private readonly Dictionary<nint, RenderArchetype> archetypes = [];
+    private readonly Dictionary<nint, RenderArchetype> _archetypes = [];
 
     public void CreateArchetype(nint archetype, UtfEntry directory)
     {
         RenderArchetype renderArchetype = new();
-        if (!archetypes.TryAdd(archetype, renderArchetype))
+        if (!_archetypes.TryAdd(archetype, renderArchetype))
         {
             return;
         }
@@ -64,12 +34,12 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         {
             return;
         }
-        archetypes.Remove(archetype);
+        _archetypes.Remove(archetype);
     }
 
     public void DestroyArchetype(nint archetype)
     {
-        if (archetypes.Remove(archetype, out RenderArchetype? renderArchetype))
+        if (_archetypes.Remove(archetype, out RenderArchetype? renderArchetype))
         {
             foreach (RenderLevel level in renderArchetype.Levels)
             {
@@ -78,9 +48,9 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         }
     }
 
-    public object? QueryArchetype(nint archetype, Type type) =>
+    public object? QueryArchetype(nint archetype, Type interfaceType) =>
         Find(archetype) is RenderArchetype renderArchetype && renderArchetype.Current is RenderLevel level
-            ? level.Component.QueryArchetype(level.Archetype, type) : null;
+            ? level.Component.QueryArchetype(level.Archetype, interfaceType) : null;
 
     public void CreateInstance(nint instance, nint archetype)
     {
@@ -121,9 +91,9 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         }
     }
 
-    public object? QueryInstance(nint instance, Type type) =>
+    public object? QueryInstance(nint instance, Type interfaceType) =>
         InstanceArchetype(instance) is RenderArchetype renderArchetype && renderArchetype.Current is RenderLevel level
-            ? level.Component.QueryInstance(instance, level.Archetype, type) : null;
+            ? level.Component.QueryInstance(instance, level.Archetype, interfaceType) : null;
 
     public bool GetBoundingBox(nint archetype, float lodFraction, Span<float> box) =>
         Find(archetype)?.AtDistance(lodFraction) is RenderLevel level && level.Component.GetBoundingBox(level.Archetype, box);
@@ -191,11 +161,12 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
             else if ((flags & RenderFlags.RelativeLod) != 0)
             {
                 ViewPane pane = camera.Pane;
-                float halfWidth = (pane.X1 - pane.X0 + 1) / 2;
-                float hpc = camera.Hpc;
+                float halfWidth = (pane.Right - pane.Left + 1) / 2;
+                float horizontalProjectionConstant = camera.HorizontalProjectionConstant;
                 float zNear = camera.ZNear;
                 componentFlags &= ~RenderFlags.RelativeLod;
-                lod = renderArchetype.LevelAt(halfWidth / (zNear * hpc) / maxScale * depth * lodFraction);
+                float zoomCorrectedDistance = halfWidth / (zNear * horizontalProjectionConstant) / maxScale * depth * lodFraction;
+                lod = renderArchetype.LevelAt(zoomCorrectedDistance);
             }
             else if (levelCount > 0)
             {
@@ -359,7 +330,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         return false;
     }
 
-    private RenderArchetype? Find(nint archetype) => archetypes.GetValueOrDefault(archetype);
+    private RenderArchetype? Find(nint archetype) => _archetypes.GetValueOrDefault(archetype);
 
     private RenderArchetype? InstanceArchetype(nint instance)
     {
@@ -367,7 +338,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         return archetype == -1 ? null : Find(archetype);
     }
 
-    private static float Max(float a, float b) => a < b ? b : a;
+    private static float Max(float first, float second) => first < second ? second : first;
 
     private readonly record struct RenderLevel(object Archetype, IRenderComponent Component);
 

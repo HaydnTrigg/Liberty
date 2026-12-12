@@ -5,37 +5,39 @@ namespace Liberty.Audio.Decoding;
 
 internal sealed class StreamDecoder
 {
-    private readonly byte[] file;
-    private readonly WaveFile wave;
-    private readonly Mp3Decoder? mp3;
-    private readonly short[] frame = new short[Mp3Decoder.MaxSamplesPerFrame];
-    private int position;
-    private readonly int dataEnd;
-    private int pendingOffset;
-    private int pendingBytes;
-    private int skipRemaining;
-    private long passBytes;
+    private readonly byte[] _file;
+    private readonly WaveFile _wave;
+    private readonly Mp3Decoder? _mp3Decoder;
+    private readonly short[] _frame = new short[Mp3Decoder.MaxSamplesPerFrame];
+    private int _position;
+    private readonly int _dataEnd;
+    private int _pendingOffset;
+    private int _pendingBytes;
+    private int _skipRemaining;
+    private long _passBytes;
 
     private StreamDecoder(byte[] file, WaveFile wave)
     {
-        this.file = file;
-        this.wave = wave;
+        _file = file;
+        _wave = wave;
         if (wave.FormatTag == WaveFile.Mp3Format)
         {
-            mp3 = new Mp3Decoder();
+            _mp3Decoder = new Mp3Decoder();
             BitsPerSample = 16;
-            dataEnd = wave.DataOffset + Mp3Decoder.WithoutTag(wave.Data(file)).Length;
+            _dataEnd = wave.DataOffset + Mp3Decoder.WithoutTag(wave.Data(file)).Length;
         }
         else
         {
             BitsPerSample = wave.BitsPerSample;
-            dataEnd = wave.DataOffset + wave.DataLength;
+            _dataEnd = wave.DataOffset + wave.DataLength;
         }
         SeekToStart();
     }
 
-    public int Channels => wave.Channels;
-    public int SamplesPerSecond => wave.SamplesPerSecond;
+    public int Channels => _wave.Channels;
+
+    public int SamplesPerSecond => _wave.SamplesPerSecond;
+
     public int BitsPerSample { get; }
 
     public int FrameBytes => Channels * BitsPerSample / 8;
@@ -65,31 +67,31 @@ internal sealed class StreamDecoder
     public int Read(Span<byte> destination, out bool endOfStream)
     {
         endOfStream = false;
-        long limit = wave.FactSamples is int samples ? (long)(uint)samples * FrameBytes : long.MaxValue;
+        long limit = _wave.FactSamples is int samples ? (long)(uint)samples * FrameBytes : long.MaxValue;
         int total = 0;
         while (total < destination.Length)
         {
-            if (passBytes >= limit)
+            if (_passBytes >= limit)
             {
                 endOfStream = true;
                 break;
             }
 
-            int got = ReadDecoded(destination[total..], out bool end);
-            if (skipRemaining > 0)
+            int bytesRead = ReadDecoded(destination[total..], out bool end);
+            if (_skipRemaining > 0)
             {
-                int skip = Math.Min(got, skipRemaining);
-                destination.Slice(total + skip, got - skip).CopyTo(destination[total..]);
-                got -= skip;
-                skipRemaining -= skip;
+                int skip = Math.Min(bytesRead, _skipRemaining);
+                destination.Slice(total + skip, bytesRead - skip).CopyTo(destination[total..]);
+                bytesRead -= skip;
+                _skipRemaining -= skip;
             }
-            if (got > limit - passBytes)
+            if (bytesRead > limit - _passBytes)
             {
-                got = (int)(limit - passBytes);
+                bytesRead = (int)(limit - _passBytes);
             }
-            passBytes += got;
-            total += got;
-            if (end || passBytes >= limit)
+            _passBytes += bytesRead;
+            total += bytesRead;
+            if (end || _passBytes >= limit)
             {
                 endOfStream = true;
                 break;
@@ -100,58 +102,58 @@ internal sealed class StreamDecoder
 
     public void SeekToStart()
     {
-        position = wave.DataOffset;
-        pendingOffset = 0;
-        pendingBytes = 0;
-        passBytes = 0;
-        skipRemaining = 0;
-        if (mp3 != null)
+        _position = _wave.DataOffset;
+        _pendingOffset = 0;
+        _pendingBytes = 0;
+        _passBytes = 0;
+        _skipRemaining = 0;
+        if (_mp3Decoder != null)
         {
-            mp3.Reset();
-            skipRemaining = (wave.TrimSamples ?? 0) * FrameBytes;
+            _mp3Decoder.Reset();
+            _skipRemaining = (_wave.TrimSamples ?? 0) * FrameBytes;
         }
     }
 
     private int ReadDecoded(Span<byte> destination, out bool endOfStream)
     {
         endOfStream = false;
-        if (mp3 == null)
+        if (_mp3Decoder == null)
         {
-            int count = Math.Min(destination.Length, dataEnd - position);
-            file.AsSpan(position, count).CopyTo(destination);
-            position += count;
-            endOfStream = position >= dataEnd;
+            int count = Math.Min(destination.Length, _dataEnd - _position);
+            _file.AsSpan(_position, count).CopyTo(destination);
+            _position += count;
+            endOfStream = _position >= _dataEnd;
             return count;
         }
 
         int produced = 0;
         while (produced < destination.Length)
         {
-            if (pendingBytes > 0)
+            if (_pendingBytes > 0)
             {
-                int count = Math.Min(destination.Length - produced, pendingBytes);
-                MemoryMarshal.AsBytes(frame.AsSpan()).Slice(pendingOffset, count).CopyTo(destination[produced..]);
-                pendingOffset += count;
-                pendingBytes -= count;
+                int count = Math.Min(destination.Length - produced, _pendingBytes);
+                MemoryMarshal.AsBytes(_frame.AsSpan()).Slice(_pendingOffset, count).CopyTo(destination[produced..]);
+                _pendingOffset += count;
+                _pendingBytes -= count;
                 produced += count;
                 continue;
             }
-            if (position >= dataEnd)
+            if (_position >= _dataEnd)
             {
                 endOfStream = true;
                 break;
             }
-            int samples = mp3.DecodeFrame(file.AsSpan(position, dataEnd - position), frame, out Mp3Decoder.FrameInfo info);
+            int samples = _mp3Decoder.DecodeFrame(_file.AsSpan(_position, _dataEnd - _position), _frame, out Mp3Decoder.FrameInfo info);
             if (info.FrameBytes == 0)
             {
-                position = dataEnd;
+                _position = _dataEnd;
                 continue;
             }
-            position += info.FrameBytes;
+            _position += info.FrameBytes;
             if (samples != 0 && info.Channels == Channels)
             {
-                pendingOffset = 0;
-                pendingBytes = samples * Channels * sizeof(short);
+                _pendingOffset = 0;
+                _pendingBytes = samples * Channels * sizeof(short);
             }
         }
         return produced;

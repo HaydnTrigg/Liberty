@@ -1,5 +1,5 @@
-using Rectangle = System.Drawing.Rectangle;
 using Liberty.Platform.Interop;
+using Rectangle = System.Drawing.Rectangle;
 
 namespace Liberty.Platform;
 

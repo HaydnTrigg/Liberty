@@ -5,39 +5,6 @@ using Liberty.Graphics.Textures;
 
 namespace Liberty.Rendering.Alchemy;
 
-internal sealed class RectParticle : FxParticle<RectParticle>
-{
-    public FxRectAppearance Owner = null!;
-}
-
-internal sealed class FxRectAppearanceProperties() : FxTexturedProperties(FxRampColorRamp.Constant(0xCCCCCC), AlphaBlend, 0)
-{
-    public readonly FxRampSingleRamp Scale = FxRampSingleRamp.Constant(1.0f);
-
-    public readonly FxRampSingleRamp Length = FxRampSingleRamp.Constant(1.0f);
-
-    public readonly FxRampSingleRamp Width = FxRampSingleRamp.Constant(1.0f);
-
-    protected override FxAppearanceFlags FlagOf(uint key) => key switch
-    {
-        FxPropertyKeys.RectAppCenterOnPos => FxAppearanceFlags.CenterOnPos,
-        FxPropertyKeys.BasicAppMotionBlur => FxAppearanceFlags.MotionBlur,
-        FxPropertyKeys.RectAppViewingAngleFade => FxAppearanceFlags.ViewingAngleFade,
-        FxPropertyKeys.BasicAppUseCommonTexFrame => FxAppearanceFlags.UseCommonTexFrame,
-        FxPropertyKeys.BasicAppFlipTexU => FxAppearanceFlags.FlipTexU,
-        FxPropertyKeys.BasicAppFlipTexV => FxAppearanceFlags.FlipTexV,
-        _ => 0,
-    };
-
-    public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key switch
-    {
-        FxPropertyKeys.RectAppScale => Scale,
-        FxPropertyKeys.RectAppLength => Length,
-        FxPropertyKeys.RectAppWidth => Width,
-        _ => base.GetRampSingleRamp(key),
-    };
-}
-
 internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
 {
     internal const float FadeStart = 0.86602539f;
@@ -48,17 +15,17 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
 
     private const float BlurTime = 0.03333f;
 
-    private FxTextureInfo? texture;
+    private FxTextureInfo? _texture;
 
     internal FxRectAppearanceProperties RectProperties => (FxRectAppearanceProperties)Properties;
 
-    internal FxTextureInfo Texture => texture ??= new FxTextureInfo(renderer.Textures);
+    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(_renderer.Textures);
 
-    internal override FxPool<RectParticle> Pool => renderer.RectPool;
+    internal override FxPool<RectParticle> Pool => _renderer.RectPool;
 
-    internal override int VertexCount => 4 * particleCount;
+    internal override int VertexCount => 4 * _particleCount;
 
-    internal override int IndexCount => 6 * particleCount;
+    internal override int IndexCount => 6 * _particleCount;
 
     internal override FxNodeProperties CreateProperties() => new FxRectAppearanceProperties();
 
@@ -74,80 +41,80 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
     internal override void Destroy()
     {
         base.Destroy();
-        texture?.Release();
+        _texture?.Release();
     }
 
-    private float ParticleSize(float t)
+    private float ParticleSize(float ageFraction)
     {
-        float length = RectProperties.Length.Sample(parameter, t);
-        float width = RectProperties.Width.Sample(parameter, t);
+        float length = RectProperties.Length.Sample(_parameter, ageFraction);
+        float width = RectProperties.Width.Sample(_parameter, ageFraction);
         return length > width ? length : width;
     }
 
     public override bool GetBoundingSphere(out FxSphere sphere)
     {
-        float lod = particles.Head != null ? RectProperties.LodCurve.Sample(parameter, intensity) : 0.0f;
+        float lod = _particles.Head != null ? RectProperties.LodCurve.Sample(_parameter, _intensity) : 0.0f;
         return BoundParticles(out sphere, particle =>
         {
-            float t = particle.InverseLifeSpan * particle.Age;
-            float size = ParticleSize(t);
-            return size * (RectProperties.Scale.Sample(parameter, t) * lod);
+            float ageFraction = particle.InverseLifeSpan * particle.Age;
+            float size = ParticleSize(ageFraction);
+            return size * (RectProperties.Scale.Sample(_parameter, ageFraction) * lod);
         });
     }
 
     public override void Update(float seconds)
     {
-        StartUpdate(seconds, particles.Head != null);
+        StartUpdate(seconds, _particles.Head != null);
         FxRectAppearanceProperties properties = RectProperties;
-        Texture.UpdateFrame(properties.TextureCrc, (properties.Flags & FxAppearanceFlags.UseCommonTexFrame) != 0, properties.CommonTexFrame, parameter, age, seconds);
-        ApplyFields(particles.Head);
+        Texture.UpdateFrame(properties.TextureCrc, (properties.Flags & FxAppearanceFlags.UseCommonTextureFrame) != 0, properties.CommonTextureFrame, _parameter, _age, seconds);
+        ApplyFields(_particles.Head);
         AdvanceParticles(seconds);
     }
 
     public override void Draw()
     {
-        if (particles.Head != null)
+        if (_particles.Head != null)
         {
             DrawBatched(1);
         }
     }
 
     internal override bool BeginBatch(int vertexCount, int indexCount) =>
-        renderer.RectBatch.Begin(D3D8Values.PrimitiveTriangleList, vertexCount, indexCount);
+        _renderer.RectBatch.Begin(D3D8Values.PrimitiveTriangleList, vertexCount, indexCount);
 
     internal override void SubmitBatch()
     {
-        if (renderer.RectBatch.End() != 0)
+        if (_renderer.RectBatch.End() != 0)
         {
-            SetBatchState(RectProperties.Blend, Texture.Frame, renderer.Camera!.InverseTransform * world);
-            renderer.RectBatch.Draw();
+            SetBatchState(RectProperties.Blend, Texture.Frame, _renderer.Camera!.InverseTransform * _world);
+            _renderer.RectBatch.Draw();
         }
     }
 
     internal override void AppendToBatch()
     {
         FxRectAppearanceProperties properties = RectProperties;
-        FxDrawBatch batch = renderer.RectBatch;
+        FxDrawBatch batch = _renderer.RectBatch;
         FxAppearanceFlags propertyFlags = properties.Flags;
         FxTextureInfo texture = Texture;
-        bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTexFrame) == 0;
+        bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTextureFrame) == 0;
         bool motionBlur = (propertyFlags & FxAppearanceFlags.MotionBlur) != 0;
-        bool centred = (propertyFlags & FxAppearanceFlags.CenterOnPos) != 0;
+        bool centered = (propertyFlags & FxAppearanceFlags.CenterOnPosition) != 0;
         bool angleFade = (propertyFlags & FxAppearanceFlags.ViewingAngleFade) != 0;
 
-        Transform toLocal = world.GeneralInverse();
+        Transform worldToAppearance = _world.GeneralInverse();
         int shownFrame = -1;
         TextureFrame frame = texture.Frame;
         FlipFrame(ref frame, propertyFlags);
-        Vector camera = toLocal.RotateTranslate(renderer.Camera!.Position);
-        float lod = properties.LodCurve.Sample(parameter, intensity);
-        for (RectParticle? particle = particles.Head; particle != null; particle = particle.Next)
+        Vector camera = worldToAppearance.RotateTranslate(_renderer.Camera!.Position);
+        float lod = properties.LodCurve.Sample(_parameter, _intensity);
+        for (RectParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
-            float t = particle.InverseLifeSpan * particle.Age;
-            float alpha = properties.Alpha.Sample(parameter, t);
-            float scale = properties.Scale.Sample(parameter, t) * lod;
-            float length = properties.Length.Sample(parameter, t) * scale;
-            float halfWidth = properties.Width.Sample(parameter, t) * scale * 0.5f;
+            float ageFraction = particle.InverseLifeSpan * particle.Age;
+            float alpha = properties.Alpha.Sample(_parameter, ageFraction);
+            float scale = properties.Scale.Sample(_parameter, ageFraction) * lod;
+            float length = properties.Length.Sample(_parameter, ageFraction) * scale;
+            float halfWidth = properties.Width.Sample(_parameter, ageFraction) * scale * 0.5f;
             if (length <= 0.000001f || halfWidth <= 0.000001f || alpha <= 0.0001f)
             {
                 continue;
@@ -177,10 +144,10 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
                     continue;
                 }
             }
-            uint color = FxMath.AlphaBits(alpha) | properties.Color.SamplePacked(parameter, t);
+            uint color = FxMath.AlphaBits(alpha) | properties.Color.SamplePacked(_parameter, ageFraction);
             if (perParticleFrame)
             {
-                int frameNumber = FxMath.FrameNumber(texture.FrameCount, properties.TexFrame.Sample(parameter, t));
+                int frameNumber = FxMath.FrameNumber(texture.FrameCount, properties.ParticleTextureFrame.Sample(_parameter, ageFraction));
                 if (frameNumber != shownFrame)
                 {
                     shownFrame = frameNumber;
@@ -191,7 +158,7 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
             float reach = motionBlur ? speed * BlurTime + length : length;
             Vector start;
             Vector tip;
-            if (centred)
+            if (centered)
             {
                 Vector offset = direction * (reach * 0.5f);
                 start = position - offset;
@@ -211,11 +178,11 @@ internal sealed class FxRectAppearance : FxPooledAppearance<RectParticle>
             }
             side = side * (halfWidth / sideLength);
 
-            ushort d = batch.AddVertex(tip.X - side.X, tip.Y - side.Y, tip.Z - side.Z, color, frame.U1, frame.V0);
-            ushort c = batch.AddVertex(side.X + tip.X, side.Y + tip.Y, side.Z + tip.Z, color, frame.U0, frame.V0);
-            ushort b = batch.AddVertex(start.X - side.X, start.Y - side.Y, start.Z - side.Z, color, frame.U1, frame.V1);
-            ushort a = batch.AddVertex(start.X + side.X, start.Y + side.Y, start.Z + side.Z, color, frame.U0, frame.V1);
-            batch.AddQuad(a, b, c, d);
+            ushort corner3 = batch.AddVertex(tip.X - side.X, tip.Y - side.Y, tip.Z - side.Z, color, frame.U1, frame.V0);
+            ushort corner2 = batch.AddVertex(side.X + tip.X, side.Y + tip.Y, side.Z + tip.Z, color, frame.U0, frame.V0);
+            ushort corner1 = batch.AddVertex(start.X - side.X, start.Y - side.Y, start.Z - side.Z, color, frame.U1, frame.V1);
+            ushort corner0 = batch.AddVertex(start.X + side.X, start.Y + side.Y, start.Z + side.Z, color, frame.U0, frame.V1);
+            batch.AddQuad(corner0, corner1, corner2, corner3);
         }
     }
 }

@@ -4,7 +4,6 @@ using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
 using Liberty.Graphics;
 using Liberty.Platform;
-using Liberty.Rendering.Interop;
 
 namespace Liberty.Rendering.Materials.Shading;
 
@@ -25,7 +24,7 @@ public sealed class AtmosphereMaterial : MaterialBase
 
     private const float Epsilon = 1.0e-7f;
 
-    private static readonly MaterialOption[] OptionTable =
+    private static readonly MaterialOption[] s_optionTable =
     [
         FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
         FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, ColorMax),
@@ -38,39 +37,42 @@ public sealed class AtmosphereMaterial : MaterialBase
         FloatOption(MaterialOptionType.Float, 0, "Scale", "Scale", 1.025f, float.MinValue, float.MaxValue),
     ];
 
-    private float fade;
-    private float alpha;
-    private float scale;
-    private bool enabled = true;
+    private float _fade;
+
+    private float _alpha;
+
+    private float _scale;
+
+    private bool _enabled = true;
 
     public override string TypeName => "AtmosphereMaterial";
 
     public override MaterialFlags Flags => MaterialFlags.ApplyPerPrimitive | MaterialFlags.Translucent;
 
-    protected override MaterialOption[] Options => OptionTable;
+    protected override MaterialOption[] Options => s_optionTable;
 
     protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
     {
-        Option.AmbientColor => new(ref material.Ambient),
-        Option.DiffuseColor => new(ref material.Diffuse),
-        Option.TextureName => new(ref textures[0].Name),
-        Option.TextureWrapMode => new(ref textures[0].WrapMode),
-        Option.TextureAddressU => new(ref textures[0].AddressU),
-        Option.TextureAddressV => new(ref textures[0].AddressV),
-        Option.Fade => new(ref fade),
-        Option.Alpha => new(ref alpha),
-        Option.Scale => new(ref scale),
+        Option.AmbientColor => new(ref Material.Ambient),
+        Option.DiffuseColor => new(ref Material.Diffuse),
+        Option.TextureName => new(ref Textures[0].Name),
+        Option.TextureWrapMode => new(ref Textures[0].WrapMode),
+        Option.TextureAddressU => new(ref Textures[0].AddressU),
+        Option.TextureAddressV => new(ref Textures[0].AddressV),
+        Option.Fade => new(ref _fade),
+        Option.Alpha => new(ref _alpha),
+        Option.Scale => new(ref _scale),
         _ => default,
     };
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
         VerifyTextures();
-        bool wasEnabled = enabled;
-        enabled = true;
+        bool wasEnabled = _enabled;
+        _enabled = true;
         Apply(null);
-        enabled = wasEnabled;
-        GraphicsResult result = pipeline.VerifyState();
+        _enabled = wasEnabled;
+        GraphicsResult result = Pipeline.VerifyState();
         if (result != GraphicsResult.Ok)
         {
             Log.Notice($"failed to verify {Name}");
@@ -82,16 +84,16 @@ public sealed class AtmosphereMaterial : MaterialBase
     public override bool Update(float seconds)
     {
         base.Update(seconds);
-        enabled = services.Library.IsGlobalOptionSet(MaterialLibrary.AtmosphereOption);
+        _enabled = Services.Library.IsGlobalOptionSet(MaterialLibrary.AtmosphereOption);
         return true;
     }
 
     public override bool Apply(MaterialContext? context)
     {
-        if (enabled)
+        if (_enabled)
         {
-            pipeline.SetMaterial(material);
-            SetStageTexture(0, textures[0]);
+            Pipeline.SetMaterial(Material);
+            SetStageTexture(0, Textures[0]);
             SetStageStates(0, MaterialStates.StageModulate);
             SetStageStates(1, MaterialStates.StageDisable);
             SetRenderStates(MaterialStates.RenderAlphaBlend);
@@ -101,32 +103,32 @@ public sealed class AtmosphereMaterial : MaterialBase
 
     public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
     {
-        if (!enabled)
+        if (!_enabled)
         {
             return true;
         }
         if (context.Vertices is not VertexBufferDescription vertices ||
-            pipeline.AcquireVertexBuffer(vertices.Format, (uint)vertexCount, out VertexAcquire acquired) < GraphicsResult.Ok)
+            Pipeline.AcquireVertexBuffer(vertices.Format, (uint)vertexCount, out VertexAcquire acquired) < GraphicsResult.Ok)
         {
             return false;
         }
         Span<byte> copied = PipelineExtensions.CopyVertices(acquired, vertices, startVertex, vertexCount);
 
         int vertexSize = MaterialVertexFormat.SizeOf(acquired.VertexFormat);
-        int texCoords = vertexSize - MaterialVertexFormat.SizeOfTexCoords(acquired.VertexFormat);
+        int textureCoordinateOffset = vertexSize - MaterialVertexFormat.SizeOfTextureCoordinates(acquired.VertexFormat);
 
         Transform scaleTransform = Transform.Identity;
-        scaleTransform.Orientation.M00 = scale;
-        scaleTransform.Orientation.M11 = scale;
-        scaleTransform.Orientation.M22 = scale;
+        scaleTransform.Orientation.M00 = _scale;
+        scaleTransform.Orientation.M11 = _scale;
+        scaleTransform.Orientation.M22 = _scale;
         Transform scaledObjectToWorld = context.ObjectToWorld * scaleTransform;
-        if (MaterialStates.ViewSpaceLights(pipeline))
+        if (MaterialStates.ViewSpaceLights(Pipeline))
         {
-            pipeline.SetModelView(context.WorldToView * scaledObjectToWorld);
+            Pipeline.SetModelView(context.WorldToView * scaledObjectToWorld);
         }
         else
         {
-            pipeline.SetWorld(scaledObjectToWorld);
+            Pipeline.SetWorld(scaledObjectToWorld);
         }
 
         float radius = 1.0f;
@@ -134,7 +136,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         {
             engine.GetBoundingSphere(context.Instance, 0, out radius, out _);
         }
-        float innerRadius = radius / scale;
+        float innerRadius = radius / _scale;
 
         Transform objectToView = context.WorldToView * context.ObjectToWorld;
         Vector eye = objectToView.InverseRotateTranslate(new Vector(0.0f, 0.0f, 0.0f));
@@ -147,7 +149,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         eye *= inverseDistance;
         float limb = inverseDistance * radius;
 
-        float thickness = (scale - 1.0f) * innerRadius;
+        float thickness = (_scale - 1.0f) * innerRadius;
         if (thickness <= 0.0f)
         {
             thickness = Epsilon;
@@ -156,7 +158,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         float altitude = distance - radius;
         float ratio = altitude / (thickness + altitude);
         float distanceFade = ratio * ratio * ratio;
-        float v = 1.0f - alpha;
+        float v = 1.0f - _alpha;
         if (distanceFade < 0.5f)
         {
             v *= 2.0f * distanceFade;
@@ -165,29 +167,29 @@ public sealed class AtmosphereMaterial : MaterialBase
         if ((vertices.Flags & VertexDescriptionFlags.Indexed) == 0)
         {
             ReadOnlySpan<byte> normals = vertices.Normals.Data.Span;
-            for (int vertex = 0; vertex < vertexCount && (vertex * vertexSize + texCoords + 8) <= copied.Length; vertex++)
+            for (int vertex = 0; vertex < vertexCount && (vertex * vertexSize + textureCoordinateOffset + 8) <= copied.Length; vertex++)
             {
-                Span<byte> uv = copied[(vertex * vertexSize + texCoords)..];
-                BinaryPrimitives.WriteSingleLittleEndian(uv[4..], v);
-                int from = (startVertex + vertex) * 12;
-                if (from + 12 > normals.Length)
+                Span<byte> textureCoordinates = copied[(vertex * vertexSize + textureCoordinateOffset)..];
+                BinaryPrimitives.WriteSingleLittleEndian(textureCoordinates[4..], v);
+                int normalOffset = (startVertex + vertex) * 12;
+                if (normalOffset + 12 > normals.Length)
                 {
                     continue;
                 }
-                float x = BinaryPrimitives.ReadSingleLittleEndian(normals[from..]);
-                float y = BinaryPrimitives.ReadSingleLittleEndian(normals[(from + 4)..]);
-                float z = BinaryPrimitives.ReadSingleLittleEndian(normals[(from + 8)..]);
+                float x = BinaryPrimitives.ReadSingleLittleEndian(normals[normalOffset..]);
+                float y = BinaryPrimitives.ReadSingleLittleEndian(normals[(normalOffset + 4)..]);
+                float z = BinaryPrimitives.ReadSingleLittleEndian(normals[(normalOffset + 8)..]);
                 float facing = eye.Z * z + eye.Y * y + eye.X * x;
-                float u = facing < limb ? 0.0f : (facing - limb) / (1.0f - limb) * fade * distanceFade;
-                BinaryPrimitives.WriteSingleLittleEndian(uv, u);
+                float u = facing < limb ? 0.0f : (facing - limb) / (1.0f - limb) * _fade * distanceFade;
+                BinaryPrimitives.WriteSingleLittleEndian(textureCoordinates, u);
             }
         }
-        pipeline.ReleaseVertexBuffer(acquired.VertexBuffer);
+        Pipeline.ReleaseVertexBuffer(acquired.VertexBuffer);
 
         {
-            using ScopedRenderState zFunction = new(pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
-            using ScopedRenderState zWrite = new(pipeline, RenderState.ZWriteEnable, 0);
-            pipeline.DrawIndexedVertices(primitiveType, acquired.VertexBuffer, acquired.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
+            using ScopedRenderState zFunction = new(Pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
+            using ScopedRenderState zWrite = new(Pipeline, RenderState.ZWriteEnable, 0);
+            Pipeline.DrawIndexedVertices(primitiveType, acquired.VertexBuffer, acquired.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
         }
         SetRenderStates(MaterialStates.RenderNoColorVertex);
         return true;

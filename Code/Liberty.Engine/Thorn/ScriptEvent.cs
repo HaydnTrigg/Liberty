@@ -6,11 +6,11 @@ namespace Liberty.Engine.Thorn;
 
 internal abstract class ScriptEvent
 {
-    private static int eventCount;
+    private static int s_eventCount;
 
     protected ScriptEvent()
     {
-        Id = eventCount++;
+        Id = s_eventCount++;
     }
 
     public ThornScene? Scene { get; set; }
@@ -21,9 +21,9 @@ internal abstract class ScriptEvent
 
     public ThornEventType Type { get; protected set; }
 
-    public int Entity1 { get; protected set; } = ThornEntity.InvalidIndex;
+    public int EntityIndex { get; protected set; } = ThornEntity.InvalidIndex;
 
-    public int Entity2 { get; protected set; } = ThornEntity.InvalidIndex;
+    public int TargetEntityIndex { get; protected set; } = ThornEntity.InvalidIndex;
 
     public int EndTime { get; protected set; }
 
@@ -35,21 +35,21 @@ internal abstract class ScriptEvent
         {
             ThornEventType.SetCamera => new SetCameraEvent(),
             ThornEventType.StartSound => new SoundEvent(),
-            ThornEventType.StartLightPropertyAnimation => new LightPropertyAnimEvent(),
-            ThornEventType.StartCameraPropertyAnimation => new CameraPropertyAnimEvent(),
-            ThornEventType.StartPathAnimation => new PathAnimEvent(),
-            ThornEventType.StartSpatialPropertyAnimation => new SpatialPropertyAnimEvent(),
+            ThornEventType.StartLightPropertyAnimation => new LightPropertyAnimationEvent(),
+            ThornEventType.StartCameraPropertyAnimation => new CameraPropertyAnimationEvent(),
+            ThornEventType.StartPathAnimation => new PathAnimationEvent(),
+            ThornEventType.StartSpatialPropertyAnimation => new SpatialPropertyAnimationEvent(),
             ThornEventType.AttachEntity => new AttachEntityEvent(),
             ThornEventType.ConnectHardpoints => new ConnectHardpointsEvent(),
             ThornEventType.StartMotion => new MotionEvent(),
             ThornEventType.StartIK => new IKEvent(),
             ThornEventType.StartSubScene => new SubSceneEvent(),
-            ThornEventType.StartPSys => new PSysEvent(),
-            ThornEventType.StartPSysPropertyAnimation => new PSysPropertyAnimEvent(),
-            ThornEventType.StartAudioPropertyAnimation => new AudioPropertyAnimEvent(),
-            ThornEventType.StartFogPropertyAnimation => new FogPropertyAnimEvent(),
-            ThornEventType.StartReverbPropertyAnimation => new ReverbPropertyAnimEvent(),
-            ThornEventType.StartFloorHeightAnimation => new FloorHeightAnimEvent(),
+            ThornEventType.StartParticleSystem => new ParticleSystemEvent(),
+            ThornEventType.StartParticleSystemPropertyAnimation => new ParticleSystemPropertyAnimationEvent(),
+            ThornEventType.StartAudioPropertyAnimation => new AudioPropertyAnimationEvent(),
+            ThornEventType.StartFogPropertyAnimation => new FogPropertyAnimationEvent(),
+            ThornEventType.StartReverbPropertyAnimation => new ReverbPropertyAnimationEvent(),
+            ThornEventType.StartFloorHeightAnimation => new FloorHeightAnimationEvent(),
             ThornEventType.Subtitle => new SubtitleEvent(),
             _ => null,
         };
@@ -81,10 +81,10 @@ internal abstract class ScriptEvent
         (float)(((double)target - start) * percent + start);
 
     protected static int Interpolate(int start, int target, float percent) =>
-        CNumbers.LegacyFtol((double)unchecked(target - start) * percent + (double)start);
+        Numbers.TruncateToInt((double)unchecked(target - start) * percent + (double)start);
 
     protected static uint Interpolate(uint start, uint target, float percent) =>
-        unchecked((uint)CNumbers.LegacyFtol((double)unchecked(target - start) * percent + (double)start));
+        unchecked((uint)Numbers.TruncateToInt((double)unchecked(target - start) * percent + (double)start));
 
     protected static Vector Interpolate(in Vector start, in Vector target, float percent) => new(
         Interpolate(start.X, target.X, percent), Interpolate(start.Y, target.Y, percent), Interpolate(start.Z, target.Z, percent));
@@ -107,26 +107,26 @@ internal abstract class ScriptEvent
 
     protected void SetEndTime()
     {
-        ThornEvent data = Data;
-        EndTime = (data.Flags & ThornEventFlags.UseScriptDuration) != 0 ? -1 : unchecked(data.Duration + (int)data.EventTime);
+        ThornEvent eventData = Data;
+        EndTime = (eventData.Flags & ThornEventFlags.UseScriptDuration) != 0 ? -1 : unchecked(eventData.Duration + (int)eventData.EventTime);
     }
 
     protected bool IsRunning(uint now) => now < (uint)EndTime || EndTime < 0;
 
     protected float GetPercent(uint now, bool usePeriod = true)
     {
-        ThornEvent data = Data;
-        int total = data.Duration;
+        ThornEvent eventData = Data;
+        int total = eventData.Duration;
         if (total != 0)
         {
-            uint elapsed = now - data.EventTime;
-            if (data.ParamCurve != null)
+            uint elapsed = now - eventData.EventTime;
+            if (eventData.ParameterCurve != null)
             {
-                if (usePeriod && data.PCurvePeriod > 0)
+                if (usePeriod && eventData.ParameterCurvePeriod > 0)
                 {
-                    return data.ParamCurve.EvaluateStep((int)elapsed, data.PCurvePeriod);
+                    return eventData.ParameterCurve.EvaluateStep((int)elapsed, eventData.ParameterCurvePeriod);
                 }
-                return data.ParamCurve.Evaluate((float)elapsed / total);
+                return eventData.ParameterCurve.Evaluate((float)elapsed / total);
             }
             return (float)elapsed / total;
         }
@@ -155,48 +155,5 @@ internal abstract class ScriptEvent
             transform = Scene.Transform.Inverse() * transform;
         }
         return true;
-    }
-}
-
-internal abstract class TypedEvent<TData> : ScriptEvent where TData : ThornEvent, new()
-{
-    private readonly ThornEventType kind;
-
-    protected readonly TData data = new();
-
-    protected TypedEvent(ThornEventType kind)
-    {
-        this.kind = kind;
-    }
-
-    public override ThornEvent Data => data;
-
-    public override void SetData(ThornEvent source)
-    {
-        data.CopyFrom(source);
-        data.EventType = kind;
-
-        if (source.EventType == kind && source is TData typed)
-        {
-            SetProperties(typed);
-        }
-        else
-        {
-            ClearProperties();
-        }
-
-        Time = data.EventTime;
-        Type = data.EventType;
-        EndTime = unchecked((int)(data.EventTime + (uint)data.Duration));
-        Entity1 = data.EntityIndex1;
-        Entity2 = data.EntityIndex2;
-    }
-
-    protected virtual void SetProperties(TData source)
-    {
-    }
-
-    protected virtual void ClearProperties()
-    {
     }
 }

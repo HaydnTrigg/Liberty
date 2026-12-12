@@ -8,14 +8,14 @@ namespace Liberty.Graphics.Resources;
 
 internal sealed class Texture : IDisposable
 {
-    private readonly GraphicsDevice device;
-    private ID3D11Texture2D? texture;
-    private ID3D11ShaderResourceView? view;
-    private readonly Dictionary<int, byte[]> lockCopies = [];
+    private readonly GraphicsDevice _device;
+    private ID3D11Texture2D? _texture;
+    private ID3D11ShaderResourceView? _view;
+    private readonly Dictionary<int, byte[]> _lockCopies = [];
 
     private Texture(GraphicsDevice device, SurfaceFormat format, int width, int height, int levels, bool cube, DxgiFormat gpuFormat, bool decoded)
     {
-        this.device = device;
+        _device = device;
         Format = format;
         Width = width;
         Height = height;
@@ -39,7 +39,7 @@ internal sealed class Texture : IDisposable
 
     public bool IsDecoded { get; }
 
-    public ID3D11ShaderResourceView? View => view;
+    public ID3D11ShaderResourceView? View => _view;
 
     public static Texture? Create(GraphicsDevice device, SurfaceFormat format, int width, int height, int levels, bool cube)
     {
@@ -76,7 +76,7 @@ internal sealed class Texture : IDisposable
         {
             return null;
         }
-        Texture result = new(device, format, width, height, levels, cube, gpuFormat, decoded) { texture = created };
+        Texture result = new(device, format, width, height, levels, cube, gpuFormat, decoded) { _texture = created };
 
         ShaderResourceViewDescription viewDescription = new()
         {
@@ -85,7 +85,7 @@ internal sealed class Texture : IDisposable
             MostDetailedMip = 0,
             MipLevels = (uint)levels,
         };
-        if (!HResult.Check(device.Device.CreateShaderResourceView(created!, viewDescription, out result.view), "CreateShaderResourceView(texture)"))
+        if (!HResult.Check(device.Device.CreateShaderResourceView(created!, viewDescription, out result._view), "CreateShaderResourceView(texture)"))
         {
             result.Dispose();
             return null;
@@ -99,34 +99,34 @@ internal sealed class Texture : IDisposable
 
     private int Subresource(int face, int level) => face * Levels + level;
 
-    public void Upload(int face, int level, ReadOnlySpan<byte> data, int pitch)
+    public void Upload(int face, int level, ReadOnlySpan<byte> pixels, int pitch)
     {
-        lockCopies.Remove(Subresource(face, level));
-        WriteGpu(face, level, data, pitch);
+        _lockCopies.Remove(Subresource(face, level));
+        WriteGpu(face, level, pixels, pitch);
     }
 
-    private void WriteGpu(int face, int level, ReadOnlySpan<byte> data, int pitch)
+    private void WriteGpu(int face, int level, ReadOnlySpan<byte> pixels, int pitch)
     {
         int width = LevelWidth(level);
         int height = LevelHeight(level);
         uint subresource = (uint)Subresource(face, level);
         if (SurfaceFormats.SameBytes(Format, GpuFormat) && !IsDecoded)
         {
-            device.Context.UpdateSubresource(texture!, subresource, data, (uint)pitch);
+            _device.Context.UpdateSubresource(_texture!, subresource, pixels, (uint)pitch);
             return;
         }
 
         byte[] expanded = new byte[width * height * 4];
         if (IsDecoded)
         {
-            BlockDecoder.Decode(Format, data, width, height, expanded);
+            BlockDecoder.Decode(Format, pixels, width, height, expanded);
         }
         else
         {
             PixelConversion.Convert(expanded, width, height, width * 4, SurfaceFormats.Layout(SurfaceFormat.A8R8G8B8),
-                data, width, height, pitch, SurfaceFormats.Layout(Format), default, default);
+                pixels, width, height, pitch, SurfaceFormats.Layout(Format), default, default);
         }
-        device.Context.UpdateSubresource<byte>(texture!, subresource, expanded, (uint)width * 4);
+        _device.Context.UpdateSubresource<byte>(_texture!, subresource, expanded, (uint)width * 4);
     }
 
     public byte[]? Lock(int face, int level, out int pitch)
@@ -138,18 +138,18 @@ internal sealed class Texture : IDisposable
             return null;
         }
         int subresource = Subresource(face, level);
-        if (!lockCopies.TryGetValue(subresource, out byte[]? copy))
+        if (!_lockCopies.TryGetValue(subresource, out byte[]? copy))
         {
             copy = new byte[SurfaceFormats.LevelSize(Format, LevelWidth(level), LevelHeight(level))];
             ReadGpu(face, level, copy, pitch);
-            lockCopies[subresource] = copy;
+            _lockCopies[subresource] = copy;
         }
         return copy;
     }
 
     public void Unlock(int face, int level)
     {
-        if (lockCopies.TryGetValue(Subresource(face, level), out byte[]? copy))
+        if (_lockCopies.TryGetValue(Subresource(face, level), out byte[]? copy))
         {
             WriteGpu(face, level, copy, SurfaceFormats.RowBytes(Format, LevelWidth(level)));
         }
@@ -170,20 +170,20 @@ internal sealed class Texture : IDisposable
             Usage = Usage.Staging,
             CpuAccessFlags = CpuAccessFlags.Read,
         };
-        if (!HResult.Check(device.Device.CreateTexture2D(description, out ID3D11Texture2D? created), "CreateTexture2D(texture read back)"))
+        if (!HResult.Check(_device.Device.CreateTexture2D(description, out ID3D11Texture2D? created), "CreateTexture2D(texture read back)"))
         {
             return;
         }
         using ID3D11Texture2D staging = created!;
-        device.Context.CopySubresourceRegion(staging, 0, texture!, (uint)Subresource(face, level));
+        _device.Context.CopySubresourceRegion(staging, 0, _texture!, (uint)Subresource(face, level));
         int rows = SurfaceFormats.Rows(Format, height);
         if (SurfaceFormats.SameBytes(Format, GpuFormat))
         {
-            HResult.Check(device.Context.Read(staging, 0, pitch, rows, copy), "Map(texture read back)");
+            HResult.Check(_device.Context.Read(staging, 0, pitch, rows, copy), "Map(texture read back)");
             return;
         }
         byte[] pixels = new byte[width * 4 * height];
-        if (HResult.Check(device.Context.Read(staging, 0, width * 4, height, pixels), "Map(texture read back)"))
+        if (HResult.Check(_device.Context.Read(staging, 0, width * 4, height, pixels), "Map(texture read back)"))
         {
             PixelConversion.Convert(copy, width, height, pitch, SurfaceFormats.Layout(Format),
                 pixels, width, height, width * 4, SurfaceFormats.Layout(SurfaceFormat.A8R8G8B8), default, default);
@@ -192,10 +192,10 @@ internal sealed class Texture : IDisposable
 
     public void Dispose()
     {
-        view?.Dispose();
-        view = null;
-        texture?.Dispose();
-        texture = null;
-        lockCopies.Clear();
+        _view?.Dispose();
+        _view = null;
+        _texture?.Dispose();
+        _texture = null;
+        _lockCopies.Clear();
     }
 }

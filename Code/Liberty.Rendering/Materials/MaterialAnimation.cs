@@ -7,20 +7,12 @@ using Liberty.Files.Utf;
 
 namespace Liberty.Rendering.Materials;
 
-[StructLayout(LayoutKind.Sequential)]
-public readonly record struct MaterialAnimationDelta(float Duration, float UOffset, float VOffset, float UScale, float VScale);
-
-[StructLayout(LayoutKind.Sequential)]
-public readonly record struct MaterialAnimationKey(float UOffset, float VOffset, float UScale, float VScale);
-
-public sealed record MaterialAnimationData(uint Crc, uint Flags, MaterialAnimationDelta[] Deltas, MaterialAnimationKey[] Keys);
-
 public sealed class MaterialAnimation : IMaterialAnimations
 {
     private sealed class Instance(MaterialAnimation library, MaterialAnimationData animation) : IMaterialAnimation
     {
-        private float time;
-        private int frame;
+        private float _time;
+        private int _frame;
 
         public void Update(float seconds)
         {
@@ -28,13 +20,13 @@ public sealed class MaterialAnimation : IMaterialAnimations
             {
                 return;
             }
-            time += seconds;
-            while (time > animation.Deltas[frame].Duration)
+            _time += seconds;
+            while (_time > animation.Deltas[_frame].Duration)
             {
-                time -= animation.Deltas[frame].Duration;
-                if (++frame >= animation.Deltas.Length)
+                _time -= animation.Deltas[_frame].Duration;
+                if (++_frame >= animation.Deltas.Length)
                 {
-                    frame = 0;
+                    _frame = 0;
                 }
             }
         }
@@ -49,20 +41,20 @@ public sealed class MaterialAnimation : IMaterialAnimations
             {
                 matrix[index] = index % 5 == 0 ? 1.0f : 0.0f;
             }
-            MaterialAnimationKey key = frame != 0 ? animation.Keys[frame - 1] : default;
-            MaterialAnimationDelta delta = animation.Deltas[frame];
-            matrix[2] = delta.UOffset * time + key.UOffset;
-            matrix[6] = delta.VOffset * time + key.VOffset;
-            matrix[0] = delta.UScale * time + key.UScale + 1.0f;
-            matrix[5] = delta.VScale * time + key.VScale + 1.0f;
+            MaterialAnimationKey key = _frame != 0 ? animation.Keys[_frame - 1] : default;
+            MaterialAnimationDelta delta = animation.Deltas[_frame];
+            matrix[2] = delta.UOffset * _time + key.UOffset;
+            matrix[6] = delta.VOffset * _time + key.VOffset;
+            matrix[0] = delta.UScale * _time + key.UScale + 1.0f;
+            matrix[5] = delta.VScale * _time + key.VScale + 1.0f;
             return true;
         }
 
-        public void Release() => library.instances.Remove(this);
+        public void Release() => library._instances.Remove(this);
     }
 
-    private readonly SortedDictionary<uint, MaterialAnimationData> animations = [];
-    private readonly List<Instance> instances = [];
+    private readonly SortedDictionary<uint, MaterialAnimationData> _animations = [];
+    private readonly List<Instance> _instances = [];
 
     public List<MaterialAnimationData>? LoadLibrary(Liberty.Files.FileSystems.FileSystem? files) =>
         files is UtfFileSystem utf ? LoadLibrary(utf.Archive, utf.CurrentEntry) : null;
@@ -83,7 +75,7 @@ public sealed class MaterialAnimation : IMaterialAnimations
             }
             MaterialAnimationData animation = Read(child, DacomCrc.Compute(name));
             loaded ??= [];
-            animations[animation.Crc] = animation;
+            _animations[animation.Crc] = animation;
             loaded.Add(animation);
         }
         return loaded;
@@ -116,24 +108,24 @@ public sealed class MaterialAnimation : IMaterialAnimations
     {
         foreach (MaterialAnimationData animation in library ?? [])
         {
-            animations.Remove(animation.Crc);
+            _animations.Remove(animation.Crc);
         }
     }
 
     public IMaterialAnimation? CreateInstance(uint nameCrc)
     {
-        if (!animations.TryGetValue(nameCrc, out MaterialAnimationData? animation))
+        if (!_animations.TryGetValue(nameCrc, out MaterialAnimationData? animation))
         {
             return null;
         }
         Instance instance = new(this, animation);
-        instances.Add(instance);
+        _instances.Add(instance);
         return instance;
     }
 
     public void Update(float seconds)
     {
-        foreach (Instance instance in instances)
+        foreach (Instance instance in _instances)
         {
             instance.Update(seconds);
         }

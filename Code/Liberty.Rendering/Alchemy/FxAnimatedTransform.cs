@@ -10,42 +10,42 @@ internal sealed class FxAnimatedTransform
     private const uint RotationChannels = 0x038;
     private const uint ScaleChannels = 0x1C0;
 
-    private static readonly float[] DefaultValues = [0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f];
+    private static readonly float[] s_defaultValues = [0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f];
 
-    private readonly FxAnimatedSingleRamp[] channels = new FxAnimatedSingleRamp[ChannelCount];
-    private uint constantMask = AllConstant;
+    private readonly FxAnimatedSingleRamp[] _channels = new FxAnimatedSingleRamp[ChannelCount];
+    private uint _constantMask = AllConstant;
 
     public FxAnimatedTransform()
     {
         for (int index = 0; index < ChannelCount; index++)
         {
-            channels[index] = FxAnimatedSingleRamp.Constant(DefaultValues[index]);
+            _channels[index] = FxAnimatedSingleRamp.Constant(s_defaultValues[index]);
         }
         Reset();
     }
 
-    public bool IsIdentity => constantMask == AllConstant;
+    public bool IsIdentity => _constantMask == AllConstant;
 
-    public FxAnimatedSingleRamp GetChannel(int index) => channels[index];
+    public FxAnimatedSingleRamp GetChannel(int index) => _channels[index];
 
     public void Reset()
     {
         for (int index = 0; index < ChannelCount; index++)
         {
-            channels[index].Clear();
-            channels[index].AddKey(0.0f, new FxAnimatedSingle { DefaultValue = DefaultValues[index] });
+            _channels[index].Clear();
+            _channels[index].AddKey(0.0f, new FxAnimatedSingle { DefaultValue = s_defaultValues[index] });
         }
-        constantMask = AllConstant;
+        _constantMask = AllConstant;
     }
 
     public void UpdateConstantMask()
     {
-        constantMask = 0;
+        _constantMask = 0;
         for (int index = 0; index < ChannelCount; index++)
         {
             if (IsConstant(index))
             {
-                constantMask |= 1u << index;
+                _constantMask |= 1u << index;
             }
         }
     }
@@ -53,30 +53,30 @@ internal sealed class FxAnimatedTransform
     public Transform Sample(float parameter, float time)
     {
         Transform result = Transform.Identity;
-        if (constantMask == AllConstant)
+        if (_constantMask == AllConstant)
         {
             return result;
         }
-        if ((constantMask & RotationChannels) != RotationChannels)
+        if ((_constantMask & RotationChannels) != RotationChannels)
         {
-            float yaw = channels[4].Sample(parameter, time);
-            float roll = channels[5].Sample(parameter, time);
-            float pitch = channels[3].Sample(parameter, time);
+            float yaw = _channels[4].Sample(parameter, time);
+            float roll = _channels[5].Sample(parameter, time);
+            float pitch = _channels[3].Sample(parameter, time);
             result.Orientation.SetOrientation(pitch, roll, yaw);
         }
-        if ((constantMask & ScaleChannels) != ScaleChannels)
+        if ((_constantMask & ScaleChannels) != ScaleChannels)
         {
             Transform scale = Transform.Identity;
-            scale.Orientation.SetI(new Vector(channels[6].Sample(parameter, time), 0.0f, 0.0f));
-            scale.Orientation.SetJ(new Vector(0.0f, channels[7].Sample(parameter, time), 0.0f));
-            scale.Orientation.SetK(new Vector(0.0f, 0.0f, channels[8].Sample(parameter, time)));
+            scale.Orientation.SetI(new Vector(_channels[6].Sample(parameter, time), 0.0f, 0.0f));
+            scale.Orientation.SetJ(new Vector(0.0f, _channels[7].Sample(parameter, time), 0.0f));
+            scale.Orientation.SetK(new Vector(0.0f, 0.0f, _channels[8].Sample(parameter, time)));
             result = scale * result;
         }
-        if ((constantMask & TranslationChannels) != TranslationChannels)
+        if ((_constantMask & TranslationChannels) != TranslationChannels)
         {
-            float z = channels[2].Sample(parameter, time);
-            float y = channels[1].Sample(parameter, time);
-            float x = channels[0].Sample(parameter, time);
+            float z = _channels[2].Sample(parameter, time);
+            float y = _channels[1].Sample(parameter, time);
+            float x = _channels[0].Sample(parameter, time);
             result.Translation = new Vector(x, y, z);
         }
         return result;
@@ -84,7 +84,7 @@ internal sealed class FxAnimatedTransform
 
     private bool IsConstant(int index)
     {
-        FxAnimatedSingleRamp channel = channels[index];
+        FxAnimatedSingleRamp channel = _channels[index];
         for (int key = 0; key < channel.KeyCount; key++)
         {
             FxAnimatedSingle curve = channel.GetKeyCurve(key);
@@ -102,7 +102,7 @@ internal sealed class FxAnimatedTransform
             {
                 return false;
             }
-            if (value != DefaultValues[index])
+            if (value != s_defaultValues[index])
             {
                 return false;
             }

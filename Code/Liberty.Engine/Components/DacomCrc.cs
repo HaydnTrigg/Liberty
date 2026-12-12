@@ -5,7 +5,7 @@ namespace Liberty.Engine.Components;
 
 public static class DacomCrc
 {
-    private static readonly uint[] Table =
+    private static readonly uint[] s_table =
     [
         0x00000000, 0x09073096, 0x120E612C, 0x1B0951BA, 0xFF6DC419, 0xF66AF48F, 0xED63A535, 0xE46495A3,
         0xFEDB8832, 0xF7DCB8A4, 0xECD5E91E, 0xE5D2D988, 0x01B64C2B, 0x08B17CBD, 0x13B82D07, 0x1ABF1D91,
@@ -51,7 +51,7 @@ public static class DacomCrc
                 break;
             }
             byte folded = character is >= (byte)'A' and <= (byte)'Z' ? (byte)(character + ('a' - 'A')) : character;
-            crc = Table[(byte)crc ^ folded] ^ crc >> 8;
+            crc = s_table[(byte)crc ^ folded] ^ crc >> 8;
         }
         return ~crc;
     }
@@ -67,7 +67,7 @@ public static class DacomCrc
             {
                 break;
             }
-            crc = Table[(byte)crc ^ character] ^ crc >> 8;
+            crc = s_table[(byte)crc ^ character] ^ crc >> 8;
         }
         return ~crc;
     }

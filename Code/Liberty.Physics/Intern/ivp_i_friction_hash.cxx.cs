@@ -1,2 +1,0 @@
-
-namespace Liberty.Physics;

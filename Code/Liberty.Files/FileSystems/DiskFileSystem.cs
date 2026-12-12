@@ -9,29 +9,29 @@ public sealed class DiskFileSystem : FileSystem
 {
     private const uint FileFlagsKept = 0x80000000 | 0x10000000 | 0x08000000 | 0x04000000;
 
-    private readonly int rootIndex;
-    private readonly FileSystem? parent;
-    private readonly nint file;
-    private readonly bool isOpen;
-    private string fileName;
+    private readonly int _rootIndex;
+    private readonly FileSystem? _parent;
+    private readonly nint _file;
+    private readonly bool _isOpen;
+    private string _fileName;
 
     private DiskFileSystem(string fileName, int rootIndex, FileSystem? parent, nint file, bool isOpen)
     {
-        this.fileName = fileName;
-        this.rootIndex = rootIndex;
-        this.parent = parent;
-        this.file = file;
-        this.isOpen = isOpen;
+        _fileName = fileName;
+        _rootIndex = rootIndex;
+        _parent = parent;
+        _file = file;
+        _isOpen = isOpen;
         parent?.AddReference();
     }
 
-    internal static GenResult Create(OpenDescription description, FileSystem? parent, nint parentHandle, out FileSystem? created)
+    internal static GeneralResult Create(OpenDescription description, FileSystem? parent, nint parentHandle, out FileSystem? created)
     {
         string name = description.FileName ?? "\\";
         if (parent != null)
         {
             created = new DiskFileSystem(name, 0, parent, parentHandle, isOpen: true);
-            return GenResult.Ok;
+            return GeneralResult.Ok;
         }
 
         created = null;
@@ -41,21 +41,21 @@ public sealed class DiskFileSystem : FileSystem
             nint handle = OpenFile(name, description);
             if (handle == InvalidHandle)
             {
-                return GenResult.FileError;
+                return GeneralResult.FileError;
             }
             created = new DiskFileSystem(name, 0, null, handle, isOpen: true);
-            return GenResult.Ok;
+            return GeneralResult.Ok;
         }
         created = Directory(name);
-        return GenResult.Ok;
+        return GeneralResult.Ok;
     }
 
-    public override GenResult CreateInstance(OpenDescription description, out FileSystem? created)
+    public override GeneralResult CreateInstance(OpenDescription description, out FileSystem? created)
     {
         created = null;
-        if (isOpen)
+        if (_isOpen)
         {
-            return GenResult.Generic;
+            return GeneralResult.Generic;
         }
 
         nint handle = OpenChild(description);
@@ -64,19 +64,19 @@ public sealed class DiskFileSystem : FileSystem
             string path = "\\";
             if (description.FileName != null)
             {
-                if (!AbsolutePath(description.FileName, MaxPath - rootIndex, out string relative))
+                if (!AbsolutePath(description.FileName, MaxPath - _rootIndex, out string relative))
                 {
-                    return GenResult.FileError;
+                    return GeneralResult.FileError;
                 }
-                path = fileName[..rootIndex] + relative;
+                path = _fileName[.._rootIndex] + relative;
             }
             uint attributes = Kernel32.GetFileAttributes(path);
             if (attributes == Kernel32.InvalidFileAttributes || (attributes & FileAttribute.Directory) == 0)
             {
-                return GenResult.FileError;
+                return GeneralResult.FileError;
             }
             created = Directory(path);
-            return GenResult.Ok;
+            return GeneralResult.Ok;
         }
 
         if (description.Implementation != "DOS")
@@ -84,12 +84,12 @@ public sealed class DiskFileSystem : FileSystem
             return FileSystemFactory.Create(description, this, handle, out created);
         }
         created = new DiskFileSystem(description.FileName ?? "\\", 0, null, handle, isOpen: true);
-        return GenResult.Ok;
+        return GeneralResult.Ok;
     }
 
     public override nint OpenChild(OpenDescription description)
     {
-        if (isOpen || description.FileName == null || !ChildPath(description.FileName, out string path))
+        if (_isOpen || description.FileName == null || !ChildPath(description.FileName, out string path))
         {
             return InvalidHandle;
         }
@@ -103,13 +103,13 @@ public sealed class DiskFileSystem : FileSystem
 
     public override bool CloseHandle(nint handle)
     {
-        if (handle == 0 || handle == file)
+        if (handle == 0 || handle == _file)
         {
             return false;
         }
-        if (parent != null)
+        if (_parent != null)
         {
-            return parent.CloseHandle(handle);
+            return _parent.CloseHandle(handle);
         }
         if (DiskHandles.Remove(handle) is DiskFile diskFile)
         {
@@ -121,9 +121,9 @@ public sealed class DiskFileSystem : FileSystem
 
     public override bool Read(nint handle, Span<byte> buffer, out uint read)
     {
-        if (parent != null)
+        if (_parent != null)
         {
-            return parent.Read(Translate(handle), buffer, out read);
+            return _parent.Read(Translate(handle), buffer, out read);
         }
         read = 0;
         if (GetFile(handle) is not DiskFile diskFile)
@@ -147,9 +147,9 @@ public sealed class DiskFileSystem : FileSystem
 
     public override bool Write(nint handle, ReadOnlySpan<byte> buffer, out uint written)
     {
-        if (parent != null)
+        if (_parent != null)
         {
-            return parent.Write(Translate(handle), buffer, out written);
+            return _parent.Write(Translate(handle), buffer, out written);
         }
         written = 0;
         if (GetFile(handle) is not DiskFile diskFile)
@@ -174,9 +174,9 @@ public sealed class DiskFileSystem : FileSystem
 
     public override uint SetPosition(nint handle, int distance, int? distanceHigh, MoveMethod method, out int newHigh)
     {
-        if (parent != null)
+        if (_parent != null)
         {
-            return parent.SetPosition(Translate(handle), distance, distanceHigh, method, out newHigh);
+            return _parent.SetPosition(Translate(handle), distance, distanceHigh, method, out newHigh);
         }
         newHigh = distanceHigh ?? 0;
         if (GetFile(handle) is not DiskFile diskFile)
@@ -207,9 +207,9 @@ public sealed class DiskFileSystem : FileSystem
 
     public override uint GetSize(nint handle, out uint sizeHigh)
     {
-        if (parent != null)
+        if (_parent != null)
         {
-            return parent.GetSize(Translate(handle), out sizeHigh);
+            return _parent.GetSize(Translate(handle), out sizeHigh);
         }
         sizeHigh = 0;
         if (GetFile(handle) is not DiskFile diskFile)
@@ -221,10 +221,10 @@ public sealed class DiskFileSystem : FileSystem
         return (uint)length;
     }
 
-    public override nint FindFirst(string pattern, out FindData data)
+    public override nint FindFirst(string pattern, out FindData match)
     {
-        data = default;
-        if (isOpen)
+        match = default;
+        if (_isOpen)
         {
             return InvalidHandle;
         }
@@ -237,13 +237,13 @@ public sealed class DiskFileSystem : FileSystem
         {
             return InvalidHandle;
         }
-        data = ToFindData(found);
+        match = ToFindData(found);
         return DiskHandles.Add(new DiskFind(find));
     }
 
-    public override bool FindNext(nint find, out FindData data)
+    public override bool FindNext(nint find, out FindData match)
     {
-        data = default;
+        match = default;
         if (DiskHandles.Get(find) is not DiskFind diskFind)
         {
             return false;
@@ -252,7 +252,7 @@ public sealed class DiskFileSystem : FileSystem
         {
             return false;
         }
-        data = ToFindData(found);
+        match = ToFindData(found);
         return true;
     }
 
@@ -266,7 +266,7 @@ public sealed class DiskFileSystem : FileSystem
 
     public override uint GetAttributes(string name)
     {
-        if (isOpen)
+        if (_isOpen)
         {
             return 0;
         }
@@ -279,7 +279,7 @@ public sealed class DiskFileSystem : FileSystem
 
     public override bool SetCurrentDirectory(string path)
     {
-        if (isOpen)
+        if (_isOpen)
         {
             return false;
         }
@@ -292,17 +292,17 @@ public sealed class DiskFileSystem : FileSystem
         {
             return false;
         }
-        fileName = directory.EndsWith('\\') ? directory : directory + "\\";
+        _fileName = directory.EndsWith('\\') ? directory : directory + "\\";
         return true;
     }
 
-    public override string GetFileName() => rootIndex != 0 ? fileName[..rootIndex] : fileName;
+    public override string GetFileName() => _rootIndex != 0 ? _fileName[.._rootIndex] : _fileName;
 
     public override byte[]? MapView(nint handle, uint offset, uint count)
     {
-        if (parent != null)
+        if (_parent != null)
         {
-            return parent.MapView(Translate(handle), offset, count);
+            return _parent.MapView(Translate(handle), offset, count);
         }
         if (GetFile(handle) is not DiskFile diskFile)
         {
@@ -319,12 +319,12 @@ public sealed class DiskFileSystem : FileSystem
 
     protected override void Close()
     {
-        if (parent != null)
+        if (_parent != null)
         {
-            parent.CloseHandle(file);
-            parent.Release();
+            _parent.CloseHandle(_file);
+            _parent.Release();
         }
-        else if (isOpen && DiskHandles.Remove(file) is DiskFile diskFile)
+        else if (_isOpen && DiskHandles.Remove(_file) is DiskFile diskFile)
         {
             diskFile.Handle.Dispose();
         }
@@ -354,7 +354,7 @@ public sealed class DiskFileSystem : FileSystem
 
     private static FindData ToFindData(in Kernel32.FindData found) => new(found.FileAttributes, found.Name);
 
-    private nint Translate(nint handle) => handle == 0 ? file : handle;
+    private nint Translate(nint handle) => handle == 0 ? _file : handle;
 
     private DiskFile? GetFile(nint handle)
     {
@@ -367,8 +367,8 @@ public sealed class DiskFileSystem : FileSystem
 
     private bool ChildPath(string name, out string path)
     {
-        bool resolved = AbsolutePath(name, MaxPath - rootIndex, out string relative);
-        path = fileName[..rootIndex] + relative;
+        bool resolved = AbsolutePath(name, MaxPath - _rootIndex, out string relative);
+        path = _fileName[.._rootIndex] + relative;
         return resolved;
     }
 
@@ -385,9 +385,9 @@ public sealed class DiskFileSystem : FileSystem
         {
             if (IsRelative(input))
             {
-                if (input.StartsWith(fileName, StringComparison.Ordinal))
+                if (input.StartsWith(_fileName, StringComparison.Ordinal))
                 {
-                    input = input[fileName.Length..];
+                    input = input[_fileName.Length..];
                 }
             }
             else if (input.Length >= 2 && input[1] == ':')
@@ -403,7 +403,7 @@ public sealed class DiskFileSystem : FileSystem
             return true;
         }
 
-        string result = input.StartsWith("..", StringComparison.Ordinal) ? "" : Truncate(fileName[rootIndex..], size);
+        string result = input.StartsWith("..", StringComparison.Ordinal) ? "" : Truncate(_fileName[_rootIndex..], size);
         bool resolved = true;
         if (input.StartsWith(".\\", StringComparison.Ordinal) || input.StartsWith("./", StringComparison.Ordinal))
         {

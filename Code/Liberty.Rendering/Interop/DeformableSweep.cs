@@ -18,18 +18,18 @@ public sealed class DeformableSweep
 
     private const float StepTime = 0.1f;
 
-    private readonly SceneEngine engine = new();
-    private readonly DeformableComponent deformables;
-    private readonly AnimationComponent animation;
-    private readonly Dictionary<string, (ScriptSet? Set, List<string> Names)> scriptSets = [];
+    private readonly SceneEngine _engine = new();
+    private readonly DeformableComponent _deformables;
+    private readonly AnimationComponent _animation;
+    private readonly Dictionary<string, (ScriptSet? Set, List<string> Names)> _scriptSets = [];
 
     public DeformableSweep()
     {
-        engine.AddComponent("Animation", new AnimationComponent());
-        engine.AddComponent("Hardpoint", new Hardpoints());
-        engine.AddComponent("Deformable", new DeformableComponent(null));
-        deformables = engine.GetComponent<DeformableComponent>()!;
-        animation = engine.GetComponent<AnimationComponent>()!;
+        _engine.AddComponent("Animation", new AnimationComponent());
+        _engine.AddComponent("Hardpoint", new Hardpoints());
+        _engine.AddComponent("Deformable", new DeformableComponent(null));
+        _deformables = _engine.GetComponent<DeformableComponent>()!;
+        _animation = _engine.GetComponent<AnimationComponent>()!;
     }
 
     public int Skin(string path, string animations, Span<uint> numbers)
@@ -48,49 +48,49 @@ public sealed class DeformableSweep
     {
         List<uint> numbers = [];
 
-        DeformPartDesc part = new()
+        DeformPartDescription part = new()
         {
-            NumMeshes = MaximumLevels,
-            Meshes = new DeformPartMeshDesc[MaximumLevels],
+            MeshCount = MaximumLevels,
+            Meshes = new DeformPartMeshDescription[MaximumLevels],
             FileName = path,
-            NumDynamicLods = MaximumLevels,
+            DynamicLodCount = MaximumLevels,
         };
-        for (int i = 0; i < MaximumLevels; i++)
+        for (int level = 0; level < MaximumLevels; level++)
         {
-            part.Meshes[i] = new DeformPartMeshDesc();
+            part.Meshes[level] = new DeformPartMeshDescription();
         }
 
-        DeformableObject? deformable = deformables.Create([part]);
+        DeformableObject? deformable = _deformables.Create([part]);
         numbers.Add(deformable != null ? 1u : 0u);
         if (deformable == null)
         {
             return [.. numbers];
         }
 
-        numbers.Add((uint)part.NumMeshes);
-        for (int i = 0; i < part.NumMeshes; i++)
+        numbers.Add((uint)part.MeshCount);
+        for (int level = 0; level < part.MeshCount; level++)
         {
-            numbers.Add(Bits(part.Meshes[i].LodFraction));
+            numbers.Add(Bits(part.Meshes[level].LodFraction));
         }
 
         int root = deformable.Root;
-        engine.SetTransform(root, new Transform(new Matrix3(0, 0, 1, 0, 1, 0, -1, 0, 0), new Vector(1, 2, 3)));
+        _engine.SetTransform(root, new Transform(new Matrix3(0, 0, 1, 0, 1, 0, -1, 0, 0), new Vector(1, 2, 3)));
 
         Span<float> state = new float[7];
         int bone = 0;
-        for (int child = engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
-            child = engine.GetInstanceChildNext(root, EngineFlags.None, child))
+        for (int child = _engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
+            child = _engine.GetInstanceChildNext(root, EngineFlags.None, child))
         {
             bone++;
-            for (int k = 0; k < state.Length; k++)
+            for (int valueIndex = 0; valueIndex < state.Length; valueIndex++)
             {
-                state[k] = PoseValue(bone, k);
+                state[valueIndex] = PoseValue(bone, valueIndex);
             }
-            engine.SetJointState(child, state);
+            _engine.SetJointState(child, state);
         }
         numbers.Add((uint)bone);
 
-        engine.UpdateInstance(root, EngineFlags.None, 0.0f);
+        _engine.UpdateInstance(root, EngineFlags.None, 0.0f);
 
         bool sphere = deformable.GetBoundingSphere(out float radius, out Vector center);
         numbers.Add(sphere ? 1u : 0u);
@@ -103,12 +103,12 @@ public sealed class DeformableSweep
         SkeletonInstance skeleton = deformablePart.Skeleton!;
         numbers.Add((uint)skeleton.NextBone);
 
-        AddVertices(numbers, deformablePart, deformablePart.NumMeshes);
+        AddVertices(numbers, deformablePart, deformablePart.MeshCount);
 
         Play(numbers, deformable, root, animations);
-        AddVertices(numbers, deformablePart, Math.Min(1, deformablePart.NumMeshes));
+        AddVertices(numbers, deformablePart, Math.Min(1, deformablePart.MeshCount));
 
-        deformables.Destroy(deformable);
+        _deformables.Destroy(deformable);
         return [.. numbers];
     }
 
@@ -119,13 +119,13 @@ public sealed class DeformableSweep
         {
             DeformableMesh mesh = deformablePart.GetMesh(level);
             bool filled = mesh.FillVertices(skeleton, deformablePart, true);
-            numbers.Add((uint)mesh.NumVertices);
+            numbers.Add((uint)mesh.VertexCount);
             numbers.Add(filled ? 1u : 0u);
             if (filled)
             {
-                for (int v = 0; v < mesh.NumVertices; v++)
+                for (int vertexIndex = 0; vertexIndex < mesh.VertexCount; vertexIndex++)
                 {
-                    DfmVertex vertex = deformablePart.Vertices[v];
+                    DfmVertex vertex = deformablePart.Vertices[vertexIndex];
                     numbers.Add(Bits(vertex.Position.X));
                     numbers.Add(Bits(vertex.Position.Y));
                     numbers.Add(Bits(vertex.Position.Z));
@@ -141,15 +141,15 @@ public sealed class DeformableSweep
 
     private (ScriptSet? Set, List<string> Names) ScriptsOf(string path)
     {
-        if (!scriptSets.TryGetValue(path, out (ScriptSet? Set, List<string> Names) scripts))
+        if (!_scriptSets.TryGetValue(path, out (ScriptSet? Set, List<string> Names) scripts))
         {
             FileSystemFactory.Create(SceneFiles.Describe(path), out FileSystem? files);
-            ScriptSet? set = files != null ? animation.CreateScriptSetArchetype(files) : null;
+            ScriptSet? set = files != null ? _animation.CreateScriptSetArchetype(files) : null;
             files?.Release();
             List<string> names = [];
-            animation.EnumerateScripts(names.Add, set);
+            _animation.EnumerateScripts(names.Add, set);
             scripts = (set, names);
-            scriptSets.Add(path, scripts);
+            _scriptSets.Add(path, scripts);
         }
         return scripts;
     }
@@ -157,7 +157,7 @@ public sealed class DeformableSweep
     private void AddRoot(List<uint> numbers, int root)
     {
         Span<float> floats = new float[Transform.FloatCount];
-        engine.GetTransform(root).CopyTo(floats);
+        _engine.GetTransform(root).CopyTo(floats);
         foreach (float value in floats)
         {
             numbers.Add(Bits(value));
@@ -168,14 +168,14 @@ public sealed class DeformableSweep
     {
         for (int step = 0; step < steps; step++)
         {
-            animation.UpdateInstance(root, StepTime);
-            engine.UpdateInstance(root, EngineFlags.None, StepTime);
+            _animation.UpdateInstance(root, StepTime);
+            _engine.UpdateInstance(root, EngineFlags.None, StepTime);
             deformable.Deform([0], StepTime);
             AddRoot(numbers, root);
         }
     }
 
-    private bool IsSpherical(int bone) => engine.GetJointInfo(bone) is JointInfo info && info.Type == JointType.Spherical;
+    private bool IsSpherical(int bone) => _engine.GetJointInfo(bone) is JointInfo info && info.Type == JointType.Spherical;
 
     private static (AnimationFlags Flags, float Time, float Heading) StartOf(int index) => index switch
     {
@@ -202,30 +202,30 @@ public sealed class DeformableSweep
                 first = instance;
             }
             numbers.Add(instance != -1 ? 1u : 0u);
-            numbers.Add((uint)deformable.GetNumActiveScripts());
+            numbers.Add((uint)deformable.GetActiveScriptCount());
             Step(numbers, deformable, root, ScriptSteps);
         }
 
         List<int> tree = [];
-        for (int child = engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
-            child = engine.GetInstanceChildNext(root, EngineFlags.None, child))
+        for (int child = _engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
+            child = _engine.GetInstanceChildNext(root, EngineFlags.None, child))
         {
             tree.Add(child);
         }
         numbers.Add((uint)tree.Count);
-        int end = tree.Find(bone => engine.GetInstancePartName(bone).Name is string name &&
+        int end = tree.Find(bone => _engine.GetInstancePartName(bone).Name is string name &&
             (name.Equals("Body_Head", StringComparison.OrdinalIgnoreCase) || name.Equals("Head", StringComparison.OrdinalIgnoreCase)));
-        if (!tree.Exists(bone => bone == end) || !IsSpherical(end) || !IsSpherical(engine.GetInstanceParent(end)))
+        if (!tree.Exists(bone => bone == end) || !IsSpherical(end) || !IsSpherical(_engine.GetInstanceParent(end)))
         {
             end = SceneEngine.InvalidIndex;
         }
         numbers.Add(end != SceneEngine.InvalidIndex ? 1u : 0u);
         if (end != SceneEngine.InvalidIndex)
         {
-            int parent = engine.GetInstanceParent(end);
-            int grandparent = engine.GetInstanceParent(parent);
+            int parent = _engine.GetInstanceParent(end);
+            int grandparent = _engine.GetInstanceParent(parent);
 
-            AimDesc chain = new()
+            AimDescription chain = new()
             {
                 Root = grandparent,
                 EndEffector = end,
@@ -239,7 +239,7 @@ public sealed class DeformableSweep
             deformable.EndAim(aim);
             Step(numbers, deformable, root, 3);
 
-            AimDesc single = new()
+            AimDescription single = new()
             {
                 Root = parent,
                 EndEffector = end,
@@ -252,13 +252,13 @@ public sealed class DeformableSweep
             Step(numbers, deformable, root, 3);
             deformable.EndAim(aim);
             Step(numbers, deformable, root, 2);
-            numbers.Add((uint)deformable.GetNumActiveScripts());
+            numbers.Add((uint)deformable.GetActiveScriptCount());
         }
 
         deformable.StopSingleMotion(first);
-        numbers.Add((uint)deformable.GetNumActiveScripts());
+        numbers.Add((uint)deformable.GetActiveScriptCount());
         deformable.StopMotion();
-        numbers.Add((uint)deformable.GetNumActiveScripts());
+        numbers.Add((uint)deformable.GetActiveScriptCount());
     }
 
     private static uint Bits(float value) => BitConverter.SingleToUInt32Bits(value);

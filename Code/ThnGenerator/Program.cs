@@ -68,10 +68,16 @@ internal static class Program
                 {
 
             """);
+        HashSet<string> methodNames = [];
+        List<string> methods = [];
+        foreach ((byte[] _, List<string> names) in scripts.Values)
+        {
+            methods.Add(MethodName(names[0], methodNames));
+        }
         int index = 0;
         foreach (ulong key in scripts.Keys)
         {
-            output.Append(CultureInfo.InvariantCulture, $"        0x{key:X16}UL => Script{index++}(),\n");
+            output.Append(CultureInfo.InvariantCulture, $"        0x{key:X16}UL => {methods[index++]}(),\n");
         }
         output.Append("        _ => null,\n    };\n");
 
@@ -94,7 +100,7 @@ internal static class Program
             {
                 output.Append("    // ").Append(name).Append('\n');
             }
-            output.Append(CultureInfo.InvariantCulture, $"    private static ThnTable Script{index++}() =>\n        ");
+            output.Append(CultureInfo.InvariantCulture, $"    private static ThnTable {methods[index++]}() =>\n        ");
             List<(object Key, object Value)> entries = [];
             foreach ((string name, object? value) in globals)
             {
@@ -124,7 +130,7 @@ internal static class Program
         bool list = IsList(entries);
         if (depth >= 3 || entries.Count == 0)
         {
-            output.Append(!list ? "T(" : entries.TrueForAll(entry => entry.Value is double) ? "N(" : "L(");
+            output.Append(!list ? "Table(" : entries.TrueForAll(entry => entry.Value is double) ? "NumberList(" : "List(");
             for (int index = 0; index < entries.Count; index++)
             {
                 output.Append(index > 0 ? ", " : "");
@@ -138,7 +144,7 @@ internal static class Program
             output.Append(')');
             return;
         }
-        output.Append(list ? "L(\n" : "T(\n");
+        output.Append(list ? "List(\n" : "Table(\n");
         for (int index = 0; index < entries.Count; index++)
         {
             output.Append(' ', 4 * (depth + 2));
@@ -150,6 +156,28 @@ internal static class Program
             WriteValue(output, entries[index].Value, depth + 1);
             output.Append(index + 1 < entries.Count ? ",\n" : ")");
         }
+    }
+
+    private static string MethodName(string path, HashSet<string> taken)
+    {
+        string[] parts = Path.ChangeExtension(path, null).Split(['\\', '/']);
+        for (int first = parts.Length - 1; first >= 0; first--)
+        {
+            StringBuilder name = new();
+            foreach (string part in parts[first..])
+            {
+                foreach (string word in part.Split(['_', '-', ' ', '.'], StringSplitOptions.RemoveEmptyEntries))
+                {
+                    name.Append(char.ToUpperInvariant(word[0])).Append(word.AsSpan(1).ToString().ToLowerInvariant());
+                }
+            }
+            string candidate = char.IsLetter(name[0]) ? name.ToString() : "Script" + name;
+            if (taken.Add(candidate))
+            {
+                return candidate;
+            }
+        }
+        throw new InvalidOperationException($"{path}: no method name of its own");
     }
 
     private static bool IsList(List<(object Key, object Value)> entries)

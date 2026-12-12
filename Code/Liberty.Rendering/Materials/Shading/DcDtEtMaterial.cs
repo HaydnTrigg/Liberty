@@ -19,9 +19,10 @@ public sealed class DcDtEtMaterial : MaterialBase
     }
 
     private const int DiffuseTexture = 0;
+
     private const int EmissiveTexture = 1;
 
-    private static readonly MaterialOption[] OptionTable =
+    private static readonly MaterialOption[] s_optionTable =
     [
         FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
         TextureNameOption("Dt_name", "Diffuse Texture Name"),
@@ -34,7 +35,7 @@ public sealed class DcDtEtMaterial : MaterialBase
         AddressModeOption(MaterialOptionFlags.AddressV, "Et_flags", "Emissive Texture V Address Mode"),
     ];
 
-    private static readonly (StageState State, uint Value)[] StageAddEmissive =
+    private static readonly (StageState State, uint Value)[] s_stageAddEmissive =
     [
         (StageState.ColorOperation, (uint)TextureOperation.Add),
         (StageState.ColorArgument1, D3D8Values.ArgumentTexture),
@@ -44,25 +45,25 @@ public sealed class DcDtEtMaterial : MaterialBase
         (StageState.AlphaArgument2, D3D8Values.ArgumentCurrent),
     ];
 
-    private bool useEmissiveTexture = true;
+    private bool _useEmissiveTexture = true;
 
     public override string TypeName => "DcDtEt";
 
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
-    protected override MaterialOption[] Options => OptionTable;
+    protected override MaterialOption[] Options => s_optionTable;
 
     protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
     {
-        Option.DiffuseColor => new(ref material.Diffuse),
-        Option.DiffuseTextureName => new(ref textures[DiffuseTexture].Name),
-        Option.DiffuseTextureWrapMode => new(ref textures[DiffuseTexture].WrapMode),
-        Option.DiffuseTextureAddressU => new(ref textures[DiffuseTexture].AddressU),
-        Option.DiffuseTextureAddressV => new(ref textures[DiffuseTexture].AddressV),
-        Option.EmissiveTextureName => new(ref textures[EmissiveTexture].Name),
-        Option.EmissiveTextureWrapMode => new(ref textures[EmissiveTexture].WrapMode),
-        Option.EmissiveTextureAddressU => new(ref textures[EmissiveTexture].AddressU),
-        Option.EmissiveTextureAddressV => new(ref textures[EmissiveTexture].AddressV),
+        Option.DiffuseColor => new(ref Material.Diffuse),
+        Option.DiffuseTextureName => new(ref Textures[DiffuseTexture].Name),
+        Option.DiffuseTextureWrapMode => new(ref Textures[DiffuseTexture].WrapMode),
+        Option.DiffuseTextureAddressU => new(ref Textures[DiffuseTexture].AddressU),
+        Option.DiffuseTextureAddressV => new(ref Textures[DiffuseTexture].AddressV),
+        Option.EmissiveTextureName => new(ref Textures[EmissiveTexture].Name),
+        Option.EmissiveTextureWrapMode => new(ref Textures[EmissiveTexture].WrapMode),
+        Option.EmissiveTextureAddressU => new(ref Textures[EmissiveTexture].AddressU),
+        Option.EmissiveTextureAddressV => new(ref Textures[EmissiveTexture].AddressV),
         _ => default,
     };
 
@@ -71,14 +72,14 @@ public sealed class DcDtEtMaterial : MaterialBase
         UpdateUseEmissiveTexture();
         VerifyTextures();
         Apply(null);
-        GraphicsResult result = pipeline.VerifyState();
-        if (result < GraphicsResult.Ok || !useEmissiveTexture)
+        GraphicsResult result = Pipeline.VerifyState();
+        if (result < GraphicsResult.Ok || !_useEmissiveTexture)
         {
-            DisconnectTexture(textures[EmissiveTexture]);
-            if (useEmissiveTexture)
+            DisconnectTexture(Textures[EmissiveTexture]);
+            if (_useEmissiveTexture)
             {
                 Apply(null);
-                result = pipeline.VerifyState();
+                result = Pipeline.VerifyState();
             }
         }
         Unapply(null);
@@ -96,19 +97,19 @@ public sealed class DcDtEtMaterial : MaterialBase
     {
         base.Apply(context);
         SetRenderStates(MaterialStates.RenderOpaque);
-        SetStageTexture(0, textures[DiffuseTexture]);
+        SetStageTexture(0, Textures[DiffuseTexture]);
         SetStageStates(0, MaterialStates.StageModulate);
         uint nextStage = 1;
-        if (useEmissiveTexture && textures[EmissiveTexture].Reference != TextureLibrary.InvalidId)
+        if (_useEmissiveTexture && Textures[EmissiveTexture].Reference != TextureLibrary.InvalidId)
         {
-            pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 0);
-            SetStageTexture(1, textures[EmissiveTexture]);
-            SetStageStates(1, StageAddEmissive);
+            Pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 0);
+            SetStageTexture(1, Textures[EmissiveTexture]);
+            SetStageStates(1, s_stageAddEmissive);
             nextStage = 2;
         }
         SetStageStates(nextStage, MaterialStates.StageDisable);
         return true;
     }
 
-    private void UpdateUseEmissiveTexture() => useEmissiveTexture = services.Library.IsGlobalOptionSet(MaterialLibrary.EmissiveTextureOption);
+    private void UpdateUseEmissiveTexture() => _useEmissiveTexture = Services.Library.IsGlobalOptionSet(MaterialLibrary.EmissiveTextureOption);
 }

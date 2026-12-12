@@ -1,8 +1,8 @@
 using System;
 using Liberty.Engine.Components;
 using Liberty.Engine.Scene;
-using Liberty.Graphics;
 using Liberty.Files.Profile;
+using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 using Liberty.Rendering.Alchemy;
 using Liberty.Rendering.Characters;
@@ -14,28 +14,28 @@ namespace Liberty.Rendering.Interop;
 
 public static class RenderHost
 {
-    private static RenderPipeline? pipeline;
-    private static MaterialBatcher? batcher;
-    private static MaterialAnimation? animations;
-    private static VMeshLibrary? meshes;
-    private static RenderManager? renderer;
-    private static VMeshWire? wires;
-    private static FLAppearance? appearance;
-    private static DeformableComponent? deformables;
+    private static RenderPipeline? s_pipeline;
+    private static MaterialBatcher? s_batcher;
+    private static MaterialAnimation? s_animations;
+    private static VMeshLibrary? s_meshes;
+    private static RenderManager? s_renderer;
+    private static VMeshWire? s_wires;
+    private static AppearanceRenderer? s_appearance;
+    private static DeformableComponent? s_deformables;
 
     public static void Start(RenderPipeline renderPipeline)
     {
-        pipeline ??= renderPipeline;
+        s_pipeline ??= renderPipeline;
     }
 
     public static void Stop()
     {
-        pipeline = null;
+        s_pipeline = null;
     }
 
-    public static bool Started => pipeline != null;
+    public static bool Started => s_pipeline != null;
 
-    public static RenderPipeline Pipeline => pipeline ?? throw new InvalidOperationException("The render host has not started.");
+    public static RenderPipeline Pipeline => s_pipeline ?? throw new InvalidOperationException("The render host has not started.");
 
     public static TextureLibrary? Textures { get; set; }
 
@@ -47,37 +47,37 @@ public static class RenderHost
     {
         get
         {
-            if (batcher == null)
+            if (s_batcher == null)
             {
-                batcher = new MaterialBatcher(() => Pipeline, () => Textures);
-                batcher.Initialize();
-                batcher.Services.Animations = Animations;
+                s_batcher = new MaterialBatcher(() => Pipeline, () => Textures);
+                s_batcher.Initialize();
+                s_batcher.Services.Animations = Animations;
             }
-            return batcher;
+            return s_batcher;
         }
     }
 
-    public static MaterialAnimation Animations => animations ??= new MaterialAnimation();
+    public static MaterialAnimation Animations => s_animations ??= new MaterialAnimation();
 
-    public static VMeshLibrary Meshes => meshes ??= new VMeshLibrary(Pipeline);
+    public static VMeshLibrary Meshes => s_meshes ??= new VMeshLibrary(Pipeline);
 
-    public static RenderManager Renderer => renderer ??= new RenderManager(Engine,
-        [new VMeshRenderer(Engine, Pipeline, Batcher, Meshes), new TriMeshRenderer(Batcher.Services, Engine), new SphereMeshRenderer(Batcher.Services, Engine)]);
+    public static RenderManager Renderer => s_renderer ??= new RenderManager(Engine,
+        [new VMeshRenderer(Engine, Pipeline, Batcher, Meshes), new TriangleMeshRenderer(Batcher.Services, Engine), new SphereMeshRenderer(Batcher.Services, Engine)]);
 
-    public static VMeshWire Wires => wires ??= new VMeshWire(Engine, Pipeline, Meshes);
+    public static VMeshWire Wires => s_wires ??= new VMeshWire(Engine, Pipeline, Meshes);
 
-    public static FLAppearance Appearance
+    public static AppearanceRenderer Appearance
     {
         get
         {
-            if (appearance == null)
+            if (s_appearance == null)
             {
-                appearance = new FLAppearance(Engine, Batcher.Services, Renderer, Wires);
-                appearance.Initialize();
+                s_appearance = new AppearanceRenderer(Engine, Batcher.Services, Renderer, Wires);
+                s_appearance.Initialize();
             }
-            return appearance;
+            return s_appearance;
         }
     }
 
-    public static DeformableComponent Deformables => deformables ??= new DeformableComponent(ProfileFile.Dacom?.Section("Deformable")) { Graphics = new DeformableGraphics() };
+    public static DeformableComponent Deformables => s_deformables ??= new DeformableComponent(ProfileFile.Dacom?.Section("Deformable")) { Graphics = new DeformableGraphics() };
 }

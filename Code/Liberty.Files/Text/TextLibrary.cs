@@ -8,8 +8,8 @@ namespace Liberty.Files.Text;
 
 public static class TextLibrary
 {
-    private static readonly Lock Sync = new();
-    private static readonly List<TextModule> Modules = [];
+    private static readonly Lock s_sync = new();
+    private static readonly List<TextModule> s_modules = [];
 
     public static void AddModule(string path)
     {
@@ -23,9 +23,9 @@ public static class TextLibrary
             Log.Error($"Text: {path} could not be read: {exception.Message}");
             module = TextModule.Empty;
         }
-        lock (Sync)
+        lock (s_sync)
         {
-            Modules.Add(module);
+            s_modules.Add(module);
         }
     }
 
@@ -48,9 +48,9 @@ public static class TextLibrary
     private static TextModule? Module(uint ids)
     {
         int index = (int)(ids >> 16);
-        lock (Sync)
+        lock (s_sync)
         {
-            return index < Modules.Count ? Modules[index] : null;
+            return index < s_modules.Count ? s_modules[index] : null;
         }
     }
 }

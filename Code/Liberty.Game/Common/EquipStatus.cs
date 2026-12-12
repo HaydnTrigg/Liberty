@@ -1,0 +1,9 @@
+namespace Liberty.Game.Common;
+
+public class EquipStatus
+{
+    public bool Active;
+    public bool Destroyed;
+    public bool Disabled;
+    public LauncherStatus Flags;
+}

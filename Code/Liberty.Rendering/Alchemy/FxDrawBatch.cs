@@ -1,41 +1,29 @@
 using System;
-using System.Runtime.InteropServices;
 using Liberty.Graphics;
 using Liberty.Platform;
-using Liberty.Rendering.Interop;
 
 namespace Liberty.Rendering.Alchemy;
 
-[StructLayout(LayoutKind.Sequential)]
-internal struct FxVertex
-{
-    public float X, Y, Z;
-
-    public uint Color;
-
-    public float U, V;
-}
-
 internal sealed class FxDrawBatch(AlchemyRenderer renderer)
 {
-    private FxVertex[] vertices = [];
-    private ushort[] indices = [];
-    private uint primitiveType;
-    private ushort vertexCount;
-    private ushort indexCount;
-    private bool locked;
-    private int vertexLimit;
-    private int indexLimit;
-    private uint vertexBase;
-    private uint indexBase;
-    private uint vertexBuffer;
-    private Memory<byte> vertexMemory;
-    private Memory<ushort> indexMemory;
+    private FxVertex[] _vertices = [];
+    private ushort[] _indices = [];
+    private uint _primitiveType;
+    private ushort _vertexCount;
+    private ushort _indexCount;
+    private bool _locked;
+    private int _vertexLimit;
+    private int _indexLimit;
+    private uint _vertexBase;
+    private uint _indexBase;
+    private uint _vertexBuffer;
+    private Memory<byte> _vertexMemory;
+    private Memory<ushort> _indexMemory;
 
     public bool Begin(uint type, int maxVertices, int maxIndices)
     {
-        vertexLimit = maxVertices;
-        indexLimit = maxIndices;
+        _vertexLimit = maxVertices;
+        _indexLimit = maxIndices;
         if (renderer.MaxVertices < maxVertices)
         {
             Log.Error($"Max Vertices exceeded\n  ({maxVertices}) vertices requested from DynamicVB of size {renderer.MaxVertices}\n");
@@ -47,109 +35,109 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
             return false;
         }
 
-        locked = true;
-        vertexBuffer = renderer.VertexBuffer;
-        primitiveType = type;
-        indexCount = 0;
-        vertexCount = 0;
-        vertexBase = 0;
-        indexBase = 0;
-        if (vertices.Length < maxVertices)
+        _locked = true;
+        _vertexBuffer = renderer.VertexBuffer;
+        _primitiveType = type;
+        _indexCount = 0;
+        _vertexCount = 0;
+        _vertexBase = 0;
+        _indexBase = 0;
+        if (_vertices.Length < maxVertices)
         {
-            vertices = new FxVertex[maxVertices];
+            _vertices = new FxVertex[maxVertices];
         }
-        if (indices.Length < maxIndices)
+        if (_indices.Length < maxIndices)
         {
-            indices = new ushort[maxIndices];
+            _indices = new ushort[maxIndices];
         }
-        GraphicsResult vertexResult = renderer.Pipeline.LockVertexBuffer(vertexBuffer, ref vertexBase, (uint)maxVertices, out vertexMemory);
-        GraphicsResult indexResult = renderer.Pipeline.LockIndexBuffer(RenderPipeline.SpecialId, ref indexBase, (uint)maxIndices, out indexMemory);
+        GraphicsResult vertexResult = renderer.Pipeline.LockVertexBuffer(_vertexBuffer, ref _vertexBase, (uint)maxVertices, out _vertexMemory);
+        GraphicsResult indexResult = renderer.Pipeline.LockIndexBuffer(RenderPipeline.SpecialId, ref _indexBase, (uint)maxIndices, out _indexMemory);
         return vertexResult >= 0 && indexResult >= 0;
     }
 
     public ushort AddVertex(float x, float y, float z, uint color, float u, float v)
     {
-        if (vertexCount < vertexLimit)
+        if (_vertexCount < _vertexLimit)
         {
-            vertices[vertexCount] = new FxVertex { X = x, Y = y, Z = z, Color = color, U = u, V = v };
-            return vertexCount++;
+            _vertices[_vertexCount] = new FxVertex { X = x, Y = y, Z = z, Color = color, U = u, V = v };
+            return _vertexCount++;
         }
-        vertexCount = (ushort)(vertexLimit + 1);
-        return (ushort)vertexLimit;
+        _vertexCount = (ushort)(_vertexLimit + 1);
+        return (ushort)_vertexLimit;
     }
 
-    public void AddTriangle(ushort a, ushort b, ushort c)
+    public void AddTriangle(ushort corner0, ushort corner1, ushort corner2)
     {
-        if (indexCount + 3 <= indexLimit)
+        if (_indexCount + 3 <= _indexLimit)
         {
-            indices[indexCount] = a;
-            indices[indexCount + 1] = b;
-            indices[indexCount + 2] = c;
-            indexCount += 3;
+            _indices[_indexCount] = corner0;
+            _indices[_indexCount + 1] = corner1;
+            _indices[_indexCount + 2] = corner2;
+            _indexCount += 3;
         }
     }
 
-    public void AddQuad(ushort a, ushort b, ushort c, ushort d)
+    public void AddQuad(ushort corner0, ushort corner1, ushort corner2, ushort corner3)
     {
-        if (indexCount + 6 <= indexLimit)
+        if (_indexCount + 6 <= _indexLimit)
         {
-            indices[indexCount] = a;
-            indices[indexCount + 1] = b;
-            indices[indexCount + 2] = c;
-            indices[indexCount + 3] = c;
-            indices[indexCount + 4] = b;
-            indices[indexCount + 5] = d;
-            indexCount += 6;
+            _indices[_indexCount] = corner0;
+            _indices[_indexCount + 1] = corner1;
+            _indices[_indexCount + 2] = corner2;
+            _indices[_indexCount + 3] = corner2;
+            _indices[_indexCount + 4] = corner1;
+            _indices[_indexCount + 5] = corner3;
+            _indexCount += 6;
         }
     }
 
     public int End()
     {
-        if (!locked)
+        if (!_locked)
         {
-            Log.Error("End() called before Begin()\n");
+            Log.Error("FxDrawBatch.End called before Begin");
             return 0;
         }
         RenderPipeline pipeline = renderer.Pipeline;
-        int written = Math.Min(vertexCount, vertexLimit);
-        if (!vertexMemory.IsEmpty)
+        int written = Math.Min(_vertexCount, _vertexLimit);
+        if (!_vertexMemory.IsEmpty)
         {
-            vertices.AsSpan(0, written).CopyTo(VertexMemory.As<FxVertex>(vertexMemory, written));
+            _vertices.AsSpan(0, written).CopyTo(VertexMemory.AsVertices<FxVertex>(_vertexMemory, written));
         }
-        if (!indexMemory.IsEmpty)
+        if (!_indexMemory.IsEmpty)
         {
-            indices.AsSpan(0, indexCount).CopyTo(indexMemory.Span);
+            _indices.AsSpan(0, _indexCount).CopyTo(_indexMemory.Span);
         }
-        pipeline.UnlockVertexBuffer(vertexBuffer);
+        pipeline.UnlockVertexBuffer(_vertexBuffer);
         pipeline.UnlockIndexBuffer(RenderPipeline.SpecialId);
-        vertexMemory = default;
-        indexMemory = default;
+        _vertexMemory = default;
+        _indexMemory = default;
 
-        if (vertexLimit < vertexCount)
+        if (_vertexLimit < _vertexCount)
         {
             Log.Error("MORE vertices submitted to vertex buffer, than requested at lock\n");
-            indexCount = 0;
+            _indexCount = 0;
         }
-        if (indexLimit < indexCount)
+        if (_indexLimit < _indexCount)
         {
             Log.Error("MORE indices submitted to vertex buffer, than requested at lock\n");
-            indexCount = 0;
+            _indexCount = 0;
         }
-        locked = false;
-        return indexCount;
+        _locked = false;
+        return _indexCount;
     }
 
     public void Draw()
     {
-        if (locked)
+        if (_locked)
         {
-            Log.Error("ALDrawContext::End() must be called before ALDrawContext::Draw()\n");
+            Log.Error("FxDrawBatch.End must be called before FxDrawBatch.Draw");
             return;
         }
         RenderPipeline pipeline = renderer.Pipeline;
-        if (pipeline.SelectVertexBuffer(vertexBuffer) >= 0 && pipeline.SelectIndexBuffer(RenderPipeline.SpecialId, vertexBase) >= 0)
+        if (pipeline.SelectVertexBuffer(_vertexBuffer) >= 0 && pipeline.SelectIndexBuffer(RenderPipeline.SpecialId, _vertexBase) >= 0)
         {
-            pipeline.DrawSelected(primitiveType, indexBase, indexCount);
+            pipeline.DrawSelected(_primitiveType, _indexBase, _indexCount);
         }
     }
 }

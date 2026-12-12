@@ -19,18 +19,18 @@ internal sealed class BiniFile : IniFile
     private const byte FloatParameter = 2;
     private const byte StringParameter = 3;
 
-    private readonly int strings;
-    private readonly TextBuffer parameterText = new(64);
-    private readonly TextBuffer valueText = new(0x100);
-    private readonly TextBuffer line = new(0x200);
-    private int block = -1;
-    private short valueIndex;
-    private int value = -1;
-    private int valueData = -1;
+    private readonly int _strings;
+    private readonly TextBuffer _parameterText = new(64);
+    private readonly TextBuffer _valueText = new(0x100);
+    private readonly TextBuffer _line = new(0x200);
+    private int _blockOffset = -1;
+    private short _valueIndex;
+    private int _valueOffset = -1;
+    private int _parametersOffset = -1;
 
     public BiniFile(ReadOnlySpan<byte> content, string fileName) : base(content, fileName)
     {
-        strings = (int)BinaryPrimitives.ReadUInt32LittleEndian(content[8..]);
+        _strings = (int)BinaryPrimitives.ReadUInt32LittleEndian(content[8..]);
         Seek(HeaderSize);
     }
 
@@ -38,43 +38,43 @@ internal sealed class BiniFile : IniFile
         content.Length >= HeaderSize && BinaryPrimitives.ReadUInt32LittleEndian(content) == Signature &&
         BinaryPrimitives.ReadUInt32LittleEndian(content[8..]) < (uint)content.Length;
 
-    public override bool IsEnd => Position >= strings;
+    public override bool IsEnd => Position >= _strings;
 
-    public override CText Header => block < 0 ? Empty.Text : TextAt(strings + ReadUInt16(block));
+    public override Text Header => _blockOffset < 0 ? Empty.Text : TextAt(_strings + ReadUInt16(_blockOffset));
 
-    public override CText Name => value < 0 ? Empty.Text : TextAt(strings + ReadUInt16(value));
+    public override Text Name => _valueOffset < 0 ? Empty.Text : TextAt(_strings + ReadUInt16(_valueOffset));
 
-    public override uint ParameterCount => value < 0 ? 0u : ValueCount;
+    public override uint ParameterCount => _valueOffset < 0 ? 0u : ValueParameterCount;
 
-    private int BlockCount => ReadUInt16(block + 2);
+    private int BlockValueCount => ReadUInt16(_blockOffset + 2);
 
-    private byte ValueCount => Data[value + 2];
+    private byte ValueParameterCount => Data[_valueOffset + 2];
 
     public override void Reset()
     {
-        block = -1;
-        value = -1;
+        _blockOffset = -1;
+        _valueOffset = -1;
         Seek(HeaderSize);
     }
 
     public override bool ReadHeader()
     {
-        if (block >= 0)
+        if (_blockOffset >= 0)
         {
-            while (valueIndex < BlockCount)
+            while (_valueIndex < BlockValueCount)
             {
-                if (ReadRecord(ValueSize, out value))
+                if (ReadRecord(ValueSize, out _valueOffset))
                 {
-                    Seek(Position + ValueCount * ParameterSize);
+                    Seek(Position + ValueParameterCount * ParameterSize);
                 }
-                valueIndex++;
+                _valueIndex++;
             }
         }
-        block = -1;
-        value = -1;
-        if (Position < strings && ReadRecord(BlockSize, out block))
+        _blockOffset = -1;
+        _valueOffset = -1;
+        if (Position < _strings && ReadRecord(BlockSize, out _blockOffset))
         {
-            valueIndex = 0;
+            _valueIndex = 0;
             return true;
         }
         return false;
@@ -82,18 +82,18 @@ internal sealed class BiniFile : IniFile
 
     public override bool ReadValue()
     {
-        if (block < 0 || valueIndex >= BlockCount || !ReadRecord(ValueSize, out value))
+        if (_blockOffset < 0 || _valueIndex >= BlockValueCount || !ReadRecord(ValueSize, out _valueOffset))
         {
             return false;
         }
-        int length = ValueCount * ParameterSize;
-        valueData = Position < Size ? Position : -1;
+        int length = ValueParameterCount * ParameterSize;
+        _parametersOffset = Position < Size ? Position : -1;
         Seek(Position + length);
-        valueIndex++;
+        _valueIndex++;
         return true;
     }
 
-    public override bool IsEmpty(uint index) => value < 0 || index >= ValueCount;
+    public override bool IsEmpty(uint index) => _valueOffset < 0 || index >= ValueParameterCount;
 
     public override bool GetBool(uint index)
     {
@@ -109,14 +109,14 @@ internal sealed class BiniFile : IniFile
             case IntParameter:
                 return BinaryPrimitives.ReadInt32LittleEndian(bytes) != 0;
             case FloatParameter:
-                return CNumbers.ReadFloat(bytes) != 0.0;
+                return Numbers.ReadFloat(bytes) != 0.0;
             case StringParameter:
                 ReadOnlySpan<byte> text = StringOf(bytes).Span;
-                if (CNumbers.EqualsIgnoreCase(text, "true"u8))
+                if (Numbers.EqualsIgnoreCase(text, "true"u8))
                 {
                     return true;
                 }
-                return !CNumbers.EqualsIgnoreCase(text, "false"u8) && CNumbers.LegacyAtoi(text) != 0;
+                return !Numbers.EqualsIgnoreCase(text, "false"u8) && Numbers.ParseInt(text) != 0;
         }
         return false;
     }
@@ -132,8 +132,8 @@ internal sealed class BiniFile : IniFile
         {
             ByteParameter => bytes[0],
             IntParameter => BinaryPrimitives.ReadInt32LittleEndian(bytes),
-            FloatParameter => CNumbers.LegacyFtol(CNumbers.ReadFloat(bytes)),
-            StringParameter => CNumbers.LegacyAtoi(StringOf(bytes).Span),
+            FloatParameter => Numbers.TruncateToInt(Numbers.ReadFloat(bytes)),
+            StringParameter => Numbers.ParseInt(StringOf(bytes).Span),
             _ => 0,
         };
     }
@@ -149,13 +149,13 @@ internal sealed class BiniFile : IniFile
         {
             ByteParameter => bytes[0],
             IntParameter => BinaryPrimitives.ReadInt32LittleEndian(bytes),
-            FloatParameter => CNumbers.ReadFloat(bytes),
-            StringParameter => (float)CNumbers.Atof(StringOf(bytes).Span),
+            FloatParameter => Numbers.ReadFloat(bytes),
+            StringParameter => (float)Numbers.ParseDouble(StringOf(bytes).Span),
             _ => 0.0f,
         };
     }
 
-    public override CText GetString(uint index)
+    public override Text GetString(uint index)
     {
         if (!HasParameter(index))
         {
@@ -165,62 +165,62 @@ internal sealed class BiniFile : IniFile
         switch (type)
         {
             case ByteParameter:
-                parameterText.Set(Encoding.ASCII.GetBytes(bytes[0].ToString(CultureInfo.InvariantCulture)));
+                _parameterText.Set(Encoding.ASCII.GetBytes(bytes[0].ToString(CultureInfo.InvariantCulture)));
                 break;
             case IntParameter:
-                parameterText.Set(Encoding.ASCII.GetBytes(BinaryPrimitives.ReadInt32LittleEndian(bytes).ToString(CultureInfo.InvariantCulture)));
+                _parameterText.Set(Encoding.ASCII.GetBytes(BinaryPrimitives.ReadInt32LittleEndian(bytes).ToString(CultureInfo.InvariantCulture)));
                 break;
             case FloatParameter:
-                parameterText.Set(Encoding.ASCII.GetBytes(CNumbers.FormatG(CNumbers.ReadFloat(bytes))));
+                _parameterText.Set(Encoding.ASCII.GetBytes(Numbers.FormatG(Numbers.ReadFloat(bytes))));
                 break;
             case StringParameter:
                 return StringOf(bytes);
             default:
-                parameterText.Clear();
+                _parameterText.Clear();
                 break;
         }
-        return parameterText.Text;
+        return _parameterText.Text;
     }
 
-    public override CText GetValue()
+    public override Text GetValue()
     {
         byte[] text = [];
-        for (uint index = 0; value >= 0 && index < ValueCount; index++)
+        for (uint index = 0; _valueOffset >= 0 && index < ValueParameterCount; index++)
         {
             ReadOnlySpan<byte> parameter = GetString(index).Span;
             text = index == 0 ? parameter.ToArray() : [.. text, .. ", "u8, .. parameter];
         }
-        valueText.Set(text);
-        return valueText.Text;
+        _valueText.Set(text);
+        return _valueText.Text;
     }
 
-    public override CText GetLine()
+    public override Text GetLine()
     {
-        if (value < 0)
+        if (_valueOffset < 0)
         {
             return Empty.Text;
         }
-        line.Set([.. Name.Span, .. " = "u8, .. GetValue().Span]);
-        return line.Text;
+        _line.Set([.. Name.Span, .. " = "u8, .. GetValue().Span]);
+        return _line.Text;
     }
 
     public override void GetState(Span<byte> state)
     {
         state[..StateSize].Clear();
         BinaryPrimitives.WriteInt32LittleEndian(state, Position);
-        BinaryPrimitives.WriteInt32LittleEndian(state[4..], block);
-        BinaryPrimitives.WriteInt16LittleEndian(state[8..], valueIndex);
-        BinaryPrimitives.WriteInt32LittleEndian(state[12..], value);
-        BinaryPrimitives.WriteInt32LittleEndian(state[16..], valueData);
+        BinaryPrimitives.WriteInt32LittleEndian(state[4..], _blockOffset);
+        BinaryPrimitives.WriteInt16LittleEndian(state[8..], _valueIndex);
+        BinaryPrimitives.WriteInt32LittleEndian(state[12..], _valueOffset);
+        BinaryPrimitives.WriteInt32LittleEndian(state[16..], _parametersOffset);
     }
 
     public override void SetState(ReadOnlySpan<byte> state)
     {
         Seek(BinaryPrimitives.ReadInt32LittleEndian(state));
-        block = BinaryPrimitives.ReadInt32LittleEndian(state[4..]);
-        valueIndex = BinaryPrimitives.ReadInt16LittleEndian(state[8..]);
-        value = BinaryPrimitives.ReadInt32LittleEndian(state[12..]);
-        valueData = BinaryPrimitives.ReadInt32LittleEndian(state[16..]);
+        _blockOffset = BinaryPrimitives.ReadInt32LittleEndian(state[4..]);
+        _valueIndex = BinaryPrimitives.ReadInt16LittleEndian(state[8..]);
+        _valueOffset = BinaryPrimitives.ReadInt32LittleEndian(state[12..]);
+        _parametersOffset = BinaryPrimitives.ReadInt32LittleEndian(state[16..]);
     }
 
     private bool ReadRecord(int size, out int offset)
@@ -243,11 +243,11 @@ internal sealed class BiniFile : IniFile
 
     private bool HasParameter(uint index)
     {
-        if (value < 0)
+        if (_valueOffset < 0)
         {
             return false;
         }
-        if (index >= ValueCount)
+        if (index >= ValueParameterCount)
         {
             Log.Error($"header [{Encoding.Latin1.GetString(Header.Span)}] value {Encoding.Latin1.GetString(Name.Span)} " +
                 $"missing parameter {index}");
@@ -258,12 +258,12 @@ internal sealed class BiniFile : IniFile
 
     private ReadOnlySpan<byte> Parameter(uint index, out byte type)
     {
-        int offset = Math.Max(valueData, 0) + (int)index * ParameterSize;
+        int offset = Math.Max(_parametersOffset, 0) + (int)index * ParameterSize;
         type = Data[offset];
         return Data.AsSpan(offset + 1, 4);
     }
 
-    private CText StringOf(ReadOnlySpan<byte> bytes) => TextAt(strings + BinaryPrimitives.ReadInt32LittleEndian(bytes));
+    private Text StringOf(ReadOnlySpan<byte> bytes) => TextAt(_strings + BinaryPrimitives.ReadInt32LittleEndian(bytes));
 
     private int ReadUInt16(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(Data.AsSpan(offset));
 }

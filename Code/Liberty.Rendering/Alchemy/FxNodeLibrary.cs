@@ -7,81 +7,31 @@ using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
 
-internal static class FxNodeClasses
-{
-    private static readonly Dictionary<string, Func<FxNode?>> Factories = new(StringComparer.Ordinal)
-    {
-        ["FxNodeLibrary"] = () => null,
-        ["FxAnimatedTransform"] = () => null,
-        ["FxAnimatedSingle"] = () => null,
-        ["FxRampSingle"] = () => null,
-        ["FxRampColor"] = () => null,
-        ["FxAnimatedSingleRamp"] = () => null,
-        ["FxRampSingleRamp"] = () => null,
-        ["FxRampColorRamp"] = () => null,
-        ["FxEffectArchetype"] = () => null,
-        ["FxEffect"] = () => null,
-        ["FxEffectLibrary"] = () => null,
-        ["FxNodePropertySet"] = () => null,
-        ["FxNode"] = () => new FxNode(),
-        ["FxSphereEmitter"] = () => new FxSphereEmitter(),
-        ["FxConeEmitter"] = () => new FxConeEmitter(),
-        ["FxCubeEmitter"] = () => new FxCubeEmitter(),
-        ["FxAirField"] = () => new FxAirField(),
-        ["FxGravityField"] = () => new FxGravityField(),
-        ["FxCollideField"] = () => new FxCollideField(),
-        ["FxColideField"] = () => new FxCollideField(),
-        ["FxRadialField"] = () => new FxRadialField(),
-        ["FxTurbulenceField"] = () => new FxTurbulenceField(),
-        ["FLDustField"] = () => new FLDustField(),
-        ["FLBeamField"] = () => new FLBeamField(),
-        ["FxBasicAppearance"] = () => new FxBasicAppearance(),
-        ["FxParticleAppearance"] = () => new FxParticleAppearance(),
-        ["FxRectAppearance"] = () => new FxRectAppearance(),
-        ["FxPerpAppearance"] = () => new FxPerpAppearance(),
-        ["FxMeshAppearance"] = () => new FxMeshAppearance(),
-        ["FxOrientedAppearance"] = () => new FxOrientedAppearance(),
-        ["FLDustAppearance"] = () => new FLDustAppearance(),
-        ["FLBeamAppearance"] = () => new FLBeamAppearance(),
-    };
-
-    public static bool TryCreate(string className, out FxNode? node)
-    {
-        node = null;
-        if (!Factories.TryGetValue(className, out Func<FxNode?>? factory))
-        {
-            return false;
-        }
-        node = factory();
-        return true;
-    }
-}
-
 public sealed class FxNodeLibrary(AlchemyRenderer renderer)
 {
     private const string Section = "AlchemyNodeLibrary";
     private const float Version10 = 1.0f;
     private const float Version11 = 1.1f;
 
-    private readonly Dictionary<uint, FxNode> nodes = [];
+    private readonly Dictionary<uint, FxNode> _nodes = [];
 
     public uint NameHash(string? name) => FxMath.Crc(name);
 
-    public FxNode? CreateNode(uint hash) => nodes.TryGetValue(hash, out FxNode? node) ? node.Clone() : null;
+    public FxNode? CreateNode(uint hash) => _nodes.TryGetValue(hash, out FxNode? node) ? node.Clone() : null;
 
     public void ClearNodes()
     {
-        foreach (FxNode node in nodes.Values)
+        foreach (FxNode node in _nodes.Values)
         {
             node.Release();
         }
-        nodes.Clear();
+        _nodes.Clear();
     }
 
     public bool Add(string name, FxNode node)
     {
         uint key = NameHash(name);
-        if (nodes.TryGetValue(key, out FxNode? existing))
+        if (_nodes.TryGetValue(key, out FxNode? existing))
         {
             if (existing.Name != name)
             {
@@ -91,7 +41,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
             return true;
         }
         node.Properties.SetName(name);
-        nodes.Add(key, node);
+        _nodes.Add(key, node);
         return true;
     }
 
@@ -130,7 +80,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
             }
             if (node == null)
             {
-                Log.Error($"DACOM class \"{className}\" does not implement IFxNode. Aborting node library load.\n");
+                Log.Error($"Node class \"{className}\" is not an FxNode. Aborting node library load.\n");
                 result = false;
                 break;
             }
@@ -153,7 +103,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
         string stem = "";
         string extension = "";
         int number = 0;
-        while (nodes.ContainsKey(NameHash(name)))
+        while (_nodes.ContainsKey(NameHash(name)))
         {
             if (number == 0)
             {
@@ -163,7 +113,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
                 int mark = stem.LastIndexOf('#');
                 if (mark >= 0)
                 {
-                    number = CNumbers.LegacyAtoi(Encoding.Latin1.GetBytes(stem[(mark + 1)..]));
+                    number = Numbers.ParseInt(Encoding.Latin1.GetBytes(stem[(mark + 1)..]));
                     stem = stem[..mark];
                 }
             }
@@ -183,7 +133,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
             key = key switch
             {
                 FxPropertyKeys.OldEmitterLodCurve => FxPropertyKeys.EmitterLodCurve,
-                FxPropertyKeys.OldBasicAppLodCurve => FxPropertyKeys.BasicAppLodCurve,
+                FxPropertyKeys.OldBasicAppearanceLodCurve => FxPropertyKeys.BasicAppearanceLodCurve,
                 _ => key,
             };
             if (version == Version10)

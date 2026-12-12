@@ -9,8 +9,8 @@ internal sealed class WaveFile
 
     public const int Mp3Format = 0x55;
 
-    private const int PcmFormatSize = 16;
-    private const int FormatSize = 18;
+    private const int PcmWaveFormatSize = 16;
+    private const int WaveFormatExSize = 18;
 
     private WaveFile()
     {
@@ -19,7 +19,9 @@ internal sealed class WaveFile
     public int FormatTag { get; private init; }
 
     public int Channels { get; private init; }
+
     public int SamplesPerSecond { get; private init; }
+
     public int BitsPerSample { get; private init; }
 
     public int DataOffset { get; private init; }
@@ -39,28 +41,28 @@ internal sealed class WaveFile
             return null;
         }
 
-        int format = -1;
-        int data = -1;
-        int fact = -1;
-        int trim = -1;
+        int formatOffset = -1;
+        int dataOffset = -1;
+        int factOffset = -1;
+        int trimOffset = -1;
         int offset = 12;
         while (file.Length - offset >= 8)
         {
             if (IsId(file, offset, "fmt "))
             {
-                format = offset;
+                formatOffset = offset;
             }
             else if (IsId(file, offset, "data"))
             {
-                data = offset;
+                dataOffset = offset;
             }
             else if (IsId(file, offset, "fact"))
             {
-                fact = offset;
+                factOffset = offset;
             }
             else if (IsId(file, offset, "trim"))
             {
-                trim = offset;
+                trimOffset = offset;
             }
 
             uint size = BinaryPrimitives.ReadUInt32LittleEndian(file[(offset + 4)..]);
@@ -70,31 +72,31 @@ internal sealed class WaveFile
             }
             offset += 8 + (int)size + (int)(size & 1);
         }
-        if (format < 0 || data < 0)
+        if (formatOffset < 0 || dataOffset < 0)
         {
             return null;
         }
 
-        ReadOnlySpan<byte> formatChunk = Chunk(file, format);
-        if (formatChunk.Length < PcmFormatSize)
+        ReadOnlySpan<byte> formatChunk = Chunk(file, formatOffset);
+        if (formatChunk.Length < PcmWaveFormatSize)
         {
             return null;
         }
         int formatTag = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk);
         if (formatTag != PcmFormat &&
-            (formatChunk.Length < FormatSize || formatChunk.Length < FormatSize + BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[16..])))
+            (formatChunk.Length < WaveFormatExSize || formatChunk.Length < WaveFormatExSize + BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[16..])))
         {
             return null;
         }
         int? factSamples = null;
-        if (fact >= 0 && Chunk(file, fact).Length >= 4)
+        if (factOffset >= 0 && Chunk(file, factOffset).Length >= 4)
         {
-            factSamples = BinaryPrimitives.ReadInt32LittleEndian(Chunk(file, fact));
+            factSamples = BinaryPrimitives.ReadInt32LittleEndian(Chunk(file, factOffset));
         }
         int? trimSamples = null;
-        if (trim >= 0 && BinaryPrimitives.ReadUInt32LittleEndian(file[(trim + 4)..]) == 4 && Chunk(file, trim).Length == 4)
+        if (trimOffset >= 0 && BinaryPrimitives.ReadUInt32LittleEndian(file[(trimOffset + 4)..]) == 4 && Chunk(file, trimOffset).Length == 4)
         {
-            trimSamples = BinaryPrimitives.ReadInt32LittleEndian(Chunk(file, trim));
+            trimSamples = BinaryPrimitives.ReadInt32LittleEndian(Chunk(file, trimOffset));
         }
 
         return new WaveFile
@@ -103,8 +105,8 @@ internal sealed class WaveFile
             Channels = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[2..]),
             SamplesPerSecond = BinaryPrimitives.ReadInt32LittleEndian(formatChunk[4..]),
             BitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[14..]),
-            DataOffset = data + 8,
-            DataLength = Chunk(file, data).Length,
+            DataOffset = dataOffset + 8,
+            DataLength = Chunk(file, dataOffset).Length,
             FactSamples = factSamples,
             TrimSamples = trimSamples,
         };

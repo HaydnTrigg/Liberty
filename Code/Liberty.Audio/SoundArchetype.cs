@@ -16,11 +16,13 @@ public sealed class SoundArchetype
         Samples = samples;
         SampleCount = sampleCount;
         Options = options;
-        DurationMs = (uint)(1000ul * (uint)sampleCount / (uint)samplesPerSecond);
+        DurationMilliseconds = (uint)(1000ul * (uint)sampleCount / (uint)samplesPerSecond);
     }
 
     public int Channels { get; }
+
     public int BitsPerSample { get; }
+
     public int SamplesPerSecond { get; }
 
     public int FrameBytes => Channels * BitsPerSample / 8;
@@ -28,7 +30,8 @@ public sealed class SoundArchetype
     internal byte[] Samples { get; }
 
     public int SampleCount { get; }
-    public uint DurationMs { get; }
+
+    public uint DurationMilliseconds { get; }
 
     public ArchetypeOptions Options { get; }
 
@@ -43,6 +46,7 @@ public sealed class SoundArchetype
     public bool HasLoopRegion { get; private init; }
 
     public uint LoopStart { get; private init; }
+
     public uint LoopEnd { get; private init; }
 
     public float BaseAttenuation { get; set => field = Math.Clamp(value, -100.0f, 0.0f); }

@@ -12,12 +12,12 @@ internal sealed class LuaChunk
     private const byte FunctionConstant = 4;
     private const byte NilConstant = 6;
 
-    private readonly byte[] bytes;
-    private int position;
+    private readonly byte[] _bytes;
+    private int _position;
 
     private LuaChunk(byte[] bytes)
     {
-        this.bytes = bytes;
+        _bytes = bytes;
     }
 
     public byte[] Code { get; private set; } = [];
@@ -29,7 +29,7 @@ internal sealed class LuaChunk
         LuaChunk chunk = new(bytes);
         chunk.LoadHeader();
         chunk.LoadFunction();
-        if (chunk.position != bytes.Length)
+        if (chunk._position != bytes.Length)
         {
             throw new FormatException("bytes after the chunk");
         }
@@ -88,11 +88,11 @@ internal sealed class LuaChunk
 
     private byte ReadByte()
     {
-        if (position >= bytes.Length)
+        if (_position >= _bytes.Length)
         {
             throw new FormatException("unexpected end of the chunk");
         }
-        return bytes[position++];
+        return _bytes[_position++];
     }
 
     private uint ReadWord() => (uint)(ReadByte() << 8 | ReadByte());
@@ -101,12 +101,12 @@ internal sealed class LuaChunk
 
     private byte[] ReadBlock(int size)
     {
-        if (size > bytes.Length - position)
+        if (size > _bytes.Length - _position)
         {
             throw new FormatException("unexpected end of the chunk");
         }
-        byte[] block = bytes.AsSpan(position, size).ToArray();
-        position += size;
+        byte[] block = _bytes.AsSpan(_position, size).ToArray();
+        _position += size;
         return block;
     }
 

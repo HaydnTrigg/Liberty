@@ -18,13 +18,15 @@ internal static unsafe partial class X3DAudio
     public const uint CalculateDoppler = 0x00000020;
 
     public const uint SpeakerFrontLeft = 0x1;
+
     public const uint SpeakerFrontRight = 0x2;
+
     public const uint SpeakerFrontCenter = 0x4;
 
-    private static readonly DistanceCurvePoint* FlatCurvePoints = MakeFlatCurvePoints();
-    private static readonly DistanceCurve* FlatCurve = MakeFlatCurve();
+    private static readonly DistanceCurvePoint* s_flatCurvePoints = MakeFlatCurvePoints();
+    private static readonly DistanceCurve* s_flatCurve = MakeFlatCurve();
 
-    private static readonly float* ChannelAzimuths = (float*)NativeMemory.AllocZeroed(2 * sizeof(float));
+    private static readonly float* s_stereoChannelAzimuths = (float*)NativeMemory.AllocZeroed(2 * sizeof(float));
 
     public static int Initialize(uint speakerChannelMask, float speedOfSound, Span<byte> instance)
     {
@@ -48,12 +50,12 @@ internal static unsafe partial class X3DAudio
         Emitter native = new()
         {
             ChannelCount = emitter.ChannelCount,
-            ChannelAzimuths = emitter.ChannelCount > 1 ? ChannelAzimuths : null,
+            ChannelAzimuths = emitter.ChannelCount > 1 ? s_stereoChannelAzimuths : null,
             OrientFront = emitter.OrientFront,
             OrientTop = emitter.OrientTop,
             Position = emitter.Position,
             Velocity = emitter.Velocity,
-            VolumeCurve = FlatCurve,
+            VolumeCurve = s_flatCurve,
             CurveDistanceScaler = emitter.CurveDistanceScaler,
             DopplerScaler = emitter.DopplerScaler,
         };
@@ -94,7 +96,7 @@ internal static unsafe partial class X3DAudio
     private static DistanceCurve* MakeFlatCurve()
     {
         DistanceCurve* curve = (DistanceCurve*)NativeMemory.Alloc((nuint)sizeof(DistanceCurve));
-        *curve = new DistanceCurve { Points = FlatCurvePoints, PointCount = 2 };
+        *curve = new DistanceCurve { Points = s_flatCurvePoints, PointCount = 2 };
         return curve;
     }
 

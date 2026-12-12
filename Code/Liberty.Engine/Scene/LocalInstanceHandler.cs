@@ -36,23 +36,23 @@ public sealed class LocalInstanceHandler : IInstanceHandler
 
     public Matrix3 GetOrientation(int instance) => Matrix3.From(Storage);
 
-    public void SetTransform(int instance, in Transform value) => value.CopyTo(Storage);
+    public void SetTransform(int instance, in Transform transform) => transform.CopyTo(Storage);
 
     public Transform GetTransform(int instance) => Transform.From(Storage);
 
-    public void GetCenteredRadius(int instance, out float r, out Vector center)
+    public void GetCenteredRadius(int instance, out float radius, out Vector center)
     {
-        r = Storage[Radius];
+        radius = Storage[Radius];
         center = Vector.From(Storage.AsSpan(Center));
     }
 
-    public void SetCenteredRadius(int instance, float r, in Vector center)
+    public void SetCenteredRadius(int instance, float radius, in Vector center)
     {
-        Storage[Radius] = r;
+        Storage[Radius] = radius;
         center.CopyTo(Storage.AsSpan(Center));
     }
 
-    public void SetInstanceFlags(int instance, uint value) => Storage[Flags] = BitConverter.UInt32BitsToSingle(value);
+    public void SetInstanceFlags(int instance, uint flags) => Storage[Flags] = BitConverter.UInt32BitsToSingle(flags);
 
     public uint GetInstanceFlags(int instance) => BitConverter.SingleToUInt32Bits(Storage[Flags]);
 

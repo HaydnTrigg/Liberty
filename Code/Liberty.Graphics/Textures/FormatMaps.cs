@@ -7,7 +7,7 @@ namespace Liberty.Graphics.Textures;
 
 internal sealed class FormatMaps
 {
-    private readonly List<FormatMap> maps = [];
+    private readonly List<FormatMap> _maps = [];
 
     public FormatMaps(string? profileLines)
     {
@@ -43,7 +43,7 @@ internal sealed class FormatMaps
         uint[] widths = layout.Indexed ? [8, 8, 8, 8, 0] :
             [(uint)layout.Bits, Width(layout.RedMask), Width(layout.GreenMask), Width(layout.BlueMask), Width(layout.AlphaMask)];
         uint alphaUsed = layout.Indexed ? 0 : widths[4];
-        foreach (FormatMap map in maps)
+        foreach (FormatMap map in _maps)
         {
             if (map.Matches(widths, alphaUsed))
             {
@@ -57,7 +57,7 @@ internal sealed class FormatMaps
     private static uint Width(uint mask) => (uint)BitOperations.PopCount(mask);
 
     private void Add(int bits, int red, int green, int blue, int alpha, int alphaUsed, PixelFormat format) =>
-        maps.Add(new FormatMap([bits, red, green, blue, alpha, alphaUsed], format));
+        _maps.Add(new FormatMap([bits, red, green, blue, alpha, alphaUsed], format));
 
     private void ReadLine(string line)
     {
@@ -65,7 +65,7 @@ internal sealed class FormatMaps
         string text = (comment >= 0 ? line[..comment] : line).TrimStart(' ', '\t');
         if (text.StartsWith("cle", StringComparison.OrdinalIgnoreCase))
         {
-            maps.Clear();
+            _maps.Clear();
             return;
         }
         int equals = text.IndexOf('=');
@@ -90,13 +90,13 @@ internal sealed class FormatMaps
                 position++;
             }
             string value = start < mask.Length ? mask[start..position] : "";
-            fields[field] = value.Contains('*') ? -1 : Atoi(value);
+            fields[field] = value.Contains('*') ? -1 : ParseInteger(value);
             position++;
         }
-        maps.Add(new FormatMap(fields, FromFourCC(fourCC)));
+        _maps.Add(new FormatMap(fields, FromFourCC(fourCC)));
     }
 
-    private static int Atoi(string text)
+    private static int ParseInteger(string text)
     {
         ReadOnlySpan<char> rest = text.AsSpan().TrimStart(" \t\r\n\v\f");
         bool negative = rest.Length > 0 && rest[0] == '-';

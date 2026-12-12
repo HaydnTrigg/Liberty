@@ -24,14 +24,3 @@ public interface IMesh
 
     void GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count);
 }
-
-public interface IRenderableMesh
-{
-    int VertexCount { get; }
-
-    void CopyVertices(Span<byte> destination, VertexFormat vertexFormat, int start, int count);
-
-    int IndexCount { get; }
-
-    void CopyIndices(Span<ushort> destination, int count);
-}

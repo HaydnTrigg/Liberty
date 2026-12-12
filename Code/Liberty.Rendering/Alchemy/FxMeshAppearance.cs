@@ -2,48 +2,11 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Rendering.Alchemy;
 
-internal sealed class MeshParticle : FxParticle<MeshParticle>
-{
-    public FxMeshAppearance Owner = null!;
-
-    public IFxMesh? Mesh;
-}
-
-internal sealed class FxMeshAppearanceProperties : FxAppearanceProperties
-{
-    public readonly FxAnimatedTransform ParticleTransform = new();
-
-    public string? MeshName = "";
-
-    public bool UseParticleTransform;
-
-    public override void SetBool(uint key, bool value)
-    {
-        if (key != FxPropertyKeys.MeshAppUseParticleTransform)
-        {
-            return;
-        }
-        UseParticleTransform = value;
-    }
-
-    public override bool SetString(uint key, string? value)
-    {
-        if (key != FxPropertyKeys.MeshAppMeshName)
-        {
-            return base.SetString(key, value);
-        }
-        MeshName = value;
-        return true;
-    }
-
-    public override FxAnimatedTransform? GetTransform(uint key) => key == FxPropertyKeys.MeshAppParticleTransform ? ParticleTransform : base.GetTransform(key);
-}
-
 internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
 {
     internal FxMeshAppearanceProperties MeshProperties => (FxMeshAppearanceProperties)Properties;
 
-    internal override FxPool<MeshParticle> Pool => renderer.MeshPool;
+    internal override FxPool<MeshParticle> Pool => _renderer.MeshPool;
 
     internal override FxNodeProperties CreateProperties() => new FxMeshAppearanceProperties();
 
@@ -53,8 +16,8 @@ internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
 
     internal override void SetOwner(MeshParticle particle) => particle.Owner = this;
 
-    private Transform ParticleTransform(in Vector position, float t) =>
-        world * new Transform(position) * MeshProperties.ParticleTransform.Sample(parameter, t);
+    private Transform ParticleTransform(in Vector position, float ageFraction) =>
+        _world * new Transform(position) * MeshProperties.ParticleTransform.Sample(_parameter, ageFraction);
 
     internal override void EmitParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan)
     {
@@ -68,13 +31,13 @@ internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
             }
             oldest.Owner.EraseParticle(oldest);
         }
-        IFxMeshFactory? factory = renderer.Runtime.MeshFactory;
+        IFxMeshFactory? factory = _renderer.Runtime.MeshFactory;
         if (factory == null)
         {
             return;
         }
         FxMeshAppearanceProperties properties = MeshProperties;
-        IFxMesh? mesh = factory.Create(properties.MeshName, world.RotateTranslate(motion.Position));
+        IFxMesh? mesh = factory.Create(properties.MeshName, _world.RotateTranslate(motion.Position));
         if (mesh == null)
         {
             return;
@@ -101,7 +64,7 @@ internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
     {
         base.UpdateTransform(parentTransform);
         bool useParticleTransform = MeshProperties.UseParticleTransform;
-        for (MeshParticle? particle = particles.Head; particle != null; particle = particle.Next)
+        for (MeshParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
             IFxMesh? mesh = particle.Mesh;
             if (mesh == null)
@@ -115,7 +78,7 @@ internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
             else
             {
                 Transform transform = mesh.Transform;
-                transform.Translation = world.RotateTranslate(particle.Motion.Position);
+                transform.Translation = _world.RotateTranslate(particle.Motion.Position);
                 mesh.Transform = transform;
             }
         }
@@ -123,9 +86,9 @@ internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
 
     public override void Update(float seconds)
     {
-        StartUpdate(seconds, particles.Head != null);
-        ApplyFields(particles.Head);
-        MeshParticle? particle = particles.Head;
+        StartUpdate(seconds, _particles.Head != null);
+        ApplyFields(_particles.Head);
+        MeshParticle? particle = _particles.Head;
         while (particle != null)
         {
             particle.Age += seconds;
@@ -144,9 +107,9 @@ internal sealed class FxMeshAppearance : FxPooledAppearance<MeshParticle>
 
     public override void Draw()
     {
-        for (MeshParticle? particle = particles.Head; particle != null; particle = particle.Next)
+        for (MeshParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
-            particle.Mesh!.Render(renderer.Camera!);
+            particle.Mesh!.Render(_renderer.Camera!);
         }
     }
 }

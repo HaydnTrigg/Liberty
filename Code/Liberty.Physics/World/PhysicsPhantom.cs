@@ -1,65 +1,67 @@
 using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Physics.Collisions;
+using Liberty.Physics.Simulation;
+using Liberty.Physics.SurfaceManagers;
+using Liberty.Physics.Utility;
 using Liberty.Platform;
-using static Liberty.Physics.PhysicsMath;
 
-namespace Liberty.Physics;
+namespace Liberty.Physics.World;
 
-public sealed class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Object>
+public sealed class PhysicsPhantom : IActiveSetListener<RealObject>
 {
-	private IVP_Real_Object? @object;
-	private PhysicsSurface? surface;
-	private object? user;
+	private RealObject? _realObject;
+	private PhysicsSurface? _surface;
+	private object? _user;
 
 	private PhysicsPhantom(object? user)
 	{
-		this.user = user;
+		_user = user;
 	}
 
-
-	public void element_added(IVP_Real_Object elem)
+	void IActiveSetListener<RealObject>.ElementAdded(RealObject realObject)
 	{
-		if (user != null && elem.client_data != null)
+		if (_user != null && realObject.ClientData != null)
 		{
-			PhysicsCallbacks.PhantomEvent(user, elem.client_data, true);
+			PhysicsCallbacks.PhantomEvent(_user, realObject.ClientData, true);
 		}
 	}
 
-	public void element_removed(IVP_Real_Object elem)
+	void IActiveSetListener<RealObject>.ElementRemoved(RealObject realObject)
 	{
-		if (user != null && elem.client_data != null)
+		if (_user != null && realObject.ClientData != null)
 		{
-			PhysicsCallbacks.PhantomEvent(user, elem.client_data, false);
+			PhysicsCallbacks.PhantomEvent(_user, realObject.ClientData, false);
 		}
 	}
 
-	public void pset_is_going_to_be_deleted()
+	void IActiveSetListener<RealObject>.ActiveSetIsGoingToBeDeleted()
 	{
-		user = null;
+		_user = null;
 	}
 
-	private static void SetupTemplate(IVP_Template_Real_Object templ, in PhysicsPhantomParms parms)
+	private static void SetupTemplate(RealObjectTemplate objectTemplate, in PhysicsPhantomParameters parameters)
 	{
-		templ.set_nocoll_group_ident(parms.Group);
-		templ.physical_unmoveable = parms.Unmoveable;
+		objectTemplate.SetNoCollisionGroupIdentifier(parameters.Group);
+		objectTemplate.PhysicallyUnmovable = parameters.Unmovable;
 	}
 
-	private void ConvertToPhantom(in PhysicsPhantomParms parms)
+	private void ConvertToPhantom(in PhysicsPhantomParameters parameters)
 	{
-		IVP_Template_Phantom templ = new();
-		templ.manage_intruding_objects = true;
-		templ.full_collision = parms.FullCollision;
-		@object!.convert_to_phantom(templ);
-		if (user != null)
+		PhantomTemplate phantomTemplate = new();
+		phantomTemplate.ManageIntrudingObjects = true;
+		phantomTemplate.FullCollision = parameters.FullCollision;
+		_realObject!.ConvertToPhantom(phantomTemplate);
+		if (_user != null)
 		{
-			@object.get_controller_phantom().get_intruding_objects().add_listener_set_active(this);
+			_realObject.GetControllerPhantom().GetIntrudingObjects().AddListener(this);
 		}
 	}
 
-	public static PhysicsPhantom CreateBox(PhysicsWorld world, in PhysicsPhantomParms parms, in Vector extents, object? user)
+	public static PhysicsPhantom CreateBox(PhysicsWorld world, in PhysicsPhantomParameters parameters, in Vector extents, object? user)
 	{
-		IVP_Template_Real_Object templ = new();
-		SetupTemplate(templ, parms);
+		RealObjectTemplate objectTemplate = new();
+		SetupTemplate(objectTemplate, parameters);
 
 		PhysicsPhantom phantom = new(user);
 		Vector[] corners = new Vector[8];
@@ -67,190 +69,190 @@ public sealed class PhysicsPhantom : IVP_Listener_Set_Active<IVP_Real_Object>
 		corners[2] = new Vector(-extents.X, extents.Y, extents.Z);
 		corners[4] = new Vector(extents.X, -extents.Y, extents.Z);
 		corners[6] = new Vector(extents.X, extents.Y, -extents.Z);
-		for (int i = 0; i < 8; i += 2)
+		for (int cornerIndex = 0; cornerIndex < 8; cornerIndex += 2)
 		{
-			corners[i + 1] = new Vector(-corners[i].X, -corners[i].Y, -corners[i].Z);
+			corners[cornerIndex + 1] = new Vector(-corners[cornerIndex].X, -corners[cornerIndex].Y, -corners[cornerIndex].Z);
 		}
-		phantom.surface = PhysicsSurface.FromConvexPoints(corners);
-		IVP_SurfaceManager_Polygon surfaceManager = new(phantom.surface.compact);
-		phantom.@object = world.CreatePolygon(surfaceManager, templ, parms.Position, parms.Orientation);
-		phantom.ConvertToPhantom(parms);
+		phantom._surface = PhysicsSurface.FromConvexPoints(corners);
+		PolygonSurfaceManager surfaceManager = new(phantom._surface._compactSurface);
+		phantom._realObject = world.CreatePolygon(surfaceManager, objectTemplate, parameters.Position, parameters.Orientation);
+		phantom.ConvertToPhantom(parameters);
 		return phantom;
 	}
 
-	public static PhysicsPhantom CreateBall(PhysicsWorld world, in PhysicsPhantomParms parms, float radius, object? user)
+	public static PhysicsPhantom CreateBall(PhysicsWorld world, in PhysicsPhantomParameters parameters, float radius, object? user)
 	{
-		IVP_Template_Real_Object templ = new();
-		SetupTemplate(templ, parms);
+		RealObjectTemplate objectTemplate = new();
+		SetupTemplate(objectTemplate, parameters);
 
 		PhysicsPhantom phantom = new(user);
-		phantom.@object = world.CreateBall(radius, templ, parms.Position, parms.Orientation);
-		phantom.ConvertToPhantom(parms);
+		phantom._realObject = world.CreateBall(radius, objectTemplate, parameters.Position, parameters.Orientation);
+		phantom.ConvertToPhantom(parameters);
 		return phantom;
 	}
 
-	public static PhysicsPhantom CreateShape(PhysicsWorld world, in PhysicsPhantomParms parms, PhysicsSurface surface, object? user)
+	public static PhysicsPhantom CreateShape(PhysicsWorld world, in PhysicsPhantomParameters parameters, PhysicsSurface surface, object? user)
 	{
 		PhysicsPhantom phantom = new(user);
-		IVP_Template_Real_Object templ = new();
-		SetupTemplate(templ, parms);
-		surface.AddRef();
-		phantom.surface = surface;
-		IVP_SurfaceManager_Polygon surfaceManager = new(surface.compact);
-		phantom.@object = world.CreatePolygon(surfaceManager, templ, parms.Position, parms.Orientation);
-		phantom.ConvertToPhantom(parms);
+		RealObjectTemplate objectTemplate = new();
+		SetupTemplate(objectTemplate, parameters);
+		surface.AddReference();
+		phantom._surface = surface;
+		PolygonSurfaceManager surfaceManager = new(surface._compactSurface);
+		phantom._realObject = world.CreatePolygon(surfaceManager, objectTemplate, parameters.Position, parameters.Orientation);
+		phantom.ConvertToPhantom(parameters);
 		return phantom;
 	}
 
 	public void Destroy()
 	{
-		@object!.get_controller_phantom().get_intruding_objects().remove_listener_set_active(this);
-		if (@object != null)
+		_realObject!.GetControllerPhantom().GetIntrudingObjects().RemoveListener(this);
+		if (_realObject != null)
 		{
-			@object.delete_silently();
+			_realObject.DeleteSilently();
 		}
-		if (surface != null)
+		if (_surface != null)
 		{
-			surface.Release();
+			_surface.Release();
 		}
 	}
 
 	public void Attach(PhysicsBody body, float distance)
 	{
-		IVP_Object_Attach.attach_object(body.@object, @object!, distance);
+		ObjectAttacher.AttachObject(body._realObject, _realObject!, distance);
 	}
 
 	public void Detach(string group)
 	{
-		IVP_Template_Real_Object templ = new();
-		templ.set_nocoll_group_ident(group);
-		templ.physical_unmoveable = true;
-		templ.material = PhysicsWorld.material;
-		IVP_Object_Attach.detach_object(@object!, templ);
+		RealObjectTemplate objectTemplate = new();
+		objectTemplate.SetNoCollisionGroupIdentifier(group);
+		objectTemplate.PhysicallyUnmovable = true;
+		objectTemplate.DefaultMaterial = PhysicsWorld.s_material;
+		ObjectAttacher.DetachObject(_realObject!, objectTemplate);
 	}
 
 	public Vector GetPosition()
 	{
-		IVP_U_Quat orientation = default;
-		IVP_U_Point point = default;
-		@object!.get_quat_world_f_object_AT(ref orientation, ref point);
-		return ToVector(point);
+		FloatQuaternion orientation = default;
+		FloatPoint point = default;
+		_realObject!.GetWorldFromObjectRotationAt(ref orientation, ref point);
+		return PhysicsMath.ToVector(point);
 	}
 
 	public void SetPosition(in Vector position)
 	{
-		IVP_U_Point point = default;
-		ToIvp(ref point, position);
-		IVP_U_Quat orientation = default;
-		IVP_U_Point old_position = default;
-		@object!.get_quat_world_f_object_AT(ref orientation, ref old_position);
-		@object.beam_object_to_new_position(in orientation, in point, false);
+		FloatPoint point = default;
+		PhysicsMath.ToPhysics(ref point, position);
+		FloatQuaternion orientation = default;
+		FloatPoint oldPosition = default;
+		_realObject!.GetWorldFromObjectRotationAt(ref orientation, ref oldPosition);
+		_realObject.BeamObjectToNewPosition(in orientation, in point, false);
 	}
 
 	public bool GetCollision()
 	{
-		return @object!.is_collision_detection_enabled();
+		return _realObject!.IsCollisionDetectionEnabled();
 	}
 
 	public void SetCollision(bool enable)
 	{
-		@object!.enable_collision_detection(enable);
+		_realObject!.EnableCollisionDetection(enable);
 	}
 
-	public int Intruders(Span<PhysicsIntruder> intruders)
+	public int GetIntruders(Span<PhysicsIntruder> intruders)
 	{
-		IVP_Real_Object @object = this.@object!;
-		if (@object.get_type() != IVP_BALL)
+		RealObject phantomObject = _realObject!;
+		if (phantomObject.GetObjectType() != ObjectType.Ball)
 		{
 			return 0;
 		}
 
-		IVP_U_Point center = default;
-		@object.get_geom_center_world_space(ref center);
-		IVP_U_Set_Active<IVP_Mindist_Base> mindists = @object.get_controller_phantom().get_intruding_mindists();
+		FloatPoint center = default;
+		phantomObject.GetGeometricCenterWorldSpace(ref center);
+		ActiveSet<MinDistanceBase> intrudingMinDistances = phantomObject.GetControllerPhantom().GetIntrudingMinDistances();
 		int count = 0;
-		IVP_U_Set_Enumerator<IVP_Mindist_Base> it = new(mindists);
-		IVP_Mindist_Base? mindist;
-		while ((mindist = it.get_next_element(mindists)) != null)
+		SerialSetEnumerator<MinDistanceBase> enumerator = new(intrudingMinDistances);
+		MinDistanceBase? minDistance;
+		while ((minDistance = enumerator.GetNextElement(intrudingMinDistances)) != null)
 		{
-			IVP_Synapse_Real synapse = GetSynapse(mindist, GetSynapse(mindist, 0).get_object() == @object ? 1 : 0);
-			IVP_Real_Object other = synapse.get_object();
-			if (other.get_controller_phantom() != null)
+			RealSynapse synapse = GetSynapse(minDistance, GetSynapse(minDistance, 0).GetObject() == phantomObject ? 1 : 0);
+			RealObject otherObject = synapse.GetObject();
+			if (otherObject.GetControllerPhantom() != null)
 			{
 				continue;
 			}
 
 			if (count < intruders.Length)
 			{
-				IVP_U_Point point = default;
-				CalcClosestPointOnSynapse(in center, synapse, ref point);
-				IVP_U_Float_Point d = default;
-				d.subtract(in point, in center);
+				FloatPoint point = default;
+				CalculateClosestPointOnSynapse(in center, synapse, ref point);
+				FloatPoint centerToPoint = default;
+				centerToPoint.Subtract(in point, in center);
 
 				ref PhysicsIntruder intruder = ref intruders[count];
 				intruder = default;
-				intruder.User = other.client_data;
-				intruder.Closest = ToVector(point);
-				intruder.QuadDistance = d.quad_length();
+				intruder.User = otherObject.ClientData;
+				intruder.ClosestPoint = PhysicsMath.ToVector(point);
+				intruder.SquaredDistance = centerToPoint.SquaredLength();
 			}
 			count++;
 		}
 		return count;
 	}
 
-	private static IVP_Synapse_Real GetSynapse(IVP_Mindist_Base mindist, int i)
+	private static RealSynapse GetSynapse(MinDistanceBase minDistance, int synapseIndex)
 	{
-		return (IVP_Synapse_Real)mindist.get_mindist_synapse(i);
+		return (RealSynapse)minDistance.GetMinDistanceSynapse(synapseIndex);
 	}
 
-	private static void CalcClosestPointOnSynapse(in IVP_U_Point point, IVP_Synapse_Real synapse, ref IVP_U_Point closest)
+	private static void CalculateClosestPointOnSynapse(in FloatPoint point, RealSynapse synapse, ref FloatPoint closest)
 	{
-		IVP_Cache_Object cache = synapse.get_object().get_cache_object();
+		ObjectCache cache = synapse.GetObject().GetCacheObject();
 
-		switch (synapse.get_status())
+		switch (synapse.GetStatus())
 		{
-		case IVP_ST_POINT:
-			cache.transform_position_to_world_coords(in synapse.get_edge().get_start_point(synapse.get_ledge()), ref closest);
+		case SynapsePolygonStatus.Point:
+			cache.TransformPositionToWorldCoords(in synapse.GetEdge().GetStartPoint(synapse.GetLedge()), ref closest);
 			break;
 
-		case IVP_ST_EDGE:
+		case SynapsePolygonStatus.Edge:
 		{
-			IVP_Compact_Edge edge = synapse.get_edge();
-			IVP_U_Point w0 = default, w1 = default;
-			cache.transform_position_to_world_coords(in edge.get_start_point(synapse.get_ledge()), ref w0);
-			cache.transform_position_to_world_coords(in edge.get_opposite().get_start_point(synapse.get_ledge()), ref w1);
-			ShortestDistanceUtil.PointToEdge(in point, in w0, in w1, ref closest);
-			break;
-		}
-
-		case IVP_ST_TRIANGLE:
-		{
-			IVP_Compact_Ledge ledge = synapse.get_ledge();
-			IVP_Compact_Triangle triangle = synapse.get_edge().get_triangle();
-			IVP_U_Point w0 = default, w1 = default, w2 = default;
-			cache.transform_position_to_world_coords(in triangle.get_edge(0).get_start_point(ledge), ref w0);
-			cache.transform_position_to_world_coords(in triangle.get_edge(1).get_start_point(ledge), ref w1);
-			cache.transform_position_to_world_coords(in triangle.get_edge(2).get_start_point(ledge), ref w2);
-			ShortestDistanceUtil.PointToTriangle(in point, in w0, in w1, in w2, ref closest);
+			CompactEdge edge = synapse.GetEdge();
+			FloatPoint edgeStart = default, edgeEnd = default;
+			cache.TransformPositionToWorldCoords(in edge.GetStartPoint(synapse.GetLedge()), ref edgeStart);
+			cache.TransformPositionToWorldCoords(in edge.GetOpposite().GetStartPoint(synapse.GetLedge()), ref edgeEnd);
+			ShortestDistanceUtility.FindClosestPointOnEdge(in point, in edgeStart, in edgeEnd, ref closest);
 			break;
 		}
 
-		case IVP_ST_BALL:
+		case SynapsePolygonStatus.Triangle:
 		{
-			IVP_Real_Object ball = synapse.get_object();
-			closest.set(in ball.get_core().get_m_world_f_core_PSI().vv);
-			IVP_U_Float_Point direction = default;
-			direction.subtract(in closest, in point);
-			direction.normize();
-			closest.add_multiple(in closest, in direction, -ball.get_geom_radius());
+			CompactLedge ledge = synapse.GetLedge();
+			CompactTriangle triangle = synapse.GetEdge().GetTriangle();
+			FloatPoint firstCorner = default, secondCorner = default, thirdCorner = default;
+			cache.TransformPositionToWorldCoords(in triangle.GetEdge(0).GetStartPoint(ledge), ref firstCorner);
+			cache.TransformPositionToWorldCoords(in triangle.GetEdge(1).GetStartPoint(ledge), ref secondCorner);
+			cache.TransformPositionToWorldCoords(in triangle.GetEdge(2).GetStartPoint(ledge), ref thirdCorner);
+			ShortestDistanceUtility.FindClosestPointOnTriangle(in point, in firstCorner, in secondCorner, in thirdCorner, ref closest);
+			break;
+		}
+
+		case SynapsePolygonStatus.Ball:
+		{
+			RealObject ball = synapse.GetObject();
+			closest.Set(in ball.GetCore().GetWorldFromCorePsi().Translation);
+			FloatPoint direction = default;
+			direction.Subtract(in closest, in point);
+			direction.Normalize();
+			closest.AddMultiple(in closest, in direction, -ball.GetGeometricRadius());
 			break;
 		}
 
 		default:
-			Log.Error($"PhySys::CalcClosestPointOnSynapse(): Unknown IVP_Synapse type ({(int)synapse.get_status()}).");
-			closest.set_to_zero();
+			Log.Error($"CalculateClosestPointOnSynapse: unknown synapse status ({(int)synapse.GetStatus()}).");
+			closest.SetToZero();
 			break;
 		}
-		cache.remove_reference();
+		cache.RemoveReference();
 	}
 }

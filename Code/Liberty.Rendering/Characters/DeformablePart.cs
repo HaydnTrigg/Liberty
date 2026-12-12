@@ -5,21 +5,21 @@ namespace Liberty.Rendering.Characters;
 
 public sealed class DeformablePart
 {
-    private readonly DeformableComponent component;
-    private DeformableMesh[] meshes = [];
+    private readonly DeformableComponent _component;
+    private DeformableMesh[] _meshes = [];
 
     internal DeformablePart(DeformableComponent component)
     {
-        this.component = component;
+        _component = component;
     }
 
     public SkeletonInstance? Skeleton { get; private set; }
 
     public DeformableMesh? Mesh { get; private set; }
 
-    public int NumMeshes => meshes.Length;
+    public int MeshCount => _meshes.Length;
 
-    public DeformableMesh GetMesh(int index) => meshes[index];
+    public DeformableMesh GetMesh(int index) => _meshes[index];
 
     public DfmVertex[] Vertices { get; private set; } = [];
 
@@ -27,25 +27,26 @@ public sealed class DeformablePart
 
     public object? GraphicsState { get; set; }
 
-    private bool meshChanged = true;
-    private bool poseChanged;
+    private bool _meshChanged = true;
+
+    private bool _poseChanged;
 
     internal bool Create(SkeletonInstance skeleton, DeformableMesh[] partMeshes)
     {
         Skeleton = skeleton;
-        meshes = partMeshes;
+        _meshes = partMeshes;
 
         int maxVertices = 0;
         int maxIndices = 0;
-        foreach (DeformableMesh mesh in meshes)
+        foreach (DeformableMesh mesh in _meshes)
         {
-            if (mesh.NumVertices > maxVertices)
+            if (mesh.VertexCount > maxVertices)
             {
-                maxVertices = mesh.NumVertices;
+                maxVertices = mesh.VertexCount;
             }
-            if (mesh.NumIndices > maxIndices)
+            if (mesh.IndexCount > maxIndices)
             {
-                maxIndices = mesh.NumIndices;
+                maxIndices = mesh.IndexCount;
             }
         }
 
@@ -56,13 +57,13 @@ public sealed class DeformablePart
 
     internal void Destroy()
     {
-        component.Graphics?.ReleaseBuffers(this);
+        _component.Graphics?.ReleaseBuffers(this);
 
-        foreach (DeformableMesh mesh in meshes)
+        foreach (DeformableMesh mesh in _meshes)
         {
             mesh.Release();
         }
-        meshes = [];
+        _meshes = [];
         Mesh = null;
         Skeleton?.Release();
     }
@@ -71,7 +72,7 @@ public sealed class DeformablePart
 
     internal bool UnlockVertices(int count)
     {
-        component.Graphics?.UpdateVertices(this, count);
+        _component.Graphics?.UpdateVertices(this, count);
         return true;
     }
 
@@ -79,7 +80,7 @@ public sealed class DeformablePart
 
     internal bool UnlockIndices(int count)
     {
-        component.Graphics?.UpdateIndices(this, count);
+        _component.Graphics?.UpdateIndices(this, count);
         return true;
     }
 
@@ -88,12 +89,12 @@ public sealed class DeformablePart
         radius = 0;
         center = default;
 
-        if (meshes.Length == 0)
+        if (_meshes.Length == 0)
         {
             return false;
         }
 
-        bool result = meshes[0].GetBoundingSphere(out radius, out center);
+        bool result = _meshes[0].GetBoundingSphere(out radius, out center);
         if (result)
         {
             center = Skeleton!.Bones[0].Transform * center;
@@ -105,10 +106,10 @@ public sealed class DeformablePart
     {
         DeformableMesh? oldMesh = Mesh;
 
-        if (index >= 0 && index < meshes.Length)
+        if (index >= 0 && index < _meshes.Length)
         {
-            Mesh = meshes[index];
-            meshChanged = meshChanged || oldMesh != Mesh;
+            Mesh = _meshes[index];
+            _meshChanged = _meshChanged || oldMesh != Mesh;
         }
         else
         {
@@ -120,7 +121,7 @@ public sealed class DeformablePart
 
     internal void Deform()
     {
-        poseChanged = true;
+        _poseChanged = true;
     }
 
     internal void Render(IRenderCamera camera)
@@ -130,11 +131,11 @@ public sealed class DeformablePart
             return;
         }
 
-        IDeformableGraphics? graphics = component.Graphics;
+        IDeformableGraphics? graphics = _component.Graphics;
 
         bool selected = graphics?.SelectVertices(this) ?? true;
-        bool all = meshChanged || !selected;
-        if (poseChanged || all)
+        bool all = _meshChanged || !selected;
+        if (_poseChanged || all)
         {
             if (!Mesh.FillVertices(Skeleton!, this, all))
             {
@@ -148,7 +149,7 @@ public sealed class DeformablePart
         }
 
         selected = graphics?.SelectIndices(this) ?? true;
-        if (meshChanged || !selected)
+        if (_meshChanged || !selected)
         {
             if (!Mesh.FillIndices(this))
             {
@@ -163,7 +164,7 @@ public sealed class DeformablePart
 
         Mesh.Render(camera, this);
 
-        meshChanged = false;
-        poseChanged = false;
+        _meshChanged = false;
+        _poseChanged = false;
     }
 }

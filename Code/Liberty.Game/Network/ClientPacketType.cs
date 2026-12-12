@@ -1,0 +1,51 @@
+namespace Liberty.Game.Network;
+
+public static class ClientPacketType
+{
+    public const uint Login = (PacketDirection.Client << 16) | 0x01;
+    public const uint MunitionCollision = (PacketDirection.Client << 16) | 0x03;
+    public const uint RequestLaunch = (PacketDirection.Client << 16) | 0x04;
+    public const uint RequestCharacterInfo = (PacketDirection.Client << 16) | 0x05;
+    public const uint SelectCharacter = (PacketDirection.Client << 16) | 0x06;
+    public const uint EnterBase = (PacketDirection.Client << 16) | 0x07;
+    public const uint RequestBaseInfo = (PacketDirection.Client << 16) | 0x08;
+    public const uint RequestLocationInfo = (PacketDirection.Client << 16) | 0x09;
+    public const uint SystemSwitchOutComplete = (PacketDirection.Client << 16) | 0x0B;
+    public const uint ObjectCollision = (PacketDirection.Client << 16) | 0x0C;
+    public const uint ExitBase = (PacketDirection.Client << 16) | 0x0D;
+    public const uint EnterLocation = (PacketDirection.Client << 16) | 0x0E;
+    public const uint ExitLocation = (PacketDirection.Client << 16) | 0x0F;
+    public const uint RequestCreateShip = (PacketDirection.Client << 16) | 0x10;
+    public const uint GameflowSelectObject = (PacketDirection.Client << 16) | 0x13;
+    public const uint MissionResponse = (PacketDirection.Client << 16) | 0x14;
+    public const uint RequestShipArchetype = (PacketDirection.Client << 16) | 0x15;
+    public const uint RequestEquipment = (PacketDirection.Client << 16) | 0x16;
+    public const uint RequestAddItem = (PacketDirection.Client << 16) | 0x18;
+    public const uint RequestRemoveItem = (PacketDirection.Client << 16) | 0x19;
+    public const uint RequestModifyItem = (PacketDirection.Client << 16) | 0x1A;
+    public const uint RequestSetCash = (PacketDirection.Client << 16) | 0x1B;
+    public const uint RequestChangeCash = (PacketDirection.Client << 16) | 0x1C;
+    public const uint SaveGame = (PacketDirection.Client << 16) | 0x1E;
+    public const uint MineAsteroid = (PacketDirection.Client << 16) | 0x20;
+    public const uint Dock = (PacketDirection.Client << 16) | 0x24;
+    public const uint CargoScan = (PacketDirection.Client << 16) | 0x2B;
+    public const uint SetManeuver = (PacketDirection.Client << 16) | 0x2F;
+    public const uint RequestEvent = (PacketDirection.Client << 16) | 0x31;
+    public const uint RequestCancel = (PacketDirection.Client << 16) | 0x32;
+    public const uint RequestCollisionGroups = (PacketDirection.Client << 16) | 0x36;
+    public const uint CommComplete = (PacketDirection.Client << 16) | 0x37;
+    public const uint CreateNewCharacter = (PacketDirection.Client << 16) | 0x39;
+    public const uint DestroyCharacter = (PacketDirection.Client << 16) | 0x3A;
+    public const uint RequestHullStatus = (PacketDirection.Client << 16) | 0x3B;
+    public const uint BadlandsObjectCollision = (PacketDirection.Client << 16) | 0x3D;
+    public const uint LaunchComplete = (PacketDirection.Client << 16) | 0x3E;
+    public const uint Hail = (PacketDirection.Client << 16) | 0x3F;
+    public const uint RequestUseItem = (PacketDirection.Client << 16) | 0x40;
+    public const uint AbortMission = (PacketDirection.Client << 16) | 0x41;
+    public const uint SkipAutosave = (PacketDirection.Client << 16) | 0x42;
+    public const uint JumpInComplete = (PacketDirection.Client << 16) | 0x43;
+    public const uint RequestInvincibility = (PacketDirection.Client << 16) | 0x44;
+    public const uint MissionSaveB = (PacketDirection.Client << 16) | 0x45;
+    public const uint RequestDifficultyScale = (PacketDirection.Client << 16) | 0x46;
+    public const uint RtcDone = (PacketDirection.Client << 16) | 0x47;
+}

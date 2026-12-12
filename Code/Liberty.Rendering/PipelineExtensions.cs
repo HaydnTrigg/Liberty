@@ -42,9 +42,9 @@ public static class PipelineExtensions
             Direction = new(light.Direction.X, light.Direction.Y, light.Direction.Z),
             Range = light.Range,
             Falloff = light.Falloff,
-            Attenuation0 = light.Attenuation0,
-            Attenuation1 = light.Attenuation1,
-            Attenuation2 = light.Attenuation2,
+            ConstantAttenuation = light.ConstantAttenuation,
+            LinearAttenuation = light.LinearAttenuation,
+            QuadraticAttenuation = light.QuadraticAttenuation,
             Theta = light.Theta,
             Phi = light.Phi,
         };
@@ -84,9 +84,9 @@ public static class PipelineExtensions
 
     private static void SetTransform(RenderPipeline pipeline, RenderPipeline.TransformKind kind, in Transform transform)
     {
-        ref readonly Matrix3 m = ref transform.Orientation;
-        ref readonly Vector p = ref transform.Translation;
-        ReadOnlySpan<float> values = [m.M00, m.M01, m.M02, m.M10, m.M11, m.M12, m.M20, m.M21, m.M22, p.X, p.Y, p.Z];
+        ref readonly Matrix3 orientation = ref transform.Orientation;
+        ref readonly Vector translation = ref transform.Translation;
+        ReadOnlySpan<float> values = [orientation.M00, orientation.M01, orientation.M02, orientation.M10, orientation.M11, orientation.M12, orientation.M20, orientation.M21, orientation.M22, translation.X, translation.Y, translation.Z];
         pipeline.SetTransform(kind, values);
     }
 }

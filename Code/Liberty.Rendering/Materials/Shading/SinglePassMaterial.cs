@@ -1,7 +1,6 @@
 using System;
 using Liberty.Engine.Components;
 using Liberty.Graphics;
-using Liberty.Rendering.Interop;
 
 namespace Liberty.Rendering.Materials.Shading;
 
@@ -21,7 +20,7 @@ public class SinglePassMaterial : MaterialBase
         TextureAddressV,
     }
 
-    private static readonly MaterialOption[] OptionTable =
+    private static readonly MaterialOption[] s_optionTable =
     [
         FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
         FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
@@ -35,35 +34,35 @@ public class SinglePassMaterial : MaterialBase
         AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode"),
     ];
 
-    private IMaterialAnimation? animation;
+    private IMaterialAnimation? _animation;
 
     public override string TypeName => "SinglePassMaterial";
 
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
-    protected override MaterialOption[] Options => OptionTable;
+    protected override MaterialOption[] Options => s_optionTable;
 
     protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
     {
-        Option.AmbientColor => new(ref material.Ambient),
-        Option.DiffuseColor => new(ref material.Diffuse),
-        Option.EmissiveColor => new(ref material.Emissive),
-        Option.SpecularColor => new(ref material.Specular),
-        Option.SpecularPower => new(ref material.Power),
-        Option.Opacity => new(ref material.Diffuse.W),
-        Option.TextureName => new(ref textures[0].Name),
-        Option.TextureWrapMode => new(ref textures[0].WrapMode),
-        Option.TextureAddressU => new(ref textures[0].AddressU),
-        Option.TextureAddressV => new(ref textures[0].AddressV),
+        Option.AmbientColor => new(ref Material.Ambient),
+        Option.DiffuseColor => new(ref Material.Diffuse),
+        Option.EmissiveColor => new(ref Material.Emissive),
+        Option.SpecularColor => new(ref Material.Specular),
+        Option.SpecularPower => new(ref Material.Power),
+        Option.Opacity => new(ref Material.Diffuse.W),
+        Option.TextureName => new(ref Textures[0].Name),
+        Option.TextureWrapMode => new(ref Textures[0].WrapMode),
+        Option.TextureAddressU => new(ref Textures[0].AddressU),
+        Option.TextureAddressV => new(ref Textures[0].AddressV),
         _ => default,
     };
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
-        if (services.Animations is IMaterialAnimations animations)
+        if (Services.Animations is IMaterialAnimations animations)
         {
-            animation?.Release();
-            animation = animations.CreateInstance(DacomCrc.Compute(Name));
+            _animation?.Release();
+            _animation = animations.CreateInstance(DacomCrc.Compute(Name));
         }
         return base.Verify(maxPasses, maxDetailLevel);
     }
@@ -71,24 +70,24 @@ public class SinglePassMaterial : MaterialBase
     public override bool Apply(MaterialContext? context)
     {
         base.Apply(context);
-        SetStageTexture(0, textures[0]);
+        SetStageTexture(0, Textures[0]);
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(alphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
+        SetRenderStates(AlphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
         Span<float> transform = new float[16];
-        if (animation != null && animation.GetTransform(transform))
+        if (_animation != null && _animation.GetTransform(transform))
         {
-            pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
-            pipeline.SetTextureTransform(0, transform);
+            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
+            Pipeline.SetTextureTransform(0, transform);
         }
         return true;
     }
 
     public override bool Unapply(MaterialContext? context)
     {
-        if (animation != null)
+        if (_animation != null)
         {
-            pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
+            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
         }
         return base.Unapply(context);
     }
@@ -98,25 +97,8 @@ public class SinglePassMaterial : MaterialBase
 
     public override void Dispose()
     {
-        animation?.Release();
-        animation = null;
+        _animation?.Release();
+        _animation = null;
         base.Dispose();
-    }
-}
-
-public sealed class SinglePassTwoMaterial : SinglePassMaterial
-{
-    public override string TypeName => "SinglePassTwoMaterial";
-
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.TwoSided;
-
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
-    {
-        GraphicsResult result = DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
-        if (result < GraphicsResult.Ok || context.Vertices == null)
-        {
-            return result >= GraphicsResult.Ok;
-        }
-        return DrawBackFaces(context, primitiveType, startVertex, vertexCount, startIndex, indexCount) >= GraphicsResult.Ok;
     }
 }

@@ -18,7 +18,7 @@ public static class MeshEntryPoints
 
     internal static object? AnswerObject(object? value, int iface)
     {
-        if (value is TriMeshInstance instance && (iface & (MeshInterface | RenderableInterface)) != 0)
+        if (value is TriangleMeshInstance instance && (iface & (MeshInterface | RenderableInterface)) != 0)
         {
             value = instance.Archetype;
         }
@@ -39,8 +39,8 @@ public static class MeshEntryPoints
     private static int Interfaces(object? value) => value switch
     {
         VMeshPart => MeshInterface | RenderableInterface | HookUpInterface | PartInterface,
-        TriMeshArchetype => MeshInterface | RenderableInterface | HookUpInterface,
-        TriMeshInstance or SphereMeshArchetype => HookUpInterface,
+        TriangleMeshArchetype => MeshInterface | RenderableInterface | HookUpInterface,
+        TriangleMeshInstance or SphereMeshArchetype => HookUpInterface,
         SphereMeshInstance => HookUpInterface | SphereInterface,
         VMeshWireframe => WireInterface,
         _ => 0,

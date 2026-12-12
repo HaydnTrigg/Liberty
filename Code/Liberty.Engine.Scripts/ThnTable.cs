@@ -4,7 +4,7 @@ namespace Liberty.Engine.Thorn;
 
 public sealed class ThnTable
 {
-    private readonly ThnValue[] keysAndValues;
+    private readonly ThnValue[] _keysAndValues;
 
     public ThnTable(ThnValue[] keysAndValues)
     {
@@ -12,24 +12,24 @@ public sealed class ThnTable
         {
             throw new ArgumentException("a key without a value", nameof(keysAndValues));
         }
-        this.keysAndValues = keysAndValues;
+        _keysAndValues = keysAndValues;
     }
 
-    public int Count => keysAndValues.Length / 2;
+    public int Count => _keysAndValues.Length / 2;
 
-    public ThnValue KeyAt(int index) => keysAndValues[2 * index];
+    public ThnValue KeyAt(int index) => _keysAndValues[2 * index];
 
-    public ThnValue ValueAt(int index) => keysAndValues[2 * index + 1];
+    public ThnValue ValueAt(int index) => _keysAndValues[2 * index + 1];
 
     public ThnValue this[string key]
     {
         get
         {
-            for (int index = 0; index < keysAndValues.Length; index += 2)
+            for (int index = 0; index < _keysAndValues.Length; index += 2)
             {
-                if (keysAndValues[index].Kind == ThnKind.String && keysAndValues[index].String == key)
+                if (_keysAndValues[index].Kind == ThnKind.String && _keysAndValues[index].String == key)
                 {
-                    return keysAndValues[index + 1];
+                    return _keysAndValues[index + 1];
                 }
             }
             return default;
@@ -40,11 +40,11 @@ public sealed class ThnTable
     {
         get
         {
-            for (int index = 0; index < keysAndValues.Length; index += 2)
+            for (int index = 0; index < _keysAndValues.Length; index += 2)
             {
-                if (keysAndValues[index].Kind == ThnKind.Number && keysAndValues[index].Number == key)
+                if (_keysAndValues[index].Kind == ThnKind.Number && _keysAndValues[index].Number == key)
                 {
-                    return keysAndValues[index + 1];
+                    return _keysAndValues[index + 1];
                 }
             }
             return default;

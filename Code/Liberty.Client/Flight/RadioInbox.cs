@@ -1,0 +1,51 @@
+namespace Liberty.Client.Flight;
+
+public class RadioInbox
+{
+    public RadioInbox()
+    {
+        Count = 0;
+    }
+
+    public void Push(RadioMessage message)
+    {
+        if (Count < 16)
+        {
+            Messages[Count++].CopyFrom(message);
+        }
+        else
+        {
+            GameLog.Warning("inbox overflow - too many comm messages");
+        }
+    }
+
+    public uint Count;
+    public RadioMessage[] Messages = Arrays.New<RadioMessage>(16);
+
+    public static RadioInbox Player = new();
+    public static RadioInbox Others = new();
+
+    public void Pop(RadioMessage message)
+    {
+        if (Count == 0)
+        {
+            return;
+        }
+        message.CopyFrom(Messages[0]);
+        for (uint messageIndex = 1; messageIndex < Count; messageIndex++)
+        {
+            Messages[messageIndex - 1].CopyFrom(Messages[messageIndex]);
+        }
+        Count--;
+    }
+
+    public bool Peek(RadioMessage message)
+    {
+        if (Count == 0)
+        {
+            return false;
+        }
+        message.CopyFrom(Messages[0]);
+        return true;
+    }
+}

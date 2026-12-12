@@ -12,7 +12,7 @@ public class NebulaMaterial : MaterialBase
         TextureAddressV,
     }
 
-    private static readonly MaterialOption[] OptionTable =
+    private static readonly MaterialOption[] s_optionTable =
     [
         TextureNameOption("Dt_name", "Texture Name"),
         WrapModeOption("Dt_flags", "Texture Wrap Mode"),
@@ -20,7 +20,7 @@ public class NebulaMaterial : MaterialBase
         AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode"),
     ];
 
-    private static readonly (RenderState State, uint Value)[] RenderAdditive =
+    private static readonly (RenderState State, uint Value)[] s_renderAdditive =
     [
         (RenderState.Lighting, 0),
         (RenderState.SpecularEnable, 0),
@@ -31,36 +31,26 @@ public class NebulaMaterial : MaterialBase
 
     public override string TypeName => "Nebula";
 
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.OpacityPass;
 
-    protected override MaterialOption[] Options => OptionTable;
+    protected override MaterialOption[] Options => s_optionTable;
 
     protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
     {
-        Option.TextureName => new(ref textures[0].Name),
-        Option.TextureWrapMode => new(ref textures[0].WrapMode),
-        Option.TextureAddressU => new(ref textures[0].AddressU),
-        Option.TextureAddressV => new(ref textures[0].AddressV),
+        Option.TextureName => new(ref Textures[0].Name),
+        Option.TextureWrapMode => new(ref Textures[0].WrapMode),
+        Option.TextureAddressU => new(ref Textures[0].AddressU),
+        Option.TextureAddressV => new(ref Textures[0].AddressV),
         _ => default,
     };
 
     public override bool Apply(MaterialContext? context)
     {
         base.Apply(context);
-        SetStageTexture(0, textures[0]);
+        SetStageTexture(0, Textures[0]);
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(RenderAdditive);
+        SetRenderStates(s_renderAdditive);
         return true;
     }
-}
-
-public sealed class NebulaTwoMaterial : NebulaMaterial
-{
-    public override string TypeName => "NebulaTwo";
-
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.TwoSided;
-
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
-        DrawTwoSided(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
 }

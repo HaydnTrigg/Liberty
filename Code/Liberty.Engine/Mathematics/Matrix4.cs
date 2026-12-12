@@ -46,25 +46,25 @@ public struct Matrix4
 
     public static Matrix4 From(ReadOnlySpan<float> values)
     {
-        Matrix4 m = default;
-        for (int i = 0; i < 16; i++)
+        Matrix4 matrix = default;
+        for (int elementIndex = 0; elementIndex < 16; elementIndex++)
         {
-            m[i >> 2, i & 3] = values[i];
+            matrix[elementIndex >> 2, elementIndex & 3] = values[elementIndex];
         }
-        return m;
+        return matrix;
     }
 
     public readonly void CopyTo(Span<float> values)
     {
-        for (int i = 0; i < 16; i++)
+        for (int elementIndex = 0; elementIndex < 16; elementIndex++)
         {
-            values[i] = this[i >> 2, i & 3];
+            values[elementIndex] = this[elementIndex >> 2, elementIndex & 3];
         }
     }
 
-    public static Vector4 operator *(in Matrix4 m, in Vector4 v) => new(
-        v.X * m.M00 + v.Y * m.M01 + v.Z * m.M02 + v.W * m.M03,
-        v.X * m.M10 + v.Y * m.M11 + v.Z * m.M12 + v.W * m.M13,
-        v.X * m.M20 + v.Y * m.M21 + v.Z * m.M22 + v.W * m.M23,
-        v.X * m.M30 + v.Y * m.M31 + v.Z * m.M32 + v.W * m.M33);
+    public static Vector4 operator *(in Matrix4 matrix, in Vector4 vector) => new(
+        vector.X * matrix.M00 + vector.Y * matrix.M01 + vector.Z * matrix.M02 + vector.W * matrix.M03,
+        vector.X * matrix.M10 + vector.Y * matrix.M11 + vector.Z * matrix.M12 + vector.W * matrix.M13,
+        vector.X * matrix.M20 + vector.Y * matrix.M21 + vector.Z * matrix.M22 + vector.W * matrix.M23,
+        vector.X * matrix.M30 + vector.Y * matrix.M31 + vector.Z * matrix.M32 + vector.W * matrix.M33);
 }

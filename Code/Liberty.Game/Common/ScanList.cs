@@ -1,0 +1,80 @@
+namespace Liberty.Game.Common;
+
+public class ScanList
+{
+    public interface IFilter
+    {
+        bool Accepts(SpaceObject? candidate);
+    }
+
+    private const int MaxObjectCount = 256;
+
+    public Watcher<SpaceObject>[] Objects = Arrays.New(MaxObjectCount, () => new Watcher<SpaceObject>());
+
+    public int Count;
+
+    public int Capacity;
+
+    protected virtual void Destruct()
+    {
+        for (int watcherIndex = Objects.Length - 1; watcherIndex >= 0; watcherIndex--)
+        {
+            Objects[watcherIndex].Delete();
+        }
+    }
+
+    public void Delete() => Destruct();
+
+    public ScanList()
+    {
+        Reset();
+    }
+
+    public void Reset()
+    {
+        Count = 0;
+        Capacity = MaxObjectCount;
+    }
+
+    public void AddInRange(in Vector position, float range, SpaceObjectDatabase? database, ObjectType types, ScanList.IFilter? filter)
+    {
+        float rangeSquared = range * range;
+
+        SpatialPartition? spatial;
+        if ((types & ObjectType.Solars) != 0 && (spatial = database!.GetSpatial(ObjectType.Solars)) != null)
+        {
+            SpatialPartition.QueryResult found = new SpatialPartition.QueryResult();
+            if (spatial.Query(new Geometry.Sphere(position, range), found) > 0)
+            {
+                for (uint foundIndex = 0; foundIndex < found.Count && Count < Capacity; foundIndex++)
+                {
+                    SpaceObject? solar = (SpaceObject?)found[foundIndex];
+                    if (filter!.Accepts(solar))
+                    {
+                        Objects[Count++].CopyFrom(solar);
+                    }
+                }
+            }
+        }
+
+        SpaceObjectDatabase.Iterator iterator = new SpaceObjectDatabase.Iterator();
+        iterator.List = null;
+        iterator.Node = null;
+        iterator.Types = types & ~ObjectType.Solars;
+        for (SpaceObject? candidate = database!.Traverse(iterator); candidate != null; candidate = database.Traverse(iterator))
+        {
+            Vector delta = candidate.GetPosition() - position;
+            if (delta.X * delta.X + delta.Y * delta.Y + delta.Z * delta.Z < rangeSquared)
+            {
+                if (Count >= Capacity)
+                {
+                    break;
+                }
+                if (filter!.Accepts(candidate))
+                {
+                    Objects[Count++].CopyFrom(candidate);
+                }
+            }
+        }
+    }
+}

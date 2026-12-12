@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using System.Text.RegularExpressions;
 using Liberty.Engine.Components;
 using Liberty.Engine.Meshes;
 using Liberty.Files.Profile;
@@ -11,25 +10,6 @@ using Liberty.Graphics.Textures;
 using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials;
-
-internal sealed class MaterialPattern
-{
-    private readonly Regex? regex;
-
-    public MaterialPattern(string pattern)
-    {
-        try
-        {
-            regex = new Regex(pattern, RegexOptions.ECMAScript | RegexOptions.CultureInvariant);
-        }
-        catch (ArgumentException)
-        {
-            regex = null;
-        }
-    }
-
-    public bool Match(string? subject) => regex != null && subject != null && regex.IsMatch(subject);
-}
 
 public class MaterialLibrary
 {
@@ -62,18 +42,18 @@ public class MaterialLibrary
 
     private readonly record struct MaterialMap(uint Type, MaterialPattern Pattern, string TypeName);
 
-    private readonly SortedDictionary<uint, Entry> materials = [];
-    private readonly SortedDictionary<uint, Library> libraries = [];
-    private readonly List<MaterialMap> materialMaps = [];
-    private readonly List<(bool Defined, uint Value)> globalOptions = [];
-    private uint nextLibrary = 1;
+    private readonly SortedDictionary<uint, Entry> _materials = [];
+    private readonly SortedDictionary<uint, Library> _libraries = [];
+    private readonly List<MaterialMap> _materialMaps = [];
+    private readonly List<(bool Defined, uint Value)> _globalOptions = [];
+    private uint _nextLibrary = 1;
 
     public MaterialLibrary(Func<RenderPipeline> pipeline, Func<TextureLibrary?> textures)
     {
         Services = new MaterialServices(pipeline, textures, this);
         for (int option = 0; option < 5; option++)
         {
-            globalOptions.Add((false, 0xFFFFFFFF));
+            _globalOptions.Add((false, 0xFFFFFFFF));
         }
     }
 
@@ -142,19 +122,19 @@ public class MaterialLibrary
             return null;
         }
         material.SetName(name);
-        materials[crc] = new Entry(material);
+        _materials[crc] = new Entry(material);
         return material;
     }
 
     public void AddMaterialMap(uint mapType, string pattern, string typeName)
     {
         Log.Notice($"Adding material map: {(mapType == MapByType ? "Type" : "Name")}:{pattern}:{typeName}");
-        materialMaps.Insert(0, new MaterialMap(mapType, new MaterialPattern(pattern), CutName(typeName)));
+        _materialMaps.Insert(0, new MaterialMap(mapType, new MaterialPattern(pattern), CutName(typeName)));
     }
 
     public string? MatchMaterialMap(string materialName, string materialType)
     {
-        foreach (MaterialMap map in materialMaps)
+        foreach (MaterialMap map in _materialMaps)
         {
             bool matched = map.Type == MapByName ? map.Pattern.Match(materialName) : map.Type == MapByType && map.Pattern.Match(materialType);
             if (matched)
@@ -167,8 +147,8 @@ public class MaterialLibrary
 
     private uint InsertLibrary(List<uint> contents)
     {
-        uint id = nextLibrary++;
-        libraries[id] = new Library { Materials = contents };
+        uint id = _nextLibrary++;
+        _libraries[id] = new Library { Materials = contents };
         return id;
     }
 
@@ -203,7 +183,7 @@ public class MaterialLibrary
                 continue;
             }
             uint crc = DacomCrc.Compute(childName);
-            if (materials.TryGetValue(crc, out Entry? entry))
+            if (_materials.TryGetValue(crc, out Entry? entry))
             {
                 if (gather)
                 {
@@ -226,7 +206,7 @@ public class MaterialLibrary
                 material.SetName(childName);
                 if (gather)
                 {
-                    materials[crc].Holds++;
+                    _materials[crc].Holds++;
                     contents.Add(crc);
                 }
             }
@@ -258,7 +238,7 @@ public class MaterialLibrary
         if (libraryId == 0)
         {
             List<uint> dropped = [];
-            foreach ((uint crc, Entry entry) in materials)
+            foreach ((uint crc, Entry entry) in _materials)
             {
                 if (entry.Holds <= 1)
                 {
@@ -267,17 +247,17 @@ public class MaterialLibrary
             }
             foreach (uint crc in dropped)
             {
-                materials.Remove(crc);
+                _materials.Remove(crc);
             }
             return;
         }
-        if (!libraries.Remove(libraryId, out Library? library))
+        if (!_libraries.Remove(libraryId, out Library? library))
         {
             return;
         }
         foreach (uint crc in library.Materials)
         {
-            if (!materials.TryGetValue(crc, out Entry? entry))
+            if (!_materials.TryGetValue(crc, out Entry? entry))
             {
                 continue;
             }
@@ -287,7 +267,7 @@ public class MaterialLibrary
             }
             if (entry.Holds <= 1)
             {
-                materials.Remove(crc);
+                _materials.Remove(crc);
             }
         }
     }
@@ -296,16 +276,16 @@ public class MaterialLibrary
     {
         if (libraryId == 0)
         {
-            foreach (Entry entry in materials.Values)
+            foreach (Entry entry in _materials.Values)
             {
                 yield return entry.Material;
             }
         }
-        else if (libraries.TryGetValue(libraryId, out Library? library))
+        else if (_libraries.TryGetValue(libraryId, out Library? library))
         {
             foreach (uint crc in library.Materials)
             {
-                if (materials.TryGetValue(crc, out Entry? entry))
+                if (_materials.TryGetValue(crc, out Entry? entry))
                 {
                     yield return entry.Material;
                 }
@@ -338,16 +318,16 @@ public class MaterialLibrary
     }
 
     public IMaterial? CreateMaterial(string materialName, string typeName) =>
-        materials.TryGetValue(DacomCrc.Compute(materialName), out Entry? entry) ? entry.Material : CreateMaterialEntry(materialName, typeName, true);
+        _materials.TryGetValue(DacomCrc.Compute(materialName), out Entry? entry) ? entry.Material : CreateMaterialEntry(materialName, typeName, true);
 
-    public IMaterial? FindMaterial(uint crc) => materials.TryGetValue(crc, out Entry? entry) ? entry.Material : null;
+    public IMaterial? FindMaterial(uint crc) => _materials.TryGetValue(crc, out Entry? entry) ? entry.Material : null;
 
     public void RemoveMaterial(uint libraryId, uint crc)
     {
-        materials.TryGetValue(crc, out Entry? entry);
+        _materials.TryGetValue(crc, out Entry? entry);
         if (libraryId != 0)
         {
-            if (libraries.TryGetValue(libraryId, out Library? library) && library.Materials.Remove(crc) && entry != null && entry.Holds > 1)
+            if (_libraries.TryGetValue(libraryId, out Library? library) && library.Materials.Remove(crc) && entry != null && entry.Holds > 1)
             {
                 entry.Holds--;
             }
@@ -359,22 +339,22 @@ public class MaterialLibrary
         }
         if (entry != null && entry.Holds <= 1)
         {
-            materials.Remove(crc);
+            _materials.Remove(crc);
         }
     }
 
     public int GetMaterialCount(uint libraryId) =>
-        libraryId == 0 ? materials.Count : libraries.TryGetValue(libraryId, out Library? library) ? library.Materials.Count : -1;
+        libraryId == 0 ? _materials.Count : _libraries.TryGetValue(libraryId, out Library? library) ? library.Materials.Count : -1;
 
     public IMaterial? GetMaterial(uint libraryId, int number)
     {
         if (libraryId == 0)
         {
-            if ((uint)number >= (uint)materials.Count)
+            if ((uint)number >= (uint)_materials.Count)
             {
                 return null;
             }
-            foreach (Entry entry in materials.Values)
+            foreach (Entry entry in _materials.Values)
             {
                 if (number-- == 0)
                 {
@@ -383,36 +363,36 @@ public class MaterialLibrary
             }
             return null;
         }
-        if (!libraries.TryGetValue(libraryId, out Library? library) || (uint)number >= (uint)library.Materials.Count)
+        if (!_libraries.TryGetValue(libraryId, out Library? library) || (uint)number >= (uint)library.Materials.Count)
         {
             return null;
         }
-        return materials.TryGetValue(library.Materials[number], out Entry? found) ? found.Material : null;
+        return _materials.TryGetValue(library.Materials[number], out Entry? found) ? found.Material : null;
     }
 
     public void DefineGlobalOption(uint option, uint value)
     {
-        while (globalOptions.Count <= option)
+        while (_globalOptions.Count <= option)
         {
-            globalOptions.Add((false, 0xFFFFFFFF));
+            _globalOptions.Add((false, 0xFFFFFFFF));
         }
-        globalOptions[(int)option] = (true, value);
+        _globalOptions[(int)option] = (true, value);
     }
 
     public void SetGlobalOption(uint option, uint value)
     {
-        if (option >= globalOptions.Count)
+        if (option >= _globalOptions.Count)
         {
             return;
         }
-        globalOptions[(int)option] = (globalOptions[(int)option].Defined, value);
+        _globalOptions[(int)option] = (_globalOptions[(int)option].Defined, value);
     }
 
     public bool GetGlobalOption(uint option, out uint value)
     {
-        value = option < globalOptions.Count ? globalOptions[(int)option].Value : 0;
-        return option < globalOptions.Count;
+        value = option < _globalOptions.Count ? _globalOptions[(int)option].Value : 0;
+        return option < _globalOptions.Count;
     }
 
-    public bool IsGlobalOptionSet(uint option) => globalOptions[(int)option].Value != 0;
+    public bool IsGlobalOptionSet(uint option) => _globalOptions[(int)option].Value != 0;
 }

@@ -12,21 +12,21 @@ namespace Liberty.Network;
 
 public sealed class ClientSession : IDisposable
 {
-    private readonly byte[] application;
-    private readonly ConcurrentQueue<NetworkEvent> events = new();
-    private readonly Lock sync = new();
-    private readonly Enumerator enumerator;
-    private Connection? connection;
-    private int attempt;
-    private bool connecting;
-    private bool disposed;
+    private readonly byte[] _applicationId;
+    private readonly ConcurrentQueue<NetworkEvent> _events = new();
+    private readonly Lock _sync = new();
+    private readonly Enumerator _enumerator;
+    private Connection? _connection;
+    private int _attemptNumber;
+    private bool _connecting;
+    private bool _disposed;
 
-    private readonly Lock pingSync = new();
-    private long pingSendTime;
-    private long pingReceiveTime;
-    private uint pingSendCount;
-    private uint pingReceiveCount;
-    private long pingLastTime;
+    private readonly Lock _pingSync = new();
+    private long _pingSendTime;
+    private long _pingReceiveTime;
+    private uint _pingSendCount;
+    private uint _pingReceiveCount;
+    private long _lastPingDelay;
 
     public ClientSession(byte[] application)
     {
@@ -34,21 +34,21 @@ public sealed class ClientSession : IDisposable
         {
             throw new ArgumentException($"An application id has {Protocol.ApplicationSize} bytes.", nameof(application));
         }
-        this.application = application;
-        enumerator = new Enumerator(application, answer => events.Enqueue(new NetworkEvent(NetworkEventType.HostFound, host: answer)));
+        _applicationId = application;
+        _enumerator = new Enumerator(application, answer => _events.Enqueue(new NetworkEvent(NetworkEventType.HostFound, host: answer)));
     }
 
     public bool Connect(string host, ushort[] ports, string password, ushort sourcePort)
     {
         int thisAttempt;
-        lock (sync)
+        lock (_sync)
         {
-            if (disposed || connecting || connection != null || ports.Length == 0)
+            if (_disposed || _connecting || _connection != null || ports.Length == 0)
             {
                 return false;
             }
-            connecting = true;
-            thisAttempt = ++attempt;
+            _connecting = true;
+            thisAttempt = ++_attemptNumber;
         }
         ResetPing();
         _ = ConnectAsync(thisAttempt, host, ports, password, sourcePort);
@@ -58,23 +58,23 @@ public sealed class ClientSession : IDisposable
     public void Close()
     {
         Connection? leaving;
-        lock (sync)
+        lock (_sync)
         {
-            attempt++;
-            connecting = false;
-            leaving = connection;
-            connection = null;
+            _attemptNumber++;
+            _connecting = false;
+            leaving = _connection;
+            _connection = null;
         }
         leaving?.Close(GoodbyeReason.Leaving);
-        events.Clear();
+        _events.Clear();
     }
 
     public bool Send(byte[] message)
     {
         Connection? server;
-        lock (sync)
+        lock (_sync)
         {
-            server = connection;
+            server = _connection;
         }
         if (server == null || !server.Send(message))
         {
@@ -87,37 +87,37 @@ public sealed class ClientSession : IDisposable
         return true;
     }
 
-    public bool EnumerateLan() => enumerator.EnumerateLan();
+    public bool EnumerateLan() => _enumerator.EnumerateLan();
 
-    public bool IsEnumeratingLan => enumerator.IsEnumeratingLan;
+    public bool IsEnumeratingLan => _enumerator.IsEnumeratingLan;
 
-    public bool EnumerateHost(string host, ushort port, uint count) => enumerator.EnumerateHost(host, port, count);
+    public bool EnumerateHost(string host, ushort port, uint count) => _enumerator.EnumerateHost(host, port, count);
 
-    public void CancelEnumerations() => enumerator.Cancel();
+    public void CancelEnumerations() => _enumerator.Cancel();
 
     public NetworkEvent? Poll()
     {
         Ping();
-        return events.TryDequeue(out NetworkEvent? next) ? next : null;
+        return _events.TryDequeue(out NetworkEvent? next) ? next : null;
     }
 
     public uint PingDelay
     {
         get
         {
-            lock (pingSync)
+            lock (_pingSync)
             {
-                if (pingSendCount == 0)
+                if (_pingSendCount == 0)
                 {
                     return 0;
                 }
-                if (pingSendCount == pingReceiveCount)
+                if (_pingSendCount == _pingReceiveCount)
                 {
-                    pingLastTime = pingReceiveTime - pingSendTime;
-                    return (uint)pingLastTime;
+                    _lastPingDelay = _pingReceiveTime - _pingSendTime;
+                    return (uint)_lastPingDelay;
                 }
-                long elapsed = Environment.TickCount64 - pingSendTime;
-                return (uint)Math.Max(elapsed, pingLastTime);
+                long elapsed = Environment.TickCount64 - _pingSendTime;
+                return (uint)Math.Max(elapsed, _lastPingDelay);
             }
         }
     }
@@ -125,10 +125,10 @@ public sealed class ClientSession : IDisposable
     public void Dispose()
     {
         Close();
-        enumerator.Dispose();
-        lock (sync)
+        _enumerator.Dispose();
+        lock (_sync)
         {
-            disposed = true;
+            _disposed = true;
         }
     }
 
@@ -142,28 +142,28 @@ public sealed class ClientSession : IDisposable
             {
                 continue;
             }
-            lock (sync)
+            lock (_sync)
             {
-                if (thisAttempt != attempt)
+                if (thisAttempt != _attemptNumber)
                 {
                     made.Abort();
                     return;
                 }
-                connecting = false;
-                connection = made;
-                events.Enqueue(new NetworkEvent(NetworkEventType.Connected, result: ConnectResult.Ok));
+                _connecting = false;
+                _connection = made;
+                _events.Enqueue(new NetworkEvent(NetworkEventType.Connected, result: ConnectResult.Ok));
             }
             made.Start(Received, Closed);
             return;
         }
-        lock (sync)
+        lock (_sync)
         {
-            if (thisAttempt != attempt)
+            if (thisAttempt != _attemptNumber)
             {
                 return;
             }
-            connecting = false;
-            events.Enqueue(new NetworkEvent(NetworkEventType.Connected, result: result));
+            _connecting = false;
+            _events.Enqueue(new NetworkEvent(NetworkEventType.Connected, result: result));
         }
     }
 
@@ -186,7 +186,7 @@ public sealed class ClientSession : IDisposable
             await socket.ConnectAsync(new IPEndPoint(address, port), timeout.Token).ConfigureAwait(false);
 
             Connection made = new(socket);
-            await made.WriteFrameAsync(FrameCodec.Hello(application, password), timeout.Token).ConfigureAwait(false);
+            await made.WriteFrameAsync(FrameCodec.Hello(_applicationId, password), timeout.Token).ConfigureAwait(false);
             (FrameKind kind, byte[] body) = await made.ReadFrameAsync(timeout.Token).ConfigureAwait(false);
             if (kind == FrameKind.Welcome)
             {
@@ -231,13 +231,13 @@ public sealed class ClientSession : IDisposable
                 {
                     NetworkTrace.Message("receive", 0, body);
                 }
-                events.Enqueue(new NetworkEvent(NetworkEventType.Receive, data: body));
+                _events.Enqueue(new NetworkEvent(NetworkEventType.Receive, data: body));
                 break;
             case FrameKind.Pong:
-                lock (pingSync)
+                lock (_pingSync)
                 {
-                    pingReceiveTime = Environment.TickCount64;
-                    pingReceiveCount++;
+                    _pingReceiveTime = Environment.TickCount64;
+                    _pingReceiveCount++;
                 }
                 break;
         }
@@ -245,14 +245,14 @@ public sealed class ClientSession : IDisposable
 
     private void Closed(Connection gone)
     {
-        lock (sync)
+        lock (_sync)
         {
-            if (connection != gone)
+            if (_connection != gone)
             {
                 return;
             }
-            connection = null;
-            events.Enqueue(new NetworkEvent(NetworkEventType.Disconnected));
+            _connection = null;
+            _events.Enqueue(new NetworkEvent(NetworkEventType.Disconnected));
         }
         ResetPing();
     }
@@ -260,37 +260,37 @@ public sealed class ClientSession : IDisposable
     private void Ping()
     {
         Connection? server;
-        lock (sync)
+        lock (_sync)
         {
-            server = connection;
+            server = _connection;
         }
         if (server == null)
         {
             return;
         }
         uint sequence;
-        lock (pingSync)
+        lock (_pingSync)
         {
             long now = Environment.TickCount64;
-            if (pingSendCount != pingReceiveCount || now - pingSendTime < Protocol.PingInterval)
+            if (_pingSendCount != _pingReceiveCount || now - _pingSendTime < Protocol.PingInterval)
             {
                 return;
             }
-            pingSendTime = now;
-            sequence = ++pingSendCount;
+            _pingSendTime = now;
+            sequence = ++_pingSendCount;
         }
         server.SendFrame(FrameCodec.Frame(FrameKind.Ping, sequence));
     }
 
     private void ResetPing()
     {
-        lock (pingSync)
+        lock (_pingSync)
         {
-            pingSendTime = Environment.TickCount64;
-            pingReceiveTime = 0;
-            pingSendCount = 0;
-            pingReceiveCount = 0;
-            pingLastTime = 0;
+            _pingSendTime = Environment.TickCount64;
+            _pingReceiveTime = 0;
+            _pingSendCount = 0;
+            _pingReceiveCount = 0;
+            _lastPingDelay = 0;
         }
     }
 }
