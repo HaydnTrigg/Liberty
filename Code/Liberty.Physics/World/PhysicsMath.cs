@@ -1,30 +1,30 @@
-using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Physics.Utility;
 
-namespace Liberty.Physics;
+namespace Liberty.Physics.World;
 
 internal static class PhysicsMath
 {
-	public static void ToIvp(ref IVP_U_Float_Point point, in Vector v)
+	public static void ToPhysics(ref FloatPoint point, in Vector vector)
 	{
-		point.set(v.X, v.Y, v.Z);
+		point.Set(vector.X, vector.Y, vector.Z);
 	}
 
-	public static void ToIvp(ref IVP_U_Quat quat, in Quaternion q)
+	public static void ToPhysics(ref FloatQuaternion rotation, in Quaternion quaternion)
 	{
-		quat.x = q.X;
-		quat.y = q.Y;
-		quat.z = q.Z;
-		quat.w = q.W;
+		rotation.X = quaternion.X;
+		rotation.Y = quaternion.Y;
+		rotation.Z = quaternion.Z;
+		rotation.W = quaternion.W;
 	}
 
-	public static Vector ToVector(in IVP_U_Float_Point point)
+	public static Vector ToVector(in FloatPoint point)
 	{
-		return new Vector(point.k[0], point.k[1], point.k[2]);
+		return new Vector(point.Coordinates[0], point.Coordinates[1], point.Coordinates[2]);
 	}
 
-	public static Quaternion ToQuaternion(in IVP_U_Quat quat)
+	public static Quaternion ToQuaternion(in FloatQuaternion rotation)
 	{
-		return new Quaternion(quat.w, quat.x, quat.y, quat.z);
+		return new Quaternion(rotation.W, rotation.X, rotation.Y, rotation.Z);
 	}
 }

@@ -28,9 +28,9 @@ internal abstract class IniFile
 
     public abstract bool IsEnd { get; }
 
-    public abstract CText Header { get; }
+    public abstract Text Header { get; }
 
-    public abstract CText Name { get; }
+    public abstract Text Name { get; }
 
     public abstract uint ParameterCount { get; }
 
@@ -48,11 +48,11 @@ internal abstract class IniFile
 
     public abstract float GetFloat(uint index);
 
-    public abstract CText GetString(uint index);
+    public abstract Text GetString(uint index);
 
-    public abstract CText GetValue();
+    public abstract Text GetValue();
 
-    public abstract CText GetLine();
+    public abstract Text GetLine();
 
     public abstract void GetState(Span<byte> state);
 
@@ -60,5 +60,5 @@ internal abstract class IniFile
 
     protected void Seek(int offset) => Position = Math.Min(offset, Size);
 
-    protected CText TextAt(int offset) => new(Data, offset);
+    protected Text TextAt(int offset) => new(Data, offset);
 }

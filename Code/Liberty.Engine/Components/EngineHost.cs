@@ -6,39 +6,39 @@ namespace Liberty.Engine.Components;
 
 public static class EngineHost
 {
-    private static bool started;
+    private static bool s_started;
 
     public static SceneEngine Engine { get; set; } = null!;
 
-    public static AnimationComponent Anim { get; private set; } = null!;
+    public static AnimationComponent Animation { get; private set; } = null!;
 
     public static Hardpoints Hardpoint { get; private set; } = null!;
 
     public static void Start(bool server)
     {
-        if (started)
+        if (s_started)
         {
             return;
         }
-        started = true;
+        s_started = true;
         Log.Trace(server ? "Engine: started for the server" : "Engine: started for the client");
     }
 
     public static void FindComponents()
     {
-        Anim = Engine.GetComponent<AnimationComponent>()!;
+        Animation = Engine.GetComponent<AnimationComponent>()!;
         Hardpoint = Engine.GetComponent<Hardpoints>()!;
     }
 
     public static void Release()
     {
         Engine = null!;
-        Anim = null!;
+        Animation = null!;
         Hardpoint = null!;
     }
 
     public static void Stop()
     {
-        started = false;
+        s_started = false;
     }
 }

@@ -9,18 +9,18 @@ namespace Liberty.Platform;
 
 internal static class CrashDumps
 {
-    private static string program = "Liberty";
-    private static int written;
+    private static string s_program = "Liberty";
+    private static int s_written;
 
     public static void Install(string program)
     {
-        CrashDumps.program = program;
+        CrashDumps.s_program = program;
         AppDomain.CurrentDomain.UnhandledException += (_, _) => Write();
     }
 
     private static void Write()
     {
-        if (Interlocked.Exchange(ref written, 1) != 0)
+        if (Interlocked.Exchange(ref s_written, 1) != 0)
         {
             return;
         }
@@ -28,7 +28,7 @@ internal static class CrashDumps
         {
             string folder = Path.Combine(AppContext.BaseDirectory, "crashes");
             Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, $"{program}_{DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}.dmp");
+            string path = Path.Combine(folder, $"{s_program}_{DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}.dmp");
             using FileStream file = new(path, FileMode.Create, FileAccess.Write);
             DbgHelp.MinidumpExceptionInformation exception = new()
             {

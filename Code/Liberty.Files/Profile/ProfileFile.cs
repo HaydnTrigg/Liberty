@@ -6,12 +6,12 @@ namespace Liberty.Files.Profile;
 
 public sealed class ProfileFile
 {
-    private readonly byte[] buffer;
+    private readonly byte[] _buffer;
 
     private ProfileFile(ReadOnlySpan<byte> text)
     {
-        buffer = new byte[text.Length + 8];
-        text.CopyTo(buffer.AsSpan(1));
+        _buffer = new byte[text.Length + 8];
+        text.CopyTo(_buffer.AsSpan(1));
         MarkSections();
     }
 
@@ -38,7 +38,7 @@ public sealed class ProfileFile
     {
         for (int section = NextSection(0); section != 0; section = NextSection(section))
         {
-            if (EqualsIgnoreCase(CString(section), name))
+            if (EqualsIgnoreCase(ZeroTerminatedAt(section), name))
             {
                 return section;
             }
@@ -71,13 +71,13 @@ public sealed class ProfileFile
     private void MarkSections()
     {
         int position = 1;
-        while (buffer[position] == ' ')
+        while (_buffer[position] == ' ')
         {
             position++;
         }
         do
         {
-            if (buffer[position] == '[')
+            if (_buffer[position] == '[')
             {
                 int close = IndexOf(position, (byte)']');
                 if (close >= 0)
@@ -85,9 +85,9 @@ public sealed class ProfileFile
                     int newLine = IndexOf(position, (byte)'\n');
                     if (newLine < 0 || newLine > close)
                     {
-                        buffer[position - 1] = 0;
-                        buffer[position] = 0;
-                        buffer[close] = 0;
+                        _buffer[position - 1] = 0;
+                        _buffer[position] = 0;
+                        _buffer[close] = 0;
                         position = close + 1;
                     }
                 }
@@ -105,7 +105,7 @@ public sealed class ProfileFile
             if (newLine < 0)
             {
                 position += Length(position) + 1;
-                if (buffer[position] == 0)
+                if (_buffer[position] == 0)
                 {
                     return -1;
                 }
@@ -113,7 +113,7 @@ public sealed class ProfileFile
             else
             {
                 position = newLine + 1;
-                switch (buffer[position])
+                switch (_buffer[position])
                 {
                     case 0:
                         return -1;
@@ -121,11 +121,11 @@ public sealed class ProfileFile
                         position++;
                         break;
                 }
-                while (buffer[position] == ' ')
+                while (_buffer[position] == ' ')
                 {
                     position++;
                 }
-                if (buffer[position] == 0)
+                if (_buffer[position] == 0)
                 {
                     return -1;
                 }
@@ -140,11 +140,11 @@ public sealed class ProfileFile
         for (;;)
         {
             position += Length(position);
-            if (buffer[position + 1] != 0)
+            if (_buffer[position + 1] != 0)
             {
                 position++;
             }
-            else if (buffer[position + 2] != 0)
+            else if (_buffer[position + 2] != 0)
             {
                 return position + 2;
             }
@@ -162,7 +162,7 @@ public sealed class ProfileFile
         if (newLine >= 0)
         {
             length = (uint)(newLine - start);
-            if (length > 0 && buffer[start + length - 1] == '\r')
+            if (length > 0 && _buffer[start + length - 1] == '\r')
             {
                 length--;
             }
@@ -184,7 +184,7 @@ public sealed class ProfileFile
             }
             else
             {
-                buffer.AsSpan(start, (int)length).CopyTo(output);
+                _buffer.AsSpan(start, (int)length).CopyTo(output);
             }
             output[(int)length] = 0;
         }
@@ -197,15 +197,15 @@ public sealed class ProfileFile
 
     private int IndexOf(int position, byte value)
     {
-        int index = CString(position).IndexOf(value);
+        int index = ZeroTerminatedAt(position).IndexOf(value);
         return index < 0 ? -1 : position + index;
     }
 
-    private int Length(int position) => CString(position).Length;
+    private int Length(int position) => ZeroTerminatedAt(position).Length;
 
-    private ReadOnlySpan<byte> CString(int position)
+    private ReadOnlySpan<byte> ZeroTerminatedAt(int position)
     {
-        ReadOnlySpan<byte> rest = buffer.AsSpan(position);
+        ReadOnlySpan<byte> rest = _buffer.AsSpan(position);
         int end = rest.IndexOf((byte)0);
         return end < 0 ? rest : rest[..end];
     }

@@ -32,18 +32,18 @@ internal static class PixelConversion
             return;
         }
 
-        bool grey = !indexed && Width(sourceLayout.RedMask) == 8 && sourceLayout.GreenMask == 0 && sourceLayout.BlueMask == 0;
+        bool gray = !indexed && Width(sourceLayout.RedMask) == 8 && sourceLayout.GreenMask == 0 && sourceLayout.BlueMask == 0;
         bool pixelAlpha = !indexed && sourceLayout.AlphaMask != 0;
 
-        for (int y = 0; y < destinationHeight; y++)
+        for (int destinationY = 0; destinationY < destinationHeight; destinationY++)
         {
-            int sourceY = (int)((long)y * sourceHeight / destinationHeight);
+            int sourceY = (int)((long)destinationY * sourceHeight / destinationHeight);
             ReadOnlySpan<byte> sourceRow = source[(sourceY * sourcePitch)..];
-            int destinationPixel = y * destinationPitch;
+            int destinationPixel = destinationY * destinationPitch;
 
-            for (int x = 0; x < destinationWidth; x++, destinationPixel += destinationBytes)
+            for (int destinationX = 0; destinationX < destinationWidth; destinationX++, destinationPixel += destinationBytes)
             {
-                int sourceX = (int)((long)x * sourceWidth / destinationWidth);
+                int sourceX = (int)((long)destinationX * sourceWidth / destinationWidth);
                 byte red;
                 byte green;
                 byte blue;
@@ -60,7 +60,7 @@ internal static class PixelConversion
                 {
                     uint pixel = ReadPixel(sourceRow.Slice(sourceX * sourceBytes, sourceBytes));
                     red = Channel(pixel, sourceLayout.RedMask);
-                    if (grey)
+                    if (gray)
                     {
                         green = blue = red;
                     }
@@ -81,10 +81,10 @@ internal static class PixelConversion
                 }
                 else
                 {
-                    uint value = destinationLayout.Pack(red, green, blue, alpha);
+                    uint packed = destinationLayout.Pack(red, green, blue, alpha);
                     for (int index = 0; index < destinationBytes; index++)
                     {
-                        destination[destinationPixel + index] = (byte)(value >> (index * 8));
+                        destination[destinationPixel + index] = (byte)(packed >> (index * 8));
                     }
                 }
             }

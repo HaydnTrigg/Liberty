@@ -7,8 +7,8 @@ namespace Liberty.Game;
 
 public sealed class MD5Hash
 {
-    private readonly uint[] state = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
-    private readonly MemoryStream message = new();
+    private readonly uint[] _state = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+    private readonly MemoryStream _message = new();
 
     public void XorReversed(MD5Hash other)
     {
@@ -16,8 +16,8 @@ public sealed class MD5Hash
         Span<byte> theirs = stackalloc byte[16];
         for (int index = 0; index < 4; index++)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(mine[(index * 4)..], state[index]);
-            BinaryPrimitives.WriteUInt32LittleEndian(theirs[(index * 4)..], other.state[index]);
+            BinaryPrimitives.WriteUInt32LittleEndian(mine[(index * 4)..], _state[index]);
+            BinaryPrimitives.WriteUInt32LittleEndian(theirs[(index * 4)..], other._state[index]);
         }
         for (int index = 0; index < 16; index++)
         {
@@ -25,26 +25,26 @@ public sealed class MD5Hash
         }
         for (int index = 0; index < 4; index++)
         {
-            state[index] = BinaryPrimitives.ReadUInt32LittleEndian(mine[(index * 4)..]);
+            _state[index] = BinaryPrimitives.ReadUInt32LittleEndian(mine[(index * 4)..]);
         }
     }
 
     public void AddData(ReadOnlySpan<byte> data)
     {
-        message.Write(data);
+        _message.Write(data);
     }
 
-    public void CalcValue()
+    public void ComputeValue()
     {
         Span<byte> digest = stackalloc byte[16];
-        MD5.HashData(message.GetBuffer().AsSpan(0, (int)message.Length), digest);
+        MD5.HashData(_message.GetBuffer().AsSpan(0, (int)_message.Length), digest);
         for (int index = 0; index < 4; index++)
         {
-            state[index] = BinaryPrimitives.ReadUInt32LittleEndian(digest[(index * 4)..]);
+            _state[index] = BinaryPrimitives.ReadUInt32LittleEndian(digest[(index * 4)..]);
         }
     }
 
-    public string AsString() => $"{state[0]:x8}-{state[1]:x8}-{state[2]:x8}-{state[3]:x8}";
+    public string AsString() => $"{_state[0]:x8}-{_state[1]:x8}-{_state[2]:x8}-{_state[3]:x8}";
 
     public void FromString(string hash)
     {
@@ -86,9 +86,9 @@ public sealed class MD5Hash
                 return;
             }
             uint word = value > uint.MaxValue ? uint.MaxValue : negative ? unchecked(0u - (uint)value) : (uint)value;
-            state[index] = word;
+            _state[index] = word;
         }
     }
 
-    public bool Compare(MD5Hash other) => state.AsSpan().SequenceEqual(other.state);
+    public bool HasSameState(MD5Hash other) => _state.AsSpan().SequenceEqual(other._state);
 }

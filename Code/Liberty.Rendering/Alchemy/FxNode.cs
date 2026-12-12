@@ -5,21 +5,21 @@ namespace Liberty.Rendering.Alchemy;
 
 public class FxNode
 {
-    private int references = 1;
-    private FxNodeProperties? properties;
+    private int _references = 1;
+    private FxNodeProperties? _properties;
 
-    internal AlchemyRenderer renderer = null!;
-    internal FxNodeFlags flags;
-    internal FxNode? parent;
-    internal FxNode? firstChild;
-    internal FxNode? previousSibling;
-    internal FxNode? nextSibling;
-    internal Transform local = Transform.Identity;
-    internal Transform world = Transform.Identity;
-    internal float age;
-    internal float lifeSpan = 100.0f;
-    internal float parameter;
-    internal float intensity = 1.0f;
+    internal AlchemyRenderer _renderer = null!;
+    internal FxNodeFlags _flags;
+    internal FxNode? _parent;
+    internal FxNode? _firstChild;
+    internal FxNode? _previousSibling;
+    internal FxNode? _nextSibling;
+    internal Transform _local = Transform.Identity;
+    internal Transform _world = Transform.Identity;
+    internal float _age;
+    internal float _lifeSpan = 100.0f;
+    internal float _parameter;
+    internal float _intensity = 1.0f;
 
     public virtual int ClassId => 400;
 
@@ -27,42 +27,42 @@ public class FxNode
 
     public string? Name => Properties.Name;
 
-    public bool IsDetached => (flags & FxNodeFlags.Detached) != 0;
+    public bool IsDetached => (_flags & FxNodeFlags.Detached) != 0;
 
-    internal FxNodeProperties Properties => properties!;
+    internal FxNodeProperties Properties => _properties!;
 
     internal virtual FxNodeProperties CreateProperties() => new();
 
     internal void Initialize(AlchemyRenderer owner, string? className)
     {
-        renderer = owner;
-        properties = CreateProperties();
+        _renderer = owner;
+        _properties = CreateProperties();
         if (className == null)
         {
             Log.Warning("you should set DACOMDESC for create FxNode\n");
         }
         else
         {
-            properties.ClassName = className;
+            _properties.ClassName = className;
         }
-        lifeSpan = properties.LifeSpan;
+        _lifeSpan = _properties.LifeSpan;
     }
 
     internal virtual FxNode Clone() => CloneInto(new FxNode());
 
     internal TNode CloneInto<TNode>(TNode node) where TNode : FxNode
     {
-        node.renderer = renderer;
-        node.properties = properties;
-        node.lifeSpan = Properties.LifeSpan;
+        node._renderer = _renderer;
+        node._properties = _properties;
+        node._lifeSpan = Properties.LifeSpan;
         return node;
     }
 
-    internal void AddReference() => references++;
+    internal void AddReference() => _references++;
 
     public void Release()
     {
-        if (--references == 0)
+        if (--_references == 0)
         {
             Destroy();
         }
@@ -74,43 +74,43 @@ public class FxNode
 
     internal void Advance(float seconds)
     {
-        age += seconds;
-        if (age > lifeSpan)
+        _age += seconds;
+        if (_age > _lifeSpan)
         {
-            flags |= FxNodeFlags.Expired;
+            _flags |= FxNodeFlags.Expired;
         }
     }
 
     public virtual void UpdateTransform(in Transform parentTransform)
     {
-        if ((flags & FxNodeFlags.WorldSet) != 0)
+        if ((_flags & FxNodeFlags.WorldSet) != 0)
         {
-            flags &= ~FxNodeFlags.WorldSet;
+            _flags &= ~FxNodeFlags.WorldSet;
             return;
         }
         bool animated = !Properties.Transform.IsIdentity;
-        if ((flags & FxNodeFlags.LocalSet) != 0)
+        if ((_flags & FxNodeFlags.LocalSet) != 0)
         {
             if (!animated)
             {
-                world = parentTransform * local;
+                _world = parentTransform * _local;
             }
             else
             {
-                Transform animation = Properties.Transform.Sample(parameter, age);
-                world = parentTransform * local;
-                world = world * animation;
+                Transform animation = Properties.Transform.Sample(_parameter, _age);
+                _world = parentTransform * _local;
+                _world = _world * animation;
             }
         }
         else if (!animated)
         {
-            local = Transform.Identity;
-            world = parentTransform;
+            _local = Transform.Identity;
+            _world = parentTransform;
         }
         else
         {
-            local = Properties.Transform.Sample(parameter, age);
-            world = parentTransform * local;
+            _local = Properties.Transform.Sample(_parameter, _age);
+            _world = parentTransform * _local;
         }
     }
 
@@ -120,27 +120,27 @@ public class FxNode
     {
     }
 
-    public virtual void SetFlags(FxNodeFlags value) => flags = value;
+    public virtual void SetFlags(FxNodeFlags value) => _flags = value;
 
     public void SetTransform(FxTransformSelector selector, in Transform transform)
     {
         if (selector == FxTransformSelector.World)
         {
-            world = transform;
-            flags |= FxNodeFlags.WorldSet;
+            _world = transform;
+            _flags |= FxNodeFlags.WorldSet;
         }
         else
         {
-            local = transform;
-            flags |= FxNodeFlags.LocalSet;
+            _local = transform;
+            _flags |= FxNodeFlags.LocalSet;
         }
     }
 
-    public Transform GetRelativeTransform(FxNode reference) => reference.world.GeneralInverse() * world;
+    public Transform GetRelativeTransform(FxNode reference) => reference._world.GeneralInverse() * _world;
 
-    public virtual void SetParameter(float value) => parameter = value;
+    public virtual void SetParameter(float value) => _parameter = value;
 
-    public virtual void SetIntensity(float value) => intensity = value;
+    public virtual void SetIntensity(float value) => _intensity = value;
 
     public virtual bool GetBoundingSphere(out FxSphere sphere)
     {

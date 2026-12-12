@@ -7,23 +7,23 @@ namespace Liberty.Graphics.Resources;
 
 internal sealed class GeometryBuffer : IDisposable
 {
-    private readonly GraphicsDevice device;
-    private ID3D11Buffer? buffer;
-    private ushort[]? indices;
-    private uint ring;
-    private bool locked;
-    private Memory<byte> lockedBytes;
-    private uint lockStart;
-    private uint lockCount;
-    private bool lockDiscards;
-    private byte[]? staging;
-    private byte[]? contents;
-    private bool lockedBefore;
-    private byte[]? copy;
+    private readonly GraphicsDevice _device;
+    private ID3D11Buffer? _buffer;
+    private ushort[]? _indices;
+    private uint _ring;
+    private bool _locked;
+    private Memory<byte> _lockedBytes;
+    private uint _lockStart;
+    private uint _lockCount;
+    private bool _lockDiscards;
+    private byte[]? _staging;
+    private byte[]? _contents;
+    private bool _lockedBefore;
+    private byte[]? _copy;
 
     public GeometryBuffer(GraphicsDevice device, bool isIndexBuffer, bool dynamic)
     {
-        this.device = device;
+        _device = device;
         IsIndexBuffer = isIndexBuffer;
         IsDynamic = dynamic;
     }
@@ -38,29 +38,29 @@ internal sealed class GeometryBuffer : IDisposable
 
     public uint Count { get; private set; }
 
-    public bool HasMemory => buffer != null;
+    public bool HasMemory => _buffer != null;
 
-    public ID3D11Buffer? Buffer => buffer;
+    public ID3D11Buffer? Buffer => _buffer;
 
-    public bool IsLocked => locked;
+    public bool IsLocked => _locked;
 
-    public Memory<byte> LockedVertices => locked && !IsIndexBuffer ? lockedBytes : default;
+    public Memory<byte> LockedVertices => _locked && !IsIndexBuffer ? _lockedBytes : default;
 
-    public Memory<ushort> LockedIndices => locked && IsIndexBuffer ? indices.AsMemory((int)lockStart) : default;
+    public Memory<ushort> LockedIndices => _locked && IsIndexBuffer ? _indices.AsMemory((int)_lockStart) : default;
 
-    public ReadOnlySpan<ushort> Indices => indices;
+    public ReadOnlySpan<ushort> Indices => _indices;
 
     public ReadOnlySpan<byte> CopiedVertex(uint index) =>
-        copy == null || index >= Count ? default : copy.AsSpan((int)index * Stride, Stride);
+        _copy == null || index >= Count ? default : _copy.AsSpan((int)index * Stride, Stride);
 
     public void KeepCopy()
     {
-        if (!locked || IsIndexBuffer)
+        if (!_locked || IsIndexBuffer)
         {
             return;
         }
-        copy ??= new byte[Count * Stride];
-        lockedBytes.Span[..((int)lockCount * Stride)].CopyTo(copy.AsSpan((int)lockStart * Stride));
+        _copy ??= new byte[Count * Stride];
+        _lockedBytes.Span[..((int)_lockCount * Stride)].CopyTo(_copy.AsSpan((int)_lockStart * Stride));
     }
 
     public bool Create(VertexFormat vertexFormat, uint count)
@@ -73,8 +73,8 @@ internal sealed class GeometryBuffer : IDisposable
         VertexFormat = vertexFormat;
         Count = count;
         Stride = IsIndexBuffer ? sizeof(ushort) : vertexFormat.Size();
-        ring = 0;
-        lockedBefore = false;
+        _ring = 0;
+        _lockedBefore = false;
         uint length = (uint)Stride * count;
         if (length == 0)
         {
@@ -88,17 +88,17 @@ internal sealed class GeometryBuffer : IDisposable
             BindFlags = IsIndexBuffer ? BindFlags.IndexBuffer : BindFlags.VertexBuffer,
             CpuAccessFlags = IsDynamic ? CpuAccessFlags.Write : CpuAccessFlags.None,
         };
-        if (!HResult.Check(device.Device.CreateBuffer(description, out buffer), $"CreateBuffer({length} bytes)"))
+        if (!HResult.Check(_device.Device.CreateBuffer(description, out _buffer), $"CreateBuffer({length} bytes)"))
         {
             return false;
         }
         if (IsIndexBuffer)
         {
-            indices = new ushort[count];
+            _indices = new ushort[count];
         }
         else if (IsDynamic)
         {
-            staging = new byte[length];
+            _staging = new byte[length];
         }
         return true;
     }
@@ -106,7 +106,7 @@ internal sealed class GeometryBuffer : IDisposable
     public bool Lock(uint start, uint count, out uint startAt)
     {
         startAt = 0;
-        if (!HasMemory || locked)
+        if (!HasMemory || _locked)
         {
             return false;
         }
@@ -116,17 +116,17 @@ internal sealed class GeometryBuffer : IDisposable
             return false;
         }
 
-        lockDiscards = false;
+        _lockDiscards = false;
         if (IsDynamic)
         {
-            if (ring + count <= Count)
+            if (_ring + count <= Count)
             {
-                start = ring;
+                start = _ring;
             }
             else
             {
                 start = 0;
-                lockDiscards = true;
+                _lockDiscards = true;
             }
         }
         else if ((ulong)start + count > Count)
@@ -136,47 +136,47 @@ internal sealed class GeometryBuffer : IDisposable
 
         if (IsIndexBuffer)
         {
-            lockedBytes = default;
+            _lockedBytes = default;
         }
         else if (IsDynamic)
         {
-            lockedBytes = staging.AsMemory((int)(start * Stride));
+            _lockedBytes = _staging.AsMemory((int)(start * Stride));
         }
         else
         {
-            if (contents == null && lockedBefore)
+            if (_contents == null && _lockedBefore)
             {
-                contents = ReadContents();
+                _contents = ReadContents();
             }
-            lockedBefore = true;
-            lockedBytes = contents != null ? contents.AsMemory((int)(start * Stride)) : new byte[count * Stride];
+            _lockedBefore = true;
+            _lockedBytes = _contents != null ? _contents.AsMemory((int)(start * Stride)) : new byte[count * Stride];
         }
 
-        locked = true;
-        lockStart = start;
-        lockCount = count;
-        ring = start + count;
+        _locked = true;
+        _lockStart = start;
+        _lockCount = count;
+        _ring = start + count;
         startAt = start;
         return true;
     }
 
     public bool Unlock()
     {
-        if (!HasMemory || !locked)
+        if (!HasMemory || !_locked)
         {
             return false;
         }
-        int bytes = (int)lockCount * Stride;
+        int bytes = (int)_lockCount * Stride;
         if (IsIndexBuffer)
         {
-            Write<ushort>(indices.AsSpan((int)lockStart, (int)lockCount), bytes);
+            Write<ushort>(_indices.AsSpan((int)_lockStart, (int)_lockCount), bytes);
         }
         else
         {
-            Write<byte>(lockedBytes.Span[..bytes], bytes);
+            Write<byte>(_lockedBytes.Span[..bytes], bytes);
         }
-        locked = false;
-        lockedBytes = default;
+        _locked = false;
+        _lockedBytes = default;
         return true;
     }
 
@@ -184,14 +184,14 @@ internal sealed class GeometryBuffer : IDisposable
     {
         uint length = (uint)Stride * Count;
         BufferDescription description = new() { ByteWidth = length, Usage = Usage.Staging, CpuAccessFlags = CpuAccessFlags.Read };
-        if (!HResult.Check(device.Device.CreateBuffer(description, out ID3D11Buffer? created), "CreateBuffer(vertex buffer read back)"))
+        if (!HResult.Check(_device.Device.CreateBuffer(description, out ID3D11Buffer? created), "CreateBuffer(vertex buffer read back)"))
         {
             return null;
         }
         using ID3D11Buffer readBack = created!;
-        device.Context.CopyResource(readBack, buffer!);
+        _device.Context.CopyResource(readBack, _buffer!);
         byte[] result = new byte[length];
-        if (!HResult.Check(device.Context.Read(readBack, 0, (int)length, 1, result), "Map(vertex buffer read back)"))
+        if (!HResult.Check(_device.Context.Read(readBack, 0, (int)length, 1, result), "Map(vertex buffer read back)"))
         {
             return null;
         }
@@ -200,32 +200,32 @@ internal sealed class GeometryBuffer : IDisposable
 
     private void Write<T>(ReadOnlySpan<T> elements, int bytes) where T : unmanaged
     {
-        uint offset = lockStart * (uint)Stride;
+        uint offset = _lockStart * (uint)Stride;
         if (bytes == 0)
         {
             return;
         }
         if (IsDynamic)
         {
-            HResult.Check(device.Context.Write(buffer!, lockDiscards ? MapType.WriteDiscard : MapType.WriteNoOverwrite, offset, elements),
+            HResult.Check(_device.Context.Write(_buffer!, _lockDiscards ? MapType.WriteDiscard : MapType.WriteNoOverwrite, offset, elements),
                 IsIndexBuffer ? "Map(index buffer)" : "Map(vertex buffer)");
             return;
         }
-        device.Context.UpdateBuffer(buffer!, offset, elements);
+        _device.Context.UpdateBuffer(_buffer!, offset, elements);
     }
 
     public void Release()
     {
-        if (locked)
+        if (_locked)
         {
             Unlock();
         }
-        buffer?.Dispose();
-        buffer = null;
-        indices = null;
-        contents = null;
-        staging = null;
-        copy = null;
+        _buffer?.Dispose();
+        _buffer = null;
+        _indices = null;
+        _contents = null;
+        _staging = null;
+        _copy = null;
     }
 
     public void Dispose() => Release();

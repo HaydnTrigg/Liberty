@@ -10,7 +10,7 @@ internal sealed class FxFileReader(byte[] data)
 {
     private const int StringCapacity = 256;
 
-    private int position;
+    private int _position;
 
     public static FxFileReader? Open(UtfArchive archive, UtfEntry directory, string section)
     {
@@ -30,48 +30,48 @@ internal sealed class FxFileReader(byte[] data)
 
     public bool Read(Span<byte> buffer)
     {
-        int count = Math.Min(buffer.Length, data.Length - position);
-        data.AsSpan(position, count).CopyTo(buffer);
-        position += count;
+        int count = Math.Min(buffer.Length, data.Length - _position);
+        data.AsSpan(_position, count).CopyTo(buffer);
+        _position += count;
         return count == buffer.Length;
     }
 
     public bool ReadByte(out byte value)
     {
         Span<byte> bytes = new byte[1];
-        bool ok = Read(bytes);
+        bool succeeded = Read(bytes);
         value = bytes[0];
-        return ok;
+        return succeeded;
     }
 
     public bool ReadUInt16(out ushort value)
     {
         Span<byte> bytes = new byte[2];
-        bool ok = Read(bytes);
+        bool succeeded = Read(bytes);
         value = BinaryPrimitives.ReadUInt16LittleEndian(bytes);
-        return ok;
+        return succeeded;
     }
 
     public bool ReadUInt32(out uint value)
     {
         Span<byte> bytes = new byte[4];
-        bool ok = Read(bytes);
+        bool succeeded = Read(bytes);
         value = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
-        return ok;
+        return succeeded;
     }
 
     public bool ReadInt32(out int value)
     {
-        bool ok = ReadUInt32(out uint bits);
+        bool succeeded = ReadUInt32(out uint bits);
         value = (int)bits;
-        return ok;
+        return succeeded;
     }
 
     public bool ReadSingle(out float value)
     {
-        bool ok = ReadUInt32(out uint bits);
+        bool succeeded = ReadUInt32(out uint bits);
         value = BitConverter.UInt32BitsToSingle(bits);
-        return ok;
+        return succeeded;
     }
 
     public bool ReadString(out string text)

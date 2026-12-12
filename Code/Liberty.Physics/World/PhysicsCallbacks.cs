@@ -1,48 +1,29 @@
-using System;
 using Liberty.Engine.Mathematics;
 
-namespace Liberty.Physics;
-
-public delegate void PhysicsCollisionCallback(object? worldUser, in PhysicsCollision collision);
-
-public delegate void PhysicsRemotePredict(object? golemUser, float delta, out Vector position, out Vector velocity,
-	out Quaternion orientation);
-
-public sealed class PhysicsCallbackTable(Func<object?, object?, bool> filter, Action<object?, object?, PhysicsObjectEvent> objectEvent,
-	PhysicsCollisionCallback collision, Action<object?, object?, bool> phantomEvent, Func<object?, uint, bool> partPresent,
-	Action<object?, float> controllerStep, PhysicsRemotePredict remotePredict)
-{
-	public Func<object?, object?, bool> Filter { get; } = filter;
-	public Action<object?, object?, PhysicsObjectEvent> ObjectEvent { get; } = objectEvent;
-	public PhysicsCollisionCallback Collision { get; } = collision;
-	public Action<object?, object?, bool> PhantomEvent { get; } = phantomEvent;
-	public Func<object?, uint, bool> PartPresent { get; } = partPresent;
-	public Action<object?, float> ControllerStep { get; } = controllerStep;
-	public PhysicsRemotePredict RemotePredict { get; } = remotePredict;
-}
+namespace Liberty.Physics.World;
 
 public static class PhysicsCallbacks
 {
-	private static PhysicsCallbackTable? table;
+	private static PhysicsCallbackTable? s_table;
 
 	public static void Set(PhysicsCallbackTable callbacks)
 	{
-		table = callbacks;
+		s_table = callbacks;
 	}
 
-	internal static bool Filter(object? userA, object? userB) => table!.Filter(userA, userB);
+	internal static bool Filter(object? firstUser, object? secondUser) => s_table!.Filter(firstUser, secondUser);
 
-	internal static void ObjectEvent(object? worldUser, object? user, PhysicsObjectEvent e) => table!.ObjectEvent(worldUser, user, e);
+	internal static void ObjectEvent(object? worldUser, object? user, PhysicsObjectEvent objectEvent) => s_table!.ObjectEvent(worldUser, user, objectEvent);
 
-	internal static void Collision(object? worldUser, in PhysicsCollision c) => table!.Collision(worldUser, in c);
+	internal static void Collision(object? worldUser, in PhysicsCollision collision) => s_table!.Collision(worldUser, in collision);
 
 	internal static void PhantomEvent(object? phantomUser, object? objectUser, bool entered) =>
-		table!.PhantomEvent(phantomUser, objectUser, entered);
+		s_table!.PhantomEvent(phantomUser, objectUser, entered);
 
-	internal static bool PartPresent(object? shapeUser, uint part) => table!.PartPresent(shapeUser, part);
+	internal static bool PartPresent(object? shapeUser, uint part) => s_table!.PartPresent(shapeUser, part);
 
-	internal static void ControllerStep(object? controllerUser, float delta) => table!.ControllerStep(controllerUser, delta);
+	internal static void ControllerStep(object? controllerUser, float deltaTime) => s_table!.ControllerStep(controllerUser, deltaTime);
 
-	internal static void RemotePredict(object? golemUser, float delta, out Vector position, out Vector velocity, out Quaternion orientation) =>
-		table!.RemotePredict(golemUser, delta, out position, out velocity, out orientation);
+	internal static void RemotePredict(object? golemUser, float deltaTime, out Vector position, out Vector velocity, out Quaternion orientation) =>
+		s_table!.RemotePredict(golemUser, deltaTime, out position, out velocity, out orientation);
 }

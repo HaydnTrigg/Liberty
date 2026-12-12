@@ -9,21 +9,21 @@ public sealed class ProfileSection
     private const string ValidUnsignedCharacters = "0123456789truefalsynoxTRUEFALSYNOX+-";
     private const string ValidFloatCharacters = "0123456789eE.+-";
 
-    private readonly List<string> lines = [];
+    private readonly List<string> _lines = [];
 
-    public IReadOnlyList<string> Lines => lines;
+    public IReadOnlyList<string> Lines => _lines;
 
     public ProfileSection(string? text)
     {
         foreach (string line in (text ?? "").Split('\n'))
         {
-            lines.Add(line.TrimEnd('\r'));
+            _lines.Add(line.TrimEnd('\r'));
         }
     }
 
     public string? GetValue(string key)
     {
-        foreach (string rawLine in lines)
+        foreach (string rawLine in _lines)
         {
             string line = rawLine.TrimStart(' ', '\t');
             if (line.Length < key.Length || !line.StartsWith(key, StringComparison.OrdinalIgnoreCase))
@@ -100,7 +100,7 @@ public sealed class ProfileSection
         {
             return StringToUnsigned(value, 16);
         }
-        return unchecked((uint)Atoi(value));
+        return unchecked((uint)ParseSignedDecimal(value));
     }
 
     private static uint StringToUnsigned(string text, int numberBase)
@@ -128,7 +128,7 @@ public sealed class ProfileSection
         return negative ? unchecked((uint)-(long)result) : (uint)result;
     }
 
-    private static int Atoi(string text)
+    private static int ParseSignedDecimal(string text)
     {
         int index = SkipBlanks(text, 0);
         bool negative = false;

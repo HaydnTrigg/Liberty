@@ -1,3 +1,0 @@
-
-namespace Liberty.Game.Server;
-

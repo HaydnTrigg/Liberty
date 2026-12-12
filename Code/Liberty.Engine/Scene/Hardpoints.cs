@@ -6,29 +6,14 @@ using Liberty.Platform;
 
 namespace Liberty.Engine.Scene;
 
-public struct HardpointInfo
-{
-    public JointType Type;
-
-    public Vector Point;
-
-    public Matrix3 Orientation;
-
-    public Vector Axis;
-
-    public float Min0;
-
-    public float Max0;
-}
-
 public sealed class Hardpoints : IEngineComponent
 {
-    private readonly Dictionary<int, List<Hardpoint>> archetypes = [];
-    private SceneEngine? engine;
+    private readonly Dictionary<int, List<Hardpoint>> _archetypes = [];
+    private SceneEngine? _engine;
 
-    public bool Initialize(SceneEngine sceneEngine)
+    public bool Initialize(SceneEngine engine)
     {
-        engine = sceneEngine;
+        _engine = engine;
         return true;
     }
 
@@ -51,7 +36,7 @@ public sealed class Hardpoints : IEngineComponent
         {
             if (!files.SetCurrentDirectory(typeFound.Name))
             {
-                Log.Warning($"Hardpoint: create_archetype: '{typeFound.Name}' has old hardpoint layout. If you see this message, mail pbleisch");
+                Log.Warning($"Hardpoints.CreateArchetype: '{typeFound.Name}' has old hardpoint layout.");
                 continue;
             }
 
@@ -65,13 +50,13 @@ public sealed class Hardpoints : IEngineComponent
                         continue;
                     }
 
-                    if (hardpoints == null && !archetypes.TryGetValue(archetype, out hardpoints))
+                    if (hardpoints == null && !_archetypes.TryGetValue(archetype, out hardpoints))
                     {
                         hardpoints = [];
-                        archetypes.Add(archetype, hardpoints);
+                        _archetypes.Add(archetype, hardpoints);
                     }
 
-                    Hardpoint hardpoint = new(PartName.Of(found.Name));
+                    Hardpoint hardpoint = new(PartName.FromName(found.Name));
                     hardpoints.Add(hardpoint);
 
                     ref HardpointInfo info = ref hardpoint.Info;
@@ -82,8 +67,8 @@ public sealed class Hardpoints : IEngineComponent
                         case JointType.Revolute:
                         case JointType.Prismatic:
                             SceneFiles.ReadValue(files, "Axis", ref info.Axis);
-                            SceneFiles.ReadValue(files, "Min", ref info.Min0);
-                            SceneFiles.ReadValue(files, "Max", ref info.Max0);
+                            SceneFiles.ReadValue(files, "Min", ref info.Min);
+                            SceneFiles.ReadValue(files, "Max", ref info.Max);
                             SceneFiles.ReadValue(files, "Position", ref info.Point);
                             SceneFiles.ReadValue(files, "Orientation", ref info.Orientation);
                             break;
@@ -113,7 +98,7 @@ public sealed class Hardpoints : IEngineComponent
 
     public bool RetrieveHardpointInfo(int archetype, PartName name, out HardpointInfo info)
     {
-        if (archetypes.TryGetValue(archetype, out List<Hardpoint>? hardpoints))
+        if (_archetypes.TryGetValue(archetype, out List<Hardpoint>? hardpoints))
         {
             foreach (Hardpoint hardpoint in hardpoints)
             {
@@ -130,7 +115,7 @@ public sealed class Hardpoints : IEngineComponent
 
     public void EnumerateHardpoints(Action<string> callback, int archetype)
     {
-        if (archetypes.TryGetValue(archetype, out List<Hardpoint>? hardpoints))
+        if (_archetypes.TryGetValue(archetype, out List<Hardpoint>? hardpoints))
         {
             foreach (Hardpoint hardpoint in hardpoints)
             {
@@ -141,7 +126,7 @@ public sealed class Hardpoints : IEngineComponent
 
     public int Connect(int parent, PartName parentHardpoint, int child, PartName childHardpoint)
     {
-        SceneEngine scene = engine!;
+        SceneEngine scene = _engine!;
         int parentArchetype;
         int childArchetype = SceneEngine.InvalidIndex;
         int result;
@@ -178,8 +163,8 @@ public sealed class Hardpoints : IEngineComponent
                     joint.ChildPoint = childInfo.Point;
                     joint.RelativeOrientation = parentInfo.Orientation * childInfo.Orientation;
                     joint.Axis = joint.RelativeOrientation * childInfo.Axis;
-                    joint.Min0 = childInfo.Min0;
-                    joint.Max0 = childInfo.Max0;
+                    joint.Min0 = childInfo.Min;
+                    joint.Max0 = childInfo.Max;
                     break;
 
                 default:
@@ -198,7 +183,7 @@ public sealed class Hardpoints : IEngineComponent
         return result;
     }
 
-    public void DestroyArchetype(int archetype) => archetypes.Remove(archetype);
+    public void DestroyArchetype(int archetype) => _archetypes.Remove(archetype);
 
     public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
 
@@ -210,7 +195,7 @@ public sealed class Hardpoints : IEngineComponent
     {
     }
 
-    public void UpdateInstance(int instance, float dt)
+    public void UpdateInstance(int instance, float seconds)
     {
     }
 

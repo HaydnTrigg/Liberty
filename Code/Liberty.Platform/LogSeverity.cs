@@ -10,9 +10,3 @@ public enum LogSeverity
     Trace4 = 7,
     Trace5 = 8,
 }
-
-public enum LogStyle
-{
-    Normal = 0,
-    Chat = 1,
-}

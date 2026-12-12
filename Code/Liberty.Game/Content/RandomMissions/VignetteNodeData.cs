@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+using Liberty.Game.Content.Encounters;
+
+namespace Liberty.Game.Content.RandomMissions;
+
+public class VignetteNodeData
+{
+    public VignetteNodeData()
+    {
+        Weight = 0.0f;
+        ZoneTypes = 7;
+    }
+
+    public float Weight;
+
+    public List<VignetteOfferText> OfferTexts = new();
+
+    public VignetteObjectiveTexts ObjectiveTexts = new();
+
+    public EncounterText FailureText = new();
+
+    public EncounterText RewardText = new();
+
+    public VignetteRange Difficulty = new();
+
+    public VectorSet<uint> OfferGroups = new();
+
+    public VectorSet<uint> HostileGroups = new();
+
+    public List<VignetteCommLine> CommSequence = new();
+
+    public uint ZoneTypes;
+
+    public void ReadValue(IniFileReader ini)
+    {
+        if (ini.IsValue("weight"))
+        {
+            Weight = ini.GetValueFloat(0);
+        }
+        else if (ini.IsValue("offer_text"))
+        {
+            VignetteOfferText text = new();
+            OfferTexts.Add(text);
+            text.Read(ini);
+        }
+        else if (ini.IsValue("objective_text"))
+        {
+            ObjectiveTexts.Read(ini, 0);
+        }
+        else if (ini.IsValue("failure_text"))
+        {
+            FailureText.Read(ini, 0);
+        }
+        else if (ini.IsValue("reward_text"))
+        {
+            RewardText.Read(ini, 0);
+        }
+        else if (ini.IsValue("difficulty"))
+        {
+            Difficulty.Read(ini);
+        }
+        else if (ini.IsValue("offer_group"))
+        {
+            VignetteNode.ReadVignetteGroups(ini, OfferGroups);
+        }
+        else if (ini.IsValue("hostile_group"))
+        {
+            VignetteNode.ReadVignetteGroups(ini, HostileGroups);
+        }
+        else if (ini.IsValue("comm_sequence"))
+        {
+            VignetteCommLine line = new();
+            CommSequence.Add(line);
+            line.Read(ini);
+        }
+        else if (ini.IsValue("allowable_zone_types"))
+        {
+            ZoneTypes = 0;
+            for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+            {
+                string? type = ini.GetValueString(valueIndex);
+                if (string.Equals(type, "open", StringComparison.OrdinalIgnoreCase))
+                {
+                    ZoneTypes |= 1;
+                }
+                else if (string.Equals(type, "field", StringComparison.OrdinalIgnoreCase))
+                {
+                    ZoneTypes |= 2;
+                }
+                else if (string.Equals(type, "exclusion", StringComparison.OrdinalIgnoreCase))
+                {
+                    ZoneTypes |= 4;
+                }
+            }
+        }
+        else
+        {
+            return;
+        }
+    }
+}

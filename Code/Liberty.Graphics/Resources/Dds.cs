@@ -50,9 +50,9 @@ internal static class Dds
         {
             return false;
         }
-        ReadOnlySpan<byte> h = file[4..];
-        header = new Header(Read(h, 4), Read(h, 12), Read(h, 8), Read(h, 20), Read(h, 24),
-            FormatOf(Read(h, 76), Read(h, 80), Read(h, 84), Read(h, 88), Read(h, 92), Read(h, 96), Read(h, 100)), (Read(h, 108) & Caps2CubeMap) != 0);
+        ReadOnlySpan<byte> headerBytes = file[4..];
+        header = new Header(Read(headerBytes, 4), Read(headerBytes, 12), Read(headerBytes, 8), Read(headerBytes, 20), Read(headerBytes, 24),
+            FormatOf(Read(headerBytes, 76), Read(headerBytes, 80), Read(headerBytes, 84), Read(headerBytes, 88), Read(headerBytes, 92), Read(headerBytes, 96), Read(headerBytes, 100)), (Read(headerBytes, 108) & Caps2CubeMap) != 0);
         return true;
     }
 
@@ -148,7 +148,7 @@ internal static class Dds
                     continue;
                 }
 
-                byte[] pixels = fileFormat == SurfaceFormat.R8G8B8 ? Widen24(source, levelWidth, levelHeight) : source.ToArray();
+                byte[] pixels = fileFormat == SurfaceFormat.R8G8B8 ? WidenR8G8B8(source, levelWidth, levelHeight) : source.ToArray();
                 texture.Upload(face, level, pixels, SurfaceFormats.RowBytes(format, levelWidth));
                 upper = pixels;
             }
@@ -163,7 +163,7 @@ internal static class Dds
         return texture;
     }
 
-    private static byte[] Widen24(ReadOnlySpan<byte> source, int width, int height)
+    private static byte[] WidenR8G8B8(ReadOnlySpan<byte> source, int width, int height)
     {
         byte[] pixels = new byte[width * height * 4];
         for (int pixel = 0; pixel < width * height; pixel++)
@@ -179,19 +179,19 @@ internal static class Dds
     private static byte[] BoxFilter(byte[] source, int sourceWidth, int sourceHeight, int width, int height)
     {
         byte[] result = new byte[width * height * 4];
-        for (int y = 0; y < height; y++)
+        for (int row = 0; row < height; row++)
         {
-            int y0 = Math.Min(y * 2, sourceHeight - 1);
-            int y1 = Math.Min(y * 2 + 1, sourceHeight - 1);
-            for (int x = 0; x < width; x++)
+            int sourceTop = Math.Min(row * 2, sourceHeight - 1);
+            int sourceBottom = Math.Min(row * 2 + 1, sourceHeight - 1);
+            for (int column = 0; column < width; column++)
             {
-                int x0 = Math.Min(x * 2, sourceWidth - 1);
-                int x1 = Math.Min(x * 2 + 1, sourceWidth - 1);
+                int sourceLeft = Math.Min(column * 2, sourceWidth - 1);
+                int sourceRight = Math.Min(column * 2 + 1, sourceWidth - 1);
                 for (int channel = 0; channel < 4; channel++)
                 {
-                    int sum = source[(y0 * sourceWidth + x0) * 4 + channel] + source[(y0 * sourceWidth + x1) * 4 + channel] +
-                        source[(y1 * sourceWidth + x0) * 4 + channel] + source[(y1 * sourceWidth + x1) * 4 + channel];
-                    result[(y * width + x) * 4 + channel] = (byte)((sum + 2) / 4);
+                    int sum = source[(sourceTop * sourceWidth + sourceLeft) * 4 + channel] + source[(sourceTop * sourceWidth + sourceRight) * 4 + channel] +
+                        source[(sourceBottom * sourceWidth + sourceLeft) * 4 + channel] + source[(sourceBottom * sourceWidth + sourceRight) * 4 + channel];
+                    result[(row * width + column) * 4 + channel] = (byte)((sum + 2) / 4);
                 }
             }
         }

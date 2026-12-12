@@ -10,7 +10,7 @@ internal sealed class Script
     private const AnimationFlags KeptFlags = AnimationFlags.Loop | AnimationFlags.Oscillate | AnimationFlags.TranslationBlendX |
         AnimationFlags.TranslationBlendY | AnimationFlags.TranslationBlendZ | AnimationFlags.NoTranslationOffset | AnimationFlags.Overlay;
 
-    private ChannelObject? longest;
+    private ChannelObject? _longest;
 
     public Script(SceneEngine? engine, ScriptArchetype archetype)
     {
@@ -41,7 +41,7 @@ internal sealed class Script
     {
         Root = root;
 
-        longest = null;
+        _longest = null;
         float longestDuration = -1.0f;
 
         int mappingIndex = 0;
@@ -73,7 +73,7 @@ internal sealed class Script
                 float duration = mapping.Archetype!.Duration;
                 if (longestDuration < duration)
                 {
-                    longest = channel;
+                    _longest = channel;
                     longestDuration = duration;
                 }
                 index++;
@@ -224,12 +224,12 @@ internal sealed class Script
         }
     }
 
-    public float CurrentTime => longest?.CurrentTime ?? -1.0f;
+    public float CurrentTime => _longest?.CurrentTime ?? -1.0f;
 
     public void Free()
     {
         Channels.Clear();
-        longest = null;
+        _longest = null;
     }
 
     public ChannelObject? FindChannel(in Target target)
@@ -275,36 +275,36 @@ internal sealed class Script
 
     public void ChangePosition(in Vector position, TargetMap targets)
     {
-        Vector p = position;
+        Vector newPosition = position;
         foreach (ChannelObject channel in Connected)
         {
-            channel.ChangePosition(p);
-            ChangePoses(channel, targets, pose => p.CopyTo(pose.Data));
+            channel.ChangePosition(newPosition);
+            ChangePoses(channel, targets, pose => newPosition.CopyTo(pose.Data));
         }
     }
 
     public void ChangeOrientation(in Matrix3 orientation, TargetMap targets)
     {
-        Matrix3 r = orientation;
-        Quaternion q = new(orientation);
+        Matrix3 newOrientation = orientation;
+        Quaternion newRotation = new(orientation);
         foreach (ChannelObject channel in Connected)
         {
-            channel.ChangeOrientation(r);
-            ChangePoses(channel, targets, pose => q.CopyTo(pose.Data.AsSpan(3)));
+            channel.ChangeOrientation(newOrientation);
+            ChangePoses(channel, targets, pose => newRotation.CopyTo(pose.Data.AsSpan(3)));
         }
     }
 
     public void AdjustStartPosition(in Vector delta, TargetMap targets)
     {
-        Vector d = delta;
+        Vector offset = delta;
         foreach (ChannelObject channel in Connected)
         {
-            channel.AdjustStartPosition(d);
+            channel.AdjustStartPosition(offset);
             ChangePoses(channel, targets, pose =>
             {
-                pose.Data[0] += d.X;
-                pose.Data[1] += d.Y;
-                pose.Data[2] += d.Z;
+                pose.Data[0] += offset.X;
+                pose.Data[1] += offset.Y;
+                pose.Data[2] += offset.Z;
             });
         }
     }

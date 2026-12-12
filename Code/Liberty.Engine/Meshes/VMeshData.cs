@@ -1,12 +1,9 @@
 using System;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using Liberty.Engine.Mathematics;
 using Liberty.Files.Utf;
 
 namespace Liberty.Engine.Meshes;
-
-public readonly record struct VMeshGroup(uint MaterialCrc, ushort StartVertex, ushort EndVertex, ushort IndexCount);
 
 public sealed class VMeshData
 {
@@ -19,7 +16,7 @@ public sealed class VMeshData
     private const int HeaderSize = 16;
     private const int GroupSize = 12;
 
-    private static readonly (uint Element, uint FormatMask, int Size)[] Elements =
+    private static readonly (uint Element, uint FormatMask, int Size)[] s_elements =
     [
         (MeshElements.Points, 0x400E, 12),
         (BlendWeights, 0x000C, 48),
@@ -97,7 +94,7 @@ public sealed class VMeshData
 
     public static bool HasElement(uint vertexFormat, uint element)
     {
-        foreach ((uint entry, uint mask, _) in Elements)
+        foreach ((uint entry, uint mask, _) in s_elements)
         {
             if (entry != element)
             {
@@ -118,7 +115,7 @@ public sealed class VMeshData
         int offset = 0;
         if (HasElement(vertexFormat, element))
         {
-            foreach ((uint entry, _, int size) in Elements)
+            foreach ((uint entry, _, int size) in s_elements)
             {
                 if (entry == element)
                 {
@@ -135,7 +132,7 @@ public sealed class VMeshData
 
     public static int ElementSize(uint element)
     {
-        foreach ((uint entry, _, int size) in Elements)
+        foreach ((uint entry, _, int size) in s_elements)
         {
             if (entry == element)
             {
@@ -184,88 +181,5 @@ public sealed class VMeshData
             };
         }
         return size;
-    }
-}
-
-public sealed class VMeshRef
-{
-    public const string FileName = "VMeshRef";
-
-    private const int RecordSize = 60;
-
-    public uint MeshCrc { get; init; }
-
-    public ushort StartVertex { get; init; }
-
-    public ushort VertexCount { get; init; }
-
-    public ushort StartIndex { get; init; }
-
-    public ushort IndexCount { get; init; }
-
-    public ushort StartGroup { get; init; }
-
-    public ushort GroupCount { get; init; }
-
-    public float[] BoundingBox { get; init; } = new float[6];
-
-    public Vector Center { get; init; }
-
-    public float Radius { get; init; }
-
-    public static VMeshRef Read(UtfEntry directory)
-    {
-        byte[]? bytes = MeshFile.Read(directory, FileName);
-        if (bytes == null || bytes.Length < RecordSize)
-        {
-            return new VMeshRef();
-        }
-        ReadOnlySpan<byte> data = bytes;
-        float[] box = MemoryMarshal.Cast<byte, float>(data.Slice(20, 24)).ToArray();
-        ReadOnlySpan<float> sphere = MemoryMarshal.Cast<byte, float>(data.Slice(44, 16));
-        return new VMeshRef
-        {
-            MeshCrc = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]),
-            StartVertex = BinaryPrimitives.ReadUInt16LittleEndian(data[8..]),
-            VertexCount = BinaryPrimitives.ReadUInt16LittleEndian(data[10..]),
-            StartIndex = BinaryPrimitives.ReadUInt16LittleEndian(data[12..]),
-            IndexCount = BinaryPrimitives.ReadUInt16LittleEndian(data[14..]),
-            StartGroup = BinaryPrimitives.ReadUInt16LittleEndian(data[16..]),
-            GroupCount = BinaryPrimitives.ReadUInt16LittleEndian(data[18..]),
-            BoundingBox = box,
-            Center = new Vector(sphere[0], sphere[1], sphere[2]),
-            Radius = sphere[3],
-        };
-    }
-}
-
-public sealed class VWireData
-{
-    public const string FileName = "VWireData";
-
-    private const int HeaderSize = 16;
-
-    private VWireData(byte[] bytes)
-    {
-        ReadOnlySpan<byte> data = bytes;
-        MeshCrc = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
-        StartVertex = BinaryPrimitives.ReadUInt16LittleEndian(data[8..]);
-        VertexCount = BinaryPrimitives.ReadUInt16LittleEndian(data[10..]);
-        Indices = MemoryMarshal.Cast<byte, ushort>(data.Slice(HeaderSize, BinaryPrimitives.ReadUInt16LittleEndian(data[12..]) * 2)).ToArray();
-    }
-
-    public uint MeshCrc { get; }
-
-    public ushort StartVertex { get; }
-
-    public ushort VertexCount { get; }
-
-    public ushort[] Indices { get; }
-
-    public static VWireData? Read(UtfEntry directory)
-    {
-        byte[]? bytes = MeshFile.Read(directory, FileName);
-        return bytes == null || bytes.Length < HeaderSize || bytes.Length < HeaderSize + BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(12)) * 2
-            ? null : new VWireData(bytes);
     }
 }

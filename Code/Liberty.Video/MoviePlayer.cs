@@ -14,24 +14,24 @@ public sealed class MoviePlayer : IDisposable
 
     private const int MaxWaitMilliseconds = 10;
 
-    private readonly MovieReader reader;
-    private readonly PcmStream? sound;
-    private readonly GameWindow? window;
-    private readonly Stopwatch stopwatch = new();
-    private MovieFrame? current;
-    private bool started;
-    private bool skipped;
-    private bool soundDrained;
-    private double stopwatchBase;
+    private readonly MovieReader _reader;
+    private readonly PcmStream? _sound;
+    private readonly GameWindow? _window;
+    private readonly Stopwatch _stopwatch = new();
+    private MovieFrame? _current;
+    private bool _started;
+    private bool _skipped;
+    private bool _soundDrained;
+    private double _stopwatchBase;
 
     private MoviePlayer(MovieReader reader, PcmStream? sound)
     {
-        this.reader = reader;
-        this.sound = sound;
-        window = GameWindow.Main;
-        if (window != null)
+        _reader = reader;
+        _sound = sound;
+        _window = GameWindow.Main;
+        if (_window != null)
         {
-            window.KeyDown += OnKeyDown;
+            _window.KeyDown += OnKeyDown;
         }
     }
 
@@ -39,15 +39,15 @@ public sealed class MoviePlayer : IDisposable
 
     public double Clock { get; private set; }
 
-    public long AudioPlayed => sound?.Played ?? 0;
+    public long AudioPlayed => _sound?.Played ?? 0;
 
     public static MoviePlayer? Open(string path)
     {
         string fullPath = Path.GetFullPath(path);
-        MovieReader? reader = MovieReader.Open(fullPath, out string why);
+        MovieReader? reader = MovieReader.Open(fullPath, out string failure);
         if (reader == null)
         {
-            Log.Warning($"Video: {fullPath} cannot be played: {why}");
+            Log.Warning($"Video: {fullPath} cannot be played: {failure}");
             return null;
         }
 
@@ -83,53 +83,53 @@ public sealed class MoviePlayer : IDisposable
 
     public bool Update(out MovieFrame? frame, out int number)
     {
-        frame = current;
+        frame = _current;
         number = FramesShown;
-        if (skipped)
+        if (_skipped)
         {
             return false;
         }
-        if (!started)
+        if (!_started)
         {
-            if (!reader.Prerolled)
+            if (!_reader.Prerolled)
             {
-                reader.WaitForFrame(MaxWaitMilliseconds);
+                _reader.WaitForFrame(MaxWaitMilliseconds);
                 return true;
             }
-            sound?.Start();
-            stopwatch.Start();
-            started = true;
+            _sound?.Start();
+            _stopwatch.Start();
+            _started = true;
         }
 
         Clock = PlayedTime();
-        MovieFrame? shown = current;
-        MovieFrame? next = reader.Peek();
+        MovieFrame? shown = _current;
+        MovieFrame? next = _reader.Peek();
         while (next != null && next.Time <= Clock)
         {
-            reader.Take();
-            if (current != null)
+            _reader.Take();
+            if (_current != null)
             {
-                reader.Recycle(current);
+                _reader.Recycle(_current);
             }
-            current = next;
-            next = reader.Peek();
+            _current = next;
+            next = _reader.Peek();
         }
-        if (current != shown)
+        if (_current != shown)
         {
             FramesShown++;
         }
-        frame = current;
+        frame = _current;
         number = FramesShown;
 
-        if (next == null && reader.Finished && (sound == null || sound.Queued == TimeSpan.Zero))
+        if (next == null && _reader.Finished && (_sound == null || _sound.Queued == TimeSpan.Zero))
         {
             return false;
         }
-        if (current == shown)
+        if (_current == shown)
         {
             if (next == null)
             {
-                reader.WaitForFrame(MaxWaitMilliseconds);
+                _reader.WaitForFrame(MaxWaitMilliseconds);
             }
             else
             {
@@ -141,35 +141,35 @@ public sealed class MoviePlayer : IDisposable
 
     public void Dispose()
     {
-        if (window != null)
+        if (_window != null)
         {
-            window.KeyDown -= OnKeyDown;
+            _window.KeyDown -= OnKeyDown;
         }
-        reader.Dispose();
-        sound?.Dispose();
+        _reader.Dispose();
+        _sound?.Dispose();
     }
 
     private double PlayedTime()
     {
-        if (sound != null && !soundDrained)
+        if (_sound != null && !_soundDrained)
         {
-            double played = reader.AudioStart + (double)sound.Played / reader.AudioRate;
-            if (!reader.AudioEnded || sound.Queued > TimeSpan.Zero)
+            double played = _reader.AudioStart + (double)_sound.Played / _reader.AudioRate;
+            if (!_reader.AudioEnded || _sound.Queued > TimeSpan.Zero)
             {
                 return played;
             }
-            soundDrained = true;
-            stopwatchBase = played;
-            stopwatch.Restart();
+            _soundDrained = true;
+            _stopwatchBase = played;
+            _stopwatch.Restart();
         }
-        return stopwatchBase + stopwatch.Elapsed.TotalSeconds;
+        return _stopwatchBase + _stopwatch.Elapsed.TotalSeconds;
     }
 
     private void OnKeyDown(int key)
     {
         if (key is EscapeKey or ShiftKey)
         {
-            skipped = true;
+            _skipped = true;
         }
     }
 }

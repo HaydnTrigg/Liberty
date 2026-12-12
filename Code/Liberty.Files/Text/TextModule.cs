@@ -9,20 +9,20 @@ internal sealed class TextModule
 {
     private const char ByteOrderMark = '﻿';
 
-    private readonly char[] texts;
-    private readonly Dictionary<ushort, (int Start, int Length)> strings;
-    private readonly Dictionary<ushort, (int Start, int Length)> infocards;
-    private readonly HashSet<int> blocks;
+    private readonly char[] _texts;
+    private readonly Dictionary<ushort, (int Start, int Length)> _strings;
+    private readonly Dictionary<ushort, (int Start, int Length)> _infocards;
+    private readonly HashSet<int> _blocks;
 
     private TextModule(char[] texts, Dictionary<ushort, (int, int)> strings, Dictionary<ushort, (int, int)> infocards)
     {
-        this.texts = texts;
-        this.strings = strings;
-        this.infocards = infocards;
-        blocks = [];
+        _texts = texts;
+        _strings = strings;
+        _infocards = infocards;
+        _blocks = [];
         foreach (ushort id in strings.Keys)
         {
-            blocks.Add(id >> 4);
+            _blocks.Add(id >> 4);
         }
     }
 
@@ -30,7 +30,7 @@ internal sealed class TextModule
 
     public static TextModule Read(string path)
     {
-        StringBuilder all = new();
+        StringBuilder allText = new();
         Dictionary<ushort, (int, int)> strings = [];
         Dictionary<ushort, (int, int)> infocards = [];
         int lineNumber = 0;
@@ -47,35 +47,35 @@ internal sealed class TextModule
             {
                 throw new FormatException($"{path}({lineNumber}): not \"S <id> <text>\" or \"H <id> <text>\"");
             }
-            int start = all.Length;
+            int start = allText.Length;
             if (line[0] == 'H')
             {
-                all.Append(ByteOrderMark);
+                allText.Append(ByteOrderMark);
             }
-            Unescape(line.AsSpan(space + 1), all, path, lineNumber);
-            (line[0] == 'S' ? strings : infocards)[id] = (start, all.Length - start);
+            Unescape(line.AsSpan(space + 1), allText, path, lineNumber);
+            (line[0] == 'S' ? strings : infocards)[id] = (start, allText.Length - start);
         }
-        char[] texts = new char[Math.Max(all.Length, 1)];
-        all.CopyTo(0, texts, all.Length);
+        char[] texts = new char[Math.Max(allText.Length, 1)];
+        allText.CopyTo(0, texts, allText.Length);
         return new TextModule(texts, strings, infocards);
     }
 
     public bool FindString(ushort id, out string text)
     {
-        if (strings.TryGetValue(id, out (int Start, int Length) entry))
+        if (_strings.TryGetValue(id, out (int Start, int Length) entry))
         {
-            text = new string(texts, entry.Start, entry.Length);
+            text = new string(_texts, entry.Start, entry.Length);
             return true;
         }
         text = "";
-        return blocks.Contains(id >> 4);
+        return _blocks.Contains(id >> 4);
     }
 
     public bool FindInfocard(ushort id, out string text)
     {
-        if (infocards.TryGetValue(id, out (int Start, int Length) entry))
+        if (_infocards.TryGetValue(id, out (int Start, int Length) entry))
         {
-            text = new string(texts, entry.Start, entry.Length);
+            text = new string(_texts, entry.Start, entry.Length);
             return true;
         }
         text = "";

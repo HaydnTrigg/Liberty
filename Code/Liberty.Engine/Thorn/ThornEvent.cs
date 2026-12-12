@@ -1,5 +1,3 @@
-using Liberty.Engine.Mathematics;
-
 namespace Liberty.Engine.Thorn;
 
 public class ThornEvent
@@ -18,13 +16,13 @@ public class ThornEvent
 
     public int Duration;
 
-    public int EntityIndex1 = ThornEntity.InvalidIndex;
+    public int EntityIndex = ThornEntity.InvalidIndex;
 
-    public int EntityIndex2 = ThornEntity.InvalidIndex;
+    public int TargetEntityIndex = ThornEntity.InvalidIndex;
 
-    public ParamCurve? ParamCurve;
+    public ParameterCurve? ParameterCurve;
 
-    public int PCurvePeriod = -1;
+    public int ParameterCurvePeriod = -1;
 
     public void CopyFrom(ThornEvent other)
     {
@@ -34,169 +32,9 @@ public class ThornEvent
         EventFlags = other.EventFlags;
         EventId = other.EventId;
         Duration = other.Duration;
-        EntityIndex1 = other.EntityIndex1;
-        EntityIndex2 = other.EntityIndex2;
-        ParamCurve = other.ParamCurve;
-        PCurvePeriod = other.PCurvePeriod;
+        EntityIndex = other.EntityIndex;
+        TargetEntityIndex = other.TargetEntityIndex;
+        ParameterCurve = other.ParameterCurve;
+        ParameterCurvePeriod = other.ParameterCurvePeriod;
     }
-}
-
-public sealed class ThornSetCameraEvent : ThornEvent
-{
-}
-
-public sealed class ThornSoundEvent : ThornEvent
-{
-    public uint StartTime;
-}
-
-public sealed class ThornMotionEvent : ThornEvent
-{
-    public float StartTime;
-
-    public float TransitionDuration;
-
-    public float TimeScale;
-
-    public float Weight;
-
-    public string? ScriptName;
-
-    public float Heading;
-
-    public string? LockedBone;
-
-    public float TranslationScale;
-}
-
-public sealed class ThornIKEvent : ThornEvent
-{
-    public uint IKId;
-
-    public uint CountToRoot;
-
-    public Axis Up = Axis.Y;
-
-    public Axis Front = Axis.NegativeZ;
-
-    public float DampingFactor = 1.0f;
-
-    public bool PointAt;
-
-    public bool MoveTo;
-
-    public float TransitionDuration = 1.0f;
-
-    public string? EndEffector;
-
-    public string? TargetPart;
-
-    public uint TargetType = ThornTarget.Root;
-
-    public Transform EndEffectorTransform = Transform.Identity;
-}
-
-public sealed class ThornAttachEntityEvent : ThornEvent
-{
-    public Vector Offset;
-
-    public uint TargetType;
-
-    public Axis Up;
-
-    public Axis Front;
-
-    public string? TargetPart;
-}
-
-public sealed class ThornConnectHardpointsEvent : ThornEvent
-{
-    public string? Hardpoint;
-
-    public string? ParentHardpoint;
-}
-
-public sealed class ThornPathAnimEvent : ThornEvent
-{
-    public float StartPercent;
-
-    public float StopPercent;
-
-    public float Length;
-
-    public Vector Offset;
-
-    public Axis Up;
-
-    public Axis Front;
-}
-
-public sealed class ThornSubSceneEvent : ThornEvent
-{
-    public float StartTime;
-}
-
-public sealed class ThornPSysEvent : ThornEvent
-{
-}
-
-public sealed class ThornSubtitleEvent : ThornEvent
-{
-}
-
-public sealed class ThornFloorHeightAnimEvent : ThornEvent
-{
-    public float FloorHeight;
-
-    public string? TargetPart;
-
-    public uint TargetType;
-}
-
-public abstract class ThornPropertyAnimEvent : ThornEvent
-{
-    public uint PropertyMask;
-}
-
-public sealed class ThornLightPropertyAnimEvent : ThornPropertyAnimEvent
-{
-    public ThornLightProperties TargetProps;
-}
-
-public sealed class ThornCameraPropertyAnimEvent : ThornPropertyAnimEvent
-{
-    public ThornCameraProperties TargetProps;
-}
-
-public sealed class ThornSpatialPropertyAnimEvent : ThornPropertyAnimEvent
-{
-    public ThornSpatialProperties TargetProps = new();
-
-    public float AxisRotationAngle;
-
-    public Axis AxisRotationAxis;
-
-    public string? TargetPart;
-
-    public uint TargetType;
-}
-
-public sealed class ThornPSysPropertyAnimEvent : ThornPropertyAnimEvent
-{
-    public float SParam;
-}
-
-public sealed class ThornAudioPropertyAnimEvent : ThornPropertyAnimEvent
-{
-    public ThornAudioProperties TargetProps;
-}
-
-public sealed class ThornFogPropertyAnimEvent : ThornPropertyAnimEvent
-{
-    public ThornFogProperties TargetProps;
-}
-
-public sealed class ThornReverbPropertyAnimEvent : ThornPropertyAnimEvent
-{
-    public ThornReverbProperties TargetProps;
 }

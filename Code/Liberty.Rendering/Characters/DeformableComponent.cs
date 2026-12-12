@@ -10,13 +10,13 @@ namespace Liberty.Rendering.Characters;
 
 public sealed class DeformableComponent(ProfileSection? section) : IEngineComponent
 {
-    private readonly Dictionary<uint, DeformableMesh> meshes = [];
-    private SceneEngine? engine;
-    private AnimationComponent? animation;
+    private readonly Dictionary<uint, DeformableMesh> _meshes = [];
+    private SceneEngine? _engine;
+    private AnimationComponent? _animation;
 
     public float DeformPeriod { get; } = section?.GetUnsigned("DeformRate", 0) is uint rate and not 0 ? 1.0f / rate : 0;
 
-    internal SceneEngine? Engine => engine;
+    internal SceneEngine? Engine => _engine;
 
     public IDeformableGraphics? Graphics { get; set; }
 
@@ -24,9 +24,9 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
 
     public bool Initialize(SceneEngine sceneEngine)
     {
-        engine = sceneEngine;
-        animation = sceneEngine.GetComponent<AnimationComponent>();
-        if (animation == null)
+        _engine = sceneEngine;
+        _animation = sceneEngine.GetComponent<AnimationComponent>();
+        if (_animation == null)
         {
             Log.Error("Deform: Initialize: Unable to acquire IID_IAnimation2, unable to continue");
             return false;
@@ -34,14 +34,14 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
         return true;
     }
 
-    public DeformableObject? Create(DeformPartDesc[] parts)
+    public DeformableObject? Create(DeformPartDescription[] parts)
     {
         if (parts.Length == 0)
         {
             return null;
         }
 
-        DeformableObject deformable = new(this, engine!, animation!);
+        DeformableObject deformable = new(this, _engine!, _animation!);
         if (deformable.Create(parts))
         {
             return deformable;
@@ -55,8 +55,8 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
 
     internal DeformableMesh? CreateMesh(SkeletonInstance skeleton, FileSystem file, string name, bool dynamic)
     {
-        uint id = PartName.Of(name).Crc;
-        if (meshes.TryGetValue(id, out DeformableMesh? cached))
+        uint id = PartName.FromName(name).Crc;
+        if (_meshes.TryGetValue(id, out DeformableMesh? cached))
         {
             cached.AddReference();
             return cached;
@@ -72,17 +72,17 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
         }
         else
         {
-            int index = engine!.CreateArchetype(PartName.Of(name), file);
+            int index = _engine!.CreateArchetype(PartName.FromName(name), file);
             if (index != SceneEngine.InvalidIndex)
             {
-                object? part = engine.QueryArchetypeInterface(index, "IVMeshLibrary");
+                object? part = _engine.QueryArchetypeInterface(index, "IVMeshLibrary");
                 if (part == null)
                 {
-                    engine.ReleaseArchetype(index);
+                    _engine.ReleaseArchetype(index);
                 }
                 else
                 {
-                    result = new RigidMesh(this, engine, name, index, part);
+                    result = new RigidMesh(this, _engine, name, index, part);
                 }
             }
         }
@@ -93,11 +93,11 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
             return null;
         }
 
-        meshes[id] = result;
+        _meshes[id] = result;
         return result;
     }
 
-    internal void RemoveMesh(uint id) => meshes.Remove(id);
+    internal void RemoveMesh(uint id) => _meshes.Remove(id);
 
     public void CreateArchetype(int archetype, FileSystem files)
     {
@@ -118,7 +118,7 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
     {
     }
 
-    public void UpdateInstance(int instance, float dt)
+    public void UpdateInstance(int instance, float seconds)
     {
     }
 }

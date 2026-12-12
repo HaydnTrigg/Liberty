@@ -3,62 +3,13 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Rendering.Alchemy;
 
-internal sealed class EffectParticle : FxParticle<EffectParticle>
-{
-    public FxParticleAppearance Owner = null!;
-
-    public Quaternion Rotation;
-
-    public FxEffect LifeEffect = null!;
-
-    public FxEffect? DeathEffect;
-}
-
-internal sealed class FxParticleAppearanceProperties : FxAppearanceProperties
-{
-    public string? LifeName = "";
-
-    public string? DeathName = "";
-
-    public bool UseDynamicRotation;
-
-    public bool SmoothRotation;
-
-    public override void SetBool(uint key, bool value)
-    {
-        switch (key)
-        {
-            case FxPropertyKeys.ParticleAppUseDynamicRotation:
-                UseDynamicRotation = value;
-                break;
-            case FxPropertyKeys.ParticleAppSmoothRotation:
-                SmoothRotation = value;
-                break;
-        }
-    }
-
-    public override bool SetString(uint key, string? value)
-    {
-        switch (key)
-        {
-            case FxPropertyKeys.ParticleAppLifeName:
-                LifeName = value;
-                return true;
-            case FxPropertyKeys.ParticleAppDeathName:
-                DeathName = value;
-                return true;
-        }
-        return base.SetString(key, value);
-    }
-}
-
 internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
 {
     internal FxParticleAppearanceProperties ParticleProperties => (FxParticleAppearanceProperties)Properties;
 
     public override int ParticleCount => 0;
 
-    internal override FxPool<EffectParticle> Pool => renderer.EffectParticlePool;
+    internal override FxPool<EffectParticle> Pool => _renderer.EffectParticlePool;
 
     internal override FxNodeProperties CreateProperties() => new FxParticleAppearanceProperties();
 
@@ -81,7 +32,7 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
             oldest.Owner.EraseParticle(oldest);
         }
         string? lifeName = ParticleProperties.LifeName;
-        FxRuntime runtime = renderer.Runtime;
+        FxRuntime runtime = _renderer.Runtime;
         if (string.IsNullOrEmpty(lifeName) || runtime.EffectLibrary == null || runtime.NodeLibrary == null)
         {
             return;
@@ -98,20 +49,20 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
         particle.LifeEffect = effect!;
         particle.DeathEffect = null;
         PlaceParticle(particle, 0.0f);
-        if (parameter != 0.0f)
+        if (_parameter != 0.0f)
         {
-            effect!.SetSParam(parameter);
+            effect!.SetParameter(_parameter);
         }
-        if (intensity != 1.0f)
+        if (_intensity != 1.0f)
         {
-            effect!.SetLod(intensity);
+            effect!.SetLod(_intensity);
         }
     }
 
     internal override EffectParticle? EraseParticle(EffectParticle particle)
     {
-        EffectParticle? following = particles.Unlink(particle);
-        particleCount--;
+        EffectParticle? following = _particles.Unlink(particle);
+        _particleCount--;
         particle.LifeEffect.RemoveNodes(FxNodeKinds.All);
         particle.DeathEffect?.RemoveNodes(FxNodeKinds.All);
         particle.DeathEffect?.Release();
@@ -124,18 +75,18 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
 
     public override void SetParameter(float value)
     {
-        parameter = value;
-        for (EffectParticle? particle = particles.Head; particle != null; particle = particle.Next)
+        _parameter = value;
+        for (EffectParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
-            particle.LifeEffect.SetSParam(value);
-            particle.DeathEffect?.SetSParam(value);
+            particle.LifeEffect.SetParameter(value);
+            particle.DeathEffect?.SetParameter(value);
         }
     }
 
     public override void SetIntensity(float value)
     {
-        intensity = value;
-        for (EffectParticle? particle = particles.Head; particle != null; particle = particle.Next)
+        _intensity = value;
+        for (EffectParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
             particle.LifeEffect.SetLod(value);
             particle.DeathEffect?.SetLod(value);
@@ -146,7 +97,7 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
     {
         sphere = default;
         int count = 0;
-        for (EffectParticle? particle = particles.Head; particle != null; particle = particle.Next)
+        for (EffectParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
             foreach (FxEffect? effect in (ReadOnlySpan<FxEffect?>)[particle.LifeEffect, particle.DeathEffect])
             {
@@ -173,8 +124,8 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
         string? deathName = ParticleProperties.DeathName;
         if (!string.IsNullOrEmpty(deathName))
         {
-            FxRuntime runtime = renderer.Runtime;
-            for (EffectParticle? particle = particles.Head; particle != null; particle = particle.Next)
+            FxRuntime runtime = _renderer.Runtime;
+            for (EffectParticle? particle = _particles.Head; particle != null; particle = particle.Next)
             {
                 if (particle.DeathEffect != null || !(particle.Age > particle.LifeSpan) || runtime.EffectLibrary == null || runtime.NodeLibrary == null)
                 {
@@ -184,13 +135,13 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
                 if (runtime.EffectLibrary.CreateEffect(this, id, out particle.DeathEffect))
                 {
                     particle.DeathEffect!.SetTransform(FxTransformSelector.Local, new Transform(particle.Motion.Position));
-                    if (parameter != 0.0f)
+                    if (_parameter != 0.0f)
                     {
-                        particle.DeathEffect.SetSParam(parameter);
+                        particle.DeathEffect.SetParameter(_parameter);
                     }
-                    if (intensity != 1.0f)
+                    if (_intensity != 1.0f)
                     {
-                        particle.DeathEffect.SetLod(intensity);
+                        particle.DeathEffect.SetLod(_intensity);
                     }
                 }
             }
@@ -248,9 +199,9 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
 
     public override void Update(float seconds)
     {
-        StartUpdate(seconds, particles.Head != null);
-        ApplyFields(particles.Head, particle => particle.Age < particle.LifeSpan);
-        EffectParticle? particle = particles.Head;
+        StartUpdate(seconds, _particles.Head != null);
+        ApplyFields(_particles.Head, particle => particle.Age < particle.LifeSpan);
+        EffectParticle? particle = _particles.Head;
         while (particle != null)
         {
             if (particle.Age <= particle.LifeSpan)

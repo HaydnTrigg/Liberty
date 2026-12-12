@@ -4,7 +4,7 @@ public static class NameCrc
 {
     private const int Polynomial = unchecked((int)0xEDB88320);
 
-    private static readonly uint[] Table = MakeTable();
+    private static readonly uint[] s_table = MakeTable();
 
     public static uint Compute(string name)
     {
@@ -16,7 +16,7 @@ public static class NameCrc
             {
                 value += 'a' - 'A';
             }
-            result = Table[(byte)result ^ value] ^ (result >> 8);
+            result = s_table[(byte)result ^ value] ^ (result >> 8);
         }
         return ~result;
     }

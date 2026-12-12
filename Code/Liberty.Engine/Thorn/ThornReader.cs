@@ -10,17 +10,16 @@ public static class ThornReader
 {
     private const uint OldEventStart = 23;
 
-    private static readonly string[] CameraPropertyNames = ["fovh", "aspect", "near", "far"];
+    private static readonly string[] s_cameraPropertyNames = ["fovh", "aspect", "near", "far"];
 
-    private static readonly string[] LightPropertyNames =
+    private static readonly string[] s_lightPropertyNames =
         ["color", "direction", "range", "cutoff", "on", "infinite", "atten", "theta", "type", "specular", "ambient", "diffuse"];
 
+    private static readonly string[] s_fogPropertyNames = ["fogon", "fogtable", "fogcolor", "fogmode", "fogstart", "fogend", "fogdensity"];
 
-    private static readonly string[] FogPropertyNames = ["fogon", "fogtable", "fogcolor", "fogmode", "fogstart", "fogend", "fogdensity"];
+    private static readonly string[] s_reverbPropertyNames = ["env", "vol", "decay", "damping"];
 
-    private static readonly string[] ReverbPropertyNames = ["env", "vol", "decay", "damping"];
-
-    private static readonly string[] EventTypeNames =
+    private static readonly string[] s_eventTypeNames =
     [
         "UNDEFINED", "USER_EVENT", "SET_MONITOR", "START_SOUND", "START_LIGHT_PROPERTY_ANIM", "START_CAMERA_PROPERTY_ANIM",
         "START_SPATIAL_PROPERTY_ANIM", "START_IK", "START_PATH_MOTION", "ATTACH_ENTITY", "CONNECT_ENTITY", "START_MOTION", "USER",
@@ -28,7 +27,7 @@ public static class ThornReader
         "START_FLR_HEIGHT_ANIM", "SUBTITLE",
     ];
 
-    private static readonly Dictionary<string, int> EntityIndex = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, int> s_entityIndex = new(StringComparer.Ordinal);
 
     public static bool Read(ThnTable globals, ThornPlayer player, out uint duration)
     {
@@ -63,11 +62,11 @@ public static class ThornReader
 
     private static bool IsString(ThnValue value) => value.Kind is ThnKind.String or ThnKind.Number;
 
-    private static string? ToText(ThnValue value) => value.Kind == ThnKind.Number ? CNumbers.FormatG(value.Number, 16, 2) : value.String;
+    private static string? ToText(ThnValue value) => value.Kind == ThnKind.Number ? Numbers.FormatG(value.Number, 16, 2) : value.String;
 
-    private static int ToInt32(double number) => CNumbers.LegacyFtol(number);
+    private static int ToInt32(double number) => Numbers.TruncateToInt(number);
 
-    private static uint ToUInt32(double number) => unchecked((uint)CNumbers.LegacyFtol(number));
+    private static uint ToUInt32(double number) => unchecked((uint)Numbers.TruncateToInt(number));
 
     private static int CountTables(ThnValue table)
     {
@@ -149,9 +148,9 @@ public static class ThornReader
 
     private static Vector GetVector(ThnValue table)
     {
-        for (uint i = 1; i <= 3; i++)
+        for (uint component = 1; component <= 3; component++)
         {
-            if (ValueOf(table, i).IsNil)
+            if (ValueOf(table, component).IsNil)
             {
                 return default;
             }
@@ -161,9 +160,9 @@ public static class ThornReader
 
     private static Quaternion GetQuaternion(ThnValue table)
     {
-        for (uint i = 1; i <= 4; i++)
+        for (uint component = 1; component <= 4; component++)
         {
-            if (ValueOf(table, i).IsNil)
+            if (ValueOf(table, component).IsNil)
             {
                 return default;
             }
@@ -174,8 +173,8 @@ public static class ThornReader
 
     private static LightRgb GetColor(ThnValue table)
     {
-        Vector vector = GetVector(table);
-        return new LightRgb { R = FloatConversion.DoubleToInt(vector.X), G = FloatConversion.DoubleToInt(vector.Y), B = FloatConversion.DoubleToInt(vector.Z) };
+        Vector channels = GetVector(table);
+        return new LightRgb { R = FloatConversion.DoubleToInt(channels.X), G = FloatConversion.DoubleToInt(channels.Y), B = FloatConversion.DoubleToInt(channels.Z) };
     }
 
     private static void GetOrientation(ref Matrix3 orientation, ThnValue table)
@@ -205,36 +204,36 @@ public static class ThornReader
 
     private static uint Bit<T>(T index) where T : Enum => 1u << Convert.ToInt32(index);
 
-    private static uint ReadFogProperties(ThnValue table, ref ThornFogProperties props)
+    private static uint ReadFogProperties(ThnValue table, ref ThornFogProperties properties)
     {
         uint given = 0;
-        if (GetValue(ref props.FogOn, table, FogPropertyNames[(int)FogPropertyIndex.On]))
+        if (GetValue(ref properties.FogOn, table, s_fogPropertyNames[(int)FogPropertyIndex.IsOn]))
         {
-            given |= Bit(FogPropertyIndex.On);
+            given |= Bit(FogPropertyIndex.IsOn);
         }
-        if (GetValue(ref props.FogTable, table, FogPropertyNames[(int)FogPropertyIndex.Table]))
+        if (GetValue(ref properties.FogTable, table, s_fogPropertyNames[(int)FogPropertyIndex.Table]))
         {
             given |= Bit(FogPropertyIndex.Table);
         }
-        ThnValue value = ValueOf(table, FogPropertyNames[(int)FogPropertyIndex.Color]);
+        ThnValue value = ValueOf(table, s_fogPropertyNames[(int)FogPropertyIndex.Color]);
         if (!value.IsNil)
         {
-            props.FogColor = GetColor(value);
+            properties.FogColor = GetColor(value);
             given |= Bit(FogPropertyIndex.Color);
         }
-        if (GetValue(ref props.FogMode, table, FogPropertyNames[(int)FogPropertyIndex.Mode]))
+        if (GetValue(ref properties.FogMode, table, s_fogPropertyNames[(int)FogPropertyIndex.Mode]))
         {
             given |= Bit(FogPropertyIndex.Mode);
         }
-        if (GetValue(ref props.FogStart, table, FogPropertyNames[(int)FogPropertyIndex.Start]))
+        if (GetValue(ref properties.FogStart, table, s_fogPropertyNames[(int)FogPropertyIndex.Start]))
         {
             given |= Bit(FogPropertyIndex.Start);
         }
-        if (GetValue(ref props.FogEnd, table, FogPropertyNames[(int)FogPropertyIndex.End]))
+        if (GetValue(ref properties.FogEnd, table, s_fogPropertyNames[(int)FogPropertyIndex.End]))
         {
             given |= Bit(FogPropertyIndex.End);
         }
-        if (GetValue(ref props.FogDensity, table, FogPropertyNames[(int)FogPropertyIndex.Density]))
+        if (GetValue(ref properties.FogDensity, table, s_fogPropertyNames[(int)FogPropertyIndex.Density]))
         {
             given |= Bit(FogPropertyIndex.Density);
         }
@@ -243,37 +242,37 @@ public static class ThornReader
 
     private static bool ReadLightColor(ThnValue table, LightPropertyIndex property, ref D3DColorValue color)
     {
-        ThnValue value = ValueOf(table, LightPropertyNames[(int)property]);
+        ThnValue value = ValueOf(table, s_lightPropertyNames[(int)property]);
         if (value.IsNil)
         {
             return false;
         }
-        Vector vector = GetVector(value);
-        color.R = vector.X;
-        color.G = vector.Y;
-        color.B = vector.Z;
+        Vector channels = GetVector(value);
+        color.R = channels.X;
+        color.G = channels.Y;
+        color.B = channels.Z;
         color.A = 1.0f;
         return true;
     }
 
-    private static uint ReadLightProperties(ThnValue table, ref ThornLightProperties props)
+    private static uint ReadLightProperties(ThnValue table, ref ThornLightProperties properties)
     {
-        ref D3DLight light = ref props.D3DLight;
+        ref D3DLight light = ref properties.D3DLight;
         uint given = 0;
 
-        if (GetValue(ref props.On, table, LightPropertyNames[(int)LightPropertyIndex.On]))
+        if (GetValue(ref properties.IsOn, table, s_lightPropertyNames[(int)LightPropertyIndex.IsOn]))
         {
-            given |= Bit(LightPropertyIndex.On);
+            given |= Bit(LightPropertyIndex.IsOn);
         }
-        if (GetValue(ref props.Infinite, table, LightPropertyNames[(int)LightPropertyIndex.Infinite]))
+        if (GetValue(ref properties.Infinite, table, s_lightPropertyNames[(int)LightPropertyIndex.Infinite]))
         {
             given |= Bit(LightPropertyIndex.Infinite);
         }
 
-        ThnValue value = ValueOf(table, LightPropertyNames[(int)LightPropertyIndex.Color]);
+        ThnValue value = ValueOf(table, s_lightPropertyNames[(int)LightPropertyIndex.Color]);
         if (!value.IsNil)
         {
-            props.Color = GetColor(value);
+            properties.Color = GetColor(value);
             given |= Bit(LightPropertyIndex.Color);
         }
 
@@ -290,38 +289,38 @@ public static class ThornReader
             given |= Bit(LightPropertyIndex.Ambient);
         }
 
-        value = ValueOf(table, LightPropertyNames[(int)LightPropertyIndex.Direction]);
+        value = ValueOf(table, s_lightPropertyNames[(int)LightPropertyIndex.Direction]);
         if (!value.IsNil)
         {
-            props.Direction = GetVector(value);
+            properties.Direction = GetVector(value);
             given |= Bit(LightPropertyIndex.Direction);
         }
 
-        value = ValueOf(table, LightPropertyNames[(int)LightPropertyIndex.Attenuation]);
+        value = ValueOf(table, s_lightPropertyNames[(int)LightPropertyIndex.Attenuation]);
         if (!value.IsNil)
         {
             Vector attenuation = GetVector(value);
-            light.Attenuation0 = attenuation.X;
-            light.Attenuation1 = attenuation.Y;
-            light.Attenuation2 = attenuation.Z;
+            light.ConstantAttenuation = attenuation.X;
+            light.LinearAttenuation = attenuation.Y;
+            light.QuadraticAttenuation = attenuation.Z;
             given |= Bit(LightPropertyIndex.Attenuation);
         }
 
-        if (GetValue(ref light.Type, table, LightPropertyNames[(int)LightPropertyIndex.Type]))
+        if (GetValue(ref light.Type, table, s_lightPropertyNames[(int)LightPropertyIndex.Type]))
         {
             given |= Bit(LightPropertyIndex.Type);
         }
-        if (GetValue(ref props.Range, table, LightPropertyNames[(int)LightPropertyIndex.Range]))
+        if (GetValue(ref properties.Range, table, s_lightPropertyNames[(int)LightPropertyIndex.Range]))
         {
-            light.Range = props.Range;
+            light.Range = properties.Range;
             given |= Bit(LightPropertyIndex.Range);
         }
-        if (GetValue(ref props.Cutoff, table, LightPropertyNames[(int)LightPropertyIndex.Cutoff]))
+        if (GetValue(ref properties.Cutoff, table, s_lightPropertyNames[(int)LightPropertyIndex.Cutoff]))
         {
-            light.Phi = props.Cutoff * MathConstants.DegreesToRadians;
+            light.Phi = properties.Cutoff * MathConstants.DegreesToRadians;
             given |= Bit(LightPropertyIndex.Cutoff);
         }
-        if (GetValue(ref light.Theta, table, LightPropertyNames[(int)LightPropertyIndex.Theta]))
+        if (GetValue(ref light.Theta, table, s_lightPropertyNames[(int)LightPropertyIndex.Theta]))
         {
             light.Theta *= MathConstants.DegreesToRadians;
             given |= Bit(LightPropertyIndex.Theta);
@@ -329,22 +328,22 @@ public static class ThornReader
         return given;
     }
 
-    private static void ConvertLightProperties(ThornLightPropertyAnimEvent light)
+    private static void ConvertLightProperties(ThornLightPropertyAnimationEvent light)
     {
-        ref D3DLight d3dLight = ref light.TargetProps.D3DLight;
+        ref D3DLight d3dLight = ref light.TargetProperties.D3DLight;
 
         if ((light.PropertyMask & Bit(LightPropertyIndex.Color)) != 0)
         {
-            d3dLight.Diffuse.R = light.TargetProps.Color.R * (1.0f / 255.0f);
-            d3dLight.Diffuse.G = light.TargetProps.Color.G * (1.0f / 255.0f);
-            d3dLight.Diffuse.B = light.TargetProps.Color.B * (1.0f / 255.0f);
+            d3dLight.Diffuse.R = light.TargetProperties.Color.R * (1.0f / 255.0f);
+            d3dLight.Diffuse.G = light.TargetProperties.Color.G * (1.0f / 255.0f);
+            d3dLight.Diffuse.B = light.TargetProperties.Color.B * (1.0f / 255.0f);
             d3dLight.Diffuse.A = 1.0f;
             light.PropertyMask |= Bit(LightPropertyIndex.Diffuse);
         }
 
         if ((light.PropertyMask & Bit(LightPropertyIndex.Infinite)) != 0)
         {
-            d3dLight.Type = light.TargetProps.Infinite ? D3DLightType.Directional : D3DLightType.Spot;
+            d3dLight.Type = light.TargetProperties.Infinite ? D3DLightType.Directional : D3DLightType.Spot;
             light.PropertyMask &= ~Bit(LightPropertyIndex.Infinite);
             light.PropertyMask |= Bit(LightPropertyIndex.Type);
         }
@@ -358,67 +357,67 @@ public static class ThornReader
         }
     }
 
-    private static uint ReadReverbProperties(ThnValue table, ref ThornReverbProperties props)
+    private static uint ReadReverbProperties(ThnValue table, ref ThornReverbProperties properties)
     {
         uint given = 0;
-        if (GetValue(ref props.Environment, table, ReverbPropertyNames[(int)ReverbPropertyIndex.Environment]))
+        if (GetValue(ref properties.Environment, table, s_reverbPropertyNames[(int)ReverbPropertyIndex.Environment]))
         {
             given |= Bit(ReverbPropertyIndex.Environment);
         }
-        if (GetValue(ref props.Volume, table, ReverbPropertyNames[(int)ReverbPropertyIndex.Volume]))
+        if (GetValue(ref properties.Volume, table, s_reverbPropertyNames[(int)ReverbPropertyIndex.Volume]))
         {
             given |= Bit(ReverbPropertyIndex.Volume);
         }
-        if (GetValue(ref props.Decay, table, ReverbPropertyNames[(int)ReverbPropertyIndex.Decay]))
+        if (GetValue(ref properties.Decay, table, s_reverbPropertyNames[(int)ReverbPropertyIndex.Decay]))
         {
             given |= Bit(ReverbPropertyIndex.Decay);
         }
-        if (GetValue(ref props.Damping, table, ReverbPropertyNames[(int)ReverbPropertyIndex.Damping]))
+        if (GetValue(ref properties.Damping, table, s_reverbPropertyNames[(int)ReverbPropertyIndex.Damping]))
         {
             given |= Bit(ReverbPropertyIndex.Damping);
         }
         return given;
     }
 
-    private static AudioProperties ReadAudioProperties(ThnValue table, ref ThornAudioProperties props)
+    private static AudioProperties ReadAudioProperties(ThnValue table, ref ThornAudioProperties properties)
     {
         AudioProperties given = AudioProperties.None;
-        if (GetValue(ref props.Attenuation, table, "attenuation"))
+        if (GetValue(ref properties.Attenuation, table, "attenuation"))
         {
             given |= AudioProperties.Attenuation;
         }
-        if (GetValue(ref props.Pan, table, "pan"))
+        if (GetValue(ref properties.Pan, table, "pan"))
         {
             given |= AudioProperties.Pan;
         }
-        if (GetValue(ref props.DMin, table, "dmin"))
+        if (GetValue(ref properties.MinimumDistance, table, "dmin"))
         {
-            given |= AudioProperties.DMin;
+            given |= AudioProperties.MinimumDistance;
         }
-        if (GetValue(ref props.DMax, table, "dmax"))
+        if (GetValue(ref properties.MaximumDistance, table, "dmax"))
         {
-            given |= AudioProperties.DMax;
+            given |= AudioProperties.MaximumDistance;
         }
-        if (GetValue(ref props.AIn, table, "ain"))
+        if (GetValue(ref properties.InsideConeAngle, table, "ain"))
         {
-            given |= AudioProperties.AIn;
+            given |= AudioProperties.InsideConeAngle;
         }
-        if (GetValue(ref props.AOut, table, "aout"))
+        if (GetValue(ref properties.OutsideConeAngle, table, "aout"))
         {
-            given |= AudioProperties.AOut;
+            given |= AudioProperties.OutsideConeAngle;
         }
-        if (GetValue(ref props.AtOut, table, "atout"))
+        if (GetValue(ref properties.OutsideConeAttenuation, table, "atout"))
         {
-            given |= AudioProperties.AtOut;
+            given |= AudioProperties.OutsideConeAttenuation;
         }
-        if (GetValue(ref props.RMix, table, "rmix"))
+        if (GetValue(ref properties.ReverbMix, table, "rmix"))
         {
-            given |= AudioProperties.RMix;
+            given |= AudioProperties.ReverbMix;
         }
         return given;
     }
 
-    private static void ReadParamCurve(ThornEvent scriptEvent, ThnValue table)
+    private static void ReadParameterCurve(ThornEvent scriptEvent, ThnValue table)
     {
         ThnValue clsid = ValueOf(table, "CLSID");
         ThnValue points = ValueOf(table, "points");
@@ -433,16 +432,16 @@ public static class ThornReader
             return;
         }
 
-        ParamCurve? curve = ThornCurveTypes.Create(name);
+        ParameterCurve? curve = ThornCurveTypes.Create(name);
         if (curve == null)
         {
             Log.Warning($"THORN: Unable to create param curve {name}.");
             return;
         }
 
-        scriptEvent.ParamCurve = curve;
-        uint i = 1;
-        ThnValue point = ValueOf(points, i);
+        scriptEvent.ParameterCurve = curve;
+        uint pointIndex = 1;
+        ThnValue point = ValueOf(points, pointIndex);
         while (!point.IsNil)
         {
             ThnValue time = ValueOf(point, 1);
@@ -453,50 +452,50 @@ public static class ThornReader
             {
                 curve.AddKey((float)time.Number, (float)value.Number, inTangent, outTangent);
             }
-            i++;
-            point = ValueOf(points, i);
+            pointIndex++;
+            point = ValueOf(points, pointIndex);
         }
     }
 
-    private static void ReadIKProperties(ThornIKEvent ik, ThnValue table)
+    private static void ReadIKProperties(ThornIKEvent ikEvent, ThnValue table)
     {
         ThnValue value = ValueOf(table, "end_effector");
         if (!value.IsNil)
         {
-            ik.EndEffector = ToText(value);
+            ikEvent.EndEffector = ToText(value);
         }
         value = ValueOf(table, "target_part");
         if (!value.IsNil)
         {
-            ik.TargetPart = ToText(value);
+            ikEvent.TargetPart = ToText(value);
         }
-        GetValue(ref ik.TargetType, table, "target_type");
-        GetValue(ref ik.IKId, table, "ik_id");
-        GetValue(ref ik.CountToRoot, table, "count_to_root");
-        GetValue(ref ik.DampingFactor, table, "damping");
-        ik.Up = GetAxis(table, "up", (uint)ik.Up);
-        ik.Front = GetAxis(table, "front", (uint)ik.Front);
-        GetValue(ref ik.PointAt, table, "point_at");
-        GetValue(ref ik.MoveTo, table, "move_to");
-        GetValue(ref ik.TransitionDuration, table, "transition_duration");
+        GetValue(ref ikEvent.TargetType, table, "target_type");
+        GetValue(ref ikEvent.IKId, table, "ik_id");
+        GetValue(ref ikEvent.CountToRoot, table, "count_to_root");
+        GetValue(ref ikEvent.DampingFactor, table, "damping");
+        ikEvent.UpAxis = GetAxis(table, "up", (uint)ikEvent.UpAxis);
+        ikEvent.FrontAxis = GetAxis(table, "front", (uint)ikEvent.FrontAxis);
+        GetValue(ref ikEvent.PointAt, table, "point_at");
+        GetValue(ref ikEvent.MoveTo, table, "move_to");
+        GetValue(ref ikEvent.TransitionDuration, table, "transition_duration");
     }
 
     private static int FindNamedEntity(ThnValue entities, uint index, out bool named)
     {
         ThnValue name = ValueOf(entities, index);
         named = !name.IsNil;
-        if (named && ToText(name) is string text && EntityIndex.TryGetValue(text, out int id))
+        if (named && ToText(name) is string text && s_entityIndex.TryGetValue(text, out int id))
         {
             return id;
         }
         return ThornEntity.InvalidIndex;
     }
 
-    private static string EventTypeName(uint type) => type < EventTypeNames.Length ? EventTypeNames[type] : "<out of range>";
+    private static string EventTypeName(uint type) => type < s_eventTypeNames.Length ? s_eventTypeNames[type] : "<out of range>";
 
     private sealed class Parser(ThornPlayer player)
     {
-        private int currentEntity = ThornEntity.InvalidIndex;
+        private int _currentEntity = ThornEntity.InvalidIndex;
 
         public void ReadEntity(ThnValue key, ThnValue table)
         {
@@ -506,7 +505,7 @@ public static class ThornReader
                 return;
             }
 
-            ThornEntity data = new()
+            ThornEntity common = new()
             {
                 Orientation = Matrix3.Identity,
                 EntityType = (ThornEntityType)ToInt32(value.Number),
@@ -514,91 +513,91 @@ public static class ThornReader
             };
 
             value = ValueOf(table, "entity_name");
-            data.Label = ToText(IsString(value) ? value : key);
+            common.Label = ToText(IsString(value) ? value : key);
 
             value = ValueOf(table, "template_name");
             if (IsString(value))
             {
                 string name = ToText(value)!;
-                data.TemplateName = name == "NULL" ? "" : name;
+                common.TemplateName = name == "NULL" ? "" : name;
             }
 
-            GetValue(ref data.LightGroup, table, "lt_grp");
-            GetValue(ref data.SortGroup, table, "srt_grp");
-            GetValue(ref data.UserFlag, table, "usr_flg");
+            GetValue(ref common.LightGroup, table, "lt_grp");
+            GetValue(ref common.SortGroup, table, "srt_grp");
+            GetValue(ref common.UserFlag, table, "usr_flg");
 
-            switch (data.EntityType)
+            switch (common.EntityType)
             {
-                case ThornEntityType.PSys:
+                case ThornEntityType.ParticleSystem:
                 {
-                    data.TemplateName ??= data.Label;
-                    ThornPSysEntity psys = new();
-                    GetValue(ref psys.SParam, ValueOf(table, "psysprops"), "sparam");
-                    AddEntity(psys, data, table);
+                    common.TemplateName ??= common.Label;
+                    ThornParticleSystemEntity particleSystem = new();
+                    GetValue(ref particleSystem.Parameter, ValueOf(table, "psysprops"), "sparam");
+                    AddEntity(particleSystem, common, table);
                     break;
                 }
                 case ThornEntityType.Compound:
                 case ThornEntityType.Deformable:
                 {
-                    data.TemplateName ??= data.Label;
+                    common.TemplateName ??= common.Label;
                     ThornCompoundEntity compound = new();
                     GetValue(ref compound.FloorHeight, ValueOf(table, "compoundprops"), "floor_height");
-                    AddEntity(compound, data, table);
+                    AddEntity(compound, common, table);
                     break;
                 }
                 case ThornEntityType.Marker:
                 case ThornEntityType.Hardpoint:
-                    AddEntity(new ThornEntity(), data, table);
+                    AddEntity(new ThornEntity(), common, table);
                     break;
                 case ThornEntityType.Sound:
                 {
                     value = ValueOf(table, "audioprops");
-                    if (data.TemplateName == null && IsTable(value))
+                    if (common.TemplateName == null && IsTable(value))
                     {
-                        data.TemplateName = GetString(value, "archetype");
+                        common.TemplateName = GetString(value, "archetype");
                     }
                     ThornSoundEntity sound = new();
-                    sound.Props.DMin = 1.0f;
-                    sound.Props.DMax = 1.0e9f;
-                    sound.Props.AIn = 360;
-                    sound.Props.AOut = 360;
-                    ReadAudioProperties(value, ref sound.Props);
-                    AddEntity(sound, data, table);
+                    sound.Properties.MinimumDistance = 1.0f;
+                    sound.Properties.MaximumDistance = 1.0e9f;
+                    sound.Properties.InsideConeAngle = 360;
+                    sound.Properties.OutsideConeAngle = 360;
+                    ReadAudioProperties(value, ref sound.Properties);
+                    AddEntity(sound, common, table);
                     break;
                 }
                 case ThornEntityType.Camera:
                 case ThornEntityType.Monitor:
                 {
                     ThornCameraEntity camera = new();
-                    camera.Props.HFov = 60;
-                    camera.Props.NearPlane = 0.1f;
-                    camera.Props.FarPlane = 100000;
-                    camera.Props.HvAspect = 4.0f / 3.0f;
+                    camera.Properties.HorizontalFov = 60;
+                    camera.Properties.NearPlane = 0.1f;
+                    camera.Properties.FarPlane = 100000;
+                    camera.Properties.AspectRatio = 4.0f / 3.0f;
 
                     value = ValueOf(table, "cameraprops");
-                    GetValue(ref camera.Props.HFov, value, "fovh");
-                    GetValue(ref camera.Props.HvAspect, value, "hvaspect");
-                    GetValue(ref camera.Props.NearPlane, value, "nearplane");
-                    GetValue(ref camera.Props.FarPlane, value, "farplane");
-                    AddEntity(camera, data, table);
+                    GetValue(ref camera.Properties.HorizontalFov, value, "fovh");
+                    GetValue(ref camera.Properties.AspectRatio, value, "hvaspect");
+                    GetValue(ref camera.Properties.NearPlane, value, "nearplane");
+                    GetValue(ref camera.Properties.FarPlane, value, "farplane");
+                    AddEntity(camera, common, table);
                     break;
                 }
                 case ThornEntityType.Light:
                 {
                     ThornLightEntity light = new();
-                    ThornUtil.InitLight(ref light.Props);
+                    ThornUtilities.InitializeLight(ref light.Properties);
 
                     value = ValueOf(table, "lightprops");
                     if (IsTable(value))
                     {
-                        uint given = ReadLightProperties(value, ref light.Props);
-
-                        if ((given & Bit(LightPropertyIndex.Type)) == 0)
+                        uint given = ReadLightProperties(value, ref light.Properties);
+                        bool typeGiven = (given & Bit(LightPropertyIndex.Type)) != 0;
+                        if (!typeGiven)
                         {
-                            ThornUtil.ComputeD3DLight(light.Props, ref light.Props.D3DLight);
+                            ThornUtilities.ComputeD3DLight(light.Properties, ref light.Properties.D3DLight);
                         }
                     }
-                    AddEntity(light, data, table);
+                    AddEntity(light, common, table);
                     break;
                 }
                 case ThornEntityType.Scene:
@@ -608,14 +607,14 @@ public static class ThornReader
                     value = ValueOf(table, "ambient");
                     if (!value.IsNil)
                     {
-                        scene.Props.Ambient = GetColor(value);
+                        scene.Properties.Ambient = GetColor(value);
                     }
 
-                    scene.Props.Up = GetAxis(table, "up", (uint)Axis.Undefined);
-                    scene.Props.Front = GetAxis(table, "front", (uint)Axis.Undefined);
+                    scene.Properties.UpAxis = GetAxis(table, "up", (uint)Axis.Undefined);
+                    scene.Properties.FrontAxis = GetAxis(table, "front", (uint)Axis.Undefined);
 
-                    ReadFogProperties(table, ref scene.Props.Fog);
-                    AddEntity(scene, data, table);
+                    ReadFogProperties(table, ref scene.Properties.Fog);
+                    AddEntity(scene, common, table);
                     break;
                 }
                 case ThornEntityType.MotionPath:
@@ -624,9 +623,9 @@ public static class ThornReader
                     value = ValueOf(table, "pathprops");
                     if (IsTable(value))
                     {
-                        ReadPathProperties(value, ref motionPath.Props);
+                        ReadPathProperties(value, ref motionPath.Properties);
                     }
-                    AddEntity(motionPath, data, table);
+                    AddEntity(motionPath, common, table);
                     break;
                 }
             }
@@ -648,29 +647,29 @@ public static class ThornReader
                 return;
             }
 
-            ThornEntity? entity1 = null;
-            ThornEntity? entity2 = null;
+            ThornEntity? entity = null;
+            ThornEntity? targetEntity = null;
 
-            scriptEvent.EntityIndex1 = FindNamedEntity(entities, 1, out _);
-            if (scriptEvent.EntityIndex1 != ThornEntity.InvalidIndex)
+            scriptEvent.EntityIndex = FindNamedEntity(entities, 1, out _);
+            if (scriptEvent.EntityIndex != ThornEntity.InvalidIndex)
             {
-                entity1 = player.GetEntityData(scriptEvent.EntityIndex1);
+                entity = player.GetEntityData(scriptEvent.EntityIndex);
             }
 
-            scriptEvent.EntityIndex2 = FindNamedEntity(entities, 2, out bool named);
-            if (scriptEvent.EntityIndex2 != ThornEntity.InvalidIndex)
+            scriptEvent.TargetEntityIndex = FindNamedEntity(entities, 2, out bool named);
+            if (scriptEvent.TargetEntityIndex != ThornEntity.InvalidIndex)
             {
-                entity2 = player.GetEntityData(scriptEvent.EntityIndex2);
+                targetEntity = player.GetEntityData(scriptEvent.TargetEntityIndex);
             }
             else if (named)
             {
                 Log.Warning($"THORN: Failed to create event of type {type}({EventTypeName(type)}).  Secondary entity not found.");
             }
 
-            ThnValue props = ValueOf(table, 4);
-            if (IsTable(props))
+            ThnValue properties = ValueOf(table, 4);
+            if (IsTable(properties))
             {
-                ThnValue value = ValueOf(props, "duration");
+                ThnValue value = ValueOf(properties, "duration");
                 if (value.IsNil)
                 {
                     scriptEvent.Flags |= ThornEventFlags.UseScriptDuration;
@@ -681,22 +680,23 @@ public static class ThornReader
                 }
 
                 uint flags = (uint)scriptEvent.Flags;
-                GetValue(ref flags, props, "flags");
+                GetValue(ref flags, properties, "flags");
                 scriptEvent.Flags = (ThornEventFlags)flags;
-                GetValue(ref scriptEvent.EventFlags, props, "event_flags");
+                GetValue(ref scriptEvent.EventFlags, properties, "event_flags");
 
-                value = ValueOf(props, "param_curve");
+                value = ValueOf(properties, "param_curve");
                 if (IsTable(value))
                 {
-                    ReadParamCurve(scriptEvent, value);
+                    ReadParameterCurve(scriptEvent, value);
                 }
 
-                GetValue(ref scriptEvent.PCurvePeriod, props, "pcurve_period");
+                GetValue(ref scriptEvent.ParameterCurvePeriod, properties, "pcurve_period");
             }
 
             if (type == (uint)ThornEventType.StartPathAnimation)
             {
-                if (entity2 != null && entity2.EntityType is > ThornEntityType.Invalid and <= ThornEntityType.Hardpoint)
+                bool targetIsSceneObject = targetEntity != null && targetEntity.EntityType is > ThornEntityType.Invalid and <= ThornEntityType.Hardpoint;
+                if (targetIsSceneObject)
                 {
                     type = (uint)ThornEventType.AttachEntity;
                 }
@@ -705,22 +705,22 @@ public static class ThornReader
             {
                 if (type == OldEventStart)
                 {
-                    type = (uint)(entity1 != null && entity1.EntityType == ThornEntityType.Sound ? ThornEventType.StartSound :
+                    type = (uint)(entity != null && entity.EntityType == ThornEntityType.Sound ? ThornEventType.StartSound :
                         ThornEventType.StartMotion);
                 }
 
                 if (type == (uint)ThornEventType.StartSound)
                 {
-                    if ((scriptEvent.Flags & ThornEventFlags.Sound3D) != 0 && entity1 != null)
+                    if ((scriptEvent.Flags & ThornEventFlags.Sound3D) != 0 && entity != null)
                     {
                         ThornSoundEntity sound = new();
-                        sound.CopyFrom(entity1);
-                        if (entity1.EntityType == ThornEntityType.Sound && entity1 is ThornSoundEntity soundEntity)
+                        sound.CopyFrom(entity);
+                        if (entity.EntityType == ThornEntityType.Sound && entity is ThornSoundEntity soundEntity)
                         {
-                            sound.Props = soundEntity.Props;
+                            sound.Properties = soundEntity.Properties;
                         }
                         sound.Flags |= ThornEntityFlags.Sound3D;
-                        player.SetEntityData(scriptEvent.EntityIndex1, sound);
+                        player.SetEntityData(scriptEvent.EntityIndex, sound);
                     }
                     scriptEvent.Flags &= ~(ThornEventFlags.Sound3D | ThornEventFlags.StreamSound);
                 }
@@ -732,7 +732,7 @@ public static class ThornReader
             }
 
             if (ScriptEvent.Create((ThornEventType)type, scriptEvent) is ScriptEvent created &&
-                ReadEventProperties((ThornEventType)type, created.Data, props, entity1))
+                ReadEventProperties((ThornEventType)type, created.Data, properties, entity))
             {
                 player.AddEvent(created.Data);
             }
@@ -740,9 +740,9 @@ public static class ThornReader
 
         private void ReadUserProperty(ThnValue name, ThnValue value)
         {
-            if (currentEntity != ThornEntity.InvalidIndex && !value.IsNil && !name.IsNil && IsString(value))
+            if (_currentEntity != ThornEntity.InvalidIndex && !value.IsNil && !name.IsNil && IsString(value))
             {
-                player.SetEntityUserString(currentEntity, ToText(name), ToText(value));
+                player.SetEntityUserString(_currentEntity, ToText(name), ToText(value));
             }
         }
 
@@ -765,46 +765,46 @@ public static class ThornReader
                 }
             }
 
-            player.AddEntity(entity, out currentEntity);
+            player.AddEntity(entity, out _currentEntity);
 
             if (entity.Label != null)
             {
-                EntityIndex[entity.Label] = currentEntity;
+                s_entityIndex[entity.Label] = _currentEntity;
             }
 
             value = ValueOf(table, "userprops");
             ForEach(value, ReadUserProperty);
 
-            currentEntity = ThornEntity.InvalidIndex;
+            _currentEntity = ThornEntity.InvalidIndex;
         }
 
-        private static void ReadPathProperties(ThnValue props, ref MotionPathProps pathProps)
+        private static void ReadPathProperties(ThnValue properties, ref MotionPathProperties pathProperties)
         {
-            ThnValue type = ValueOf(props, "path_type");
+            ThnValue type = ValueOf(properties, "path_type");
             if (!type.IsNil)
             {
-                pathProps.PathType = ToText(type);
-                SplinePath? path = ThornPathTypes.Create(pathProps.PathType);
-                pathProps.Path = path;
-                if (path != null && GetString(props, "path_data") is string data)
+                pathProperties.PathType = ToText(type);
+                SplinePath? path = ThornPathTypes.Create(pathProperties.PathType);
+                pathProperties.Path = path;
+                if (path != null && GetString(properties, "path_data") is string pathData)
                 {
-                    path.FromString(data);
+                    path.FromString(pathData);
                 }
             }
             else
             {
-                pathProps.PathType = ThornPathTypes.SplinePathName;
+                pathProperties.PathType = ThornPathTypes.SplinePathName;
                 SplinePath? path = ThornPathTypes.Create(ThornPathTypes.SplinePathName);
                 if (path != null)
                 {
-                    pathProps.Path = path;
-                    ThnValue points = ValueOf(props, "control_pts");
+                    pathProperties.Path = path;
+                    ThnValue points = ValueOf(properties, "control_pts");
                     if (!points.IsNil)
                     {
                         List<Vector> controlPoints = [];
-                        for (uint i = 1; !ValueOf(points, i).IsNil; i++)
+                        for (uint pointIndex = 1; !ValueOf(points, pointIndex).IsNil; pointIndex++)
                         {
-                            controlPoints.Add(GetVector(ValueOf(points, i)));
+                            controlPoints.Add(GetVector(ValueOf(points, pointIndex)));
                         }
                         path.SetControlPoints(controlPoints);
                     }
@@ -812,71 +812,71 @@ public static class ThornReader
             }
         }
 
-        private bool ReadEventProperties(ThornEventType type, ThornEvent data, ThnValue props, ThornEntity? entity1)
+        private bool ReadEventProperties(ThornEventType type, ThornEvent eventData, ThnValue properties, ThornEntity? entity)
         {
-            bool hasProps = IsTable(props);
+            bool hasProperties = IsTable(properties);
             switch (type)
             {
                 case ThornEventType.StartIK:
-                    if (hasProps)
+                    if (hasProperties)
                     {
-                        ReadIKProperties((ThornIKEvent)data, props);
+                        ReadIKProperties((ThornIKEvent)eventData, properties);
                     }
                     break;
 
                 case ThornEventType.StartMotion:
-                    if (hasProps)
+                    if (hasProperties)
                     {
-                        ThornMotionEvent motion = (ThornMotionEvent)data;
+                        ThornMotionEvent motion = (ThornMotionEvent)eventData;
 
-                        ThnValue value = ValueOf(props, "animation");
+                        ThnValue value = ValueOf(properties, "animation");
                         motion.ScriptName = IsString(value) ? ToText(value) : null;
 
-                        value = ValueOf(props, "locked_bone");
+                        value = ValueOf(properties, "locked_bone");
                         motion.LockedBone = IsString(value) ? ToText(value) : null;
 
-                        GetValue(ref motion.StartTime, props, "start_time");
-                        GetValue(ref motion.TransitionDuration, props, "trans_time");
-                        GetValue(ref motion.TimeScale, props, "time_scale");
-                        GetValue(ref motion.Weight, props, "weight");
+                        GetValue(ref motion.StartTime, properties, "start_time");
+                        GetValue(ref motion.TransitionDuration, properties, "trans_time");
+                        GetValue(ref motion.TimeScale, properties, "time_scale");
+                        GetValue(ref motion.Weight, properties, "weight");
 
-                        value = ValueOf(props, "loop");
+                        value = ValueOf(properties, "loop");
                         if (!value.IsNil && value.Number > 0)
                         {
                             motion.Flags |= ThornEventFlags.LoopMotion;
                         }
 
-                        if (entity1 != null && entity1.EntityType == ThornEntityType.Compound)
+                        if (entity != null && entity.EntityType == ThornEntityType.Compound)
                         {
-                            GetValue(ref motion.TranslationScale, props, "trans_scale");
+                            GetValue(ref motion.TranslationScale, properties, "trans_scale");
                         }
                         else
                         {
-                            GetValue(ref motion.Heading, props, "heading");
+                            GetValue(ref motion.Heading, properties, "heading");
                         }
                     }
                     break;
 
                 case ThornEventType.StartSound:
                 {
-                    ThornSoundEvent sound = (ThornSoundEvent)data;
+                    ThornSoundEvent sound = (ThornSoundEvent)eventData;
                     sound.StartTime = 0;
-                    GetValue(ref sound.StartTime, props, "start_time");
+                    GetValue(ref sound.StartTime, properties, "start_time");
                     break;
                 }
 
                 case ThornEventType.StartPathAnimation:
-                    if (hasProps)
+                    if (hasProperties)
                     {
-                        ThornPathAnimEvent path = (ThornPathAnimEvent)data;
-                        GetValue(ref path.StartPercent, props, "start_percent");
-                        GetValue(ref path.StartPercent, props, "percent1");
-                        GetValue(ref path.StopPercent, props, "stop_percent");
-                        GetValue(ref path.StopPercent, props, "percent2");
-                        path.Up = GetAxis(props, "up", (uint)path.Up);
-                        path.Front = GetAxis(props, "front", (uint)path.Front);
+                        ThornPathAnimationEvent path = (ThornPathAnimationEvent)eventData;
+                        GetValue(ref path.StartPercent, properties, "start_percent");
+                        GetValue(ref path.StartPercent, properties, "percent1");
+                        GetValue(ref path.StopPercent, properties, "stop_percent");
+                        GetValue(ref path.StopPercent, properties, "percent2");
+                        path.UpAxis = GetAxis(properties, "up", (uint)path.UpAxis);
+                        path.FrontAxis = GetAxis(properties, "front", (uint)path.FrontAxis);
 
-                        ThnValue value = ValueOf(props, "offset");
+                        ThnValue value = ValueOf(properties, "offset");
                         if (!value.IsNil)
                         {
                             path.Offset = GetVector(value);
@@ -885,37 +885,37 @@ public static class ThornReader
                     break;
 
                 case ThornEventType.AttachEntity:
-                    if (hasProps)
+                    if (hasProperties)
                     {
-                        ThornAttachEntityEvent attach = (ThornAttachEntityEvent)data;
+                        ThornAttachEntityEvent attach = (ThornAttachEntityEvent)eventData;
 
-                        ThnValue value = ValueOf(props, "offset");
+                        ThnValue value = ValueOf(properties, "offset");
                         if (!value.IsNil)
                         {
                             attach.Offset = GetVector(value);
                         }
-                        value = ValueOf(props, "target_part");
+                        value = ValueOf(properties, "target_part");
                         if (!value.IsNil)
                         {
                             attach.TargetPart = ToText(value);
                         }
-                        GetValue(ref attach.TargetType, props, "target_type");
-                        attach.Up = GetAxis(props, "up", (uint)attach.Up);
-                        attach.Front = GetAxis(props, "front", (uint)attach.Front);
+                        GetValue(ref attach.TargetType, properties, "target_type");
+                        attach.UpAxis = GetAxis(properties, "up", (uint)attach.UpAxis);
+                        attach.FrontAxis = GetAxis(properties, "front", (uint)attach.FrontAxis);
                     }
                     break;
 
                 case ThornEventType.ConnectHardpoints:
-                    if (hasProps)
+                    if (hasProperties)
                     {
-                        ThornConnectHardpointsEvent connect = (ThornConnectHardpointsEvent)data;
+                        ThornConnectHardpointsEvent connect = (ThornConnectHardpointsEvent)eventData;
 
-                        ThnValue value = ValueOf(props, "hardpoint");
+                        ThnValue value = ValueOf(properties, "hardpoint");
                         if (!value.IsNil)
                         {
                             connect.Hardpoint = ToText(value);
                         }
-                        value = ValueOf(props, "parent_hardpoint");
+                        value = ValueOf(properties, "parent_hardpoint");
                         if (!value.IsNil)
                         {
                             connect.ParentHardpoint = ToText(value);
@@ -925,11 +925,11 @@ public static class ThornReader
 
                 case ThornEventType.StartLightPropertyAnimation:
                 {
-                    ThornLightPropertyAnimEvent light = (ThornLightPropertyAnimEvent)data;
-                    ThnValue value = ValueOf(props, "lightprops");
+                    ThornLightPropertyAnimationEvent light = (ThornLightPropertyAnimationEvent)eventData;
+                    ThnValue value = ValueOf(properties, "lightprops");
                     if (IsTable(value))
                     {
-                        light.PropertyMask = ReadLightProperties(value, ref light.TargetProps);
+                        light.PropertyMask = ReadLightProperties(value, ref light.TargetProperties);
                         ConvertLightProperties(light);
                     }
                     break;
@@ -937,23 +937,23 @@ public static class ThornReader
 
                 case ThornEventType.StartCameraPropertyAnimation:
                 {
-                    ThornCameraPropertyAnimEvent camera = (ThornCameraPropertyAnimEvent)data;
-                    ThnValue cameraProps = ValueOf(props, "cameraprops");
-                    if (IsTable(cameraProps))
+                    ThornCameraPropertyAnimationEvent camera = (ThornCameraPropertyAnimationEvent)eventData;
+                    ThnValue cameraProperties = ValueOf(properties, "cameraprops");
+                    if (IsTable(cameraProperties))
                     {
-                        if (GetValue(ref camera.TargetProps.HFov, cameraProps, CameraPropertyNames[(int)CameraPropertyIndex.HFov]))
+                        if (GetValue(ref camera.TargetProperties.HorizontalFov, cameraProperties, s_cameraPropertyNames[(int)CameraPropertyIndex.HorizontalFov]))
                         {
-                            camera.PropertyMask |= Bit(CameraPropertyIndex.HFov);
+                            camera.PropertyMask |= Bit(CameraPropertyIndex.HorizontalFov);
                         }
-                        if (GetValue(ref camera.TargetProps.NearPlane, cameraProps, CameraPropertyNames[(int)CameraPropertyIndex.Near]))
+                        if (GetValue(ref camera.TargetProperties.NearPlane, cameraProperties, s_cameraPropertyNames[(int)CameraPropertyIndex.Near]))
                         {
                             camera.PropertyMask |= Bit(CameraPropertyIndex.Near);
                         }
-                        if (GetValue(ref camera.TargetProps.FarPlane, cameraProps, CameraPropertyNames[(int)CameraPropertyIndex.Far]))
+                        if (GetValue(ref camera.TargetProperties.FarPlane, cameraProperties, s_cameraPropertyNames[(int)CameraPropertyIndex.Far]))
                         {
                             camera.PropertyMask |= Bit(CameraPropertyIndex.Far);
                         }
-                        if (GetValue(ref camera.TargetProps.HvAspect, cameraProps, CameraPropertyNames[(int)CameraPropertyIndex.Aspect]))
+                        if (GetValue(ref camera.TargetProperties.AspectRatio, cameraProperties, s_cameraPropertyNames[(int)CameraPropertyIndex.Aspect]))
                         {
                             camera.PropertyMask |= Bit(CameraPropertyIndex.Aspect);
                         }
@@ -963,11 +963,11 @@ public static class ThornReader
 
                 case ThornEventType.StartSpatialPropertyAnimation:
                 {
-                    ThornSpatialPropertyAnimEvent spatial = (ThornSpatialPropertyAnimEvent)data;
-                    ThnValue spatialProps = ValueOf(props, "spatialprops");
-                    if (!spatialProps.IsNil)
+                    ThornSpatialPropertyAnimationEvent spatial = (ThornSpatialPropertyAnimationEvent)eventData;
+                    ThnValue spatialProperties = ValueOf(properties, "spatialprops");
+                    if (!spatialProperties.IsNil)
                     {
-                        ThnValue value = ValueOf(spatialProps, "axisrot");
+                        ThnValue value = ValueOf(spatialProperties, "axisrot");
                         if (IsTable(value))
                         {
                             spatial.PropertyMask |= Bit(SpatialPropertyIndex.AxisRotation);
@@ -975,98 +975,97 @@ public static class ThornReader
                             spatial.AxisRotationAxis = (Axis)ToInt32(ValueOf(value, 2).Number);
                         }
 
-                        value = ValueOf(spatialProps, "pos");
+                        value = ValueOf(spatialProperties, "pos");
                         if (!value.IsNil)
                         {
                             spatial.PropertyMask |= Bit(SpatialPropertyIndex.Position);
-                            spatial.TargetProps.Transform.Translation = GetVector(value);
+                            spatial.TargetProperties.Transform.Translation = GetVector(value);
                         }
 
-                        value = ValueOf(spatialProps, "q_orient");
+                        value = ValueOf(spatialProperties, "q_orient");
                         if (!value.IsNil)
                         {
                             spatial.PropertyMask |= Bit(SpatialPropertyIndex.Orientation);
-                            spatial.TargetProps.Orientation = GetQuaternion(value);
+                            spatial.TargetProperties.Orientation = GetQuaternion(value);
                             spatial.Flags |= ThornEventFlags.QuaternionOrientation;
                         }
                         else
                         {
-                            value = ValueOf(spatialProps, "orient");
+                            value = ValueOf(spatialProperties, "orient");
                             if (!value.IsNil)
                             {
                                 spatial.PropertyMask |= Bit(SpatialPropertyIndex.Orientation);
-                                GetOrientation(ref spatial.TargetProps.Transform.Orientation, value);
+                                GetOrientation(ref spatial.TargetProperties.Transform.Orientation, value);
                             }
                         }
                     }
 
-                    if (GetString(props, "target_part") is string targetPart)
+                    if (GetString(properties, "target_part") is string targetPart)
                     {
                         spatial.TargetPart = targetPart;
                     }
-                    GetValue(ref spatial.TargetType, props, "target_type");
+                    GetValue(ref spatial.TargetType, properties, "target_type");
                     break;
                 }
 
                 case ThornEventType.StartSubScene:
                 {
-                    ThornSubSceneEvent subScene = (ThornSubSceneEvent)data;
+                    ThornSubSceneEvent subScene = (ThornSubSceneEvent)eventData;
                     subScene.StartTime = 0;
-                    GetValue(ref subScene.StartTime, props, "start_time");
+                    GetValue(ref subScene.StartTime, properties, "start_time");
                     break;
                 }
 
-                case ThornEventType.StartPSysPropertyAnimation:
+                case ThornEventType.StartParticleSystemPropertyAnimation:
                 {
-                    ThornPSysPropertyAnimEvent psys = (ThornPSysPropertyAnimEvent)data;
-                    if (GetValue(ref psys.SParam, ValueOf(props, "psysprops"), "sparam"))
+                    ThornParticleSystemPropertyAnimationEvent particleSystem = (ThornParticleSystemPropertyAnimationEvent)eventData;
+                    if (GetValue(ref particleSystem.TargetParameter, ValueOf(properties, "psysprops"), "sparam"))
                     {
-                        psys.PropertyMask |= 1;
+                        particleSystem.PropertyMask |= 1;
                     }
                     break;
                 }
 
                 case ThornEventType.StartAudioPropertyAnimation:
                 {
-                    ThornAudioPropertyAnimEvent audio = (ThornAudioPropertyAnimEvent)data;
-                    audio.PropertyMask |= (uint)ReadAudioProperties(ValueOf(props, "audioprops"), ref audio.TargetProps);
+                    ThornAudioPropertyAnimationEvent audio = (ThornAudioPropertyAnimationEvent)eventData;
+                    audio.PropertyMask |= (uint)ReadAudioProperties(ValueOf(properties, "audioprops"), ref audio.TargetProperties);
                     break;
                 }
 
                 case ThornEventType.StartFogPropertyAnimation:
                 {
-                    ThornFogPropertyAnimEvent fog = (ThornFogPropertyAnimEvent)data;
-                    ThnValue value = ValueOf(props, "fogprops");
+                    ThornFogPropertyAnimationEvent fog = (ThornFogPropertyAnimationEvent)eventData;
+                    ThnValue value = ValueOf(properties, "fogprops");
                     if (IsTable(value))
                     {
-                        fog.PropertyMask = ReadFogProperties(value, ref fog.TargetProps);
+                        fog.PropertyMask = ReadFogProperties(value, ref fog.TargetProperties);
                     }
                     break;
                 }
 
                 case ThornEventType.StartReverbPropertyAnimation:
                 {
-                    ThornReverbPropertyAnimEvent reverb = (ThornReverbPropertyAnimEvent)data;
-                    ThnValue value = ValueOf(props, "reverbprops");
+                    ThornReverbPropertyAnimationEvent reverb = (ThornReverbPropertyAnimationEvent)eventData;
+                    ThnValue value = ValueOf(properties, "reverbprops");
                     if (IsTable(value))
                     {
-                        reverb.PropertyMask = ReadReverbProperties(value, ref reverb.TargetProps);
+                        reverb.PropertyMask = ReadReverbProperties(value, ref reverb.TargetProperties);
                     }
                     break;
                 }
 
                 case ThornEventType.StartFloorHeightAnimation:
                 {
-                    ThornFloorHeightAnimEvent floorHeight = (ThornFloorHeightAnimEvent)data;
-                    GetValue(ref floorHeight.FloorHeight, props, "floor_height");
-                    if (GetString(props, "target_part") is string targetPart)
+                    ThornFloorHeightAnimationEvent floorHeight = (ThornFloorHeightAnimationEvent)eventData;
+                    GetValue(ref floorHeight.FloorHeight, properties, "floor_height");
+                    if (GetString(properties, "target_part") is string targetPart)
                     {
                         floorHeight.TargetPart = targetPart;
                     }
-                    GetValue(ref floorHeight.TargetType, props, "target_type");
+                    GetValue(ref floorHeight.TargetType, properties, "target_type");
                     break;
                 }
-
             }
             return true;
         }

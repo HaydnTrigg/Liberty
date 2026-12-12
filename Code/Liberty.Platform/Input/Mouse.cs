@@ -7,28 +7,6 @@ using Point = Liberty.Platform.Interop.Point;
 
 namespace Liberty.Platform.Input;
 
-public readonly struct MouseState(int x, int y, int wheel, int buttons)
-{
-    public readonly int X = x;
-
-    public readonly int Y = y;
-
-    public readonly int Wheel = wheel;
-
-    public readonly int Buttons = buttons;
-}
-
-public readonly struct MouseEvent(bool moved, int button, bool pressed, bool doubleClick)
-{
-    public readonly bool Moved = moved;
-
-    public readonly int Button = button;
-
-    public readonly bool Pressed = pressed;
-
-    public readonly bool DoubleClick = doubleClick;
-}
-
 public static class Mouse
 {
     public const int WheelButton = 8;
@@ -44,41 +22,43 @@ public static class Mouse
     private const ushort VirtualDesktop = 0x02;
     private const ushort WheelFlag = 0x0400;
 
-    private static readonly Queue<MouseEvent> Events = new();
-    private static readonly List<(int Button, bool Pressed, uint Time)> PendingButtons = [];
-    private static readonly uint[] PressTimes = new uint[ButtonCount];
+    private static readonly Queue<MouseEvent> s_events = new();
+    private static readonly List<(int Button, bool Pressed, uint Time)> s_pendingButtons = [];
+    private static readonly uint[] s_pressTimes = new uint[ButtonCount];
 
-    private static GameWindow? window;
-    private static bool active;
-    private static bool taken;
-    private static bool cursorHidden;
-    private static bool fullscreen;
-    private static int screenWidth = 640;
-    private static int screenHeight = 480;
-    private static int x;
-    private static int y;
-    private static int wheelPosition;
-    private static float fractionX;
-    private static float fractionY;
-    private static float fractionWheel;
-    private static int buttons;
-    private static int wheel;
-    private static long pendingX;
-    private static long pendingY;
-    private static int pendingWheel;
-    private static Point? lastAbsolute;
-    private static int lastClickX = -777;
-    private static int lastClickY = -777;
-    private static uint doubleClickTime;
+    private static GameWindow? s_window;
+    private static bool s_hasMouse;
+
+    private static bool s_mouseGiven;
+    private static bool s_cursorHidden;
+
+    private static bool s_fullscreen;
+    private static int s_screenWidth = 640;
+    private static int s_screenHeight = 480;
+    private static int s_x;
+    private static int s_y;
+    private static int s_wheelPosition;
+    private static float s_fractionX;
+    private static float s_fractionY;
+    private static float s_fractionWheel;
+    private static int s_buttons;
+    private static int s_wheel;
+    private static long s_pendingX;
+    private static long s_pendingY;
+    private static int s_pendingWheel;
+    private static Point? s_lastAbsolute;
+    private static int s_lastClickX = -777;
+    private static int s_lastClickY = -777;
+    private static uint s_doubleClickTime;
 
     public static float Speed { private get; set; } = 1.0f;
 
-    private static float MoveScale => screenWidth * 0.00125f * Speed;
+    private static float MoveScale => s_screenWidth * 0.00125f * Speed;
 
     internal static void Attach(GameWindow gameWindow)
     {
-        window = gameWindow;
-        doubleClickTime = User32.GetDoubleClickTime();
+        s_window = gameWindow;
+        s_doubleClickTime = User32.GetDoubleClickTime();
         RawInputDevice device = new() { UsagePage = 1, Usage = 2, Flags = 0, Target = gameWindow.Handle };
         if (!User32.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<RawInputDevice>()))
         {
@@ -88,133 +68,134 @@ public static class Mouse
 
     public static void SetArea(bool areaActive, int width, int height, bool isFullscreen)
     {
-        screenWidth = width;
-        screenHeight = height;
-        if (window == null)
+        s_screenWidth = width;
+        s_screenHeight = height;
+        if (s_window == null)
         {
             return;
         }
         if (!areaActive)
         {
-            SetActive(false);
-            taken = false;
+            SetHasMouse(false);
+            s_mouseGiven = false;
             return;
         }
-        if (isFullscreen || User32.GetForegroundWindow() == window.Handle)
+        if (isFullscreen || User32.GetForegroundWindow() == s_window.Handle)
         {
-            fullscreen = isFullscreen;
-            SetActive(true);
-            taken = true;
+            s_fullscreen = isFullscreen;
+            SetHasMouse(true);
+            s_mouseGiven = true;
         }
     }
 
     public static MouseState Update()
     {
-        if (!active)
+        if (!s_hasMouse)
         {
-            wheel = 0;
-            return new MouseState(x, y, 0, buttons);
+            s_wheel = 0;
+            return new MouseState(s_x, s_y, 0, s_buttons);
         }
-        if (window != null && User32.GetForegroundWindow() == window.Handle)
+        if (s_window != null && User32.GetForegroundWindow() == s_window.Handle)
         {
             Confine();
         }
 
-        int startX = x;
-        int startY = y;
-        int startWheel = wheelPosition;
-        foreach ((int button, bool pressed, uint time) in PendingButtons)
+        int startX = s_x;
+        int startY = s_y;
+        int startWheel = s_wheelPosition;
+        foreach ((int button, bool pressed, uint time) in s_pendingButtons)
         {
-            if (pressed == ((buttons & (1 << button)) != 0))
+            if (pressed == ((s_buttons & (1 << button)) != 0))
             {
                 continue;
             }
-            buttons = pressed ? buttons | (1 << button) : buttons & ~(1 << button);
-            Events.Enqueue(new MouseEvent(false, button, pressed, pressed && IsDoubleClick(button, time)));
+            s_buttons = pressed ? s_buttons | (1 << button) : s_buttons & ~(1 << button);
+            s_events.Enqueue(new MouseEvent(false, button, pressed, pressed && IsDoubleClick(button, time)));
         }
-        PendingButtons.Clear();
+        s_pendingButtons.Clear();
 
-        Axis(ref x, ref fractionX, pendingX, MoveScale);
-        Axis(ref y, ref fractionY, pendingY, MoveScale);
-        Axis(ref wheelPosition, ref fractionWheel, pendingWheel, 1.0f / RawUnitsPerNotch);
-        pendingX = 0;
-        pendingY = 0;
-        pendingWheel = 0;
+        Axis(ref s_x, ref s_fractionX, s_pendingX, MoveScale);
+        Axis(ref s_y, ref s_fractionY, s_pendingY, MoveScale);
+        Axis(ref s_wheelPosition, ref s_fractionWheel, s_pendingWheel, 1.0f / RawUnitsPerNotch);
+        s_pendingX = 0;
+        s_pendingY = 0;
+        s_pendingWheel = 0;
 
-        int movedX = x - startX;
-        int movedY = y - startY;
+        int movedX = s_x - startX;
+        int movedY = s_y - startY;
         if (movedX != 0 || movedY != 0)
         {
             if (Clip(movedX, movedY))
             {
-                SetActive(false);
+                SetHasMouse(false);
             }
-            Events.Enqueue(new MouseEvent(true, 0, false, false));
+            s_events.Enqueue(new MouseEvent(true, 0, false, false));
         }
 
-        wheel = wheelPosition - startWheel;
-        for (int notch = Math.Abs(wheel); notch > 0; notch--)
+        s_wheel = s_wheelPosition - startWheel;
+        bool towardsUser = s_wheel < 0;
+        for (int notch = Math.Abs(s_wheel); notch > 0; notch--)
         {
-            Events.Enqueue(new MouseEvent(false, WheelButton, wheel < 0, false));
+            s_events.Enqueue(new MouseEvent(false, WheelButton, towardsUser, false));
         }
-        return new MouseState(x, y, wheel, buttons);
+        return new MouseState(s_x, s_y, s_wheel, s_buttons);
     }
 
-    public static bool NextEvent(out MouseEvent mouseEvent) => Events.TryDequeue(out mouseEvent);
+    public static bool NextEvent(out MouseEvent mouseEvent) => s_events.TryDequeue(out mouseEvent);
 
     public static void Inject(int countsX, int countsY, int buttonsDown, int buttonsUp, int notches)
     {
-        if (!active)
+        if (!s_hasMouse)
         {
             return;
         }
-        pendingX += countsX;
-        pendingY += countsY;
-        pendingWheel += notches * RawUnitsPerNotch;
+        s_pendingX += countsX;
+        s_pendingY += countsY;
+        s_pendingWheel += notches * RawUnitsPerNotch;
         uint time = (uint)Environment.TickCount;
         for (int button = 0; button < ButtonCount; button++)
         {
             if ((buttonsDown & (1 << button)) != 0)
             {
-                PendingButtons.Add((button, true, time));
+                s_pendingButtons.Add((button, true, time));
             }
         }
         for (int button = 0; button < ButtonCount; button++)
         {
             if ((buttonsUp & (1 << button)) != 0)
             {
-                PendingButtons.Add((button, false, time));
+                s_pendingButtons.Add((button, false, time));
             }
         }
     }
 
     internal static void OnFocus(bool focused)
     {
-        if (window == null)
+        if (s_window == null)
         {
             return;
         }
-        SetActive(focused);
-        taken = focused;
+        SetHasMouse(focused);
+        s_mouseGiven = focused;
     }
 
     internal static void OnSystemMove()
     {
-        if (window != null && taken && !active)
+        if (s_window != null && s_mouseGiven && !s_hasMouse)
         {
-            SetActive(true);
+            SetHasMouse(true);
         }
     }
 
     internal static void OnRawInput(nint handle)
     {
-        if (window == null)
+        if (s_window == null)
         {
             return;
         }
         uint size = (uint)Marshal.SizeOf<RawMouseInput>();
         if (User32.GetRawInputData(handle, RawInputCommand, out RawMouseInput input, ref size, (uint)Marshal.SizeOf<RawInputHeader>()) == unchecked((uint)-1) ||
-            input.Header.Type != 0 || !active)
+            input.Header.Type != 0 || !s_hasMouse)
         {
             return;
         }
@@ -228,17 +209,17 @@ public static class Mouse
             int width = User32.GetSystemMetrics(desktop ? User32.MetricVirtualScreenWidth : User32.MetricScreenWidth);
             int height = User32.GetSystemMetrics(desktop ? User32.MetricVirtualScreenHeight : User32.MetricScreenHeight);
             Point point = new() { X = left + (int)((long)mouse.LastX * width / 65535), Y = top + (int)((long)mouse.LastY * height / 65535) };
-            if (lastAbsolute is Point last)
+            if (s_lastAbsolute is Point last)
             {
-                pendingX += point.X - last.X;
-                pendingY += point.Y - last.Y;
+                s_pendingX += point.X - last.X;
+                s_pendingY += point.Y - last.Y;
             }
-            lastAbsolute = point;
+            s_lastAbsolute = point;
         }
         else
         {
-            pendingX += mouse.LastX;
-            pendingY += mouse.LastY;
+            s_pendingX += mouse.LastX;
+            s_pendingY += mouse.LastY;
         }
 
         uint time = (uint)User32.GetMessageTime();
@@ -247,103 +228,103 @@ public static class Mouse
             int downFlag = 1 << (button * 2);
             if ((mouse.ButtonFlags & downFlag) != 0)
             {
-                PendingButtons.Add((button, true, time));
+                s_pendingButtons.Add((button, true, time));
             }
             if ((mouse.ButtonFlags & (downFlag << 1)) != 0)
             {
-                PendingButtons.Add((button, false, time));
+                s_pendingButtons.Add((button, false, time));
             }
         }
         if ((mouse.ButtonFlags & WheelFlag) != 0)
         {
-            pendingWheel += mouse.ButtonData;
+            s_pendingWheel += mouse.ButtonData;
         }
     }
 
-    private static void SetActive(bool on)
+    private static void SetHasMouse(bool active)
     {
-        PendingButtons.Clear();
-        pendingX = 0;
-        pendingY = 0;
-        pendingWheel = 0;
-        lastAbsolute = null;
-        if (on)
+        s_pendingButtons.Clear();
+        s_pendingX = 0;
+        s_pendingY = 0;
+        s_pendingWheel = 0;
+        s_lastAbsolute = null;
+        if (active)
         {
-            if (active)
+            if (s_hasMouse)
             {
                 return;
             }
-            active = true;
-            fractionX = 0;
-            fractionY = 0;
-            if (window != null && !fullscreen && screenWidth > 0 && screenHeight > 0)
+            s_hasMouse = true;
+            s_fractionX = 0;
+            s_fractionY = 0;
+            if (s_window != null && !s_fullscreen && s_screenWidth > 0 && s_screenHeight > 0)
             {
-                if (User32.GetCursorPos(out Point point) && User32.ScreenToClient(window.Handle, ref point))
+                if (User32.GetCursorPos(out Point point) && User32.ScreenToClient(s_window.Handle, ref point))
                 {
-                    (x, y) = WindowToGame(point);
-                    wheelPosition = 0;
+                    (s_x, s_y) = WindowToGame(point);
+                    s_wheelPosition = 0;
                 }
             }
-            x = Math.Clamp(x, 0, Math.Max(screenWidth - 1, 0));
-            y = Math.Clamp(y, 0, Math.Max(screenHeight - 1, 0));
+            s_x = Math.Clamp(s_x, 0, Math.Max(s_screenWidth - 1, 0));
+            s_y = Math.Clamp(s_y, 0, Math.Max(s_screenHeight - 1, 0));
             Cursor.Show(false);
-            cursorHidden = true;
+            s_cursorHidden = true;
             Confine();
             return;
         }
 
-        active = false;
-        Events.Clear();
-        if (cursorHidden && window != null)
+        s_hasMouse = false;
+        s_events.Clear();
+        if (s_cursorHidden && s_window != null)
         {
             User32.ReleaseCursorClip();
-            Point point = GameToWindow(x, y);
-            if (User32.ClientToScreen(window.Handle, ref point))
+            Point point = GameToWindow(s_x, s_y);
+            if (User32.ClientToScreen(s_window.Handle, ref point))
             {
                 User32.SetCursorPos(point.X, point.Y);
             }
             Cursor.Show(true);
-            cursorHidden = false;
+            s_cursorHidden = false;
         }
     }
 
     private static void Confine()
     {
-        if (window == null)
+        if (s_window == null)
         {
             return;
         }
-        Rectangle area = window.RenderRectangle;
+        Rectangle area = s_window.RenderRectangle;
         Point topLeft = new() { X = area.Left, Y = area.Top };
         Point bottomRight = new() { X = area.Right, Y = area.Bottom };
-        User32.ClientToScreen(window.Handle, ref topLeft);
-        User32.ClientToScreen(window.Handle, ref bottomRight);
+        User32.ClientToScreen(s_window.Handle, ref topLeft);
+        User32.ClientToScreen(s_window.Handle, ref bottomRight);
         Rect clip = new() { Left = topLeft.X, Top = topLeft.Y, Right = bottomRight.X, Bottom = bottomRight.Y };
         User32.ClipCursor(clip);
     }
 
     private static (int X, int Y) WindowToGame(Point point)
     {
-        Rectangle area = window!.RenderRectangle;
+        Rectangle area = s_window!.RenderRectangle;
         if (area.Width <= 0 || area.Height <= 0)
         {
             return (point.X, point.Y);
         }
-        return ((int)Math.Floor((point.X - area.Left) * (double)screenWidth / area.Width),
-            (int)Math.Floor((point.Y - area.Top) * (double)screenHeight / area.Height));
+        return ((int)Math.Floor((point.X - area.Left) * (double)s_screenWidth / area.Width),
+            (int)Math.Floor((point.Y - area.Top) * (double)s_screenHeight / area.Height));
     }
 
     private static Point GameToWindow(int gameX, int gameY)
     {
-        Rectangle area = window!.RenderRectangle;
-        if (screenWidth <= 0 || screenHeight <= 0)
+        Rectangle area = s_window!.RenderRectangle;
+        if (s_screenWidth <= 0 || s_screenHeight <= 0)
         {
             return new Point { X = gameX, Y = gameY };
         }
         return new Point
         {
-            X = area.Left + (int)Math.Floor(gameX * (double)area.Width / screenWidth),
-            Y = area.Top + (int)Math.Floor(gameY * (double)area.Height / screenHeight),
+            X = area.Left + (int)Math.Floor(gameX * (double)area.Width / s_screenWidth),
+            Y = area.Top + (int)Math.Floor(gameY * (double)area.Height / s_screenHeight),
         };
     }
 
@@ -357,65 +338,65 @@ public static class Mouse
 
     private static bool Clip(int movedX, int movedY)
     {
-        bool leaves = !fullscreen;
-        bool left = false;
+        bool leaves = !s_fullscreen;
+        bool exited = false;
         if (movedX != 0)
         {
-            if (x < 0)
+            if (s_x < 0)
             {
                 if (leaves)
                 {
-                    left = true;
+                    exited = true;
                 }
                 else
                 {
-                    x = 0;
+                    s_x = 0;
                 }
             }
-            else if (x >= screenWidth)
+            else if (s_x >= s_screenWidth)
             {
                 if (leaves)
                 {
-                    left = true;
+                    exited = true;
                 }
                 else
                 {
-                    x = screenWidth - 1;
+                    s_x = s_screenWidth - 1;
                 }
             }
         }
         if (movedY != 0)
         {
-            if (y < 0)
+            if (s_y < 0)
             {
                 if (leaves)
                 {
                     return true;
                 }
-                y = 0;
+                s_y = 0;
             }
-            else if (y >= screenHeight)
+            else if (s_y >= s_screenHeight)
             {
                 if (leaves)
                 {
                     return true;
                 }
-                y = screenHeight - 1;
+                s_y = s_screenHeight - 1;
             }
         }
-        return left;
+        return exited;
     }
 
     private static bool IsDoubleClick(int button, uint time)
     {
-        uint elapsed = time > PressTimes[button] ? time - PressTimes[button] : 0;
-        int distanceX = x - lastClickX;
-        int distanceY = y - lastClickY;
-        lastClickX = x;
-        lastClickY = y;
-        bool doubleClick = elapsed < doubleClickTime && Math.Abs(distanceX) <= DoubleClickDistance &&
+        uint elapsed = time > s_pressTimes[button] ? time - s_pressTimes[button] : 0;
+        int distanceX = s_x - s_lastClickX;
+        int distanceY = s_y - s_lastClickY;
+        s_lastClickX = s_x;
+        s_lastClickY = s_y;
+        bool doubleClick = elapsed < s_doubleClickTime && Math.Abs(distanceX) <= DoubleClickDistance &&
             Math.Abs(distanceY) <= DoubleClickDistance;
-        PressTimes[button] = doubleClick ? time - doubleClickTime : time;
+        s_pressTimes[button] = doubleClick ? time - s_doubleClickTime : time;
         return doubleClick;
     }
 }

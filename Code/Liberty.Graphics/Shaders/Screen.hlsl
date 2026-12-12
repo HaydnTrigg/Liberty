@@ -1,16 +1,9 @@
-// Screen.hlsl
-//
-// The passes over a whole viewport: the frame shown in the window (the render
-// target scaled into the window's render rectangle, through the gamma ramp)
-// and the clear of a part of the render target (a colour, a depth).
-
 struct ScreenVertex
 {
 	float4 position : SV_Position;
 	float2 coordinates : TEXCOORD0;
 };
 
-// A triangle that covers the viewport; coordinates 0 - 1 over it, top down.
 ScreenVertex ScreenVertexMain(uint vertex : SV_VertexID)
 {
 	ScreenVertex output;
@@ -20,7 +13,7 @@ ScreenVertex ScreenVertexMain(uint vertex : SV_VertexID)
 }
 
 Texture2D<float4> frame : register(t0);
-Texture2D<float4> gammaRamp : register(t1);	// 256 x 1: red, green, blue
+Texture2D<float4> gammaRamp : register(t1);
 SamplerState frameSampler : register(s0);
 
 float4 PresentPixelMain(ScreenVertex input) : SV_Target

@@ -1,8 +1,6 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Text;
-using Liberty.Files.FileSystems;
 
 namespace Liberty.Files.Utf;
 
@@ -12,17 +10,17 @@ public sealed class UtfArchive
     private const uint Version = 0x101;
     private const int HeaderSize = 56;
 
-    private readonly IFileSource source;
-    private readonly byte[] directory;
-    private readonly byte[] names;
-    private readonly uint dataStart;
+    private readonly IFileSource _source;
+    private readonly byte[] _directory;
+    private readonly byte[] _names;
+    private readonly uint _dataStart;
 
     private UtfArchive(IFileSource source, byte[] directory, byte[] names, uint dataStart)
     {
-        this.source = source;
-        this.directory = directory;
-        this.names = names;
-        this.dataStart = dataStart;
+        _source = source;
+        _directory = directory;
+        _names = names;
+        _dataStart = dataStart;
     }
 
     public UtfEntry Root => new(this, 0);
@@ -113,77 +111,18 @@ public sealed class UtfArchive
     public int Read(UtfEntry entry, Span<byte> buffer, long offset)
     {
         long count = Math.Clamp(entry.Size - offset, 0, buffer.Length);
-        return count == 0 ? 0 : source.ReadAt(DataOffset(entry) + offset, buffer[..(int)count]);
+        return count == 0 ? 0 : _source.ReadAt(DataOffset(entry) + offset, buffer[..(int)count]);
     }
 
-    internal long DataOffset(UtfEntry entry) => (long)entry.DataOffset + dataStart;
+    internal long DataOffset(UtfEntry entry) => (long)entry.DataOffset + _dataStart;
 
     internal uint ReadUInt32(int entry, int fieldOffset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(entry + fieldOffset));
+        BinaryPrimitives.ReadUInt32LittleEndian(_directory.AsSpan(entry + fieldOffset));
 
     internal ReadOnlySpan<byte> Name(int nameOffset)
     {
-        ReadOnlySpan<byte> name = names.AsSpan(Math.Min(nameOffset, names.Length));
+        ReadOnlySpan<byte> name = _names.AsSpan(Math.Min(nameOffset, _names.Length));
         int end = name.IndexOf((byte)0);
         return end < 0 ? name : name[..end];
     }
-}
-
-public readonly struct UtfEntry : IEquatable<UtfEntry>
-{
-    internal const int RecordSize = 44;
-
-    internal UtfEntry(UtfArchive archive, int offset)
-    {
-        Archive = archive;
-        Offset = offset;
-    }
-
-    public UtfArchive Archive { get; }
-
-    public int Offset { get; }
-
-    public string Name => Encoding.Latin1.GetString(Archive.Name(NameOffset));
-
-    public uint Attributes => Archive.ReadUInt32(Offset, 8);
-
-    public bool IsDirectory => (Attributes & FileAttribute.Directory) != 0;
-
-    public uint Size => Archive.ReadUInt32(Offset, 28);
-
-    internal int NameOffset => (int)Archive.ReadUInt32(Offset, 4);
-
-    internal int NextOffset => (int)Archive.ReadUInt32(Offset, 0);
-
-    internal uint DataOffset => Archive.ReadUInt32(Offset, 16);
-
-    internal int FirstChildOffset => (int)DataOffset;
-
-    internal bool NameEquals(ReadOnlySpan<char> text)
-    {
-        ReadOnlySpan<byte> name = Archive.Name(NameOffset);
-        if (name.Length != text.Length)
-        {
-            return false;
-        }
-        for (int index = 0; index < name.Length; index++)
-        {
-            if (FileNames.ToLower((char)name[index]) != FileNames.ToLower(text[index]))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    public bool Equals(UtfEntry other) => ReferenceEquals(Archive, other.Archive) && Offset == other.Offset;
-
-    public override bool Equals(object? other) => other is UtfEntry entry && Equals(entry);
-
-    public override int GetHashCode() => Offset;
-}
-
-internal interface IFileSource
-{
-    int ReadAt(long offset, Span<byte> buffer);
 }

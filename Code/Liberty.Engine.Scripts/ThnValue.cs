@@ -1,24 +1,13 @@
 namespace Liberty.Engine.Thorn;
 
-public enum ThnKind
-{
-    Nil,
-
-    Number,
-
-    String,
-
-    Table,
-}
-
 public readonly struct ThnValue
 {
-    private readonly object? reference;
+    private readonly object? _reference;
 
     private ThnValue(double number, object? reference, ThnKind kind)
     {
         Number = number;
-        this.reference = reference;
+        _reference = reference;
         Kind = kind;
     }
 
@@ -26,9 +15,9 @@ public readonly struct ThnValue
 
     public double Number { get; }
 
-    public string? String => reference as string;
+    public string? String => _reference as string;
 
-    public ThnTable? Table => reference as ThnTable;
+    public ThnTable? Table => _reference as ThnTable;
 
     public bool IsNil => Kind == ThnKind.Nil;
 

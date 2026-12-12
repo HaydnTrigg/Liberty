@@ -1,0 +1,707 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace Liberty.Game.Network;
+
+public class Packet
+{
+    public Packet()
+    {
+        Type = 0;
+    }
+
+    public uint Type;
+
+    protected void SetType(uint packetType)
+    {
+        Type = packetType;
+    }
+
+    protected bool WriteByte(byte value)
+    {
+        if (!Take(1, PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        bytes[0] = value;
+        return true;
+    }
+
+    protected bool WriteSByte(sbyte value)
+    {
+        return WriteByte((byte)value);
+    }
+
+    protected bool WriteBool(bool value)
+    {
+        return WriteByte(value ? (byte)1 : (byte)0);
+    }
+
+    protected bool WriteUInt16(ushort value)
+    {
+        if (!Take(sizeof(ushort), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes, value);
+        return true;
+    }
+
+    protected bool WriteInt16(short value)
+    {
+        return WriteUInt16((ushort)value);
+    }
+
+    protected bool WriteUInt32(uint value)
+    {
+        if (!Take(sizeof(uint), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, value);
+        return true;
+    }
+
+    protected bool WriteInt32(int value)
+    {
+        return WriteUInt32((uint)value);
+    }
+
+    protected bool WriteSingle(float value)
+    {
+        return WriteUInt32(global::System.BitConverter.SingleToUInt32Bits(value));
+    }
+
+    protected bool WriteVector(PacketVector value)
+    {
+        if (!Take(3 * sizeof(float), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        BinaryPrimitives.WriteSingleLittleEndian(bytes, value.X);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.Slice(4), value.Y);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.Slice(8), value.Z);
+        return true;
+    }
+
+    protected bool WriteVector(Vector value)
+    {
+        return WriteVector(new PacketVector(value.X, value.Y, value.Z));
+    }
+
+    protected bool WriteQuaternion(PacketQuaternion value)
+    {
+        if (!Take(4 * sizeof(float), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        BinaryPrimitives.WriteSingleLittleEndian(bytes, value.W);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.Slice(4), value.X);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.Slice(8), value.Y);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.Slice(12), value.Z);
+        return true;
+    }
+
+    protected bool WriteUInt32s(global::System.ReadOnlySpan<uint> values, uint count)
+    {
+        if (!Take((ulong)count * sizeof(uint), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        for (int valueIndex = 0; valueIndex < count; valueIndex++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.Slice(valueIndex * sizeof(uint)), values[valueIndex]);
+        }
+        return true;
+    }
+
+    protected bool WriteChars(global::System.ReadOnlySpan<char> text, uint count)
+    {
+        if (!Take((ulong)count * sizeof(char), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        for (int characterIndex = 0; characterIndex < count; characterIndex++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.Slice(characterIndex * sizeof(char)), text[characterIndex]);
+        }
+        return true;
+    }
+
+    protected bool ReadByte(ref byte value)
+    {
+        if (!Take(1, PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        value = bytes[0];
+        return true;
+    }
+
+    protected bool ReadByte(ref ushort value)
+    {
+        byte raw = 0;
+        if (!ReadByte(ref raw))
+        {
+            return false;
+        }
+        value = raw;
+        return true;
+    }
+
+    protected bool ReadByte(ref int value)
+    {
+        byte raw = 0;
+        if (!ReadByte(ref raw))
+        {
+            return false;
+        }
+        value = raw;
+        return true;
+    }
+
+    protected bool ReadByte(ref uint value)
+    {
+        byte raw = 0;
+        if (!ReadByte(ref raw))
+        {
+            return false;
+        }
+        value = raw;
+        return true;
+    }
+
+    protected bool ReadSByte(ref sbyte value)
+    {
+        byte raw = 0;
+        if (!ReadByte(ref raw))
+        {
+            return false;
+        }
+        value = (sbyte)raw;
+        return true;
+    }
+
+    protected bool ReadSByte(ref uint value)
+    {
+        sbyte raw = 0;
+        if (!ReadSByte(ref raw))
+        {
+            return false;
+        }
+        value = (uint)raw;
+        return true;
+    }
+
+    protected bool ReadBool(ref bool value)
+    {
+        byte raw = 0;
+        if (!ReadByte(ref raw))
+        {
+            return false;
+        }
+        value = raw != 0;
+        return true;
+    }
+
+    protected bool ReadUInt16(ref ushort value)
+    {
+        if (!Take(sizeof(ushort), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        value = BinaryPrimitives.ReadUInt16LittleEndian(bytes);
+        return true;
+    }
+
+    protected bool ReadInt16(ref short value)
+    {
+        ushort raw = 0;
+        if (!ReadUInt16(ref raw))
+        {
+            return false;
+        }
+        value = (short)raw;
+        return true;
+    }
+
+    protected bool ReadUInt32(ref uint value)
+    {
+        if (!Take(sizeof(uint), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        value = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+        return true;
+    }
+
+    protected bool ReadInt32(ref int value)
+    {
+        uint raw = 0;
+        if (!ReadUInt32(ref raw))
+        {
+            return false;
+        }
+        value = (int)raw;
+        return true;
+    }
+
+    protected bool ReadSingle(ref float value)
+    {
+        uint raw = 0;
+        if (!ReadUInt32(ref raw))
+        {
+            return false;
+        }
+        value = global::System.BitConverter.UInt32BitsToSingle(raw);
+        return true;
+    }
+
+    protected bool ReadVector(ref PacketVector value)
+    {
+        if (!Take(3 * sizeof(float), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        value = new PacketVector(
+            BinaryPrimitives.ReadSingleLittleEndian(bytes),
+            BinaryPrimitives.ReadSingleLittleEndian(bytes.Slice(4)),
+            BinaryPrimitives.ReadSingleLittleEndian(bytes.Slice(8)));
+        return true;
+    }
+
+    protected bool ReadVector(ref Vector value)
+    {
+        PacketVector raw = default;
+        if (!ReadVector(ref raw))
+        {
+            return false;
+        }
+        value = new Vector(raw.X, raw.Y, raw.Z);
+        return true;
+    }
+
+    protected bool ReadQuaternion(ref PacketQuaternion value)
+    {
+        if (!Take(4 * sizeof(float), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        value = new PacketQuaternion(
+            BinaryPrimitives.ReadSingleLittleEndian(bytes),
+            BinaryPrimitives.ReadSingleLittleEndian(bytes.Slice(4)),
+            BinaryPrimitives.ReadSingleLittleEndian(bytes.Slice(8)),
+            BinaryPrimitives.ReadSingleLittleEndian(bytes.Slice(12)));
+        return true;
+    }
+
+    protected bool ReadUInt32s(global::System.Span<uint> values, uint count)
+    {
+        if (!Take((ulong)count * sizeof(uint), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        for (int valueIndex = 0; valueIndex < count; valueIndex++)
+        {
+            values[valueIndex] = BinaryPrimitives.ReadUInt32LittleEndian(bytes.Slice(valueIndex * sizeof(uint)));
+        }
+        return true;
+    }
+
+    protected bool ReadUInt32Array(ref uint[]? array, uint count)
+    {
+        array = null;
+        if (!CanRead((ulong)count * sizeof(uint)))
+        {
+            return false;
+        }
+        uint[] fresh = new uint[count + 1];
+        if (!ReadUInt32s(fresh, count))
+        {
+            return false;
+        }
+        array = fresh;
+        return true;
+    }
+
+    protected bool ReadByteArray(ref byte[]? array, uint count)
+    {
+        array = null;
+        if (!CanRead(count))
+        {
+            return false;
+        }
+        byte[] fresh = new byte[count + 1];
+        if (!ReadBytes(fresh, count))
+        {
+            return false;
+        }
+        array = fresh;
+        return true;
+    }
+
+    protected bool ReadChars(ref string text, uint count)
+    {
+        if (!Take((ulong)count * sizeof(char), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        text = global::Liberty.Game.Text.FromUtf16(bytes);
+        return true;
+    }
+
+    protected const uint MaxTextLength = 0x4000;
+
+    protected bool WriteWideText(string text)
+    {
+        return WriteUInt32((uint)text.Length) && WriteChars(text, (uint)text.Length);
+    }
+
+    protected bool WriteAnsiText(string text)
+    {
+        return WriteUInt32((uint)text.Length) && WriteBytes(AnsiBytes(text), (uint)text.Length);
+    }
+
+    protected bool ReadWideText(ref string text)
+    {
+        uint length = 0;
+        return ReadTextLength(ref length) && ReadChars(ref text, length);
+    }
+
+    protected bool ReadAnsiText(ref string text)
+    {
+        uint length = 0;
+        if (!ReadTextLength(ref length) ||
+            !Take(length, PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        text = global::System.Text.Encoding.Latin1.GetString(bytes);
+        return true;
+    }
+
+    private bool ReadTextLength(ref uint length)
+    {
+        if (!ReadUInt32(ref length))
+        {
+            return false;
+        }
+        if (length >= MaxTextLength)
+        {
+            Cursor.Error = PacketResult.TooLong;
+            return false;
+        }
+        return true;
+    }
+
+    public class BufferCursor
+    {
+        public uint Size = 0;
+        public uint MaxSize = 0;
+        public global::System.Memory<byte> Buffer;
+        public int Position = 0;
+        public int Error = PacketResult.Ok;
+    }
+
+    protected Packet.BufferCursor Cursor = new();
+
+    public virtual int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    {
+        if (!BeginWrite(buffer, maxSize))
+        {
+            return PacketResult.WriteFailed;
+        }
+        return EndWrite(ref written);
+    }
+
+    public virtual int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    {
+        BeginRead(buffer, maxSize);
+        return EndRead(ref read);
+    }
+
+    private bool Claim(ulong count, int errorCode)
+    {
+        if (Cursor.Error != PacketResult.Ok)
+        {
+            return false;
+        }
+        if ((ulong)Cursor.Size + count > Cursor.MaxSize)
+        {
+            Cursor.Error = errorCode;
+            return false;
+        }
+        Cursor.Size += (uint)count;
+        return true;
+    }
+
+    private bool Take(ulong count, int errorCode, out global::System.Span<byte> bytes)
+    {
+        if (!Claim(count, errorCode))
+        {
+            bytes = default;
+            return false;
+        }
+        bytes = Cursor.Buffer.Span.Slice(Cursor.Position, (int)count);
+        Cursor.Position += (int)count;
+        return true;
+    }
+
+    protected bool BeginWrite(global::System.Memory<byte> buffer, uint maxSize)
+    {
+        Cursor = new Packet.BufferCursor();
+        Cursor.Buffer = buffer;
+        Cursor.Position = 0;
+        Cursor.MaxSize = maxSize;
+
+        ushort message = (ushort)(Type & 0xFFF);
+        ushort direction = (ushort)((Type >> 16) & 0xFF);
+        return WriteUInt16((ushort)(message | (direction << 8)));
+    }
+
+    protected int EndWrite(ref uint written)
+    {
+        written = Cursor.Size;
+        return PacketResult.Ok;
+    }
+
+    protected bool WriteBytes(global::System.ReadOnlySpan<byte> data, uint count)
+    {
+        if (!Take(count, PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        data.Slice(0, (int)count).CopyTo(bytes);
+        return true;
+    }
+
+    protected void WriteSizeAt(int offset)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(Cursor.Buffer.Span.Slice(offset), (uint)(Cursor.Position - offset) - sizeof(uint));
+    }
+
+    protected bool WriteString(string text)
+    {
+        ushort length = (ushort)text.Length;
+        return WriteUInt16(length) && WriteChars(text, length);
+    }
+
+    protected void BeginRead(global::System.Memory<byte> buffer, uint maxSize)
+    {
+        Cursor = new Packet.BufferCursor();
+        Cursor.Buffer = buffer;
+        Cursor.Position = 0;
+        Cursor.MaxSize = maxSize;
+    }
+
+    protected int EndRead(ref uint read)
+    {
+        read = Cursor.Size;
+        return PacketResult.Ok;
+    }
+
+    protected bool ReadBytes(global::System.Span<byte> data, uint count)
+    {
+        if (!Take(count, PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        bytes.CopyTo(data);
+        return true;
+    }
+
+    protected bool Skip(uint count, int errorCode)
+    {
+        return Take(count, errorCode, out _);
+    }
+
+    protected bool CanRead(ulong bytes)
+    {
+        if (Cursor.Error != PacketResult.Ok)
+        {
+            return false;
+        }
+        if (Cursor.Size + bytes > Cursor.MaxSize)
+        {
+            Cursor.Error = PacketResult.ReadFailed;
+            return false;
+        }
+        return true;
+    }
+
+    protected bool ReadString(ref string? text)
+    {
+        text = null;
+
+        ushort length = 0;
+        if (!ReadUInt16(ref length))
+        {
+            return false;
+        }
+
+        if (length == 0)
+        {
+            Cursor.Position -= sizeof(ushort);
+            return true;
+        }
+        string read = "";
+        if (!ReadChars(ref read, length))
+        {
+            return false;
+        }
+        text = read;
+        return true;
+    }
+
+    protected bool SkipFormattedText(int depth = 0)
+    {
+        ushort count = 0;
+        if (!Skip(sizeof(uint), PacketResult.ReadFailed) ||
+            !ReadUInt16(ref count))
+        {
+            return false;
+        }
+        for (int valueIndex = 0; valueIndex < count; valueIndex++)
+        {
+            ushort type = 0;
+            if (!ReadUInt16(ref type) ||
+                !Skip(1, PacketResult.ReadFailed))
+            {
+                return false;
+            }
+            if (type == '!')
+            {
+                if (depth == FormattedText.MaxNesting)
+                {
+                    Cursor.Error = PacketResult.TooLong;
+                    return false;
+                }
+                if (!SkipFormattedText(depth + 1))
+                {
+                    return false;
+                }
+            }
+            else if (!Skip(type == 'N' ? (uint)FormattedText.NavigationMarker.Size : sizeof(uint), PacketResult.ReadFailed))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    protected bool WriteFormattedText(FormattedText text)
+    {
+        int offset = Cursor.Position;
+        uint bytes = text.GetFlattenedSize();
+        if (!Skip(bytes, PacketResult.WriteFailed))
+        {
+            return false;
+        }
+        text.Flatten(Cursor.Buffer.Span.Slice(offset), bytes);
+        return true;
+    }
+
+    protected bool ReadFormattedText(FormattedText text)
+    {
+        int offset = Cursor.Position;
+        uint start = Cursor.Size;
+        if (!SkipFormattedText())
+        {
+            return false;
+        }
+        text.Unflatten(Cursor.Buffer.Span.Slice(offset), Cursor.Size - start);
+        return true;
+    }
+
+    public static string AnsiText(string text)
+    {
+        return Text.BeforeNul(Encoding.Latin1.GetString(AnsiBytes(text)));
+    }
+
+    protected static byte[] TerminatedAnsi(string? text)
+    {
+        if (text == null)
+        {
+            return [];
+        }
+        byte[] bytes = new byte[text.Length + 1];
+        AnsiBytes(text).CopyTo(bytes, 0);
+        return bytes;
+    }
+
+    protected bool ReadTerminatedAnsi(ref string? text, uint length)
+    {
+        if (length == 0)
+        {
+            text = null;
+            return true;
+        }
+        if (!Take(length, PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        {
+            return false;
+        }
+        int end = global::System.MemoryExtensions.IndexOf(bytes, (byte)0);
+        text = Encoding.Latin1.GetString(end >= 0 ? bytes.Slice(0, end) : bytes);
+        return true;
+    }
+
+    protected static byte[] AnsiBytes(string text)
+    {
+        byte[] bytes = new byte[text.Length];
+        for (int characterIndex = 0; characterIndex < text.Length; characterIndex++)
+        {
+            bytes[characterIndex] = text[characterIndex] <= 0xFF ? (byte)text[characterIndex] : (byte)'?';
+        }
+        return bytes;
+    }
+
+    public static uint MakeType(uint direction, uint message)
+    {
+        return (direction << 16) | message;
+    }
+
+    public static long Truncate(double value)
+    {
+        if (!(value > -9223372036854775808.0 && value < 9223372036854775808.0))
+        {
+            return long.MinValue;
+        }
+        return (long)value;
+    }
+
+    public static sbyte PackUnit(float value)
+    {
+        return (sbyte)Truncate(value * 127.0);
+    }
+
+    public static float UnpackUnit(sbyte value)
+    {
+        return (float)(value * (1.0 / 127.0));
+    }
+
+    protected bool WriteEquipItem(PacketEquipItem item)
+    {
+        byte[] hardpoint = TerminatedAnsi(item.Hardpoint);
+        return WriteInt32(item.Count) &&
+            WriteSingle(item.Status) &&
+            WriteUInt32(item.ArchetypeId) &&
+            WriteUInt16(item.SubObjectId) &&
+            WriteBool(item.Equipped) &&
+            WriteBool(item.Temporary) &&
+            WriteUInt16((ushort)hardpoint.Length) &&
+            WriteBytes(hardpoint, (uint)hardpoint.Length);
+    }
+
+    protected bool ReadEquipItem(PacketEquipItem item)
+    {
+        ushort hardpointLength = 0;
+        return ReadInt32(ref item.Count) &&
+            ReadSingle(ref item.Status) &&
+            ReadUInt32(ref item.ArchetypeId) &&
+            ReadUInt16(ref item.SubObjectId) &&
+            ReadBool(ref item.Equipped) &&
+            ReadBool(ref item.Temporary) &&
+            ReadUInt16(ref hardpointLength) &&
+            ReadTerminatedAnsi(ref item.Hardpoint, hardpointLength);
+    }
+}

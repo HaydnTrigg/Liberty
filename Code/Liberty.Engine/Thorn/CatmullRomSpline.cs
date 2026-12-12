@@ -7,18 +7,19 @@ namespace Liberty.Engine.Thorn;
 internal sealed class CatmullRomSpline
 {
     private const uint Samples = 16;
+
     private const float SampleStep = 1.0f / 16;
 
-    private readonly Vector[] points = [];
-    private readonly Quaternion[] orientations = [];
-    private readonly float[] lengths = [];
-    private readonly float[][] tables = [];
-    private readonly uint pointCount;
-    private readonly uint first;
-    private float length;
-    private uint last;
-    private bool hasOrientations;
-    private bool closed;
+    private readonly Vector[] _points = [];
+    private readonly Quaternion[] _orientations = [];
+    private readonly float[] _lengths = [];
+    private readonly float[][] _tables = [];
+    private readonly uint _pointCount;
+    private readonly uint _first;
+    private float _length;
+    private uint _last;
+    private bool _hasOrientations;
+    private bool _closed;
 
     public CatmullRomSpline(IReadOnlyList<Vector> controlPoints)
     {
@@ -28,58 +29,57 @@ internal sealed class CatmullRomSpline
             return;
         }
 
-        last = count;
-        first = 1;
-
+        _last = count;
+        _first = 1;
         count += 3;
-        points = new Vector[count];
-        lengths = new float[count];
-        tables = new float[count][];
-        orientations = new Quaternion[count];
-        for (int i = 0; i < count; i++)
+        _points = new Vector[count];
+        _lengths = new float[count];
+        _tables = new float[count][];
+        _orientations = new Quaternion[count];
+        for (int pointIndex = 0; pointIndex < count; pointIndex++)
         {
-            tables[i] = [];
+            _tables[pointIndex] = [];
         }
 
-        for (uint i = first; i <= last; i++)
+        for (uint pointIndex = _first; pointIndex <= _last; pointIndex++)
         {
-            points[i] = controlPoints[(int)i - 1];
+            _points[pointIndex] = controlPoints[(int)pointIndex - 1];
         }
 
-        points[0] = Position(points[1], points[1], points[2], points[2], 0.1f);
-        points[0] = points[1] - (points[0] - points[1]);
+        _points[0] = Position(_points[1], _points[1], _points[2], _points[2], 0.1f);
+        _points[0] = _points[1] - (_points[0] - _points[1]);
 
-        points[last + 1] = Position(points[last - 1], points[last - 1], points[last], points[last], 0.9f);
-        points[last + 1] = points[last] + (points[last] - points[last + 1]);
+        _points[_last + 1] = Position(_points[_last - 1], _points[_last - 1], _points[_last], _points[_last], 0.9f);
+        _points[_last + 1] = _points[_last] + (_points[_last] - _points[_last + 1]);
 
-        pointCount = count;
+        _pointCount = count;
 
         CalculateLength();
         Normalize();
     }
 
-    public uint PointCount => last;
+    public uint PointCount => _last;
 
     public void SetClosed(bool closed)
     {
-        this.closed = closed;
-        if (points.Length == 0)
+        _closed = closed;
+        if (_points.Length == 0)
         {
             return;
         }
 
         if (closed)
         {
-            last = pointCount - 2;
-            points[last] = points[first];
-            points[last + 1] = points[first + 1];
-            points[0] = points[last - 1];
+            _last = _pointCount - 2;
+            _points[_last] = _points[_first];
+            _points[_last + 1] = _points[_first + 1];
+            _points[0] = _points[_last - 1];
         }
         else
         {
-            last = pointCount - 3;
-            points[0] = points[first];
-            points[last + 1] = points[last];
+            _last = _pointCount - 3;
+            _points[0] = _points[_first];
+            _points[_last + 1] = _points[_last];
         }
 
         CalculateLength();
@@ -88,33 +88,33 @@ internal sealed class CatmullRomSpline
 
     public void SetPointOrientation(uint index, in Quaternion orientation)
     {
-        if (!hasOrientations)
+        if (!_hasOrientations)
         {
             return;
         }
 
-        uint i = index + 1;
-        if (i >= pointCount)
+        uint pointIndex = index + 1;
+        if (pointIndex >= _pointCount)
         {
             return;
         }
 
-        if (closed)
+        if (_closed)
         {
-            if (i == last)
+            if (pointIndex == _last)
             {
-                i = first;
+                pointIndex = _first;
             }
-            orientations[i] = orientation;
-            orientations[last] = orientations[first];
-            orientations[last + 1] = orientations[first + 1];
-            orientations[0] = orientations[last - 1];
+            _orientations[pointIndex] = orientation;
+            _orientations[_last] = _orientations[_first];
+            _orientations[_last + 1] = _orientations[_first + 1];
+            _orientations[0] = _orientations[_last - 1];
         }
         else
         {
-            orientations[i] = orientation;
-            orientations[0] = orientations[1];
-            orientations[last + 1] = orientations[last];
+            _orientations[pointIndex] = orientation;
+            _orientations[0] = _orientations[1];
+            _orientations[_last + 1] = _orientations[_last];
         }
     }
 
@@ -123,161 +123,161 @@ internal sealed class CatmullRomSpline
         uint count = PointCount;
         if (count != 0)
         {
-            hasOrientations = true;
-            for (uint i = 0; i < count; i++)
+            _hasOrientations = true;
+            for (uint pointIndex = 0; pointIndex < count; pointIndex++)
             {
-                SetPointOrientation(i, Quaternion.Identity);
+                SetPointOrientation(pointIndex, Quaternion.Identity);
             }
         }
     }
 
-    public void GetTangent(float t, ref Vector tangent) => TangentAt(Math.Max(FindPoint(t) - first, 1u), t, ref tangent);
+    public void GetTangent(float progress, ref Vector tangent) => TangentAt(Math.Max(FindPoint(progress) - _first, 1u), progress, ref tangent);
 
-    public void GetPosition(float t, ref Vector position)
+    public void GetPosition(float progress, ref Vector position)
     {
-        if (points.Length == 0)
+        if (_points.Length == 0)
         {
             return;
         }
-        if (0.0f >= t)
+        if (0.0f >= progress)
         {
-            position = points[first];
+            position = _points[_first];
             return;
         }
-        if (1.0f <= t)
+        if (1.0f <= progress)
         {
-            position = points[last];
+            position = _points[_last];
             return;
         }
-        PositionAt(FindPoint(t) - first, t, ref position);
+        PositionAt(FindPoint(progress) - _first, progress, ref position);
     }
 
-    public void GetOrientation(float t, ref Quaternion orientation)
+    public void GetOrientation(float progress, ref Quaternion orientation)
     {
-        if (!hasOrientations)
+        if (!_hasOrientations)
         {
             return;
         }
-        if (0.0f >= t)
+        if (0.0f >= progress)
         {
-            orientation = orientations[first];
+            orientation = _orientations[_first];
         }
-        else if (1.0f <= t)
+        else if (1.0f <= progress)
         {
-            orientation = orientations[last];
+            orientation = _orientations[_last];
         }
         else
         {
-            OrientationAt(FindPoint(t) - first, t, ref orientation);
+            OrientationAt(FindPoint(progress) - _first, progress, ref orientation);
         }
     }
 
-    private static Vector Position(in Vector p0, in Vector p1, in Vector p2, in Vector p3, float t)
+    private static Vector Position(in Vector point0, in Vector point1, in Vector point2, in Vector point3, float fraction)
     {
-        float t2 = t * t;
-        float t3 = t2 * t;
+        float fractionSquared = fraction * fraction;
+        float fractionCubed = fractionSquared * fraction;
 
-        return ((t3 * (-p0 + (p1 * 3) - (p2 * 3) + p3)) +
-            (t2 * ((p0 * 2) - (p1 * 5) + (p2 * 4) - p3)) +
-            (t * (-p0 + p2)) +
-            (p1 * 2)) * 0.5f;
+        return ((fractionCubed * (-point0 + (point1 * 3) - (point2 * 3) + point3)) +
+            (fractionSquared * ((point0 * 2) - (point1 * 5) + (point2 * 4) - point3)) +
+            (fraction * (-point0 + point2)) +
+            (point1 * 2)) * 0.5f;
     }
 
-    private static Vector Tangent(in Vector p0, in Vector p1, in Vector p2, in Vector p3, float t)
+    private static Vector Tangent(in Vector point0, in Vector point1, in Vector point2, in Vector point3, float fraction)
     {
-        float t2 = t * t;
+        float fractionSquared = fraction * fraction;
 
-        Vector tangent = 0.5f * ((3 * t2 * (-p0 + (p1 * 3) - (p2 * 3) + p3)) +
-            (2 * t * ((p0 * 2) - (p1 * 5) + (p2 * 4) - p3)) +
-            (-p0 + p2));
+        Vector tangent = 0.5f * ((3 * fractionSquared * (-point0 + (point1 * 3) - (point2 * 3) + point3)) +
+            (2 * fraction * ((point0 * 2) - (point1 * 5) + (point2 * 4) - point3)) +
+            (-point0 + point2));
         tangent.Normalize();
         return tangent;
     }
 
-    private float CalculateSegment(uint segment, in Vector p0, in Vector p1, in Vector p2, in Vector p3, float start)
+    private float CalculateSegment(uint segment, in Vector point0, in Vector point1, in Vector point2, in Vector point3, float start)
     {
         float[] table = new float[Samples + 1];
-        tables[segment] = table;
+        _tables[segment] = table;
 
         float segmentLength = 0;
-        Vector previous = Position(p0, p1, p2, p3, 0);
+        Vector previous = Position(point0, point1, point2, point3, 0);
         table[0] = start;
 
-        for (uint i = 0; i < Samples; i++)
+        for (uint sample = 0; sample < Samples; sample++)
         {
-            Vector position = Position(p0, p1, p2, p3, (i + 1) * SampleStep);
+            Vector position = Position(point0, point1, point2, point3, (sample + 1) * SampleStep);
             Vector step = position - previous;
             previous = position;
 
             segmentLength += step.Magnitude();
-            table[i + 1] = segmentLength + start;
+            table[sample + 1] = segmentLength + start;
         }
         return segmentLength;
     }
 
     private void Normalize()
     {
-        for (uint i = 0; i < pointCount; i++)
+        for (uint pointIndex = 0; pointIndex < _pointCount; pointIndex++)
         {
-            lengths[i] /= length;
+            _lengths[pointIndex] /= _length;
         }
     }
 
     private void CalculateLength()
     {
-        length = 0;
+        _length = 0;
         uint segment = 1;
 
-        for (uint i = first; i < last; i++)
+        for (uint pointIndex = _first; pointIndex < _last; pointIndex++)
         {
-            float segmentLength = CalculateSegment(segment, points[i - 1], points[i], points[i + 1], points[i + 2], length);
+            float segmentLength = CalculateSegment(segment, _points[pointIndex - 1], _points[pointIndex], _points[pointIndex + 1], _points[pointIndex + 2], _length);
             segment++;
 
-            length += segmentLength;
-            lengths[i + 1] = length;
+            _length += segmentLength;
+            _lengths[pointIndex + 1] = _length;
         }
 
-        for (uint j = 1; j < segment; j++)
+        for (uint segmentIndex = 1; segmentIndex < segment; segmentIndex++)
         {
-            float[] table = tables[j];
+            float[] table = _tables[segmentIndex];
             for (int sample = 0; sample < table.Length; sample++)
             {
-                table[sample] = 1.0f / length * table[sample];
+                table[sample] = 1.0f / _length * table[sample];
             }
         }
 
-        lengths[1] = 0;
-        lengths[0] = 0;
-        lengths[last + 1] = 0;
+        _lengths[1] = 0;
+        _lengths[0] = 0;
+        _lengths[_last + 1] = 0;
     }
 
-    private uint FindPoint(float t)
+    private uint FindPoint(float progress)
     {
-        uint i;
-        for (i = first; i < last; i++)
+        uint pointIndex;
+        for (pointIndex = _first; pointIndex < _last; pointIndex++)
         {
-            if (lengths[i] > t)
+            if (_lengths[pointIndex] > progress)
             {
                 break;
             }
         }
-        return i;
+        return pointIndex;
     }
 
-    private bool HasSegment(uint segment) => segment >= 1 && segment + 2 < points.Length && tables[segment].Length != 0;
+    private bool HasSegment(uint segment) => segment >= 1 && segment + 2 < _points.Length && _tables[segment].Length != 0;
 
-    private uint FindSample(uint segment, float t, out float fraction)
+    private uint FindSample(uint segment, float progress, out float fraction)
     {
-        float[] table = tables[segment];
+        float[] table = _tables[segment];
 
-        int i = 0;
+        int sample = 0;
         int position = table.Length / 2;
         int step = position / 2;
 
-        while (position != i)
+        while (position != sample)
         {
-            i = position;
-            if (table[position] > t)
+            sample = position;
+            if (table[position] > progress)
             {
                 position -= step;
             }
@@ -285,67 +285,67 @@ internal sealed class CatmullRomSpline
             {
                 position += step;
             }
-            step = Math.Abs(i - position) / 2;
+            step = Math.Abs(sample - position) / 2;
         }
 
-        float a = table[i];
-        if (a < t)
+        float sampleLength = table[sample];
+        if (sampleLength < progress)
         {
-            fraction = (t - a) / (table[i + 1] - a);
+            fraction = (progress - sampleLength) / (table[sample + 1] - sampleLength);
         }
         else
         {
-            i--;
-            float b = table[i];
-            fraction = (t - b) / (a - b);
+            sample--;
+            float previousLength = table[sample];
+            fraction = (progress - previousLength) / (sampleLength - previousLength);
         }
-        return (uint)i;
+        return (uint)sample;
     }
 
-    private void PositionAt(uint segment, float t, ref Vector position)
+    private void PositionAt(uint segment, float progress, ref Vector position)
     {
         if (!HasSegment(segment))
         {
             return;
         }
 
-        uint sample = FindSample(segment, t, out float fraction);
+        uint sample = FindSample(segment, progress, out float fraction);
 
-        Vector a = Position(points[segment - 1], points[segment], points[segment + 1], points[segment + 2], sample * SampleStep);
-        Vector b = Position(points[segment - 1], points[segment], points[segment + 1], points[segment + 2], (sample + 1) * SampleStep);
+        Vector samplePosition = Position(_points[segment - 1], _points[segment], _points[segment + 1], _points[segment + 2], sample * SampleStep);
+        Vector nextSamplePosition = Position(_points[segment - 1], _points[segment], _points[segment + 1], _points[segment + 2], (sample + 1) * SampleStep);
 
-        position = a + (b - a) * fraction;
+        position = samplePosition + (nextSamplePosition - samplePosition) * fraction;
     }
 
-    private void TangentAt(uint segment, float t, ref Vector tangent)
+    private void TangentAt(uint segment, float progress, ref Vector tangent)
     {
         if (!HasSegment(segment))
         {
             return;
         }
 
-        uint sample = FindSample(segment, t, out float fraction);
+        uint sample = FindSample(segment, progress, out float fraction);
 
-        Vector a = Tangent(points[segment - 1], points[segment], points[segment + 1], points[segment + 2], sample * SampleStep);
-        Vector b = Tangent(points[segment - 1], points[segment], points[segment + 1], points[segment + 2], (sample + 1) * SampleStep);
+        Vector sampleTangent = Tangent(_points[segment - 1], _points[segment], _points[segment + 1], _points[segment + 2], sample * SampleStep);
+        Vector nextSampleTangent = Tangent(_points[segment - 1], _points[segment], _points[segment + 1], _points[segment + 2], (sample + 1) * SampleStep);
 
-        tangent = a + (b - a) * fraction;
+        tangent = sampleTangent + (nextSampleTangent - sampleTangent) * fraction;
     }
 
-    private void OrientationAt(uint segment, float t, ref Quaternion orientation)
+    private void OrientationAt(uint segment, float progress, ref Quaternion orientation)
     {
-        if (!hasOrientations || !HasSegment(segment))
+        if (!_hasOrientations || !HasSegment(segment))
         {
             return;
         }
 
-        uint sample = FindSample(segment, t, out float fraction);
+        uint sample = FindSample(segment, progress, out float fraction);
 
-        Quaternion a = Quaternion.SplineSquad(orientations[segment - 1], orientations[segment], orientations[segment + 1],
-            orientations[segment + 2], sample * SampleStep);
-        Quaternion b = Quaternion.SplineSquad(orientations[segment - 1], orientations[segment], orientations[segment + 1],
-            orientations[segment + 2], (sample + 1) * SampleStep);
+        Quaternion sampleOrientation = Quaternion.SplineSquad(_orientations[segment - 1], _orientations[segment], _orientations[segment + 1],
+            _orientations[segment + 2], sample * SampleStep);
+        Quaternion nextSampleOrientation = Quaternion.SplineSquad(_orientations[segment - 1], _orientations[segment], _orientations[segment + 1],
+            _orientations[segment + 2], (sample + 1) * SampleStep);
 
-        orientation = Quaternion.Slerp(a, b, fraction);
+        orientation = Quaternion.Slerp(sampleOrientation, nextSampleOrientation, fraction);
     }
 }

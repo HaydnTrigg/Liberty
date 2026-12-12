@@ -53,13 +53,13 @@ internal sealed class FxTextureInfo(TextureLibrary textures)
         GetFrame(TextureLibrary.FrameCurrent, ref Frame);
     }
 
-    public void Update(float dt)
+    public void Update(float seconds)
     {
         if (Texture == TextureLibrary.InvalidId)
         {
             return;
         }
-        textures.UpdateReference(Texture, dt);
+        textures.UpdateReference(Texture, seconds);
         GetFrame(TextureLibrary.FrameCurrent, ref Frame);
     }
 

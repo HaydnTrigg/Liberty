@@ -55,21 +55,3 @@ public sealed class EngineArchetype
         return null;
     }
 }
-
-public sealed class ArchetypePart
-{
-    public string Name { get; internal set; } = "";
-
-    public uint Crc { get; internal set; }
-
-    public EngineArchetype? Archetype { get; internal set; }
-}
-
-public sealed class ArchetypeJoint(ArchetypePart parent, ArchetypePart child, JointInfo info)
-{
-    public ArchetypePart Parent { get; } = parent;
-
-    public ArchetypePart Child { get; } = child;
-
-    public JointInfo Info { get; } = info;
-}

@@ -6,9 +6,9 @@ namespace Liberty.Platform;
 
 public static class Log
 {
-    private static readonly Lock Sync = new();
-    private static readonly List<LogSink> Sinks = [new ConsoleSink()];
-    private static readonly HashSet<string> OnceKeys = [];
+    private static readonly Lock s_sync = new();
+    private static readonly List<LogSink> s_sinks = [new ConsoleSink()];
+    private static readonly HashSet<string> s_onceKeys = [];
 
     public static LogSeverity MaxSeverity { get; set; } = LogSeverity.Trace5;
 
@@ -18,9 +18,9 @@ public static class Log
         {
             return;
         }
-        lock (Sync)
+        lock (s_sync)
         {
-            foreach (LogSink sink in Sinks)
+            foreach (LogSink sink in s_sinks)
             {
                 sink.Write(severity, style, text);
             }
@@ -29,9 +29,9 @@ public static class Log
 
     public static void Once(LogSeverity severity, string key, string text)
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            if (!OnceKeys.Add(key))
+            if (!s_onceKeys.Add(key))
             {
                 return;
             }
@@ -61,30 +61,33 @@ public static class Log
         {
             return false;
         }
-        lock (Sync)
+        lock (s_sync)
         {
-            Sinks.Add(sink);
+            s_sinks.Add(sink);
         }
         return true;
     }
 
     internal static void CloseFiles()
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            for (int sinkIndex = Sinks.Count - 1; sinkIndex >= 0; sinkIndex--)
+            for (int sinkIndex = s_sinks.Count - 1; sinkIndex >= 0; sinkIndex--)
             {
-                if (Sinks[sinkIndex] is not ConsoleSink)
+                if (s_sinks[sinkIndex] is not ConsoleSink)
                 {
-                    Sinks[sinkIndex].Close();
-                    Sinks.RemoveAt(sinkIndex);
+                    s_sinks[sinkIndex].Close();
+                    s_sinks.RemoveAt(sinkIndex);
                 }
             }
         }
     }
 
+    public static string ReportText(LogSeverity severity, string text, string file, int line) =>
+        $"{System.IO.Path.GetFileName(file)}({line}) : {Label(severity)}: {text}";
+
     private static void Report(LogSeverity severity, string text, string file, int line) =>
-        Write(severity, $"{file}({line}) : {Label(severity)}: {text}");
+        Write(severity, ReportText(severity, text, file, line));
 
     private static string Label(LogSeverity severity) => severity switch
     {

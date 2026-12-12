@@ -35,39 +35,39 @@ public struct Transform
     public readonly Transform GeneralInverse()
     {
         const float MinimumDeterminant = 1e-8f;
-        ref readonly Matrix3 t = ref Orientation;
-        ref readonly Vector p = ref Translation;
-        float determinant = t.M00 * (t.M11 * t.M22 - t.M21 * t.M12) -
-            t.M01 * (t.M10 * t.M22 - t.M20 * t.M12) +
-            t.M02 * (t.M10 * t.M21 - t.M20 * t.M11);
-        float dt = Math.Abs(determinant) > MinimumDeterminant ? 1.0f / determinant : 1.0f;
+        ref readonly Matrix3 orientation = ref Orientation;
+        ref readonly Vector translation = ref Translation;
+        float determinant = orientation.M00 * (orientation.M11 * orientation.M22 - orientation.M21 * orientation.M12) -
+            orientation.M01 * (orientation.M10 * orientation.M22 - orientation.M20 * orientation.M12) +
+            orientation.M02 * (orientation.M10 * orientation.M21 - orientation.M20 * orientation.M11);
+        float inverseDeterminant = Math.Abs(determinant) > MinimumDeterminant ? 1.0f / determinant : 1.0f;
 
         Transform result;
         result.Orientation = new Matrix3(
-            (t.M11 * t.M22 - t.M21 * t.M12) * dt,
-            -(t.M01 * t.M22 - t.M21 * t.M02) * dt,
-            (t.M01 * t.M12 - t.M11 * t.M02) * dt,
-            -(t.M10 * t.M22 - t.M20 * t.M12) * dt,
-            (t.M00 * t.M22 - t.M20 * t.M02) * dt,
-            -(t.M00 * t.M12 - t.M10 * t.M02) * dt,
-            (t.M10 * t.M21 - t.M20 * t.M11) * dt,
-            -(t.M00 * t.M21 - t.M20 * t.M01) * dt,
-            (t.M00 * t.M11 - t.M10 * t.M01) * dt);
+            (orientation.M11 * orientation.M22 - orientation.M21 * orientation.M12) * inverseDeterminant,
+            -(orientation.M01 * orientation.M22 - orientation.M21 * orientation.M02) * inverseDeterminant,
+            (orientation.M01 * orientation.M12 - orientation.M11 * orientation.M02) * inverseDeterminant,
+            -(orientation.M10 * orientation.M22 - orientation.M20 * orientation.M12) * inverseDeterminant,
+            (orientation.M00 * orientation.M22 - orientation.M20 * orientation.M02) * inverseDeterminant,
+            -(orientation.M00 * orientation.M12 - orientation.M10 * orientation.M02) * inverseDeterminant,
+            (orientation.M10 * orientation.M21 - orientation.M20 * orientation.M11) * inverseDeterminant,
+            -(orientation.M00 * orientation.M21 - orientation.M20 * orientation.M01) * inverseDeterminant,
+            (orientation.M00 * orientation.M11 - orientation.M10 * orientation.M01) * inverseDeterminant);
         result.Translation = new Vector(
-            -(t.M01 * t.M12 * p.Z + t.M11 * t.M22 * p.X + t.M21 * t.M02 * p.Y -
-                t.M01 * t.M22 * p.Y - t.M11 * t.M02 * p.Z - t.M21 * t.M12 * p.X) * dt,
-            (t.M00 * t.M12 * p.Z + t.M10 * t.M22 * p.X + t.M20 * t.M02 * p.Y -
-                t.M00 * t.M22 * p.Y - t.M10 * t.M02 * p.Z - t.M20 * t.M12 * p.X) * dt,
-            -(t.M00 * t.M11 * p.Z + t.M10 * t.M21 * p.X + t.M20 * t.M01 * p.Y -
-                t.M00 * t.M21 * p.Y - t.M10 * t.M01 * p.Z - t.M20 * t.M11 * p.X) * dt);
+            -(orientation.M01 * orientation.M12 * translation.Z + orientation.M11 * orientation.M22 * translation.X + orientation.M21 * orientation.M02 * translation.Y -
+                orientation.M01 * orientation.M22 * translation.Y - orientation.M11 * orientation.M02 * translation.Z - orientation.M21 * orientation.M12 * translation.X) * inverseDeterminant,
+            (orientation.M00 * orientation.M12 * translation.Z + orientation.M10 * orientation.M22 * translation.X + orientation.M20 * orientation.M02 * translation.Y -
+                orientation.M00 * orientation.M22 * translation.Y - orientation.M10 * orientation.M02 * translation.Z - orientation.M20 * orientation.M12 * translation.X) * inverseDeterminant,
+            -(orientation.M00 * orientation.M11 * translation.Z + orientation.M10 * orientation.M21 * translation.X + orientation.M20 * orientation.M01 * translation.Y -
+                orientation.M00 * orientation.M21 * translation.Y - orientation.M10 * orientation.M01 * translation.Z - orientation.M20 * orientation.M11 * translation.X) * inverseDeterminant);
         return result;
     }
 
-    public readonly Vector InverseRotateTranslate(in Vector v)
+    public readonly Vector InverseRotateTranslate(in Vector point)
     {
-        float x = v.X - Translation.X;
-        float y = v.Y - Translation.Y;
-        float z = v.Z - Translation.Z;
+        float x = point.X - Translation.X;
+        float y = point.Y - Translation.Y;
+        float z = point.Z - Translation.Z;
         return new Vector(
             Orientation.M00 * x + Orientation.M10 * y + Orientation.M20 * z,
             Orientation.M01 * x + Orientation.M11 * y + Orientation.M21 * z,
@@ -77,22 +77,22 @@ public struct Transform
     public readonly Transform Inverse() =>
         new(Orientation.Transpose(), -Matrix3.TransposeMultiply(Orientation, Translation));
 
-    public readonly Vector Rotate(in Vector v) => Orientation * v;
+    public readonly Vector Rotate(in Vector direction) => Orientation * direction;
 
-    public readonly Vector RotateTranslate(in Vector v) => new(
-        Orientation.M00 * v.X + Orientation.M01 * v.Y + Orientation.M02 * v.Z + Translation.X,
-        Orientation.M10 * v.X + Orientation.M11 * v.Y + Orientation.M12 * v.Z + Translation.Y,
-        Orientation.M20 * v.X + Orientation.M21 * v.Y + Orientation.M22 * v.Z + Translation.Z);
+    public readonly Vector RotateTranslate(in Vector point) => new(
+        Orientation.M00 * point.X + Orientation.M01 * point.Y + Orientation.M02 * point.Z + Translation.X,
+        Orientation.M10 * point.X + Orientation.M11 * point.Y + Orientation.M12 * point.Z + Translation.Y,
+        Orientation.M20 * point.X + Orientation.M21 * point.Y + Orientation.M22 * point.Z + Translation.Z);
 
-    public static Vector operator *(in Transform t, in Vector v) => t.RotateTranslate(v);
+    public static Vector operator *(in Transform transform, in Vector point) => transform.RotateTranslate(point);
 
     public static Transform operator *(in Transform left, in Transform right)
     {
-        ref readonly Matrix3 a = ref left.Orientation;
+        ref readonly Matrix3 leftOrientation = ref left.Orientation;
         ref readonly Vector translation = ref right.Translation;
-        return new Transform(a * right.Orientation, new Vector(
-            a.M00 * translation.X + a.M01 * translation.Y + a.M02 * translation.Z + left.Translation.X,
-            a.M10 * translation.X + a.M11 * translation.Y + a.M12 * translation.Z + left.Translation.Y,
-            a.M20 * translation.X + a.M21 * translation.Y + a.M22 * translation.Z + left.Translation.Z));
+        return new Transform(leftOrientation * right.Orientation, new Vector(
+            leftOrientation.M00 * translation.X + leftOrientation.M01 * translation.Y + leftOrientation.M02 * translation.Z + left.Translation.X,
+            leftOrientation.M10 * translation.X + leftOrientation.M11 * translation.Y + leftOrientation.M12 * translation.Z + left.Translation.Y,
+            leftOrientation.M20 * translation.X + leftOrientation.M21 * translation.Y + leftOrientation.M22 * translation.Z + left.Translation.Z));
     }
 }

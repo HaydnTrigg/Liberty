@@ -1,211 +1,211 @@
 using System;
-using System.Collections.Generic;
 using Liberty.Engine.Mathematics;
-using Liberty.Platform;
-using static Liberty.Physics.PhysicsMath;
+using Liberty.Physics.Collisions;
+using Liberty.Physics.CompactBuilder;
+using Liberty.Physics.Simulation;
+using Liberty.Physics.Utility;
 
-namespace Liberty.Physics;
+namespace Liberty.Physics.World;
 
-public sealed class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident, IVP_Collision_Filter, IVP_Listener_Object,
-	IVP_Listener_Collision
+public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollisionListener
 {
-	internal static IVP_Material? material;
+	internal static Material? s_material;
 
-	private static int worlds;
+	private static int s_worldCount;
 
-	internal IVP_Environment? environment;
-	private readonly object? user;
-	private readonly double minTimeBetweenCollisions;
+	internal PhysicsEnvironment? _environment;
+	private readonly object? _user;
+	private readonly double _minTimeBetweenCollisions;
+	private readonly CollisionGroupFilter _groupFilter = new();
 
 	private PhysicsWorld(object? user, double minTimeBetweenCollisions)
 	{
-		this.user = user;
-		this.minTimeBetweenCollisions = minTimeBetweenCollisions;
+		_user = user;
+		_minTimeBetweenCollisions = minTimeBetweenCollisions;
 	}
-
 
 	public static int RandomSeed
 	{
-		get => ivp_srand_read();
-		set => ivp_srand(value);
+		get => PhysicsRandom.GetSeed();
+		set => PhysicsRandom.SetSeed(value);
 	}
 
-	public void event_object_deleted(IVP_Event_Object e)
+	void IObjectListener.EventObjectDeleted(ObjectEvent objectEvent)
 	{
-		PhysicsCallbacks.ObjectEvent(user, e.real_object.client_data, PhysicsObjectEvent.Deleted);
+		PhysicsCallbacks.ObjectEvent(_user, objectEvent.RealObject.ClientData, PhysicsObjectEvent.Deleted);
 	}
 
-	public void event_object_revived(IVP_Event_Object e)
+	void IObjectListener.EventObjectRevived(ObjectEvent objectEvent)
 	{
-		PhysicsCallbacks.ObjectEvent(user, e.real_object.client_data, PhysicsObjectEvent.Revived);
+		PhysicsCallbacks.ObjectEvent(_user, objectEvent.RealObject.ClientData, PhysicsObjectEvent.Revived);
 	}
 
-	public void event_object_frozen(IVP_Event_Object e)
+	void IObjectListener.EventObjectFrozen(ObjectEvent objectEvent)
 	{
-		PhysicsCallbacks.ObjectEvent(user, e.real_object.client_data, PhysicsObjectEvent.Frozen);
+		PhysicsCallbacks.ObjectEvent(_user, objectEvent.RealObject.ClientData, PhysicsObjectEvent.Frozen);
 	}
 
-	public void event_post_collision(IVP_Event_Collision e)
+	void ICollisionListener.EventPostCollision(CollisionEvent collisionEvent)
 	{
-		if (e.d_time_since_last_collision <= minTimeBetweenCollisions)
+		if (collisionEvent.TimeSinceLastCollision <= _minTimeBetweenCollisions)
 		{
 			return;
 		}
 
-		IVP_Contact_Situation situation = e.contact_situation;
+		ContactSituation situation = collisionEvent.ContactSituation;
 		PhysicsCollision collision = default;
-		collision.UserA = situation.objects[0].client_data;
-		collision.UserB = situation.objects[1].client_data;
-		if (collision.UserA != null && collision.UserB != null)
+		collision.FirstUser = situation.Objects[0].ClientData;
+		collision.SecondUser = situation.Objects[1].ClientData;
+		if (collision.FirstUser != null && collision.SecondUser != null)
 		{
-			IVP_Compact_Edge edge = situation.compact_edges[0];
-			collision.PartA = edge.get_start_point(edge.get_compact_ledge()).get_client_data();
-			edge = situation.compact_edges[1];
-			collision.PartB = edge.get_start_point(edge.get_compact_ledge()).get_client_data();
-			collision.Position = ToVector(situation.contact_point_ws);
-			collision.Normal = ToVector(situation.surf_normal);
-			collision.Speed = ToVector(situation.speed);
+			CompactEdge edge = situation.CompactEdges[0];
+			collision.FirstPart = edge.GetStartPoint(edge.GetCompactLedge()).GetClientData();
+			edge = situation.CompactEdges[1];
+			collision.SecondPart = edge.GetStartPoint(edge.GetCompactLedge()).GetClientData();
+			collision.Position = PhysicsMath.ToVector(situation.ContactPointWorldSpace);
+			collision.Normal = PhysicsMath.ToVector(situation.SurfaceNormal);
+			collision.Speed = PhysicsMath.ToVector(situation.Speed);
 		}
-		PhysicsCallbacks.Collision(user, in collision);
+		PhysicsCallbacks.Collision(_user, in collision);
 	}
 
-	public new bool check_objects_for_collision_detection(IVP_Real_Object object0, IVP_Real_Object object1)
+	bool ICollisionFilter.CheckObjectsForCollisionDetection(RealObject firstObject, RealObject secondObject)
 	{
-		bool result = base.check_objects_for_collision_detection(object0, object1);
-		if (result)
+		bool groupsCollide = _groupFilter.CheckObjectsForCollisionDetection(firstObject, secondObject);
+		if (groupsCollide)
 		{
-			return PhysicsCallbacks.Filter(object0.client_data, object1.client_data);
+			return PhysicsCallbacks.Filter(firstObject.ClientData, secondObject.ClientData);
 		}
-		return result;
+		return groupsCollide;
 	}
 
-	public override void environment_will_be_deleted()
+	void ICollisionFilter.EnvironmentWillBeDeleted()
 	{
-		this.environment = null;
+		_environment = null;
 	}
 
-	public static PhysicsWorld Create(PhysicsWorldParms parms, object? user)
+	public static PhysicsWorld Create(PhysicsWorldParameters parameters, object? user)
 	{
-		if (material == null)
+		if (s_material == null)
 		{
-			material = new IVP_Material_Simple((IVP_DOUBLE)parms.Friction, (IVP_DOUBLE)parms.Elasticity);
+			s_material = new SimpleMaterial((float)parameters.Friction, (float)parameters.Elasticity);
 		}
 
-		PhysicsWorld world = new(user, parms.MinTimeBetweenCollisions);
-		IVP_Application_Environment appl_env = new();
-		appl_env.collision_filter = world;
-		IVP_Environment environment = IVP_Environment_Manager.get_environment_manager().create_environment(appl_env);
-		world.environment = environment;
-		ivp_mindist_settings.max_spawned_mindist_count = parms.MaxSpawnedMindists;
-		environment.set_delta_PSI_time(1.0f / parms.SimRate);
+		PhysicsWorld world = new(user, parameters.MinTimeBetweenCollisions);
+		ApplicationEnvironment applicationEnvironment = new();
+		applicationEnvironment.CollisionFilter = world;
+		PhysicsEnvironment environment = EnvironmentManager.GetEnvironmentManager().CreateEnvironment(applicationEnvironment);
+		world._environment = environment;
+		MinDistanceSettings.Instance.MaxSpawnedMinDistanceCount = parameters.MaxSpawnedMinDistances;
+		environment.SetDeltaPsiTime(1.0f / parameters.SimulationRate);
 
-		IVP_Range_Manager range_manager = environment.get_range_manager();
-		range_manager.look_ahead_time_world = parms.LookAheadWorld[0];
-		range_manager.look_ahead_max_radius_world = parms.LookAheadWorld[1];
-		range_manager.look_ahead_min_distance_world = parms.LookAheadWorld[2];
-		range_manager.look_ahead_max_distance_world = parms.LookAheadWorld[3];
-		range_manager.look_ahead_min_seconds_world = parms.LookAheadWorld[4];
-		range_manager.look_ahead_time_intra = parms.LookAheadIntra[0];
-		range_manager.look_ahead_max_radius_intra = parms.LookAheadIntra[1];
-		range_manager.look_ahead_min_distance_intra = parms.LookAheadIntra[2];
-		range_manager.look_ahead_max_distance_intra = parms.LookAheadIntra[3];
-		range_manager.look_ahead_min_seconds_intra = parms.LookAheadIntra[4];
+		RangeManager rangeManager = environment.GetRangeManager();
+		rangeManager.LookAheadTimeWorld = parameters.LookAheadWorld[0];
+		rangeManager.LookAheadRadiusFactorWorld = parameters.LookAheadWorld[1];
+		rangeManager.LookAheadMinDistanceWorld = parameters.LookAheadWorld[2];
+		rangeManager.LookAheadMaxDistanceWorld = parameters.LookAheadWorld[3];
+		rangeManager.LookAheadMinSecondsWorld = parameters.LookAheadWorld[4];
+		rangeManager.LookAheadTimeIntra = parameters.LookAheadIntra[0];
+		rangeManager.LookAheadRadiusFactorIntra = parameters.LookAheadIntra[1];
+		rangeManager.LookAheadMinDistanceIntra = parameters.LookAheadIntra[2];
+		rangeManager.LookAheadMaxDistanceIntra = parameters.LookAheadIntra[3];
+		rangeManager.LookAheadMinSecondsIntra = parameters.LookAheadIntra[4];
 
-		IVP_U_Point gravity = new IVP_U_Point(0.0f, 0.0f, 0.0f);
-		environment.set_gravity(ref gravity);
-		environment.add_listener_object_global(world);
-		environment.add_listener_collision_global(world);
+		FloatPoint gravity = new FloatPoint(0.0f, 0.0f, 0.0f);
+		environment.SetGravity(ref gravity);
+		environment.AddGlobalObjectListener(world);
+		environment.AddGlobalCollisionListener(world);
 
-		IVP_Anomaly_Limits limits = environment.get_anomaly_limits();
-		limits.max_velocity = parms.MaxVelocity;
-		limits.max_angular_velocity_per_psi = parms.MaxAngularVelocityPerPsi;
+		AnomalyLimits limits = environment.GetAnomalyLimits();
+		limits.MaxVelocity = parameters.MaxVelocity;
+		limits.MaxAngularVelocityPerPsi = parameters.MaxAngularVelocityPerPsi;
 
-		worlds++;
+		s_worldCount++;
 		return world;
 	}
 
 	public void Destroy()
 	{
-		environment!.Delete();
-		if (--worlds == 0)
+		_environment!.Delete();
+		if (--s_worldCount == 0)
 		{
-			material = null;
-			IVP_SurfaceBuilder_Pointsoup.cleanup();
+			s_material = null;
+			PointSoupSurfaceBuilder.Cleanup();
 		}
 	}
 
-	public void Simulate(float delta)
+	public void Simulate(float deltaTime)
 	{
-		environment!.simulate_variable_time_step(delta);
+		_environment!.SimulateVariableTimeStep(deltaTime);
 	}
 
-	public double Time => environment!.get_current_time().get_time();
+	public double Time => _environment!.GetCurrentTime().GetTime();
 
 	public int RayHits(in Vector start, in Vector direction, float length, Span<PhysicsRayHit> hits)
 	{
-		IVP_Ray_Solver_Template templ = new();
-		SetupRay(templ, start, direction, length);
-		IVP_Ray_Solver_Min_Hash solver = new(templ);
-		solver.check_ray_against_all_objects_in_sim(environment!);
-		return CollectRayHits(solver.get_result_min_hash(), hits);
+		RaySolverTemplate rayTemplate = new();
+		SetupRay(rayTemplate, start, direction, length);
+		RaySolverMinHash solver = new(rayTemplate);
+		solver.CheckRayAgainstAllObjectsInSimulation(_environment!);
+		return CollectRayHits(solver.GetResultMinHash(), hits);
 	}
 
 	public bool BeamHit(in Vector start, in Vector direction, float length, string group, out PhysicsBeamHit hit)
 	{
 		hit = default;
 
-		IVP_Ray_Solver_Template templ = new();
-		SetupRay(templ, start, direction, length);
-		IVP_Ray_Solver_Min_Hash solver = new(templ);
-		solver.check_ray_against_all_objects_in_sim(environment!);
-		IVP_U_Min_Hash hits = solver.get_result_min_hash();
-		if (hits.counter <= 0)
+		RaySolverTemplate rayTemplate = new();
+		SetupRay(rayTemplate, start, direction, length);
+		RaySolverMinHash solver = new(rayTemplate);
+		solver.CheckRayAgainstAllObjectsInSimulation(_environment!);
+		MinHash hits = solver.GetResultMinHash();
+		if (hits.ElementCount <= 0)
 		{
 			return false;
 		}
 
-		IVP_Ray_Hit? ray_hit;
-		while ((ray_hit = (IVP_Ray_Hit?)hits.find_min_elem()) != null)
+		RayHit? rayHit;
+		while ((rayHit = (RayHit?)hits.FindMinElement()) != null)
 		{
-			IVP_Real_Object @object = ray_hit.hit_real_object;
-			if ((@object.nocoll_group_ident.Length == 0 || group.Length == 0 || @object.nocoll_group_ident != group)
-				&& @object.client_data != null)
+			RealObject hitObject = rayHit.HitRealObject;
+			if ((hitObject.NoCollisionGroupIdentifier.Length == 0 || group.Length == 0 || hitObject.NoCollisionGroupIdentifier != group)
+				&& hitObject.ClientData != null)
 			{
-				float distance = hits.find_min_value();
-				hit.User = @object.client_data;
-				hit.Part = ray_hit.hit_compact_ledge != null ? (uint)ray_hit.hit_compact_ledge.get_client_data() : 0;
+				float distance = hits.FindMinValue();
+				hit.User = hitObject.ClientData;
+				hit.Part = rayHit.HitCompactLedge != null ? (uint)rayHit.HitCompactLedge.GetClientData() : 0;
 				hit.Distance = distance;
 
-				IVP_U_Float_Point normal = default;
-				IVP_Cache_Object cache = @object.get_cache_object();
-				cache.transform_vector_to_world_coords(in ray_hit.hit_surface_direction_os, ref normal);
-				cache.remove_reference();
-				hit.NormalWS = ToVector(normal);
+				FloatPoint normal = default;
+				ObjectCache cache = hitObject.GetCacheObject();
+				cache.TransformVectorToWorldCoords(in rayHit.HitSurfaceDirectionObjectSpace, ref normal);
+				cache.RemoveReference();
+				hit.NormalWorldSpace = PhysicsMath.ToVector(normal);
 
-				IVP_U_Point point = default;
-				point.set(start.X + direction.X * distance, start.Y + direction.Y * distance, start.Z + direction.Z * distance);
-				IVP_U_Float_Point speed = default;
-				@object.get_core().get_surface_speed_ws(in point, ref speed);
-				hit.SurfaceSpeedWS = ToVector(speed);
+				FloatPoint point = default;
+				point.Set(start.X + direction.X * distance, start.Y + direction.Y * distance, start.Z + direction.Z * distance);
+				FloatPoint speed = default;
+				hitObject.GetCore().GetSurfaceSpeedWorld(in point, ref speed);
+				hit.SurfaceSpeedWorldSpace = PhysicsMath.ToVector(speed);
 				return true;
 			}
-			hits.remove_min();
+			hits.RemoveMin();
 		}
 		return false;
 	}
 
-	public int Sphere(in Vector center, float radius, Span<object?> users)
+	public int GetObjectsInSphere(in Vector center, float radius, Span<object?> users)
 	{
-		IVP_Sphere_Solver_Template templ = default;
-		ToIvp(ref templ.center, center);
-		templ.radius = radius;
-		templ.max_traversal_depth = 4;
-		IVP_Sphere_Solver solver = new();
-		solver.check_sphere_against_environment(in templ, environment!);
+		SphereSolverTemplate sphereTemplate = default;
+		PhysicsMath.ToPhysics(ref sphereTemplate.Center, center);
+		sphereTemplate.Radius = radius;
+		sphereTemplate.MaxTraversalDepth = 4;
+		SphereSolver solver = new();
+		solver.CheckSphereAgainstEnvironment(in sphereTemplate, _environment!);
 		int count = 0;
-		for (int i = 0; i < solver.m_intruding_objects.len() && count < users.Length; i++)
+		for (int objectIndex = 0; objectIndex < solver.IntrudingObjects.Count() && count < users.Length; objectIndex++)
 		{
-			object? user = solver.m_intruding_objects.element_at(i).client_data;
+			object? user = solver.IntrudingObjects.ElementAt(objectIndex).ClientData;
 			if (user != null)
 			{
 				users[count++] = user;
@@ -214,60 +214,60 @@ public sealed class PhysicsWorld : IVP_Collision_Filter_Coll_Group_Ident, IVP_Co
 		return count;
 	}
 
-	internal IVP_Ball CreateBall(float radius, IVP_Template_Real_Object templ, in Vector position, in Quaternion orientation)
+	internal Ball CreateBall(float radius, RealObjectTemplate objectTemplate, in Vector position, in Quaternion orientation)
 	{
-		IVP_U_Point ivp_position = default;
-		ToIvp(ref ivp_position, position);
-		IVP_U_Quat rotation = default;
-		ToIvp(ref rotation, orientation);
-		if (templ.material == null)
+		FloatPoint physicsPosition = default;
+		PhysicsMath.ToPhysics(ref physicsPosition, position);
+		FloatQuaternion rotation = default;
+		PhysicsMath.ToPhysics(ref rotation, orientation);
+		if (objectTemplate.DefaultMaterial == null)
 		{
-			templ.material = material;
+			objectTemplate.DefaultMaterial = s_material;
 		}
-		IVP_Template_Ball ball_templ = new();
-		ball_templ.radius = radius;
-		return environment!.create_ball(ball_templ, templ, in rotation, in ivp_position);
+		BallTemplate ballTemplate = new();
+		ballTemplate.Radius = radius;
+		return _environment!.CreateBall(ballTemplate, objectTemplate, in rotation, in physicsPosition);
 	}
 
-	internal IVP_Polygon CreatePolygon(IVP_SurfaceManager surface_manager, IVP_Template_Real_Object templ, in Vector position,
+	internal Polygon CreatePolygon(SurfaceManager surfaceManager, RealObjectTemplate objectTemplate, in Vector position,
 		in Quaternion orientation)
 	{
-		IVP_U_Point ivp_position = default;
-		ToIvp(ref ivp_position, position);
-		IVP_U_Quat rotation = default;
-		ToIvp(ref rotation, orientation);
-		if (templ.material == null)
+		FloatPoint physicsPosition = default;
+		PhysicsMath.ToPhysics(ref physicsPosition, position);
+		FloatQuaternion rotation = default;
+		PhysicsMath.ToPhysics(ref rotation, orientation);
+		if (objectTemplate.DefaultMaterial == null)
 		{
-			templ.material = material;
+			objectTemplate.DefaultMaterial = s_material;
 		}
-		return environment!.create_polygon(surface_manager, templ, in rotation, in ivp_position);
+		return _environment!.CreatePolygon(surfaceManager, objectTemplate, in rotation, in physicsPosition);
 	}
 
-	internal static void SetupRay(IVP_Ray_Solver_Template templ, in Vector start, in Vector direction, float length)
+	internal static void SetupRay(RaySolverTemplate rayTemplate, in Vector start, in Vector direction, float length)
 	{
-		templ.ray_flags = IVP_RAY_SOLVER_ALL;
-		templ.ray_length = length;
-		ToIvp(ref templ.ray_start_point, start);
-		templ.ray_normized_direction.set(direction.X, direction.Y, direction.Z);
+		rayTemplate.RayFlags = RaySolverFlags.All;
+		rayTemplate.RayLength = length;
+		PhysicsMath.ToPhysics(ref rayTemplate.RayStartPoint, start);
+		rayTemplate.RayNormalizedDirection.Set(direction.X, direction.Y, direction.Z);
 	}
 
-	internal static int CollectRayHits(IVP_U_Min_Hash result, Span<PhysicsRayHit> hits)
+	internal static int CollectRayHits(MinHash resultHash, Span<PhysicsRayHit> hits)
 	{
 		int count = 0;
-		IVP_Ray_Hit? hit;
-		while ((hit = (IVP_Ray_Hit?)result.find_min_elem()) != null && count < hits.Length)
+		RayHit? hit;
+		while ((hit = (RayHit?)resultHash.FindMinElement()) != null && count < hits.Length)
 		{
-			object? user = hit.hit_real_object.client_data;
+			object? user = hit.HitRealObject.ClientData;
 			if (user != null)
 			{
 				ref PhysicsRayHit output = ref hits[count++];
 				output = default;
 				output.User = user;
-				output.Distance = hit.hit_distance;
-				output.NormalOS = ToVector(hit.hit_surface_direction_os);
-				output.Part = hit.hit_compact_ledge != null ? (uint)hit.hit_compact_ledge.get_client_data() : 0;
+				output.Distance = hit.HitDistance;
+				output.NormalObjectSpace = PhysicsMath.ToVector(hit.HitSurfaceDirectionObjectSpace);
+				output.Part = hit.HitCompactLedge != null ? (uint)hit.HitCompactLedge.GetClientData() : 0;
 			}
-			result.remove(hit);
+			resultHash.Remove(hit);
 		}
 		return count;
 	}

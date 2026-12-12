@@ -3,333 +3,324 @@ using Liberty.Platform;
 
 namespace Liberty.Rendering.Characters;
 
-internal sealed class IKVector(int length)
-{
-    public readonly float[] D = new float[IKMatrix.MaximumDimension];
-
-    public int Length = length;
-
-    public float this[int index] => D[index];
-}
-
 internal sealed class IKMatrix(int rows, int columns)
 {
     public const int MaximumDimension = 12;
 
-    public readonly float[,] D = new float[MaximumDimension, MaximumDimension];
+    public readonly float[,] Elements = new float[MaximumDimension, MaximumDimension];
 
-    public int M = rows;
+    public int Rows = rows;
 
-    public int N = columns;
+    public int Columns = columns;
 
     public IKMatrix Copy()
     {
-        IKMatrix copy = new(M, N);
-        Array.Copy(D, copy.D, D.Length);
+        IKMatrix copy = new(Rows, Columns);
+        Array.Copy(Elements, copy.Elements, Elements.Length);
         return copy;
     }
 
     public void GetTranspose(IKMatrix result)
     {
-        result.M = N;
-        result.N = M;
-        for (int i = 0; i < M; i++)
+        result.Rows = Columns;
+        result.Columns = Rows;
+        for (int row = 0; row < Rows; row++)
         {
-            for (int j = 0; j < N; j++)
+            for (int column = 0; column < Columns; column++)
             {
-                result.D[j, i] = D[i, j];
+                result.Elements[column, row] = Elements[row, column];
             }
         }
     }
 
-    private static double Sqr(float a) => a == 0.0f ? 0.0 : a * a;
+    private static double Square(float value) => value == 0.0f ? 0.0 : value * value;
 
-    private static float Sign(float a, float b) => b >= 0.0f ? (float)Math.Abs((double)a) : (float)-Math.Abs((double)a);
+    private static float Sign(float magnitude, float signSource) => signSource >= 0.0f ? (float)Math.Abs((double)magnitude) : (float)-Math.Abs((double)magnitude);
 
-    private static float Max(float a, float b) => a > b ? a : b;
+    private static float Max(float first, float second) => first > second ? first : second;
 
-    private static bool Vanishes(float a, float b)
+    private static bool Vanishes(float term, float reference)
     {
-        float sum = a + b;
-        return sum == b;
+        float sum = term + reference;
+        return sum == reference;
     }
 
-    private static double Abs(float a) => Math.Abs((double)a);
+    private static double Abs(float value) => Math.Abs((double)value);
 
-    private static float Pythag(float a, float b)
+    private static float Hypotenuse(float first, float second)
     {
-        float absa = (float)Abs(a);
-        float absb = (float)Abs(b);
-        if (absa > absb)
+        float absoluteFirst = (float)Abs(first);
+        float absoluteSecond = (float)Abs(second);
+        if (absoluteFirst > absoluteSecond)
         {
-            return (float)(absa * Math.Sqrt(1.0 + Sqr(absb / absa)));
+            return (float)(absoluteFirst * Math.Sqrt(1.0 + Square(absoluteSecond / absoluteFirst)));
         }
-        return (float)(absb == 0.0 ? 0.0 : absb * Math.Sqrt(1.0 + Sqr(absa / absb)));
+        return (float)(absoluteSecond == 0.0 ? 0.0 : absoluteSecond * Math.Sqrt(1.0 + Square(absoluteFirst / absoluteSecond)));
     }
 
-    public bool Svdcmp(IKMatrix u, IKVector w, IKMatrix v)
+    public bool DecomposeSingularValues(IKMatrix left, IKVector singularValues, IKMatrix right)
     {
-        int m = M;
-        int n = N;
-        float[,] a = u.D;
-        float[,] vd = v.D;
-        float[] wd = w.D;
-        int i, its, j, jj, k, l = 0, nm = 0;
+        int rowCount = Rows;
+        int columnCount = Columns;
+        float[,] leftElements = left.Elements;
+        float[,] rightElements = right.Elements;
+        float[] diagonal = singularValues.Elements;
+        int i, iteration, j, jj, k, l = 0, nm = 0;
         float c, f, g, h, s, x, y, z;
-        bool flag;
+        bool needsCancellation;
 
-        float[] rv1 = new float[MaximumDimension];
+        float[] superdiagonal = new float[MaximumDimension];
 
         float scale;
-        float anorm;
-        g = scale = anorm = 0.0f;
-        for (i = 0; i < n; i++)
+        float norm;
+        g = scale = norm = 0.0f;
+        for (i = 0; i < columnCount; i++)
         {
             l = i + 1;
-            rv1[i] = scale * g;
+            superdiagonal[i] = scale * g;
             g = s = scale = 0.0f;
-            if (i < m)
+            if (i < rowCount)
             {
-                for (k = i; k < m; k++)
+                for (k = i; k < rowCount; k++)
                 {
-                    scale = (float)(scale + Abs(a[k, i]));
+                    scale = (float)(scale + Abs(leftElements[k, i]));
                 }
                 if (scale != 0)
                 {
-                    for (k = i; k < m; k++)
+                    for (k = i; k < rowCount; k++)
                     {
-                        a[k, i] /= scale;
-                        s += a[k, i] * a[k, i];
+                        leftElements[k, i] /= scale;
+                        s += leftElements[k, i] * leftElements[k, i];
                     }
-                    f = a[i, i];
+                    f = leftElements[i, i];
                     g = -Sign((float)Math.Sqrt(s), f);
                     h = f * g - s;
-                    a[i, i] = f - g;
-                    for (j = l; j < n; j++)
+                    leftElements[i, i] = f - g;
+                    for (j = l; j < columnCount; j++)
                     {
-                        for (s = 0.0f, k = i; k < m; k++)
+                        for (s = 0.0f, k = i; k < rowCount; k++)
                         {
-                            s += a[k, i] * a[k, j];
+                            s += leftElements[k, i] * leftElements[k, j];
                         }
                         f = s / h;
-                        for (k = i; k < m; k++)
+                        for (k = i; k < rowCount; k++)
                         {
-                            a[k, j] += f * a[k, i];
+                            leftElements[k, j] += f * leftElements[k, i];
                         }
                     }
-                    for (k = i; k < m; k++)
+                    for (k = i; k < rowCount; k++)
                     {
-                        a[k, i] *= scale;
+                        leftElements[k, i] *= scale;
                     }
                 }
             }
-            wd[i] = scale * g;
+            diagonal[i] = scale * g;
             g = s = scale = 0.0f;
-            if (i < m && i != n)
+            if (i < rowCount && i != columnCount)
             {
-                for (k = l; k < n; k++)
+                for (k = l; k < columnCount; k++)
                 {
-                    scale = (float)(scale + Abs(a[i, k]));
+                    scale = (float)(scale + Abs(leftElements[i, k]));
                 }
                 if (scale != 0)
                 {
-                    for (k = l; k < n; k++)
+                    for (k = l; k < columnCount; k++)
                     {
-                        a[i, k] /= scale;
-                        s += a[i, k] * a[i, k];
+                        leftElements[i, k] /= scale;
+                        s += leftElements[i, k] * leftElements[i, k];
                     }
-                    f = a[i, l];
+                    f = leftElements[i, l];
                     g = -Sign((float)Math.Sqrt(s), f);
                     h = f * g - s;
-                    a[i, l] = f - g;
-                    for (k = l; k < n; k++)
+                    leftElements[i, l] = f - g;
+                    for (k = l; k < columnCount; k++)
                     {
-                        rv1[k] = a[i, k] / h;
+                        superdiagonal[k] = leftElements[i, k] / h;
                     }
-                    for (j = l; j < m; j++)
+                    for (j = l; j < rowCount; j++)
                     {
-                        for (s = 0.0f, k = l; k < n; k++)
+                        for (s = 0.0f, k = l; k < columnCount; k++)
                         {
-                            s += a[j, k] * a[i, k];
+                            s += leftElements[j, k] * leftElements[i, k];
                         }
-                        for (k = l; k < n; k++)
+                        for (k = l; k < columnCount; k++)
                         {
-                            a[j, k] += s * rv1[k];
+                            leftElements[j, k] += s * superdiagonal[k];
                         }
                     }
-                    for (k = l; k < n; k++)
+                    for (k = l; k < columnCount; k++)
                     {
-                        a[i, k] *= scale;
+                        leftElements[i, k] *= scale;
                     }
                 }
             }
-            anorm = Max(anorm, (float)(Abs(wd[i]) + Abs(rv1[i])));
+            norm = Max(norm, (float)(Abs(diagonal[i]) + Abs(superdiagonal[i])));
         }
 
-        for (i = n - 1; i >= 0; i--)
+        for (i = columnCount - 1; i >= 0; i--)
         {
             if (g != 0)
             {
-                for (j = l; j < n; j++)
+                for (j = l; j < columnCount; j++)
                 {
-                    vd[j, i] = (a[i, j] / a[i, l]) / g;
+                    rightElements[j, i] = (leftElements[i, j] / leftElements[i, l]) / g;
                 }
-                for (j = l; j < n; j++)
+                for (j = l; j < columnCount; j++)
                 {
-                    for (s = 0.0f, k = l; k < n; k++)
+                    for (s = 0.0f, k = l; k < columnCount; k++)
                     {
-                        s += a[i, k] * vd[k, j];
+                        s += leftElements[i, k] * rightElements[k, j];
                     }
-                    for (k = l; k < n; k++)
+                    for (k = l; k < columnCount; k++)
                     {
-                        vd[k, j] += s * vd[k, i];
+                        rightElements[k, j] += s * rightElements[k, i];
                     }
                 }
             }
-            for (j = l; j < n; j++)
+            for (j = l; j < columnCount; j++)
             {
-                vd[i, j] = vd[j, i] = 0.0f;
+                rightElements[i, j] = rightElements[j, i] = 0.0f;
             }
-            vd[i, i] = 1.0f;
-            g = rv1[i];
+            rightElements[i, i] = 1.0f;
+            g = superdiagonal[i];
             l = i;
         }
 
-        for (i = Math.Min(m, n) - 1; i >= 0; i--)
+        for (i = Math.Min(rowCount, columnCount) - 1; i >= 0; i--)
         {
             l = i + 1;
-            g = wd[i];
-            for (j = l; j < n; j++)
+            g = diagonal[i];
+            for (j = l; j < columnCount; j++)
             {
-                a[i, j] = 0.0f;
+                leftElements[i, j] = 0.0f;
             }
             if (g != 0)
             {
                 g = (float)(1.0 / g);
-                for (j = l; j < n; j++)
+                for (j = l; j < columnCount; j++)
                 {
-                    for (s = 0.0f, k = l; k < m; k++)
+                    for (s = 0.0f, k = l; k < rowCount; k++)
                     {
-                        s += a[k, i] * a[k, j];
+                        s += leftElements[k, i] * leftElements[k, j];
                     }
-                    f = (s / a[i, i]) * g;
-                    for (k = i; k < m; k++)
+                    f = (s / leftElements[i, i]) * g;
+                    for (k = i; k < rowCount; k++)
                     {
-                        a[k, j] += f * a[k, i];
+                        leftElements[k, j] += f * leftElements[k, i];
                     }
                 }
-                for (j = i; j < m; j++)
+                for (j = i; j < rowCount; j++)
                 {
-                    a[j, i] *= g;
+                    leftElements[j, i] *= g;
                 }
             }
             else
             {
-                for (j = i; j < m; j++)
+                for (j = i; j < rowCount; j++)
                 {
-                    a[j, i] = 0.0f;
+                    leftElements[j, i] = 0.0f;
                 }
             }
-            ++a[i, i];
+            ++leftElements[i, i];
         }
 
-        for (k = n - 1; k >= 0; k--)
+        for (k = columnCount - 1; k >= 0; k--)
         {
-            for (its = 1; its <= 30; its++)
+            for (iteration = 1; iteration <= 30; iteration++)
             {
-                flag = true;
+                needsCancellation = true;
                 for (l = k; l >= 0; l--)
                 {
                     nm = l - 1;
-                    if (Vanishes((float)Abs(rv1[l]), anorm))
+                    if (Vanishes((float)Abs(superdiagonal[l]), norm))
                     {
-                        flag = false;
+                        needsCancellation = false;
                         break;
                     }
-                    if (Vanishes((float)Abs(wd[nm]), anorm))
+                    if (Vanishes((float)Abs(diagonal[nm]), norm))
                     {
                         break;
                     }
                 }
-                if (flag)
+                if (needsCancellation)
                 {
                     c = 0.0f;
                     s = 1.0f;
                     for (i = l; i <= k; i++)
                     {
-                        f = s * rv1[i];
-                        rv1[i] = c * rv1[i];
-                        if (Vanishes((float)Abs(f), anorm))
+                        f = s * superdiagonal[i];
+                        superdiagonal[i] = c * superdiagonal[i];
+                        if (Vanishes((float)Abs(f), norm))
                         {
                             break;
                         }
-                        g = wd[i];
-                        h = Pythag(f, g);
-                        wd[i] = h;
+                        g = diagonal[i];
+                        h = Hypotenuse(f, g);
+                        diagonal[i] = h;
                         h = (float)(1.0 / h);
                         c = g * h;
                         s = -f * h;
-                        for (j = 0; j < m; j++)
+                        for (j = 0; j < rowCount; j++)
                         {
-                            y = a[j, nm];
-                            z = a[j, i];
-                            a[j, nm] = y * c + z * s;
-                            a[j, i] = z * c - y * s;
+                            y = leftElements[j, nm];
+                            z = leftElements[j, i];
+                            leftElements[j, nm] = y * c + z * s;
+                            leftElements[j, i] = z * c - y * s;
                         }
                     }
                 }
-                z = wd[k];
+                z = diagonal[k];
                 if (l == k)
                 {
                     if (z < 0.0)
                     {
-                        wd[k] = -z;
-                        for (j = 0; j < n; j++)
+                        diagonal[k] = -z;
+                        for (j = 0; j < columnCount; j++)
                         {
-                            vd[j, k] = -vd[j, k];
+                            rightElements[j, k] = -rightElements[j, k];
                         }
                     }
                     break;
                 }
-                if (its == 30)
+                if (iteration == 30)
                 {
                     return false;
                 }
 
-                x = wd[l];
+                x = diagonal[l];
                 nm = k - 1;
-                y = wd[nm];
-                g = rv1[nm];
-                h = rv1[k];
+                y = diagonal[nm];
+                g = superdiagonal[nm];
+                h = superdiagonal[k];
                 f = (float)(((y - z) * (y + z) + (g - h) * (g + h)) / (2.0 * h * y));
-                g = Pythag(f, 1.0f);
+                g = Hypotenuse(f, 1.0f);
                 f = ((x - z) * (x + z) + h * ((y / (f + Sign(g, f))) - h)) / x;
 
                 c = s = 1.0f;
                 for (j = l; j <= nm; j++)
                 {
                     i = j + 1;
-                    g = rv1[i];
-                    y = wd[i];
+                    g = superdiagonal[i];
+                    y = diagonal[i];
                     h = s * g;
                     g = c * g;
-                    z = Pythag(f, h);
-                    rv1[j] = z;
+                    z = Hypotenuse(f, h);
+                    superdiagonal[j] = z;
                     c = f / z;
                     s = h / z;
                     f = x * c + g * s;
                     g = g * c - x * s;
                     h = y * s;
                     y *= c;
-                    for (jj = 0; jj < n; jj++)
+                    for (jj = 0; jj < columnCount; jj++)
                     {
-                        x = vd[jj, j];
-                        z = vd[jj, i];
-                        vd[jj, j] = x * c + z * s;
-                        vd[jj, i] = z * c - x * s;
+                        x = rightElements[jj, j];
+                        z = rightElements[jj, i];
+                        rightElements[jj, j] = x * c + z * s;
+                        rightElements[jj, i] = z * c - x * s;
                     }
-                    z = Pythag(f, h);
-                    wd[j] = z;
+                    z = Hypotenuse(f, h);
+                    diagonal[j] = z;
                     if (z != 0)
                     {
                         z = (float)(1.0 / z);
@@ -338,17 +329,17 @@ internal sealed class IKMatrix(int rows, int columns)
                     }
                     f = c * g + s * y;
                     x = c * y - s * g;
-                    for (jj = 0; jj < m; jj++)
+                    for (jj = 0; jj < rowCount; jj++)
                     {
-                        y = a[jj, j];
-                        z = a[jj, i];
-                        a[jj, j] = y * c + z * s;
-                        a[jj, i] = z * c - y * s;
+                        y = leftElements[jj, j];
+                        z = leftElements[jj, i];
+                        leftElements[jj, j] = y * c + z * s;
+                        leftElements[jj, i] = z * c - y * s;
                     }
                 }
-                rv1[l] = 0.0f;
-                rv1[k] = f;
-                wd[k] = x;
+                superdiagonal[l] = 0.0f;
+                superdiagonal[k] = f;
+                diagonal[k] = x;
             }
         }
 
@@ -357,84 +348,84 @@ internal sealed class IKMatrix(int rows, int columns)
 
     public void GetPseudoInverse(IKMatrix result)
     {
-        result.M = N;
-        result.N = M;
+        result.Rows = Columns;
+        result.Columns = Rows;
 
-        IKVector w = new(N);
-        IKMatrix v = new(N, N);
-        IKMatrix u = Copy();
+        IKVector singularValues = new(Columns);
+        IKMatrix right = new(Columns, Columns);
+        IKMatrix left = Copy();
 
-        if (!Svdcmp(u, w, v))
+        if (!DecomposeSingularValues(left, singularValues, right))
         {
             Log.Warning("svdcmp: didnt approach a finite soln.");
         }
 
-        for (int i = 0; i < w.Length; i++)
+        for (int valueIndex = 0; valueIndex < singularValues.Length; valueIndex++)
         {
-            w.D[i] = w.D[i] < 1e-6 ? 0 : (float)(1.0 / w.D[i]);
+            singularValues.Elements[valueIndex] = singularValues.Elements[valueIndex] < 1e-6 ? 0 : (float)(1.0 / singularValues.Elements[valueIndex]);
         }
 
-        IKMatrix vw = new(v.M, v.N);
-        MultiplyByDiagonal(v, w, vw);
-        MultiplyByTranspose(vw, u, result);
+        IKMatrix rightScaled = new(right.Rows, right.Columns);
+        MultiplyByDiagonal(right, singularValues, rightScaled);
+        MultiplyByTranspose(rightScaled, left, result);
     }
 
-    public static void MultiplyByDiagonal(IKMatrix m, IKVector v, IKMatrix result)
+    public static void MultiplyByDiagonal(IKMatrix matrix, IKVector diagonal, IKMatrix result)
     {
-        result.M = m.M;
-        result.N = m.N;
-        for (int i = 0; i < m.M; i++)
+        result.Rows = matrix.Rows;
+        result.Columns = matrix.Columns;
+        for (int row = 0; row < matrix.Rows; row++)
         {
-            for (int j = 0; j < m.N; j++)
+            for (int column = 0; column < matrix.Columns; column++)
             {
-                result.D[i, j] = m.D[i, j] * v.D[j];
+                result.Elements[row, column] = matrix.Elements[row, column] * diagonal.Elements[column];
             }
         }
     }
 
-    public static void MultiplyByTranspose(IKMatrix m1, IKMatrix m2, IKMatrix result)
+    public static void MultiplyByTranspose(IKMatrix left, IKMatrix right, IKMatrix result)
     {
-        result.M = m1.M;
-        result.N = m2.M;
-        for (int i = 0; i < m1.M; i++)
+        result.Rows = left.Rows;
+        result.Columns = right.Rows;
+        for (int row = 0; row < left.Rows; row++)
         {
-            for (int j = 0; j < m2.N; j++)
+            for (int column = 0; column < right.Columns; column++)
             {
-                result.D[i, j] = 0;
-                for (int k = 0; k < m1.N; k++)
+                result.Elements[row, column] = 0;
+                for (int inner = 0; inner < left.Columns; inner++)
                 {
-                    result.D[i, j] += m1.D[i, k] * m2.D[j, k];
+                    result.Elements[row, column] += left.Elements[row, inner] * right.Elements[column, inner];
                 }
             }
         }
     }
 
-    public static void Multiply(IKMatrix m1, IKMatrix m2, IKMatrix result)
+    public static void Multiply(IKMatrix left, IKMatrix right, IKMatrix result)
     {
-        result.M = m1.M;
-        result.N = m2.N;
-        for (int i = 0; i < m1.M; i++)
+        result.Rows = left.Rows;
+        result.Columns = right.Columns;
+        for (int row = 0; row < left.Rows; row++)
         {
-            for (int j = 0; j < m2.N; j++)
+            for (int column = 0; column < right.Columns; column++)
             {
-                result.D[i, j] = 0;
-                for (int k = 0; k < m1.N; k++)
+                result.Elements[row, column] = 0;
+                for (int inner = 0; inner < left.Columns; inner++)
                 {
-                    result.D[i, j] += m1.D[i, k] * m2.D[k, j];
+                    result.Elements[row, column] += left.Elements[row, inner] * right.Elements[inner, column];
                 }
             }
         }
     }
 
-    public void Multiply(IKVector v, IKVector result)
+    public void Multiply(IKVector vector, IKVector result)
     {
-        result.Length = M;
-        for (int i = 0; i < M; i++)
+        result.Length = Rows;
+        for (int row = 0; row < Rows; row++)
         {
-            result.D[i] = 0;
-            for (int j = 0; j < N; j++)
+            result.Elements[row] = 0;
+            for (int column = 0; column < Columns; column++)
             {
-                result.D[i] += D[i, j] * v[j];
+                result.Elements[row] += Elements[row, column] * vector[column];
             }
         }
     }

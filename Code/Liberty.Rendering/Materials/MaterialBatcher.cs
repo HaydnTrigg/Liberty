@@ -5,14 +5,8 @@ using Liberty.Files.Profile;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 using Liberty.Platform;
-using Liberty.Rendering.Interop;
 
 namespace Liberty.Rendering.Materials;
-
-public interface IMaterialBatcherCallback
-{
-    void BeginPrimitive(object? clientObject, object? clientRoom);
-}
 
 public class MaterialBatcher : MaterialLibrary
 {
@@ -72,15 +66,15 @@ public class MaterialBatcher : MaterialLibrary
 
     private readonly record struct SortTriangle(float Depth, ushort Index0, ushort Index1, ushort Index2);
 
-    private readonly List<BatchMap> batchMaps = [];
-    private readonly int[] binOrder = [0, 1];
-    private readonly Bin[] bins = [new(-1, SortByState), new(1, SortDepthAscending)];
-    private Bin currentBin;
+    private readonly List<BatchMap> _batchMaps = [];
+    private readonly int[] _binOrder = [0, 1];
+    private readonly Bin[] _bins = [new(-1, SortByState), new(1, SortDepthAscending)];
+    private Bin _currentBin;
 
     public MaterialBatcher(Func<RenderPipeline> pipeline, Func<TextureLibrary?> textures)
         : base(pipeline, textures)
     {
-        currentBin = bins[0];
+        _currentBin = _bins[0];
     }
 
     public IMaterialBatcherCallback? Callback { get; set; }
@@ -111,16 +105,16 @@ public class MaterialBatcher : MaterialLibrary
             }
         }
         uint sortOrder = ProfileFile.Dacom?.Section("MaterialBatcher")?.GetUnsigned("Bin1SortOrder", SortDepthAscending) ?? SortDepthAscending;
-        binOrder[0] = 0;
-        binOrder[1] = 1;
-        bins[0] = new Bin(-1, SortByState);
-        bins[1] = new Bin(1, sortOrder);
-        currentBin = bins[0];
+        _binOrder[0] = 0;
+        _binOrder[1] = 1;
+        _bins[0] = new Bin(-1, SortByState);
+        _bins[1] = new Bin(1, sortOrder);
+        _currentBin = _bins[0];
     }
 
     public bool IsBatched(string materialName, string materialType)
     {
-        foreach (BatchMap map in batchMaps)
+        foreach (BatchMap map in _batchMaps)
         {
             string? subject = map.Type == BatchMapByType ? materialType : map.Type == BatchMapByName ? materialName : null;
             if (map.Pattern.Match(subject))
@@ -148,7 +142,7 @@ public class MaterialBatcher : MaterialLibrary
 
     public void AddBatchMap(uint mapType, string pattern)
     {
-        batchMaps.Add(new BatchMap(mapType, new MaterialPattern(pattern)));
+        _batchMaps.Add(new BatchMap(mapType, new MaterialPattern(pattern)));
     }
 
     public void SetCurrentBin(uint bin)
@@ -157,7 +151,7 @@ public class MaterialBatcher : MaterialLibrary
         {
             return;
         }
-        currentBin = bins[bin];
+        _currentBin = _bins[bin];
     }
 
     public void SetBinSortOrder(uint bin, uint sortOrder)
@@ -166,7 +160,7 @@ public class MaterialBatcher : MaterialLibrary
         {
             return;
         }
-        bins[bin].SortOrder = sortOrder;
+        _bins[bin].SortOrder = sortOrder;
     }
 
     public void SetBinPriority(uint bin, int priority)
@@ -175,31 +169,31 @@ public class MaterialBatcher : MaterialLibrary
         {
             return;
         }
-        bins[bin].Priority = priority;
-        binOrder[0] = -1;
-        binOrder[1] = -1;
+        _bins[bin].Priority = priority;
+        _binOrder[0] = -1;
+        _binOrder[1] = -1;
         int count = 0;
         int append = 0;
         for (int placed = 0; placed < BinCount; placed++)
         {
-            if (bins[placed].Priority < 0)
+            if (_bins[placed].Priority < 0)
             {
                 continue;
             }
             int position = 0;
             if (count != 0)
             {
-                int key = bins[bin].Priority;
+                int key = _bins[bin].Priority;
                 while (true)
                 {
-                    int ordered = binOrder[position];
-                    if (key < bins[ordered].Priority)
+                    int ordered = _binOrder[position];
+                    if (key < _bins[ordered].Priority)
                     {
                         if (ordered == 0)
                         {
-                            binOrder[0] = binOrder[1];
+                            _binOrder[0] = _binOrder[1];
                         }
-                        binOrder[ordered] = placed;
+                        _binOrder[ordered] = placed;
                         break;
                     }
                     if (++position >= count)
@@ -210,7 +204,7 @@ public class MaterialBatcher : MaterialLibrary
             }
             if (position == count)
             {
-                binOrder[append++] = placed;
+                _binOrder[append++] = placed;
                 count++;
             }
         }
@@ -218,23 +212,23 @@ public class MaterialBatcher : MaterialLibrary
 
     public void Flush(bool clear)
     {
-        foreach (int order in binOrder)
+        foreach (int order in _binOrder)
         {
-            if ((uint)order >= BinCount || bins[order].Count == 0)
+            if ((uint)order >= BinCount || _bins[order].Count == 0)
             {
                 continue;
             }
-            RenderBin(bins[order]);
+            RenderBin(_bins[order]);
             if (clear)
             {
-                bins[order].Clear();
+                _bins[order].Clear();
             }
         }
     }
 
     public bool QueuePrimitive(BatchedMaterial material, MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, float depth, MaterialRenderFlags flags)
     {
-        Bin bin = currentBin;
+        Bin bin = _currentBin;
         if (bin.Priority < 0)
         {
             material.SuperApply(context);
@@ -338,16 +332,16 @@ public class MaterialBatcher : MaterialLibrary
                 }
                 else
                 {
-                    (float zx, float zy, float zz, float zt) = DepthRow(record.ObjectToView);
+                    (float depthX, float depthY, float depthZ, float depthOffset) = DepthRow(record.ObjectToView);
                     VertexItem positions = record.Context.Vertices!.Positions;
-                    ReadOnlySpan<byte> data = positions.Data.Span;
+                    ReadOnlySpan<byte> positionBytes = positions.Data.Span;
                     float sum = 0.0f;
                     for (int offset = 0; offset < positions.Stride * positions.Count; offset += positions.Stride)
                     {
-                        float x = BitConverter.ToSingle(data[offset..]);
-                        float y = BitConverter.ToSingle(data[(offset + 4)..]);
-                        float z = BitConverter.ToSingle(data[(offset + 8)..]);
-                        sum = sum + (zz * z + zy * y) + zx * x + zt;
+                        float x = BitConverter.ToSingle(positionBytes[offset..]);
+                        float y = BitConverter.ToSingle(positionBytes[(offset + 4)..]);
+                        float z = BitConverter.ToSingle(positionBytes[(offset + 8)..]);
+                        sum = sum + (depthZ * z + depthY * y) + depthX * x + depthOffset;
                     }
                     depth = sum / positions.Count;
                 }
@@ -357,13 +351,13 @@ public class MaterialBatcher : MaterialLibrary
         return entries;
     }
 
-    private static int CompareAscending(float a, float b) => a < b ? -1 : a != b ? 1 : 0;
+    private static int CompareAscending(float first, float second) => first < second ? -1 : first != second ? 1 : 0;
 
-    private static int CompareDescending(float a, float b) => a > b ? -1 : a != b ? 1 : 0;
+    private static int CompareDescending(float first, float second) => first > second ? -1 : first != second ? 1 : 0;
 
     private static void SortTriangles(Bin bin, Record record)
     {
-        (float zx, float zy, float zz, float zt) = DepthRow(record.ObjectToView);
+        (float depthX, float depthY, float depthZ, float depthOffset) = DepthRow(record.ObjectToView);
         VertexItem positionItem = record.Context.Vertices!.Positions;
         ReadOnlySpan<byte> positions = positionItem.Data.Span;
         ReadOnlySpan<uint> positionIndices = positionItem.Indices.Span;
@@ -381,17 +375,17 @@ public class MaterialBatcher : MaterialLibrary
                 float x = BitConverter.ToSingle(positions[position..]);
                 float y = BitConverter.ToSingle(positions[(position + 4)..]);
                 float z = BitConverter.ToSingle(positions[(position + 8)..]);
-                sum = sum + zz * z + zy * y + zx * x + zt;
+                sum = sum + depthZ * z + depthY * y + depthX * x + depthOffset;
             }
             triangles[triangle] = new SortTriangle(sum * 0.33333334f, corners[0], corners[1], corners[2]);
         }
         if (bin.SortOrder == SortTrianglesAscending)
         {
-            CSort.QuickSort<SortTriangle>(triangles, (a, b) => CompareAscending(a.Depth, b.Depth));
+            CRuntimeSort.QuickSort<SortTriangle>(triangles, (first, second) => CompareAscending(first.Depth, second.Depth));
         }
         else if (bin.SortOrder == SortTrianglesDescending)
         {
-            CSort.QuickSort<SortTriangle>(triangles, (a, b) => CompareDescending(a.Depth, b.Depth));
+            CRuntimeSort.QuickSort<SortTriangle>(triangles, (first, second) => CompareDescending(first.Depth, second.Depth));
         }
         ushort[] sorted = record.OwnsIndices ? (ushort[])record.Context.Indices.ToArray() : new ushort[triangleCount * 3];
         if (!record.OwnsIndices)
@@ -415,11 +409,11 @@ public class MaterialBatcher : MaterialLibrary
         bool triangleSort = bin.SortOrder is SortTrianglesAscending or SortTrianglesDescending;
         if (bin.SortOrder is SortDepthAscending or SortTrianglesAscending)
         {
-            CSort.QuickSort<SortEntry>(entries, (a, b) => CompareAscending(a.Depth, b.Depth));
+            CRuntimeSort.QuickSort<SortEntry>(entries, (first, second) => CompareAscending(first.Depth, second.Depth));
         }
         else
         {
-            CSort.QuickSort<SortEntry>(entries, (a, b) => CompareDescending(a.Depth, b.Depth));
+            CRuntimeSort.QuickSort<SortEntry>(entries, (first, second) => CompareDescending(first.Depth, second.Depth));
         }
 
         RenderPipeline pipeline = Services.Pipeline;

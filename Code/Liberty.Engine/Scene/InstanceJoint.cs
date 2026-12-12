@@ -5,16 +5,16 @@ namespace Liberty.Engine.Scene;
 
 public sealed class InstanceJoint
 {
-    private const int P = 0;
-    private const int R = 1;
-    private const int Pz = 2;
-    private const int W = 3;
+    private const int FirstVariable = 0;
+    private const int SecondVariable = 1;
+    private const int ThirdVariable = 2;
+    private const int QuaternionStart = 3;
 
-    private readonly float[] state = new float[7];
+    private readonly float[] _state = new float[7];
 
     public InstanceJoint()
     {
-        state[W] = 1.0f;
+        _state[QuaternionStart] = 1.0f;
         Dirty = true;
     }
 
@@ -44,15 +44,15 @@ public sealed class InstanceJoint
                 break;
             case JointType.Prismatic:
                 transform.Orientation = Info.RelativeOrientation;
-                transform.Translation = (Info.ParentPoint + Info.Axis * state[P]) - transform.Orientation * Info.ChildPoint;
+                transform.Translation = (Info.ParentPoint + Info.Axis * _state[FirstVariable]) - transform.Orientation * Info.ChildPoint;
                 break;
             case JointType.Revolute:
-                transform.Orientation = new Matrix3(new Quaternion(Info.Axis, state[P])) * Info.RelativeOrientation;
+                transform.Orientation = new Matrix3(new Quaternion(Info.Axis, _state[FirstVariable])) * Info.RelativeOrientation;
                 transform.Translation = Info.ParentPoint - transform.Orientation * Info.ChildPoint;
                 break;
             case JointType.Cylindrical:
-                transform.Orientation = Info.RelativeOrientation * new Matrix3(new Quaternion(Info.Axis, state[R]));
-                transform.Translation = (Info.ParentPoint + Info.Axis * state[P]) - transform.Orientation * Info.ChildPoint;
+                transform.Orientation = Info.RelativeOrientation * new Matrix3(new Quaternion(Info.Axis, _state[SecondVariable]));
+                transform.Translation = (Info.ParentPoint + Info.Axis * _state[FirstVariable]) - transform.Orientation * Info.ChildPoint;
                 break;
             case JointType.Spherical:
                 transform.Orientation = new Matrix3(Rotation) * Info.RelativeOrientation;
@@ -79,20 +79,20 @@ public sealed class InstanceJoint
         {
             case JointType.Revolute:
             case JointType.Prismatic:
-                state[P] = Info.Min0 > values[0] ? Info.Min0 : Info.Max0 < values[0] ? Info.Max0 : values[0];
+                _state[FirstVariable] = Info.Min0 > values[0] ? Info.Min0 : Info.Max0 < values[0] ? Info.Max0 : values[0];
                 break;
             case JointType.Cylindrical:
-                state[P] = values[0];
-                state[R] = values[1];
+                _state[FirstVariable] = values[0];
+                _state[SecondVariable] = values[1];
                 break;
             case JointType.Spherical:
-                values[..4].CopyTo(state.AsSpan(W));
+                values[..4].CopyTo(_state.AsSpan(QuaternionStart));
                 break;
             case JointType.Translational:
-                values[..3].CopyTo(state);
+                values[..3].CopyTo(_state);
                 break;
             case JointType.Loose:
-                values[..7].CopyTo(state);
+                values[..7].CopyTo(_state);
                 break;
             default:
                 break;
@@ -105,27 +105,27 @@ public sealed class InstanceJoint
         {
             case JointType.Revolute:
             case JointType.Prismatic:
-                values[0] = state[P];
+                values[0] = _state[FirstVariable];
                 break;
             case JointType.Cylindrical:
-                values[0] = state[P];
-                values[1] = state[R];
+                values[0] = _state[FirstVariable];
+                values[1] = _state[SecondVariable];
                 break;
             case JointType.Spherical:
-                state.AsSpan(W, 4).CopyTo(values);
+                _state.AsSpan(QuaternionStart, 4).CopyTo(values);
                 break;
             case JointType.Translational:
-                state.AsSpan(0, 3).CopyTo(values);
+                _state.AsSpan(0, 3).CopyTo(values);
                 break;
             case JointType.Loose:
-                state.AsSpan().CopyTo(values);
+                _state.AsSpan().CopyTo(values);
                 break;
             default:
                 break;
         }
     }
 
-    private Quaternion Rotation => new(state[W], state[W + 1], state[W + 2], state[W + 3]);
+    private Quaternion Rotation => new(_state[QuaternionStart], _state[QuaternionStart + 1], _state[QuaternionStart + 2], _state[QuaternionStart + 3]);
 
-    private Vector Position => new(state[P], state[R], state[Pz]);
+    private Vector Position => new(_state[FirstVariable], _state[SecondVariable], _state[ThirdVariable]);
 }

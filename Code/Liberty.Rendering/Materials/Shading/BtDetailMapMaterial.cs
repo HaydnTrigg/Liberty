@@ -22,9 +22,10 @@ public class BtDetailMapMaterial : MaterialBase
     }
 
     private const int DiffuseTexture = 0;
+
     private const int DetailTexture = 1;
 
-    private static readonly MaterialOption[] OptionTable =
+    private static readonly MaterialOption[] s_optionTable =
     [
         FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
         FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
@@ -41,49 +42,49 @@ public class BtDetailMapMaterial : MaterialBase
         AddressModeOption(MaterialOptionFlags.AddressU, "Bt_flags", "DetailTexture U Address Mode"),
     ];
 
-    private bool detailEnabled = true;
+    private bool _detailEnabled = true;
 
-    private bool detailStage = true;
+    private bool _detailStage = true;
 
     public override string TypeName => "BtDetailMapMaterial";
 
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
-    protected override MaterialOption[] Options => OptionTable;
+    protected override MaterialOption[] Options => s_optionTable;
 
     protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
     {
-        Option.AmbientColor => new(ref material.Ambient),
-        Option.DiffuseColor => new(ref material.Diffuse),
-        Option.EmissiveColor => new(ref material.Emissive),
-        Option.SpecularColor => new(ref material.Specular),
-        Option.SpecularPower => new(ref material.Power),
-        Option.Opacity => new(ref material.Diffuse.W),
-        Option.TextureName => new(ref textures[DiffuseTexture].Name),
-        Option.TextureWrapMode => new(ref textures[DiffuseTexture].WrapMode),
-        Option.TextureAddressU => new(ref textures[DiffuseTexture].AddressU),
-        Option.TextureAddressV => new(ref textures[DiffuseTexture].AddressV),
-        Option.DetailTextureName => new(ref textures[DetailTexture].Name),
-        Option.DetailTextureWrapMode => new(ref textures[DetailTexture].WrapMode),
-        Option.DetailTextureAddressU => new(ref textures[DetailTexture].AddressU),
+        Option.AmbientColor => new(ref Material.Ambient),
+        Option.DiffuseColor => new(ref Material.Diffuse),
+        Option.EmissiveColor => new(ref Material.Emissive),
+        Option.SpecularColor => new(ref Material.Specular),
+        Option.SpecularPower => new(ref Material.Power),
+        Option.Opacity => new(ref Material.Diffuse.W),
+        Option.TextureName => new(ref Textures[DiffuseTexture].Name),
+        Option.TextureWrapMode => new(ref Textures[DiffuseTexture].WrapMode),
+        Option.TextureAddressU => new(ref Textures[DiffuseTexture].AddressU),
+        Option.TextureAddressV => new(ref Textures[DiffuseTexture].AddressV),
+        Option.DetailTextureName => new(ref Textures[DetailTexture].Name),
+        Option.DetailTextureWrapMode => new(ref Textures[DetailTexture].WrapMode),
+        Option.DetailTextureAddressU => new(ref Textures[DetailTexture].AddressU),
         _ => default,
     };
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
-        detailEnabled = services.Library.IsGlobalOptionSet(MaterialLibrary.DetailTextureOption);
+        _detailEnabled = Services.Library.IsGlobalOptionSet(MaterialLibrary.DetailTextureOption);
         VerifyTextures();
-        detailStage = true;
+        _detailStage = true;
         Apply(null);
-        GraphicsResult result = pipeline.VerifyState();
-        detailStage = result >= GraphicsResult.Ok;
-        if (!detailStage || !detailEnabled)
+        GraphicsResult result = Pipeline.VerifyState();
+        _detailStage = result >= GraphicsResult.Ok;
+        if (!_detailStage || !_detailEnabled)
         {
-            DisconnectTexture(textures[DetailTexture]);
+            DisconnectTexture(Textures[DetailTexture]);
             Apply(null);
-            detailStage = false;
-            detailEnabled = false;
-            result = pipeline.VerifyState();
+            _detailStage = false;
+            _detailEnabled = false;
+            result = Pipeline.VerifyState();
         }
         Unapply(null);
         return result >= GraphicsResult.Ok;
@@ -93,12 +94,12 @@ public class BtDetailMapMaterial : MaterialBase
     {
         base.Apply(context);
         SetRenderStates(MaterialStates.RenderOpaque);
-        SetStageTexture(0, textures[DiffuseTexture]);
+        SetStageTexture(0, Textures[DiffuseTexture]);
         SetStageStates(0, MaterialStates.StageModulate);
         uint nextStage = 1;
-        if (detailStage)
+        if (_detailStage)
         {
-            SetStageTexture(1, textures[DetailTexture]);
+            SetStageTexture(1, Textures[DetailTexture]);
             SetStageStates(1, MaterialStates.StageDetail);
             nextStage = 2;
         }
@@ -111,14 +112,4 @@ public class BtDetailMapMaterial : MaterialBase
         SetStageStates(1, MaterialStates.StageDisable);
         return base.Unapply(context);
     }
-}
-
-public sealed class BtDetailMapTwoMaterial : BtDetailMapMaterial
-{
-    public override string TypeName => "BtDetailMapTwoMaterial";
-
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.TwoSided;
-
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
-        DrawTwoSided(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
 }

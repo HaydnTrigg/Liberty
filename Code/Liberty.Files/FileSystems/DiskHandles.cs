@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading;
+using Liberty.Files.Utf;
 
 namespace Liberty.Files.FileSystems;
 
@@ -8,20 +9,20 @@ internal static class DiskHandles
     private const nint FirstHandle = 0x100;
     private const nint HandleStep = 4;
 
-    private static readonly Lock Sync = new();
-    private static readonly Dictionary<nint, object> Objects = [];
-    private static nint next = FirstHandle;
+    private static readonly Lock s_sync = new();
+    private static readonly Dictionary<nint, object> s_objects = [];
+    private static nint s_next = FirstHandle;
 
     public static nint Add(object value)
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            while (Objects.ContainsKey(next))
+            while (s_objects.ContainsKey(s_next))
             {
                 Advance();
             }
-            nint handle = next;
-            Objects.Add(handle, value);
+            nint handle = s_next;
+            s_objects.Add(handle, value);
             Advance();
             return handle;
         }
@@ -29,19 +30,19 @@ internal static class DiskHandles
 
     public static object? Get(nint handle)
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            return Objects.GetValueOrDefault(handle);
+            return s_objects.GetValueOrDefault(handle);
         }
     }
 
     public static object? Remove(nint handle)
     {
-        lock (Sync)
+        lock (s_sync)
         {
-            return Objects.Remove(handle, out object? value) ? value : null;
+            return s_objects.Remove(handle, out object? value) ? value : null;
         }
     }
 
-    private static void Advance() => next = next + HandleStep < 0x40000000 ? next + HandleStep : FirstHandle;
+    private static void Advance() => s_next = s_next + HandleStep < UtfFileSystem.MappingFlag ? s_next + HandleStep : FirstHandle;
 }

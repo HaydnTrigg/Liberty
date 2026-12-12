@@ -9,13 +9,13 @@ public static class Settings
     public const string FileName = "Liberty.ini";
 
     private const string SettingsVariable = "LIBERTY_SETTINGS";
-    private static readonly char[] ListSeparators = [';', ','];
+    private static readonly char[] s_listSeparators = [';', ','];
 
-    private static readonly List<(string Section, string Key, string Value)> Values = ReadValues();
+    private static readonly List<(string Section, string Key, string Value)> s_values = ReadValues();
 
     public static string? GetValue(string section, string key)
     {
-        foreach ((string Section, string Key, string Value) entry in Values)
+        foreach ((string Section, string Key, string Value) entry in s_values)
         {
             if (entry.Section.Equals(section, StringComparison.OrdinalIgnoreCase) &&
                 entry.Key.Equals(key, StringComparison.OrdinalIgnoreCase))
@@ -32,7 +32,7 @@ public static class Settings
         string? overrides = Environment.GetEnvironmentVariable(SettingsVariable);
         if (overrides != null)
         {
-            foreach (string setting in overrides.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (string setting in overrides.Split(s_listSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 int equals = setting.IndexOf('=');
                 int dot = equals < 0 ? -1 : setting.IndexOf('.', 0, equals);

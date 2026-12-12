@@ -4,62 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace Liberty.Platform.Interop;
 
-public delegate nint WindowProcedure(nint window, uint message, nuint wParam, nint lParam);
-
-[StructLayout(LayoutKind.Sequential)]
-public struct Point
-{
-    public int X;
-    public int Y;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-public struct Rect
-{
-    public int Left;
-    public int Top;
-    public int Right;
-    public int Bottom;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-public struct Message
-{
-    public nint Window;
-    public uint Id;
-    public nuint WParam;
-    public nint LParam;
-    public uint Time;
-    public Point Point;
-    public uint Private;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-public unsafe struct WindowClass
-{
-    public uint Size;
-    public uint Style;
-    public delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> Procedure;
-    public int ClassExtra;
-    public int WindowExtra;
-    public nint Instance;
-    public nint Icon;
-    public nint Cursor;
-    public nint Background;
-    public void* MenuName;
-    public void* ClassName;
-    public nint SmallIcon;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-public struct MonitorInfo
-{
-    public uint Size;
-    public Rect Monitor;
-    public Rect Work;
-    public uint Flags;
-}
-
 public static unsafe partial class User32
 {
     public const uint ClassDoubleClicks = 0x0008;
@@ -108,13 +52,14 @@ public static unsafe partial class User32
     public const int MetricVirtualScreenWidth = 78;
     public const int MetricVirtualScreenHeight = 79;
 
-    private static WindowProcedure? windowProcedure;
-    private static WindowProcedure? dialogProcedure;
+    private static WindowProcedure? s_windowProcedure;
+
+    private static WindowProcedure? s_dialogProcedure;
 
     public static ushort RegisterWindowClass(string name, uint style, nint instance, nint icon, nint cursor, nint background,
         WindowProcedure procedure)
     {
-        windowProcedure = procedure;
+        s_windowProcedure = procedure;
         fixed (char* className = name)
         {
             WindowClass windowClass = new()
@@ -134,23 +79,23 @@ public static unsafe partial class User32
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint WindowClassProcedure(nint window, uint message, nuint wParam, nint lParam) =>
-        windowProcedure!(window, message, wParam, lParam);
+        s_windowProcedure!(window, message, wParam, lParam);
 
     public static nint RunDialog(nint instance, byte[] template, nint owner, WindowProcedure procedure)
     {
-        dialogProcedure = procedure;
+        s_dialogProcedure = procedure;
         nint result;
         fixed (byte* bytes = template)
         {
             result = DialogBoxIndirectParamW(instance, bytes, owner, &DialogProcedure, 0);
         }
-        dialogProcedure = null;
+        s_dialogProcedure = null;
         return result;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint DialogProcedure(nint dialog, uint message, nuint wParam, nint lParam) =>
-        dialogProcedure != null ? dialogProcedure(dialog, message, wParam, lParam) : 0;
+        s_dialogProcedure != null ? s_dialogProcedure(dialog, message, wParam, lParam) : 0;
 
     [LibraryImport("user32.dll")]
     private static partial ushort RegisterClassExW(WindowClass* windowClass);
@@ -365,42 +310,4 @@ public static unsafe partial class User32
 
     [LibraryImport("user32.dll")]
     public static partial uint MsgWaitForMultipleObjects(uint count, in nint handles, int waitAll, uint milliseconds, uint wakeMask);
-}
-
-[StructLayout(LayoutKind.Sequential)]
-public struct RawInputDevice
-{
-    public ushort UsagePage;
-    public ushort Usage;
-    public uint Flags;
-    public nint Target;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-public struct RawInputHeader
-{
-    public uint Type;
-    public uint Size;
-    public nint Device;
-    public nuint WParam;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-public struct RawMouse
-{
-    public ushort Flags;
-    private readonly ushort alignment;
-    public ushort ButtonFlags;
-    public short ButtonData;
-    public uint RawButtons;
-    public int LastX;
-    public int LastY;
-    public uint ExtraInformation;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-public struct RawMouseInput
-{
-    public RawInputHeader Header;
-    public RawMouse Mouse;
 }

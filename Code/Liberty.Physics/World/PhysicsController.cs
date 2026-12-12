@@ -1,45 +1,46 @@
 using Liberty.Engine.Mathematics;
-using static Liberty.Physics.PhysicsMath;
+using Liberty.Physics.Controllers;
+using Liberty.Physics.Simulation;
+using Liberty.Physics.Utility;
 
-namespace Liberty.Physics;
+namespace Liberty.Physics.World;
 
-public sealed class PhysicsController : IVP_Controller_Dependent
+public sealed class PhysicsController : IDependentController
 {
-	private readonly IVP_U_Vector<IVP_Core> cores = new();
-	private readonly object? user;
+	private readonly VectorList<Core> _cores = new();
+	private readonly object? _user;
 
 	public PhysicsController(object? user)
 	{
-		this.user = user;
+		_user = user;
 	}
 
-
-	public void core_is_going_to_be_deleted_event(IVP_Core core)
+	void IController.CoreIsGoingToBeDeletedEvent(Core core)
 	{
 		Unregister();
 	}
 
-	public IVP_U_Vector<IVP_Core> get_associated_controlled_cores()
+	VectorList<Core> IController.GetAssociatedControlledCores()
 	{
-		return cores;
+		return _cores;
 	}
 
-	public IVP_CONTROLLER_PRIORITY get_controller_priority()
+	ControllerPriority IController.GetControllerPriority()
 	{
-		return IVP_CP_ACTUATOR;
+		return ControllerPriority.Actuator;
 	}
 
-	public void do_simulation_controller(IVP_Event_Sim e, IVP_U_Vector<IVP_Core> core_list)
+	void IController.DoSimulationController(SimulationEvent simulationEvent, VectorList<Core> coreList)
 	{
-		PhysicsCallbacks.ControllerStep(user, e.delta_time);
+		PhysicsCallbacks.ControllerStep(_user, simulationEvent.DeltaTime);
 	}
 
 	public void Unregister()
 	{
-		if (cores.len() > 0)
+		if (_cores.Count() > 0)
 		{
-			IVP_Controller_Manager.remove_controller_from_environment(this, true);
-			cores.clear();
+			ControllerManager.RemoveControllerFromEnvironment(this, true);
+			_cores.Clear();
 		}
 	}
 
@@ -50,31 +51,31 @@ public sealed class PhysicsController : IVP_Controller_Dependent
 
 	public void Register(PhysicsBody body)
 	{
-		IVP_Core core = body.@object.get_core();
-		cores.add(core);
-		core.environment.get_controller_manager().announce_controller_to_environment(this);
-		core.environment.get_controller_manager().ensure_controller_in_simulation(this);
+		Core core = body._realObject.GetCore();
+		_cores.Add(core);
+		core.Environment.GetControllerManager().AnnounceControllerToEnvironment(this);
+		core.Environment.GetControllerManager().EnsureControllerInSimulation(this);
 	}
 
 	public void Wakeup()
 	{
-		if (cores.len() != 0)
+		if (_cores.Count() != 0)
 		{
-			cores.element_at(0).environment.get_controller_manager().ensure_controller_in_simulation(this);
+			_cores.ElementAt(0).Environment.GetControllerManager().EnsureControllerInSimulation(this);
 		}
 	}
 
 	public void Push(in Vector force, float time)
 	{
-		IVP_U_Float_Point p = default;
-		ToIvp(ref p, force);
-		cores.element_at(0).async_center_push_core_multiple_ws(in p, time);
+		FloatPoint forceWorldSpace = default;
+		PhysicsMath.ToPhysics(ref forceWorldSpace, force);
+		_cores.ElementAt(0).AsyncCenterPushCoreMultipleWorld(in forceWorldSpace, time);
 	}
 
 	public void Rotate(in Vector torque, float time)
 	{
-		IVP_U_Float_Point p = default;
-		ToIvp(ref p, torque);
-		cores.element_at(0).async_rot_push_core_multiple_ws(in p, time);
+		FloatPoint torqueWorldSpace = default;
+		PhysicsMath.ToPhysics(ref torqueWorldSpace, torque);
+		_cores.ElementAt(0).AsyncRotationPushCoreMultipleWorld(in torqueWorldSpace, time);
 	}
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 
 namespace Liberty.Files.FileSystems;
@@ -12,19 +11,19 @@ public abstract class FileSystem
 
     internal const int MaxPath = 260;
 
-    private int references = 1;
+    private int _references = 1;
 
-    public void AddReference() => Interlocked.Increment(ref references);
+    public void AddReference() => Interlocked.Increment(ref _references);
 
     public void Release()
     {
-        if (Interlocked.Decrement(ref references) == 0)
+        if (Interlocked.Decrement(ref _references) == 0)
         {
             Close();
         }
     }
 
-    public abstract GenResult CreateInstance(OpenDescription description, out FileSystem? created);
+    public abstract GeneralResult CreateInstance(OpenDescription description, out FileSystem? created);
 
     public abstract nint OpenChild(OpenDescription description);
 
@@ -42,9 +41,9 @@ public abstract class FileSystem
 
     public abstract uint GetSize(nint handle, out uint sizeHigh);
 
-    public abstract nint FindFirst(string pattern, out FindData data);
+    public abstract nint FindFirst(string pattern, out FindData match);
 
-    public abstract bool FindNext(nint find, out FindData data);
+    public abstract bool FindNext(nint find, out FindData match);
 
     public abstract void FindClose(nint find);
 
@@ -71,64 +70,4 @@ public abstract class FileSystem
     }
 
     protected delegate bool ReadInto(Span<byte> buffer);
-}
-
-public enum GenResult
-{
-    Ok = 0,
-    Generic = -1,
-    InvalidParameters = -2,
-    FileError = -6,
-}
-
-public enum MoveMethod : uint
-{
-    Begin = 0,
-    Current = 1,
-    End = 2,
-}
-
-public sealed class OpenDescription(
-    string? fileName,
-    string? implementation = null,
-    uint desiredAccess = OpenDescription.GenericRead,
-    uint shareMode = OpenDescription.FileShareRead,
-    uint creationDistribution = OpenDescription.OpenExisting,
-    uint flagsAndAttributes = 0,
-    nint findHandle = FileSystem.InvalidHandle)
-{
-    public const uint GenericRead = 0x80000000;
-    public const uint GenericWrite = 0x40000000;
-    public const uint FileShareRead = 1;
-    public const uint OpenExisting = 3;
-
-    public string? FileName { get; } = fileName;
-
-    public string? Implementation { get; } = implementation;
-
-    public uint DesiredAccess { get; } = desiredAccess;
-
-    public uint ShareMode { get; } = shareMode;
-
-    public uint CreationDistribution { get; } = creationDistribution;
-
-    public uint FlagsAndAttributes { get; } = flagsAndAttributes;
-
-    public nint FindHandle { get; } = findHandle;
-
-    public OpenDescription WithImplementation(string? kind) =>
-        new(FileName, kind, DesiredAccess, ShareMode, CreationDistribution, FlagsAndAttributes, FindHandle);
-}
-
-public readonly struct FindData(uint attributes, string name)
-{
-    public uint Attributes { get; } = attributes;
-
-    public string Name { get; } = name;
-}
-
-public static class FileAttribute
-{
-    public const uint Directory = 0x10;
-    public const uint Archive = 0x20;
 }

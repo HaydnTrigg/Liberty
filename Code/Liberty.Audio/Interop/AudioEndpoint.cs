@@ -1,17 +1,16 @@
 using System;
-using System.Runtime.InteropServices;
 using Liberty.Platform.Interop;
 
 namespace Liberty.Audio.Interop;
 
 internal static unsafe class AudioEndpoint
 {
-    private static readonly Guid DeviceEnumeratorClass = new("bcde0395-e52f-467c-8e3d-c4579291692e");
+    private static readonly Guid s_deviceEnumeratorClass = new("bcde0395-e52f-467c-8e3d-c4579291692e");
 
     public static int MixChannels(out uint mask)
     {
         mask = 0;
-        using DeviceEnumerator? enumerator = Com.Create<DeviceEnumerator>(DeviceEnumeratorClass, ClassContext.All);
+        using DeviceEnumerator? enumerator = Com.Create<DeviceEnumerator>(s_deviceEnumeratorClass, ClassContext.All);
         if (enumerator == null)
         {
             return 0;

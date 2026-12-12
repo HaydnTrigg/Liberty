@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <RootNamespace>Liberty.DedicatedServer</RootNamespace>
     <OutputType>Exe</OutputType>
     <AssemblyName>LibertyServer</AssemblyName>
   </PropertyGroup>
@@ -8,6 +9,6 @@
     <ProjectReference Include="..\Liberty.Server\Liberty.Server.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Update="dacomsrv.ini;mpnewcharacter.fl" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="mpnewcharacter.fl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,13 +1,10 @@
-using Liberty.Engine.Cameras;
 using System;
-using System.Runtime.InteropServices;
+using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Meshes;
 using Liberty.Engine.Scene;
 using Liberty.Files.Utf;
 using Liberty.Graphics;
-using Liberty.Platform;
-using Liberty.Rendering.Interop;
 using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
@@ -16,7 +13,7 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
 {
     private const string DirectoryName = "VMeshPart";
 
-    private VMeshPart? current;
+    private VMeshPart? _current;
 
     internal IEngineServices Engine { get; } = engine;
 
@@ -39,7 +36,7 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
 
     public void DestroyArchetype(object archetype) => ((VMeshPart)archetype).Cleanup();
 
-    public object? QueryArchetype(object archetype, Type type) => type.IsInstanceOfType(archetype) ? archetype : null;
+    public object? QueryArchetype(object archetype, Type interfaceType) => interfaceType.IsInstanceOfType(archetype) ? archetype : null;
 
     public bool CreateInstance(nint instance, object archetype)
     {
@@ -48,8 +45,8 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
         Engine.GetBoundingSphere(instance, EngineFlags.DontRecurse, out float radius, out _);
         if (radius <= 0.0f)
         {
-            radius = part.Ref.Radius;
-            Engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, part.Ref.Center);
+            radius = part.MeshReference.Radius;
+            Engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, part.MeshReference.Center);
         }
         return true;
     }
@@ -68,17 +65,17 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
     {
     }
 
-    public object? QueryInstance(nint instance, object archetype, Type type) => QueryArchetype(archetype, type);
+    public object? QueryInstance(nint instance, object archetype, Type interfaceType) => QueryArchetype(archetype, interfaceType);
 
     public bool GetBoundingBox(object archetype, Span<float> box)
     {
-        ((VMeshPart)archetype).Ref.BoundingBox.CopyTo(box);
+        ((VMeshPart)archetype).MeshReference.BoundingBox.CopyTo(box);
         return true;
     }
 
     public bool GetCentroid(object archetype, out Vector centroid)
     {
-        centroid = ((VMeshPart)archetype).Ref.Center;
+        centroid = ((VMeshPart)archetype).MeshReference.Center;
         return true;
     }
 
@@ -97,287 +94,12 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
         {
             renderFlags |= MaterialRenderFlags.NoVertexBuffer;
         }
-        current?.Render(camera, instance, renderFlags, modifier, material);
+        _current?.Render(camera, instance, renderFlags, modifier, material);
     }
 
     public bool SetInstanceArchetype(nint instance, object archetype)
     {
-        current = (VMeshPart)archetype;
+        _current = (VMeshPart)archetype;
         return true;
-    }
-}
-
-public sealed class VMeshPart : IMeshEdges, IMatHookUp, IMesh, IRenderableMesh
-{
-    private readonly VMeshRenderer owner;
-    private VertexBufferDescription vertices = new();
-
-    private int lockedFaceGroup = -1;
-
-    internal VMeshPart(VMeshRenderer owner, VMeshRef meshRef)
-    {
-        this.owner = owner;
-        Ref = meshRef;
-    }
-
-    public VMeshRef Ref { get; }
-
-    public VMeshEntry? Mesh { get; private set; }
-
-    internal int InstanceCount { get; set; }
-
-    public bool Render(IRenderCamera camera, nint instance, MaterialRenderFlags flags, Transform? modifier, IMaterial? material)
-    {
-        if (Mesh is not VMeshEntry mesh)
-        {
-            return false;
-        }
-
-        RenderPipeline pipeline = owner.Pipeline;
-        Transform worldToView = camera.InverseTransform;
-        Transform objectToWorld = owner.Engine.GetTransform(instance);
-        if ((flags & MaterialRenderFlags.KeepTransforms) == 0)
-        {
-            if (MaterialStates.ViewSpaceLights(pipeline))
-            {
-                pipeline.SetModelView(modifier is Transform tr ? worldToView * (tr * objectToWorld) : worldToView * objectToWorld);
-            }
-            else if (modifier != null)
-            {
-                pipeline.SetWorld(objectToWorld);
-            }
-            else
-            {
-                pipeline.SetWorld(objectToWorld);
-                pipeline.SetView(worldToView);
-            }
-        }
-
-        flags |= MaterialRenderFlags.Prebound | MaterialRenderFlags.PersistentIndices | MaterialRenderFlags.PersistentVertices;
-
-        VMeshData data = mesh.Data;
-        MaterialContext context = new()
-        {
-            Instance = instance,
-            ObjectToWorld = objectToWorld,
-            WorldToView = worldToView,
-            Vertices = vertices,
-            Indices = data.Indices.AsMemory(Math.Min(Ref.StartIndex, data.Indices.Length)),
-        };
-
-        int startIndex = 0;
-        for (int index = 0; index < Ref.GroupCount; index++)
-        {
-            int groupNumber = Ref.StartGroup + index;
-            VMeshGroup group = data.Groups[groupNumber];
-            IMaterial? groupMaterial = mesh.Materials[groupNumber];
-
-            context.Material = null;
-            if (material != null)
-            {
-                context.Material = groupMaterial;
-                groupMaterial = material;
-            }
-
-            if (groupMaterial != null)
-            {
-                if (!GetBuffers(out MaterialVertexBuffer vertexBuffer, out MaterialIndexBuffer indexBuffer))
-                {
-                    return false;
-                }
-                context.VertexBuffer = vertexBuffer;
-                context.IndexBuffer = indexBuffer;
-                groupMaterial.Apply(context);
-                groupMaterial.Render(context, data.PrimitiveType, group.StartVertex, (ushort)(group.EndVertex - group.StartVertex + 1),
-                    startIndex, group.IndexCount, flags);
-                groupMaterial.Unapply(context);
-            }
-
-            startIndex += group.IndexCount;
-        }
-        return true;
-    }
-
-    public bool GetBuffers(out MaterialVertexBuffer vertexBuffer, out MaterialIndexBuffer indexBuffer)
-    {
-        vertexBuffer = default;
-        indexBuffer = default;
-        if (Mesh?.Group is not VMeshBufferGroup group || group.SelectVertexBuffer() < 0)
-        {
-            return false;
-        }
-        vertexBuffer = Mesh.VertexBuffer with { BaseVertex = Mesh.VertexBuffer.BaseVertex + Ref.StartVertex };
-        if (group.SelectIndexBuffer(vertexBuffer.BaseVertex) < 0)
-        {
-            return false;
-        }
-        indexBuffer = new MaterialIndexBuffer(Mesh.IndexBuffer.Handle, Mesh.IndexBuffer.BaseIndex + Ref.StartIndex);
-        return true;
-    }
-
-    public void HookUp()
-    {
-        if (Mesh == null)
-        {
-            if (owner.Library.Find(Ref.MeshCrc) is not VMeshEntry found)
-            {
-                return;
-            }
-            found.AddReference();
-            Mesh = found;
-            vertices = found.Describe(Ref.StartVertex, Ref.VertexCount);
-        }
-        if (owner.Materials == null)
-        {
-            return;
-        }
-
-        for (int index = 0; index < Ref.GroupCount; index++)
-        {
-            int groupNumber = Ref.StartGroup + index;
-            uint crc = Mesh.Data.Groups[groupNumber].MaterialCrc;
-            if (crc != 0 && owner.Materials.FindMaterial(crc) is IMaterial found)
-            {
-                Mesh.Materials[groupNumber] = found;
-            }
-            else
-            {
-                Log.Notice($" VMESH: couldnt find material {crc}");
-            }
-        }
-    }
-
-    internal void Cleanup()
-    {
-        UnlockFaceGroup();
-        if (Mesh != null)
-        {
-            Array.Clear(Mesh.Materials, Ref.StartGroup, Ref.GroupCount);
-            Mesh.Release();
-            Mesh = null;
-        }
-    }
-
-    public int FaceGroupCount => Ref.GroupCount;
-
-    public GraphicsResult LockFaceGroup(int faceGroup)
-    {
-        if (lockedFaceGroup >= 0 || (uint)faceGroup >= Ref.GroupCount)
-        {
-            return GraphicsResult.Failed;
-        }
-        lockedFaceGroup = faceGroup;
-        return GraphicsResult.Ok;
-    }
-
-    public void UnlockFaceGroup()
-    {
-        if (lockedFaceGroup < 0)
-        {
-            return;
-        }
-        lockedFaceGroup = -1;
-    }
-
-    public void GetFaceGroupPrimitiveType(out uint primitiveType)
-    {
-        primitiveType = Mesh?.Data.PrimitiveType ?? 0;
-    }
-
-    public void GetFaceGroupMaterial(out IMaterial? material)
-    {
-        material = null;
-        if (lockedFaceGroup < 0 || Mesh == null)
-        {
-            return;
-        }
-        material = Mesh.Materials[Ref.StartGroup + lockedFaceGroup];
-    }
-
-    public GraphicsResult LockFaceGroupData(uint elements)
-    {
-        if (lockedFaceGroup < 0 || Mesh == null)
-        {
-            return GraphicsResult.Failed;
-        }
-        return VMeshData.HasElement(Mesh.Data.VertexFormat, elements) ? GraphicsResult.Ok : GraphicsResult.NotFound;
-    }
-
-    public GraphicsResult GetFaceGroupData(uint element, out int offset, out int count)
-    {
-        offset = count = 0;
-        if (lockedFaceGroup < 0 || Mesh == null || !Mesh.Data.GetElement(element, Ref.StartVertex, out offset, out _, out _))
-        {
-            return GraphicsResult.Failed;
-        }
-        count = Ref.VertexCount;
-        return GraphicsResult.Ok;
-    }
-
-    public void GetFaceGroupIndices(out ReadOnlyMemory<ushort> indices)
-    {
-        indices = default;
-        if (lockedFaceGroup < 0 || Mesh == null)
-        {
-            return;
-        }
-        int groupNumber = Ref.StartGroup + lockedFaceGroup;
-        indices = Clamped(Mesh.Data.Indices, groupNumber * 3, Mesh.Data.Groups[groupNumber].IndexCount);
-    }
-
-    void IMesh.LockFaceGroupIndices(uint elements) => LockFaceGroupData(elements);
-
-    void IMesh.GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint count)
-    {
-        GraphicsResult result = GetFaceGroupData(element, out int offset, out int itemCount);
-        data = result == GraphicsResult.Ok ? MemoryMarshal.Cast<byte, T>(Mesh!.Data.Bytes.AsSpan(offset)) : default;
-        count = (uint)itemCount;
-    }
-
-    void IMesh.GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count)
-    {
-        GetFaceGroupIndices(out ReadOnlyMemory<ushort> memory);
-        indices = memory.Span;
-        count = (uint)memory.Length;
-    }
-
-    public bool TryGetEdges(int faceGroup, out MeshEdges? edges)
-    {
-        edges = null;
-        if (LockFaceGroup(faceGroup) != GraphicsResult.Ok)
-        {
-            return false;
-        }
-        LockFaceGroupData(MeshElements.Edges | MeshElements.EdgeAngles);
-        UnlockFaceGroup();
-        return true;
-    }
-
-    public int VertexCount => Ref.VertexCount;
-
-    public int IndexCount => Ref.IndexCount;
-
-    public void CopyVertices(Span<byte> destination, VertexFormat vertexFormat, int start, int count)
-    {
-        if (Mesh == null)
-        {
-            return;
-        }
-        vertices.Copy(destination, vertexFormat, start, count);
-    }
-
-    public void CopyIndices(Span<ushort> destination, int count)
-    {
-        if (count != Ref.IndexCount || Mesh == null)
-        {
-            return;
-        }
-        Clamped(Mesh.Data.Indices, Ref.StartGroup * 3, count).Span.CopyTo(destination);
-    }
-
-    private static ReadOnlyMemory<ushort> Clamped(ushort[] indices, int start, int count)
-    {
-        start = Math.Min(start, indices.Length);
-        return indices.AsMemory(start, Math.Min(count, indices.Length - start));
     }
 }

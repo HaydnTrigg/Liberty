@@ -1,5 +1,5 @@
-using Liberty.Engine.Cameras;
 using System;
+using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Graphics;
 using Liberty.Platform;
@@ -54,7 +54,7 @@ public sealed class DeformableGraphics : IDeformableGraphics
         uint start = 0;
         if (pipeline.LockVertexBuffer(buffers.Vertices, ref start, (uint)count, out Memory<byte> data) == GraphicsResult.Ok)
         {
-            part.Vertices.AsSpan(0, count).CopyTo(VertexMemory.As<DfmVertex>(data, count));
+            part.Vertices.AsSpan(0, count).CopyTo(VertexMemory.AsVertices<DfmVertex>(data, count));
             pipeline.UnlockVertexBuffer(buffers.Vertices);
         }
     }

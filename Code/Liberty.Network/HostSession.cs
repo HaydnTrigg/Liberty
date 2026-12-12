@@ -12,22 +12,22 @@ namespace Liberty.Network;
 
 public sealed class HostSession : IDisposable
 {
-    private readonly record struct Entry(NetworkEvent? Event, Connection? PingFrom, uint PingSequence);
+    private readonly record struct QueueEntry(NetworkEvent? Event, Connection? PingFrom, uint PingSequence);
 
-    private readonly byte[] application;
-    private readonly ConcurrentQueue<Entry> events = new();
-    private readonly Lock sync = new();
-    private readonly Dictionary<uint, Connection> connections = [];
-    private Socket? listener;
-    private DiscoveryResponder? responder;
-    private uint nextConnection = 1;
-    private string name = "";
-    private string password = "";
-    private uint maxPlayers = 16;
-    private byte[] enumResponse = [];
-    private bool disposed;
+    private readonly byte[] _applicationId;
+    private readonly ConcurrentQueue<QueueEntry> _events = new();
+    private readonly Lock _sync = new();
+    private readonly Dictionary<uint, Connection> _connections = [];
+    private Socket? _listener;
+    private DiscoveryResponder? _responder;
+    private uint _nextConnectionId = 1;
+    private string _name = "";
+    private string _password = "";
+    private uint _maxPlayers = 16;
+    private byte[] _enumerationResponse = [];
+    private bool _disposed;
 
-    public const int MaxEnumResponse = Protocol.MaxEnumResponse;
+    public const int MaxEnumerationResponse = Protocol.MaxEnumerationResponse;
 
     public HostSession(byte[] application)
     {
@@ -35,7 +35,7 @@ public sealed class HostSession : IDisposable
         {
             throw new ArgumentException($"An application id has {Protocol.ApplicationSize} bytes.", nameof(application));
         }
-        this.application = application;
+        _applicationId = application;
     }
 
     public ushort Port { get; private set; }
@@ -44,16 +44,16 @@ public sealed class HostSession : IDisposable
     {
         get
         {
-            lock (sync)
+            lock (_sync)
             {
-                return name;
+                return _name;
             }
         }
         set
         {
-            lock (sync)
+            lock (_sync)
             {
-                name = Cut(value);
+                _name = Truncate(value);
             }
         }
     }
@@ -62,16 +62,16 @@ public sealed class HostSession : IDisposable
     {
         get
         {
-            lock (sync)
+            lock (_sync)
             {
-                return password;
+                return _password;
             }
         }
         set
         {
-            lock (sync)
+            lock (_sync)
             {
-                password = Cut(value);
+                _password = Truncate(value);
             }
         }
     }
@@ -80,16 +80,16 @@ public sealed class HostSession : IDisposable
     {
         get
         {
-            lock (sync)
+            lock (_sync)
             {
-                return maxPlayers;
+                return _maxPlayers;
             }
         }
         set
         {
-            lock (sync)
+            lock (_sync)
             {
-                maxPlayers = value;
+                _maxPlayers = value;
             }
         }
     }
@@ -98,44 +98,44 @@ public sealed class HostSession : IDisposable
     {
         get
         {
-            lock (sync)
+            lock (_sync)
             {
-                return connections.Count;
+                return _connections.Count;
             }
         }
     }
 
-    public bool SetEnumResponse(byte[] response)
+    public bool SetEnumerationResponse(byte[] response)
     {
-        if (response.Length > Protocol.MaxEnumResponse)
+        if (response.Length > Protocol.MaxEnumerationResponse)
         {
             return false;
         }
-        lock (sync)
+        lock (_sync)
         {
-            enumResponse = response;
+            _enumerationResponse = response;
         }
         return true;
     }
 
-    public byte[] EnumResponse
+    public byte[] EnumerationResponse
     {
         get
         {
-            lock (sync)
+            lock (_sync)
             {
-                return enumResponse;
+                return _enumerationResponse;
             }
         }
     }
 
     public bool Host(ushort port)
     {
-        lock (sync)
+        lock (_sync)
         {
-            if (listener != null || disposed)
+            if (_listener != null || _disposed)
             {
-                return listener != null;
+                return _listener != null;
             }
             if (port == 0)
             {
@@ -153,12 +153,12 @@ public sealed class HostSession : IDisposable
                 Log.Error($"Cannot host on TCP port {port}: {exception.Message}");
                 return false;
             }
-            listener = socket;
+            _listener = socket;
             Port = port;
-            responder = DiscoveryResponder.Start(this, application, port);
+            _responder = DiscoveryResponder.Start(this, _applicationId, port);
         }
         Log.Notice($"Hosting on TCP port {Port}; enumerations on UDP ports {Port} and {Discovery.DiscoveryPort}.");
-        _ = AcceptLoopAsync(listener);
+        _ = AcceptLoopAsync(_listener);
         return true;
     }
 
@@ -181,7 +181,7 @@ public sealed class HostSession : IDisposable
     public NetworkEvent? Poll()
     {
         SampleQueues();
-        while (events.TryDequeue(out Entry entry))
+        while (_events.TryDequeue(out QueueEntry entry))
         {
             if (entry.Event != null)
             {
@@ -192,10 +192,10 @@ public sealed class HostSession : IDisposable
         return null;
     }
 
-    public bool TryGetStats(uint connection, out ConnectionStats stats)
+    public bool TryGetStatistics(uint connection, out ConnectionStatistics statistics)
     {
         Connection? client = Find(connection);
-        stats = client?.Stats() ?? default;
+        statistics = client?.GetStatistics() ?? default;
         return client != null;
     }
 
@@ -204,44 +204,44 @@ public sealed class HostSession : IDisposable
     public void Dispose()
     {
         Connection[] open;
-        lock (sync)
+        lock (_sync)
         {
-            disposed = true;
-            listener?.Dispose();
-            listener = null;
-            responder?.Dispose();
-            responder = null;
-            open = [.. connections.Values];
-            connections.Clear();
+            _disposed = true;
+            _listener?.Dispose();
+            _listener = null;
+            _responder?.Dispose();
+            _responder = null;
+            open = [.. _connections.Values];
+            _connections.Clear();
         }
         foreach (Connection client in open)
         {
             client.Abort();
         }
-        events.Clear();
+        _events.Clear();
     }
 
-    private static string Cut(string text) => text.Length > Protocol.MaxText ? text[..Protocol.MaxText] : text;
+    private static string Truncate(string text) => text.Length > Protocol.MaxTextLength ? text[..Protocol.MaxTextLength] : text;
 
     private Connection? Find(uint connection)
     {
-        lock (sync)
+        lock (_sync)
         {
-            return connections.GetValueOrDefault(connection);
+            return _connections.GetValueOrDefault(connection);
         }
     }
 
     private void SampleQueues()
     {
         long now = Environment.TickCount64;
-        lock (sync)
+        lock (_sync)
         {
-            foreach (Connection client in connections.Values)
+            foreach (Connection client in _connections.Values)
             {
                 if (client.UpdateQueueHistory(now) && NetworkTrace.Enabled)
                 {
-                    ConnectionStats stats = client.Stats();
-                    NetworkTrace.Queue(client.Id, stats.Throughput, stats.QueuedBytes, client.LinkSaturation);
+                    ConnectionStatistics statistics = client.GetStatistics();
+                    NetworkTrace.Queue(client.Id, statistics.Throughput, statistics.QueuedBytes, client.LinkSaturation);
                 }
             }
         }
@@ -281,25 +281,25 @@ public sealed class HostSession : IDisposable
             }
 
             RejectReason? refusal = null;
-            lock (sync)
+            lock (_sync)
             {
-                if (version != Protocol.Version || !clientApplication.AsSpan().SequenceEqual(application))
+                if (version != Protocol.Version || !clientApplication.AsSpan().SequenceEqual(_applicationId))
                 {
                     refusal = RejectReason.WrongProtocol;
                 }
-                else if (clientPassword != password)
+                else if (clientPassword != _password)
                 {
                     refusal = RejectReason.InvalidPassword;
                 }
-                else if (disposed || connections.Count >= maxPlayers)
+                else if (_disposed || _connections.Count >= _maxPlayers)
                 {
                     refusal = RejectReason.SessionFull;
                 }
                 else
                 {
                     client = candidate;
-                    client.Id = nextConnection++;
-                    connections.Add(client.Id, client);
+                    client.Id = _nextConnectionId++;
+                    _connections.Add(client.Id, client);
                 }
             }
             if (refusal != null)
@@ -312,7 +312,7 @@ public sealed class HostSession : IDisposable
             }
 
             await client!.WriteFrameAsync(FrameCodec.Frame(FrameKind.Welcome), timeout.Token).ConfigureAwait(false);
-            events.Enqueue(new Entry(new NetworkEvent(NetworkEventType.Connected, client.Id), null, 0));
+            _events.Enqueue(new QueueEntry(new NetworkEvent(NetworkEventType.Connected, client.Id), null, 0));
             client.Start(Received, Closed);
         }
         catch (Exception exception) when (exception is SocketException or IOException or OperationCanceledException
@@ -320,9 +320,9 @@ public sealed class HostSession : IDisposable
         {
             if (client != null)
             {
-                lock (sync)
+                lock (_sync)
                 {
-                    connections.Remove(client.Id);
+                    _connections.Remove(client.Id);
                 }
             }
             socket.Dispose();
@@ -338,23 +338,23 @@ public sealed class HostSession : IDisposable
                 {
                     NetworkTrace.Message("receive", from.Id, body);
                 }
-                events.Enqueue(new Entry(new NetworkEvent(NetworkEventType.Receive, from.Id, data: body), null, 0));
+                _events.Enqueue(new QueueEntry(new NetworkEvent(NetworkEventType.Receive, from.Id, data: body), null, 0));
                 break;
             case FrameKind.Ping:
-                events.Enqueue(new Entry(null, from, FrameCodec.ReadNumber(body)));
+                _events.Enqueue(new QueueEntry(null, from, FrameCodec.ReadNumber(body)));
                 break;
         }
     }
 
     private void Closed(Connection gone)
     {
-        lock (sync)
+        lock (_sync)
         {
-            if (!connections.Remove(gone.Id))
+            if (!_connections.Remove(gone.Id))
             {
                 return;
             }
         }
-        events.Enqueue(new Entry(new NetworkEvent(NetworkEventType.Disconnected, gone.Id), null, 0));
+        _events.Enqueue(new QueueEntry(new NetworkEvent(NetworkEventType.Disconnected, gone.Id), null, 0));
     }
 }

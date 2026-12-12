@@ -9,19 +9,19 @@ public static class Bitmaps
     public static bool Write(string path, ReadOnlySpan<byte> pixels, int width, int height, int pitch)
     {
         string extension = Path.GetExtension(path);
-        bool bmp = extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase);
-        bool tga = extension.Equals(".tga", StringComparison.OrdinalIgnoreCase);
-        if ((!bmp && !tga) || width <= 0 || height <= 0)
+        bool isBitmap = extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase);
+        bool isTarga = extension.Equals(".tga", StringComparison.OrdinalIgnoreCase);
+        if ((!isBitmap && !isTarga) || width <= 0 || height <= 0)
         {
             return false;
         }
 
-        int bytesPerPixel = bmp ? 3 : 4;
-        int rowBytes = bmp ? (width * 3 + 3) & ~3 : width * 4;
-        int headerSize = bmp ? 54 : 18;
+        int bytesPerPixel = isBitmap ? 3 : 4;
+        int rowBytes = isBitmap ? (width * 3 + 3) & ~3 : width * 4;
+        int headerSize = isBitmap ? 54 : 18;
         byte[] file = new byte[headerSize + rowBytes * height];
         Span<byte> header = file.AsSpan(0, headerSize);
-        if (bmp)
+        if (isBitmap)
         {
             header[0] = (byte)'B';
             header[1] = (byte)'M';

@@ -2,11 +2,6 @@ using Liberty.Files.FileSystems;
 
 namespace Liberty.Engine.Scene;
 
-public interface ISceneComponent
-{
-    bool Initialize(SceneEngine engine);
-}
-
 public interface IEngineComponent : ISceneComponent
 {
     void CreateArchetype(int archetype, FileSystem files);
@@ -19,5 +14,5 @@ public interface IEngineComponent : ISceneComponent
 
     void DestroyInstance(int instance);
 
-    void UpdateInstance(int instance, float dt);
+    void UpdateInstance(int instance, float seconds);
 }

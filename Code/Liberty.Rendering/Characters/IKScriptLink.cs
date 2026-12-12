@@ -10,35 +10,38 @@ internal sealed class IKScriptLink : IVirtualChannel
 {
     public const int MaximumJoints = 4;
 
-    private static readonly Vector[] P = new Vector[MaximumJoints + 1];
-    private static readonly Vector[] PTemp = new Vector[MaximumJoints + 1];
-    private static readonly Matrix3[] R = new Matrix3[MaximumJoints + 1];
-    private static readonly Matrix3[] RTemp = new Matrix3[MaximumJoints + 1];
+    private static readonly Vector[] s_positions = new Vector[MaximumJoints + 1];
 
-    private readonly SceneEngine engine;
-    private readonly AnimationComponent animation;
-    private readonly Func<Vector> point;
-    private readonly Func<Matrix3> orient;
-    private readonly AimFlags flags;
-    private readonly float dampingFactor;
-    private readonly bool childOffset;
+    private static readonly Vector[] s_trialPositions = new Vector[MaximumJoints + 1];
 
-    private int numBonesCalculated;
+    private static readonly Matrix3[] s_orientations = new Matrix3[MaximumJoints + 1];
 
-    public IKScriptLink(SceneEngine engine, AnimationComponent animation, AimDesc desc, int[] chain, bool childOffset)
+    private static readonly Matrix3[] s_trialOrientations = new Matrix3[MaximumJoints + 1];
+
+    private readonly SceneEngine _engine;
+    private readonly AnimationComponent _animation;
+    private readonly Func<Vector> _target;
+    private readonly Func<Matrix3> _orientation;
+    private readonly AimFlags _flags;
+    private readonly float _dampingFactor;
+    private readonly bool _childOffset;
+
+    private int _calculatedBoneCount;
+
+    public IKScriptLink(SceneEngine engine, AnimationComponent animation, AimDescription description, int[] chain, bool childOffset)
     {
-        this.engine = engine;
-        this.animation = animation;
-        Root = desc.Root;
-        EndEffector = desc.EndEffector;
+        _engine = engine;
+        _animation = animation;
+        Root = description.Root;
+        EndEffector = description.EndEffector;
         Joints = chain;
-        Data = new Quaternion[chain.Length];
-        Rmid = new Matrix3[chain.Length];
-        point = desc.Target;
-        orient = desc.Orientation;
-        flags = desc.Flags;
-        dampingFactor = desc.DampingFactor;
-        this.childOffset = childOffset;
+        Rotations = new Quaternion[chain.Length];
+        PreferredOrientations = new Matrix3[chain.Length];
+        _target = description.Target;
+        _orientation = description.Orientation;
+        _flags = description.Flags;
+        _dampingFactor = description.DampingFactor;
+        _childOffset = childOffset;
     }
 
     public int Root { get; }
@@ -49,19 +52,19 @@ internal sealed class IKScriptLink : IVirtualChannel
 
     public List<ChannelObject?> Channels { get; } = [];
 
-    public Quaternion[] Data { get; }
+    public Quaternion[] Rotations { get; }
 
-    public Matrix3[] Rmid { get; }
+    public Matrix3[] PreferredOrientations { get; }
 
     public bool Done { get; set; }
 
-    private int NumJoints => Joints.Length;
+    private int JointCount => Joints.Length;
 
     public void Release()
     {
         foreach (ChannelObject? channel in Channels)
         {
-            animation.DestroyChannelInstance(channel);
+            _animation.DestroyChannelInstance(channel);
         }
     }
 
@@ -69,13 +72,13 @@ internal sealed class IKScriptLink : IVirtualChannel
     {
         if (Done)
         {
-            for (int i = 0; i < Channels.Count; i++)
+            for (int channelIndex = 0; channelIndex < Channels.Count; channelIndex++)
             {
-                if (Channels[i] == channel)
+                if (Channels[channelIndex] == channel)
                 {
                     Span<float> state = new float[7];
                     destination.CopyTo(state);
-                    engine.GetJointState(Joints[i], state);
+                    _engine.GetJointState(Joints[channelIndex], state);
                     state[..destination.Length].CopyTo(destination);
                     break;
                 }
@@ -83,65 +86,65 @@ internal sealed class IKScriptLink : IVirtualChannel
             return 1;
         }
 
-        if (numBonesCalculated++ == 0)
+        if (_calculatedBoneCount++ == 0)
         {
             if (target.Type == TargetType.Joint)
             {
-                if (NumJoints == 1)
+                if (JointCount == 1)
                 {
                     AimJoint(target.Instance);
                 }
                 else
                 {
-                    SolveSR();
+                    SolveSingularityRobust();
                 }
             }
         }
 
-        if (numBonesCalculated == NumJoints)
+        if (_calculatedBoneCount == JointCount)
         {
-            numBonesCalculated = 0;
+            _calculatedBoneCount = 0;
         }
 
-        for (int i = 0; i < Channels.Count; i++)
+        for (int channelIndex = 0; channelIndex < Channels.Count; channelIndex++)
         {
-            if (Channels[i] == channel)
+            if (Channels[channelIndex] == channel)
             {
-                Data[i].CopyTo(destination);
+                Rotations[channelIndex].CopyTo(destination);
                 break;
             }
         }
         return 0;
     }
 
-    private static float Square(float f) => f * f;
+    private static float Square(float value) => value * value;
 
-    private static int CheckLimits(in JointInfo joint, float x, float y, float z)
+    private static int CheckLimits(in JointInfo joint, float angleX, float angleY, float angleZ)
     {
         int result = 0;
-        if (x < joint.Min0 || x > joint.Max0)
+        if (angleX < joint.Min0 || angleX > joint.Max0)
         {
             result++;
         }
-        if (y < joint.Min1 || y > joint.Max1)
+        if (angleY < joint.Min1 || angleY > joint.Max1)
         {
             result++;
         }
-        if (z < joint.Min2 || z > joint.Max2)
+        if (angleZ < joint.Min2 || angleZ > joint.Max2)
         {
             result++;
         }
         return result;
     }
 
-    private static Matrix3 MatrixFromEulerAngles(float x, float y, float z)
+    private static Matrix3 MatrixFromEulerAngles(float angleX, float angleY, float angleZ)
     {
-        double sinx = Math.Sin(x);
-        double cosx = Math.Cos(x);
-        double siny = Math.Sin(y);
-        double cosy = Math.Cos(y);
-        double sinz = Math.Sin(z);
-        double cosz = Math.Cos(z);
+        double sinx = Math.Sin(angleX);
+        double cosx = Math.Cos(angleX);
+        double siny = Math.Sin(angleY);
+        double cosy = Math.Cos(angleY);
+        double sinz = Math.Sin(angleZ);
+        double cosz = Math.Cos(angleZ);
 
         float sysx = (float)(siny * sinx);
         float cxsz = (float)(cosx * sinz);
@@ -153,208 +156,208 @@ internal sealed class IKScriptLink : IVirtualChannel
             (float)-siny, (float)(cosy * sinx), (float)(cosy * cosx));
     }
 
-    private static Matrix3 EnforceLimits(in JointInfo joint, in Matrix3 r)
+    private static Matrix3 EnforceLimits(in JointInfo joint, in Matrix3 orientation)
     {
-        EulerAngles.FromMatrix(out float x, out float y, out float z, r, false);
+        EulerAngles.FromMatrix(out float angleX, out float angleY, out float angleZ, orientation, false);
 
-        int v0 = CheckLimits(joint, x, y, z);
-        if (v0 != 0)
+        int violations = CheckLimits(joint, angleX, angleY, angleZ);
+        if (violations != 0)
         {
-            EulerAngles.FromMatrix(out float x0, out float y0, out float z0, r, true);
-            if (CheckLimits(joint, x0, y0, z0) <= v0)
+            EulerAngles.FromMatrix(out float alternateX, out float alternateY, out float alternateZ, orientation, true);
+            if (CheckLimits(joint, alternateX, alternateY, alternateZ) <= violations)
             {
-                x = x0;
-                y = y0;
-                z = z0;
+                angleX = alternateX;
+                angleY = alternateY;
+                angleZ = alternateZ;
             }
         }
 
         bool limit = false;
-        if (x < joint.Min0)
+        if (angleX < joint.Min0)
         {
-            x = joint.Min0;
+            angleX = joint.Min0;
             limit = true;
         }
-        if (x > joint.Max0)
+        if (angleX > joint.Max0)
         {
-            x = joint.Max0;
+            angleX = joint.Max0;
             limit = true;
         }
-        if (y < joint.Min1)
+        if (angleY < joint.Min1)
         {
-            y = joint.Min1;
+            angleY = joint.Min1;
             limit = true;
         }
-        if (y > joint.Max1)
+        if (angleY > joint.Max1)
         {
-            y = joint.Max1;
+            angleY = joint.Max1;
             limit = true;
         }
-        if (z < joint.Min2)
+        if (angleZ < joint.Min2)
         {
-            z = joint.Min2;
+            angleZ = joint.Min2;
             limit = true;
         }
-        if (z > joint.Max2)
+        if (angleZ > joint.Max2)
         {
-            z = joint.Max2;
+            angleZ = joint.Max2;
             limit = true;
         }
 
-        return limit ? MatrixFromEulerAngles(x, y, z) : r;
+        return limit ? MatrixFromEulerAngles(angleX, angleY, angleZ) : orientation;
     }
 
-    private static Matrix3 ComputeGoalOrientation(in Vector look, in Matrix3 r, AimFlags aimFlags)
+    private static Matrix3 ComputeGoalOrientation(in Vector look, in Matrix3 orientation, AimFlags aimFlags)
     {
-        Vector i, j, k;
+        Vector axisI, axisJ, axisK;
 
         if ((aimFlags & AimFlags.AimI) != 0)
         {
-            i = look;
-            k = r.GetK();
-            j = Vector.Cross(k, i);
-            j.Normalize();
-            k = Vector.Cross(i, j);
+            axisI = look;
+            axisK = orientation.GetK();
+            axisJ = Vector.Cross(axisK, axisI);
+            axisJ.Normalize();
+            axisK = Vector.Cross(axisI, axisJ);
         }
         else if ((aimFlags & AimFlags.AimJ) != 0)
         {
-            j = look;
-            i = r.GetI();
-            k = Vector.Cross(i, j);
-            k.Normalize();
-            i = Vector.Cross(j, k);
+            axisJ = look;
+            axisI = orientation.GetI();
+            axisK = Vector.Cross(axisI, axisJ);
+            axisK.Normalize();
+            axisI = Vector.Cross(axisJ, axisK);
         }
         else if ((aimFlags & AimFlags.AimK) != 0)
         {
-            k = look;
-            j = r.GetJ();
-            i = Vector.Cross(j, k);
-            i.Normalize();
-            j = Vector.Cross(k, i);
+            axisK = look;
+            axisJ = orientation.GetJ();
+            axisI = Vector.Cross(axisJ, axisK);
+            axisI.Normalize();
+            axisJ = Vector.Cross(axisK, axisI);
         }
         else
         {
-            return r;
+            return orientation;
         }
 
         Matrix3 result = default;
-        result.SetI(i);
-        result.SetJ(j);
-        result.SetK(k);
+        result.SetI(axisI);
+        result.SetJ(axisJ);
+        result.SetK(axisK);
         return result;
     }
 
-    private static Vector QLog(in Quaternion q)
+    private static Vector Logarithm(in Quaternion rotation)
     {
-        if (Math.Abs((double)(1.0f - q.W)) < 1e-5)
+        if (Math.Abs((double)(1.0f - rotation.W)) < 1e-5)
         {
             return new Vector(0, 0, 0);
         }
-        float s = (float)(Math.Acos(q.W) / Math.Sqrt(1 - Square(q.W)));
-        return s * new Vector(q.X, q.Y, q.Z);
+        float scale = (float)(Math.Acos(rotation.W) / Math.Sqrt(1 - Square(rotation.W)));
+        return scale * new Vector(rotation.X, rotation.Y, rotation.Z);
     }
 
-    private static Quaternion QExp(in Vector v)
+    private static Quaternion Exponential(in Vector rotationVector)
     {
-        float magnitude = v.Magnitude();
+        float magnitude = rotationVector.Magnitude();
         if (magnitude > 1e-5)
         {
-            float s = (float)(Math.Sin(magnitude) / magnitude);
-            Vector vector = s * v;
-            return new Quaternion((float)Math.Cos(magnitude), vector.X, vector.Y, vector.Z);
+            float scale = (float)(Math.Sin(magnitude) / magnitude);
+            Vector scaled = scale * rotationVector;
+            return new Quaternion((float)Math.Cos(magnitude), scaled.X, scaled.Y, scaled.Z);
         }
         return Quaternion.Identity;
     }
 
-    private static Vector QRel(in Quaternion q1, in Quaternion other)
+    private static Vector RelativeRotation(in Quaternion source, in Quaternion target)
     {
-        Quaternion q2 = q1.W * other.W + q1.X * other.X + q1.Y * other.Y + q1.Z * other.Z >= 0
-            ? other
-            : new Quaternion(-other.W, -other.X, -other.Y, -other.Z);
+        Quaternion closestTarget = source.W * target.W + source.X * target.X + source.Y * target.Y + source.Z * target.Z >= 0
+            ? target
+            : new Quaternion(-target.W, -target.X, -target.Y, -target.Z);
 
-        return 2.0f * QLog(q2 * q1.Conjugate());
+        return 2.0f * Logarithm(closestTarget * source.Conjugate());
     }
 
     private void AimJoint(int effector)
     {
-        JointInfo? joint = engine.GetJointInfo(effector);
-        int parent = engine.GetInstanceParent(effector);
+        JointInfo? joint = _engine.GetJointInfo(effector);
+        int parent = _engine.GetInstanceParent(effector);
 
-        Matrix3 rrel;
-        Matrix3 rp = engine.GetOrientation(parent);
+        Matrix3 relative;
+        Matrix3 parentOrientation = _engine.GetOrientation(parent);
 
-        if ((flags & AimFlags.EndEffectorOrientation) != 0)
+        if ((_flags & AimFlags.EndEffectorOrientation) != 0)
         {
-            rrel = rp.Transpose() * orient();
+            relative = parentOrientation.Transpose() * _orientation();
         }
         else
         {
-            Vector eePosition = engine.GetPosition(effector);
-            Vector aim = (flags & AimFlags.Point) != 0 ? point() - eePosition : point();
+            Vector effectorPosition = _engine.GetPosition(effector);
+            Vector aim = (_flags & AimFlags.Point) != 0 ? _target() - effectorPosition : _target();
             aim.Normalize();
 
-            rrel = rp.Transpose() * ComputeGoalOrientation(aim, rp, flags);
+            relative = parentOrientation.Transpose() * ComputeGoalOrientation(aim, parentOrientation, _flags);
         }
 
-        if ((flags & AimFlags.IgnoreLimits) == 0 && joint is JointInfo info)
+        if ((_flags & AimFlags.IgnoreLimits) == 0 && joint is JointInfo info)
         {
-            rrel = EnforceLimits(info, rrel);
+            relative = EnforceLimits(info, relative);
         }
 
-        Data[0] = new Quaternion(rrel);
+        Rotations[0] = new Quaternion(relative);
     }
 
-    private void SolveSR()
+    private void SolveSingularityRobust()
     {
-        bool computePosition = (flags & AimFlags.EndEffectorPosition) != 0;
-        bool computeOrientation = (flags & AimFlags.EndEffectorOrientation) != 0;
+        bool computePosition = (_flags & AimFlags.EndEffectorPosition) != 0;
+        bool computeOrientation = (_flags & AimFlags.EndEffectorOrientation) != 0;
 
-        int lastJoint = computeOrientation || childOffset ? NumJoints : NumJoints - 1;
+        int lastJoint = computeOrientation || _childOffset ? JointCount : JointCount - 1;
 
-        int numDofs = lastJoint * 3;
-        int numCoords = (computeOrientation ? 3 : 0) + (computePosition ? 3 : 0);
+        int degreesOfFreedom = lastJoint * 3;
+        int coordinateCount = (computeOrientation ? 3 : 0) + (computePosition ? 3 : 0);
 
-        P[0] = PTemp[0] = engine.GetPosition(Root);
-        R[0] = RTemp[0] = engine.GetOrientation(Root);
+        s_positions[0] = s_trialPositions[0] = _engine.GetPosition(Root);
+        s_orientations[0] = s_trialOrientations[0] = _engine.GetOrientation(Root);
 
-        int i;
+        int element;
         Span<float> state = new float[7];
-        for (i = 0; i < NumJoints; i++)
+        for (element = 0; element < JointCount; element++)
         {
-            Data[i].CopyTo(state);
-            engine.GetJointState(Joints[i], state);
-            Data[i] = Quaternion.From(state);
+            Rotations[element].CopyTo(state);
+            _engine.GetJointState(Joints[element], state);
+            Rotations[element] = Quaternion.From(state);
 
-            P[i + 1] = engine.GetPosition(Joints[i]);
-            R[i + 1] = engine.GetOrientation(Joints[i]);
+            s_positions[element + 1] = _engine.GetPosition(Joints[element]);
+            s_orientations[element + 1] = _engine.GetOrientation(Joints[element]);
         }
 
-        int effector = NumJoints;
+        int effector = JointCount;
 
-        Vector pGoal = new(0, 0, 0);
-        Matrix3 rGoal = default;
+        Vector goal = new(0, 0, 0);
+        Matrix3 goalOrientation = default;
 
         if (computePosition)
         {
-            pGoal = point();
+            goal = _target();
         }
         if (computeOrientation)
         {
-            rGoal = orient();
+            goalOrientation = _orientation();
         }
 
         bool outOfWhack = false;
         if (computePosition)
         {
-            Vector total = pGoal - P[effector];
+            Vector total = goal - s_positions[effector];
             outOfWhack = total.Magnitude() > 1e-3;
         }
 
-        Quaternion qGoal = new(rGoal);
+        Quaternion goalRotation = new(goalOrientation);
 
         if (!outOfWhack && computeOrientation)
         {
-            Vector turn = QRel(new Quaternion(R[effector]), qGoal);
+            Vector turn = RelativeRotation(new Quaternion(s_orientations[effector]), goalRotation);
             outOfWhack = turn.Magnitude() > 1e-2;
         }
 
@@ -363,46 +366,46 @@ internal sealed class IKScriptLink : IVirtualChannel
             return;
         }
 
-        if (numDofs <= 0)
+        if (degreesOfFreedom <= 0)
         {
             return;
         }
 
-        int rRow = computePosition ? 3 : 0;
+        int orientationRow = computePosition ? 3 : 0;
 
-        int numSteps = 1;
-        float stepSize = (float)(1.0 / numSteps);
+        int stepCount = 1;
+        float stepSize = (float)(1.0 / stepCount);
         float percentGoal = 0.0f;
 
-        IKMatrix jacobian = new(numCoords, numDofs);
-        IKMatrix jacobianTransposed = new(numDofs, numCoords);
-        IKMatrix damped = new(numCoords + numDofs, numDofs);
+        IKMatrix jacobian = new(coordinateCount, degreesOfFreedom);
+        IKMatrix jacobianTransposed = new(degreesOfFreedom, coordinateCount);
+        IKMatrix damped = new(coordinateCount + degreesOfFreedom, degreesOfFreedom);
 
-        IKVector dTheta = new(numDofs);
-        IKVector deltaX = new(numCoords);
+        IKVector dTheta = new(degreesOfFreedom);
+        IKVector deltaX = new(coordinateCount);
 
         bool finished = false;
         while (!finished)
         {
-            float t = 2.0f;
+            float stepFraction = 2.0f;
             float error;
             float lastError = float.MaxValue;
             float deltaError = 100;
 
-            int x = 0;
-            for (i = 1; i < lastJoint + 1; i++)
+            int columnOffset = 0;
+            for (element = 1; element < lastJoint + 1; element++)
             {
                 if (computePosition)
                 {
-                    Vector r = i == NumJoints ? new Vector(0, 0, 0) : R[i] * engine.GetJointInfo(Joints[i])!.Value.ParentPoint;
+                    Vector leverArm = element == JointCount ? new Vector(0, 0, 0) : s_orientations[element] * _engine.GetJointInfo(Joints[element])!.Value.ParentPoint;
 
-                    jacobian.D[0, x + 0] = jacobian.D[1, x + 1] = jacobian.D[2, x + 2] = 0;
-                    jacobian.D[0, x + 1] = r.Z;
-                    jacobian.D[0, x + 2] = -r.Y;
-                    jacobian.D[1, x + 0] = -r.Z;
-                    jacobian.D[1, x + 2] = r.X;
-                    jacobian.D[2, x + 0] = r.Y;
-                    jacobian.D[2, x + 1] = -r.X;
+                    jacobian.Elements[0, columnOffset + 0] = jacobian.Elements[1, columnOffset + 1] = jacobian.Elements[2, columnOffset + 2] = 0;
+                    jacobian.Elements[0, columnOffset + 1] = leverArm.Z;
+                    jacobian.Elements[0, columnOffset + 2] = -leverArm.Y;
+                    jacobian.Elements[1, columnOffset + 0] = -leverArm.Z;
+                    jacobian.Elements[1, columnOffset + 2] = leverArm.X;
+                    jacobian.Elements[2, columnOffset + 0] = leverArm.Y;
+                    jacobian.Elements[2, columnOffset + 1] = -leverArm.X;
                 }
 
                 if (computeOrientation)
@@ -411,143 +414,142 @@ internal sealed class IKScriptLink : IVirtualChannel
                     {
                         for (int column = 0; column < 3; column++)
                         {
-                            jacobian.D[rRow + row, x + column] = row == column ? 1.0f : 0.0f;
+                            jacobian.Elements[orientationRow + row, columnOffset + column] = row == column ? 1.0f : 0.0f;
                         }
                     }
                 }
 
-                x += 3;
+                columnOffset += 3;
             }
 
             jacobian.GetTranspose(jacobianTransposed);
 
             IKMatrix.Multiply(jacobianTransposed, jacobian, damped);
 
-            float dampingSquared = Square(dampingFactor);
-            for (i = 0; i < damped.M; i++)
+            float dampingSquared = Square(_dampingFactor);
+            for (element = 0; element < damped.Rows; element++)
             {
-                for (int j = 0; j < damped.N; j++)
+                for (int columnIndex = 0; columnIndex < damped.Columns; columnIndex++)
                 {
-                    if (i == j)
+                    if (element == columnIndex)
                     {
-                        damped.D[i, j] += dampingSquared;
+                        damped.Elements[element, columnIndex] += dampingSquared;
                     }
                 }
             }
 
-            IKMatrix dampedInverse = new(damped.N, damped.M);
+            IKMatrix dampedInverse = new(damped.Columns, damped.Rows);
             damped.GetPseudoInverse(dampedInverse);
 
-            IKVector secondaryTask = new(numDofs);
-            bool secondary = (flags & AimFlags.IgnoreLimits) == 0;
+            IKVector secondaryTask = new(degreesOfFreedom);
+            bool secondary = (_flags & AimFlags.IgnoreLimits) == 0;
             if (secondary)
             {
                 int index = 0;
-                for (i = 0; i < lastJoint; i++)
+                for (element = 0; element < lastJoint; element++)
                 {
-                    Matrix3 rSecondary = R[i] * Rmid[i];
-                    Vector omega = QRel(new Quaternion(R[i + 1]), new Quaternion(rSecondary));
+                    Matrix3 secondaryOrientation = s_orientations[element] * PreferredOrientations[element];
+                    Vector omega = RelativeRotation(new Quaternion(s_orientations[element + 1]), new Quaternion(secondaryOrientation));
 
-                    secondaryTask.D[index + 0] = omega.X;
-                    secondaryTask.D[index + 1] = omega.Y;
-                    secondaryTask.D[index + 2] = omega.Z;
+                    secondaryTask.Elements[index + 0] = omega.X;
+                    secondaryTask.Elements[index + 1] = omega.Y;
+                    secondaryTask.Elements[index + 2] = omega.Z;
                     index += 3;
                 }
             }
 
             do
             {
-                t = (float)(t * 0.5);
+                stepFraction = (float)(stepFraction * 0.5);
 
-                Vector dPosition = pGoal - P[effector];
-                dPosition /= Math.Max(numSteps, 1);
-                numSteps--;
+                Vector dPosition = goal - s_positions[effector];
+                dPosition /= Math.Max(stepCount, 1);
+                stepCount--;
 
-                IKVector dx = new(numCoords);
+                IKVector goalOffset = new(coordinateCount);
 
                 if (computePosition)
                 {
-                    dx.D[0] = dPosition.X;
-                    dx.D[1] = dPosition.Y;
-                    dx.D[2] = dPosition.Z;
+                    goalOffset.Elements[0] = dPosition.X;
+                    goalOffset.Elements[1] = dPosition.Y;
+                    goalOffset.Elements[2] = dPosition.Z;
                 }
 
                 if (computeOrientation)
                 {
-                    Vector omega = QRel(new Quaternion(R[effector]), qGoal);
-                    dx.D[rRow + 0] = omega.X;
-                    dx.D[rRow + 1] = omega.Y;
-                    dx.D[rRow + 2] = omega.Z;
+                    Vector omega = RelativeRotation(new Quaternion(s_orientations[effector]), goalRotation);
+                    goalOffset.Elements[orientationRow + 0] = omega.X;
+                    goalOffset.Elements[orientationRow + 1] = omega.Y;
+                    goalOffset.Elements[orientationRow + 2] = omega.Z;
                 }
 
-                IKVector jtdx = new(dx.Length);
-                jacobianTransposed.Multiply(dx, jtdx);
+                IKVector jointSpaceOffset = new(goalOffset.Length);
+                jacobianTransposed.Multiply(goalOffset, jointSpaceOffset);
 
                 if (secondary)
                 {
-                    const float Alpha = 0.25f;
-                    float dampAlpha = dampingFactor * Alpha;
-                    for (i = 0; i < jtdx.Length; i++)
+                    const float NullSpaceProjectionShare = 0.25f;
+                    float dampAlpha = _dampingFactor * NullSpaceProjectionShare;
+                    for (element = 0; element < jointSpaceOffset.Length; element++)
                     {
-                        jtdx.D[i] += dampAlpha * secondaryTask.D[i];
+                        jointSpaceOffset.Elements[element] += dampAlpha * secondaryTask.Elements[element];
                     }
                 }
 
-                dampedInverse.Multiply(jtdx, dTheta);
+                dampedInverse.Multiply(jointSpaceOffset, dTheta);
 
-                Vector p0 = P[effector];
+                Vector startPosition = s_positions[effector];
 
-                int th = 0;
+                int thetaIndex = 0;
                 Vector turn = new(0, 0, 0);
-                for (i = 0; i < lastJoint; i++)
+                for (element = 0; element < lastJoint; element++)
                 {
-                    JointInfo joint = engine.GetJointInfo(Joints[i])!.Value;
+                    JointInfo joint = _engine.GetJointInfo(Joints[element])!.Value;
 
-                    turn = new Vector(dTheta[th], dTheta[th + 1], dTheta[th + 2]);
-                    th += 3;
+                    turn = new Vector(dTheta[thetaIndex], dTheta[thetaIndex + 1], dTheta[thetaIndex + 2]);
+                    thetaIndex += 3;
 
-                    RTemp[i + 1] = new Matrix3(QExp(0.5f * turn)) * R[i + 1];
-                    PTemp[i + 1] = PTemp[i] + RTemp[i] * joint.ParentPoint;
+                    s_trialOrientations[element + 1] = new Matrix3(Exponential(0.5f * turn)) * s_orientations[element + 1];
+                    s_trialPositions[element + 1] = s_trialPositions[element] + s_trialOrientations[element] * joint.ParentPoint;
                 }
 
                 if (computePosition)
                 {
-                    Vector dp = PTemp[effector] - p0;
-                    deltaX.D[0] = dp.X;
-                    deltaX.D[1] = dp.Y;
-                    deltaX.D[2] = dp.Z;
+                    Vector positionChange = s_trialPositions[effector] - startPosition;
+                    deltaX.Elements[0] = positionChange.X;
+                    deltaX.Elements[1] = positionChange.Y;
+                    deltaX.Elements[2] = positionChange.Z;
                 }
 
                 if (computeOrientation)
                 {
-                    Vector dr = QRel(new Quaternion(RTemp[effector]), qGoal);
-                    deltaX.D[rRow + 0] = dr.X;
-                    deltaX.D[rRow + 1] = dr.Y;
-                    deltaX.D[rRow + 2] = dr.Z;
+                    Vector rotationChange = RelativeRotation(new Quaternion(s_trialOrientations[effector]), goalRotation);
+                    deltaX.Elements[orientationRow + 0] = rotationChange.X;
+                    deltaX.Elements[orientationRow + 1] = rotationChange.Y;
+                    deltaX.Elements[orientationRow + 2] = rotationChange.Z;
                 }
 
                 error = 0;
-                for (i = 0; i < numCoords; i++)
+                for (element = 0; element < coordinateCount; element++)
                 {
-                    error += Square(dx[i] - deltaX[i]);
+                    error += Square(goalOffset[element] - deltaX[element]);
                 }
 
                 deltaError = error - lastError;
                 lastError = error;
-
             }
             while (error > 1e-2 && deltaError < -1e-5);
 
-            percentGoal += t * stepSize;
+            percentGoal += stepFraction * stepSize;
 
             float left = 1.0f - percentGoal;
             stepSize = left < stepSize ? left : stepSize;
             finished = Math.Abs(percentGoal - 1.0) <= 1e-2 || deltaError >= 0;
         }
 
-        for (i = 0; i < lastJoint; i++)
+        for (element = 0; element < lastJoint; element++)
         {
-            Data[i] = new Quaternion(RTemp[i].Transpose() * RTemp[i + 1]);
+            Rotations[element] = new Quaternion(s_trialOrientations[element].Transpose() * s_trialOrientations[element + 1]);
         }
     }
 }

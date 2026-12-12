@@ -8,8 +8,8 @@ public sealed class ShadowTexture
 {
     public const string Name = "efxshadow";
 
-    private TextureLibrary? library;
-    private bool initialized;
+    private TextureLibrary? _library;
+    private bool _initialized;
 
     public uint Texture { get; private set; }
 
@@ -17,19 +17,19 @@ public sealed class ShadowTexture
 
     public void Initialize(TextureLibrary? textures)
     {
-        if (initialized)
+        if (_initialized)
         {
             return;
         }
-        initialized = true;
-        library = textures;
-        if (library == null || library.GetTextureIdByCrc(DacomCrc.Compute(Name), true, out uint id) < 0)
+        _initialized = true;
+        _library = textures;
+        if (_library == null || _library.GetTextureIdByCrc(DacomCrc.Compute(Name), true, out uint id) < 0)
         {
             Log.Warning("couldnt find texture '" + Name + "' (from efx.txm?)");
             return;
         }
         TextureId = id;
-        if (library.GetFrame(id, 0, out TextureFrame frame) >= 0)
+        if (_library.GetFrame(id, 0, out TextureFrame frame) >= 0)
         {
             Texture = frame.Texture;
         }
@@ -39,7 +39,7 @@ public sealed class ShadowTexture
     {
         if (TextureId != 0)
         {
-            library!.ReleaseTexture(TextureId);
+            _library!.ReleaseTexture(TextureId);
             TextureId = 0;
         }
     }

@@ -1,100 +1,111 @@
 using Liberty.Engine.Mathematics;
-using static Liberty.Physics.PhysicsMath;
+using Liberty.Physics.Controllers;
+using Liberty.Physics.Simulation;
+using Liberty.Physics.Utility;
 
-namespace Liberty.Physics;
+namespace Liberty.Physics.World;
 
-public sealed class PhysicsGolem : IVP_Controller_Golem
+public sealed class PhysicsGolem
 {
-	private readonly object? user;
-	private readonly bool remote;
+	private readonly Controller _controller;
 
-	private PhysicsGolem(IVP_Real_Object @object, IVP_Template_Controller_Golem templ, object? user, bool remote) : base(@object, templ)
+	private PhysicsGolem(Controller controller)
 	{
-		this.user = user;
-		this.remote = remote;
+		_controller = controller;
 	}
 
-
-	public static PhysicsGolem Create(PhysicsBody body, in PhysicsGolemParms parms, object? user)
+	public static PhysicsGolem Create(PhysicsBody body, in PhysicsGolemParameters parameters, object? user)
 	{
-		IVP_Template_Controller_Golem templ = new();
-		templ.force_factor = parms.Force;
-		templ.damp_factor = parms.Damp;
-		templ.torque_factor = parms.Torque;
-		templ.angular_damp_factor = parms.AngularDamp;
-		templ.max_translation_force.set(parms.MaxForce.X, parms.MaxForce.Y, parms.MaxForce.Z);
-		templ.max_torque = parms.MaxTorque;
-		templ.max_delta_position = parms.MaxDeltaPosition;
-		templ.max_delta_orientation = parms.MaxDeltaOrientation;
-		return new PhysicsGolem(body.@object, templ, user, parms.Remote);
+		GolemControllerTemplate golemTemplate = new();
+		golemTemplate.ForceFactor = parameters.ForceFactor;
+		golemTemplate.DampFactor = parameters.DampFactor;
+		golemTemplate.TorqueFactor = parameters.TorqueFactor;
+		golemTemplate.AngularDampFactor = parameters.AngularDampFactor;
+		golemTemplate.MaxTranslationForce.Set(parameters.MaxForce.X, parameters.MaxForce.Y, parameters.MaxForce.Z);
+		golemTemplate.MaxTorque = parameters.MaxTorque;
+		golemTemplate.MaxDeltaPosition = parameters.MaxDeltaPosition;
+		golemTemplate.MaxDeltaOrientation = parameters.MaxDeltaOrientation;
+		return new PhysicsGolem(new Controller(body._realObject, golemTemplate, user, parameters.Remote));
 	}
 
 	public void Destroy()
 	{
-		Delete();
-	}
-
-	public override void do_simulation_controller(IVP_Event_Sim e, IVP_U_Vector<IVP_Core> cores)
-	{
-		if (!remote)
-		{
-			base.do_simulation_controller(e, cores);
-			return;
-		}
-
-		l_environment.get_controller_manager().ensure_core_in_simulation(core);
-		PhysicsCallbacks.RemotePredict(user, e.delta_time, out Vector position, out Vector velocity, out Quaternion orientation);
-
-		ToIvp(ref target_pos_ws, position);
-		IVP_U_Point ivp_velocity = default;
-		ToIvp(ref ivp_velocity, velocity);
-		velocity_ws = ivp_velocity;
-		ToIvp(ref target_q_world_f_core, orientation);
-
-		ref readonly IVP_U_Matrix m_world_f_core = ref core.get_m_world_f_core_PSI();
-		IVP_U_Float_Point delta_position = default;
-		delta_position.subtract(in target_pos_ws, in m_world_f_core.get_position());
-		if (!real_object.flags.shift_core_f_object_is_zero)
-		{
-			IVP_U_Float_Point shift_cs_os_ws = default;
-			m_world_f_core.vmult3(in real_object.get_shift_core_f_object(), ref shift_cs_os_ws);
-			delta_position.subtract(in shift_cs_os_ws);
-		}
-		integrated_delta_position = integrated_delta_position * 0.9f + delta_position.quad_length();
-		beam_object_to_target_position();
-	}
-
-	public override IVP_RETURN_TYPE resolve_for_problem(IVP_GOLEM_PROBLEM problem)
-	{
-		if (!remote)
-		{
-			beam_object_to_target_position();
-			return IVP_FAULT;
-		}
-
-		l_environment.get_controller_manager().ensure_core_in_simulation(core);
-		if (problem == IVP_GP_FAR_DISTANCE || problem == IVP_GP_BIG_ANGLE)
-		{
-			beam_object_to_target_position();
-		}
-		return IVP_FAULT;
+		_controller.Delete();
 	}
 
 	public void SetTarget(in Vector position, in Vector velocity, in Quaternion orientation)
 	{
-		IVP_Time now = l_environment.get_current_time();
-		IVP_U_Point ivp_position = default;
-		ToIvp(ref ivp_position, position);
-		IVP_U_Quat ivp_orientation = default;
-		ToIvp(ref ivp_orientation, orientation);
-		IVP_U_Float_Point ivp_velocity = default;
-		ToIvp(ref ivp_velocity, velocity);
-		set_prime_position(in ivp_position, in ivp_velocity, in now);
-		set_prime_orientation(in ivp_orientation);
+		_controller.SetTarget(in position, in velocity, in orientation);
 	}
 
 	public void Wake()
 	{
-		l_environment.get_controller_manager().ensure_core_in_simulation(core);
+		_controller.Wake();
+	}
+
+	private sealed class Controller : GolemController
+	{
+		private readonly object? _user;
+		private readonly bool _remote;
+
+		public Controller(RealObject realObject, GolemControllerTemplate golemTemplate, object? user, bool remote) : base(realObject, golemTemplate)
+		{
+			_user = user;
+			_remote = remote;
+		}
+
+		public override void DoSimulationController(SimulationEvent simulationEvent, VectorList<Core> cores)
+		{
+			if (!_remote)
+			{
+				base.DoSimulationController(simulationEvent, cores);
+				return;
+			}
+
+			Environment.GetControllerManager().EnsureCoreInSimulation(ControlledCore);
+			PhysicsCallbacks.RemotePredict(_user, simulationEvent.DeltaTime, out Vector position, out Vector velocity, out Quaternion orientation);
+
+			PhysicsMath.ToPhysics(ref TargetPositionWorldSpace, position);
+			FloatPoint physicsVelocity = default;
+			PhysicsMath.ToPhysics(ref physicsVelocity, velocity);
+			VelocityWorldSpace = physicsVelocity;
+			PhysicsMath.ToPhysics(ref TargetRotationWorldFromCore, orientation);
+
+			BeamObjectToTargetPosition();
+		}
+
+		public override ResultCode ResolveForProblem(GolemProblem problem)
+		{
+			if (!_remote)
+			{
+				BeamObjectToTargetPosition();
+				return ResultCode.Fault;
+			}
+
+			Environment.GetControllerManager().EnsureCoreInSimulation(ControlledCore);
+			if (problem == GolemProblem.FarDistance || problem == GolemProblem.BigAngle)
+			{
+				BeamObjectToTargetPosition();
+			}
+			return ResultCode.Fault;
+		}
+
+		public void SetTarget(in Vector position, in Vector velocity, in Quaternion orientation)
+		{
+			PhysicsTime currentTime = Environment.GetCurrentTime();
+			FloatPoint physicsPosition = default;
+			PhysicsMath.ToPhysics(ref physicsPosition, position);
+			FloatQuaternion physicsOrientation = default;
+			PhysicsMath.ToPhysics(ref physicsOrientation, orientation);
+			FloatPoint physicsVelocity = default;
+			PhysicsMath.ToPhysics(ref physicsVelocity, velocity);
+			SetPrimePosition(in physicsPosition, in physicsVelocity, in currentTime);
+			SetPrimeOrientation(in physicsOrientation);
+		}
+
+		public void Wake()
+		{
+			Environment.GetControllerManager().EnsureCoreInSimulation(ControlledCore);
+		}
 	}
 }

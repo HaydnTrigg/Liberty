@@ -35,24 +35,24 @@ public struct Matrix3
         M22 = m22;
     }
 
-    public Matrix3(in Quaternion q)
+    public Matrix3(in Quaternion rotation)
     {
-        float s = 2.0f / (q.W * q.W + q.X * q.X + q.Y * q.Y + q.Z * q.Z);
+        float scale = 2.0f / (rotation.W * rotation.W + rotation.X * rotation.X + rotation.Y * rotation.Y + rotation.Z * rotation.Z);
 
-        float xs = q.X * s;
-        float ys = q.Y * s;
-        float zs = q.Z * s;
+        float xScaled = rotation.X * scale;
+        float yScaled = rotation.Y * scale;
+        float zScaled = rotation.Z * scale;
 
-        float wx = q.W * xs;
-        float wy = q.W * ys;
-        float wz = q.W * zs;
+        float wx = rotation.W * xScaled;
+        float wy = rotation.W * yScaled;
+        float wz = rotation.W * zScaled;
 
-        float xx = q.X * xs;
-        float xy = q.X * ys;
-        float xz = q.X * zs;
-        float yy = q.Y * ys;
-        float yz = q.Y * zs;
-        float zz = q.Z * zs;
+        float xx = rotation.X * xScaled;
+        float xy = rotation.X * yScaled;
+        float xz = rotation.X * zScaled;
+        float yy = rotation.Y * yScaled;
+        float yz = rotation.Y * zScaled;
+        float zz = rotation.Z * zScaled;
 
         M00 = 1.0f - (yy + zz);
         M01 = xy - wz;
@@ -124,25 +124,25 @@ public struct Matrix3
 
     public readonly Vector GetK() => new(M02, M12, M22);
 
-    public void SetI(in Vector i)
+    public void SetI(in Vector axis)
     {
-        M00 = i.X;
-        M10 = i.Y;
-        M20 = i.Z;
+        M00 = axis.X;
+        M10 = axis.Y;
+        M20 = axis.Z;
     }
 
-    public void SetJ(in Vector j)
+    public void SetJ(in Vector axis)
     {
-        M01 = j.X;
-        M11 = j.Y;
-        M21 = j.Z;
+        M01 = axis.X;
+        M11 = axis.Y;
+        M21 = axis.Z;
     }
 
-    public void SetK(in Vector k)
+    public void SetK(in Vector axis)
     {
-        M02 = k.X;
-        M12 = k.Y;
-        M22 = k.Z;
+        M02 = axis.X;
+        M12 = axis.Y;
+        M22 = axis.Z;
     }
 
     public readonly Matrix3 Transpose() => new(M00, M10, M20, M01, M11, M21, M02, M12, M22);
@@ -251,23 +251,23 @@ public struct Matrix3
         }
     }
 
-    public void Scale(float s)
+    public void Scale(float factor)
     {
-        M00 *= s;
-        M01 *= s;
-        M02 *= s;
-        M10 *= s;
-        M11 *= s;
-        M12 *= s;
-        M20 *= s;
-        M21 *= s;
-        M22 *= s;
+        M00 *= factor;
+        M01 *= factor;
+        M02 *= factor;
+        M10 *= factor;
+        M11 *= factor;
+        M12 *= factor;
+        M20 *= factor;
+        M21 *= factor;
+        M22 *= factor;
     }
 
-    public static Vector TransposeMultiply(in Matrix3 m, in Vector v) => new(
-        m.M00 * v.X + m.M10 * v.Y + m.M20 * v.Z,
-        m.M01 * v.X + m.M11 * v.Y + m.M21 * v.Z,
-        m.M02 * v.X + m.M12 * v.Y + m.M22 * v.Z);
+    public static Vector TransposeMultiply(in Matrix3 matrix, in Vector vector) => new(
+        matrix.M00 * vector.X + matrix.M10 * vector.Y + matrix.M20 * vector.Z,
+        matrix.M01 * vector.X + matrix.M11 * vector.Y + matrix.M21 * vector.Z,
+        matrix.M02 * vector.X + matrix.M12 * vector.Y + matrix.M22 * vector.Z);
 
     public static Matrix3 operator *(in Matrix3 left, in Matrix3 right) => new(
         left.M00 * right.M00 + left.M01 * right.M10 + left.M02 * right.M20,
@@ -280,8 +280,8 @@ public struct Matrix3
         left.M20 * right.M01 + left.M21 * right.M11 + left.M22 * right.M21,
         left.M20 * right.M02 + left.M21 * right.M12 + left.M22 * right.M22);
 
-    public static Vector operator *(in Matrix3 m, in Vector v) => new(
-        m.M00 * v.X + m.M01 * v.Y + m.M02 * v.Z,
-        m.M10 * v.X + m.M11 * v.Y + m.M12 * v.Z,
-        m.M20 * v.X + m.M21 * v.Y + m.M22 * v.Z);
+    public static Vector operator *(in Matrix3 matrix, in Vector vector) => new(
+        matrix.M00 * vector.X + matrix.M01 * vector.Y + matrix.M02 * vector.Z,
+        matrix.M10 * vector.X + matrix.M11 * vector.Y + matrix.M12 * vector.Z,
+        matrix.M20 * vector.X + matrix.M21 * vector.Y + matrix.M22 * vector.Z);
 }

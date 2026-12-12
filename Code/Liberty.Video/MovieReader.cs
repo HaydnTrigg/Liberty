@@ -10,30 +10,30 @@ namespace Liberty.Video;
 
 internal sealed class MovieReader : IDisposable
 {
-    private const int FrameCount = 10;
+    private const int FramePoolSize = 10;
 
-    private static readonly TimeSpan SoundAhead = TimeSpan.FromSeconds(0.5);
+    private static readonly TimeSpan s_soundDecodedAhead = TimeSpan.FromSeconds(0.5);
 
     private const int RoomWaitMilliseconds = 5;
 
-    private readonly object sync = new();
-    private readonly string path;
-    private readonly Thread thread;
-    private readonly ManualResetEventSlim opened = new();
-    private readonly ManualResetEventSlim playing = new();
-    private readonly Queue<MovieFrame> ready = new();
-    private readonly Stack<MovieFrame> free = new();
-    private int framesMade;
-    private int sourceStride;
-    private PcmStream? sound;
-    private bool stopping;
-    private string? failure;
+    private readonly object _sync = new();
+    private readonly string _path;
+    private readonly Thread _thread;
+    private readonly ManualResetEventSlim _opened = new();
+    private readonly ManualResetEventSlim _playing = new();
+    private readonly Queue<MovieFrame> _ready = new();
+    private readonly Stack<MovieFrame> _free = new();
+    private int _framesMade;
+    private int _sourceStride;
+    private PcmStream? _sound;
+    private bool _stopping;
+    private string? _failure;
 
     private MovieReader(string path)
     {
-        this.path = path;
-        thread = new Thread(Run) { Name = "Liberty.Video reader", IsBackground = true };
-        thread.SetApartmentState(ApartmentState.MTA);
+        _path = path;
+        _thread = new Thread(Run) { Name = "Liberty.Video reader", IsBackground = true };
+        _thread.SetApartmentState(ApartmentState.MTA);
     }
 
     public int Width { get; private set; }
@@ -52,85 +52,85 @@ internal sealed class MovieReader : IDisposable
 
     public bool Prerolled { get; private set; }
 
-    public static MovieReader? Open(string path, out string why)
+    public static MovieReader? Open(string path, out string failure)
     {
         MovieReader reader = new(path);
-        reader.thread.Start();
-        reader.opened.Wait();
-        if (reader.failure != null)
+        reader._thread.Start();
+        reader._opened.Wait();
+        if (reader._failure != null)
         {
-            why = reader.failure;
+            failure = reader._failure;
             reader.Dispose();
             return null;
         }
-        why = "";
+        failure = "";
         return reader;
     }
 
     public void Play(PcmStream? stream)
     {
-        sound = stream;
+        _sound = stream;
         if (stream == null)
         {
             AudioEnded = true;
         }
-        playing.Set();
+        _playing.Set();
     }
 
     public MovieFrame? Peek()
     {
-        lock (sync)
+        lock (_sync)
         {
-            return ready.Count > 0 ? ready.Peek() : null;
+            return _ready.Count > 0 ? _ready.Peek() : null;
         }
     }
 
     public void Take()
     {
-        lock (sync)
+        lock (_sync)
         {
-            ready.Dequeue();
+            _ready.Dequeue();
         }
     }
 
     public void Recycle(MovieFrame frame)
     {
-        lock (sync)
+        lock (_sync)
         {
             if (frame.Width == Width && frame.Height == Height)
             {
-                free.Push(frame);
+                _free.Push(frame);
             }
             else
             {
-                framesMade--;
+                _framesMade--;
             }
-            Monitor.PulseAll(sync);
+            Monitor.PulseAll(_sync);
         }
     }
 
     public void WaitForFrame(int milliseconds)
     {
-        lock (sync)
+        lock (_sync)
         {
-            Monitor.Wait(sync, milliseconds);
+            Monitor.Wait(_sync, milliseconds);
         }
     }
 
     public void Dispose()
     {
-        lock (sync)
+        lock (_sync)
         {
-            stopping = true;
-            Monitor.PulseAll(sync);
+            _stopping = true;
+            Monitor.PulseAll(_sync);
         }
-        playing.Set();
-        if (thread.IsAlive)
+        _playing.Set();
+        if (_thread.IsAlive)
         {
-            thread.Join();
+            _thread.Join();
         }
-        opened.Dispose();
-        playing.Dispose();
+        _opened.Dispose();
+        _playing.Dispose();
     }
 
     private void Run()
@@ -138,20 +138,20 @@ internal sealed class MovieReader : IDisposable
         int started = MediaFoundation.MFStartup(MediaFoundation.Version, MediaFoundation.StartupFull);
         if (started < 0)
         {
-            failure = $"Media Foundation did not start (0x{started:X8})";
+            _failure = $"Media Foundation did not start (0x{started:X8})";
             Finish();
             return;
         }
         try
         {
             using SourceReader? reader = OpenReader();
-            opened.Set();
+            _opened.Set();
             if (reader != null)
             {
-                playing.Wait();
-                if (!stopping)
+                _playing.Wait();
+                if (!_stopping)
                 {
-                    if (AudioChannels != 0 && sound == null)
+                    if (AudioChannels != 0 && _sound == null)
                     {
                         reader.SetStreamSelection(MediaFoundation.FirstAudioStream, false);
                     }
@@ -168,14 +168,14 @@ internal sealed class MovieReader : IDisposable
 
     private void Finish()
     {
-        lock (sync)
+        lock (_sync)
         {
             Finished = true;
             Prerolled = true;
             AudioEnded = true;
-            Monitor.PulseAll(sync);
+            Monitor.PulseAll(_sync);
         }
-        opened.Set();
+        _opened.Set();
     }
 
     private SourceReader? OpenReader()
@@ -184,16 +184,16 @@ internal sealed class MovieReader : IDisposable
         using Attributes? attributes = created;
         if (result < 0)
         {
-            failure = $"no attributes (0x{result:X8})";
+            _failure = $"no attributes (0x{result:X8})";
             return null;
         }
         attributes!.SetUInt32(MediaFoundation.EnableVideoProcessing, 1);
 
-        result = MediaFoundation.CreateSourceReaderFromUrl(path, attributes, out SourceReader? reader);
+        result = MediaFoundation.CreateSourceReaderFromUrl(_path, attributes, out SourceReader? reader);
         if (result < 0)
         {
             reader?.Dispose();
-            failure = $"it cannot be opened (0x{result:X8})";
+            _failure = $"it cannot be opened (0x{result:X8})";
             return null;
         }
 
@@ -205,7 +205,7 @@ internal sealed class MovieReader : IDisposable
         }
         if (result < 0 || !ReadVideoFormat(reader))
         {
-            failure = $"it has no video that decodes to RGB32 (0x{result:X8})";
+            _failure = $"it has no video that decodes to RGB32 (0x{result:X8})";
             reader.Dispose();
             return null;
         }
@@ -261,16 +261,16 @@ internal sealed class MovieReader : IDisposable
         {
             return false;
         }
-        lock (sync)
+        lock (_sync)
         {
             if (width != Width || height != Height)
             {
-                framesMade -= free.Count;
-                free.Clear();
+                _framesMade -= _free.Count;
+                _free.Clear();
             }
             Width = width;
             Height = height;
-            sourceStride = (int)stride;
+            _sourceStride = (int)stride;
         }
         return true;
     }
@@ -296,7 +296,7 @@ internal sealed class MovieReader : IDisposable
     private void Decode(SourceReader reader)
     {
         bool videoEnded = false;
-        bool audioEnded = sound == null || AudioChannels == 0;
+        bool audioEnded = _sound == null || AudioChannels == 0;
         double videoTime = 0;
         double audioTime = 0;
         bool audioBegun = false;
@@ -313,12 +313,12 @@ internal sealed class MovieReader : IDisposable
             using Sample? sample = read;
             if (result < 0 || (flags & MediaFoundation.ReaderError) != 0)
             {
-                Log.Error($"Video: reading {path} failed (0x{result:X8})");
+                Log.Error($"Video: reading {_path} failed (0x{result:X8})");
                 return;
             }
             if (video && (flags & MediaFoundation.ReaderCurrentMediaTypeChanged) != 0 && !ReadVideoFormat(reader))
             {
-                Log.Error($"Video: {path} changed to a picture format it cannot show");
+                Log.Error($"Video: {_path} changed to a picture format it cannot show");
                 return;
             }
 
@@ -352,16 +352,16 @@ internal sealed class MovieReader : IDisposable
 
     private bool WaitForRoom(bool video)
     {
-        lock (sync)
+        lock (_sync)
         {
-            while (!stopping)
+            while (!_stopping)
             {
-                if (video ? free.Count > 0 || framesMade < FrameCount : sound!.Queued < SoundAhead)
+                if (video ? _free.Count > 0 || _framesMade < FramePoolSize : _sound!.Queued < s_soundDecodedAhead)
                 {
                     return true;
                 }
                 Prerolled = true;
-                Monitor.Wait(sync, RoomWaitMilliseconds);
+                Monitor.Wait(_sync, RoomWaitMilliseconds);
             }
             return false;
         }
@@ -375,29 +375,29 @@ internal sealed class MovieReader : IDisposable
             return;
         }
         using MediaBuffer buffer = converted!;
-        buffer.Read(data => CopyFrame(data, time));
+        buffer.Read(pixels => CopyFrame(pixels, time));
     }
 
-    private void CopyFrame(ReadOnlySpan<byte> data, double time)
+    private void CopyFrame(ReadOnlySpan<byte> pixels, double time)
     {
         MovieFrame frame;
         int rowBytes;
         int stride;
-        lock (sync)
+        lock (_sync)
         {
-            if (free.Count > 0)
+            if (_free.Count > 0)
             {
-                frame = free.Pop();
+                frame = _free.Pop();
             }
             else
             {
                 frame = new MovieFrame(Width, Height);
-                framesMade++;
+                _framesMade++;
             }
             rowBytes = frame.Stride;
-            stride = sourceStride;
+            stride = _sourceStride;
         }
-        if ((long)Math.Abs(stride) * (frame.Height - 1) + rowBytes > data.Length)
+        if ((long)Math.Abs(stride) * (frame.Height - 1) + rowBytes > pixels.Length)
         {
             Recycle(frame);
             return;
@@ -405,13 +405,13 @@ internal sealed class MovieReader : IDisposable
         for (int row = 0; row < frame.Height; row++)
         {
             int source = stride >= 0 ? row * stride : (frame.Height - 1 - row) * -stride;
-            data.Slice(source, rowBytes).CopyTo(frame.Pixels.AsSpan(row * rowBytes, rowBytes));
+            pixels.Slice(source, rowBytes).CopyTo(frame.Pixels.AsSpan(row * rowBytes, rowBytes));
         }
         frame.Time = time;
-        lock (sync)
+        lock (_sync)
         {
-            ready.Enqueue(frame);
-            Monitor.PulseAll(sync);
+            _ready.Enqueue(frame);
+            Monitor.PulseAll(_sync);
         }
     }
 
@@ -424,6 +424,6 @@ internal sealed class MovieReader : IDisposable
         }
         using MediaBuffer buffer = converted!;
         int frameBytes = AudioChannels * sizeof(short);
-        buffer.Read(data => sound!.Write(MemoryMarshal.Cast<byte, short>(data[..(data.Length - data.Length % frameBytes)])));
+        buffer.Read(bytes => _sound!.Write(MemoryMarshal.Cast<byte, short>(bytes[..(bytes.Length - bytes.Length % frameBytes)])));
     }
 }

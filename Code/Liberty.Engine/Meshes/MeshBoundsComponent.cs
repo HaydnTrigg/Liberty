@@ -8,15 +8,15 @@ namespace Liberty.Engine.Meshes;
 
 public sealed class MeshBoundsComponent(IEngineServices engine)
 {
-    private static readonly Func<UtfEntry, object?>[] Components = [SphereMeshData.Load, directory => TriMeshData.Load(directory, true)];
+    private static readonly Func<UtfEntry, object?>[] s_components = [SphereMeshData.Load, directory => TriangleMeshData.Load(directory, true)];
 
-    private readonly Dictionary<nint, object[]> archetypes = [];
+    private readonly Dictionary<nint, object[]> _archetypes = [];
 
-    private readonly HashSet<nint> triMeshInstances = [];
+    private readonly HashSet<nint> _triangleMeshInstances = [];
 
     public void CreateArchetype(nint archetype, UtfEntry directory)
     {
-        if (archetypes.ContainsKey(archetype))
+        if (_archetypes.ContainsKey(archetype))
         {
             return;
         }
@@ -25,14 +25,14 @@ public sealed class MeshBoundsComponent(IEngineServices engine)
         {
             return;
         }
-        archetypes.Add(archetype, levels);
+        _archetypes.Add(archetype, levels);
     }
 
-    public void DestroyArchetype(nint archetype) => archetypes.Remove(archetype);
+    public void DestroyArchetype(nint archetype) => _archetypes.Remove(archetype);
 
     public void CreateInstance(nint instance, nint archetype)
     {
-        if (!archetypes.TryGetValue(archetype, out object[]? levels))
+        if (!_archetypes.TryGetValue(archetype, out object[]? levels))
         {
             return;
         }
@@ -40,9 +40,9 @@ public sealed class MeshBoundsComponent(IEngineServices engine)
         {
             Vector center;
             float radius;
-            if (level is TriMeshData mesh)
+            if (level is TriangleMeshData mesh)
             {
-                if (!triMeshInstances.Add(instance))
+                if (!_triangleMeshInstances.Add(instance))
                 {
                     continue;
                 }
@@ -58,15 +58,15 @@ public sealed class MeshBoundsComponent(IEngineServices engine)
 
     public void DestroyInstance(nint instance)
     {
-        if (archetypes.TryGetValue(engine.GetArchetype(instance), out object[]? levels) && Array.Exists(levels, level => level is TriMeshData))
+        if (_archetypes.TryGetValue(engine.GetArchetype(instance), out object[]? levels) && Array.Exists(levels, level => level is TriangleMeshData))
         {
-            triMeshInstances.Remove(instance);
+            _triangleMeshInstances.Remove(instance);
         }
     }
 
     private static object? Create(UtfEntry directory)
     {
-        foreach (Func<UtfEntry, object?> component in Components)
+        foreach (Func<UtfEntry, object?> component in s_components)
         {
             if (component(directory) is object level)
             {
@@ -90,7 +90,7 @@ public sealed class MeshBoundsComponent(IEngineServices engine)
             object? read = null;
             if (MeshFile.Directory(multiLevel, $"Level{level}") is UtfEntry folder)
             {
-                foreach (Func<UtfEntry, object?> component in Components)
+                foreach (Func<UtfEntry, object?> component in s_components)
                 {
                     read = component(folder) ?? read;
                 }

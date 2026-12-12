@@ -43,50 +43,50 @@ public class SplinePath : IMotionPath
         }
     }
 
-    public bool GetPosition(float t, ref Vector position)
+    public bool GetPosition(float progress, ref Vector position)
     {
         if (Spline == null)
         {
             return false;
         }
-        Spline.GetPosition(t, ref position);
+        Spline.GetPosition(progress, ref position);
         return true;
     }
 
-    public virtual bool GetOrientation(float t, ref Quaternion orientation)
+    public virtual bool GetOrientation(float progress, ref Quaternion orientation)
     {
         if (Spline == null)
         {
             return false;
         }
 
-        Vector k = default;
-        Matrix3 m = default;
+        Vector backAxis = default;
+        Matrix3 basis = default;
 
-        Spline.GetTangent(t, ref k);
-        k.Normalize();
-        k = -k;
+        Spline.GetTangent(progress, ref backAxis);
+        backAxis.Normalize();
+        backAxis = -backAxis;
 
-        Vector i = Vector.Cross(new Vector(0, 1, 0), k);
-        i.Normalize();
+        Vector sideAxis = Vector.Cross(new Vector(0, 1, 0), backAxis);
+        sideAxis.Normalize();
 
-        Vector j = Vector.Cross(k, i);
-        j.Normalize();
+        Vector upAxis = Vector.Cross(backAxis, sideAxis);
+        upAxis.Normalize();
 
-        m.SetJ(j);
-        m.SetI(i);
-        m.SetK(k);
-        orientation = new Quaternion(m);
+        basis.SetJ(upAxis);
+        basis.SetI(sideAxis);
+        basis.SetK(backAxis);
+        orientation = new Quaternion(basis);
         return true;
     }
 
-    public bool GetTangent(float t, ref Vector tangent)
+    public bool GetTangent(float progress, ref Vector tangent)
     {
         if (Spline == null)
         {
             return false;
         }
-        Spline.GetTangent(t, ref tangent);
+        Spline.GetTangent(progress, ref tangent);
         return true;
     }
 
@@ -110,12 +110,12 @@ public class SplinePath : IMotionPath
 
     private static bool ParseNumbers(byte[] text, ref int next, Span<float> values)
     {
-        for (int i = 0; i < values.Length; i++)
+        for (int valueIndex = 0; valueIndex < values.Length; valueIndex++)
         {
             int number = text.AsSpan(next).IndexOfAny("-0123456789."u8);
             if (number < 0)
             {
-                if (i == 0)
+                if (valueIndex == 0)
                 {
                     next = -1;
                 }
@@ -123,7 +123,7 @@ public class SplinePath : IMotionPath
             }
             number += next;
 
-            values[i] = (float)CNumbers.Atof(text.AsSpan(number));
+            values[valueIndex] = (float)Numbers.ParseDouble(text.AsSpan(number));
 
             next = number + text.AsSpan(number).IndexOfAnyExcept("-0123456789."u8) switch
             {
@@ -131,7 +131,8 @@ public class SplinePath : IMotionPath
                 int span => span,
             };
 
-            if (next < text.Length && text[next] == '}' && i != values.Length - 1)
+            bool listEndsEarly = next < text.Length && text[next] == '}' && valueIndex != values.Length - 1;
+            if (listEndsEarly)
             {
                 next = -1;
                 return false;
@@ -144,101 +145,4 @@ public class SplinePath : IMotionPath
         }
         return true;
     }
-}
-
-public sealed class OrientationSplinePath : SplinePath
-{
-    public override void SetControlPoints(IReadOnlyList<Vector> points)
-    {
-        base.SetControlPoints(points);
-        Spline!.EnableOrientations();
-    }
-
-    public void SetControlPointOrientations(IReadOnlyList<Quaternion> orientations)
-    {
-        if (Spline == null || Spline.PointCount != orientations.Count)
-        {
-            return;
-        }
-        for (int i = 0; i < orientations.Count; i++)
-        {
-            Spline.SetPointOrientation((uint)i, orientations[i]);
-        }
-    }
-
-    public override bool GetOrientation(float t, ref Quaternion orientation)
-    {
-        if (Spline == null)
-        {
-            return false;
-        }
-        Spline.GetOrientation(t, ref orientation);
-        return true;
-    }
-
-    public override void FromString(string? text)
-    {
-        if (text == null)
-        {
-            return;
-        }
-
-        byte[] bytes = Encoding.Latin1.GetBytes(text);
-        bool closed = IsClosed(bytes);
-
-        List<Vector> points = [];
-        List<Quaternion> orientations = [];
-        bool readOrientations = true;
-        int next = 0;
-        do
-        {
-            if (ParseVector(bytes, ref next, out Vector point))
-            {
-                points.Add(point);
-                if (readOrientations)
-                {
-                    int start = next;
-                    if (ParseQuaternion(bytes, ref next, out Quaternion orientation))
-                    {
-                        orientations.Add(orientation);
-                    }
-                    else
-                    {
-                        next = start;
-                        readOrientations = false;
-                    }
-                }
-            }
-        }
-        while (next >= 0);
-
-        if (points.Count > 1)
-        {
-            if (!readOrientations)
-            {
-                orientations.Clear();
-                for (int i = 0; i < points.Count; i++)
-                {
-                    orientations.Add(Quaternion.Identity);
-                }
-            }
-
-            SetControlPoints(points);
-            SetControlPointOrientations(orientations);
-            Spline!.SetClosed(closed);
-        }
-    }
-}
-
-public static class ThornPathTypes
-{
-    public const string SplinePathName = "CV_CRSplinePath";
-
-    public static readonly Dictionary<string, Func<SplinePath>> Types = new(StringComparer.Ordinal)
-    {
-        ["CV_CROrientationSplinePath"] = () => new OrientationSplinePath(),
-        [SplinePathName] = () => new SplinePath(),
-    };
-
-    public static SplinePath? Create(string? name) => name != null && Types.TryGetValue(name, out Func<SplinePath>? make) ? make() : null;
 }

@@ -27,46 +27,46 @@ public struct Quaternion
     {
         float halfAngle = angle / 2.0f;
         W = (float)Math.Cos(halfAngle);
-        Vector v = axis;
-        v.Normalize();
-        v = v * (float)Math.Sin(halfAngle);
-        X = v.X;
-        Y = v.Y;
-        Z = v.Z;
+        Vector vectorPart = axis;
+        vectorPart.Normalize();
+        vectorPart = vectorPart * (float)Math.Sin(halfAngle);
+        X = vectorPart.X;
+        Y = vectorPart.Y;
+        Z = vectorPart.Z;
     }
 
-    public Quaternion(in Matrix3 m)
+    public Quaternion(in Matrix3 rotation)
     {
-        float trace = m.M00 + m.M11 + m.M22;
+        float trace = rotation.M00 + rotation.M11 + rotation.M22;
         if (trace > 0.0f)
         {
-            float st = (float)Math.Sqrt(trace + 1.0f);
-            W = st * 0.5f;
-            st = 0.5f / st;
-            X = (m.M21 - m.M12) * st;
-            Y = (m.M02 - m.M20) * st;
-            Z = (m.M10 - m.M01) * st;
+            float scale = (float)Math.Sqrt(trace + 1.0f);
+            W = scale * 0.5f;
+            scale = 0.5f / scale;
+            X = (rotation.M21 - rotation.M12) * scale;
+            Y = (rotation.M02 - rotation.M20) * scale;
+            Z = (rotation.M10 - rotation.M01) * scale;
         }
         else
         {
-            int i = 0;
-            if (m.M11 > m.M00)
+            int majorAxis = 0;
+            if (rotation.M11 > rotation.M00)
             {
-                i = 1;
+                majorAxis = 1;
             }
-            if (m.M22 > m[i, i])
+            if (rotation.M22 > rotation[majorAxis, majorAxis])
             {
-                i = 2;
+                majorAxis = 2;
             }
-            int j = (i + 1) % 3;
-            int k = (j + 1) % 3;
+            int nextAxis = (majorAxis + 1) % 3;
+            int lastAxis = (nextAxis + 1) % 3;
 
-            float st = (float)Math.Sqrt(m[i, i] - (m[j, j] + m[k, k]) + 1.0f);
-            this[i + 1] = st * 0.5f;
-            st = 0.5f / st;
-            W = (m[k, j] - m[j, k]) * st;
-            this[j + 1] = (m[j, i] + m[i, j]) * st;
-            this[k + 1] = (m[k, i] + m[i, k]) * st;
+            float scale = (float)Math.Sqrt(rotation[majorAxis, majorAxis] - (rotation[nextAxis, nextAxis] + rotation[lastAxis, lastAxis]) + 1.0f);
+            this[majorAxis + 1] = scale * 0.5f;
+            scale = 0.5f / scale;
+            W = (rotation[lastAxis, nextAxis] - rotation[nextAxis, lastAxis]) * scale;
+            this[nextAxis + 1] = (rotation[nextAxis, majorAxis] + rotation[majorAxis, nextAxis]) * scale;
+            this[lastAxis + 1] = (rotation[lastAxis, majorAxis] + rotation[majorAxis, lastAxis]) * scale;
         }
     }
 
@@ -105,20 +105,20 @@ public struct Quaternion
         }
     }
 
-    public readonly float Norm() => W * W + (X * X + Y * Y + Z * Z);
+    public readonly float MagnitudeSquared() => W * W + (X * X + Y * Y + Z * Z);
 
     public void Normalize()
     {
-        float m = 1.0f / (float)Math.Sqrt(Norm());
-        W *= m;
-        X *= m;
-        Y *= m;
-        Z *= m;
+        float inverseMagnitude = 1.0f / (float)Math.Sqrt(MagnitudeSquared());
+        W *= inverseMagnitude;
+        X *= inverseMagnitude;
+        Y *= inverseMagnitude;
+        Z *= inverseMagnitude;
     }
 
     public readonly Quaternion Conjugate() => new(W, -X, -Y, -Z);
 
-    public readonly Quaternion Inverse() => Conjugate() * (1.0f / Norm());
+    public readonly Quaternion Inverse() => Conjugate() * (1.0f / MagnitudeSquared());
 
     public readonly Quaternion Log()
     {
@@ -155,79 +155,81 @@ public struct Quaternion
 
     public static Quaternion operator *(in Quaternion left, in Quaternion right)
     {
-        Vector v1 = new(left.X, left.Y, left.Z);
-        Vector v2 = new(right.X, right.Y, right.Z);
-        Vector v = v1 * right.W + v2 * left.W + Vector.Cross(v1, v2);
-        return new Quaternion(left.W * right.W - Vector.Dot(v1, v2), v.X, v.Y, v.Z);
+        Vector leftVector = new(left.X, left.Y, left.Z);
+        Vector rightVector = new(right.X, right.Y, right.Z);
+        Vector vectorPart = leftVector * right.W + rightVector * left.W + Vector.Cross(leftVector, rightVector);
+        return new Quaternion(left.W * right.W - Vector.Dot(leftVector, rightVector), vectorPart.X, vectorPart.Y, vectorPart.Z);
     }
 
-    public static Quaternion operator *(in Quaternion q, float scale) => new(q.W * scale, q.X * scale, q.Y * scale, q.Z * scale);
+    public static Quaternion operator *(in Quaternion quaternion, float scale) => new(quaternion.W * scale, quaternion.X * scale, quaternion.Y * scale, quaternion.Z * scale);
 
-    public static Quaternion Slerp(in Quaternion q1, in Quaternion q2, float t)
+    public static Quaternion Slerp(in Quaternion start, in Quaternion end, float fraction)
     {
-        Quaternion sum = new(q1.W + q2.W, q1.X + q2.X, q1.Y + q2.Y, q1.Z + q2.Z);
-        Quaternion difference = new(q1.W - q2.W, q1.X - q2.X, q1.Y - q2.Y, q1.Z - q2.Z);
+        Quaternion sum = new(start.W + end.W, start.X + end.X, start.Y + end.Y, start.Z + end.Z);
+        Quaternion difference = new(start.W - end.W, start.X - end.X, start.Y - end.Y, start.Z - end.Z);
 
-        float s1 = difference.W * difference.W + difference.X * difference.X + difference.Y * difference.Y +
+        float startWeight = difference.W * difference.W + difference.X * difference.X + difference.Y * difference.Y +
             difference.Z * difference.Z;
-        float s2 = sum.W * sum.W + sum.X * sum.X + sum.Y * sum.Y + sum.Z * sum.Z;
+        float endWeight = sum.W * sum.W + sum.X * sum.X + sum.Y * sum.Y + sum.Z * sum.Z;
 
-        Quaternion qs = s1 > s2 ? new Quaternion(-q2.W, -q2.X, -q2.Y, -q2.Z) : q2;
+        Quaternion nearEnd = startWeight > endWeight ? new Quaternion(-end.W, -end.X, -end.Y, -end.Z) : end;
 
-        float cosOmega = q1.W * qs.W + q1.X * qs.X + q1.Y * qs.Y + q1.Z * qs.Z;
+        float cosOmega = start.W * nearEnd.W + start.X * nearEnd.X + start.Y * nearEnd.Y + start.Z * nearEnd.Z;
 
         Quaternion result;
-        if (1.0f + cosOmega > SlerpEpsilon)
+        bool farFromOpposite = 1.0f + cosOmega > SlerpEpsilon;
+        if (farFromOpposite)
         {
-            if (1.0f - cosOmega > SlerpEpsilon)
+            bool farFromEqual = 1.0f - cosOmega > SlerpEpsilon;
+            if (farFromEqual)
             {
                 float omega = (float)Math.Acos(cosOmega);
                 float sinOmega = (float)Math.Sin(omega);
 
-                s1 = (float)(Math.Sin((1.0f - t) * omega) / sinOmega);
-                s2 = (float)(Math.Sin(t * omega) / sinOmega);
+                startWeight = (float)(Math.Sin((1.0f - fraction) * omega) / sinOmega);
+                endWeight = (float)(Math.Sin(fraction * omega) / sinOmega);
             }
             else
             {
-                s1 = 1.0f - t;
-                s2 = t;
+                startWeight = 1.0f - fraction;
+                endWeight = fraction;
             }
 
-            result.W = s1 * q1.W + s2 * qs.W;
-            result.X = s1 * q1.X + s2 * qs.X;
-            result.Y = s1 * q1.Y + s2 * qs.Y;
-            result.Z = s1 * q1.Z + s2 * qs.Z;
+            result.W = startWeight * start.W + endWeight * nearEnd.W;
+            result.X = startWeight * start.X + endWeight * nearEnd.X;
+            result.Y = startWeight * start.Y + endWeight * nearEnd.Y;
+            result.Z = startWeight * start.Z + endWeight * nearEnd.Z;
         }
         else
         {
-            result.W = q1.Z;
-            result.X = -q1.Y;
-            result.Y = q1.X;
-            result.Z = -q1.W;
+            result.W = start.Z;
+            result.X = -start.Y;
+            result.Y = start.X;
+            result.Z = -start.W;
 
             const float HalfPi = MathConstants.Pi / 2.0f;
 
-            s1 = (float)Math.Sin((1.0f - t) * HalfPi);
-            s2 = (float)Math.Sin(t * HalfPi);
+            startWeight = (float)Math.Sin((1.0f - fraction) * HalfPi);
+            endWeight = (float)Math.Sin(fraction * HalfPi);
 
-            result.X = s1 * q1.X + s2 * result.X;
-            result.Y = s1 * q1.Y + s2 * result.Y;
-            result.Z = s1 * q1.Z + s2 * result.Z;
+            result.X = startWeight * start.X + endWeight * result.X;
+            result.Y = startWeight * start.Y + endWeight * result.Y;
+            result.Z = startWeight * start.Z + endWeight * result.Z;
         }
         return result;
     }
 
-    public static Quaternion Squad(in Quaternion q0, in Quaternion q1, in Quaternion q2, in Quaternion q3, float t) =>
-        Slerp(Slerp(q0, q3, t), Slerp(q1, q2, t), 2.0f * t * (1.0f - t));
+    public static Quaternion Squad(in Quaternion start, in Quaternion startControl, in Quaternion endControl, in Quaternion end, float fraction) =>
+        Slerp(Slerp(start, end, fraction), Slerp(startControl, endControl, fraction), 2.0f * fraction * (1.0f - fraction));
 
-    public static Quaternion SplineSquad(in Quaternion q0, in Quaternion q1, in Quaternion q2, in Quaternion q3, float t)
+    public static Quaternion SplineSquad(in Quaternion previous, in Quaternion start, in Quaternion end, in Quaternion next, float fraction)
     {
-        Quaternion q1Inverse = q1.Inverse();
-        Quaternion q2Inverse = q2.Inverse();
+        Quaternion startInverse = start.Inverse();
+        Quaternion endInverse = end.Inverse();
 
-        Quaternion a1 = q1 * (((q1Inverse * q2).Log() + (q1Inverse * q0).Log()) * -0.25f).Exp();
-        Quaternion a2 = q2 * (((q2Inverse * q3).Log() + (q2Inverse * q1).Log()) * -0.25f).Exp();
+        Quaternion startControl = start * (((startInverse * end).Log() + (startInverse * previous).Log()) * -0.25f).Exp();
+        Quaternion endControl = end * (((endInverse * next).Log() + (endInverse * start).Log()) * -0.25f).Exp();
 
-        return Squad(q1, a1, a2, q2, t);
+        return Squad(start, startControl, endControl, end, fraction);
     }
 }

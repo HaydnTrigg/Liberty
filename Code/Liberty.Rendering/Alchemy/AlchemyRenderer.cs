@@ -1,5 +1,5 @@
-using Liberty.Engine.Cameras;
 using System;
+using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
@@ -11,18 +11,18 @@ public sealed class AlchemyRenderer
 {
     private const uint ReadFlag = 1;
 
-    private readonly FxAppearance?[] queueHeads = new FxAppearance?[4];
-    private readonly FxAppearance?[] queueTails = new FxAppearance?[4];
-    private readonly uint[] savedStates = new uint[6];
-    private Transform parentTransform = Transform.Identity;
-    private bool drawing;
-    private readonly Func<TextureLibrary?> textureSource;
-    private TextureLibrary? textures;
+    private readonly FxAppearance?[] _queueHeads = new FxAppearance?[4];
+    private readonly FxAppearance?[] _queueTails = new FxAppearance?[4];
+    private readonly uint[] _savedStates = new uint[6];
+    private Transform _parentTransform = Transform.Identity;
+    private bool _drawing;
+    private readonly Func<TextureLibrary?> _textureSource;
+    private TextureLibrary? _textures;
 
     public AlchemyRenderer(AlchemyOptions options, RenderPipeline pipeline, Func<TextureLibrary?> textures)
     {
         Pipeline = pipeline;
-        textureSource = textures;
+        _textureSource = textures;
         BasicPool = new FxPool<BasicParticle>(options.BasicPool);
         EffectParticlePool = new FxPool<EffectParticle>(options.ParticlePool);
         RectPool = new FxPool<RectParticle>(options.RectPool);
@@ -43,7 +43,7 @@ public sealed class AlchemyRenderer
         BeamBatch = new FxDrawBatch(this);
         Nodes = new FxNodeLibrary(this);
         Root = CreateNode();
-        Root.lifeSpan = float.MaxValue;
+        Root._lifeSpan = float.MaxValue;
     }
 
     public FxNodeLibrary Nodes { get; }
@@ -60,7 +60,7 @@ public sealed class AlchemyRenderer
 
     internal RenderPipeline Pipeline { get; }
 
-    internal TextureLibrary Textures => textures ??= textureSource() ??
+    internal TextureLibrary Textures => _textures ??= _textureSource() ??
         throw new InvalidOperationException("Alchemy: the texture library is not there yet.");
 
     internal int MaxVertices { get; }
@@ -131,28 +131,28 @@ public sealed class AlchemyRenderer
 
     private static FxNode? NextInWalk(FxNode node, FxNode root)
     {
-        if (node.firstChild != null)
+        if (node._firstChild != null)
         {
-            return node.firstChild;
+            return node._firstChild;
         }
         if (node == root)
         {
             return null;
         }
-        if (node.nextSibling != null)
+        if (node._nextSibling != null)
         {
-            return node.nextSibling;
+            return node._nextSibling;
         }
         FxNode? next = null;
-        FxNode up = node.parent!;
+        FxNode ancestor = node._parent!;
         do
         {
-            if (up == root)
+            if (ancestor == root)
             {
                 break;
             }
-            next = up.nextSibling;
-            up = up.parent!;
+            next = ancestor._nextSibling;
+            ancestor = ancestor._parent!;
         }
         while (next == null);
         return next;
@@ -160,16 +160,16 @@ public sealed class AlchemyRenderer
 
     private void UpdateTransformChain(FxNode? first)
     {
-        for (FxNode? node = first; node != null; node = node.nextSibling)
+        for (FxNode? node = first; node != null; node = node._nextSibling)
         {
-            node.UpdateTransform(parentTransform);
-            FxNode? child = node.firstChild;
+            node.UpdateTransform(_parentTransform);
+            FxNode? child = node._firstChild;
             if (child != null)
             {
-                Transform saved = parentTransform;
-                parentTransform = node.world;
+                Transform saved = _parentTransform;
+                _parentTransform = node._world;
                 UpdateTransformChain(child);
-                parentTransform = saved;
+                _parentTransform = saved;
             }
         }
     }
@@ -177,10 +177,10 @@ public sealed class AlchemyRenderer
     public void UpdateTransforms(FxNode? root = null)
     {
         root ??= Root;
-        parentTransform = Transform.Identity;
-        root.UpdateTransform(parentTransform);
-        parentTransform = root.world;
-        UpdateTransformChain(root.firstChild);
+        _parentTransform = Transform.Identity;
+        root.UpdateTransform(_parentTransform);
+        _parentTransform = root._world;
+        UpdateTransformChain(root._firstChild);
     }
 
     private void UpdateChain(float seconds, FxNode? first)
@@ -188,15 +188,15 @@ public sealed class AlchemyRenderer
         FxNode? node = first;
         while (node != null)
         {
-            FxNode? next = node.nextSibling;
+            FxNode? next = node._nextSibling;
             node.Update(seconds);
-            if ((node.flags & FxNodeFlags.Expired) != 0)
+            if ((node._flags & FxNodeFlags.Expired) != 0)
             {
                 Retire(node);
             }
-            else if (node.firstChild != null)
+            else if (node._firstChild != null)
             {
-                UpdateChain(seconds, node.firstChild);
+                UpdateChain(seconds, node._firstChild);
             }
             node = next;
         }
@@ -206,19 +206,19 @@ public sealed class AlchemyRenderer
     {
         root ??= Root;
         root.Update(seconds);
-        if ((root.flags & FxNodeFlags.Expired) != 0)
+        if ((root._flags & FxNodeFlags.Expired) != 0)
         {
             Retire(root);
             return;
         }
-        UpdateChain(seconds, root.firstChild);
+        UpdateChain(seconds, root._firstChild);
     }
 
     public void Draw(IFxCamera camera, FxNode? root = null)
     {
-        if (!drawing)
+        if (!_drawing)
         {
-            Log.Warning("You must call begin_draw method before call any draw method of Alchemy.\n");
+            Log.Warning("AlchemyRenderer.Begin must be called before Draw.");
             return;
         }
         Camera = camera;
@@ -231,39 +231,39 @@ public sealed class AlchemyRenderer
 
     private static void AttachChild(FxNode parent, FxNode node)
     {
-        node.parent = parent;
-        if (parent.firstChild == null)
+        node._parent = parent;
+        if (parent._firstChild == null)
         {
-            parent.firstChild = node;
+            parent._firstChild = node;
             return;
         }
         int classId = node.ClassId;
         FxNode? previous = null;
-        FxNode? next = parent.firstChild;
+        FxNode? next = parent._firstChild;
         while (next != null && next.ClassId <= classId)
         {
             previous = next;
-            next = next.nextSibling;
+            next = next._nextSibling;
         }
         if (previous != null)
         {
-            previous.nextSibling = node;
+            previous._nextSibling = node;
         }
         else
         {
-            parent.firstChild = node;
+            parent._firstChild = node;
         }
         if (next != null)
         {
-            next.previousSibling = node;
+            next._previousSibling = node;
         }
-        node.previousSibling = previous;
-        node.nextSibling = next;
+        node._previousSibling = previous;
+        node._nextSibling = next;
     }
 
     public void AddNode(FxNode? parent, FxNode node)
     {
-        if (parent == null || node.parent != null)
+        if (parent == null || node._parent != null)
         {
             return;
         }
@@ -274,35 +274,35 @@ public sealed class AlchemyRenderer
 
     public void RemoveNode(FxNode node)
     {
-        FxNode? parent = node.parent;
+        FxNode? parent = node._parent;
         if (parent == null)
         {
             return;
         }
-        FxNode? previous = node.previousSibling;
-        FxNode? next = node.nextSibling;
+        FxNode? previous = node._previousSibling;
+        FxNode? next = node._nextSibling;
         if (previous != null)
         {
-            previous.nextSibling = next;
+            previous._nextSibling = next;
         }
         if (next != null)
         {
-            next.previousSibling = previous;
+            next._previousSibling = previous;
         }
-        if (parent.firstChild == node)
+        if (parent._firstChild == node)
         {
-            parent.firstChild = next;
+            parent._firstChild = next;
         }
-        node.parent = null;
-        node.nextSibling = null;
-        node.previousSibling = null;
+        node._parent = null;
+        node._nextSibling = null;
+        node._previousSibling = null;
         parent.Release();
         node.Release();
     }
 
     private void RetireOne(FxNode node)
     {
-        node.SetFlags(node.flags | FxNodeFlags.Detached);
+        node.SetFlags(node._flags | FxNodeFlags.Detached);
         RemoveNode(node);
     }
 
@@ -311,10 +311,10 @@ public sealed class AlchemyRenderer
         FxNode? node = first;
         while (node != null)
         {
-            FxNode? next = node.nextSibling;
-            if (node.firstChild != null)
+            FxNode? next = node._nextSibling;
+            if (node._firstChild != null)
             {
-                RetireChain(node.firstChild);
+                RetireChain(node._firstChild);
             }
             RetireOne(node);
             node = next;
@@ -327,54 +327,53 @@ public sealed class AlchemyRenderer
         RetireOne(node);
     }
 
-    public void RetireChildren(FxNode node) => RetireChain(node.firstChild);
+    public void RetireChildren(FxNode node) => RetireChain(node._firstChild);
 
     public bool Begin()
     {
-        if (drawing)
+        if (_drawing)
         {
-            Log.Warning("You must call end_draw method before call beging_draw method.\n");
+            Log.Warning("AlchemyRenderer.End must be called before Begin.");
             return false;
         }
         if (Pipeline.SelectVertexBuffer(VertexBuffer) < 0 && !CreateVertexBuffer())
         {
             return false;
         }
-        drawing = true;
-
+        _drawing = true;
         if (Batching)
         {
-            Array.Clear(queueHeads);
-            Array.Clear(queueTails);
+            Array.Clear(_queueHeads);
+            Array.Clear(_queueTails);
         }
-        Pipeline.GetRenderState(RenderState.CullMode, out savedStates[0]);
-        Pipeline.GetRenderState(RenderState.Lighting, out savedStates[4]);
-        Pipeline.GetRenderState(RenderState.ZWriteEnable, out savedStates[5]);
-        Pipeline.GetRenderState(RenderState.AlphaBlendEnable, out savedStates[1]);
-        Pipeline.GetRenderState(RenderState.SourceBlend, out savedStates[2]);
-        Pipeline.GetRenderState(RenderState.DestinationBlend, out savedStates[3]);
+        Pipeline.GetRenderState(RenderState.CullMode, out _savedStates[0]);
+        Pipeline.GetRenderState(RenderState.Lighting, out _savedStates[4]);
+        Pipeline.GetRenderState(RenderState.ZWriteEnable, out _savedStates[5]);
+        Pipeline.GetRenderState(RenderState.AlphaBlendEnable, out _savedStates[1]);
+        Pipeline.GetRenderState(RenderState.SourceBlend, out _savedStates[2]);
+        Pipeline.GetRenderState(RenderState.DestinationBlend, out _savedStates[3]);
         SetDefaultRenderState();
         return true;
     }
 
     public void End()
     {
-        if (!drawing)
+        if (!_drawing)
         {
-            Log.Error("You must call begin_draw method before call end_draw method.\n");
+            Log.Error("AlchemyRenderer.Begin must be called before End.");
             return;
         }
-        drawing = false;
+        _drawing = false;
         if (Batching)
         {
             FlushBatches();
         }
-        Pipeline.SetRenderState(RenderState.CullMode, savedStates[0]);
-        Pipeline.SetRenderState(RenderState.Lighting, savedStates[4]);
-        Pipeline.SetRenderState(RenderState.ZWriteEnable, savedStates[5]);
-        Pipeline.SetRenderState(RenderState.AlphaBlendEnable, savedStates[1]);
-        Pipeline.SetRenderState(RenderState.SourceBlend, savedStates[2]);
-        Pipeline.SetRenderState(RenderState.DestinationBlend, savedStates[3]);
+        Pipeline.SetRenderState(RenderState.CullMode, _savedStates[0]);
+        Pipeline.SetRenderState(RenderState.Lighting, _savedStates[4]);
+        Pipeline.SetRenderState(RenderState.ZWriteEnable, _savedStates[5]);
+        Pipeline.SetRenderState(RenderState.AlphaBlendEnable, _savedStates[1]);
+        Pipeline.SetRenderState(RenderState.SourceBlend, _savedStates[2]);
+        Pipeline.SetRenderState(RenderState.DestinationBlend, _savedStates[3]);
     }
 
     private void SetDefaultRenderState()
@@ -399,22 +398,22 @@ public sealed class AlchemyRenderer
 
     internal void AddToBatch(int queue, FxAppearance appearance)
     {
-        FxAppearance? tail = queueTails[queue];
-        queueTails[queue] = appearance;
+        FxAppearance? tail = _queueTails[queue];
+        _queueTails[queue] = appearance;
         if (tail == null)
         {
-            queueHeads[queue] = appearance;
+            _queueHeads[queue] = appearance;
         }
         else
         {
-            tail.batchNext = appearance;
+            tail._batchNext = appearance;
         }
-        appearance.batchNext = null;
+        appearance._batchNext = null;
     }
 
     private void FlushBatches()
     {
-        foreach (FxAppearance? head in queueHeads)
+        foreach (FxAppearance? head in _queueHeads)
         {
             if (head == null)
             {
@@ -422,13 +421,13 @@ public sealed class AlchemyRenderer
             }
             int vertices = 0;
             int indices = 0;
-            for (FxAppearance? entry = head; entry != null; entry = entry.batchNext)
+            for (FxAppearance? entry = head; entry != null; entry = entry._batchNext)
             {
                 vertices += entry.VertexCount;
                 indices += entry.IndexCount;
             }
             head.BeginBatch(vertices, indices);
-            for (FxAppearance? entry = head; entry != null; entry = entry.batchNext)
+            for (FxAppearance? entry = head; entry != null; entry = entry._batchNext)
             {
                 entry.AppendToBatch();
             }

@@ -52,7 +52,7 @@ public static class LeadingNumber
         return value > uint.MaxValue ? uint.MaxValue : negative ? unchecked(0u - (uint)value) : (uint)value;
     }
 
-    public static int WrappingInteger(string? text) => text is null ? 0 : CNumbers.LegacyAtoi(Encoding.Latin1.GetBytes(text));
+    public static int WrappingInteger(string? text) => text is null ? 0 : Numbers.ParseInt(Encoding.Latin1.GetBytes(text));
 
     public static uint Hexadecimal(string text)
     {
@@ -73,5 +73,5 @@ public static class LeadingNumber
         return value > uint.MaxValue ? uint.MaxValue : (uint)value;
     }
 
-    public static double Real(string? text) => text is null ? 0.0 : CNumbers.Atof(Encoding.Latin1.GetBytes(text));
+    public static double Real(string? text) => text is null ? 0.0 : Numbers.ParseDouble(Encoding.Latin1.GetBytes(text));
 }

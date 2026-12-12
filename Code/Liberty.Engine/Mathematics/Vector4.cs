@@ -15,5 +15,5 @@ public struct Vector4
         W = w;
     }
 
-    public static Vector4 operator *(in Vector4 v, float s) => new(v.X * s, v.Y * s, v.Z * s, v.W * s);
+    public static Vector4 operator *(in Vector4 vector, float factor) => new(vector.X * factor, vector.Y * factor, vector.Z * factor, vector.W * factor);
 }

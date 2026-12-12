@@ -13,7 +13,7 @@ public class EcEtMaterial : MaterialBase
         EmissiveTextureAddressV,
     }
 
-    private static readonly MaterialOption[] OptionTable =
+    private static readonly MaterialOption[] s_optionTable =
     [
         FloatOption(MaterialOptionType.Float3, MaterialOptionFlags.Required, "Ec", "Emissive Color", 1.0f, 0.0f, 1.0f),
         TextureNameOption("Et_name", "Emissive Texture Name"),
@@ -22,7 +22,7 @@ public class EcEtMaterial : MaterialBase
         AddressModeOption(MaterialOptionFlags.AddressV, "Et_flags", "Emissive Texture V Address Mode"),
     ];
 
-    private static readonly (RenderState State, uint Value)[] RenderAdditive =
+    private static readonly (RenderState State, uint Value)[] s_renderAdditive =
     [
         (RenderState.Lighting, 1),
         (RenderState.SpecularEnable, 0),
@@ -33,37 +33,27 @@ public class EcEtMaterial : MaterialBase
 
     public override string TypeName => "EcEt";
 
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
-    protected override MaterialOption[] Options => OptionTable;
+    protected override MaterialOption[] Options => s_optionTable;
 
     protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
     {
-        Option.EmissiveColor => new(ref material.Emissive),
-        Option.EmissiveTextureName => new(ref textures[0].Name),
-        Option.EmissiveTextureWrapMode => new(ref textures[0].WrapMode),
-        Option.EmissiveTextureAddressU => new(ref textures[0].AddressU),
-        Option.EmissiveTextureAddressV => new(ref textures[0].AddressV),
+        Option.EmissiveColor => new(ref Material.Emissive),
+        Option.EmissiveTextureName => new(ref Textures[0].Name),
+        Option.EmissiveTextureWrapMode => new(ref Textures[0].WrapMode),
+        Option.EmissiveTextureAddressU => new(ref Textures[0].AddressU),
+        Option.EmissiveTextureAddressV => new(ref Textures[0].AddressV),
         _ => default,
     };
 
     public override bool Apply(MaterialContext? context)
     {
         base.Apply(context);
-        SetStageTexture(0, textures[0]);
+        SetStageTexture(0, Textures[0]);
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(RenderAdditive);
+        SetRenderStates(s_renderAdditive);
         return true;
     }
-}
-
-public sealed class EcEtTwoMaterial : EcEtMaterial
-{
-    public override string TypeName => "EcEtTwo";
-
-    public override MaterialFlags Flags => (alphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.TwoSided;
-
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
-        DrawTwoSided(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
 }

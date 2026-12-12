@@ -8,7 +8,9 @@ namespace Liberty.Engine.Scene;
 
 public static class SceneFiles
 {
-    private const uint DefaultFlags = 0x00000080 | 0x08000000;
+    private const uint FileAttributeNormal = 0x00000080;
+    private const uint FileFlagSequentialScan = 0x08000000;
+    private const uint DefaultFlags = FileAttributeNormal | FileFlagSequentialScan;
 
     public static OpenDescription Describe(string name, nint findHandle = FileSystem.InvalidHandle, string? implementation = null) =>
         new(name, implementation, OpenDescription.GenericRead, OpenDescription.FileShareRead, OpenDescription.OpenExisting,

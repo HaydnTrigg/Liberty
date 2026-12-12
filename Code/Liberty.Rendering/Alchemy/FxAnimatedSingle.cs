@@ -12,74 +12,74 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
     private const int ExtendLinear = 4;
     private const uint StepSlope = 0xFFFFFFFF;
 
-    private readonly record struct HermiteKey(float Value, float Time, float In, float Out)
+    private readonly record struct HermiteKey(float Value, float Time, float SlopeIn, float SlopeOut)
     {
-        public bool IsStep => BitConverter.SingleToUInt32Bits(Out) == StepSlope;
+        public bool IsStep => BitConverter.SingleToUInt32Bits(SlopeOut) == StepSlope;
     }
 
-    private float defaultValue = 1.0f;
-    private List<HermiteKey>? keys;
-    private int extend = ExtendConstant;
+    private float _defaultValue = 1.0f;
+    private List<HermiteKey>? _keys;
+    private int _extend = ExtendConstant;
 
-    public int KeyCount => keys?.Count ?? 0;
+    public int KeyCount => _keys?.Count ?? 0;
 
     public float DefaultValue
     {
-        get => defaultValue;
-        set => defaultValue = value;
+        get => _defaultValue;
+        set => _defaultValue = value;
     }
 
-    public void Clear() => keys?.Clear();
+    public void Clear() => _keys?.Clear();
 
     public void AddKey(float time, in FxAnimatedKey key)
     {
-        keys ??= [];
+        _keys ??= [];
         HermiteKey hermite = new(key.Value, time, key.SlopeIn, key.SlopeOut);
         int index = 0;
-        while (index < keys.Count && !(time <= keys[index].Time))
+        while (index < _keys.Count && !(time <= _keys[index].Time))
         {
             index++;
         }
-        keys.Insert(index, hermite);
+        _keys.Insert(index, hermite);
     }
 
-    public float GetKeyTime(int index) => keys != null ? keys[index].Time : 0.0f;
+    public float GetKeyTime(int index) => _keys != null ? _keys[index].Time : 0.0f;
 
     public FxAnimatedKey GetKey(int index)
     {
-        if (keys == null)
+        if (_keys == null)
         {
             return default;
         }
-        HermiteKey hermite = keys[index];
-        return new FxAnimatedKey { Value = hermite.Value, SlopeIn = hermite.In, SlopeOut = hermite.Out };
+        HermiteKey hermite = _keys[index];
+        return new FxAnimatedKey { Value = hermite.Value, SlopeIn = hermite.SlopeIn, SlopeOut = hermite.SlopeOut };
     }
 
     public bool SetExtrapolation(uint flags)
     {
-        if (keys == null)
+        if (_keys == null)
         {
             return false;
         }
-        extend = (int)flags;
+        _extend = (int)flags;
         return true;
     }
 
-    public float Sample(float time) => keys != null && keys.Count != 0 ? Evaluate(keys, time) : defaultValue;
+    public float Sample(float time) => _keys != null && _keys.Count != 0 ? Evaluate(_keys, time) : _defaultValue;
 
     private static int TruncateToInt(float value) =>
         !(value > -9.2e18f && value < 9.2e18f) ? 0 : unchecked((int)(long)value);
 
-    private float Evaluate(List<HermiteKey> keys, float t)
+    private float Evaluate(List<HermiteKey> keys, float time)
     {
         HermiteKey firstKey = keys[0];
         if (keys.Count == 1)
         {
-            if (t == firstKey.Time || (t < firstKey.Time && (extend & ExtendLinear) == 0))
+            if (time == firstKey.Time || (time < firstKey.Time && (_extend & ExtendLinear) == 0))
             {
                 return firstKey.Value;
             }
-            if (t > firstKey.Time && (extend & (ExtendLinear << 4)) == 0)
+            if (time > firstKey.Time && (_extend & (ExtendLinear << 4)) == 0)
             {
                 return firstKey.Value;
             }
@@ -92,112 +92,111 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
         float length = lastTime - firstTime;
         float offset = 0.0f;
 
-        if (t < firstTime || t > lastTime)
+        if (time < firstTime || time > lastTime)
         {
-            bool before = t < firstTime;
-            int mode = before ? extend & 0x0F : (extend & 0xF0) >> 4;
+            bool before = time < firstTime;
+            int mode = before ? _extend & 0x0F : (_extend & 0xF0) >> 4;
             if (mode == ExtendConstant)
             {
                 return before ? firstKey.Value : lastKey.Value;
             }
 
-            float rest = (t - firstTime) % length;
-            float turns = (t - firstTime) / length;
-            if (turns < 0.0f)
+            float timeIntoCycle = (time - firstTime) % length;
+            float curveLengths = (time - firstTime) / length;
+            if (curveLengths < 0.0f)
             {
-                turns = turns - 1.0f;
+                curveLengths = curveLengths - 1.0f;
             }
-            float cycles = TruncateToInt(turns);
+            float wholeCycles = TruncateToInt(curveLengths);
 
             switch (mode)
             {
                 case ExtendRepeat:
-                    t = before ? rest + lastTime : rest + firstTime;
+                    time = before ? timeIntoCycle + lastTime : timeIntoCycle + firstTime;
                     break;
                 case ExtendOffset:
-                    t = before ? rest + lastTime : rest + firstTime;
-                    offset = (lastKey.Value - firstKey.Value) * cycles;
+                    time = before ? timeIntoCycle + lastTime : timeIntoCycle + firstTime;
+                    offset = (lastKey.Value - firstKey.Value) * wholeCycles;
                     break;
                 case ExtendOscillate:
                     if (before)
                     {
-                        t = (TruncateToInt(cycles) & 1) != 0 ? firstTime - rest : rest + lastTime;
+                        time = (TruncateToInt(wholeCycles) & 1) != 0 ? firstTime - timeIntoCycle : timeIntoCycle + lastTime;
                     }
                     else
                     {
-                        t = (TruncateToInt(cycles) & 1) != 0 ? lastTime - rest : rest + firstTime;
+                        time = (TruncateToInt(wholeCycles) & 1) != 0 ? lastTime - timeIntoCycle : timeIntoCycle + firstTime;
                     }
                     break;
                 case ExtendLinear:
-                    return before ? firstKey.Value - (firstKey.Time - t) * firstKey.In : lastKey.Value - (lastKey.Time - t) * lastKey.Out;
+                    return before ? firstKey.Value - (firstKey.Time - time) * firstKey.SlopeIn : lastKey.Value - (lastKey.Time - time) * lastKey.SlopeOut;
             }
         }
 
-        int key = Math.Clamp(TruncateToInt((t - firstTime) / length * segments), 0, segments);
-        int p0;
-        int p1;
-        if (keys[key].Time > t)
+        int key = Math.Clamp(TruncateToInt((time - firstTime) / length * segments), 0, segments);
+        int startIndex;
+        int endIndex;
+        if (keys[key].Time > time)
         {
             while (key > 0)
             {
-                if (keys[key].Time < t)
+                if (keys[key].Time < time)
                 {
                     break;
                 }
                 key--;
             }
-            p0 = key;
-            p1 = key + 1;
+            startIndex = key;
+            endIndex = key + 1;
         }
         else
         {
             while (key <= segments)
             {
-                if (keys[key].Time > t)
+                if (keys[key].Time > time)
                 {
                     break;
                 }
                 key++;
             }
-            p1 = key;
-            p0 = key - 1;
-
-            if (p1 > segments && keys[p0].Time != t)
+            endIndex = key;
+            startIndex = key - 1;
+            if (endIndex > segments && keys[startIndex].Time != time)
             {
-                return keys[p0].Value + offset;
+                return keys[startIndex].Value + offset;
             }
         }
-        return CalculateHermite(keys, p0, p1, t) + offset;
+        return CalculateHermite(keys, startIndex, endIndex, time) + offset;
     }
 
-    private static float CalculateHermite(List<HermiteKey> keys, int first, int second, float t)
+    private static float CalculateHermite(List<HermiteKey> keys, int first, int second, float time)
     {
-        HermiteKey p0 = keys[first];
-        if (p0.Time == t)
+        HermiteKey startKey = keys[first];
+        if (startKey.Time == time)
         {
-            return p0.Value;
+            return startKey.Value;
         }
-        HermiteKey p1 = keys[second];
-        if (p1.Time == t)
+        HermiteKey endKey = keys[second];
+        if (endKey.Time == time)
         {
-            return p1.Value;
+            return endKey.Value;
         }
-        float dt = p1.Time - p0.Time;
-        t = (t - p0.Time) / dt;
-        if (p0.IsStep)
+        float segmentLength = endKey.Time - startKey.Time;
+        time = (time - startKey.Time) / segmentLength;
+        if (startKey.IsStep)
         {
-            return p0.Value;
+            return startKey.Value;
         }
-        float t2 = t * t;
-        float t3 = t * t2;
-        float h00 = 2.0f * t3 - 3.0f * t2 + 1.0f;
-        float h01 = 3.0f * t2 - 2.0f * t3;
-        float h10 = t3 - 2.0f * t2 + t;
-        float h11 = t3 - t2;
-        float result = h10 * p0.Out * dt;
-        result += h11 * p1.In * dt;
-        result += h00 * p0.Value;
-        result += h01 * p1.Value;
+        float timeSquared = time * time;
+        float timeCubed = time * timeSquared;
+        float h00 = 2.0f * timeCubed - 3.0f * timeSquared + 1.0f;
+        float h01 = 3.0f * timeSquared - 2.0f * timeCubed;
+        float h10 = timeCubed - 2.0f * timeSquared + time;
+        float h11 = timeCubed - timeSquared;
+        float result = h10 * startKey.SlopeOut * segmentLength;
+        result += h11 * endKey.SlopeIn * segmentLength;
+        result += h00 * startKey.Value;
+        result += h01 * endKey.Value;
         return result;
     }
 }

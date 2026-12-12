@@ -1,58 +1,9 @@
-using Liberty.Engine.Cameras;
 using System.Collections.Generic;
+using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
-
-public sealed class FxEffectArchetype
-{
-    private readonly List<FxNodeReference> nodes = [];
-    private readonly List<FxAssociation> associations = [];
-    private int highestId;
-
-    public string Name { get; set; } = "";
-
-    public IReadOnlyList<FxNodeReference> Nodes => nodes;
-
-    public IReadOnlyList<FxAssociation> Associations => associations;
-
-    public void AddNode(FxNodeReference node, uint id)
-    {
-        if (id != 0)
-        {
-            foreach (FxNodeReference entry in nodes)
-            {
-                if (node.Id == entry.Id && node.NameHash == entry.NameHash && node.ParentId == entry.ParentId && node.DacomNode == entry.DacomNode)
-                {
-                    return;
-                }
-            }
-        }
-        if (id == 0)
-        {
-            id = (uint)++highestId;
-        }
-        node.Id = id;
-        nodes.Add(node);
-        if ((int)id > highestId)
-        {
-            highestId = (int)id;
-        }
-    }
-
-    public void AddAssociation(FxAssociation association)
-    {
-        foreach (FxAssociation entry in associations)
-        {
-            if (entry.SourceId == association.SourceId && entry.TargetId == association.TargetId)
-            {
-                return;
-            }
-        }
-        associations.Add(association);
-    }
-}
 
 public sealed class FxEffect
 {
@@ -60,16 +11,16 @@ public sealed class FxEffect
 
     private const uint AttachmentNodeHash = 0xEE223B51;
 
-    private readonly record struct Entry(FxNode Node, uint DacomNode, uint Id, uint ParentId);
+    private readonly record struct Entry(FxNode Node, uint PlainNode, uint Id, uint ParentId);
 
-    private readonly AlchemyRenderer renderer;
-    private readonly List<Entry> nodes = [];
-    private int rootCount;
-    private int attachment = -1;
+    private readonly AlchemyRenderer _renderer;
+    private readonly List<Entry> _nodes = [];
+    private int _rootCount;
+    private int _attachment = -1;
 
     internal FxEffect(AlchemyRenderer renderer, FxEffectArchetype archetype)
     {
-        this.renderer = renderer;
+        _renderer = renderer;
         Archetype = archetype;
     }
 
@@ -77,7 +28,7 @@ public sealed class FxEffect
 
     private FxNode? Find(uint id)
     {
-        foreach (Entry entry in nodes)
+        foreach (Entry entry in _nodes)
         {
             if (entry.Id == id)
             {
@@ -90,14 +41,14 @@ public sealed class FxEffect
     internal bool Initialize(FxNode? attachmentNode)
     {
         uint attachmentId = AttachmentParent;
-        nodes.Clear();
+        _nodes.Clear();
         int roots = 0;
         foreach (FxNodeReference reference in Archetype.Nodes)
         {
             FxNode node;
-            if (reference.DacomNode == 0)
+            if (reference.PlainNode == 0)
             {
-                FxNode? clone = renderer.Nodes.CreateNode(reference.NameHash);
+                FxNode? clone = _renderer.Nodes.CreateNode(reference.NameHash);
                 if (clone == null)
                 {
                     Log.Error("couldn't create instace of node\n");
@@ -107,7 +58,7 @@ public sealed class FxEffect
             }
             else
             {
-                node = renderer.CreateNode();
+                node = _renderer.CreateNode();
                 if (reference.NameHash == AttachmentNodeHash)
                 {
                     attachmentId = reference.Id;
@@ -120,28 +71,28 @@ public sealed class FxEffect
                 if (roots != 0)
                 {
                     int classId = node.ClassId;
-                    while (position < roots && nodes[position].Node.ClassId <= classId)
+                    while (position < roots && _nodes[position].Node.ClassId <= classId)
                     {
                         position++;
                     }
                 }
-                nodes.Insert(position, new Entry(node, reference.DacomNode, reference.Id, AttachmentParent));
+                _nodes.Insert(position, new Entry(node, reference.PlainNode, reference.Id, AttachmentParent));
                 roots++;
             }
             else
             {
-                nodes.Add(new Entry(node, reference.DacomNode, reference.Id, reference.ParentId));
+                _nodes.Add(new Entry(node, reference.PlainNode, reference.Id, reference.ParentId));
             }
         }
 
-        attachment = -1;
+        _attachment = -1;
         if (attachmentId != AttachmentParent)
         {
-            attachment = nodes.FindIndex(entry => entry.Id == attachmentId);
+            _attachment = _nodes.FindIndex(entry => entry.Id == attachmentId);
         }
 
-        rootCount = 0;
-        foreach (Entry entry in nodes)
+        _rootCount = 0;
+        foreach (Entry entry in _nodes)
         {
             FxNode? parent = attachmentNode;
             if (entry.ParentId != AttachmentParent)
@@ -155,9 +106,9 @@ public sealed class FxEffect
             }
             else
             {
-                rootCount++;
+                _rootCount++;
             }
-            renderer.AddNode(parent, entry.Node);
+            _renderer.AddNode(parent, entry.Node);
         }
 
         foreach (FxAssociation association in Archetype.Associations)
@@ -182,11 +133,11 @@ public sealed class FxEffect
             }
         }
 
-        foreach (Entry entry in nodes)
+        foreach (Entry entry in _nodes)
         {
-            if (entry.DacomNode == 1)
+            if (entry.PlainNode == 1)
             {
-                entry.Node.lifeSpan = BranchLifeSpan(entry.Node.firstChild);
+                entry.Node._lifeSpan = BranchLifeSpan(entry.Node._firstChild);
             }
         }
         return true;
@@ -195,13 +146,13 @@ public sealed class FxEffect
     private static float BranchLifeSpan(FxNode? node)
     {
         float lifeSpan = 0.0f;
-        for (; node != null; node = node.nextSibling)
+        for (; node != null; node = node._nextSibling)
         {
-            if (node.lifeSpan > lifeSpan)
+            if (node._lifeSpan > lifeSpan)
             {
-                lifeSpan = node.lifeSpan;
+                lifeSpan = node._lifeSpan;
             }
-            FxNode? child = node.firstChild;
+            FxNode? child = node._firstChild;
             if (child != null)
             {
                 float childSpan = BranchLifeSpan(child);
@@ -216,14 +167,14 @@ public sealed class FxEffect
 
     public void SetTransform(FxTransformSelector selector, in Transform transform)
     {
-        if (attachment >= 0)
+        if (_attachment >= 0)
         {
-            nodes[attachment].Node.SetTransform(selector, transform);
+            _nodes[_attachment].Node.SetTransform(selector, transform);
             return;
         }
-        for (int index = 0; index < rootCount; index++)
+        for (int index = 0; index < _rootCount; index++)
         {
-            FxNode node = nodes[index].Node;
+            FxNode node = _nodes[index].Node;
             if (!node.IsDetached)
             {
                 node.SetTransform(selector, transform);
@@ -233,51 +184,51 @@ public sealed class FxEffect
 
     public void UpdateTransforms()
     {
-        for (int index = 0; index < rootCount; index++)
+        for (int index = 0; index < _rootCount; index++)
         {
-            FxNode node = nodes[index].Node;
+            FxNode node = _nodes[index].Node;
             if (!node.IsDetached)
             {
-                renderer.UpdateTransforms(node);
+                _renderer.UpdateTransforms(node);
             }
         }
     }
 
     public void Update(float seconds)
     {
-        for (int index = 0; index < rootCount; index++)
+        for (int index = 0; index < _rootCount; index++)
         {
-            FxNode node = nodes[index].Node;
+            FxNode node = _nodes[index].Node;
             if (!node.IsDetached)
             {
-                renderer.Update(seconds, node);
+                _renderer.Update(seconds, node);
             }
         }
     }
 
     public void Draw(IFxCamera camera)
     {
-        for (int index = 0; index < rootCount; index++)
+        for (int index = 0; index < _rootCount; index++)
         {
-            FxNode node = nodes[index].Node;
+            FxNode node = _nodes[index].Node;
             if (!node.IsDetached)
             {
-                renderer.Draw(camera, node);
+                _renderer.Draw(camera, node);
             }
         }
     }
 
-    public void SetSParam(float sparam)
+    public void SetParameter(float parameter)
     {
-        foreach (Entry entry in nodes)
+        foreach (Entry entry in _nodes)
         {
-            entry.Node.SetParameter(sparam);
+            entry.Node.SetParameter(parameter);
         }
     }
 
     public void SetLod(float lod)
     {
-        foreach (Entry entry in nodes)
+        foreach (Entry entry in _nodes)
         {
             entry.Node.SetIntensity(lod);
         }
@@ -287,7 +238,7 @@ public sealed class FxEffect
     {
         bounds = default;
         bool found = false;
-        foreach (Entry entry in nodes)
+        foreach (Entry entry in _nodes)
         {
             if (!found)
             {
@@ -303,10 +254,10 @@ public sealed class FxEffect
 
     public bool LacksNodes(FxNodeKinds kinds)
     {
-        for (int index = 0; index < nodes.Count; index++)
+        for (int index = 0; index < _nodes.Count; index++)
         {
-            FxNode node = nodes[index].Node;
-            if ((attachment >= 0 && node == nodes[attachment].Node) || node.IsDetached)
+            FxNode node = _nodes[index].Node;
+            if ((_attachment >= 0 && node == _nodes[_attachment].Node) || node.IsDetached)
             {
                 continue;
             }
@@ -328,20 +279,20 @@ public sealed class FxEffect
     {
         if (kinds == FxNodeKinds.All)
         {
-            for (int index = 0; index < rootCount && index < nodes.Count; index++)
+            for (int index = 0; index < _rootCount && index < _nodes.Count; index++)
             {
-                FxNode node = nodes[index].Node;
+                FxNode node = _nodes[index].Node;
                 if (!node.IsDetached)
                 {
-                    renderer.Retire(node);
+                    _renderer.Retire(node);
                 }
             }
             ReleaseNodes();
-            rootCount = 0;
-            attachment = -1;
+            _rootCount = 0;
+            _attachment = -1;
             return;
         }
-        foreach (Entry entry in nodes)
+        foreach (Entry entry in _nodes)
         {
             FxNode node = entry.Node;
             if (node.IsDetached)
@@ -350,15 +301,15 @@ public sealed class FxEffect
             }
             if ((kinds & FxNodeKinds.Emitter) != 0 && node is FxEmitter)
             {
-                renderer.Retire(node);
+                _renderer.Retire(node);
             }
             if ((kinds & FxNodeKinds.Field) != 0 && node is FxField)
             {
-                renderer.Retire(node);
+                _renderer.Retire(node);
             }
             if ((kinds & FxNodeKinds.Appearance) != 0 && node is FxAppearance)
             {
-                renderer.Retire(node);
+                _renderer.Retire(node);
             }
         }
     }
@@ -367,8 +318,8 @@ public sealed class FxEffect
 
     private void ReleaseNodes()
     {
-        List<Entry> released = [.. nodes];
-        nodes.Clear();
+        List<Entry> released = [.. _nodes];
+        _nodes.Clear();
         foreach (Entry entry in released)
         {
             entry.Node.Release();

@@ -29,15 +29,15 @@ internal static class Positional
         float length = MathF.Sqrt(Vector3.Dot(front, front));
         front = length < 1e-6f ? Vector3.UnitZ : front * (1.0f / length);
 
-        Vector3 up = top - front * Vector3.Dot(top, front);
-        length = MathF.Sqrt(Vector3.Dot(up, up));
+        Vector3 perpendicular = top - front * Vector3.Dot(top, front);
+        length = MathF.Sqrt(Vector3.Dot(perpendicular, perpendicular));
         if (length < 1e-6f)
         {
-            up = MathF.Abs(front.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX;
-            up -= front * Vector3.Dot(up, front);
-            length = MathF.Sqrt(Vector3.Dot(up, up));
+            perpendicular = MathF.Abs(front.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX;
+            perpendicular -= front * Vector3.Dot(perpendicular, front);
+            length = MathF.Sqrt(Vector3.Dot(perpendicular, perpendicular));
         }
-        top = up * (1.0f / length);
+        top = perpendicular * (1.0f / length);
     }
 
     public static float DistanceGain(float distance, in SoundEmitter emitter, float rolloff)
@@ -68,19 +68,19 @@ internal static class Positional
             return 1.0f;
         }
 
-        float toListener = -Vector3.Dot(orientation, offset) / (length * distance);
-        const float degrees = Interop.X3DAudio.Pi / 180.0f;
-        float insideCos = MathF.Cos(0.5f * insideAngle * degrees);
-        float outsideCos = MathF.Cos(0.5f * outsideAngle * degrees);
-        if (toListener >= insideCos)
+        float toListenerCosine = -Vector3.Dot(orientation, offset) / (length * distance);
+        const float RadiansPerDegree = Interop.X3DAudio.Pi / 180.0f;
+        float insideCosine = MathF.Cos(0.5f * insideAngle * RadiansPerDegree);
+        float outsideCosine = MathF.Cos(0.5f * outsideAngle * RadiansPerDegree);
+        if (toListenerCosine >= insideCosine)
         {
             return 1.0f;
         }
-        if (toListener <= outsideCos || insideCos <= outsideCos)
+        if (toListenerCosine <= outsideCosine || insideCosine <= outsideCosine)
         {
             return CentibelsToAmplitude(emitter.ConeOutsideVolume);
         }
-        float fraction = (insideCos - toListener) / (insideCos - outsideCos);
+        float fraction = (insideCosine - toListenerCosine) / (insideCosine - outsideCosine);
         return CentibelsToAmplitude((int)(fraction * emitter.ConeOutsideVolume));
     }
 

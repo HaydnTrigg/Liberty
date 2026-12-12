@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using Liberty.Rendering.Materials.FL;
+using Liberty.Rendering.Materials.Freelancer;
 using Liberty.Rendering.Materials.Shading;
 
 namespace Liberty.Rendering.Materials;
 
 public static class MaterialTypes
 {
-    private static readonly Dictionary<string, Func<IMaterial>> Types = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<IMaterial>> s_types = new(StringComparer.Ordinal)
     {
         ["BatchedMaterial"] = () => new BatchedMaterial(),
 
@@ -37,17 +37,17 @@ public static class MaterialTypes
 
         ["NomadMaterial"] = () => new NomadMaterial(),
         ["NomadMaterialNoBendy"] = () => new NomadMaterial(),
-        ["HUDIconMaterial"] = () => new HUDIconMaterial(),
-        ["HUDAnimMaterial"] = () => new HUDAnimMaterial(),
+        ["HUDIconMaterial"] = () => new HudIconMaterial(),
+        ["HUDAnimMaterial"] = () => new HudAnimationMaterial(),
         ["ColorizeMaterial"] = () => new ColorizeMaterial(),
         ["CloakMaterial"] = () => new CloakMaterial(),
         ["WireMaterial"] = () => new WireMaterial(),
-        ["WireMaterial2"] = () => new WireMaterial2(),
+        ["WireMaterial2"] = () => new ThickWireMaterial(),
         ["ExclusionZoneMaterial"] = () => new ExclusionZoneMaterial(),
         ["GlassMaterial"] = () => new GlassMaterial(),
         ["HighGlassMaterial"] = () => new GlassMaterial(),
         ["GFGlassMaterial"] = () => new GlassMaterial(),
-        ["EnvMapMaterial"] = () => new EnvMapMaterial(),
+        ["EnvMapMaterial"] = () => new EnvironmentMapMaterial(),
         ["BackdropMaterial"] = () => new BackdropMaterial(true),
         ["StarsphereMaterial"] = () => new BackdropMaterial(false),
         ["ShadowMaterial"] = () => new ShadowMaterial(),
@@ -58,5 +58,5 @@ public static class MaterialTypes
         [EyeMaterial.Type] = () => new EyeMaterial(),
     };
 
-    public static IMaterial? Create(string typeName) => Types.TryGetValue(typeName, out Func<IMaterial>? create) ? create() : null;
+    public static IMaterial? Create(string typeName) => s_types.TryGetValue(typeName, out Func<IMaterial>? create) ? create() : null;
 }

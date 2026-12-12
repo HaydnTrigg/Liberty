@@ -8,10 +8,10 @@ public sealed class BatchedMaterial : IMaterial
 {
     public const uint NoBin = 0xFFFFFFFF;
 
-    private static long created;
-    private MaterialBatcher? batcher;
+    private static long s_created;
+    private MaterialBatcher? _batcher;
 
-    internal long Serial { get; } = System.Threading.Interlocked.Increment(ref created);
+    internal long Serial { get; } = System.Threading.Interlocked.Increment(ref s_created);
 
     public IMaterial? Inner { get; private set; }
 
@@ -41,8 +41,8 @@ public sealed class BatchedMaterial : IMaterial
 
     public bool Initialize(MaterialServices services)
     {
-        batcher = services.Batcher;
-        if (batcher == null)
+        _batcher = services.Batcher;
+        if (_batcher == null)
         {
             Log.Error("BatchedMaterial: initialize: unable to acquire IID_IMaterialBatcher");
             return false;
@@ -86,14 +86,14 @@ public sealed class BatchedMaterial : IMaterial
         {
             return false;
         }
-        batcher!.SetCurrentBin(Bin);
+        _batcher!.SetCurrentBin(Bin);
         float depth = 0.0f;
         if ((flags & MaterialRenderFlags.Sorted) != 0)
         {
             flags |= MaterialRenderFlags.HasDepth;
             depth = -(context.WorldToView * context.ObjectToWorld.Translation).Z;
         }
-        return batcher.QueuePrimitive(this, context, primitiveType, startVertex, vertexCount, startIndex, indexCount, depth, flags);
+        return _batcher.QueuePrimitive(this, context, primitiveType, startVertex, vertexCount, startIndex, indexCount, depth, flags);
     }
 
     public string Name => Inner?.Name ?? "";
